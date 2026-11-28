@@ -135,6 +135,7 @@ dependencies = [
  "clack-host",
  "clack-plugin",
  "clap-sys",
+ "raw-window-handle",
 ]
 
 [[package]]
@@ -593,6 +594,7 @@ version = "0.1.0"
 dependencies = [
  "clack-extensions",
  "clack-plugin",
+ "ui-kit",
 ]
 
 [[package]]
@@ -729,9 +731,11 @@ dependencies = [
  "clack-host",
  "clack-plugin",
  "plugin-kit",
+ "raw-window-handle",
  "scratch-engine",
  "serde",
  "serde_json",
+ "ui-kit",
 ]
 
 [[package]]

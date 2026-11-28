@@ -6,6 +6,12 @@ edition.workspace = true
 authors.workspace = true
 license.workspace = true
 
+[features]
+default = []
+# CLAP editor window support, built on ui-kit.
+gui = ["dep:ui-kit", "clack-extensions/gui", "clack-extensions/raw-window-handle_06"]
+
 [dependencies]
 clack-plugin = { workspace = true }
 clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "note-ports"] }
+ui-kit = { path = "../ui-kit", optional = true }

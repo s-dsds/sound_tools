@@ -8,17 +8,23 @@ use clack_plugin::entry::SinglePluginEntry;
 use scratch::{ScratchPlugin, PLUGIN_ID};
 use std::ffi::CString;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 const SR: f64 = 48_000.0;
 const BLOCK: usize = 256;
+
+/// Main-thread callbacks requested by any instance; the GUI tests pump them.
+static CALLBACK_REQUESTS: AtomicUsize = AtomicUsize::new(0);
 
 struct HostShared;
 
 impl SharedHandler<'_> for HostShared {
     fn request_restart(&self) {}
     fn request_process(&self) {}
-    fn request_callback(&self) {}
+    fn request_callback(&self) {
+        CALLBACK_REQUESTS.fetch_add(1, Ordering::SeqCst);
+    }
 }
 
 struct TestHost;
@@ -267,4 +273,109 @@ fn a_missing_sample_file_is_survivable() {
     // The reference to the file is kept, so the project can be fixed by restoring the file.
     let again: serde_json::Value = serde_json::from_slice(&rig.save()).unwrap();
     assert_eq!(again["doc"]["sample_path"], "/nonexistent/dir/gone.wav");
+}
+
+// ---- editor window ------------------------------------------------------------------------
+
+mod gui {
+    use super::*;
+    use clack_extensions::gui::{GuiApiType, GuiConfiguration, GuiSize, PluginGui, Window as ClapWindow};
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use ui_kit::baseview::{Event, EventStatus, HandlerError, Window, WindowContext, WindowHandler, WindowSettings, WindowSize};
+
+    /// Windows need a display; skip quietly on headless machines (CI).
+    fn display_available() -> bool {
+        cfg!(target_os = "linux") && std::env::var_os("DISPLAY").is_some_and(|d| !d.is_empty())
+    }
+
+    /// Lets the plugin run the main-thread callbacks its window asks for, like a host's event loop.
+    fn pump(instance: &mut PluginInstance<TestHost>, duration: Duration) {
+        let end = Instant::now() + duration;
+        while Instant::now() < end {
+            if CALLBACK_REQUESTS.swap(0, Ordering::SeqCst) > 0 {
+                instance.call_on_main_thread_callback();
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn opens_as_a_floating_window() {
+        if !display_available() {
+            return;
+        }
+        let mut instance = new_instance();
+        let plugin = instance.plugin_handle();
+        let gui = plugin.get_extension::<PluginGui>().unwrap();
+        let config = GuiConfiguration { api_type: GuiApiType::X11, is_floating: true };
+        assert!(gui.is_api_supported(&plugin, config));
+        assert!(!gui.is_api_supported(&plugin, GuiConfiguration { api_type: GuiApiType::WIN32, is_floating: true }));
+        assert_eq!(gui.get_preferred_api(&plugin).map(|c| c.is_floating), Some(false));
+        assert!(gui.show(&plugin).is_err(), "nothing to show before create");
+
+        gui.create(&plugin, config).unwrap();
+        gui.set_scale(&plugin, 1.0).unwrap();
+        assert_eq!(gui.get_size(&plugin), Some(GuiSize { width: 980, height: 680 }));
+        gui.show(&plugin).unwrap();
+        pump(&mut instance, Duration::from_millis(400));
+        let plugin = instance.plugin_handle();
+        gui.hide(&plugin).unwrap();
+        gui.destroy(&plugin);
+        // And again: a host may open and close the editor many times.
+        gui.create(&plugin, config).unwrap();
+        gui.show(&plugin).unwrap();
+        pump(&mut instance, Duration::from_millis(200));
+        gui.destroy(&instance.plugin_handle());
+    }
+
+    struct Blank;
+
+    impl WindowHandler for Blank {
+        fn draw(&self) -> Result<(), HandlerError> {
+            Ok(())
+        }
+        fn resized(&self, _: WindowSize) -> Result<(), HandlerError> {
+            Ok(())
+        }
+        fn on_event(&self, _: Event) -> EventStatus {
+            EventStatus::Ignored
+        }
+    }
+
+    #[test]
+    fn embeds_in_a_host_window() {
+        if !display_available() {
+            return;
+        }
+        // A plain window standing in for the host's plugin frame.
+        let (send, receive) = std::sync::mpsc::channel();
+        let parent = Window::create(WindowSettings::new().with_title("test host frame"), move |ctx: WindowContext| {
+            let id = match ctx.window_handle().map(|h| h.as_raw()) {
+                Ok(RawWindowHandle::Xcb(h)) => Some(u64::from(h.window.get())),
+                Ok(RawWindowHandle::Xlib(h)) => Some(h.window as u64),
+                _ => None,
+            };
+            let _ = send.send(id);
+            Ok(Blank)
+        })
+        .unwrap();
+        parent.show().unwrap();
+        let parent_id = receive.recv_timeout(Duration::from_secs(5)).unwrap().expect("an X11 window id");
+
+        let mut instance = new_instance();
+        let plugin = instance.plugin_handle();
+        let gui = plugin.get_extension::<PluginGui>().unwrap();
+        gui.create(&plugin, GuiConfiguration { api_type: GuiApiType::X11, is_floating: false }).unwrap();
+        gui.set_scale(&plugin, 1.0).unwrap();
+        assert!(gui.show(&plugin).is_err(), "an embedded editor cannot be shown without a parent");
+        // SAFETY: `parent` outlives the plugin's window: the editor is destroyed below, first.
+        unsafe { gui.set_parent(&plugin, ClapWindow::from_x11_handle(parent_id as std::ffi::c_ulong)) }.unwrap();
+        gui.show(&plugin).unwrap();
+        pump(&mut instance, Duration::from_millis(500));
+        let plugin = instance.plugin_handle();
+        assert_eq!(gui.get_size(&plugin), Some(GuiSize { width: 980, height: 680 }));
+        gui.destroy(&plugin);
+        drop(instance);
+        drop(parent);
+    }
 }

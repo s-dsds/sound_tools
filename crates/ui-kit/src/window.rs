@@ -153,6 +153,8 @@ pub fn open<A: App>(
                     frame: 0,
                     #[cfg(feature = "snapshot")]
                     snapshot,
+                    #[cfg(feature = "snapshot")]
+                    closing: false,
                 }),
                 gl,
                 ctx,
@@ -189,6 +191,9 @@ struct State<A> {
     frame: u64,
     #[cfg(feature = "snapshot")]
     snapshot: Option<Snapshot>,
+    /// The snapshot is taken and the window asked to close; stop scheduling frames.
+    #[cfg(feature = "snapshot")]
+    closing: bool,
 }
 
 struct Handler<A> {
@@ -237,6 +242,7 @@ impl<A: App> WindowHandler for Handler<A> {
                     }
                     Err(e) => eprintln!("snapshot failed: {e:?}"),
                 }
+                s.closing = true;
                 self.ctx.request_close();
             }
         }
@@ -252,7 +258,7 @@ impl<A: App> WindowHandler for Handler<A> {
             let _ = self.ctx.set_mouse_cursor(s.cursor);
         }
         #[cfg(feature = "snapshot")]
-        let animate = s.ui.redraw || s.snapshot.is_some();
+        let animate = (s.ui.redraw || s.snapshot.is_some()) && !s.closing;
         #[cfg(not(feature = "snapshot"))]
         let animate = s.ui.redraw;
         if animate {
@@ -270,6 +276,10 @@ impl<A: App> WindowHandler for Handler<A> {
     }
 
     fn on_timer(&self, _timer: &TimerHandle) {
+        #[cfg(feature = "snapshot")]
+        if self.state.try_borrow().is_ok_and(|s| s.closing) {
+            return;
+        }
         let changed = self.state.try_borrow_mut().is_ok_and(|mut s| s.app.poll());
         if changed {
             self.ctx.request_redraw();

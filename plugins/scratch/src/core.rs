@@ -43,7 +43,6 @@ pub enum Command {
 }
 
 /// Latest engine state for the editor, written once per audio block.
-#[derive(Default)]
 pub struct TelemetryCell {
     position: AtomicU64,
     speed: AtomicU32,
@@ -51,6 +50,21 @@ pub struct TelemetryCell {
     fader: AtomicU32,
     active_move: AtomicI32,
     cue: AtomicU32,
+}
+
+impl Default for TelemetryCell {
+    fn default() -> Self {
+        let cell = Self {
+            position: AtomicU64::new(0),
+            speed: AtomicU32::new(0),
+            phase: AtomicU32::new(0),
+            fader: AtomicU32::new(0),
+            active_move: AtomicI32::new(0),
+            cue: AtomicU32::new(0),
+        };
+        cell.store(&Telemetry { fader: 1.0, ..Telemetry::default() });
+        cell
+    }
 }
 
 impl TelemetryCell {
@@ -92,6 +106,7 @@ pub struct Core {
     loaders: Mutex<Vec<JoinHandle<()>>>,
     revision: AtomicU64,
     waker: Mutex<Option<Waker>>,
+    host_notifier: Mutex<Option<Waker>>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -118,6 +133,7 @@ impl Core {
             loaders: Mutex::new(Vec::new()),
             revision: AtomicU64::new(0),
             waker: Mutex::new(None),
+            host_notifier: Mutex::new(None),
         };
         core.retired_programs.keep(&program);
         Arc::new(core)
@@ -163,6 +179,27 @@ impl Core {
     /// Called (from any thread) whenever something the editor shows has changed.
     pub fn set_waker(&self, waker: Option<Waker>) {
         *lock(&self.waker) = waker;
+    }
+
+    /// Called after the editor queues parameter edits, so the host comes and collects them even
+    /// when it is not processing audio.
+    pub fn set_host_notifier(&self, notifier: Option<Waker>) {
+        *lock(&self.host_notifier) = notifier;
+    }
+
+    /// A parameter change made in the editor: applies it and reports it to the host.
+    pub fn param_edit(&self, index: usize, edit: plugin_kit::Edit) {
+        self.edits.push(&self.params, index, edit);
+        if let Some(notify) = lock(&self.host_notifier).as_ref() {
+            notify();
+        }
+    }
+
+    /// Sets a parameter from the editor as one complete gesture.
+    pub fn param_set(&self, index: usize, plain: f64) {
+        self.param_edit(index, plugin_kit::Edit::Begin);
+        self.param_edit(index, plugin_kit::Edit::Value(plain));
+        self.param_edit(index, plugin_kit::Edit::End);
     }
 
     // ---- sample -------------------------------------------------------------------------------
@@ -295,6 +332,7 @@ impl Core {
     pub fn shutdown(&self) {
         self.load_generation.fetch_add(1, Ordering::SeqCst);
         self.set_waker(None);
+        self.set_host_notifier(None);
         let handles: Vec<_> = lock(&self.loaders).drain(..).collect();
         for handle in handles {
             let _ = handle.join();

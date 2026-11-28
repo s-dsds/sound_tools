@@ -15,6 +15,7 @@ pub mod theme;
 pub mod ui;
 pub mod window;
 
+pub use baseview;
 pub use baseview::MouseCursor;
 pub use geom::{Pos, Rect};
 pub use input::{Input, Key};

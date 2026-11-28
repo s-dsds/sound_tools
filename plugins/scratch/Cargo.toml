@@ -9,14 +9,25 @@ license.workspace = true
 [lib]
 crate-type = ["cdylib", "lib"]
 
+[features]
+default = []
+# Standalone editor window for development and screenshots.
+dev = ["ui-kit/snapshot"]
+
+[[bin]]
+name = "scratch-dev"
+required-features = ["dev"]
+
 [dependencies]
+ui-kit = { path = "../../crates/ui-kit" }
 scratch-engine = { path = "../../crates/scratch-engine", features = ["decode"] }
-plugin-kit = { path = "../../crates/plugin-kit" }
+plugin-kit = { path = "../../crates/plugin-kit", features = ["gui"] }
 clack-plugin = { workspace = true }
-clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "note-ports"] }
+clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "note-ports", "gui"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]
 clack-host = { version = "0.2.0", default-features = false, features = ["clack-plugin"] }
 clack-extensions = { workspace = true, features = ["clack-host"] }
+raw-window-handle = "0.6"

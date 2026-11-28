@@ -104,6 +104,15 @@ impl Rect {
         Rect::new(self.x, self.bottom(), self.w, h)
     }
 
+    /// The overlap of two rectangles (zero-sized if they do not overlap).
+    pub fn intersect(&self, other: &Rect) -> Rect {
+        let x = self.x.max(other.x);
+        let y = self.y.max(other.y);
+        let w = (self.right().min(other.right()) - x).max(0.0);
+        let h = (self.bottom().min(other.bottom()) - y).max(0.0);
+        Rect::new(x, y, w, h)
+    }
+
     /// Column `i` of `n` equal columns separated by `gap`.
     pub fn column(&self, i: usize, n: usize, gap: f32) -> Rect {
         let n = n.max(1);
