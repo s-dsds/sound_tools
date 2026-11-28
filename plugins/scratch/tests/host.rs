@@ -1,0 +1,270 @@
+//! Drives the plugin through the CLAP API the way a host does, in-process.
+
+use clack_extensions::params::{ParamInfoBuffer, PluginParams};
+use clack_extensions::state::PluginState;
+use clack_host::events::event_types::{MidiEvent, NoteOffEvent, NoteOnEvent, ParamValueEvent};
+use clack_host::prelude::*;
+use clack_plugin::entry::SinglePluginEntry;
+use scratch::{ScratchPlugin, PLUGIN_ID};
+use std::ffi::CString;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+const SR: f64 = 48_000.0;
+const BLOCK: usize = 256;
+
+struct HostShared;
+
+impl SharedHandler<'_> for HostShared {
+    fn request_restart(&self) {}
+    fn request_process(&self) {}
+    fn request_callback(&self) {}
+}
+
+struct TestHost;
+
+impl HostHandlers for TestHost {
+    type Shared<'a> = HostShared;
+    type MainThread<'a> = ();
+    type AudioProcessor<'a> = ();
+}
+
+fn new_instance() -> PluginInstance<TestHost> {
+    let entry = PluginEntry::load_from_clack::<SinglePluginEntry<ScratchPlugin>>(c"/test/scratch.clap").unwrap();
+    let info = HostInfo::new("test host", "dsds", "", "0").unwrap();
+    let id = CString::new(PLUGIN_ID).unwrap();
+    {
+        let factory = entry.get_plugin_factory().unwrap();
+        let ids: Vec<_> = factory.plugin_descriptors().map(|d| d.id().unwrap().to_owned()).collect();
+        assert_eq!(ids, vec![id.clone()]);
+    }
+    PluginInstance::<TestHost>::new(|_| HostShared, |_| (), &entry, &id, &info).unwrap()
+}
+
+/// A plugin instance that is activated and processing.
+struct Rig {
+    instance: PluginInstance<TestHost>,
+    processor: Option<StartedPluginAudioProcessor<TestHost>>,
+    ports: AudioPorts,
+}
+
+impl Rig {
+    fn new() -> Self {
+        let mut instance = new_instance();
+        let config = PluginAudioConfiguration { sample_rate: SR, min_frames_count: 1, max_frames_count: BLOCK as u32 };
+        let processor = instance.activate(|_, _| (), config).unwrap().start_processing().unwrap();
+        Self { instance, processor: Some(processor), ports: AudioPorts::with_capacity(2, 1) }
+    }
+
+    /// Processes one block with `events` at its start; returns the left channel.
+    fn block(&mut self, events: &EventBuffer) -> Vec<f32> {
+        let mut buffers = [[9.0f32; BLOCK]; 2];
+        let mut out_events = EventBuffer::new();
+        let mut outputs = self.ports.with_output_buffers([AudioPortBuffer {
+            latency: 0,
+            channels: AudioPortBufferType::f32_output_only(buffers.iter_mut().map(|b| b.as_mut_slice())),
+        }]);
+        self.processor
+            .as_mut()
+            .unwrap()
+            .process(
+                &InputAudioBuffers::empty(),
+                &mut outputs,
+                &InputEvents::from_buffer(events),
+                &mut OutputEvents::from_buffer(&mut out_events),
+                None,
+                None,
+            )
+            .unwrap();
+        assert!(buffers.iter().flatten().all(|v| v.is_finite() && v.abs() <= 2.0), "bad output");
+        buffers[0].to_vec()
+    }
+
+    fn run(&mut self, seconds: f64) -> Vec<f32> {
+        let empty = EventBuffer::new();
+        let mut out = Vec::new();
+        for _ in 0..(seconds * SR / BLOCK as f64).ceil() as usize {
+            out.extend(self.block(&empty));
+        }
+        out
+    }
+
+    fn send<E: AsRef<UnknownEvent>>(&mut self, event: E) -> Vec<f32> {
+        let mut events = EventBuffer::new();
+        events.push(&event);
+        self.block(&events)
+    }
+
+    fn save(&mut self) -> Vec<u8> {
+        let mut plugin = self.instance.plugin_handle();
+        let state = plugin.get_extension::<PluginState>().unwrap();
+        let mut bytes = Vec::new();
+        state.save(&mut plugin, &mut bytes).unwrap();
+        bytes
+    }
+
+    fn load(&mut self, mut bytes: &[u8]) -> bool {
+        let mut plugin = self.instance.plugin_handle();
+        let state = plugin.get_extension::<PluginState>().unwrap();
+        state.load(&mut plugin, &mut bytes).is_ok()
+    }
+
+    fn param(&mut self, id: u32) -> f64 {
+        let plugin = self.instance.plugin_handle();
+        let params = plugin.get_extension::<PluginParams>().unwrap();
+        params.get_value(&plugin, ClapId::new(id)).unwrap()
+    }
+
+    /// Loads `path` by restoring a saved state that points at it, then waits for the decode.
+    fn load_sample(&mut self, path: &Path) {
+        let mut state: serde_json::Value = serde_json::from_slice(&self.save()).unwrap();
+        state["doc"]["sample_path"] = path.to_str().unwrap().into();
+        assert!(self.load(&serde_json::to_vec(&state).unwrap()));
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            // The motor makes the sample audible as soon as it arrives.
+            self.send(ParamValueEvent::new(0, ClapId::new(1), Pckn::match_all(), 1.0));
+            if peak(&self.run(0.05)) > 0.05 {
+                break;
+            }
+            assert!(Instant::now() < deadline, "sample never became audible");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        self.send(ParamValueEvent::new(0, ClapId::new(1), Pckn::match_all(), 0.0));
+        self.run(2.0);
+        assert!(peak(&self.run(0.1)) < 1e-3, "motor off should fall silent");
+    }
+}
+
+impl Drop for Rig {
+    fn drop(&mut self) {
+        if let Some(processor) = self.processor.take() {
+            self.instance.deactivate(processor.stop_processing());
+        }
+    }
+}
+
+fn peak(x: &[f32]) -> f32 {
+    x.iter().fold(0.0, |m, v| m.max(v.abs()))
+}
+
+fn key(k: u16) -> Pckn {
+    Pckn::new(0u16, 0u16, k, 0u32)
+}
+
+/// Writes a 3 s, 16-bit mono WAV of a 440 Hz tone and returns its path.
+fn tone_file(name: &str) -> PathBuf {
+    let rate = 44_100u32;
+    let samples: Vec<i16> =
+        (0..rate * 3).map(|i| ((std::f64::consts::TAU * 440.0 * f64::from(i) / f64::from(rate)).sin() * 16_000.0) as i16).collect();
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(b"RIFF");
+    bytes.extend_from_slice(&(36 + samples.len() as u32 * 2).to_le_bytes());
+    bytes.extend_from_slice(b"WAVEfmt ");
+    bytes.extend_from_slice(&16u32.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.extend_from_slice(&rate.to_le_bytes());
+    bytes.extend_from_slice(&(rate * 2).to_le_bytes());
+    bytes.extend_from_slice(&2u16.to_le_bytes());
+    bytes.extend_from_slice(&16u16.to_le_bytes());
+    bytes.extend_from_slice(b"data");
+    bytes.extend_from_slice(&(samples.len() as u32 * 2).to_le_bytes());
+    for s in samples {
+        bytes.extend_from_slice(&s.to_le_bytes());
+    }
+    let dir = std::env::temp_dir().join(format!("scratch-host-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join(name);
+    std::fs::write(&path, bytes).unwrap();
+    path
+}
+
+#[test]
+fn exposes_parameters_with_text() {
+    let mut instance = new_instance();
+    let plugin = instance.plugin_handle();
+    let params = plugin.get_extension::<PluginParams>().unwrap();
+    assert_eq!(params.count(&plugin), 12);
+    let mut names = Vec::new();
+    for i in 0..params.count(&plugin) {
+        let mut buffer = ParamInfoBuffer::new();
+        let info = params.get_info(&plugin, i, &mut buffer).unwrap();
+        assert!(info.min_value < info.max_value);
+        assert_eq!(params.get_value(&plugin, info.id), Some(info.default_value));
+        names.push(String::from_utf8_lossy(info.name).into_owned());
+    }
+    assert_eq!(&names[..4], ["Motor", "Speed", "Depth", "Cut"]);
+}
+
+#[test]
+fn silent_until_a_sample_is_loaded_then_keys_scratch() {
+    let mut rig = Rig::new();
+    rig.send(NoteOnEvent::new(0, key(60), 1.0));
+    assert_eq!(peak(&rig.run(0.2)), 0.0, "no sample, no sound");
+    rig.send(NoteOffEvent::new(0, key(60), 0.0));
+
+    rig.load_sample(&tone_file("keys.wav"));
+
+    // CLAP note events.
+    rig.send(NoteOnEvent::new(0, key(60), 1.0));
+    assert!(peak(&rig.run(0.3)) > 0.05, "a move key scratches");
+    rig.send(NoteOffEvent::new(0, key(60), 0.0));
+    rig.run(1.5);
+    assert!(peak(&rig.run(0.1)) < 1e-3, "and stops after the key is released");
+
+    // Raw MIDI notes do the same.
+    rig.send(MidiEvent::new(0, 0, [0x90, 62, 100]));
+    assert!(peak(&rig.run(0.3)) > 0.05);
+    rig.send(MidiEvent::new(0, 0, [0x80, 62, 0]));
+    rig.run(1.5);
+    assert!(peak(&rig.run(0.1)) < 1e-3);
+
+    // The pitch wheel pushes the record by hand.
+    rig.send(MidiEvent::new(0, 0, [0xE0, 0x7F, 0x7F]));
+    assert!(peak(&rig.run(0.1)) > 0.01);
+}
+
+#[test]
+fn events_inside_a_block_are_applied_at_their_time() {
+    let mut rig = Rig::new();
+    rig.load_sample(&tone_file("timing.wav"));
+    let mut events = EventBuffer::new();
+    events.push(&ParamValueEvent::new(200, ClapId::new(1), Pckn::match_all(), 1.0));
+    let out = rig.block(&events);
+    assert_eq!(peak(&out[..200]), 0.0, "motor is still off before the event");
+    let later = rig.run(0.2);
+    assert!(peak(&later) > 0.05);
+}
+
+#[test]
+fn state_round_trips_between_instances() {
+    let mut a = Rig::new();
+    a.send(ParamValueEvent::new(0, ClapId::new(2), Pckn::match_all(), 2.5));
+    a.send(ParamValueEvent::new(0, ClapId::new(4), Pckn::match_all(), 0.25));
+    let saved = a.save();
+    assert!(saved.starts_with(b"{"));
+
+    let mut b = Rig::new();
+    assert_eq!(b.param(2), 1.0);
+    assert!(b.load(&saved));
+    assert_eq!(b.param(2), 2.5);
+    assert_eq!(b.param(4), 0.25);
+    assert_eq!(b.save(), saved);
+
+    assert!(!b.load(b"garbage"), "a damaged state is refused");
+    assert_eq!(b.param(2), 2.5, "and leaves the instance untouched");
+}
+
+#[test]
+fn a_missing_sample_file_is_survivable() {
+    let mut rig = Rig::new();
+    let mut state: serde_json::Value = serde_json::from_slice(&rig.save()).unwrap();
+    state["doc"]["sample_path"] = "/nonexistent/dir/gone.wav".into();
+    assert!(rig.load(&serde_json::to_vec(&state).unwrap()));
+    rig.send(NoteOnEvent::new(0, key(60), 1.0));
+    assert_eq!(peak(&rig.run(0.3)), 0.0);
+    // The reference to the file is kept, so the project can be fixed by restoring the file.
+    let again: serde_json::Value = serde_json::from_slice(&rig.save()).unwrap();
+    assert_eq!(again["doc"]["sample_path"], "/nonexistent/dir/gone.wav");
+}

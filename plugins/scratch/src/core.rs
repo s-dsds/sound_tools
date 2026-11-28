@@ -1,0 +1,305 @@
+//! State shared by the host-facing plugin, the audio thread and the editor window.
+//!
+//! [`Core`] owns the document, the loaded sample and the mailbox to the audio thread. It has no
+//! lifetime ties to the host, so the editor (which may run on its own thread) can hold it.
+
+use crate::doc::{self, Document, StateError};
+use crate::params;
+use plugin_kit::{Edits, Params, Retire};
+use scratch_engine::{loader, Peaks, Program, SampleData, Telemetry};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicI32, AtomicU32, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::thread::JoinHandle;
+
+/// A decoded sample and what is needed to draw it.
+#[derive(Clone)]
+pub struct Loaded {
+    pub data: Arc<SampleData>,
+    pub peaks: Arc<Peaks>,
+    pub path: PathBuf,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum SampleStatus {
+    Empty,
+    Loading(PathBuf),
+    Ready,
+    /// The file could not be loaded. Any previously loaded sample keeps playing.
+    Failed { path: PathBuf, message: String },
+}
+
+/// Messages to the audio thread.
+pub enum Command {
+    Sample(Option<Arc<SampleData>>),
+    Program(Arc<Program>),
+    NoteOn(u8),
+    NoteOff(u8),
+    StartMove(usize),
+    StopMove,
+    SelectCue(usize),
+    /// Move the needle to this position in seconds.
+    Seek(f64),
+}
+
+/// Latest engine state for the editor, written once per audio block.
+#[derive(Default)]
+pub struct TelemetryCell {
+    position: AtomicU64,
+    speed: AtomicU32,
+    phase: AtomicU32,
+    fader: AtomicU32,
+    active_move: AtomicI32,
+    cue: AtomicU32,
+}
+
+impl TelemetryCell {
+    pub fn store(&self, t: &Telemetry) {
+        self.position.store(t.position.to_bits(), Ordering::Relaxed);
+        self.speed.store(t.speed.to_bits(), Ordering::Relaxed);
+        self.phase.store(t.phase.to_bits(), Ordering::Relaxed);
+        self.fader.store(t.fader.to_bits(), Ordering::Relaxed);
+        self.active_move.store(t.active_move.map_or(-1, |i| i as i32), Ordering::Relaxed);
+        self.cue.store(t.cue as u32, Ordering::Relaxed);
+    }
+
+    pub fn load(&self) -> Telemetry {
+        Telemetry {
+            position: f64::from_bits(self.position.load(Ordering::Relaxed)),
+            speed: f32::from_bits(self.speed.load(Ordering::Relaxed)),
+            phase: f32::from_bits(self.phase.load(Ordering::Relaxed)),
+            fader: f32::from_bits(self.fader.load(Ordering::Relaxed)),
+            active_move: usize::try_from(self.active_move.load(Ordering::Relaxed)).ok(),
+            cue: self.cue.load(Ordering::Relaxed) as usize,
+        }
+    }
+}
+
+type Waker = Box<dyn Fn() + Send + Sync>;
+
+pub struct Core {
+    pub params: Params,
+    pub edits: Edits,
+    pub telemetry: TelemetryCell,
+    doc: Mutex<Document>,
+    sample: Mutex<Option<Loaded>>,
+    status: Mutex<SampleStatus>,
+    program: Mutex<Arc<Program>>,
+    commands: Mutex<Vec<Command>>,
+    retired_samples: Retire<SampleData>,
+    retired_programs: Retire<Program>,
+    load_generation: AtomicU64,
+    loaders: Mutex<Vec<JoinHandle<()>>>,
+    revision: AtomicU64,
+    waker: Mutex<Option<Waker>>,
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    // A panic elsewhere must not take the whole plugin down with it.
+    m.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+impl Core {
+    pub fn new() -> Arc<Self> {
+        let doc = Document::default();
+        let program = Arc::new(doc.compile());
+        let core = Self {
+            params: Params::new(&params::DEFS),
+            edits: Edits::default(),
+            telemetry: TelemetryCell::default(),
+            doc: Mutex::new(doc),
+            sample: Mutex::new(None),
+            status: Mutex::new(SampleStatus::Empty),
+            program: Mutex::new(Arc::clone(&program)),
+            commands: Mutex::new(Vec::with_capacity(256)),
+            retired_samples: Retire::default(),
+            retired_programs: Retire::default(),
+            load_generation: AtomicU64::new(0),
+            loaders: Mutex::new(Vec::new()),
+            revision: AtomicU64::new(0),
+            waker: Mutex::new(None),
+        };
+        core.retired_programs.keep(&program);
+        Arc::new(core)
+    }
+
+    // ---- document -----------------------------------------------------------------------------
+
+    pub fn document(&self) -> Document {
+        lock(&self.doc).clone()
+    }
+
+    /// Changes the document, then republishes it to the audio thread.
+    pub fn edit<R>(&self, change: impl FnOnce(&mut Document) -> R) -> R {
+        let (result, program) = {
+            let mut doc = lock(&self.doc);
+            let result = change(&mut doc);
+            doc.sanitize();
+            (result, Arc::new(doc.compile()))
+        };
+        self.publish(program);
+        result
+    }
+
+    fn publish(&self, program: Arc<Program>) {
+        self.retired_programs.keep(&program);
+        *lock(&self.program) = Arc::clone(&program);
+        self.send(Command::Program(program));
+        self.touch();
+    }
+
+    /// Counter that changes whenever the document, the sample or its status changes.
+    pub fn revision(&self) -> u64 {
+        self.revision.load(Ordering::Relaxed)
+    }
+
+    fn touch(&self) {
+        self.revision.fetch_add(1, Ordering::Relaxed);
+        if let Some(wake) = lock(&self.waker).as_ref() {
+            wake();
+        }
+    }
+
+    /// Called (from any thread) whenever something the editor shows has changed.
+    pub fn set_waker(&self, waker: Option<Waker>) {
+        *lock(&self.waker) = waker;
+    }
+
+    // ---- sample -------------------------------------------------------------------------------
+
+    pub fn sample(&self) -> Option<Loaded> {
+        lock(&self.sample).clone()
+    }
+
+    pub fn status(&self) -> SampleStatus {
+        lock(&self.status).clone()
+    }
+
+    /// Starts decoding `path` in the background and returns immediately.
+    pub fn load_sample(self: &Arc<Self>, path: &Path) {
+        let generation = self.load_generation.fetch_add(1, Ordering::SeqCst) + 1;
+        *lock(&self.status) = SampleStatus::Loading(path.to_owned());
+        self.touch();
+
+        let core = Arc::clone(self);
+        let path = path.to_owned();
+        let spawned = std::thread::Builder::new().name("scratch-load".into()).spawn({
+            let path = path.clone();
+            move || {
+                let result = loader::load(&path);
+                // A newer request (or shutdown) supersedes this one.
+                if core.load_generation.load(Ordering::SeqCst) != generation {
+                    return;
+                }
+                match result {
+                    Ok(data) => {
+                        let data = Arc::new(data);
+                        let peaks = Arc::new(Peaks::build(&data));
+                        core.install_sample(Some(Loaded { data, peaks, path }));
+                    }
+                    Err(e) => {
+                        *lock(&core.status) = SampleStatus::Failed { path, message: e.to_string() };
+                        core.touch();
+                    }
+                }
+            }
+        });
+        match spawned {
+            Ok(handle) => {
+                let mut loaders = lock(&self.loaders);
+                loaders.retain(|h| !h.is_finished());
+                loaders.push(handle);
+            }
+            Err(e) => {
+                *lock(&self.status) = SampleStatus::Failed { path, message: format!("cannot start loading: {e}") };
+                self.touch();
+            }
+        }
+    }
+
+    pub fn clear_sample(&self) {
+        self.load_generation.fetch_add(1, Ordering::SeqCst);
+        self.install_sample(None);
+    }
+
+    fn install_sample(&self, loaded: Option<Loaded>) {
+        if let Some(l) = &loaded {
+            self.retired_samples.keep(&l.data);
+        }
+        lock(&self.doc).sample_path = loaded.as_ref().map(|l| l.path.clone());
+        *lock(&self.status) = if loaded.is_some() { SampleStatus::Ready } else { SampleStatus::Empty };
+        let data = loaded.as_ref().map(|l| Arc::clone(&l.data));
+        *lock(&self.sample) = loaded;
+        self.send(Command::Sample(data));
+        self.touch();
+    }
+
+    // ---- audio thread mailbox -----------------------------------------------------------------
+
+    pub fn send(&self, command: Command) {
+        let mut commands = lock(&self.commands);
+        // Nothing drains the mailbox while the plugin is not running; do not let it grow forever.
+        if commands.len() >= 1024 {
+            commands.retain(|c| matches!(c, Command::Sample(_) | Command::Program(_)));
+        }
+        commands.push(command);
+    }
+
+    /// Audio thread: swaps the pending commands into `out` (which must be empty and
+    /// pre-allocated). Never waits; if the mailbox is busy the commands arrive next block.
+    pub fn take_commands(&self, out: &mut Vec<Command>) {
+        if let Ok(mut commands) = self.commands.try_lock() {
+            if !commands.is_empty() {
+                std::mem::swap(&mut *commands, out);
+            }
+        }
+    }
+
+    /// What a freshly activated audio processor should start from.
+    pub fn snapshot(&self) -> (Arc<Program>, Option<Arc<SampleData>>) {
+        // Anything still queued is already reflected in the snapshot.
+        lock(&self.commands).clear();
+        (Arc::clone(&lock(&self.program)), lock(&self.sample).as_ref().map(|l| Arc::clone(&l.data)))
+    }
+
+    // ---- saved state --------------------------------------------------------------------------
+
+    pub fn save_state(&self) -> Vec<u8> {
+        doc::save_state(&self.params, &lock(&self.doc))
+    }
+
+    /// Restores a saved state and starts reloading its sample.
+    pub fn load_state(self: &Arc<Self>, bytes: &[u8]) -> Result<(), StateError> {
+        let (values, doc) = doc::load_state(bytes)?;
+        self.params.reset();
+        for (key, value) in values {
+            if let Some(i) = self.params.index_of_key(&key) {
+                self.params.set(i, value);
+            }
+        }
+        let path = doc.sample_path.clone();
+        let program = Arc::new(doc.compile());
+        *lock(&self.doc) = doc;
+        self.publish(program);
+        self.send(Command::SelectCue(self.params.get(params::CUE) as usize));
+        // The previous project's sample must not keep playing, even if the new one fails to load.
+        self.clear_sample();
+        if let Some(path) = path {
+            lock(&self.doc).sample_path = Some(path.clone());
+            self.load_sample(&path);
+        }
+        Ok(())
+    }
+
+    /// Stops background work. Must be called before the plugin library can be unloaded.
+    pub fn shutdown(&self) {
+        self.load_generation.fetch_add(1, Ordering::SeqCst);
+        self.set_waker(None);
+        let handles: Vec<_> = lock(&self.loaders).drain(..).collect();
+        for handle in handles {
+            let _ = handle.join();
+        }
+        self.retired_samples.collect();
+        self.retired_programs.collect();
+    }
+}

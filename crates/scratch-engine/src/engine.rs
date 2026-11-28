@@ -25,6 +25,8 @@ const RELEASE_TIME: f64 = 0.030;
 /// Motor start and stop times.
 const MOTOR_START_TIME: f64 = 0.12;
 const MOTOR_STOP_TIME: f64 = 0.35;
+/// Time the constant part of the motor torque alone would need to go from rest to full speed.
+const SPIN_FLOOR_TIME: f64 = 1.5;
 /// Fastest the fader can travel fully open <-> closed.
 const FADER_TIME: f64 = 0.0015;
 /// Crossfade used when the needle jumps.
@@ -278,6 +280,7 @@ impl Engine {
                 && self.tail.is_none()
                 && !self.controls.motor
                 && self.vel.abs() < 1e-6 * self.ratio
+                && (self.offset_target() - self.offset[1]).abs() < 1e-3
                 && self.dc[0][1].abs() + self.dc[1][1].abs() < 1e-6)
     }
 
@@ -395,12 +398,10 @@ impl Engine {
         // Spring stiffness per sample; the clamp keeps the integrator stable at low sample rates.
         let spring_time = WEIGHT_MIN_TIME * WEIGHT_RANGE.powf(f64::from(c.weight.clamp(0.0, 1.0)));
         let w = (1.0 / (spring_time * self.sample_rate)).min(0.5);
-        let hand = f64::from((c.hand + self.midi_hand).clamp(-1.0, 1.0));
-        let offset_target = (f64::from(c.nudge.clamp(-1.0, 1.0)) * f64::from(program.nudge_range)
-            + hand * f64::from(program.hand_range))
-            * self.source_rate;
+        let offset_target = self.offset_target();
         let motor_vel_scale = if c.motor { self.ratio } else { 0.0 };
         let max_free_vel = 4.0 * self.ratio;
+        let spin_floor = self.ratio / (SPIN_FLOOR_TIME * self.sample_rate);
 
         for i in 0..frames {
             let s = &mut self.smoothed;
@@ -438,8 +439,11 @@ impl Engine {
                     self.spin_coef = self.coef(RELEASE_TIME);
                 }
             } else {
-                let goal = f64::from(s.pitch) * motor_vel_scale;
-                self.base_vel += (goal - self.base_vel) * self.spin_coef;
+                // Exponential approach plus a constant pull, so the platter reaches its speed (and
+                // a full stop) in finite time instead of creeping forever.
+                let diff = f64::from(s.pitch) * motor_vel_scale - self.base_vel;
+                let step = diff * self.spin_coef;
+                self.base_vel += step + (diff - step).clamp(-spin_floor, spin_floor);
                 self.base += self.base_vel;
             }
 
@@ -481,6 +485,15 @@ impl Engine {
     }
 
     // ---- internals ----------------------------------------------------------------------------
+
+    /// Where nudge and hand want the needle, relative to the base, in source samples.
+    fn offset_target(&self) -> f64 {
+        let c = &self.controls;
+        let hand = f64::from((c.hand + self.midi_hand).clamp(-1.0, 1.0));
+        (f64::from(c.nudge.clamp(-1.0, 1.0)) * f64::from(self.program.nudge_range)
+            + hand * f64::from(self.program.hand_range))
+            * self.source_rate
+    }
 
     fn coef(&self, seconds: f64) -> f64 {
         1.0 - (-1.0 / (seconds * self.sample_rate)).exp()
@@ -597,8 +610,9 @@ mod tests {
         run(&mut e, 1.5);
         assert!((e.telemetry().speed - 0.5).abs() < 1e-3);
         e.controls.motor = false;
-        run(&mut e, 3.0);
-        assert!(e.telemetry().speed.abs() < 1e-3);
+        run(&mut e, 1.5);
+        assert!(e.telemetry().speed.abs() < 1e-6, "the platter comes to a complete stop");
+        assert!(e.is_idle());
     }
 
     #[test]
