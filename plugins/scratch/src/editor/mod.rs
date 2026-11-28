@@ -5,6 +5,7 @@
 
 mod browser;
 mod lanes;
+mod settings;
 mod wave;
 
 use crate::core::{Command, Core, Loaded, SampleStatus};
@@ -37,6 +38,8 @@ pub struct Editor {
     view: View,
     selected: usize,
     browser: Option<Browser>,
+    /// The settings panel is open in place of the move editor.
+    settings_open: bool,
     last_dir: Option<PathBuf>,
     /// Key of the move being auditioned with the mouse.
     audition: Option<u8>,
@@ -58,12 +61,19 @@ impl Editor {
             view: View { start: 0.0, span: 1.0 },
             selected: 0,
             browser: None,
+            settings_open: false,
             last_dir: None,
             audition: None,
             hint: "",
             shown_hint: "",
             core,
         }
+    }
+
+    /// Opens the settings panel (closing the file browser).
+    pub fn show_settings(&mut self) {
+        self.browser = None;
+        self.settings_open = true;
     }
 
     /// Pulls the latest document and sample from the core if anything changed.
@@ -122,10 +132,20 @@ impl Editor {
 
         let load = rect.take_left(74.0).centered(74.0, 28.0);
         if ui.button_ex(Ui::id("load"), load, "Load", self.browser.is_some(), t.accent) {
+            self.settings_open = false;
             self.browser = match self.browser.take() {
                 Some(_) => None,
                 None => Some(Browser::new(self.sample_path.as_deref().or(self.last_dir.as_deref().map(|d| d.join("x")).as_deref()))),
             };
+        }
+        rect.take_left(8.0);
+        let settings = rect.take_left(74.0).centered(74.0, 28.0);
+        if ui.button_ex(Ui::id("settings"), settings, "Settings", self.settings_open, t.accent) {
+            if self.settings_open {
+                self.settings_open = false;
+            } else {
+                self.show_settings();
+            }
         }
         rect.take_left(12.0);
 
@@ -410,6 +430,15 @@ impl App for Editor {
                     self.browser = None;
                 }
             }
+        } else if self.settings_open {
+            let action = settings::frame(ui, area, &self.doc.settings, self.doc.cues.len(), self.doc.moves.len());
+            if let Some(next) = action.changed {
+                self.doc.settings = next.clone();
+                self.core.edit(move |d| d.settings = next);
+            }
+            if action.close {
+                self.settings_open = false;
+            }
         } else {
             let list = area.take_left(214.0);
             area.take_left(10.0);
@@ -421,7 +450,7 @@ impl App for Editor {
             self.hint = "drag a knob up/down   Shift: fine   wheel: nudge   double-click: reset   every knob can be automated or MIDI-learned in the host";
         }
         if self.hint.is_empty() {
-            self.hint = "hold a play arrow to audition a move   cue keys start at C2, move keys at C4";
+            self.hint = "hold a play arrow to audition a move   play the cue and move keys from your keyboard (see Settings)";
         }
         if self.hint != self.shown_hint {
             // The hint line is drawn before some of the areas that set it; show it next frame.
@@ -448,7 +477,7 @@ fn blank_move(number: usize) -> MoveDef {
 }
 
 /// Note name with middle C (60) as C4.
-fn note_name(key: u8) -> String {
+pub(super) fn note_name(key: u8) -> String {
     const NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
     format!("{}{}", NAMES[usize::from(key % 12)], i32::from(key / 12) - 1)
 }

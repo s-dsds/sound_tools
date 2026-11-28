@@ -1,6 +1,6 @@
 //! The editor in a standalone window, without a host or audio. For development and screenshots.
 //!
-//! scratch-dev [--sample FILE] [--snapshot OUT.png] [--browser] [--move N] [--cue SECONDS]...
+//! scratch-dev [--sample FILE] [--snapshot OUT.png] [--browser] [--settings] [--move N] [--cue SECONDS]...
 
 use scratch::core::Core;
 use scratch::doc::Cue;
@@ -12,7 +12,7 @@ use ui_kit::{open, WindowOptions};
 
 fn main() {
     let mut args = std::env::args().skip(1);
-    let (mut sample, mut snapshot, mut cues, mut playing) = (None, None, Vec::new(), None);
+    let (mut sample, mut snapshot, mut cues, mut playing, mut settings) = (None, None, Vec::new(), None, false);
     while let Some(arg) = args.next() {
         let mut value = || args.next().unwrap_or_else(|| panic!("{arg} needs a value"));
         match arg.as_str() {
@@ -20,6 +20,7 @@ fn main() {
             "--snapshot" => snapshot = Some(Snapshot { path: value().into(), frame: 4 }),
             "--cue" => cues.push(value().parse::<f64>().expect("--cue takes seconds")),
             "--move" => playing = Some(value().parse::<usize>().expect("--move takes an index")),
+            "--settings" => settings = true,
             other => panic!("unknown argument {other}"),
         }
     }
@@ -46,7 +47,11 @@ fn main() {
         let core = core.clone();
         move |waker| {
             core.set_waker(Some(Box::new(move || waker.wake())));
-            Editor::new(core)
+            let mut editor = Editor::new(core);
+            if settings {
+                editor.show_settings();
+            }
+            editor
         }
     })
     .expect("cannot open window");
