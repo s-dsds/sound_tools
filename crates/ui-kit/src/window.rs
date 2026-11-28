@@ -1,0 +1,445 @@
+//! Opens a window and runs an [`App`] in it.
+//!
+//! The window can be embedded in a host-provided parent or stand on its own. On Linux it runs on
+//! its own thread, so an [`App`] must only share thread-safe state with the rest of the plugin.
+
+use crate::geom::{Pos, Rect};
+use crate::input::{Input, Key};
+use crate::paint::{Canvas, Fonts, Painter};
+use crate::theme::Theme;
+use crate::ui::{Ui, UiState};
+use baseview::dpi::LogicalSize;
+use baseview::gl::{GlConfig, GlContext, Profile};
+use baseview::host::Host;
+use baseview::{
+    DropData, DropEffect, Event, EventStatus, HandlerError, MouseButton, MouseCursor, MouseEvent, ParentWindowHandle,
+    ScrollDelta, TimerHandle, Window, WindowContext, WindowEvent, WindowHandler, WindowSettings, WindowSize,
+    WindowWaker,
+};
+use femtovg::renderer::OpenGl;
+use keyboard_types::{KeyState, Modifiers, NamedKey};
+use std::cell::RefCell;
+use std::time::{Duration, Instant};
+
+const REGULAR_FONT: &[u8] = include_bytes!("../assets/Inter-Regular.ttf");
+const BOLD_FONT: &[u8] = include_bytes!("../assets/Inter-SemiBold.ttf");
+/// How often [`App::poll`] runs.
+const POLL_INTERVAL: Duration = Duration::from_millis(33);
+const DOUBLE_CLICK_TIME: Duration = Duration::from_millis(350);
+const DOUBLE_CLICK_DISTANCE: f32 = 5.0;
+
+/// An editor. It describes its whole interface every frame.
+pub trait App: 'static {
+    fn frame(&mut self, ui: &mut Ui);
+
+    /// Called about 30 times a second. Return true when something the window shows has changed
+    /// outside of user input, to get a new frame.
+    fn poll(&mut self) -> bool {
+        false
+    }
+}
+
+/// Requests a new frame from any thread.
+#[derive(Clone)]
+pub struct Waker(WindowWaker);
+
+impl Waker {
+    pub fn wake(&self) {
+        self.0.request_redraw();
+    }
+}
+
+/// Save the window's contents to a PNG after a few frames, then close it.
+#[cfg(feature = "snapshot")]
+#[derive(Clone, Debug)]
+pub struct Snapshot {
+    pub path: std::path::PathBuf,
+    /// Frame (starting at 1) to capture.
+    pub frame: u64,
+}
+
+pub struct WindowOptions {
+    pub title: String,
+    /// Initial size in logical pixels.
+    pub width: f32,
+    pub height: f32,
+    pub min_size: Option<(f32, f32)>,
+    pub resizable: bool,
+    /// Window to embed into. `None` opens a standalone window.
+    pub parent: Option<ParentWindowHandle>,
+    /// Create the window only once a parent is given with `Window::set_parent`.
+    pub wait_for_parent: bool,
+    /// Scale to use when the platform does not report one.
+    pub fallback_scale: Option<f64>,
+    pub theme: Theme,
+    #[cfg(feature = "snapshot")]
+    pub snapshot: Option<Snapshot>,
+}
+
+impl Default for WindowOptions {
+    fn default() -> Self {
+        Self {
+            title: String::new(),
+            width: 800.0,
+            height: 600.0,
+            min_size: None,
+            resizable: false,
+            parent: None,
+            wait_for_parent: false,
+            fallback_scale: None,
+            theme: Theme::default(),
+            #[cfg(feature = "snapshot")]
+            snapshot: None,
+        }
+    }
+}
+
+/// Opens a window running the app built by `make_app`. Dropping the returned handle closes it.
+pub fn open<A: App>(
+    options: WindowOptions,
+    host: Option<Host>,
+    make_app: impl FnOnce(Waker) -> A + Send + 'static,
+) -> Result<Window, baseview::Error> {
+    // femtovg anti-aliases in the shader, so no multisampling; it needs a stencil buffer.
+    let gl_config = GlConfig { version: (3, 2), profile: Profile::Core, stencil_bits: 8, samples: None, srgb: false, ..GlConfig::default() };
+    let mut settings = WindowSettings::new()
+        .with_title(options.title.clone())
+        .with_size(LogicalSize::new(f64::from(options.width), f64::from(options.height)))
+        .with_resizable(options.resizable)
+        .with_wait_for_parent(options.wait_for_parent)
+        .with_fallback_scale_factor(options.fallback_scale)
+        .with_gl_config(gl_config);
+    if let Some((w, h)) = options.min_size {
+        settings = settings.with_min_size(LogicalSize::new(f64::from(w), f64::from(h)));
+    }
+    settings.parent = options.parent.clone();
+
+    let theme = options.theme.clone();
+    #[cfg(feature = "snapshot")]
+    let snapshot = options.snapshot.clone();
+    Window::create_with_host(
+        settings,
+        move |ctx: WindowContext| -> Result<Handler<A>, HandlerError> {
+            let gl = ctx.gl_context().ok_or_else(|| HandlerError::from(SetupError("no OpenGL context")))?;
+            // SAFETY: the context belongs to this window and is only ever used on the thread
+            // running this handler; it is released again at the end of every use.
+            unsafe { gl.make_current() }.map_err(|e| HandlerError::from_boxed(Box::new(e)))?;
+            // SAFETY: the loader returns pointers from the context made current just above.
+            let renderer = unsafe { OpenGl::new_from_function(|name| gl.get_proc_address_from_str(name)) };
+            let built = renderer.and_then(Canvas::new).and_then(|mut canvas| {
+                let fonts = Fonts { regular: canvas.add_font_mem(REGULAR_FONT)?, bold: canvas.add_font_mem(BOLD_FONT)? };
+                Ok((canvas, fonts))
+            });
+            // SAFETY: see above.
+            let _ = unsafe { gl.make_not_current() };
+            let (canvas, fonts) = built.map_err(|e| HandlerError::from_boxed(Box::new(e)))?;
+
+            let app = make_app(Waker(ctx.waker()));
+            let timer = ctx.create_timer(POLL_INTERVAL).ok();
+            let now = Instant::now();
+            Ok(Handler {
+                state: RefCell::new(State {
+                    canvas,
+                    fonts,
+                    app,
+                    ui: UiState::default(),
+                    input: Input::default(),
+                    theme,
+                    size: ctx.size(),
+                    started: now,
+                    last_frame: now,
+                    last_press: None,
+                    cursor: MouseCursor::Default,
+                    frame: 0,
+                    #[cfg(feature = "snapshot")]
+                    snapshot,
+                }),
+                gl,
+                ctx,
+                _timer: timer,
+            })
+        },
+        host,
+    )
+}
+
+#[derive(Debug)]
+struct SetupError(&'static str);
+
+impl std::fmt::Display for SetupError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
+impl std::error::Error for SetupError {}
+
+struct State<A> {
+    canvas: Canvas,
+    fonts: Fonts,
+    app: A,
+    ui: UiState,
+    input: Input,
+    theme: Theme,
+    size: WindowSize,
+    started: Instant,
+    last_frame: Instant,
+    last_press: Option<(Instant, Pos)>,
+    cursor: MouseCursor,
+    frame: u64,
+    #[cfg(feature = "snapshot")]
+    snapshot: Option<Snapshot>,
+}
+
+struct Handler<A> {
+    state: RefCell<State<A>>,
+    gl: GlContext,
+    ctx: WindowContext,
+    _timer: Option<TimerHandle>,
+}
+
+impl<A: App> WindowHandler for Handler<A> {
+    fn draw(&self) -> Result<(), HandlerError> {
+        let Ok(mut guard) = self.state.try_borrow_mut() else { return Ok(()) };
+        let s = &mut *guard;
+        let (width, height) = (s.size.physical.width.max(1), s.size.physical.height.max(1));
+        let scale = s.size.scale_factor as f32;
+
+        let now = Instant::now();
+        s.input.dt = now.duration_since(s.last_frame).as_secs_f32().min(0.25);
+        s.input.time = now.duration_since(s.started).as_secs_f64();
+        s.last_frame = now;
+        s.frame += 1;
+
+        // SAFETY: only this thread uses the context; it is released below.
+        unsafe { self.gl.make_current() }.map_err(|e| HandlerError::from_boxed(Box::new(e)))?;
+        s.canvas.set_size(width, height, 1.0);
+        s.canvas.reset();
+        s.canvas.clear_rect(0, 0, width, height, s.theme.bg.into());
+        s.canvas.scale(scale, scale);
+        {
+            let bounds = Rect::new(0.0, 0.0, width as f32 / scale, height as f32 / scale);
+            let painter = Painter { canvas: &mut s.canvas, fonts: s.fonts };
+            let mut ui = Ui::new(painter, &s.input, &s.theme, bounds, &mut s.ui);
+            s.app.frame(&mut ui);
+            ui.finish();
+        }
+        s.canvas.flush();
+
+        #[cfg(feature = "snapshot")]
+        if s.snapshot.as_ref().is_some_and(|snap| snap.frame <= s.frame) {
+            if let Some(snap) = s.snapshot.take() {
+                match s.canvas.screenshot() {
+                    Ok(image) => {
+                        if let Err(e) = write_png(&snap.path, &image) {
+                            eprintln!("snapshot failed: {e}");
+                        }
+                    }
+                    Err(e) => eprintln!("snapshot failed: {e:?}"),
+                }
+                self.ctx.request_close();
+            }
+        }
+
+        let swapped = self.gl.swap_buffers();
+        // SAFETY: see above.
+        let _ = unsafe { self.gl.make_not_current() };
+        swapped.map_err(|e| HandlerError::from_boxed(Box::new(e)))?;
+
+        s.input.end_frame();
+        if s.ui.cursor != s.cursor {
+            s.cursor = s.ui.cursor;
+            let _ = self.ctx.set_mouse_cursor(s.cursor);
+        }
+        #[cfg(feature = "snapshot")]
+        let animate = s.ui.redraw || s.snapshot.is_some();
+        #[cfg(not(feature = "snapshot"))]
+        let animate = s.ui.redraw;
+        if animate {
+            self.ctx.request_redraw();
+        }
+        Ok(())
+    }
+
+    fn resized(&self, new_size: WindowSize) -> Result<(), HandlerError> {
+        if let Ok(mut s) = self.state.try_borrow_mut() {
+            s.size = new_size;
+        }
+        self.ctx.request_redraw();
+        Ok(())
+    }
+
+    fn on_timer(&self, _timer: &TimerHandle) {
+        let changed = self.state.try_borrow_mut().is_ok_and(|mut s| s.app.poll());
+        if changed {
+            self.ctx.request_redraw();
+        }
+    }
+
+    fn on_event(&self, event: Event) -> EventStatus {
+        let Ok(mut guard) = self.state.try_borrow_mut() else { return EventStatus::Ignored };
+        let s = &mut *guard;
+        let scale = s.size.scale_factor as f32;
+        let input = &mut s.input;
+        let move_to = |input: &mut Input, x: f64, y: f64, modifiers: Modifiers| {
+            let pos = Pos::new(x as f32 / scale, y as f32 / scale);
+            input.mouse_delta = input.mouse_delta + (pos - input.mouse);
+            input.mouse = pos;
+            input.mouse_in = true;
+            set_modifiers(input, modifiers);
+        };
+        let status = match event {
+            Event::Mouse(mouse) => match mouse {
+                MouseEvent::CursorMoved { position, modifiers } => {
+                    move_to(input, position.x, position.y, modifiers);
+                    EventStatus::Captured
+                }
+                MouseEvent::ButtonPressed { button, modifiers } => {
+                    set_modifiers(input, modifiers);
+                    match button {
+                        MouseButton::Left => {
+                            let now = Instant::now();
+                            input.double = s.last_press.is_some_and(|(at, pos)| {
+                                now.duration_since(at) < DOUBLE_CLICK_TIME && pos.distance(input.mouse) < DOUBLE_CLICK_DISTANCE
+                            });
+                            // A third quick press starts over instead of chaining doubles.
+                            s.last_press = (!input.double).then_some((now, input.mouse));
+                            input.pressed = true;
+                            input.down = true;
+                            let _ = self.ctx.focus();
+                        }
+                        MouseButton::Right => input.right_pressed = true,
+                        _ => {}
+                    }
+                    EventStatus::Captured
+                }
+                MouseEvent::ButtonReleased { button, modifiers } => {
+                    set_modifiers(input, modifiers);
+                    if button == MouseButton::Left {
+                        input.released = true;
+                        input.down = false;
+                    }
+                    EventStatus::Captured
+                }
+                MouseEvent::WheelScrolled { delta, modifiers } => {
+                    set_modifiers(input, modifiers);
+                    let (x, y) = match delta {
+                        ScrollDelta::Lines { x, y } => (x, y),
+                        ScrollDelta::Pixels { x, y } => (x / 40.0, y / 40.0),
+                    };
+                    input.wheel = input.wheel + Pos::new(x, y);
+                    EventStatus::Captured
+                }
+                MouseEvent::CursorEntered => {
+                    input.mouse_in = true;
+                    EventStatus::Captured
+                }
+                MouseEvent::CursorLeft => {
+                    input.mouse_in = false;
+                    EventStatus::Captured
+                }
+                MouseEvent::DragEntered { position, modifiers, data } | MouseEvent::DragMoved { position, modifiers, data } => {
+                    move_to(input, position.x, position.y, modifiers);
+                    input.drag_hover = matches!(data, DropData::Files(_));
+                    if input.drag_hover {
+                        EventStatus::AcceptDrop(DropEffect::Copy)
+                    } else {
+                        EventStatus::Ignored
+                    }
+                }
+                MouseEvent::DragLeft => {
+                    input.drag_hover = false;
+                    EventStatus::Captured
+                }
+                MouseEvent::DragDropped { position, modifiers, data } => {
+                    move_to(input, position.x, position.y, modifiers);
+                    input.drag_hover = false;
+                    match data {
+                        DropData::Files(files) => {
+                            input.dropped.extend(files);
+                            EventStatus::AcceptDrop(DropEffect::Copy)
+                        }
+                        _ => EventStatus::Ignored,
+                    }
+                }
+                _ => EventStatus::Ignored,
+            },
+            Event::Keyboard(key) => {
+                set_modifiers(input, key.modifiers);
+                if key.state == KeyState::Down {
+                    let shortcut = key.modifiers.intersects(Modifiers::CONTROL | Modifiers::META | Modifiers::ALT);
+                    match &key.key {
+                        keyboard_types::Key::Character(text) => {
+                            if text == " " {
+                                input.keys.push(Key::Space);
+                            }
+                            if let Some(c) = text.chars().next().filter(|_| text.chars().count() == 1) {
+                                input.keys.push(Key::Char(c.to_ascii_lowercase()));
+                            }
+                            if !shortcut {
+                                input.text.push_str(text);
+                            }
+                        }
+                        keyboard_types::Key::Named(named) => {
+                            let mapped = match named {
+                                NamedKey::Enter => Some(Key::Enter),
+                                NamedKey::Escape => Some(Key::Escape),
+                                NamedKey::Backspace => Some(Key::Backspace),
+                                NamedKey::Delete => Some(Key::Delete),
+                                NamedKey::ArrowLeft => Some(Key::Left),
+                                NamedKey::ArrowRight => Some(Key::Right),
+                                NamedKey::ArrowUp => Some(Key::Up),
+                                NamedKey::ArrowDown => Some(Key::Down),
+                                NamedKey::Tab => Some(Key::Tab),
+                                NamedKey::Home => Some(Key::Home),
+                                NamedKey::End => Some(Key::End),
+                                _ => None,
+                            };
+                            input.keys.extend(mapped);
+                        }
+                    }
+                }
+                // Leave keys to the host (transport, shortcuts) unless a text box is using them.
+                if s.ui.wants_keyboard() {
+                    EventStatus::Captured
+                } else {
+                    EventStatus::Ignored
+                }
+            }
+            Event::Window(WindowEvent::Unfocused) => {
+                // A release that happened elsewhere would otherwise leave a drag stuck.
+                if input.down {
+                    input.down = false;
+                    input.released = true;
+                }
+                EventStatus::Ignored
+            }
+            Event::Window(_) => EventStatus::Ignored,
+            _ => EventStatus::Ignored,
+        };
+        self.ctx.request_redraw();
+        status
+    }
+}
+
+fn set_modifiers(input: &mut Input, modifiers: Modifiers) {
+    input.shift = modifiers.contains(Modifiers::SHIFT);
+    input.ctrl = modifiers.intersects(Modifiers::CONTROL | Modifiers::META);
+    input.alt = modifiers.contains(Modifiers::ALT);
+}
+
+#[cfg(feature = "snapshot")]
+fn write_png(path: &std::path::Path, image: &femtovg::imgref::ImgVec<femtovg::rgb::RGBA8>) -> Result<(), Box<dyn std::error::Error>> {
+    let file = std::io::BufWriter::new(std::fs::File::create(path)?);
+    let mut encoder = png::Encoder::new(file, image.width() as u32, image.height() as u32);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    let mut writer = encoder.write_header()?;
+    let mut bytes = Vec::with_capacity(image.width() * image.height() * 4);
+    for px in image.pixels() {
+        // The window is opaque; ignore whatever alpha the framebuffer holds.
+        bytes.extend_from_slice(&[px.r, px.g, px.b, 255]);
+    }
+    writer.write_image_data(&bytes)?;
+    Ok(())
+}

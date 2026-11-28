@@ -1,0 +1,24 @@
+//! A small immediate-mode UI toolkit for plugin editors.
+//!
+//! * [`window`]: opens a window (embedded in a host or standalone) and runs an [`App`] in it.
+//! * [`paint`]: vector drawing in logical pixels.
+//! * [`ui`]: per-frame context with input, interaction and the standard widgets.
+//! * [`theme`]: the look.
+//!
+//! Every frame the [`App`] describes the whole interface from scratch; widgets return what the
+//! user did to them. There is no retained widget tree to keep in sync with the plugin state.
+
+pub mod geom;
+pub mod input;
+pub mod paint;
+pub mod theme;
+pub mod ui;
+pub mod window;
+
+pub use baseview::MouseCursor;
+pub use geom::{Pos, Rect};
+pub use input::{Input, Key};
+pub use paint::{Align, Color, Painter, Text};
+pub use theme::Theme;
+pub use ui::{Interaction, KnobStyle, Slide, Ui};
+pub use window::{open, App, Waker, WindowOptions};

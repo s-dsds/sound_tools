@@ -1,0 +1,77 @@
+//! What the user did since the previous frame.
+
+use crate::geom::Pos;
+use std::path::PathBuf;
+
+/// Keys the toolkit understands. Printable text arrives in [`Input::text`] instead.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Key {
+    Enter,
+    Escape,
+    Backspace,
+    Delete,
+    Left,
+    Right,
+    Up,
+    Down,
+    Tab,
+    Space,
+    Home,
+    End,
+    /// A letter or digit key (lower case), for shortcuts.
+    Char(char),
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Input {
+    /// Pointer position in logical pixels.
+    pub mouse: Pos,
+    /// Pointer movement since the previous frame.
+    pub mouse_delta: Pos,
+    /// The pointer is over the window.
+    pub mouse_in: bool,
+    /// Left button is held.
+    pub down: bool,
+    /// Left button went down / up since the previous frame.
+    pub pressed: bool,
+    pub released: bool,
+    /// The press was the second of a double click.
+    pub double: bool,
+    pub right_pressed: bool,
+    /// Scroll since the previous frame, in lines. Positive `y` scrolls up / zooms in.
+    pub wheel: Pos,
+    pub shift: bool,
+    pub ctrl: bool,
+    pub alt: bool,
+    /// Keys pressed since the previous frame (including auto-repeat).
+    pub keys: Vec<Key>,
+    /// Text typed since the previous frame.
+    pub text: String,
+    /// Files dropped on the window since the previous frame.
+    pub dropped: Vec<PathBuf>,
+    /// Files are being dragged over the window.
+    pub drag_hover: bool,
+    /// Seconds since the previous frame.
+    pub dt: f32,
+    /// Seconds since the window opened.
+    pub time: f64,
+}
+
+impl Input {
+    pub fn key(&self, key: Key) -> bool {
+        self.keys.contains(&key)
+    }
+
+    /// Clears everything that describes a single frame, keeping held state.
+    pub(crate) fn end_frame(&mut self) {
+        self.mouse_delta = Pos::default();
+        self.pressed = false;
+        self.released = false;
+        self.double = false;
+        self.right_pressed = false;
+        self.wheel = Pos::default();
+        self.keys.clear();
+        self.text.clear();
+        self.dropped.clear();
+    }
+}

@@ -1,0 +1,22 @@
+[package]
+name = "ui-kit"
+description = "Small immediate-mode UI toolkit for plugin editors: a window, a GPU vector painter and a handful of widgets."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[features]
+default = []
+# Lets a window save its first frames as a PNG and close. For visual tests and docs.
+snapshot = ["dep:png"]
+
+[dependencies]
+baseview = { version = "0.4.2", features = ["opengl"] }
+femtovg = { version = "0.28.0", default-features = false, features = ["textlayout"] }
+keyboard-types = "0.8"
+png = { version = "0.18", optional = true }
+
+[[example]]
+name = "gallery"
+required-features = ["snapshot"]
