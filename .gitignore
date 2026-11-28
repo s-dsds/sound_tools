@@ -1,0 +1,4 @@
+/target
+*.clap
+*.vst3
+/out

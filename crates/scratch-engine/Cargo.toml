@@ -1,0 +1,22 @@
+[package]
+name = "scratch-engine"
+description = "Vinyl scratch engine: record physics, scratch moves, cue points. No plugin or UI code."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[features]
+default = []
+# Audio file decoding (off the audio thread only).
+decode = ["dep:symphonia"]
+
+[dependencies]
+serde = { workspace = true }
+symphonia = { version = "0.6.1", optional = true, default-features = false, features = [
+    "flac", "wav", "pcm", "ogg", "vorbis", "mp3", "aiff", "opt-simd",
+] }
+
+[[example]]
+name = "render"
+required-features = ["decode"]
