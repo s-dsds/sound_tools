@@ -249,4 +249,4 @@ impl PluginStateImpl for MainThread<'_> {
     }
 }
 
-clack_export_entry!(SinglePluginEntry<ScratchPlugin>);
+plugin_kit::export_entry!(SinglePluginEntry<ScratchPlugin>);

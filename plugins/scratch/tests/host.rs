@@ -2,10 +2,9 @@
 
 use clack_extensions::params::{ParamInfoBuffer, PluginParams};
 use clack_extensions::state::PluginState;
-use clack_host::events::event_types::{MidiEvent, NoteOffEvent, NoteOnEvent, ParamValueEvent};
+use clack_host::events::event_types::{MidiEvent, NoteOffEvent, NoteOnEvent, ParamValueEvent, TransportEvent};
 use clack_host::prelude::*;
-use clack_plugin::entry::SinglePluginEntry;
-use scratch::{ScratchPlugin, PLUGIN_ID};
+use scratch::PLUGIN_ID;
 use std::ffi::CString;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -36,7 +35,9 @@ impl HostHandlers for TestHost {
 }
 
 fn new_instance() -> PluginInstance<TestHost> {
-    let entry = PluginEntry::load_from_clack::<SinglePluginEntry<ScratchPlugin>>(c"/test/scratch.clap").unwrap();
+    // Through the exported `clap_entry`, exactly what a host finds in the .clap file.
+    // SAFETY: the descriptor is the plugin's own static entry point.
+    let entry = unsafe { PluginEntry::load_from_raw(&scratch::clap_entry, c"/test/scratch.clap") }.unwrap();
     let info = HostInfo::new("test host", "dsds", "", "0").unwrap();
     let id = CString::new(PLUGIN_ID).unwrap();
     {
@@ -64,6 +65,10 @@ impl Rig {
 
     /// Processes one block with `events` at its start; returns the left channel.
     fn block(&mut self, events: &EventBuffer) -> Vec<f32> {
+        self.block_with(events, None)
+    }
+
+    fn block_with(&mut self, events: &EventBuffer, transport: Option<&TransportEvent>) -> Vec<f32> {
         let mut buffers = [[9.0f32; BLOCK]; 2];
         let mut out_events = EventBuffer::new();
         let mut outputs = self.ports.with_output_buffers([AudioPortBuffer {
@@ -79,7 +84,7 @@ impl Rig {
                 &InputEvents::from_buffer(events),
                 &mut OutputEvents::from_buffer(&mut out_events),
                 None,
-                None,
+                transport,
             )
             .unwrap();
         assert!(buffers.iter().flatten().all(|v| v.is_finite() && v.abs() <= 2.0), "bad output");
@@ -241,6 +246,71 @@ fn events_inside_a_block_are_applied_at_their_time() {
     assert_eq!(peak(&out[..200]), 0.0, "motor is still off before the event");
     let later = rig.run(0.2);
     assert!(peak(&later) > 0.05);
+}
+
+/// A transport block as a host fills it in: playing at `tempo`, header complete.
+fn transport(tempo: f64) -> TransportEvent {
+    use clap_sys::events::{clap_event_header, clap_event_transport, CLAP_EVENT_TRANSPORT, CLAP_TRANSPORT_HAS_TEMPO};
+    // SAFETY: the struct is plain numbers; all-zero is a valid value.
+    let mut raw: clap_event_transport = unsafe { std::mem::zeroed() };
+    raw.header = clap_event_header {
+        size: std::mem::size_of::<clap_event_transport>() as u32,
+        time: 0,
+        space_id: 0,
+        type_: CLAP_EVENT_TRANSPORT,
+        flags: 0,
+    };
+    raw.flags = CLAP_TRANSPORT_HAS_TEMPO;
+    raw.tempo = tempo;
+    TransportEvent::from_raw(&raw)
+}
+
+#[test]
+fn follows_the_host_tempo() {
+    // Baby is one beat long: with the key released it ends after one beat of host time.
+    let still_playing_after = |tempo: f64, seconds: f64| {
+        let mut rig = Rig::new();
+        rig.load_sample(&tone_file(&format!("tempo-{tempo}.wav")));
+        let transport = transport(tempo);
+        let mut events = EventBuffer::new();
+        events.push(&NoteOnEvent::new(0, key(60), 1.0));
+        events.push(&NoteOffEvent::new(1, key(60), 0.0));
+        rig.block_with(&events, Some(&transport));
+        let empty = EventBuffer::new();
+        let mut last = Vec::new();
+        for _ in 0..(seconds * SR / BLOCK as f64) as usize {
+            last = rig.block_with(&empty, Some(&transport));
+        }
+        peak(&last) > 1e-3
+    };
+    assert!(still_playing_after(60.0, 0.6), "one beat at 60 bpm lasts a second");
+    assert!(!still_playing_after(240.0, 0.6), "one beat at 240 bpm lasts a quarter second");
+}
+
+#[test]
+fn tolerates_a_host_that_leaves_the_transport_header_blank() {
+    // Seen in the wild: the transport pointer is set and its tempo is right, but the event
+    // header was never filled in. The plugin must keep running and still read the tempo.
+    let mut rig = Rig::new();
+    rig.load_sample(&tone_file("blank-header.wav"));
+    let mut transport = transport(240.0);
+    // SAFETY: only the header's type tag is changed; the test never reads it back as a transport.
+    unsafe { transport.as_raw_mut() }.header.type_ = 0;
+    unsafe { transport.as_raw_mut() }.header.size = 0;
+
+    let mut events = EventBuffer::new();
+    events.push(&NoteOnEvent::new(0, key(60), 1.0));
+    events.push(&NoteOffEvent::new(1, key(60), 0.0));
+    rig.block_with(&events, Some(&transport));
+    let empty = EventBuffer::new();
+    let mut heard = 0.0f32;
+    let mut last = Vec::new();
+    for _ in 0..(0.6 * SR / BLOCK as f64) as usize {
+        last = rig.block_with(&empty, Some(&transport));
+        heard = heard.max(peak(&last));
+    }
+    assert!(heard > 0.05, "the move plays");
+    assert!(peak(&last) < 1e-3, "and it ran at the host's 240 bpm, not the manual 100");
 }
 
 #[test]

@@ -594,6 +594,7 @@ version = "0.1.0"
 dependencies = [
  "clack-extensions",
  "clack-plugin",
+ "clap-sys",
  "ui-kit",
 ]
 
@@ -730,6 +731,7 @@ dependencies = [
  "clack-extensions",
  "clack-host",
  "clack-plugin",
+ "clap-sys",
  "plugin-kit",
  "raw-window-handle",
  "scratch-engine",

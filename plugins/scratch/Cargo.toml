@@ -31,3 +31,4 @@ serde_json = { workspace = true }
 clack-host = { version = "0.2.0", default-features = false, features = ["clack-plugin"] }
 clack-extensions = { workspace = true, features = ["clack-host"] }
 raw-window-handle = "0.6"
+clap-sys = "0.5.0"
