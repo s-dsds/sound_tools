@@ -346,7 +346,7 @@ impl Editor {
                 lo: 0.0,
                 hi: 1.0,
                 color: t.accent2,
-                snap_y: 1.0,
+                snap_y: 0.25,
                 new_shape: Shape::Hold,
                 filled: true,
                 min_points: 1,

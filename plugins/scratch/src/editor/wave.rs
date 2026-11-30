@@ -1,7 +1,7 @@
 //! The sample display: overview strip, zoomable waveform, cue flags and the needle.
 
 use super::Editor;
-use crate::core::Command;
+use crate::core::{Command, AUDITION_KEY};
 use crate::doc::Cue;
 use crate::params::CUE;
 use scratch_engine::{Peaks, MAX_CUES};
@@ -150,11 +150,14 @@ impl Editor {
                 select = Some(index);
             }
         } else if it.pressed {
-            self.core.send(Command::Seek(mouse_time));
+            self.core.send(Command::PlayHere { index: self.selected, seconds: mouse_time });
+        }
+        if it.released {
+            self.core.send(Command::NoteOff(AUDITION_KEY));
         }
         if it.hovered {
             ui.set_cursor(MouseCursor::Crosshair);
-            self.hint = "click: move the needle   double-click: add a cue   drag a cue flag: move it   right-click a flag: remove it   wheel: zoom   Shift+wheel: scroll";
+            self.hint = "click: play the selected move here   double-click: add a cue   drag a cue flag: move it   right-click a flag: remove it   wheel: zoom   Shift+wheel: scroll";
         }
 
         if let Some((i, seconds)) = dragged {

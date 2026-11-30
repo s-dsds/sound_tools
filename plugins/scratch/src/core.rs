@@ -8,7 +8,7 @@ use crate::params;
 use plugin_kit::{Edits, Params, Retire};
 use scratch_engine::{loader, Peaks, Program, SampleData, Telemetry};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicI32, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 
@@ -29,6 +29,9 @@ pub enum SampleStatus {
     Failed { path: PathBuf, message: String },
 }
 
+/// The pseudo-key of moves started with the mouse, so releasing the button can end them.
+pub const AUDITION_KEY: u8 = u8::MAX;
+
 /// Messages to the audio thread.
 pub enum Command {
     Sample(Option<Arc<SampleData>>),
@@ -40,6 +43,9 @@ pub enum Command {
     SelectCue(usize),
     /// Move the needle to this position in seconds.
     Seek(f64),
+    /// Move the needle to `seconds` and start move `index` from there, held until
+    /// `NoteOff(AUDITION_KEY)`.
+    PlayHere { index: usize, seconds: f64 },
 }
 
 /// Latest engine state for the editor, written once per audio block.
@@ -105,6 +111,7 @@ pub struct Core {
     load_generation: AtomicU64,
     loaders: Mutex<Vec<JoinHandle<()>>>,
     revision: AtomicU64,
+    motor_when_stopped: AtomicBool,
     waker: Mutex<Option<Waker>>,
     host_notifier: Mutex<Option<Waker>>,
 }
@@ -118,6 +125,7 @@ impl Core {
     pub fn new() -> Arc<Self> {
         let doc = Document::default();
         let program = Arc::new(doc.compile());
+        let motor_when_stopped = doc.settings.motor_when_stopped;
         let core = Self {
             params: Params::new(&params::DEFS),
             edits: Edits::default(),
@@ -132,6 +140,7 @@ impl Core {
             load_generation: AtomicU64::new(0),
             loaders: Mutex::new(Vec::new()),
             revision: AtomicU64::new(0),
+            motor_when_stopped: AtomicBool::new(motor_when_stopped),
             waker: Mutex::new(None),
             host_notifier: Mutex::new(None),
         };
@@ -151,10 +160,16 @@ impl Core {
             let mut doc = lock(&self.doc);
             let result = change(&mut doc);
             doc.sanitize();
+            self.motor_when_stopped.store(doc.settings.motor_when_stopped, Ordering::Relaxed);
             (result, Arc::new(doc.compile()))
         };
         self.publish(program);
         result
+    }
+
+    /// Audio thread: whether the motor may run while the host transport is stopped.
+    pub fn motor_when_stopped(&self) -> bool {
+        self.motor_when_stopped.load(Ordering::Relaxed)
     }
 
     fn publish(&self, program: Arc<Program>) {
@@ -316,6 +331,7 @@ impl Core {
         }
         let path = doc.sample_path.clone();
         let program = Arc::new(doc.compile());
+        self.motor_when_stopped.store(doc.settings.motor_when_stopped, Ordering::Relaxed);
         *lock(&self.doc) = doc;
         self.publish(program);
         self.send(Command::SelectCue(self.params.get(params::CUE) as usize));

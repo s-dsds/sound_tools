@@ -31,11 +31,21 @@ pub struct Settings {
     pub hand_cc: Option<u8>,
     /// The pitch wheel pushes the record.
     pub bend_hand: bool,
+    /// The motor keeps running while the host transport is stopped.
+    pub motor_when_stopped: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { cue_base: 36, move_base: 60, hand_range_ms: 500.0, position_range_ms: 1000.0, hand_cc: Some(1), bend_hand: true }
+        Self {
+            cue_base: 36,
+            move_base: 60,
+            hand_range_ms: 500.0,
+            position_range_ms: 1000.0,
+            hand_cc: Some(1),
+            bend_hand: true,
+            motor_when_stopped: false,
+        }
     }
 }
 

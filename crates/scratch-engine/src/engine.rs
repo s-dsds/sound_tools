@@ -351,9 +351,19 @@ impl Engine {
     }
 
     pub fn start_move(&mut self, index: usize, key: u8) {
+        self.begin_move(index, key, true);
+    }
+
+    /// Like [`Engine::start_move`], but the move starts from wherever the needle is, even if it
+    /// would normally jump to the cue first.
+    pub fn start_move_here(&mut self, index: usize, key: u8) {
+        self.begin_move(index, key, false);
+    }
+
+    fn begin_move(&mut self, index: usize, key: u8, honor_cue: bool) {
         let Some(mv) = self.program.moves.get(index) else { return };
         let (from_cue, start) = (mv.from_cue, f64::from(mv.motion_at(0.0)) * self.throw(mv));
-        if from_cue {
+        if from_cue && honor_cue {
             if let Some(&seconds) = self.program.cues.get(self.cue) {
                 self.jump_by(seconds * self.source_rate - self.base);
             }
@@ -700,6 +710,25 @@ mod tests {
         // A 440 Hz sine at 0.5 moves at most ~0.03 per sample; a hard cut would jump by up to 1.0.
         assert!(worst < 0.05, "largest sample-to-sample step {worst}");
         assert_eq!(e.telemetry().cue, 0);
+    }
+
+    #[test]
+    fn a_move_started_here_ignores_its_cue() {
+        let from_cue = |here: bool| {
+            let mut e = engine();
+            assert!(e.program().moves[0].from_cue, "Baby starts from the cue");
+            e.seek(4.0);
+            run(&mut e, 0.05);
+            if here {
+                e.start_move_here(0, 60);
+            } else {
+                e.start_move(0, 60);
+            }
+            run(&mut e, 0.05);
+            e.telemetry().position
+        };
+        assert!((from_cue(false) - 1.0).abs() < 0.3, "jumped to the first cue, at 1 s");
+        assert!((from_cue(true) - 4.0).abs() < 0.3, "stayed at the needle");
     }
 
     #[test]

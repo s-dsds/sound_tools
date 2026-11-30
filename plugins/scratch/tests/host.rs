@@ -248,7 +248,7 @@ fn events_inside_a_block_are_applied_at_their_time() {
     assert!(peak(&later) > 0.05);
 }
 
-/// A transport block as a host fills it in: playing at `tempo`, header complete.
+/// A transport block as a host fills it in: at `tempo`, header complete, not rolling.
 fn transport(tempo: f64) -> TransportEvent {
     use clap_sys::events::{clap_event_header, clap_event_transport, CLAP_EVENT_TRANSPORT, CLAP_TRANSPORT_HAS_TEMPO};
     // SAFETY: the struct is plain numbers; all-zero is a valid value.
@@ -263,6 +263,64 @@ fn transport(tempo: f64) -> TransportEvent {
     raw.flags = CLAP_TRANSPORT_HAS_TEMPO;
     raw.tempo = tempo;
     TransportEvent::from_raw(&raw)
+}
+
+/// Like [`transport`], with the host's play state set.
+fn transport_playing(tempo: f64, playing: bool) -> TransportEvent {
+    let mut event = transport(tempo);
+    if playing {
+        // SAFETY: only the flags word is changed, to a valid combination of transport flags.
+        unsafe { event.as_raw_mut() }.flags |= clap_sys::events::CLAP_TRANSPORT_IS_PLAYING;
+    }
+    event
+}
+
+#[test]
+fn the_motor_follows_the_host_transport() {
+    let motor_on = ParamValueEvent::new(0, ClapId::new(1), Pckn::match_all(), 1.0);
+    let heard = |transport: Option<TransportEvent>, motor_when_stopped: bool, name: &str| {
+        let mut rig = Rig::new();
+        rig.load_sample(&tone_file(name));
+        if motor_when_stopped {
+            let mut state: serde_json::Value = serde_json::from_slice(&rig.save()).unwrap();
+            state["doc"]["settings"]["motor_when_stopped"] = true.into();
+            assert!(rig.load(&serde_json::to_vec(&state).unwrap()));
+            rig.load_sample(&tone_file(name));
+        }
+        let mut events = EventBuffer::new();
+        events.push(&motor_on);
+        rig.block_with(&events, transport.as_ref());
+        let empty = EventBuffer::new();
+        let mut out = Vec::new();
+        for _ in 0..(0.3 * SR / BLOCK as f64) as usize {
+            out.extend(rig.block_with(&empty, transport.as_ref()));
+        }
+        peak(&out) > 0.05
+    };
+    assert!(!heard(Some(transport_playing(120.0, false)), false, "stopped.wav"), "stopped host, motor held back");
+    assert!(heard(Some(transport_playing(120.0, true)), false, "playing.wav"), "playing host");
+    assert!(heard(None, false, "none.wav"), "no transport at all");
+    assert!(heard(Some(transport_playing(120.0, false)), true, "allowed.wav"), "allowed while stopped");
+    // A host that passes a transport block but fills in no flags is not saying "stopped".
+    let mut blank = transport_playing(120.0, false);
+    // SAFETY: zero is a valid flags value.
+    unsafe { blank.as_raw_mut() }.flags = 0;
+    assert!(heard(Some(blank), false, "blank-flags.wav"), "host that does not report its state");
+}
+
+#[test]
+fn keys_still_scratch_while_the_host_is_stopped() {
+    let mut rig = Rig::new();
+    rig.load_sample(&tone_file("stopped-keys.wav"));
+    let stopped = transport_playing(120.0, false);
+    let mut events = EventBuffer::new();
+    events.push(&NoteOnEvent::new(0, key(60), 1.0));
+    let mut out = rig.block_with(&events, Some(&stopped));
+    let empty = EventBuffer::new();
+    for _ in 0..(0.3 * SR / BLOCK as f64) as usize {
+        out.extend(rig.block_with(&empty, Some(&stopped)));
+    }
+    assert!(peak(&out) > 0.05);
 }
 
 #[test]

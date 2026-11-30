@@ -4,7 +4,7 @@ use super::note_name;
 use crate::doc::Settings;
 use ui_kit::{Align, Key, Rect, Text, Ui};
 
-const ROW: f32 = 38.0;
+const ROW: f32 = 35.0;
 const LABEL_W: f32 = 540.0;
 const CONTROL_W: f32 = 300.0;
 const STEP_W: f32 = 32.0;
@@ -84,9 +84,9 @@ pub fn frame(ui: &mut Ui, rect: Rect, settings: &Settings, cues: usize, moves: u
     let mut row = |ui: &mut Ui, label: &str, description: &str| {
         let mut row = inner.take_top(ROW);
         ui.p.rect(Rect::new(row.x, row.y, row.w, 1.0), t.border.alpha(0.35));
-        row.take_top(3.0);
+        row.take_top(2.0);
         let mut text = row.take_left(LABEL_W);
-        ui.p.text_in(text.take_top(18.0), label, Text::new(t.font, t.text));
+        ui.p.text_in(text.take_top(17.0), label, Text::new(t.font, t.text));
         ui.p.text_in(text, description, Text::new(t.font_small, t.text_faint));
         row.take_left(12.0);
         row.take_left(CONTROL_W).centered(CONTROL_W, 28.0)
@@ -125,9 +125,21 @@ pub fn frame(ui: &mut Ui, rect: Rect, settings: &Settings, cues: usize, moves: u
     }
     ui.p.text_in(value, if next.bend_hand { "On" } else { "Off" }, Text::new(t.font, t.text_dim).align(Align::Right));
 
+    let control = row(
+        ui,
+        "Motor runs while the host is stopped",
+        "Off: the record only spins while the host is playing. On: it spins whenever Motor is on.",
+    );
+    let mut switch = control;
+    let value = switch.take_right(70.0);
+    if ui.toggle(Ui::id("settings-motor-stopped"), switch.take_left(40.0), "", settings.motor_when_stopped, t.accent) {
+        next.motor_when_stopped = !settings.motor_when_stopped;
+    }
+    ui.p.text_in(value, if next.motor_when_stopped { "On" } else { "Off" }, Text::new(t.font, t.text_dim).align(Align::Right));
+
     if zones_overlap(next.cue_base, cues, next.move_base, moves) {
-        let warning = inner.take_bottom(16.0);
-        ui.p.text_in(warning, "Cue keys and move keys overlap: overlapping keys fire the move.", Text::new(t.font, t.danger));
+        // In the title bar: the rows leave no room below them.
+        ui.p.text_in(bar, "Cue keys and move keys overlap: overlapping keys fire the move.", Text::new(t.font, t.danger).align(Align::Right));
     }
 
     SettingsAction { close, changed: (next != *settings).then_some(next) }
