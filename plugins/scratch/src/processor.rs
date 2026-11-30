@@ -58,6 +58,8 @@ impl<'a> PluginAudioProcessor<'a, Shared<'a>, MainThread<'a>> for Processor<'a> 
             self.host_bpm = transport.flags.contains(TransportFlags::HAS_TEMPO).then_some(transport.tempo);
         }
 
+        self.core.set_live_bpm(params::tempo(&self.core.params, self.host_bpm));
+
         let frames = audio.frames_count() as usize;
         let mut port = audio.output_port(0).ok_or(PluginError::Message("no output port"))?;
         let mut channels = port.channels()?.into_f32().ok_or(PluginError::Message("expected 32-bit output"))?;

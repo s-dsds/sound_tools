@@ -165,9 +165,13 @@ fn key(k: u16) -> Pckn {
 
 /// Writes a 3 s, 16-bit mono WAV of a 440 Hz tone and returns its path.
 fn tone_file(name: &str) -> PathBuf {
+    tone_file_of(name, 3)
+}
+
+fn tone_file_of(name: &str, seconds: u32) -> PathBuf {
     let rate = 44_100u32;
     let samples: Vec<i16> =
-        (0..rate * 3).map(|i| ((std::f64::consts::TAU * 440.0 * f64::from(i) / f64::from(rate)).sin() * 16_000.0) as i16).collect();
+        (0..rate * seconds).map(|i| ((std::f64::consts::TAU * 440.0 * f64::from(i) / f64::from(rate)).sin() * 16_000.0) as i16).collect();
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"RIFF");
     bytes.extend_from_slice(&(36 + samples.len() as u32 * 2).to_le_bytes());
@@ -401,6 +405,29 @@ fn a_missing_sample_file_is_survivable() {
     // The reference to the file is kept, so the project can be fixed by restoring the file.
     let again: serde_json::Value = serde_json::from_slice(&rig.save()).unwrap();
     assert_eq!(again["doc"]["sample_path"], "/nonexistent/dir/gone.wav");
+}
+
+#[test]
+fn a_shorter_sample_drops_the_cues_past_its_end() {
+    let long = tone_file_of("long-for-cues.wav", 8);
+    let short = tone_file_of("short-for-cues.wav", 1);
+    let mut rig = Rig::new();
+    let mut state: serde_json::Value = serde_json::from_slice(&rig.save()).unwrap();
+    state["doc"]["cues"] = serde_json::json!([{"seconds": 0.0}, {"seconds": 0.5}, {"seconds": 5.0}]);
+    state["params"]["cue"] = 2.0.into();
+    assert!(rig.load(&serde_json::to_vec(&state).unwrap()));
+
+    let cues = |rig: &mut Rig| -> Vec<f64> {
+        let state: serde_json::Value = serde_json::from_slice(&rig.save()).unwrap();
+        state["doc"]["cues"].as_array().unwrap().iter().map(|c| c["seconds"].as_f64().unwrap()).collect()
+    };
+    rig.load_sample(&long);
+    assert_eq!(cues(&mut rig), vec![0.0, 0.5, 5.0], "all fit in the long sample");
+    assert_eq!(rig.param(10), 2.0);
+
+    rig.load_sample(&short);
+    assert_eq!(cues(&mut rig), vec![0.0, 0.5]);
+    assert_eq!(rig.param(10), 0.0, "the selected cue was among those removed");
 }
 
 // ---- editor window ------------------------------------------------------------------------

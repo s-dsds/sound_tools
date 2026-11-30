@@ -13,7 +13,7 @@ use crate::doc::{Document, MAX_MOVES};
 use crate::params;
 use browser::{Browser, BrowserAction};
 use plugin_kit::Edit;
-use scratch_engine::{KeyMode, MoveDef, Shape, Telemetry};
+use scratch_engine::{pass_seconds, preview, Preview, KeyMode, MoveDef, Shape, Telemetry};
 use std::path::PathBuf;
 use std::sync::Arc;
 use ui_kit::{Align, App, Color, KnobStyle, MouseCursor, Pos, Rect, Slide, Text, Ui};
@@ -25,6 +25,16 @@ pub const HEIGHT: f32 = 680.0;
 const LENGTHS: [(&str, f32); 7] = [("1/4 beat", 0.25), ("1/2 beat", 0.5), ("1 beat", 1.0), ("2 beats", 2.0), ("4 beats", 4.0), ("8 beats", 8.0), ("16 beats", 16.0)];
 const MODES: [(&str, KeyMode); 3] = [("Loop while held", KeyMode::Loop), ("Play once", KeyMode::OneShot), ("Stop on release", KeyMode::Gate)];
 const STROKE_RANGE: (f32, f32) = (10.0, 2000.0);
+
+/// Points in the ghost lines; the lanes are a few hundred pixels wide.
+const GHOST_POINTS: usize = 400;
+
+/// The move preview for one combination of move and knobs, so it is only recomputed on change.
+struct Ghost {
+    key: (MoveDef, scratch_engine::Controls, f64),
+    preview: Preview,
+    seconds: f64,
+}
 
 pub struct Editor {
     core: Arc<Core>,
@@ -45,6 +55,9 @@ pub struct Editor {
     audition: Option<u8>,
     /// Help for whatever is under the pointer, collected while the frame is built.
     hint: &'static str,
+    ghost: Option<Ghost>,
+    /// Waveform window to show instead of the whole file (development snapshots).
+    pinned_view: Option<(f64, f64)>,
     /// The hint collected by the previous frame; this is what the hint line draws.
     shown_hint: &'static str,
 }
@@ -65,9 +78,21 @@ impl Editor {
             last_dir: None,
             audition: None,
             hint: "",
+            ghost: None,
+            pinned_view: None,
             shown_hint: "",
             core,
         }
+    }
+
+    /// Shows `span` seconds of the sample from `start` once it is loaded.
+    pub fn pin_view(&mut self, start: f64, span: f64) {
+        self.pinned_view = Some((start, span));
+    }
+
+    /// Selects the move shown in the move editor.
+    pub fn select_move(&mut self, index: usize) {
+        self.selected = index;
     }
 
     /// Opens the settings panel (closing the file browser).
@@ -93,6 +118,9 @@ impl Editor {
             self.view = View { start: 0.0, span: self.sample.as_ref().map_or(1.0, |s| s.data.duration().max(0.01)) };
         }
         self.selected = self.selected.min(self.doc.moves.len().saturating_sub(1));
+        if let (Some((start, span)), Some(_)) = (self.pinned_view, &self.sample) {
+            self.view = View { start, span };
+        }
     }
 
     fn apply(&self, index: usize, slide: Slide) {
@@ -308,12 +336,30 @@ impl Editor {
         inner.take_top(8.0);
         let hint = inner.take_bottom(16.0);
         if ui.hovers(inner) {
-            self.hint = "double-click: add or remove a point   drag a point: move it   drag a line up/down: bend it   right-click a point: shape   Shift: no snapping";
+            self.hint = "pale line: effect of the knobs   double-click: add/remove point   drag a line: bend   right-click a point: shape   Shift: no snap";
         }
         ui.p.text_in(hint, self.shown_hint, Text::new(t.font_small, t.text_faint));
         inner.take_bottom(4.0);
         let fader_rect = inner.take_bottom((inner.h * 0.34).round());
         inner.take_bottom(6.0);
+        let controls = params::controls(&self.core.params);
+        let bpm = self.core.live_bpm();
+        // Only the knobs that shape the preview belong in the key; the rest would recompute it for nothing.
+        let shaping = scratch_engine::Controls { motor: false, pitch: 1.0, nudge: 0.0, hand: 0.0, volume: 1.0, ..controls };
+        if self.ghost.as_ref().map_or(true, |g| g.key.0 != mv || g.key.1 != shaping || g.key.2 != bpm) {
+            let compiled = mv.compile();
+            self.ghost = Some(Ghost {
+                preview: preview(&compiled, &shaping, bpm, GHOST_POINTS),
+                seconds: pass_seconds(&compiled, &shaping, bpm),
+                key: (mv.clone(), shaping, bpm),
+            });
+        }
+        let ghost = self.ghost.as_ref();
+        let note = ghost.map_or_else(String::new, |g| match g.seconds {
+            s if !s.is_finite() => String::new(),
+            s if s < 10.0 => format!("{s:.2} s"),
+            s => format!("{s:.1} s"),
+        });
         let playhead = (self.telemetry.active_move == Some(self.selected)).then_some(self.telemetry.phase);
         let mut changed = lanes::lane(
             ui,
@@ -332,6 +378,8 @@ impl Editor {
                 min_points: 2,
                 beats: mv.length_beats,
                 playhead,
+                ghost: ghost.map(|g| g.preview.motion.as_slice()),
+                note: &note,
             },
             &mut mv.motion,
         );
@@ -352,6 +400,8 @@ impl Editor {
                 min_points: 1,
                 beats: mv.length_beats,
                 playhead,
+                ghost: ghost.map(|g| g.preview.fader.as_slice()),
+                note: "",
             },
             &mut mv.fader,
         );

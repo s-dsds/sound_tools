@@ -4,7 +4,7 @@ use super::Editor;
 use crate::core::{Command, AUDITION_KEY};
 use crate::doc::Cue;
 use crate::params::CUE;
-use scratch_engine::{Peaks, MAX_CUES};
+use scratch_engine::{Peaks, SampleData, MAX_CUES};
 use ui_kit::{Align, Color, MouseCursor, Pos, Rect, Text, Ui};
 
 /// The visible time range, in seconds.
@@ -30,24 +30,36 @@ impl View {
     }
 }
 
-/// Fills the min/max envelope of `start..end` (seconds) into `rect`.
-fn draw_wave(ui: &mut Ui, rect: Rect, peaks: &Peaks, rate: f64, start: f64, end: f64, color: Color) {
+/// Fills the min/max envelope of `start..end` (seconds) into `rect`. Zoomed in far enough that the
+/// peak pyramid would be blockier than the pixels, it traces the interpolated signal instead.
+fn draw_wave(ui: &mut Ui, rect: Rect, data: &SampleData, peaks: &Peaks, start: f64, end: f64, color: Color) {
+    let rate = data.sample_rate();
     let columns = rect.w.max(1.0) as usize;
     let per_px = (end - start) * rate / columns as f64;
     let mid = rect.y + rect.h * 0.5;
     let half = rect.h * 0.5 * 0.94;
+    let raw = per_px < 2.0 * Peaks::BASE as f64;
+    let thick = if raw { 0.75 } else { 0.5 };
     let mut top = Vec::with_capacity(columns * 2 + 2);
     let mut bottom = Vec::with_capacity(columns);
     for i in 0..=columns {
         let a = start * rate + per_px * i as f64;
-        let [lo, hi] = peaks.range(a, a + per_px.max(1.0), per_px);
+        let [lo, hi] = if raw { data.range(a, a + per_px) } else { peaks.range(a, a + per_px.max(1.0), per_px) };
         let x = rect.x + i as f32;
         // Keep at least a hairline so silence still reads as a line.
-        top.push(Pos::new(x, mid - hi.clamp(-1.0, 1.0) * half - 0.5));
-        bottom.push(Pos::new(x, mid - lo.clamp(-1.0, 1.0) * half + 0.5));
+        top.push(Pos::new(x, mid - hi.clamp(-1.0, 1.0) * half - thick));
+        bottom.push(Pos::new(x, mid - lo.clamp(-1.0, 1.0) * half + thick));
     }
     top.extend(bottom.into_iter().rev());
     ui.p.polygon(&top, color);
+}
+
+const FLAG_GAP: f32 = 4.0;
+
+/// The cue's number and the key that triggers it (empty when the key would be out of MIDI range).
+fn flag_labels(index: usize, cue_base: u8) -> (String, String) {
+    let key = u8::try_from(usize::from(cue_base) + index).ok().filter(|k| *k < 128).map(super::note_name);
+    ((index + 1).to_string(), key.unwrap_or_default())
 }
 
 fn time_label(seconds: f64) -> String {
@@ -75,7 +87,6 @@ impl Editor {
             return;
         };
         let duration = sample.data.duration();
-        let rate = sample.data.sample_rate();
         self.view.clamp(duration);
         let telemetry = self.telemetry;
         let whole = View { start: 0.0, span: duration };
@@ -90,7 +101,7 @@ impl Editor {
         if it.hovered || it.held {
             ui.set_cursor(MouseCursor::EwResize);
         }
-        draw_wave(ui, ov, &sample.peaks, rate, 0.0, duration, t.text_faint);
+        draw_wave(ui, ov, &sample.data, &sample.peaks, 0.0, duration, t.text_faint);
         let window = Rect::new(whole.x(ov, self.view.start), overview.y + 1.0, (self.view.span / duration) as f32 * ov.w, overview.h - 2.0);
         ui.p.rrect(window, 3.0, t.text.alpha(0.10));
         ui.p.rrect_stroke(window, 3.0, 1.0, t.text.alpha(0.35));
@@ -100,6 +111,8 @@ impl Editor {
         let body = rect.inset_xy(1.0, 1.0);
         let view = self.view;
         let flag_h = 18.0;
+        let ink = Color::hex(0x14161b);
+        let (bold, regular) = (Text::new(t.font_small, ink).bold(), Text::new(t.font_small, ink));
 
         // Cue flags sit on top of the waveform, so they get the pointer first.
         let cue_base = Ui::id("cue");
@@ -109,8 +122,11 @@ impl Editor {
         let mut flags = Vec::with_capacity(self.doc.cues.len());
         for (i, cue) in self.doc.cues.iter().enumerate() {
             let x = view.x(body, cue.seconds);
-            let flag = Rect::new(x, body.y, 22.0, flag_h);
-            let visible = x >= body.x - 22.0 && x <= body.right();
+            let (number, key) = flag_labels(i, self.doc.settings.cue_base);
+            let (number_w, key_w) = (ui.p.text_width(&number, bold), ui.p.text_width(&key, regular));
+            let width = (number_w + if key.is_empty() { 0.0 } else { FLAG_GAP + key_w } + 10.0).max(22.0);
+            let flag = Rect::new(x, body.y, width, flag_h);
+            let visible = x >= body.x - width && x <= body.right();
             if visible {
                 let it = ui.interact(Ui::id_n(cue_base, i), flag.intersect(&body));
                 if it.pressed {
@@ -126,7 +142,7 @@ impl Editor {
                     ui.set_cursor(MouseCursor::EwResize);
                 }
             }
-            flags.push((x, flag, visible));
+            flags.push((x, flag, visible, (number, number_w, key)));
         }
 
         let it = ui.interact(Ui::id("wave"), body);
@@ -157,7 +173,7 @@ impl Editor {
         }
         if it.hovered {
             ui.set_cursor(MouseCursor::Crosshair);
-            self.hint = "click: play the selected move here   double-click: add a cue   drag a cue flag: move it   right-click a flag: remove it   wheel: zoom   Shift+wheel: scroll";
+            self.hint = "click: play the move here   double-click: add cue   drag flag: move   right-click flag: remove   wheel: zoom   Shift+wheel: scroll";
         }
 
         if let Some((i, seconds)) = dragged {
@@ -200,11 +216,11 @@ impl Editor {
             p.hline(body.x, body.right(), body.y + body.h * 0.5, t.border.alpha(0.5));
         });
         let wave_rect = Rect::new(body.x, body.y + flag_h, body.w, body.h - flag_h - 14.0);
-        draw_wave(ui, wave_rect, &sample.peaks, rate, view.start, view.start + view.span, t.text_dim.mix(t.text, 0.25));
+        draw_wave(ui, wave_rect, &sample.data, &sample.peaks, view.start, view.start + view.span, t.text_dim.mix(t.text, 0.25));
 
         let current_cue = self.core.params.get(CUE) as usize;
         ui.p.clipped(body, |p| {
-            for (i, (x, flag, visible)) in flags.iter().enumerate() {
+            for (i, (x, flag, visible, (number, number_w, key))) in flags.iter().enumerate() {
                 if !visible {
                     continue;
                 }
@@ -212,8 +228,11 @@ impl Editor {
                 let color = if selected { t.accent } else { t.text_dim };
                 p.vline(*x, body.y, body.bottom(), color.alpha(if selected { 0.9 } else { 0.55 }));
                 p.rrect(Rect::new(flag.x, flag.y, flag.w, flag.h - 2.0), 3.0, color);
-                let style = Text::new(t.font_small, Color::hex(0x14161b)).bold().align(Align::Center);
-                p.text(Pos::new(flag.x + flag.w * 0.5, flag.y + (flag.h - 2.0) * 0.5), &(i + 1).to_string(), style);
+                let key_w = if key.is_empty() { 0.0 } else { FLAG_GAP + p.text_width(key, regular) };
+                let left = flag.x + (flag.w - number_w - key_w) * 0.5;
+                let y = flag.y + (flag.h - 2.0) * 0.5;
+                p.text(Pos::new(left, y), number, bold.align(Align::Left));
+                p.text(Pos::new(left + number_w + FLAG_GAP, y), key, regular.align(Align::Left));
             }
             // The needle.
             let x = view.x(body, telemetry.position);

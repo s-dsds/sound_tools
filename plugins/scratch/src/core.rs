@@ -111,6 +111,8 @@ pub struct Core {
     load_generation: AtomicU64,
     loaders: Mutex<Vec<JoinHandle<()>>>,
     revision: AtomicU64,
+    /// Tempo (f64 bits) the audio thread last passed to the engine, for the editor's previews.
+    live_bpm: AtomicU64,
     motor_when_stopped: AtomicBool,
     waker: Mutex<Option<Waker>>,
     host_notifier: Mutex<Option<Waker>>,
@@ -140,6 +142,7 @@ impl Core {
             load_generation: AtomicU64::new(0),
             loaders: Mutex::new(Vec::new()),
             revision: AtomicU64::new(0),
+            live_bpm: AtomicU64::new(params::DEFS[params::BPM].default.to_bits()),
             motor_when_stopped: AtomicBool::new(motor_when_stopped),
             waker: Mutex::new(None),
             host_notifier: Mutex::new(None),
@@ -165,6 +168,16 @@ impl Core {
         };
         self.publish(program);
         result
+    }
+
+    /// Audio thread: records the tempo in use.
+    pub fn set_live_bpm(&self, bpm: f64) {
+        self.live_bpm.store(bpm.to_bits(), Ordering::Relaxed);
+    }
+
+    /// The tempo the engine last ran at (the manual default until the audio thread has run).
+    pub fn live_bpm(&self) -> f64 {
+        f64::from_bits(self.live_bpm.load(Ordering::Relaxed))
     }
 
     /// Audio thread: whether the motor may run while the host transport is stopped.
@@ -278,7 +291,24 @@ impl Core {
         if let Some(l) = &loaded {
             self.retired_samples.keep(&l.data);
         }
-        lock(&self.doc).sample_path = loaded.as_ref().map(|l| l.path.clone());
+        // Cues past the end of the new sample could not be reached in the waveform to delete them.
+        // The pruned program goes out first, then the cue selection, then the sample, which parks
+        // the needle on the (already valid) selected cue.
+        match &loaded {
+            Some(l) => {
+                let current = self.params.get(params::CUE) as usize;
+                let (duration, path) = (l.data.duration(), l.path.clone());
+                let next = self.edit(|d| {
+                    d.sample_path = Some(path);
+                    d.drop_cues_beyond(duration, current)
+                });
+                if next != current {
+                    self.param_set(params::CUE, next as f64);
+                    self.send(Command::SelectCue(next));
+                }
+            }
+            None => lock(&self.doc).sample_path = None,
+        }
         *lock(&self.status) = if loaded.is_some() { SampleStatus::Ready } else { SampleStatus::Empty };
         let data = loaded.as_ref().map(|l| Arc::clone(&l.data));
         *lock(&self.sample) = loaded;

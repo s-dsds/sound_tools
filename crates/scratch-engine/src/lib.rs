@@ -5,6 +5,7 @@
 //! * [`sample`]: decoded audio held in memory, plus a peak pyramid for drawing.
 //! * [`interp`]: band-limited variable-speed reading (works at any speed, including reverse).
 //! * [`curve`] / [`moves`]: the editable description of a scratch move and its compiled form.
+//! * [`preview`]: what a move does under the current knobs, for drawing.
 //! * [`engine`]: the record itself: motor, hand, moves, cues, fader.
 
 pub mod curve;
@@ -13,9 +14,11 @@ pub mod interp;
 #[cfg(feature = "decode")]
 pub mod loader;
 pub mod moves;
+pub mod preview;
 pub mod sample;
 
 pub use curve::{Curve, Point, Shape};
 pub use engine::{Controls, Engine, Program, Telemetry, MAX_CUES};
 pub use moves::{factory_moves, CompiledMove, KeyMode, MoveDef};
+pub use preview::{pass_seconds, preview, Preview};
 pub use sample::{Peaks, SampleData};

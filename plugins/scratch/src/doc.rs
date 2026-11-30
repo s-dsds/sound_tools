@@ -93,6 +93,21 @@ impl Document {
         s.hand_cc = s.hand_cc.filter(|&cc| cc < 120);
     }
 
+    /// Removes every cue at or past `seconds` (the end of a newly loaded sample, where the waveform
+    /// cannot reach them) and returns where the cue at index `current` ended up: shifted down past
+    /// the removed ones, or 0 if it was removed itself. Call `sanitize` afterwards; it puts back a
+    /// cue at 0 if none are left.
+    pub fn drop_cues_beyond(&mut self, seconds: f64, current: usize) -> usize {
+        let survivors = self.cues.iter().take(current).filter(|c| c.seconds < seconds).count();
+        let kept = self.cues.get(current).is_some_and(|c| c.seconds < seconds);
+        self.cues.retain(|c| c.seconds < seconds);
+        if kept {
+            survivors
+        } else {
+            0
+        }
+    }
+
     /// What the audio thread plays from.
     pub fn compile(&self) -> Program {
         Program {
@@ -202,6 +217,51 @@ mod tests {
         assert_eq!(doc.cues[0].seconds, 0.0);
         assert_eq!(doc.settings.hand_range_ms, 10.0);
         assert_eq!(doc.moves.len(), factory_moves().len());
+    }
+
+    fn cues_at(times: &[f64]) -> Document {
+        Document { cues: times.iter().map(|&seconds| Cue { seconds, name: String::new() }).collect(), ..Document::default() }
+    }
+
+    fn times(doc: &Document) -> Vec<f64> {
+        doc.cues.iter().map(|c| c.seconds).collect()
+    }
+
+    #[test]
+    fn drop_cues_beyond_keeps_the_current_cue_when_it_survives() {
+        let mut doc = cues_at(&[0.0, 9.0, 1.0, 2.0, 7.0]);
+        assert_eq!(doc.drop_cues_beyond(5.0, 3), 2);
+        assert_eq!(times(&doc), vec![0.0, 1.0, 2.0]);
+        // A cue exactly at the end is out of reach too.
+        let mut doc = cues_at(&[0.0, 5.0, 1.0]);
+        assert_eq!(doc.drop_cues_beyond(5.0, 2), 1);
+        assert_eq!(times(&doc), vec![0.0, 1.0]);
+    }
+
+    #[test]
+    fn drop_cues_beyond_resets_the_current_cue_when_it_is_removed() {
+        let mut doc = cues_at(&[0.0, 1.0, 8.0]);
+        assert_eq!(doc.drop_cues_beyond(5.0, 2), 0);
+        assert_eq!(times(&doc), vec![0.0, 1.0]);
+        let mut doc = cues_at(&[0.0, 1.0]);
+        assert_eq!(doc.drop_cues_beyond(5.0, 7), 0);
+    }
+
+    #[test]
+    fn dropping_every_cue_leaves_one_at_the_start() {
+        let mut doc = cues_at(&[6.0, 7.0]);
+        assert_eq!(doc.drop_cues_beyond(5.0, 1), 0);
+        assert!(doc.cues.is_empty());
+        doc.sanitize();
+        assert_eq!(times(&doc), vec![0.0]);
+    }
+
+    #[test]
+    fn dropping_nothing_changes_nothing() {
+        let mut doc = cues_at(&[0.0, 1.0, 4.9]);
+        let before = doc.clone();
+        assert_eq!(doc.drop_cues_beyond(5.0, 2), 2);
+        assert_eq!(doc, before);
     }
 
     #[test]

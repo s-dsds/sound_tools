@@ -33,6 +33,47 @@ impl SampleData {
     pub fn duration(&self) -> f64 {
         self.frames() as f64 / self.sample_rate
     }
+
+    /// Mono mix at frame `i`; frames outside the sample are silent.
+    fn mono(&self, i: i64) -> f32 {
+        let scale = 1.0 / self.channels.len().max(1) as f32;
+        match usize::try_from(i) {
+            Ok(i) if i < self.frames() => self.channels.iter().map(|c| c[i]).sum::<f32>() * scale,
+            _ => 0.0,
+        }
+    }
+
+    /// Mono mix of the linearly interpolated signal at frame position `x`.
+    fn mono_at(&self, x: f64) -> f32 {
+        let i = x.floor();
+        let f = (x - i) as f32;
+        let a = self.mono(i as i64);
+        if f == 0.0 {
+            a
+        } else {
+            a + (self.mono(i as i64 + 1) - a) * f
+        }
+    }
+
+    /// Min and max of the mono mix, linearly interpolated, over the frame interval `start..end`.
+    ///
+    /// Adjacent intervals share their edge value, so below one frame per pixel a drawn band
+    /// closes up into a continuous line instead of leaving gaps.
+    pub fn range(&self, start: f64, end: f64) -> [f32; 2] {
+        if self.frames() == 0 || !(end >= start) || !start.is_finite() || !end.is_finite() {
+            return [0.0; 2];
+        }
+        let (a, b) = (self.mono_at(start), self.mono_at(end));
+        let (mut lo, mut hi) = (a.min(b), a.max(b));
+        let first = (start.floor() as i64 + 1).max(0);
+        let last = (end.ceil() as i64 - 1).min(self.frames() as i64 - 1);
+        for k in first..=last {
+            let v = self.mono(k);
+            lo = lo.min(v);
+            hi = hi.max(v);
+        }
+        [lo, hi]
+    }
 }
 
 /// Min/max pyramid of a sample (mono sum) for drawing a waveform at any zoom.
@@ -119,6 +160,60 @@ mod tests {
         }
         assert_eq!(p.range(60_000.0, 80_000.0, 64.0)[1], 0.9);
         assert_eq!(p.range(5.0, 2.0, 1.0), [0.0; 2]);
+    }
+
+    fn ramp(n: usize) -> SampleData {
+        SampleData::new(vec![(0..n).map(|i| i as f32).collect()], 48_000.0)
+    }
+
+    #[test]
+    fn range_interpolates_between_frames() {
+        let s = ramp(100);
+        assert_eq!(s.range(10.25, 10.5), [10.25, 10.5]);
+        assert_eq!(s.range(10.5, 10.5), [10.5, 10.5]);
+        // Whole frames strictly inside count; the edges are interpolated.
+        assert_eq!(s.range(10.5, 13.25), [10.5, 13.25]);
+        assert_eq!(s.range(10.0, 12.0), [10.0, 12.0]);
+        // An impulse shows up as a peak between its neighbours, not just at its own frame.
+        let mut d = vec![0.0; 50];
+        d[20] = 1.0;
+        let s = SampleData::new(vec![d], 48_000.0);
+        assert_eq!(s.range(19.5, 20.5), [0.5, 1.0]);
+        assert_eq!(s.range(19.25, 19.5), [0.25, 0.5]);
+        assert_eq!(s.range(5.0, 6.0), [0.0, 0.0]);
+    }
+
+    #[test]
+    fn range_matches_brute_force_on_whole_frames() {
+        let data: Vec<f32> = (0..500).map(|i| ((i * 37 % 101) as f32 - 50.0) / 50.0).collect();
+        let s = SampleData::new(vec![data.clone()], 44_100.0);
+        for (a, b) in [(0usize, 1usize), (3, 3), (10, 74), (100, 499), (0, 499)] {
+            let want = data[a..=b].iter().fold([f32::MAX, f32::MIN], |m, v| [m[0].min(*v), m[1].max(*v)]);
+            assert_eq!(s.range(a as f64, b as f64), want, "{a}..{b}");
+        }
+    }
+
+    #[test]
+    fn range_mixes_channels_like_the_peaks() {
+        let s = SampleData::new(vec![vec![1.0, 0.0, 0.5], vec![0.0, 1.0, 0.5]], 48_000.0);
+        assert_eq!(s.range(0.0, 2.0), [0.5, 0.5]);
+        assert_eq!(s.range(0.0, 0.0), [0.5, 0.5]);
+        let p = Peaks::build(&s);
+        assert_eq!(p.range(0.0, 3.0, 1.0), [0.5, 0.5]);
+    }
+
+    #[test]
+    fn range_outside_and_empty() {
+        let s = ramp(10);
+        assert_eq!(s.range(-5.0, -2.0), [0.0; 2]);
+        assert_eq!(s.range(20.0, 30.0), [0.0; 2]);
+        // Past the last frame the signal fades to silence.
+        assert_eq!(s.range(8.5, 10.5), [0.0, 9.0]);
+        assert_eq!(s.range(-3.0, 3.0), [0.0, 3.0]);
+        assert_eq!(s.range(5.0, 2.0), [0.0; 2]);
+        assert_eq!(s.range(f64::NAN, 2.0), [0.0; 2]);
+        let empty = SampleData::new(vec![], 48_000.0);
+        assert_eq!(empty.range(0.0, 10.0), [0.0; 2]);
     }
 
     #[test]

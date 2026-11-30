@@ -25,6 +25,10 @@ pub struct Lane<'a> {
     pub beats: f32,
     /// Where playback is (0..=1), if this move is playing.
     pub playhead: Option<f32>,
+    /// What the knobs make of the curve: values in lane units at evenly spaced x from 0 to 1.
+    pub ghost: Option<&'a [f32]>,
+    /// Faint caption in the gutter, vertically centred; empty for none.
+    pub note: &'a str,
 }
 
 const PAD: f32 = 10.0;
@@ -129,6 +133,18 @@ pub fn lane(ui: &mut Ui, lane: &Lane, curve: &mut Curve) -> bool {
             p.hline(rect.x, rect.right(), py(0.0), t.border);
         }
 
+        if let Some(ghost) = lane.ghost.filter(|g| g.len() >= 2) {
+            let last = (ghost.len() - 1) as f32;
+            let trace: Vec<Pos> = ghost.iter().enumerate().map(|(i, v)| Pos::new(px(i as f32 / last), py(*v))).collect();
+            if lane.filled {
+                let mut area = trace.clone();
+                area.push(Pos::new(px(1.0), py(lane.lo)));
+                area.push(Pos::new(px(0.0), py(lane.lo)));
+                p.polygon(&area, lane.color.alpha(0.10));
+            }
+            p.polyline(&trace, 1.5, t.text.alpha(0.55));
+        }
+
         let steps = (plot.w / 2.0).max(2.0) as usize;
         let mut line: Vec<Pos> = Vec::with_capacity(steps + 3);
         line.push(Pos::new(rect.x, py(curve.eval(0.0))));
@@ -160,5 +176,8 @@ pub fn lane(ui: &mut Ui, lane: &Lane, curve: &mut Curve) -> bool {
     ui.p.text(Pos::new(gutter.x + 2.0, gutter.y + PAD), lane.label, Text::new(t.font_small, lane.color).bold());
     ui.p.text(Pos::new(gutter.x + 2.0, gutter.y + PAD + 16.0), lane.top, caption);
     ui.p.text(Pos::new(gutter.x + 2.0, gutter.bottom() - PAD), lane.bottom, caption);
+    if !lane.note.is_empty() {
+        ui.p.text_in(Rect::new(gutter.x + 2.0, gutter.y, gutter.w - 4.0, gutter.h), lane.note, caption);
+    }
     changed
 }

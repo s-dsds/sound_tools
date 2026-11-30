@@ -36,8 +36,8 @@ const CONTROL_SMOOTH_TIME: f64 = 0.005;
 const OFFSET_SMOOTH_TIME: f64 = 0.008;
 const DC_BLOCK_HZ: f64 = 10.0;
 /// Spring time constant at Weight 0 and how much it grows by Weight 1.
-const WEIGHT_MIN_TIME: f64 = 0.0005;
-const WEIGHT_RANGE: f64 = 200.0;
+pub(crate) const WEIGHT_MIN_TIME: f64 = 0.0005;
+pub(crate) const WEIGHT_RANGE: f64 = 200.0;
 
 /// Live, automatable controls. Set [`Engine::controls`] before each `process` call.
 #[derive(Clone, Copy, Debug, PartialEq)]
