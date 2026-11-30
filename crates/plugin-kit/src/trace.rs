@@ -15,8 +15,9 @@ use std::ffi::{c_char, CStr};
 use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, Ordering};
 
 /// Host extensions worth knowing about when a feature does not work in some host.
-const HOST_EXTENSIONS: [&CStr; 11] = [
+const HOST_EXTENSIONS: [&CStr; 12] = [
     c"clap.params",
+    c"clap.note-name",
     c"clap.state",
     c"clap.gui",
     c"clap.note-ports",
@@ -39,6 +40,14 @@ static HOST_REPORTED: AtomicBool = AtomicBool::new(false);
 static BLOCKS: AtomicU32 = AtomicU32::new(0);
 static LINES: AtomicU32 = AtomicU32::new(0);
 static LAST_TRANSPORT_FLAGS: AtomicU32 = AtomicU32::new(u32::MAX);
+
+/// Adds a line to the trace, if it is on. For things only the plugin sees, such as the host
+/// calling one of its extensions.
+pub fn log(text: std::fmt::Arguments) {
+    if ENABLED.load(Ordering::Relaxed) {
+        line(text);
+    }
+}
 
 fn line(text: std::fmt::Arguments) {
     if LINES.fetch_add(1, Ordering::Relaxed) < MAX_LINES {

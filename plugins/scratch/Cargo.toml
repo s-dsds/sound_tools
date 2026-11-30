@@ -23,7 +23,7 @@ ui-kit = { path = "../../crates/ui-kit" }
 scratch-engine = { path = "../../crates/scratch-engine", features = ["decode"] }
 plugin-kit = { path = "../../crates/plugin-kit", features = ["gui"] }
 clack-plugin = { workspace = true }
-clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "note-ports", "gui"] }
+clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "note-ports", "note-name", "gui"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 

@@ -21,12 +21,14 @@ use clack_extensions::audio_ports::{
     AudioPortFlags, AudioPortInfo, AudioPortInfoWriter, AudioPortType, PluginAudioPorts, PluginAudioPortsImpl,
 };
 use clack_extensions::gui::{GuiConfiguration, GuiSize, PluginGui, PluginGuiImpl, Window as ClapWindow};
+use clack_extensions::note_name::{HostNoteName, NoteName, NoteNameWriter, PluginNoteName, PluginNoteNameImpl};
 use clack_extensions::note_ports::{
     NoteDialect, NoteDialects, NotePortInfo, NotePortInfoWriter, PluginNotePorts, PluginNotePortsImpl,
 };
 use clack_extensions::params::{HostParams, ParamDisplayWriter, ParamInfoWriter, PluginMainThreadParams, PluginParams};
 use clack_extensions::state::{PluginState, PluginStateImpl};
 use clack_plugin::plugin::features::{INSTRUMENT, SAMPLER, STEREO};
+use clack_plugin::events::Match;
 use clack_plugin::prelude::*;
 use clack_plugin::stream::{InputStream, OutputStream};
 use std::ffi::CStr;
@@ -49,6 +51,7 @@ impl Plugin for ScratchPlugin {
         builder
             .register::<PluginAudioPorts>()
             .register::<PluginNotePorts>()
+            .register::<PluginNoteName>()
             .register::<PluginParams>()
             .register::<PluginState>()
             .register::<PluginGui>();
@@ -69,9 +72,16 @@ impl DefaultPluginFactory for ScratchPlugin {
     }
 
     fn new_main_thread<'a>(
-        _host: HostMainThreadHandle<'a>,
+        host: HostMainThreadHandle<'a>,
         shared: &'a Shared<'a>,
     ) -> Result<MainThread<'a>, PluginError> {
+        // Renaming a move or adding a cue changes what the keys are called; the host hears about
+        // it in `on_main_thread`.
+        {
+            // SAFETY: as for the notifier below.
+            let host = unsafe { std::mem::transmute::<HostSharedHandle<'a>, HostSharedHandle<'static>>(shared.host) };
+            shared.core.set_main_thread_notifier(Some(Box::new(move || host.request_callback())));
+        }
         // Edits made in the editor reach the host through `flush` when audio is not running.
         if let Some(host_params) = shared.host.get_extension::<HostParams>() {
             // SAFETY: only the lifetime changes. The closure is removed by `Core::shutdown`,
@@ -85,7 +95,7 @@ impl DefaultPluginFactory for ScratchPlugin {
             core.set_waker(Some(Box::new(move || waker.wake())));
             Editor::new(core)
         });
-        Ok(MainThread { shared, gui })
+        Ok(MainThread { shared, host, gui })
     }
 }
 
@@ -98,12 +108,18 @@ impl<'a> PluginShared<'a> for Shared<'a> {}
 
 pub struct MainThread<'a> {
     shared: &'a Shared<'a>,
+    host: HostMainThreadHandle<'a>,
     gui: Gui<Editor>,
 }
 
 impl<'a> PluginMainThread<'a, Shared<'a>> for MainThread<'a> {
     fn on_main_thread(&self) {
         self.gui.on_main_thread();
+        if self.shared.core.take_key_names_changed() {
+            if let Some(note_names) = self.shared.host.get_extension::<HostNoteName>() {
+                note_names.changed(&self.host);
+            }
+        }
     }
 }
 
@@ -198,6 +214,26 @@ impl PluginNotePortsImpl for MainThread<'_> {
                 name: b"Keys",
                 supported_dialects: NoteDialects::CLAP | NoteDialects::MIDI,
                 preferred_dialect: Some(NoteDialect::Midi),
+            });
+        }
+    }
+}
+
+/// Names for the move and cue keys, for hosts that label their piano roll.
+impl PluginNoteNameImpl for MainThread<'_> {
+    fn count(&self) -> u32 {
+        let count = self.shared.core.key_names().len() as u32;
+        plugin_kit::trace::log(format_args!("the host asked for the note names ({count})"));
+        count
+    }
+
+    fn get(&self, index: u32, writer: &mut NoteNameWriter) {
+        if let Some((key, name)) = self.shared.core.key_names().get(index as usize) {
+            writer.write(&NoteName {
+                name: name.as_bytes(),
+                port: Match::All,
+                channel: Match::All,
+                key: Match::Specific(u16::from(*key)),
             });
         }
     }

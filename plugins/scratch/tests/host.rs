@@ -1,5 +1,6 @@
 //! Drives the plugin through the CLAP API the way a host does, in-process.
 
+use clack_extensions::note_name::{HostNoteName, HostNoteNameImpl, NoteNameBuffer, PluginNoteName};
 use clack_extensions::params::{ParamInfoBuffer, PluginParams};
 use clack_extensions::state::PluginState;
 use clack_host::events::event_types::{MidiEvent, NoteOffEvent, NoteOnEvent, ParamValueEvent, TransportEvent};
@@ -26,12 +27,29 @@ impl SharedHandler<'_> for HostShared {
     }
 }
 
+/// Times any instance told the host its note names changed.
+static NOTE_NAME_CHANGES: AtomicUsize = AtomicUsize::new(0);
+
+struct HostMain;
+
+impl MainThreadHandler<'_> for HostMain {}
+
+impl HostNoteNameImpl for HostMain {
+    fn changed(&self) {
+        NOTE_NAME_CHANGES.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
 struct TestHost;
 
 impl HostHandlers for TestHost {
     type Shared<'a> = HostShared;
-    type MainThread<'a> = ();
+    type MainThread<'a> = HostMain;
     type AudioProcessor<'a> = ();
+
+    fn declare_extensions(builder: &mut HostExtensions<Self>, _shared: &Self::Shared<'_>) {
+        builder.register::<HostNoteName>();
+    }
 }
 
 fn new_instance() -> PluginInstance<TestHost> {
@@ -45,7 +63,7 @@ fn new_instance() -> PluginInstance<TestHost> {
         let ids: Vec<_> = factory.plugin_descriptors().map(|d| d.id().unwrap().to_owned()).collect();
         assert_eq!(ids, vec![id.clone()]);
     }
-    PluginInstance::<TestHost>::new(|_| HostShared, |_| (), &entry, &id, &info).unwrap()
+    PluginInstance::<TestHost>::new(|_| HostShared, |_| HostMain, &entry, &id, &info).unwrap()
 }
 
 /// A plugin instance that is activated and processing.
@@ -428,6 +446,50 @@ fn a_shorter_sample_drops_the_cues_past_its_end() {
     rig.load_sample(&short);
     assert_eq!(cues(&mut rig), vec![0.0, 0.5]);
     assert_eq!(rig.param(10), 0.0, "the selected cue was among those removed");
+}
+
+fn note_names(rig: &mut Rig) -> Vec<(u16, String)> {
+    let plugin = rig.instance.plugin_handle();
+    let ext = plugin.get_extension::<PluginNoteName>().unwrap();
+    (0..ext.count(&plugin) as u32)
+        .map(|i| {
+            let mut buffer = NoteNameBuffer::new();
+            let name = ext.get(&plugin, i, &mut buffer).unwrap();
+            assert!(name.port.is_all() && name.channel.is_all());
+            (name.key.into_specific().unwrap(), String::from_utf8_lossy(name.name).into_owned())
+        })
+        .collect()
+}
+
+#[test]
+fn names_its_keys_and_tells_the_host_when_they_change() {
+    let mut rig = Rig::new();
+    let names = note_names(&mut rig);
+    assert_eq!(names.len(), 11, "one cue and ten factory moves");
+    assert_eq!(names[0], (36, "Cue 1".to_owned()));
+    assert_eq!(names[1], (60, "Baby".to_owned()));
+    assert_eq!(names[4], (63, "Transform".to_owned()));
+
+    // A project with a second cue, a renamed move and the move keys an octave down.
+    let mut state: serde_json::Value = serde_json::from_slice(&rig.save()).unwrap();
+    state["doc"]["cues"] = serde_json::json!([{ "seconds": 0.0 }, { "seconds": 0.5, "name": "ahh" }]);
+    state["doc"]["moves"][0]["name"] = "Wicki".into();
+    state["doc"]["settings"]["move_base"] = 48.into();
+    let (changes, callbacks) = (NOTE_NAME_CHANGES.load(Ordering::SeqCst), CALLBACK_REQUESTS.load(Ordering::SeqCst));
+    assert!(rig.load(&serde_json::to_vec(&state).unwrap()));
+    assert!(CALLBACK_REQUESTS.load(Ordering::SeqCst) > callbacks, "asks for the main thread");
+    assert_eq!(NOTE_NAME_CHANGES.load(Ordering::SeqCst), changes, "and says nothing before it gets it");
+    rig.instance.call_on_main_thread_callback();
+    assert!(NOTE_NAME_CHANGES.load(Ordering::SeqCst) > changes);
+
+    let names = note_names(&mut rig);
+    assert_eq!(&names[..3], [(36, "Cue 1".to_owned()), (37, "Cue 2: ahh".to_owned()), (48, "Wicki".to_owned())]);
+
+    // Nothing changed: nothing is announced.
+    let changes = NOTE_NAME_CHANGES.load(Ordering::SeqCst);
+    assert!(rig.load(&serde_json::to_vec(&state).unwrap()));
+    rig.instance.call_on_main_thread_callback();
+    assert_eq!(NOTE_NAME_CHANGES.load(Ordering::SeqCst), changes);
 }
 
 // ---- editor window ------------------------------------------------------------------------

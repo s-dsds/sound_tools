@@ -108,6 +108,23 @@ impl Document {
         }
     }
 
+    /// What each key does, for hosts that label their piano roll: `(key, name)` in key order.
+    /// Where the two zones overlap the move is listed, as it is the one that plays.
+    pub fn key_names(&self) -> Vec<(u8, String)> {
+        let key = |base: u8, i: usize| u8::try_from(usize::from(base) + i).ok().filter(|k| *k < 128);
+        let mut names: Vec<(u8, String)> =
+            self.moves.iter().enumerate().filter_map(|(i, m)| Some((key(self.settings.move_base, i)?, m.name.clone()))).collect();
+        for (i, cue) in self.cues.iter().enumerate() {
+            let Some(k) = key(self.settings.cue_base, i) else { continue };
+            if names.iter().all(|(taken, _)| *taken != k) {
+                let name = if cue.name.is_empty() { format!("Cue {}", i + 1) } else { format!("Cue {}: {}", i + 1, cue.name) };
+                names.push((k, name));
+            }
+        }
+        names.sort_by_key(|(k, _)| *k);
+        names
+    }
+
     /// What the audio thread plays from.
     pub fn compile(&self) -> Program {
         Program {
@@ -262,6 +279,25 @@ mod tests {
         let before = doc.clone();
         assert_eq!(doc.drop_cues_beyond(5.0, 2), 2);
         assert_eq!(doc, before);
+    }
+
+    #[test]
+    fn key_names_follow_the_zones() {
+        let mut doc = cues_at(&[0.0, 3.0]);
+        doc.cues[1].name = "ahh".into();
+        let names = doc.key_names();
+        assert_eq!(names.len(), 2 + doc.moves.len());
+        assert_eq!(names[0], (36, "Cue 1".to_owned()));
+        assert_eq!(names[1], (37, "Cue 2: ahh".to_owned()));
+        assert_eq!(names[2], (60, doc.moves[0].name.clone()));
+        // Overlapping zones: the move wins, as in the engine. Keys past 127 do not exist.
+        doc.settings.cue_base = 61;
+        doc.settings.move_base = 60;
+        assert!(doc.key_names().iter().all(|(_, n)| !n.starts_with("Cue")));
+        doc.settings.move_base = 125;
+        let names = doc.key_names();
+        assert_eq!(names.iter().filter(|(k, _)| *k >= 125).count(), 3);
+        assert!(names.windows(2).all(|w| w[0].0 < w[1].0));
     }
 
     #[test]

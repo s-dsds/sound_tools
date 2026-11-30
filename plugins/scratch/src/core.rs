@@ -116,6 +116,12 @@ pub struct Core {
     motor_when_stopped: AtomicBool,
     waker: Mutex<Option<Waker>>,
     host_notifier: Mutex<Option<Waker>>,
+    /// What each key does, as last worked out from the document.
+    key_names: Mutex<Vec<(u8, String)>>,
+    /// The host has not been told about the current `key_names` yet.
+    key_names_changed: AtomicBool,
+    /// Asks the host for a main-thread callback.
+    main_thread_notifier: Mutex<Option<Waker>>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -128,6 +134,7 @@ impl Core {
         let doc = Document::default();
         let program = Arc::new(doc.compile());
         let motor_when_stopped = doc.settings.motor_when_stopped;
+        let key_names = doc.key_names();
         let core = Self {
             params: Params::new(&params::DEFS),
             edits: Edits::default(),
@@ -146,6 +153,9 @@ impl Core {
             motor_when_stopped: AtomicBool::new(motor_when_stopped),
             waker: Mutex::new(None),
             host_notifier: Mutex::new(None),
+            key_names: Mutex::new(key_names),
+            key_names_changed: AtomicBool::new(false),
+            main_thread_notifier: Mutex::new(None),
         };
         core.retired_programs.keep(&program);
         Arc::new(core)
@@ -159,15 +169,46 @@ impl Core {
 
     /// Changes the document, then republishes it to the audio thread.
     pub fn edit<R>(&self, change: impl FnOnce(&mut Document) -> R) -> R {
-        let (result, program) = {
+        let (result, program, key_names) = {
             let mut doc = lock(&self.doc);
             let result = change(&mut doc);
             doc.sanitize();
             self.motor_when_stopped.store(doc.settings.motor_when_stopped, Ordering::Relaxed);
-            (result, Arc::new(doc.compile()))
+            (result, Arc::new(doc.compile()), doc.key_names())
         };
         self.publish(program);
+        self.set_key_names(key_names);
         result
+    }
+
+    /// What each key does: `(key, name)` in key order.
+    pub fn key_names(&self) -> Vec<(u8, String)> {
+        lock(&self.key_names).clone()
+    }
+
+    /// True once after the key names changed; the caller then tells the host.
+    pub fn take_key_names_changed(&self) -> bool {
+        self.key_names_changed.swap(false, Ordering::AcqRel)
+    }
+
+    /// `notifier` asks the host to call the plugin back on its main thread.
+    pub fn set_main_thread_notifier(&self, notifier: Option<Waker>) {
+        *lock(&self.main_thread_notifier) = notifier;
+    }
+
+    fn set_key_names(&self, names: Vec<(u8, String)>) {
+        {
+            let mut current = lock(&self.key_names);
+            if *current == names {
+                return;
+            }
+            *current = names;
+        }
+        self.key_names_changed.store(true, Ordering::Release);
+        // The host may only be told on its main thread.
+        if let Some(notify) = lock(&self.main_thread_notifier).as_ref() {
+            notify();
+        }
     }
 
     /// Audio thread: records the tempo in use.
@@ -361,9 +402,11 @@ impl Core {
         }
         let path = doc.sample_path.clone();
         let program = Arc::new(doc.compile());
+        let key_names = doc.key_names();
         self.motor_when_stopped.store(doc.settings.motor_when_stopped, Ordering::Relaxed);
         *lock(&self.doc) = doc;
         self.publish(program);
+        self.set_key_names(key_names);
         self.send(Command::SelectCue(self.params.get(params::CUE) as usize));
         // The previous project's sample must not keep playing, even if the new one fails to load.
         self.clear_sample();
@@ -379,6 +422,7 @@ impl Core {
         self.load_generation.fetch_add(1, Ordering::SeqCst);
         self.set_waker(None);
         self.set_host_notifier(None);
+        self.set_main_thread_notifier(None);
         let handles: Vec<_> = lock(&self.loaders).drain(..).collect();
         for handle in handles {
             let _ = handle.join();
