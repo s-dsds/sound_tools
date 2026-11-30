@@ -112,8 +112,10 @@ impl Document {
     /// Where the two zones overlap the move is listed, as it is the one that plays.
     pub fn key_names(&self) -> Vec<(u8, String)> {
         let key = |base: u8, i: usize| u8::try_from(usize::from(base) + i).ok().filter(|k| *k < 128);
+        // A move the user left unnamed still gets a label, so the key does not look unused.
+        let move_name = |i: usize, m: &MoveDef| if m.name.trim().is_empty() { format!("Move {}", i + 1) } else { m.name.clone() };
         let mut names: Vec<(u8, String)> =
-            self.moves.iter().enumerate().filter_map(|(i, m)| Some((key(self.settings.move_base, i)?, m.name.clone()))).collect();
+            self.moves.iter().enumerate().filter_map(|(i, m)| Some((key(self.settings.move_base, i)?, move_name(i, m)))).collect();
         for (i, cue) in self.cues.iter().enumerate() {
             let Some(k) = key(self.settings.cue_base, i) else { continue };
             if names.iter().all(|(taken, _)| *taken != k) {
@@ -290,6 +292,8 @@ mod tests {
         assert_eq!(names[0], (36, "Cue 1".to_owned()));
         assert_eq!(names[1], (37, "Cue 2: ahh".to_owned()));
         assert_eq!(names[2], (60, doc.moves[0].name.clone()));
+        doc.moves[1].name = "  ".into();
+        assert_eq!(doc.key_names()[3], (61, "Move 2".to_owned()));
         // Overlapping zones: the move wins, as in the engine. Keys past 127 do not exist.
         doc.settings.cue_base = 61;
         doc.settings.move_base = 60;
