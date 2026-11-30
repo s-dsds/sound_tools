@@ -2,7 +2,7 @@
 
 use crate::sample::SampleData;
 use std::fmt;
-use std::fs::File;
+use std::io::Cursor;
 use std::path::Path;
 use symphonia::core::codecs::audio::AudioDecoderOptions;
 use symphonia::core::errors::Error as SymphoniaError;
@@ -40,10 +40,16 @@ impl std::error::Error for LoadError {}
 
 /// Decodes a whole file (WAV, AIFF, FLAC, MP3, Ogg Vorbis) into memory.
 pub fn load(path: &Path) -> Result<SampleData, LoadError> {
-    let file = File::open(path).map_err(LoadError::Io)?;
-    let stream = MediaSourceStream::new(Box::new(file), Default::default());
+    let bytes = std::fs::read(path).map_err(LoadError::Io)?;
+    decode(bytes, path.extension().and_then(|e| e.to_str()))
+}
+
+/// Decodes an audio file held in memory. `extension` is a hint for telling formats apart.
+pub fn decode(mut bytes: Vec<u8>, extension: Option<&str>) -> Result<SampleData, LoadError> {
+    repair_flac_stream_info(&mut bytes);
+    let stream = MediaSourceStream::new(Box::new(Cursor::new(bytes)), Default::default());
     let mut hint = Hint::new();
-    if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+    if let Some(ext) = extension {
         hint.with_extension(ext);
     }
     let unsupported = |e: SymphoniaError| LoadError::Unsupported(e.to_string());
@@ -101,4 +107,127 @@ pub fn load(path: &Path) -> Result<SampleData, LoadError> {
         return Err(LoadError::Empty);
     }
     Ok(SampleData::new(channels, rate))
+}
+
+/// Makes FLAC files from encoders that count the short last block in "minimum block size"
+/// readable.
+///
+/// The FLAC header states the smallest and largest block size, and readers treat "equal" as
+/// "fixed block size". The last block of a file is usually shorter and must not be counted, but
+/// some encoders count it. The decoder used here then expects a variable-block-size stream,
+/// rejects every (fixed-size) frame and reports an unexpected end of file. When the first frame
+/// says the stream is fixed-size, the stated minimum is corrected to match the maximum.
+fn repair_flac_stream_info(bytes: &mut [u8]) {
+    const STREAM_INFO_LEN: usize = 34;
+    // "fLaC", then a metadata block header (1 byte type, 3 bytes length), then STREAMINFO.
+    if bytes.len() < 8 + STREAM_INFO_LEN || &bytes[..4] != b"fLaC" || bytes[4] & 0x7f != 0 {
+        return;
+    }
+    if bytes[8..10] == bytes[10..12] {
+        return;
+    }
+    // Skip the metadata blocks to reach the first audio frame.
+    let mut pos = 4;
+    loop {
+        let Some(header) = bytes.get(pos..pos + 4) else { return };
+        let last = header[0] & 0x80 != 0;
+        let len = usize::from(header[1]) << 16 | usize::from(header[2]) << 8 | usize::from(header[3]);
+        pos += 4 + len;
+        if last {
+            break;
+        }
+    }
+    // Frame sync code with the "fixed block size" strategy bit.
+    if bytes.get(pos..pos + 2) == Some(&[0xff, 0xf8]) {
+        bytes.copy_within(10..12, 8);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn crc(data: &[u8], bits: u32, poly: u32) -> u32 {
+        let top = 1u32 << (bits - 1);
+        let mut crc = 0u32;
+        for &byte in data {
+            crc ^= u32::from(byte) << (bits - 8);
+            for _ in 0..8 {
+                crc = if crc & top != 0 { (crc << 1) ^ poly } else { crc << 1 };
+            }
+        }
+        crc & ((1u64 << bits) - 1) as u32
+    }
+
+    /// A minimal mono 16-bit 44.1 kHz FLAC file: each block is one constant value.
+    /// `stated_min` is what the header claims the minimum block size is.
+    fn flac(blocks: &[(u16, i16)], stated_min: u16) -> Vec<u8> {
+        let total: u64 = blocks.iter().map(|b| u64::from(b.0)).sum();
+        let mut out = b"fLaC".to_vec();
+        out.extend([0x80, 0, 0, 34]); // last metadata block, STREAMINFO, 34 bytes
+        out.extend(stated_min.to_be_bytes());
+        out.extend(4096u16.to_be_bytes());
+        out.extend([0; 6]); // frame sizes unknown
+        out.extend(((44_100u64 << 44) | (15 << 36) | total).to_be_bytes()); // rate, 1 ch, 16 bit, length
+        out.extend([0; 16]); // no MD5
+        for (number, &(len, value)) in blocks.iter().enumerate() {
+            let mut frame = vec![0xff, 0xf8]; // sync, fixed block size
+            let size_code = if len == 4096 { 0xc } else { 0x7 };
+            frame.push(size_code << 4 | 0x9); // block size, 44.1 kHz
+            frame.push(0x08); // mono, 16 bit
+            frame.push(number as u8);
+            if size_code == 0x7 {
+                frame.extend((len - 1).to_be_bytes());
+            }
+            frame.push(crc(&frame, 8, 0x07) as u8);
+            frame.push(0x00); // subframe: constant
+            frame.extend(value.to_be_bytes());
+            frame.extend((crc(&frame, 16, 0x8005) as u16).to_be_bytes());
+            out.extend(frame);
+        }
+        out
+    }
+
+    const BLOCKS: [(u16, i16); 3] = [(4096, 1000), (4096, -2000), (1000, 3000)];
+
+    fn check(sample: &SampleData) {
+        assert_eq!(sample.frames(), 9192);
+        assert_eq!(sample.sample_rate(), 44_100.0);
+        let ch = &sample.channels()[0];
+        for (at, value) in [(0, 1000.0), (4095, 1000.0), (4096, -2000.0), (8192, 3000.0), (9191, 3000.0)] {
+            assert!((ch[at] * 32768.0 - value).abs() < 0.5, "sample {at} is {}", ch[at] * 32768.0);
+        }
+    }
+
+    #[test]
+    fn decodes_a_well_formed_flac() {
+        check(&decode(flac(&BLOCKS, 4096), Some("flac")).unwrap());
+    }
+
+    #[test]
+    fn decodes_a_flac_whose_minimum_block_size_counts_the_last_block() {
+        // Written like this by some encoders; every other FLAC reader accepts it.
+        check(&decode(flac(&BLOCKS, 1000), Some("flac")).unwrap());
+    }
+
+    #[test]
+    fn repair_leaves_other_data_alone() {
+        let good = flac(&BLOCKS, 4096);
+        let mut copy = good.clone();
+        repair_flac_stream_info(&mut copy);
+        assert_eq!(copy, good);
+
+        for mut junk in [Vec::new(), b"fLaC".to_vec(), b"RIFF....WAVEfmt ".repeat(4), vec![0xff; 64]] {
+            let before = junk.clone();
+            repair_flac_stream_info(&mut junk);
+            assert_eq!(junk, before);
+        }
+        // Truncated right after the header: nothing to inspect, nothing changed, no panic.
+        let mut cut = flac(&BLOCKS, 1000)[..42].to_vec();
+        let before = cut.clone();
+        repair_flac_stream_info(&mut cut);
+        assert_eq!(cut, before);
+        assert!(decode(Vec::new(), None).is_err());
+        assert!(decode(b"not audio at all".to_vec(), Some("wav")).is_err());
+    }
 }

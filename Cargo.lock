@@ -1014,6 +1014,7 @@ dependencies = [
  "femtovg",
  "keyboard-types",
  "png",
+ "x11rb",
 ]
 
 [[package]]
