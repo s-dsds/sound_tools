@@ -13,8 +13,7 @@ use baseview::gl::{GlConfig, GlContext, Profile};
 use baseview::host::Host;
 use baseview::{
     DropData, DropEffect, Event, EventStatus, HandlerError, MouseButton, MouseCursor, MouseEvent, ParentWindowHandle,
-    ScrollDelta, TimerHandle, Window, WindowContext, WindowEvent, WindowHandler, WindowSettings, WindowSize,
-    WindowWaker,
+    ScrollDelta, TimerHandle, Window, WindowContext, WindowHandler, WindowSettings, WindowSize, WindowWaker,
 };
 use femtovg::renderer::OpenGl;
 use keyboard_types::{KeyState, Modifiers, NamedKey};
@@ -416,14 +415,10 @@ impl<A: App> WindowHandler for Handler<A> {
                     EventStatus::Ignored
                 }
             }
-            Event::Window(WindowEvent::Unfocused) => {
-                // A release that happened elsewhere would otherwise leave a drag stuck.
-                if input.down {
-                    input.down = false;
-                    input.released = true;
-                }
-                EventStatus::Ignored
-            }
+            // Losing keyboard focus says nothing about the mouse button: window managers and
+            // hosts move focus around during a click, and the platform still delivers the
+            // release to the window that got the press. Ending the drag here made every knob,
+            // slider and point undraggable in hosts that do that.
             Event::Window(_) => EventStatus::Ignored,
             _ => EventStatus::Ignored,
         };

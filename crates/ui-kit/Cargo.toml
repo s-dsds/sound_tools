@@ -20,3 +20,6 @@ png = { version = "0.18", optional = true }
 [[example]]
 name = "gallery"
 required-features = ["snapshot"]
+
+[dev-dependencies]
+x11rb = "0.13.2"

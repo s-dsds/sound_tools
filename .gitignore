@@ -2,3 +2,4 @@
 *.clap
 *.vst3
 /out
+/.claude/worktrees
