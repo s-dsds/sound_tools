@@ -101,6 +101,8 @@ unsafe extern "C" fn create_plugin(_: *const clap_plugin_factory, host: *const c
         None => return std::ptr::null(),
     };
     if !plugin.is_null() {
+        // SAFETY: `host` is the host's own pointer for this instance.
+        unsafe { crate::trace::created(host) };
         // SAFETY: `clack` allocates the instance with `Box` and hands over the raw pointer; nobody
         // else has seen it yet, so it is ours to adjust before the host gets it.
         unsafe { install_process_shim(plugin.cast_mut()) };
@@ -139,7 +141,11 @@ unsafe extern "C" fn process<const SLOT: usize>(plugin: *const clap_plugin, proc
     }
     // SAFETY: the slot only ever holds the `process` function this shim replaced.
     let original = unsafe { std::mem::transmute::<*mut (), ProcessFn>(original) };
-    // SAFETY: the host passes a valid `clap_process`, whose `transport` is null or valid.
+    // SAFETY: the host passes a valid `clap_process`.
+    if let Some(p) = unsafe { process.as_ref() } {
+        unsafe { crate::trace::block(p) };
+    }
+    // SAFETY: as above; its `transport` is null or valid.
     if let Some(transport) = unsafe { process.as_ref().and_then(|p| p.transport.as_ref()) } {
         let header = transport.header;
         if header.space_id != CLAP_CORE_EVENT_SPACE_ID || header.type_ != CLAP_EVENT_TRANSPORT {

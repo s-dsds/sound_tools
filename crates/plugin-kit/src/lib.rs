@@ -13,6 +13,7 @@
 pub mod denormal;
 pub mod edits;
 pub mod entry;
+mod trace;
 #[cfg(feature = "gui")]
 pub mod gui;
 pub mod params;

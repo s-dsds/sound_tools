@@ -56,6 +56,8 @@ pub struct Editor {
     /// Help for whatever is under the pointer, collected while the frame is built.
     hint: &'static str,
     ghost: Option<Ghost>,
+    /// Parameter values and tempo as of the last frame drawn.
+    drawn_params: [u64; params::DEFS.len() + 1],
     /// Waveform window to show instead of the whole file (development snapshots).
     pinned_view: Option<(f64, f64)>,
     /// The hint collected by the previous frame; this is what the hint line draws.
@@ -79,6 +81,7 @@ impl Editor {
             audition: None,
             hint: "",
             ghost: None,
+            drawn_params: [0; params::DEFS.len() + 1],
             pinned_view: None,
             shown_hint: "",
             core,
@@ -88,6 +91,16 @@ impl Editor {
     /// Shows `span` seconds of the sample from `start` once it is loaded.
     pub fn pin_view(&mut self, start: f64, span: f64) {
         self.pinned_view = Some((start, span));
+    }
+
+    /// Everything the host can change behind the editor's back: parameter values and the tempo.
+    fn param_state(&self) -> [u64; params::DEFS.len() + 1] {
+        let mut state = [0; params::DEFS.len() + 1];
+        for (i, slot) in state.iter_mut().enumerate().take(params::DEFS.len()) {
+            *slot = self.core.params.get(i).to_bits();
+        }
+        state[params::DEFS.len()] = self.core.live_bpm().to_bits();
+        state
     }
 
     /// Selects the move shown in the move editor.
@@ -444,12 +457,14 @@ impl App for Editor {
     fn poll(&mut self) -> bool {
         let telemetry = self.core.telemetry.load();
         let moved = telemetry != self.telemetry;
-        moved || self.revision != Some(self.core.revision())
+        // Host automation moves the knobs without anything else changing.
+        moved || self.revision != Some(self.core.revision()) || self.param_state() != self.drawn_params
     }
 
     fn frame(&mut self, ui: &mut Ui) {
         self.refresh();
         self.telemetry = self.core.telemetry.load();
+        self.drawn_params = self.param_state();
 
         if let Some(path) = ui.input.dropped.iter().find(|p| browser::is_audio_file(p)) {
             self.core.load_sample(path);
