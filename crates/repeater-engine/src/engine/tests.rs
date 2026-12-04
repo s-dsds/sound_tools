@@ -368,6 +368,49 @@ fn refresh_grabs_new_audio_every_n_repeats() {
 }
 
 #[test]
+fn shuffle_refreshes_from_earlier_repeats_the_same_way_every_time() {
+    let starts = |shuffle: u32| {
+        let mut rig = Rig::new(noise);
+        rig.run(20 * EIGHTH);
+        rig.engine.controls.refresh = 1;
+        rig.engine.controls.shuffle = shuffle;
+        rig.engine.note_on(EIGHTH_KEY);
+        (0..24)
+            .map(|_| {
+                rig.run(EIGHTH);
+                rig.t().window_start as i64
+            })
+            .collect::<Vec<_>>()
+    };
+    let plain = starts(0);
+    let shuffled = starts(4);
+    assert_eq!(shuffled, starts(4), "the same performance shuffles the same way");
+    // The first pass is live; every later one starts a whole number of repeats (0..=4) back.
+    assert_eq!(shuffled[0], plain[0]);
+    let back: Vec<i64> = plain.iter().zip(&shuffled).map(|(p, s)| (p - s) / EIGHTH as i64).collect();
+    for (pass, (p, s)) in plain.iter().zip(&shuffled).enumerate() {
+        assert_eq!((p - s) % EIGHTH as i64, 0, "pass {pass}");
+    }
+    assert!(back.iter().all(|b| (0..=4).contains(b)), "{back:?}");
+    for want in 0..=4 {
+        assert!(back.contains(&want), "never went {want} back: {back:?}");
+    }
+    // What is heard is that older audio.
+    let mut rig = Rig::new(noise);
+    rig.run(20 * EIGHTH);
+    rig.engine.controls.refresh = 1;
+    rig.engine.controls.shuffle = 4;
+    rig.engine.note_on(EIGHTH_KEY);
+    let out = rig.run(6 * EIGHTH);
+    for pass in 1..6 {
+        let from = shuffled[pass] as usize;
+        for j in FADE..EIGHTH {
+            assert_eq!(out[pass * EIGHTH + j], rig.input(from + j), "pass {pass}, frame {j}");
+        }
+    }
+}
+
+#[test]
 fn decay_makes_each_repeat_quieter_than_the_one_before() {
     let mut rig = Rig::new(noise);
     rig.engine.controls.decay = 0.5;

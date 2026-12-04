@@ -37,6 +37,8 @@ pub const MAX_PERIOD_SECONDS: f64 = 8.0;
 pub const MAX_SPEED: f64 = 16.0;
 /// Highest [`Controls::level`].
 pub const MAX_LEVEL: f32 = 4.0;
+/// Farthest back, in repeats, a shuffled refresh can reach.
+pub const MAX_SHUFFLE: u32 = 16;
 /// Frames of tape per [`Scope`] bucket, as a time.
 pub const SCOPE_BUCKET_SECONDS: f64 = 0.004;
 
@@ -83,6 +85,10 @@ pub struct Controls {
     pub reverse: bool,
     /// Grab new audio every N repeats; 0 = never (keep repeating the same slice).
     pub refresh: u32,
+    /// 0..=[`MAX_SHUFFLE`]: each refresh grabs the audio from up to this many repeats ago,
+    /// picked at random (the same picks every time a note is played the same way). 0 = always
+    /// the newest audio.
+    pub shuffle: u32,
     /// 0.05..=1: the part of each repeat that sounds.
     pub gate: f32,
     /// 0..=1: each repeat is (1 - decay) times as loud as the one before.
@@ -119,6 +125,7 @@ impl Default for Controls {
             speed: 1.0,
             reverse: false,
             refresh: 0,
+            shuffle: 0,
             gate: 1.0,
             decay: 0.0,
             climb: 0.0,
@@ -145,6 +152,7 @@ impl Controls {
             speed: fit(self.speed, 0.25, 4.0, d.speed),
             reverse: self.reverse,
             refresh: self.refresh,
+            shuffle: self.shuffle.min(MAX_SHUFFLE),
             gate: fit(self.gate, 0.05, 1.0, d.gate),
             decay: fit(self.decay, 0.0, 1.0, d.decay),
             climb: fit(self.climb, -12.0, 12.0, d.climb),
@@ -238,6 +246,7 @@ struct Block {
     ramp: f64,
     scan: f64,
     refresh: u32,
+    shuffle: u32,
     gate: f64,
     /// Loudness kept from one repeat to the next.
     keep: f32,
@@ -305,6 +314,8 @@ pub struct Engine {
     pass_start: f64,
     phase: f64,
     pass: u32,
+    /// Shuffled grabs since the slice was first grabbed.
+    grabs: u32,
     vel: f64,
     /// Period before the ramp (gliding), and its log2.
     log_period: f64,
@@ -349,6 +360,7 @@ impl Engine {
             pass_start: 0.0,
             phase: 0.0,
             pass: 0,
+            grabs: 0,
             vel: 0.0,
             log_period: 0.0,
             period_base: 1.0,
@@ -508,6 +520,7 @@ impl Engine {
             ramp: f64::from(c.ramp),
             scan: f64::from(c.scan),
             refresh: if has(FRESH) { 1 } else { c.refresh },
+            shuffle: c.shuffle,
             gate: f64::from(c.gate) * if has(CHOP) { 0.5 } else { 1.0 },
             keep: 1.0 - c.decay,
             smooth: f64::from(c.smooth),
@@ -585,6 +598,7 @@ impl Engine {
         self.log_period = b.log_period;
         self.period_base = b.period;
         self.pass = 0;
+        self.grabs = 0;
         self.targets = self.pass_targets(b, 0);
         self.vel = self.targets.vel;
         let at = now - late;
@@ -641,6 +655,12 @@ impl Engine {
             self.pass = 0;
             self.targets = self.pass_targets(b, 0);
             self.start = self.grab_point(at, oldest);
+            if refresh && b.shuffle > 0 {
+                // Counted from the key press, so the same performance shuffles the same way.
+                self.grabs = self.grabs.wrapping_add(1);
+                let back = f64::from(pick(self.grabs) % (b.shuffle + 1)) * self.period();
+                self.start = (self.start - back).max(floor);
+            }
         } else {
             self.targets = self.pass_targets(b, self.pass);
         }
@@ -811,6 +831,14 @@ fn fading(tail: Option<Tail>, fade: f64) -> Option<Tail> {
 }
 
 #[inline]
+/// A well-mixed number for the `n`th shuffled grab.
+fn pick(n: u32) -> u32 {
+    let mut z = n.wrapping_mul(0x9E37_79B9).wrapping_add(0x7F4A_7C15);
+    z = (z ^ (z >> 16)).wrapping_mul(0x85EB_CA6B);
+    z = (z ^ (z >> 13)).wrapping_mul(0xC2B2_AE35);
+    (z ^ (z >> 16)) >> 8
+}
+
 fn sanitize(x: f32) -> f32 {
     if x.is_finite() {
         x.clamp(-MAX_SAMPLE, MAX_SAMPLE)

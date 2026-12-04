@@ -11,7 +11,7 @@ pub mod keys;
 
 pub use dsp_kit::scope::Scope;
 pub use engine::{
-    Controls, Engine, Source, Telemetry, Transport, MAX_LEVEL, MAX_PERIOD_SECONDS, MAX_SPEED, MAX_WINDOW_SECONDS,
+    Controls, Engine, Source, Telemetry, Transport, MAX_LEVEL, MAX_PERIOD_SECONDS, MAX_SHUFFLE, MAX_SPEED, MAX_WINDOW_SECONDS,
     MIN_PERIOD_FRAMES, SCOPE_BUCKET_SECONDS, TAPE_SECONDS,
 };
 pub use keys::{key_hz, Layout, Role, DIVISIONS, MODIFIERS, RATE_KEYS, REFRESH, SNAPS};
