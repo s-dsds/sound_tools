@@ -226,6 +226,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 
 [[package]]
+name = "dsp-kit"
+version = "0.1.0"
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -665,6 +669,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cab834c73d247e67f4fae452806d17d3c7501756d98c8808d7c9c7aa7d18f973"
 
 [[package]]
+name = "repeater-engine"
+version = "0.1.0"
+dependencies = [
+ "dsp-kit",
+ "scratch-engine",
+]
+
+[[package]]
 name = "rgb"
 version = "0.8.53"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -744,6 +756,7 @@ dependencies = [
 name = "scratch-engine"
 version = "0.1.0"
 dependencies = [
+ "dsp-kit",
  "serde",
  "symphonia",
 ]

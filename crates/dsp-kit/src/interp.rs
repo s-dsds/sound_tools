@@ -54,41 +54,114 @@ impl Sinc {
     #[inline]
     pub fn read(&self, channels: &[Vec<f32>], pos: f64, speed: f64) -> [f32; 2] {
         let Some(left) = channels.first() else { return [0.0; 2] };
-        let len = left.len() as i64;
-        let stretch = speed.abs().clamp(1.0, MAX_STRETCH);
-        let half = ZC as f64 * stretch;
-        let first = ((pos - half).ceil() as i64).max(0);
-        let last = ((pos + half).floor() as i64).min(len - 1);
-        if first > last || !pos.is_finite() {
+        let Some((first, last, mut acc)) = self.begin(pos, speed, 0, left.len() as i64 - 1) else {
             return [0.0; 2];
-        }
-        let step = RES as f64 / stretch;
-        let gain = (1.0 / stretch) as f32;
+        };
         let (first, last) = (first as usize, last as usize);
-        let mut x = (first as f64 - pos) * step;
-
-        let table = &self.table[..];
-        let max_index = (ZC * RES) as f64;
-        let mut acc_l = 0.0f32;
-        let mut acc_r = 0.0f32;
         match channels.get(1) {
             Some(right) => {
-                for (l, r) in left[first..=last].iter().zip(&right[first..=last]) {
-                    let w = weight(table, x.abs().min(max_index));
-                    acc_l += l * w;
-                    acc_r += r * w;
-                    x += step;
-                }
+                acc.add(&left[first..=last], &right[first..=last]);
+                acc.finish()
             }
             None => {
-                for l in &left[first..=last] {
-                    acc_l += l * weight(table, x.abs().min(max_index));
-                    x += step;
-                }
-                acc_r = acc_l;
+                acc.add_mono(&left[first..=last]);
+                let [l, _] = acc.finish();
+                [l, l]
             }
         }
-        [acc_l * gain, acc_r * gain]
+    }
+
+    /// Places the kernel for a read at `pos` and `speed` over the frames `lo..=hi`; frames
+    /// outside that range count as silence.
+    ///
+    /// Returns the first and last frame the read draws on and an [`Accumulator`] that expects
+    /// exactly those frames, in order, possibly split over several slices. `None` when the read
+    /// draws on nothing (or `pos` is not finite), which reads as silence.
+    #[inline]
+    pub fn begin(&self, pos: f64, speed: f64, lo: i64, hi: i64) -> Option<(i64, i64, Accumulator<'_>)> {
+        if !pos.is_finite() {
+            return None;
+        }
+        let stretch = stretch(speed);
+        let half = ZC as f64 * stretch;
+        let first = ((pos - half).ceil() as i64).max(lo);
+        let last = ((pos + half).floor() as i64).min(hi);
+        if first > last {
+            return None;
+        }
+        let step = RES as f64 / stretch;
+        let acc = Accumulator {
+            table: &self.table,
+            x: (first as f64 - pos) * step,
+            step,
+            gain: (1.0 / stretch) as f32,
+            acc: [0.0; 2],
+        };
+        Some((first, last, acc))
+    }
+}
+
+/// How far, in frames, a read at `speed` reaches on each side of its position.
+#[inline]
+pub fn reach(speed: f64) -> f64 {
+    ZC as f64 * stretch(speed)
+}
+
+#[inline(always)]
+fn stretch(speed: f64) -> f64 {
+    let stretch = speed.abs().clamp(1.0, MAX_STRETCH);
+    if stretch.is_nan() {
+        1.0
+    } else {
+        stretch
+    }
+}
+
+/// One read in progress, from [`Sinc::begin`]: frames are added in order, then
+/// [`Accumulator::finish`] gives the result.
+pub struct Accumulator<'a> {
+    table: &'a [f32],
+    /// Table position of the next frame.
+    x: f64,
+    step: f64,
+    gain: f32,
+    acc: [f32; 2],
+}
+
+impl Accumulator<'_> {
+    /// Adds the next `left.len().min(right.len())` stereo frames.
+    #[inline]
+    pub fn add(&mut self, left: &[f32], right: &[f32]) {
+        let max_index = (ZC * RES) as f64;
+        let [mut acc_l, mut acc_r] = self.acc;
+        let mut x = self.x;
+        for (l, r) in left.iter().zip(right) {
+            let w = weight(self.table, x.abs().min(max_index));
+            acc_l += l * w;
+            acc_r += r * w;
+            x += self.step;
+        }
+        self.acc = [acc_l, acc_r];
+        self.x = x;
+    }
+
+    /// Adds the next `data.len()` frames to the left channel only.
+    #[inline]
+    pub fn add_mono(&mut self, data: &[f32]) {
+        let max_index = (ZC * RES) as f64;
+        let mut acc_l = self.acc[0];
+        let mut x = self.x;
+        for l in data {
+            acc_l += l * weight(self.table, x.abs().min(max_index));
+            x += self.step;
+        }
+        self.acc[0] = acc_l;
+        self.x = x;
+    }
+
+    #[inline]
+    pub fn finish(&self) -> [f32; 2] {
+        [self.acc[0] * self.gain, self.acc[1] * self.gain]
     }
 }
 
@@ -169,5 +242,45 @@ mod tests {
         assert_eq!(sinc.read(&data, 5000.0, 1.0), [0.0; 2]);
         assert_eq!(sinc.read(&[], 10.0, 1.0), [0.0; 2]);
         assert_eq!(sinc.read(&data, f64::NAN, 1.0), [0.0; 2]);
+    }
+
+    #[test]
+    fn reading_in_two_pieces_matches_reading_in_one() {
+        let sinc = Sinc::new();
+        let left = sine(1234.5, 48_000.0, 2000);
+        let right = sine(321.0, 48_000.0, 2000);
+        let data = vec![left.clone(), right.clone()];
+        for (pos, speed) in [(1000.25, 1.0), (999.0, 3.3), (1001.7, 0.4), (5.5, 16.0)] {
+            let whole = sinc.read(&data, pos, speed);
+            let (first, last, _) = sinc.begin(pos, speed, 0, 1999).unwrap();
+            let (first, last) = (first as usize, last as usize);
+            for split in first..=last + 1 {
+                let (_, _, mut acc) = sinc.begin(pos, speed, 0, 1999).unwrap();
+                acc.add(&left[first..split], &right[first..split]);
+                acc.add(&left[split..=last], &right[split..=last]);
+                assert_eq!(acc.finish(), whole, "pos {pos} speed {speed} split {split}");
+            }
+        }
+    }
+
+    #[test]
+    fn mono_reads_match_stereo_reads() {
+        let sinc = Sinc::new();
+        let data = sine(700.0, 48_000.0, 1000);
+        let mono = sinc.read(&[data.clone()], 500.3, 2.0);
+        let stereo = sinc.read(&[data.clone(), data], 500.3, 2.0);
+        assert_eq!(mono, stereo);
+    }
+
+    #[test]
+    fn a_non_finite_speed_still_reads_a_number() {
+        let sinc = Sinc::new();
+        let data = vec![vec![0.5f32; 100]];
+        for speed in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let [l, r] = sinc.read(&data, 50.5, speed);
+            assert!(l.is_finite() && r.is_finite(), "speed {speed}");
+        }
+        assert_eq!(reach(f64::NAN), reach(1.0));
+        assert_eq!(reach(-100.0), reach(MAX_STRETCH));
     }
 }

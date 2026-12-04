@@ -1,0 +1,18 @@
+[package]
+name = "repeater-engine"
+description = "Repeater effect engine: records its input on a tape and repeats slices of it in time with held keys. No plugin or UI code."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+dsp-kit = { path = "../dsp-kit" }
+
+[dev-dependencies]
+scratch-engine = { path = "../scratch-engine", features = ["decode"] }
+
+# Named apart from scratch-engine's `render`, which would land on the same file in target/.
+[[example]]
+name = "repeater-render"
+path = "examples/render.rs"

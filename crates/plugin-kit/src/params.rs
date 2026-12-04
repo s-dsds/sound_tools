@@ -24,6 +24,8 @@ pub enum Unit {
     /// Whole numbers shown starting at 1 (plain 0 is "1").
     Slot,
     Suffix { decimals: u8, suffix: &'static str },
+    /// One of a fixed list of named choices; plain is the index into `labels`.
+    Choice { labels: &'static [&'static str] },
 }
 
 /// How a 0..=1 control position maps onto the plain range.
@@ -50,7 +52,7 @@ pub struct ParamDef {
 
 impl ParamDef {
     pub const fn is_stepped(&self) -> bool {
-        matches!(self.unit, Unit::Toggle | Unit::Slot)
+        matches!(self.unit, Unit::Toggle | Unit::Slot | Unit::Choice { .. })
     }
 
     /// Clamps to the range and rounds stepped parameters. Non-finite input gives the default.
@@ -99,6 +101,7 @@ impl ParamDef {
             Unit::Toggle => out.write_str(if v >= 0.5 { "On" } else { "Off" }),
             Unit::Slot => write!(out, "{:.0}", v + 1.0),
             Unit::Suffix { decimals, suffix } => write!(out, "{:.*} {}", usize::from(decimals), v, suffix),
+            Unit::Choice { labels } => out.write_str(labels.get(v as usize).copied().unwrap_or("?")),
         }
     }
 
@@ -116,6 +119,12 @@ impl ParamDef {
                 "on" | "yes" | "true" | "1" => return Some(1.0),
                 "off" | "no" | "false" | "0" => return Some(0.0),
                 _ => return None,
+            }
+        }
+        if let Unit::Choice { labels } = self.unit {
+            // The label itself, or failing that its position in the list.
+            if let Some(i) = labels.iter().position(|l| l.eq_ignore_ascii_case(&t)) {
+                return Some(self.sanitize(i as f64));
             }
         }
         if matches!(self.unit, Unit::Decibels) && t.starts_with("-inf") {
@@ -251,6 +260,7 @@ mod tests {
         ParamDef { id: 2, key: "vol", name: "Volume", min: -60.0, max: 6.0, default: 0.0, unit: Unit::Decibels, scale: Scale::Linear },
         ParamDef { id: 7, key: "on", name: "Motor", min: 0.0, max: 1.0, default: 0.0, unit: Unit::Toggle, scale: Scale::Linear },
         ParamDef { id: 9, key: "cue", name: "Cue", min: 0.0, max: 23.0, default: 0.0, unit: Unit::Slot, scale: Scale::Linear },
+        ParamDef { id: 10, key: "rate", name: "Rate", min: 0.0, max: 2.0, default: 1.0, unit: Unit::Choice { labels: &["1/4", "1/8", "1/8T"] }, scale: Scale::Linear },
     ];
 
     #[test]
@@ -291,5 +301,12 @@ mod tests {
         assert_eq!(DEFS[3].parse("5"), Some(4.0));
         assert_eq!(DEFS[3].parse("999"), Some(23.0));
         assert_eq!(DEFS[1].parse("loud"), None);
+        assert!(DEFS[4].is_stepped());
+        assert_eq!(DEFS[4].text(2.0), "1/8T");
+        assert_eq!(DEFS[4].text(1.4), "1/8");
+        assert_eq!(DEFS[4].parse("1/8t"), Some(2.0));
+        assert_eq!(DEFS[4].parse(" 1/4 "), Some(0.0));
+        assert_eq!(DEFS[4].parse("1"), Some(1.0));
+        assert_eq!(DEFS[4].parse("9"), Some(2.0));
     }
 }
