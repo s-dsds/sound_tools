@@ -3,12 +3,11 @@
 use super::note_name;
 use crate::doc::NO_TONES;
 use repeater_engine::{Layout, Role, MODIFIERS, RATE_KEYS};
-use ui_kit::{Align, Key, Pos, Rect, Text, Ui};
+use ui_kit::{Key, Pos, Rect, Text, Ui};
 
 const ROW: f32 = 40.0;
 const LABEL_W: f32 = 560.0;
 const CONTROL_W: f32 = 260.0;
-const STEP_W: f32 = 32.0;
 
 pub struct SettingsAction {
     pub close: bool,
@@ -54,21 +53,6 @@ fn overlap_warning(layout: &Layout) -> Option<String> {
     })
 }
 
-/// A "-", value text, "+" stepper. Returns the direction clicked (-1, 0, 1).
-fn stepper(ui: &mut Ui, id: &str, rect: Rect, text: &str) -> i32 {
-    let t = ui.theme;
-    let mut rect = rect;
-    let mut dir = 0;
-    if ui.button(Ui::id(&format!("{id}-down")), rect.take_left(STEP_W), "\u{2212}") {
-        dir = -1;
-    }
-    if ui.button(Ui::id(&format!("{id}-up")), rect.take_right(STEP_W), "+") {
-        dir = 1;
-    }
-    ui.p.text_in(rect, text, Text::new(t.font, t.text).align(Align::Center));
-    dir
-}
-
 /// Draws the panel in `rect`.
 pub fn frame(ui: &mut Ui, rect: Rect, layout: &Layout) -> SettingsAction {
     let t = ui.theme;
@@ -94,15 +78,15 @@ pub fn frame(ui: &mut Ui, rect: Rect, layout: &Layout) -> SettingsAction {
     };
 
     let control = row(ui, "Modifier keys start at", "Six keys: Reverse, Half speed, Double speed, Fresh, Chop and Brake. Shift: an octave.");
-    let dir = stepper(ui, "mod-base", control, &key_text(layout.mod_base));
+    let dir = ui.stepper(Ui::id("mod-base"), control, &key_text(layout.mod_base));
     next.mod_base = step_key(layout.mod_base, step(dir), 127);
 
     let control = row(ui, "Rate keys start at", "Twelve keys, each with its own repeat length (set it on its pad). Shift: an octave.");
-    let dir = stepper(ui, "rate-base", control, &key_text(layout.rate_base));
+    let dir = ui.stepper(Ui::id("rate-base"), control, &key_text(layout.rate_base));
     next.rate_base = step_key(layout.rate_base, step(dir), 127);
 
     let control = row(ui, "Tone keys start at", "Every key from here up repeats at its own pitch. Above G9 the tones are off.");
-    let dir = stepper(ui, "tone-base", control, &key_text(layout.tone_base));
+    let dir = ui.stepper(Ui::id("tone-base"), control, &key_text(layout.tone_base));
     next.tone_base = step_key(layout.tone_base, step(dir), NO_TONES);
 
     let control = row(ui, "Default keys", "Modifiers from C1, rates from C2 with their usual lengths, tones from C3.");

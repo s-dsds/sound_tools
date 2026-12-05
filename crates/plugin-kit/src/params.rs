@@ -23,6 +23,8 @@ pub enum Unit {
     Toggle,
     /// Whole numbers shown starting at 1 (plain 0 is "1").
     Slot,
+    /// Whole numbers shown as they are.
+    Whole,
     Suffix { decimals: u8, suffix: &'static str },
     /// One of a fixed list of named choices; plain is the index into `labels`.
     Choice { labels: &'static [&'static str] },
@@ -52,7 +54,7 @@ pub struct ParamDef {
 
 impl ParamDef {
     pub const fn is_stepped(&self) -> bool {
-        matches!(self.unit, Unit::Toggle | Unit::Slot | Unit::Choice { .. })
+        matches!(self.unit, Unit::Toggle | Unit::Slot | Unit::Whole | Unit::Choice { .. })
     }
 
     /// Clamps to the range and rounds stepped parameters. Non-finite input gives the default.
@@ -100,6 +102,7 @@ impl ParamDef {
             Unit::Decibels => write!(out, "{v:.1} dB"),
             Unit::Toggle => out.write_str(if v >= 0.5 { "On" } else { "Off" }),
             Unit::Slot => write!(out, "{:.0}", v + 1.0),
+            Unit::Whole => write!(out, "{v:.0}"),
             Unit::Suffix { decimals, suffix } => write!(out, "{:.*} {}", usize::from(decimals), v, suffix),
             Unit::Choice { labels } => out.write_str(labels.get(v as usize).copied().unwrap_or("?")),
         }
@@ -261,6 +264,7 @@ mod tests {
         ParamDef { id: 7, key: "on", name: "Motor", min: 0.0, max: 1.0, default: 0.0, unit: Unit::Toggle, scale: Scale::Linear },
         ParamDef { id: 9, key: "cue", name: "Cue", min: 0.0, max: 23.0, default: 0.0, unit: Unit::Slot, scale: Scale::Linear },
         ParamDef { id: 10, key: "rate", name: "Rate", min: 0.0, max: 2.0, default: 1.0, unit: Unit::Choice { labels: &["1/4", "1/8", "1/8T"] }, scale: Scale::Linear },
+        ParamDef { id: 11, key: "seed", name: "Seed", min: 0.0, max: 99.0, default: 0.0, unit: Unit::Whole, scale: Scale::Linear },
     ];
 
     #[test]
@@ -308,5 +312,15 @@ mod tests {
         assert_eq!(DEFS[4].parse(" 1/4 "), Some(0.0));
         assert_eq!(DEFS[4].parse("1"), Some(1.0));
         assert_eq!(DEFS[4].parse("9"), Some(2.0));
+        assert!(DEFS[5].is_stepped());
+        assert_eq!(DEFS[5].text(42.0), "42");
+        assert_eq!(DEFS[5].text(41.6), "42", "whole numbers only");
+        assert_eq!(DEFS[5].text(0.0), "0");
+        assert_eq!(DEFS[5].parse("42"), Some(42.0));
+        assert_eq!(DEFS[5].parse("7.4"), Some(7.0));
+        assert_eq!(DEFS[5].parse("-3"), Some(0.0));
+        assert_eq!(DEFS[5].parse("500"), Some(99.0));
+        assert_eq!(DEFS[5].parse("many"), None);
+        assert_eq!(DEFS[5].from_normalized(0.5), 50.0, "49.5 rounds up");
     }
 }

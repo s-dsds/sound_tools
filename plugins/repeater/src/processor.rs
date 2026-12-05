@@ -4,10 +4,10 @@ use crate::core::{Command, Core, SongPosition, Tape};
 use crate::params;
 use crate::{MainThread, Shared};
 use clack_extensions::params::PluginAudioProcessorParams;
-use clack_plugin::events::event_types::{TransportEvent, TransportFlags};
 use clack_plugin::events::spaces::CoreEventSpace;
 use clack_plugin::events::Match;
 use clack_plugin::prelude::*;
+use plugin_kit::transport::HostTransport;
 use plugin_kit::DenormalGuard;
 use repeater_engine::{Engine, Transport};
 
@@ -23,10 +23,8 @@ struct State<'a> {
     engine: Engine,
     /// Reused mailbox buffer, so taking commands never allocates.
     commands: Vec<Command>,
-    /// The host's tempo, as of its last transport report.
-    host_bpm: Option<f64>,
-    /// Song position in beats at a frame of the current block, while the host plays.
-    position: Option<(usize, f64)>,
+    /// The host's tempo and song position.
+    transport: HostTransport,
 }
 
 impl<'a> PluginAudioProcessor<'a, Shared<'a>, MainThread<'a>> for Processor<'a> {
@@ -44,7 +42,7 @@ impl<'a> PluginAudioProcessor<'a, Shared<'a>, MainThread<'a>> for Processor<'a> 
         core.set_song_position(None);
         Ok(Self {
             spare: vec![0.0; config.max_frames_count as usize],
-            state: State { core, engine, commands: Vec::with_capacity(1024), host_bpm: None, position: None },
+            state: State { core, engine, commands: Vec::with_capacity(1024), transport: HostTransport::default() },
         })
     }
 
@@ -53,10 +51,10 @@ impl<'a> PluginAudioProcessor<'a, Shared<'a>, MainThread<'a>> for Processor<'a> 
         let s = &mut self.state;
         s.run_commands();
         match process.transport {
-            Some(transport) => s.read_transport(transport, 0),
-            None => s.position = None,
+            Some(transport) => s.transport.read(transport, 0),
+            None => s.transport.forget_position(),
         }
-        s.core.set_live_bpm(s.tempo(), params::host_tempo(&s.core.params, s.host_bpm).is_some());
+        s.core.set_live_bpm(s.tempo(), params::host_tempo(&s.core.params, s.transport.host_bpm()).is_some());
 
         let frames = audio.frames_count() as usize;
         let [left, right] = plugin_kit::audio::stereo_in_place(&mut audio, &mut self.spare)?;
@@ -97,24 +95,15 @@ impl State<'_> {
         }
     }
 
-    /// Takes the tempo and song position from a transport report that applies from frame `at`.
-    fn read_transport(&mut self, transport: &TransportEvent, at: usize) {
-        let flags = transport.flags;
-        self.host_bpm = flags.contains(TransportFlags::HAS_TEMPO).then_some(transport.tempo);
-        let rolling = flags.contains(TransportFlags::IS_PLAYING | TransportFlags::HAS_BEATS_TIMELINE);
-        self.position = rolling.then(|| (at, transport.song_pos_beats.to_float())).filter(|(_, beat)| beat.is_finite());
-    }
-
     fn tempo(&self) -> f64 {
-        params::tempo(&self.core.params, self.host_bpm)
+        params::tempo(&self.core.params, self.transport.host_bpm())
     }
 
     /// Song position at frame `frame` of the current block. Only while the repeat lengths follow
     /// the host's tempo: against a manual tempo the host's grid would land in the wrong places.
     fn beat_at(&self, frame: usize) -> Option<f64> {
-        let bpm = params::host_tempo(&self.core.params, self.host_bpm)?;
-        let (at, beat) = self.position?;
-        Some(beat + (frame as f64 - at as f64) * bpm / 60.0 / self.engine.sample_rate())
+        let bpm = params::host_tempo(&self.core.params, self.transport.host_bpm())?;
+        self.transport.beat_at(frame, bpm, self.engine.sample_rate())
     }
 
     /// Processes `left` and `right`, which start at frame `start` of the block, in place.
@@ -141,7 +130,7 @@ impl State<'_> {
             Some(CoreEventSpace::ParamValue(e)) => {
                 self.core.params.apply_value(e);
             }
-            Some(CoreEventSpace::Transport(e)) => self.read_transport(e, at),
+            Some(CoreEventSpace::Transport(e)) => self.transport.read(e, at),
             _ => {}
         }
     }

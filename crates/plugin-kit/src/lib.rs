@@ -9,7 +9,10 @@
 //! * [`edits`]: parameter changes made in the plugin's own window, on their way to the host.
 //! * [`retire`]: keeps the audio thread from ever freeing memory.
 //! * [`denormal`]: flush-to-zero guard for the audio thread.
+//! * [`transport`]: the host's tempo and song position, on the audio thread and for the editor.
+//! * [`latest`]: the latest telemetry from the audio thread, for the editor.
 //! * `gui` (feature `gui`): hosts a ui-kit editor through the CLAP GUI extension.
+//! * `tape` (feature `gui`): draws the recent input of a tape effect.
 
 pub mod audio;
 pub mod denormal;
@@ -18,10 +21,15 @@ pub mod entry;
 pub mod trace;
 #[cfg(feature = "gui")]
 pub mod gui;
+pub mod latest;
 pub mod params;
 pub mod retire;
+#[cfg(feature = "gui")]
+pub mod tape;
+pub mod transport;
 
 pub use denormal::DenormalGuard;
 pub use edits::{Edit, Edits};
+pub use latest::Latest;
 pub use params::{ParamDef, Params, Scale, Unit};
 pub use retire::Retire;

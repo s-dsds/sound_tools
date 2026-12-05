@@ -6,9 +6,12 @@
 
 use crate::doc::{self, Document, StateError};
 use crate::params;
+use plugin_kit::transport::LiveTransport;
 use plugin_kit::{Edits, Params};
 use repeater_engine::{Layout, Scope, Source, Telemetry};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+
+pub use plugin_kit::transport::SongPosition;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 /// Messages to the audio thread.
@@ -122,15 +125,6 @@ pub struct Tape {
     pub sample_rate: f64,
 }
 
-/// Where the host's song is, tied to a tape position.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SongPosition {
-    /// Tape position the beat refers to.
-    pub head: u64,
-    /// Song position in beats at that tape position.
-    pub beat: f64,
-}
-
 type Waker = Box<dyn Fn() + Send + Sync>;
 
 pub struct Core {
@@ -142,12 +136,8 @@ pub struct Core {
     /// Published by the audio processor when it is activated (on the main thread).
     tape: Mutex<Option<Tape>>,
     revision: AtomicU64,
-    /// Tempo (f64 bits) the audio thread last passed to the engine.
-    live_bpm: AtomicU64,
-    tempo_from_host: AtomicBool,
-    /// [`SongPosition`] as last reported by the audio thread; the beat is NaN when unknown.
-    song_head: AtomicU64,
-    song_beat: AtomicU64,
+    /// The tempo and song position the audio thread last used.
+    transport: LiveTransport,
     waker: Mutex<Option<Waker>>,
     host_notifier: Mutex<Option<Waker>>,
     /// What each key does, as last worked out from the document.
@@ -178,10 +168,7 @@ impl Core {
             commands: Mutex::new(Vec::with_capacity(256)),
             tape: Mutex::new(None),
             revision: AtomicU64::new(0),
-            live_bpm: AtomicU64::new(params::DEFS[params::BPM].default.to_bits()),
-            tempo_from_host: AtomicBool::new(false),
-            song_head: AtomicU64::new(0),
-            song_beat: AtomicU64::new(f64::NAN.to_bits()),
+            transport: LiveTransport::new(params::DEFS[params::BPM].default),
             waker: Mutex::new(None),
             host_notifier: Mutex::new(None),
             key_names_changed: AtomicBool::new(false),
@@ -247,31 +234,27 @@ impl Core {
 
     /// Audio thread: records the tempo in use, and whether it is the host's.
     pub fn set_live_bpm(&self, bpm: f64, from_host: bool) {
-        self.live_bpm.store(bpm.to_bits(), Ordering::Relaxed);
-        self.tempo_from_host.store(from_host, Ordering::Relaxed);
+        self.transport.set_bpm(bpm, from_host);
     }
 
     /// The tempo the engine last ran at (the manual default until the audio thread has run).
     pub fn live_bpm(&self) -> f64 {
-        f64::from_bits(self.live_bpm.load(Ordering::Relaxed))
+        self.transport.bpm()
     }
 
     /// The tempo in use is the host's (Tempo Sync is on and the host reports one).
     pub fn tempo_from_host(&self) -> bool {
-        self.tempo_from_host.load(Ordering::Relaxed)
+        self.transport.from_host()
     }
 
     /// Audio thread: where the host's song is, or `None` when the host is not playing or does
     /// not say.
     pub fn set_song_position(&self, position: Option<SongPosition>) {
-        let (head, beat) = position.map_or((0, f64::NAN), |p| (p.head, p.beat));
-        self.song_beat.store(beat.to_bits(), Ordering::Relaxed);
-        self.song_head.store(head, Ordering::Relaxed);
+        self.transport.set_song_position(position);
     }
 
     pub fn song_position(&self) -> Option<SongPosition> {
-        let beat = f64::from_bits(self.song_beat.load(Ordering::Relaxed));
-        beat.is_finite().then(|| SongPosition { head: self.song_head.load(Ordering::Relaxed), beat })
+        self.transport.song_position()
     }
 
     /// Main thread: the tape of the audio processor just activated.

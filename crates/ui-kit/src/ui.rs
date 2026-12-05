@@ -251,6 +251,23 @@ impl<'a> Ui<'a> {
         it.clicked
     }
 
+    /// A "−", value, "+" row of `text` between two buttons. Returns the direction clicked: -1, 0
+    /// or 1.
+    pub fn stepper(&mut self, id: u64, rect: Rect, text: &str) -> i32 {
+        const STEP_W: f32 = 32.0;
+        let mut rect = rect;
+        let mut dir = 0;
+        if self.button(Self::id_n(id, 0), rect.take_left(STEP_W), "\u{2212}") {
+            dir = -1;
+        }
+        if self.button(Self::id_n(id, 1), rect.take_right(STEP_W), "+") {
+            dir = 1;
+        }
+        let style = Text::new(self.theme.font, self.theme.text).align(Align::Center);
+        self.p.text_in(rect, text, style);
+        dir
+    }
+
     /// A rotary control over 0..=1. Drag vertically (Shift for fine), wheel to nudge,
     /// double-click to reset to `default`.
     pub fn knob(&mut self, id: u64, rect: Rect, value: f64, default: f64, style: KnobStyle) -> Slide {

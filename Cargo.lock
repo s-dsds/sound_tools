@@ -337,6 +337,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "glitch"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-host",
+ "clack-plugin",
+ "clap-sys",
+ "glitch-engine",
+ "plugin-kit",
+ "repeater-engine",
+ "serde",
+ "serde_json",
+ "ui-kit",
+ "x11rb",
+]
+
+[[package]]
 name = "glitch-engine"
 version = "0.1.0"
 dependencies = [
@@ -608,6 +625,7 @@ dependencies = [
  "clack-extensions",
  "clack-plugin",
  "clap-sys",
+ "dsp-kit",
  "ui-kit",
 ]
 

@@ -52,12 +52,49 @@ Controls, all automatable:
 The editor shows the last eight beats of input with the slice being repeated, the playhead and the
 repeat boundaries; the pads light up as keys are held and can be played with the mouse.
 
+## Glitch
+
+A glitch effect played like an instrument, for IDM, drill'n'bass and electro style mangling. 24
+pads each hold one trick; a pad acts while its key (or the pad itself, with the mouse) is held,
+and pads stack. Let go and the input comes straight back: with nothing acting the output is the
+input, bit for bit, with no latency.
+
+![The Glitch editor](docs/glitch-editor.png)
+
+- **Pads**: 24 keys from C2 (36), pads 1 to 12 then 13 to 24 (the first key can be moved in
+  Settings). Each key is named after its pad, for hosts that show key names in the piano roll.
+- **Tape tricks** re-read the last beats from a tape, in time with the host: rolls, rushes,
+  bouncing balls, stairs, buzz, half time, reverse, tape stop, stretch, shuffle.
+- **Rack tricks** process what comes out of the tape, in a fixed chain: Pitch, Crush, Ring, Comb,
+  Filter, Drive, Gate, Pan, Delay.
+- **Editing**: every pad can be renamed, given another trick (Tape, Pitch, Crush, Ring, Comb,
+  Filter, Drive, Gate, Pan, Delay) and tuned, up to twelve settings per trick. Pads are saved with
+  the project; Settings restores the factory pads.
+- **Chaos** fires pads by itself on a beat grid (Chaos Rate), picked from the pads marked "Chaos
+  may play this". What fires where comes from the Seed and the song position only, so the same
+  seed glitches the same places on every playback, wherever playback starts. Change the Seed for
+  another take.
+
+Controls, all automatable:
+
+- **Output**: Mix, Amount (how strongly the rack tricks are applied), Level.
+- **Chaos**: Chaos (how often it fires; 0 is off), Chaos Rate, Seed.
+- **Tape feel**, for Tape pads: Glide (how long the repeat length slides when one Tape pad takes
+  over from another), Weight (inertia of tape-speed changes), Smooth (the crossfade at each repeat
+  edge).
+- **Play Pad** holds a pad without a key, for hosts that cannot send notes to an effect.
+- In the header: Tempo Sync and Manual BPM.
+
+The editor shows the last eight beats of input with the slice a Tape pad is reading and marks
+where Chaos fired; the pads light up while they act, in the colour of their trick, with a teal
+ring when Chaos fired them.
+
 ## Build and install
 
 Needs a Rust toolchain. On Linux the editors need X11 and OpenGL at run time (XWayland is fine).
 
 ```sh
-scripts/install.sh        # builds and installs ~/.clap/Scratch.clap and ~/.clap/Repeater.clap
+scripts/install.sh        # builds and installs Scratch.clap, Repeater.clap and Glitch.clap in ~/.clap
 cargo test --workspace    # the GUI tests open short-lived windows when a display is available
 ```
 
@@ -69,10 +106,15 @@ cargo run -p scratch --features dev --bin scratch-dev -- --sample some.flac
 cargo run -p repeater --features dev --bin repeater-dev -- --active      # 1/16 key held over a drum loop
 cargo run -p repeater --features dev --bin repeater-dev -- --settings    # the key zones
 cargo run -p repeater --features dev --bin repeater-dev -- --snapshot out.png --active 24,41
+cargo run -p glitch --features dev --bin glitch-dev -- --active 2,15 --chaos 0.6  # pads held, Chaos on
+cargo run -p glitch --features dev --bin glitch-dev -- --select 20       # a pad open in the pad editor
+cargo run -p glitch --features dev --bin glitch-dev -- --settings        # where the pad keys sit
 # Every factory move rendered on a file, to listen to the engine without a host:
 cargo run --release -p scratch-engine --features decode --example render -- in.flac out.wav 20 95
 # A scripted Repeater demo over a file:
 cargo run --release -p repeater-engine --example repeater-render -- in.flac out.wav 120
+# Every factory Glitch pad held for a bar, then 8 bars of Chaos, over a file:
+cargo run --release -p glitch-engine --example glitch-render -- in.flac out.wav 120
 ```
 
 ## Layout
@@ -82,10 +124,12 @@ cargo run --release -p repeater-engine --example repeater-render -- in.flac out.
 | `crates/dsp-kit` | DSP building blocks with no dependencies: band-limited variable-speed reading, a tape recorder, a min/max scope for drawing, smoothing, delay, filters. |
 | `crates/scratch-engine` | The scratch sound: record physics, moves, cues, file decoding. No plugin or UI code. |
 | `crates/repeater-engine` | The repeater sound: tape, slice reader, per-repeat progressions, key zones. No plugin or UI code. |
-| `crates/plugin-kit` | CLAP plumbing shared by all plugins, on top of `clack`: parameters, host edits, stereo in-place audio, editor window hosting. |
+| `crates/glitch-engine` | The glitch sound: pads of tape tricks (on the repeater engine) and a rack of processors, the factory pads, the seeded Chaos player. No plugin or UI code. |
+| `crates/plugin-kit` | CLAP plumbing shared by all plugins, on top of `clack`: parameters, host edits, host transport and song position, stereo in-place audio, editor window hosting, the tape view. |
 | `crates/ui-kit` | Immediate-mode UI toolkit: `baseview` window, `femtovg` drawing, widgets. |
 | `plugins/scratch` | The Scratch plugin: parameters, saved state, audio processor, editor. |
 | `plugins/repeater` | The Repeater plugin: parameters, saved state, audio processor, editor. |
+| `plugins/glitch` | The Glitch plugin: parameters, saved pads, audio processor, editor. |
 
 The audio thread never allocates, locks or frees: edits are compiled off-thread into a `Program`
 and swapped in whole.
