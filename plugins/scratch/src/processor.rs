@@ -41,7 +41,7 @@ impl<'a> PluginAudioProcessor<'a, Shared<'a>, MainThread<'a>> for Processor<'a> 
             core,
             engine,
             commands: Vec::with_capacity(1024),
-            spare: vec![0.0; config.max_frames_count as usize],
+            spare: plugin_kit::audio::spare_channel(config.max_frames_count),
             host_bpm: None,
             host_playing: None,
         })
@@ -54,9 +54,8 @@ impl<'a> PluginAudioProcessor<'a, Shared<'a>, MainThread<'a>> for Processor<'a> 
         // state; that is "unknown", not "stopped", or the motor would never run there.
         self.host_playing =
             process.transport.filter(|t| !t.flags.is_empty()).map(|t| t.flags.contains(TransportFlags::IS_PLAYING));
-        if let Some(transport) = process.transport {
-            self.host_bpm = transport.flags.contains(TransportFlags::HAS_TEMPO).then_some(transport.tempo);
-        }
+        // No transport for this block means no host tempo either: back to the manual one.
+        self.host_bpm = process.transport.filter(|t| t.flags.contains(TransportFlags::HAS_TEMPO)).map(|t| t.tempo);
 
         self.core.set_live_bpm(params::tempo(&self.core.params, self.host_bpm));
 

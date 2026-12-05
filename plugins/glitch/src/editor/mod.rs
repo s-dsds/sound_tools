@@ -9,7 +9,7 @@ mod pads;
 mod settings;
 mod tape;
 
-use crate::core::{Command, Core, SongPosition, Tape};
+use crate::core::{Core, SongPosition, Tape};
 use crate::doc::Document;
 use crate::params::{self, DEFS};
 use glitch_engine::{Kind, Telemetry, PADS};
@@ -188,8 +188,6 @@ pub struct Editor {
     settings_open: bool,
     /// The pad shown in the pad editor.
     selected: usize,
-    /// Pad held down with the mouse.
-    held: Option<usize>,
     /// The knob being dragged and where it would be without rounding, so stepped values move
     /// with small drags too.
     drag: Option<(u64, f64)>,
@@ -215,7 +213,6 @@ impl Editor {
             drawn: [0; DEFS.len() + 5],
             settings_open: false,
             selected: 0,
-            held: None,
             drag: None,
             firings: VecDeque::with_capacity(MAX_FIRINGS),
             chaos_seen: 0,
@@ -492,9 +489,7 @@ impl Editor {
 impl Drop for Editor {
     fn drop(&mut self) {
         // The window is closing with a pad held: its release will never come.
-        if self.held.is_some() {
-            self.core.send(Command::AllOff);
-        }
+        self.core.release_pointer();
     }
 }
 

@@ -2,7 +2,6 @@
 //! keyboard. Pressing a pad plays its key; the pads light up while their keys are held.
 
 use super::{note_name, Editor};
-use crate::core::Command;
 use crate::doc::NO_TONES;
 use repeater_engine::{Role, Source, DIVISIONS, MODIFIERS, RATE_KEYS};
 use ui_kit::{Align, Color, MouseCursor, Pos, Rect, Text, Ui};
@@ -76,7 +75,7 @@ impl Editor {
             let key = key_at(layout.mod_base, i);
             let state = match key {
                 None => PadState::Disabled,
-                Some(k) if self.telemetry.modifiers & (1 << i) != 0 || self.pad == Some(k) => PadState::Lit,
+                Some(k) if self.telemetry.modifiers & (1 << i) != 0 || self.core.pointer_key() == Some(k) => PadState::Lit,
                 Some(_) => PadState::Idle,
             };
             self.pad_press(ui, Ui::id_n(Ui::id("mod-pad"), i), pad, key, state);
@@ -106,7 +105,7 @@ impl Editor {
             let playing = self.telemetry.active && self.telemetry.source == Source::Division(division);
             let state = match key {
                 Some(k) if layout.role(k) == Some(Role::Rate(division)) => {
-                    if playing || self.pad == Some(k) {
+                    if playing || self.core.pointer_key() == Some(k) {
                         PadState::Lit
                     } else {
                         PadState::Idle
@@ -158,7 +157,7 @@ impl Editor {
         };
         let state = match tone_key {
             None => PadState::Disabled,
-            Some(k) if tone_playing.is_some() || self.pad == Some(k) => PadState::Lit,
+            Some(k) if tone_playing.is_some() || self.core.pointer_key() == Some(k) => PadState::Lit,
             Some(_) => PadState::Idle,
         };
         self.pad_press(ui, Ui::id("tone-pad"), tone_pad, tone_key, state);
@@ -188,10 +187,7 @@ impl Editor {
             return it;
         }
         if let (true, Some(key)) = (it.pressed, key) {
-            if let Some(previous) = self.pad.replace(key) {
-                self.core.send(Command::NoteOff(previous));
-            }
-            self.core.send(Command::NoteOn(key));
+            self.core.press_pointer(key);
         }
         if it.hovered {
             ui.set_cursor(MouseCursor::Hand);
@@ -201,9 +197,8 @@ impl Editor {
 
     /// Releases the pad held with the mouse once the button is up, wherever it was let go.
     pub(super) fn release_pad(&mut self, ui: &Ui) {
-        if let Some(key) = self.pad.filter(|_| ui.input.released || !ui.input.down) {
-            self.core.send(Command::NoteOff(key));
-            self.pad = None;
+        if ui.input.released || !ui.input.down {
+            self.core.release_pointer();
         }
     }
 }

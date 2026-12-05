@@ -9,7 +9,7 @@ use crate::params;
 use plugin_kit::transport::LiveTransport;
 use plugin_kit::{Edits, Params};
 use repeater_engine::{Layout, Scope, Source, Telemetry};
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU32, AtomicU64, Ordering};
 
 pub use plugin_kit::transport::SongPosition;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -136,6 +136,8 @@ pub struct Core {
     /// Published by the audio processor when it is activated (on the main thread).
     tape: Mutex<Option<Tape>>,
     revision: AtomicU64,
+    /// The key held down with the mouse on a pad, or [`NO_KEY`].
+    pointer: AtomicU16,
     /// The tempo and song position the audio thread last used.
     transport: LiveTransport,
     waker: Mutex<Option<Waker>>,
@@ -153,6 +155,8 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+const NO_KEY: u16 = u16::MAX;
+
 /// Commands kept while nothing drains the mailbox (the plugin is not running).
 const MAILBOX_LIMIT: usize = 1024;
 
@@ -168,6 +172,7 @@ impl Core {
             commands: Mutex::new(Vec::with_capacity(256)),
             tape: Mutex::new(None),
             revision: AtomicU64::new(0),
+            pointer: AtomicU16::new(NO_KEY),
             transport: LiveTransport::new(params::DEFS[params::BPM].default),
             waker: Mutex::new(None),
             host_notifier: Mutex::new(None),
@@ -333,6 +338,31 @@ impl Core {
         }
     }
 
+    /// The mouse presses the pad for `key`: plays it, letting go of the pad it held before.
+    pub fn press_pointer(&self, key: u8) {
+        if let Some(previous) = self.pointer_key_swap(u16::from(key)) {
+            self.send(Command::NoteOff(previous));
+        }
+        self.send(Command::NoteOn(key));
+    }
+
+    /// Lets go of the pad held with the mouse, if any. Releases only that key, never the ones
+    /// the host holds.
+    pub fn release_pointer(&self) {
+        if let Some(key) = self.pointer_key_swap(NO_KEY) {
+            self.send(Command::NoteOff(key));
+        }
+    }
+
+    /// The key held down with the mouse on a pad.
+    pub fn pointer_key(&self) -> Option<u8> {
+        u8::try_from(self.pointer.load(Ordering::Relaxed)).ok()
+    }
+
+    fn pointer_key_swap(&self, key: u16) -> Option<u8> {
+        u8::try_from(self.pointer.swap(key, Ordering::AcqRel)).ok()
+    }
+
     /// The layout a freshly activated audio processor should start from.
     pub fn snapshot(&self) -> Layout {
         // Anything still queued is already reflected in the document, and no key is held in a
@@ -349,12 +379,7 @@ impl Core {
 
     pub fn load_state(&self, bytes: &[u8]) -> Result<(), StateError> {
         let (values, doc) = doc::load_state(bytes)?;
-        self.params.reset();
-        for (key, value) in values {
-            if let Some(i) = self.params.index_of_key(&key) {
-                self.params.set(i, value);
-            }
-        }
+        self.params.load(&values);
         *lock(&self.doc) = doc;
         self.publish(&doc);
         Ok(())
@@ -427,6 +452,21 @@ mod tests {
         // Changes that rename nothing are not announced.
         core.edit(|d| d.layout.tone_base = 60);
         assert!(!core.take_key_names_changed());
+    }
+
+    #[test]
+    fn releasing_the_pointer_lets_go_of_its_key_once_and_only_that_key() {
+        let core = Core::new();
+        core.release_pointer();
+        core.press_pointer(37);
+        core.press_pointer(40);
+        assert_eq!(core.pointer_key(), Some(40));
+        core.release_pointer();
+        core.release_pointer();
+        assert_eq!(core.pointer_key(), None);
+        let mut out = Vec::with_capacity(16);
+        core.take_commands(&mut out);
+        assert_eq!(out, [Command::NoteOn(37), Command::NoteOff(37), Command::NoteOn(40), Command::NoteOff(40)]);
     }
 
     #[test]

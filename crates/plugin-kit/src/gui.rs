@@ -25,6 +25,8 @@ pub mod __private {
 /// plugin_kit::impl_plugin_gui!(MainThread<'_>, |this| {
 ///     gui: this.gui,
 ///     host: this.shared.host,
+///     // Optional: runs when the host hides the window.
+///     on_hide: this.shared.core.release_pointer(),
 ///     // Optional: runs after the window is gone.
 ///     on_destroy: this.shared.core.set_waker(None),
 /// });
@@ -33,7 +35,7 @@ pub mod __private {
 /// `this` stands for `self` in the expressions (a macro cannot hand `self` to its caller's code).
 #[macro_export]
 macro_rules! impl_plugin_gui {
-    ($ty:ty, |$this:ident| { gui: $gui:expr, host: $host:expr $(, on_destroy: $on_destroy:expr)? $(,)? }) => {
+    ($ty:ty, |$this:ident| { gui: $gui:expr, host: $host:expr $(, on_hide: $on_hide:expr)? $(, on_destroy: $on_destroy:expr)? $(,)? }) => {
         impl $crate::gui::__private::PluginGuiImpl for $ty {
             fn is_api_supported(&self, configuration: $crate::gui::__private::GuiConfiguration) -> bool {
                 let $this = self;
@@ -93,7 +95,9 @@ macro_rules! impl_plugin_gui {
 
             fn hide(&self) -> Result<(), $crate::gui::__private::PluginError> {
                 let $this = self;
-                $gui.hide()
+                let result = $gui.hide();
+                $($on_hide;)?
+                result
             }
         }
     };

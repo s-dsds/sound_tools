@@ -445,6 +445,16 @@ fn without_tempo_sync_the_manual_tempo_rules() {
 }
 
 #[test]
+fn a_block_without_a_transport_goes_back_to_the_manual_tempo() {
+    let period = frames(0.25, 240.0);
+    let input = music(4 * period);
+    let mut rig = Rig::new();
+    rig.run(&music(BLOCK), &[(0, Ev::Param(19, 240.0))], Some(&transport(120.0)));
+    let out = rig.run(&input, &[(0, Ev::On(sixteenth_key()))], None);
+    assert_repeats(&input, &out, 0, period);
+}
+
+#[test]
 fn releasing_the_key_returns_to_the_input() {
     let period = frames(0.25, 120.0);
     let input = music(5 * period);

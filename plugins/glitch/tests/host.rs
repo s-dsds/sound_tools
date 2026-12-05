@@ -512,6 +512,16 @@ fn without_tempo_sync_the_manual_tempo_rules() {
 }
 
 #[test]
+fn a_block_without_a_transport_goes_back_to_the_manual_tempo() {
+    let period = frames(0.25, 240.0);
+    let input = music(4 * period);
+    let mut rig = Rig::new();
+    rig.run(&music(BLOCK), &[(0, Ev::Param(12, 240.0))], Some(&transport(120.0)));
+    let out = rig.run(&input, &[(0, Ev::On(pad_key(ROLL_16)))], None);
+    assert_repeats(&input, &out, 0, period);
+}
+
+#[test]
 fn the_crush_pad_rounds_the_sound_to_few_levels() {
     let input = music(frames(1.0, 120.0));
     let mut rig = Rig::new();

@@ -37,8 +37,9 @@ impl HostTransport {
         self.position = rolling.then(|| (at, transport.song_pos_beats.to_float())).filter(|(_, beat)| beat.is_finite());
     }
 
-    /// A block without a transport: the host is not playing, as far as we know.
-    pub fn forget_position(&mut self) {
+    /// A block without a transport: the host is not playing and gives no tempo, as far as we know.
+    pub fn forget(&mut self) {
+        self.host_bpm = None;
         self.position = None;
     }
 
@@ -142,8 +143,8 @@ mod tests {
         t.read(&transport(CLAP_TRANSPORT_HAS_TEMPO, 90.0, 8.0), 0);
         assert_eq!((t.host_bpm(), t.beat_at(0, 90.0, 48_000.0)), (Some(90.0), None));
         t.read(&transport(playing, 90.0, 4.0), 0);
-        t.forget_position();
-        assert_eq!(t.beat_at(0, 90.0, 48_000.0), None);
+        t.forget();
+        assert_eq!((t.host_bpm(), t.beat_at(0, 90.0, 48_000.0)), (None, None), "no transport, no tempo");
         t.read(&transport(0, 0.0, 0.0), 0);
         assert_eq!(t.host_bpm(), None);
     }

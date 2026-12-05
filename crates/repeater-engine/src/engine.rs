@@ -816,7 +816,7 @@ impl Engine {
                 pass: self.pass,
                 source,
                 modifiers: b.modifiers,
-                gain: self.gate_gain * self.targets.amp,
+                gain: self.gate_gain * self.targets.amp * motion(self.vel),
                 speed: self.vel as f32,
             }
         } else {

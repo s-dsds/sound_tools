@@ -394,12 +394,7 @@ impl Core {
     /// Restores a saved state and starts reloading its sample.
     pub fn load_state(self: &Arc<Self>, bytes: &[u8]) -> Result<(), StateError> {
         let (values, doc) = doc::load_state(bytes)?;
-        self.params.reset();
-        for (key, value) in values {
-            if let Some(i) = self.params.index_of_key(&key) {
-                self.params.set(i, value);
-            }
-        }
+        self.params.load(&values);
         let path = doc.sample_path.clone();
         let program = Arc::new(doc.compile());
         let key_names = doc.key_names();

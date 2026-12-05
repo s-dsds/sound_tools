@@ -137,7 +137,11 @@ impl Drop for MainThread<'_> {
 plugin_kit::impl_plugin_gui!(MainThread<'_>, |this| {
     gui: this.gui,
     host: this.shared.host,
-    on_destroy: this.shared.core.set_waker(None),
+    on_hide: this.shared.core.release_pointer(),
+    on_destroy: {
+        this.shared.core.release_pointer();
+        this.shared.core.set_waker(None);
+    },
 });
 
 impl PluginAudioPortsImpl for MainThread<'_> {

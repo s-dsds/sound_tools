@@ -44,7 +44,7 @@ impl<'a> PluginAudioProcessor<'a, Shared<'a>, MainThread<'a>> for Processor<'a> 
         core.set_tape(Some(Tape { scope: engine.scope(), sample_rate: engine.sample_rate() }));
         core.set_song_position(None);
         Ok(Self {
-            spare: vec![0.0; config.max_frames_count as usize],
+            spare: plugin_kit::audio::spare_channel(config.max_frames_count),
             state: State { core, engine, commands: Vec::with_capacity(64), transport: HostTransport::default(), held: [None; 128] },
         })
     }
@@ -55,7 +55,7 @@ impl<'a> PluginAudioProcessor<'a, Shared<'a>, MainThread<'a>> for Processor<'a> 
         s.run_commands();
         match process.transport {
             Some(transport) => s.transport.read(transport, 0),
-            None => s.transport.forget_position(),
+            None => s.transport.forget(),
         }
         s.core.set_live_bpm(s.tempo(), params::host_tempo(&s.core.params, s.transport.host_bpm()).is_some());
 

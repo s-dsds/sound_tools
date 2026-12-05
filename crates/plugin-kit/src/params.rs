@@ -7,6 +7,7 @@ use clack_plugin::events::event_types::ParamValueEvent;
 use clack_plugin::events::spaces::CoreEventSpace;
 use clack_plugin::events::UnknownEvent;
 use clack_plugin::utils::{ClapId, Cookie};
+use std::collections::BTreeMap;
 use std::ffi::CStr;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -204,6 +205,15 @@ impl Params {
         }
     }
 
+    /// Takes every value from a saved state: the saved one where the state has the parameter's
+    /// key, the default where it does not. Each parameter is written once, so the audio thread
+    /// never sees a default that was only a step on the way.
+    pub fn load(&self, values: &BTreeMap<String, f64>) {
+        for (i, d) in self.defs.iter().enumerate() {
+            self.set(i, values.get(d.key).copied().unwrap_or(d.default));
+        }
+    }
+
     // ---- CLAP glue ----------------------------------------------------------------------------
 
     pub fn write_info(&self, index: u32, writer: &mut ParamInfoWriter) {
@@ -288,6 +298,19 @@ mod tests {
         assert_eq!(p.index_of_id(7), Some(2));
         assert_eq!(p.index_of_key("cue"), Some(3));
         assert_eq!(p.index_of_id(3), None);
+    }
+
+    #[test]
+    fn loading_takes_saved_values_and_defaults_for_the_rest() {
+        let p = Params::new(DEFS);
+        p.set(0, 2.0);
+        p.set(5, 7.0);
+        let saved = BTreeMap::from([("speed".to_owned(), 0.5), ("vol".to_owned(), -3.0), ("gone".to_owned(), 1.0)]);
+        p.load(&saved);
+        assert_eq!((p.get(0), p.get(1)), (0.5, -3.0), "saved values are kept");
+        assert_eq!(p.get(5), 0.0, "a missing parameter returns to its default");
+        p.load(&BTreeMap::from([("seed".to_owned(), 1e9)]));
+        assert_eq!((p.get(0), p.get(5)), (1.0, 99.0), "values are still sanitised");
     }
 
     #[test]

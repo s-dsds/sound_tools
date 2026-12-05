@@ -9,7 +9,7 @@ use crate::params;
 use glitch_engine::{Bank, Pad, Scope, Telemetry};
 use plugin_kit::transport::LiveTransport;
 use plugin_kit::{Edits, Latest, Params};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 pub use plugin_kit::transport::SongPosition;
@@ -48,6 +48,8 @@ pub struct Core {
     /// Published by the audio processor when it is activated (on the main thread).
     tape: Mutex<Option<Tape>>,
     revision: AtomicU64,
+    /// The pad held down with the mouse, or [`NO_PAD`].
+    pointer: AtomicU16,
     /// The tempo and song position the audio thread last used.
     transport: LiveTransport,
     waker: Mutex<Option<Waker>>,
@@ -65,6 +67,8 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+const NO_PAD: u16 = u16::MAX;
+
 /// Commands kept while nothing drains the mailbox (the plugin is not running).
 const MAILBOX_LIMIT: usize = 256;
 
@@ -81,6 +85,7 @@ impl Core {
             commands: Mutex::new(Vec::with_capacity(64)),
             tape: Mutex::new(None),
             revision: AtomicU64::new(0),
+            pointer: AtomicU16::new(NO_PAD),
             transport: LiveTransport::new(params::DEFS[params::BPM].default),
             waker: Mutex::new(None),
             host_notifier: Mutex::new(None),
@@ -265,6 +270,33 @@ impl Core {
         }
     }
 
+    /// The mouse presses pad `index`: plays it, letting go of the pad it held before.
+    pub fn press_pointer(&self, index: usize) {
+        if let Some(previous) = self.pointer_pad_swap(index as u16) {
+            self.send(Command::PadOff(previous));
+        }
+        self.send(Command::PadOn(index));
+    }
+
+    /// Lets go of the pad held with the mouse, if any. Releases only that pad, never the ones
+    /// the host holds.
+    pub fn release_pointer(&self) {
+        if let Some(pad) = self.pointer_pad_swap(NO_PAD) {
+            self.send(Command::PadOff(pad));
+        }
+    }
+
+    /// The pad held down with the mouse.
+    pub fn pointer_pad(&self) -> Option<usize> {
+        let pad = self.pointer.load(Ordering::Relaxed);
+        (pad != NO_PAD).then_some(usize::from(pad))
+    }
+
+    fn pointer_pad_swap(&self, pad: u16) -> Option<usize> {
+        let previous = self.pointer.swap(pad, Ordering::AcqRel);
+        (previous != NO_PAD).then_some(usize::from(previous))
+    }
+
     /// The pads a freshly activated audio processor should start from.
     pub fn snapshot(&self) -> Bank {
         // Anything still queued is already reflected in the document, and no pad is held in a
@@ -281,12 +313,7 @@ impl Core {
 
     pub fn load_state(&self, bytes: &[u8]) -> Result<(), StateError> {
         let (values, doc) = doc::load_state(bytes)?;
-        self.params.reset();
-        for (key, value) in values {
-            if let Some(i) = self.params.index_of_key(&key) {
-                self.params.set(i, value);
-            }
-        }
+        self.params.load(&values);
         self.edit(move |d| *d = doc);
         Ok(())
     }
@@ -331,6 +358,21 @@ mod tests {
         assert_eq!(out[..2], [Command::AllOff, Command::Bank(core.document().bank())]);
         let Command::Bank(bank) = out[1] else { unreachable!() };
         assert_eq!(bank[3].get("decay"), 0.5, "the pad edit is in the bank");
+    }
+
+    #[test]
+    fn releasing_the_pointer_lets_go_of_its_pad_once_and_only_that_pad() {
+        let core = Core::new();
+        core.release_pointer();
+        core.press_pointer(2);
+        core.press_pointer(5);
+        assert_eq!(core.pointer_pad(), Some(5));
+        core.release_pointer();
+        core.release_pointer();
+        assert_eq!(core.pointer_pad(), None);
+        let mut out = Vec::with_capacity(16);
+        core.take_commands(&mut out);
+        assert_eq!(out, [Command::PadOn(2), Command::PadOff(2), Command::PadOn(5), Command::PadOff(5)]);
     }
 
     #[test]

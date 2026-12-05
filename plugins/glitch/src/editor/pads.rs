@@ -2,7 +2,6 @@
 //! up. Pressing a pad plays it and opens it in the pad editor; pads light while they act.
 
 use super::{Editor, INK};
-use crate::core::Command;
 use glitch_engine::{note_name, Kind, PADS};
 use ui_kit::{Align, Color, MouseCursor, Painter, Pos, Rect, Text, Ui};
 
@@ -85,17 +84,14 @@ impl Editor {
             let hue = kind_color(slot.pad.kind);
             let key = self.doc.key_of(i);
             let bit = 1u32 << i;
-            let acting = self.telemetry.active & bit != 0 || self.held == Some(i);
-            let sounding = self.telemetry.sounding & bit != 0 || self.held == Some(i);
+            let acting = self.telemetry.active & bit != 0 || self.core.pointer_pad() == Some(i);
+            let sounding = self.telemetry.sounding & bit != 0 || self.core.pointer_pad() == Some(i);
             let by_chaos = self.telemetry.chaos & bit != 0;
 
             let it = ui.interact(Ui::id_n(Ui::id("pad"), i), pad);
             if it.pressed {
                 self.selected = i;
-                if let Some(previous) = self.held.replace(i) {
-                    self.core.send(Command::PadOff(previous));
-                }
-                self.core.send(Command::PadOn(i));
+                self.core.press_pointer(i);
             } else if it.right_pressed {
                 self.selected = i;
             }
@@ -159,9 +155,8 @@ impl Editor {
 
     /// Releases the pad held with the mouse once the button is up, wherever it was let go.
     pub(super) fn release_pad(&mut self, ui: &Ui) {
-        if let Some(pad) = self.held.filter(|_| ui.input.released || !ui.input.down) {
-            self.core.send(Command::PadOff(pad));
-            self.held = None;
+        if ui.input.released || !ui.input.down {
+            self.core.release_pointer();
         }
     }
 }

@@ -8,7 +8,7 @@ mod keys;
 mod settings;
 mod tape;
 
-use crate::core::{Command, Core, SongPosition, Tape};
+use crate::core::{Core, SongPosition, Tape};
 use crate::doc::Document;
 use crate::params::{self, DEFS};
 use plugin_kit::Edit;
@@ -217,8 +217,6 @@ pub struct Editor {
     song: Option<SongPosition>,
     drawn: Watched,
     settings_open: bool,
-    /// Key held down with the mouse on a pad.
-    pad: Option<u8>,
     /// Help for whatever is under the pointer, collected while the frame is built.
     hint: String,
 }
@@ -234,7 +232,6 @@ impl Editor {
             song: None,
             drawn: [0; DEFS.len() + 5],
             settings_open: false,
-            pad: None,
             hint: String::new(),
         }
     }
@@ -490,9 +487,7 @@ impl Editor {
 impl Drop for Editor {
     fn drop(&mut self) {
         // The window is closing with a pad held: its release will never come.
-        if self.pad.is_some() {
-            self.core.send(Command::AllNotesOff);
-        }
+        self.core.release_pointer();
     }
 }
 

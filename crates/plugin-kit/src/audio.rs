@@ -3,6 +3,16 @@
 use clack_plugin::prelude::{Audio, PluginError};
 use clack_plugin::process::audio::ChannelPair;
 
+/// The most frames a spare channel is allocated for. A host may report an absurd maximum block
+/// size to mean "unbounded"; a later block past this fails with an error instead.
+const MAX_SPARE_FRAMES: usize = 1 << 16;
+
+/// A silent spare channel for [`stereo_in_place`], for blocks of up to `max_frames` frames (and
+/// never more than 65536).
+pub fn spare_channel(max_frames: u32) -> Vec<f32> {
+    vec![0.0; (max_frames as usize).min(MAX_SPARE_FRAMES)]
+}
+
 /// The main port pair of an effect as two output channels that hold the input, so the effect can
 /// process them in place.
 ///
@@ -135,6 +145,12 @@ mod tests {
         let (mut ol, mut or) = ([9.0f32; FRAMES], [9.0f32; FRAMES]);
         run(&mut [l.as_mut_ptr(), r.as_mut_ptr()], &mut [ol.as_mut_ptr(), or.as_mut_ptr(), extra.as_mut_ptr()], &mut []).unwrap();
         assert_eq!(extra, [0.0; FRAMES]);
+    }
+
+    #[test]
+    fn the_spare_channel_is_capped_when_the_host_reports_a_huge_block_size() {
+        assert_eq!(spare_channel(512).len(), 512);
+        assert_eq!(spare_channel(u32::MAX).len(), MAX_SPARE_FRAMES);
     }
 
     #[test]

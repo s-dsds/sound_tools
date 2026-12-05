@@ -799,6 +799,7 @@ fn brake_slows_the_tape_to_a_stop_and_silence() {
     rig.run((2.0 * SR) as usize);
     let out = rig.run(4800);
     assert!(rig.t().speed < 0.01);
+    assert!(rig.t().gain < 0.05, "the meter falls with the stopped tape: {}", rig.t().gain);
     let peak = out.iter().map(|f| f[0].abs()).fold(0.0, f32::max);
     assert!(peak < 0.05, "{peak}");
     rig.engine.note_off(modifier(BRAKE));
