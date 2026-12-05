@@ -7,10 +7,14 @@ set -eu
 cd "$(dirname "$0")/.."
 : "${CLAP_DIR:=$HOME/.clap}"
 
-cargo build --release -p scratch
+cargo build --release -p scratch -p repeater
 mkdir -p "$CLAP_DIR"
 # On Linux a .clap is the shared library itself. Install via a temp file so a host that has the
 # old one open keeps a consistent file.
-cp target/release/libscratch.so "$CLAP_DIR/.Scratch.clap.tmp"
-mv -f "$CLAP_DIR/.Scratch.clap.tmp" "$CLAP_DIR/Scratch.clap"
-echo "installed $CLAP_DIR/Scratch.clap"
+install_plugin() {
+    cp "target/release/lib$1.so" "$CLAP_DIR/.$2.clap.tmp"
+    mv -f "$CLAP_DIR/.$2.clap.tmp" "$CLAP_DIR/$2.clap"
+    echo "installed $CLAP_DIR/$2.clap"
+}
+install_plugin scratch Scratch
+install_plugin repeater Repeater

@@ -9,6 +9,7 @@ use clap_sys::events::{
     CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_MIDI, CLAP_EVENT_NOTE_CHOKE, CLAP_EVENT_NOTE_OFF, CLAP_EVENT_NOTE_ON,
     CLAP_EVENT_PARAM_GESTURE_BEGIN, CLAP_EVENT_PARAM_GESTURE_END, CLAP_EVENT_PARAM_VALUE,
 };
+use clap_sys::audio_buffer::clap_audio_buffer;
 use clap_sys::host::clap_host;
 use clap_sys::process::clap_process;
 use std::ffi::{c_char, CStr};
@@ -118,8 +119,19 @@ pub(crate) unsafe fn block(process: &clap_process) {
         return;
     }
     let out = unsafe { process.out_events.as_ref() };
+    // SAFETY: the host passes `count` valid buffers (or a null list with a count of 0).
+    let (inputs, outputs) = unsafe {
+        (port_list(process.audio_inputs, process.audio_inputs_count), port_list(process.audio_outputs, process.audio_outputs_count))
+    };
+    let in_place = match (inputs.first(), outputs.first()) {
+        // SAFETY: valid buffers per CLAP; only their first channel pointers are compared.
+        (Some(i), Some(o)) if !i.data32.is_null() && !o.data32.is_null() && i.channel_count > 0 && o.channel_count > 0 => unsafe {
+            *i.data32 == *o.data32
+        },
+        _ => false,
+    };
     line(format_args!(
-        "block {index}: {} frames, steady_time {}, {} in events, out_events {}, {} output port(s)",
+        "block {index}: {} frames, steady_time {}, {} in events, out_events {}, inputs [{}], outputs [{}]{}",
         process.frames_count,
         process.steady_time,
         count,
@@ -128,7 +140,9 @@ pub(crate) unsafe fn block(process: &clap_process) {
             Some(o) if o.try_push.is_none() => "without try_push",
             Some(_) => "present",
         },
-        process.audio_outputs_count,
+        ports_text(inputs),
+        ports_text(outputs),
+        if in_place { ", main pair in place" } else { "" },
     ));
     match transport {
         None => line(format_args!("  transport: NULL")),
@@ -162,6 +176,26 @@ pub(crate) unsafe fn block(process: &clap_process) {
         // SAFETY: the header says which event struct it starts.
         unsafe { event(header) };
     }
+}
+
+/// # Safety
+/// `buffers` must be null or point at `count` valid buffers.
+unsafe fn port_list<'a>(buffers: *const clap_audio_buffer, count: u32) -> &'a [clap_audio_buffer] {
+    if buffers.is_null() || count == 0 {
+        &[]
+    } else {
+        // SAFETY: per the contract.
+        unsafe { std::slice::from_raw_parts(buffers, count as usize) }
+    }
+}
+
+/// "2 ch, 1 ch f64" for a list of audio buffers.
+fn ports_text(buffers: &[clap_audio_buffer]) -> String {
+    let port = |b: &clap_audio_buffer| {
+        let kind = if !b.data32.is_null() { "" } else if !b.data64.is_null() { " f64" } else { " no data" };
+        format!("{} ch{kind}", b.channel_count)
+    };
+    buffers.iter().map(port).collect::<Vec<_>>().join(", ")
 }
 
 /// # Safety

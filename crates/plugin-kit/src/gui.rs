@@ -1,7 +1,8 @@
 //! Hosts a ui-kit editor through the CLAP GUI extension.
 //!
 //! A plugin keeps one [`Gui`] in its main-thread state and forwards the methods of
-//! `PluginGuiImpl` (and `on_main_thread`) to it.
+//! `PluginGuiImpl` (and `on_main_thread`) to it, by hand or with
+//! [`impl_plugin_gui!`](crate::impl_plugin_gui).
 
 use clack_extensions::gui::{GuiApiType, GuiConfiguration, GuiSize, HostGui, Window as ClapWindow};
 use clack_plugin::prelude::*;
@@ -10,6 +11,93 @@ use std::sync::Arc;
 use ui_kit::baseview::host::{Host, HostCallbacks, HostMainThreadCaller};
 use ui_kit::baseview::{HandlerError, ParentWindowHandle, Window, WindowSize};
 use ui_kit::{App, Waker, WindowOptions};
+
+#[doc(hidden)]
+pub mod __private {
+    pub use clack_extensions::gui::{GuiConfiguration, GuiSize, PluginGuiImpl, Window};
+    pub use clack_plugin::prelude::PluginError;
+}
+
+/// Implements `PluginGuiImpl` for a plugin's main-thread type by forwarding every call to a
+/// [`Gui`] it owns.
+///
+/// ```ignore
+/// plugin_kit::impl_plugin_gui!(MainThread<'_>, |this| {
+///     gui: this.gui,
+///     host: this.shared.host,
+///     // Optional: runs after the window is gone.
+///     on_destroy: this.shared.core.set_waker(None),
+/// });
+/// ```
+///
+/// `this` stands for `self` in the expressions (a macro cannot hand `self` to its caller's code).
+#[macro_export]
+macro_rules! impl_plugin_gui {
+    ($ty:ty, |$this:ident| { gui: $gui:expr, host: $host:expr $(, on_destroy: $on_destroy:expr)? $(,)? }) => {
+        impl $crate::gui::__private::PluginGuiImpl for $ty {
+            fn is_api_supported(&self, configuration: $crate::gui::__private::GuiConfiguration) -> bool {
+                let $this = self;
+                $gui.is_api_supported(configuration)
+            }
+
+            fn get_preferred_api(&self) -> Option<$crate::gui::__private::GuiConfiguration<'_>> {
+                let $this = self;
+                $gui.get_preferred_api()
+            }
+
+            fn create(&self, configuration: $crate::gui::__private::GuiConfiguration) -> Result<(), $crate::gui::__private::PluginError> {
+                let $this = self;
+                $gui.create(configuration, $host)
+            }
+
+            fn destroy(&self) {
+                let $this = self;
+                $gui.destroy();
+                $($on_destroy;)?
+            }
+
+            fn set_scale(&self, scale: f64) -> Result<(), $crate::gui::__private::PluginError> {
+                let $this = self;
+                $gui.set_scale(scale)
+            }
+
+            fn get_size(&self) -> Option<$crate::gui::__private::GuiSize> {
+                let $this = self;
+                $gui.get_size()
+            }
+
+            fn set_size(&self, size: $crate::gui::__private::GuiSize) -> Result<(), $crate::gui::__private::PluginError> {
+                let $this = self;
+                $gui.set_size(size)
+            }
+
+            fn set_parent(&self, window: $crate::gui::__private::Window) -> Result<(), $crate::gui::__private::PluginError> {
+                let $this = self;
+                $gui.set_parent(window)
+            }
+
+            fn set_transient(&self, window: $crate::gui::__private::Window) -> Result<(), $crate::gui::__private::PluginError> {
+                let $this = self;
+                $gui.set_transient(window)
+            }
+
+            fn suggest_title(&self, title: &str) {
+                let $this = self;
+                $gui.suggest_title(title);
+            }
+
+            fn show(&self) -> Result<(), $crate::gui::__private::PluginError> {
+                let $this = self;
+                $gui.show()
+            }
+
+            fn hide(&self) -> Result<(), $crate::gui::__private::PluginError> {
+                let $this = self;
+                $gui.hide()
+            }
+        }
+    };
+}
 
 /// The host handle with its lifetime erased, so window callbacks can hold it.
 ///
