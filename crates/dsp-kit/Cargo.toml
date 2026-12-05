@@ -1,6 +1,6 @@
 [package]
 name = "dsp-kit"
-description = "DSP building blocks shared by the instruments and effects: band-limited reader, tape recorder, scope."
+description = "DSP building blocks shared by the instruments and effects: band-limited reader, tape recorder, scope, delay line, filters."
 version.workspace = true
 edition.workspace = true
 authors.workspace = true

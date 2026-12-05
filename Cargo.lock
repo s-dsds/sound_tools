@@ -337,6 +337,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "glitch-engine"
+version = "0.1.0"
+dependencies = [
+ "dsp-kit",
+ "repeater-engine",
+ "scratch-engine",
+]
+
+[[package]]
 name = "glow"
 version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -667,6 +676,22 @@ name = "regex-lite"
 version = "0.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cab834c73d247e67f4fae452806d17d3c7501756d98c8808d7c9c7aa7d18f973"
+
+[[package]]
+name = "repeater"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-host",
+ "clack-plugin",
+ "clap-sys",
+ "plugin-kit",
+ "repeater-engine",
+ "serde",
+ "serde_json",
+ "ui-kit",
+ "x11rb",
+]
 
 [[package]]
 name = "repeater-engine"

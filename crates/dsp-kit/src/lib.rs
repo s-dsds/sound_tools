@@ -5,7 +5,11 @@
 //! * [`tape`]: a stereo ring recorder addressed by absolute frame position.
 //! * [`scope`]: a lock-free min/max history of what was recorded, for drawing.
 //! * [`smooth`]: one-pole smoothing.
+//! * [`delay`]: a delay line with fractional reads and a free clear.
+//! * [`filter`]: state-variable filter, one-pole, DC blocker.
 
+pub mod delay;
+pub mod filter;
 pub mod interp;
 pub mod scope;
 pub mod smooth;
