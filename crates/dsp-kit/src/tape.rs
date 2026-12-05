@@ -80,7 +80,8 @@ impl Tape {
 
     /// Reads one frame at fractional `pos`, band-limited for reading at `speed`.
     ///
-    /// `pos` is clamped to the recorded frames. A whole position read at speed ±1 returns the
+    /// Positions newer than the newest frame read that frame; positions older than the oldest
+    /// frame read as silence (a held frame would be a DC step). A whole position read at speed ±1 returns the
     /// recorded frame exactly. Within the kernel's reach of the newest frame, where the kernel
     /// would need frames that do not exist yet, the read interpolates linearly between the two
     /// neighbouring frames, blending into the band-limited read over the next reach. Frames
@@ -90,8 +91,11 @@ impl Tape {
         if self.head == 0 || pos.is_nan() {
             return [0.0; 2];
         }
+        if pos < self.oldest() as f64 {
+            return [0.0; 2];
+        }
         let newest = (self.head - 1) as f64;
-        let pos = pos.clamp(self.oldest() as f64, newest);
+        let pos = pos.min(newest);
         if pos.fract() == 0.0 && speed.abs() == 1.0 {
             return self.frame(pos as u64);
         }
@@ -240,9 +244,11 @@ mod tests {
                 assert!((got[c] - want[c]).abs() < 1e-6, "pos {pos}: {got:?} vs {want:?}");
             }
         }
-        // Positions before the tape clamp to its oldest frame.
-        assert_eq!(tape.read(&sinc, 0.0, 1.0), signal(2456));
-        assert_eq!(tape.read(&sinc, -1e300, 1.0), signal(2456));
+        // Positions before the tape are silent, not its oldest frame held.
+        assert_eq!(tape.read(&sinc, 2456.0, 1.0), signal(2456));
+        assert_eq!(tape.read(&sinc, 2455.9, 1.0), [0.0; 2]);
+        assert_eq!(tape.read(&sinc, 0.0, 1.0), [0.0; 2]);
+        assert_eq!(tape.read(&sinc, -1e300, 1.0), [0.0; 2]);
     }
 
     #[test]
@@ -293,7 +299,9 @@ mod tests {
         assert_eq!(tiny.capacity(), 1);
         assert!(tiny.push(0.25, -0.25));
         assert!(tiny.push(0.5, -0.5));
-        assert_eq!(tiny.read(&sinc, 0.7, 0.9), [0.5, -0.5]);
+        assert_eq!(tiny.read(&sinc, 1.0, 0.9), [0.5, -0.5]);
+        assert_eq!(tiny.read(&sinc, 7.3, 0.9), [0.5, -0.5]);
+        assert_eq!(tiny.read(&sinc, 0.7, 0.9), [0.0; 2]);
     }
 
     #[test]

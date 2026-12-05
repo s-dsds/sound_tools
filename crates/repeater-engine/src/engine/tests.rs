@@ -368,6 +368,22 @@ fn refresh_grabs_new_audio_every_n_repeats() {
 }
 
 #[test]
+fn reverse_on_a_tape_that_just_started_is_silent_where_nothing_was_recorded() {
+    // Hold + Reverse from the very first frame (a saved preset after a reset): there is no past
+    // to play backwards yet, and holding the oldest frame instead would be a DC step.
+    let mut rig = Rig::new(|_| [0.5, 0.5]);
+    rig.engine.controls.hold = true;
+    rig.engine.controls.reverse = true;
+    rig.engine.controls.rate = 1;
+    let out = rig.run(96_000);
+    let steady = out[2000..90_000].iter().filter(|f| f[0].abs() > 1e-3).count();
+    assert_eq!(steady, 0, "{:?}", &out[2000..2004]);
+    // Once a whole window has gone by, the next pass plays it backwards.
+    let out = rig.run(96_000);
+    assert!(out[48_000][0] > 0.4, "{:?}", out[48_000]);
+}
+
+#[test]
 fn shuffle_refreshes_from_earlier_repeats_the_same_way_every_time() {
     let starts = |shuffle: u32| {
         let mut rig = Rig::new(noise);
