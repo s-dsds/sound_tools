@@ -66,7 +66,7 @@ impl Default for Variation {
 
 /// Host trims of a pad, applied on top of the kit (see [`crate::PadTrim`]); the voices take the
 /// tune and decay.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Trim {
     pub tune: f32,
     pub decay: f32,
@@ -120,6 +120,10 @@ pub(crate) struct Voice {
     age: u64,
     tick_left: u32,
     fresh: bool,
+    /// Whether the slowly moving values must be worked out again at the next update: after a
+    /// start or an edit, a new trim, or while an envelope moves the pitch or the filter.
+    stale: bool,
+    trim: Trim,
 
     data: Option<Arc<SampleData>>,
     start: usize,
@@ -196,6 +200,8 @@ impl Voice {
             age: 0,
             tick_left: 0,
             fresh: true,
+            stale: true,
+            trim: Trim { tune: 0.0, decay: 1.0 },
             data: None,
             start: 0,
             end: 0,
@@ -252,7 +258,9 @@ impl Voice {
                 let tune = self.pv[pp::TUNE] + lv[lp::TUNE] + lv[lp::FINE] / 100.0 + s.trim.tune;
                 let velocity = 1.0 - lv[lp::VEL_LEVEL] * (1.0 - s.velocity);
                 let hit = Hit { velocity, tune, vary: s.variation.vary, seed: s.variation.seed };
-                self.synth.start(sound, hit);
+                // The pad decay scales the drum's own ring as well as the layer envelope, so it
+                // can lengthen it too. Fixed for the hit; the envelope follows edits.
+                self.synth.start(&sound.with_decay_scaled(self.pv[pp::DECAY] * s.trim.decay), hit);
                 self.kind = Kind::Synth(sound.model);
                 self.synth_pos = CHUNK;
                 self.synth_ending = false;
@@ -300,6 +308,7 @@ impl Voice {
         self.age = 0;
         self.tick_left = 0;
         self.fresh = true;
+        self.stale = true;
         self.decay.restart();
         self.released = false;
         self.release.restart();
@@ -342,6 +351,7 @@ impl Voice {
     pub fn update(&mut self, values: &[f32; LAYER_PARAMS], pad_values: &[f32; PAD_PARAMS]) {
         self.lv = *values;
         self.pv = *pad_values;
+        self.stale = true;
     }
 
     /// The key was released: a gated sample fades out over its release time.
@@ -393,6 +403,10 @@ impl Voice {
     fn control(&mut self, trim: &Trim) {
         let sr = self.sample_rate;
         let lv = self.lv;
+        self.trim = *trim;
+        // The pitch and filter envelopes move with time: then every update counts.
+        self.stale = (self.kind == Kind::Sample && lv[lp::PITCH_ENV] != 0.0)
+            || (lv[lp::FILTER] != 0.0 && lv[lp::FILTER_ENV] != 0.0);
         let frames = |ms: f32| f64::from(ms) * 1e-3 * sr;
         let t = self.age as f64 / sr;
         // Envelope.
@@ -547,7 +561,11 @@ impl Voice {
         let mut peak = 0.0f32;
         while i < n && self.active {
             if self.tick_left == 0 {
-                self.control(trim);
+                // Worked out again only when something it depends on changed: the same inputs
+                // give the same values.
+                if self.stale || self.trim != *trim {
+                    self.control(trim);
+                }
                 self.tick_left = CTRL;
             }
             let end = n.min(i + self.tick_left as usize);
@@ -557,6 +575,83 @@ impl Voice {
         }
         self.peak = peak;
         i
+    }
+
+    /// Renders frames `from..to` in one go when none of them needs anything frame by frame: a
+    /// sample at its own rate and pitch, or the drum's current chunk, with the envelope at full
+    /// and no filter, drive, fade, glide, choke or ring-out. The same arithmetic as the frame-by-
+    /// frame path in the same order, so the same output. False (nothing done) otherwise.
+    #[inline]
+    fn plain_span(&mut self, from: usize, to: usize, out_l: &mut [f32], out_r: &mut [f32], peak: &mut f32) -> bool {
+        let count = to - from;
+        if self.tail != 0
+            || self.tail_len != 0
+            || self.choke_step != 0.0
+            || self.filter != 0
+            || self.roll_coef.is_some()
+            || self.drive.is_some()
+            || self.pre != self.pre_target
+            || self.gain != self.target
+        {
+            return false;
+        }
+        // The envelope holds at 1 over every frame.
+        let age = self.age;
+        if age < self.attack || !(self.plays_out || age + count as u64 <= self.attack + self.hold) {
+            return false;
+        }
+        if self.released && self.kind == Kind::Sample && self.lv[lp::GATE] >= 0.5 {
+            return false;
+        }
+        // Envelope (1) times velocity, then level and pan (times a fade of 1).
+        let (a, gl, gr) = (self.pre, self.gain[0], self.gain[1]);
+        match self.kind {
+            Kind::Sample => {
+                if self.reverse || self.fade_in != 0 || self.speed != 1.0 || self.pos.fract() != 0.0 {
+                    return false;
+                }
+                let Some(data) = &self.data else { return false };
+                let first = self.pos as usize;
+                let end = first + count;
+                if end > self.end {
+                    return false;
+                }
+                if self.fade_out && ((self.end - (end - 1)) as f64 * self.fade_out_scale).min(1.0) < 1.0 {
+                    return false;
+                }
+                let channels = data.channels();
+                let l = &channels[0][first..end];
+                let r = channels.get(1).map_or(l, |c| &c[first..end]);
+                mix(l, r, a, [gl, gr], &mut out_l[from..to], &mut out_r[from..to], peak);
+                self.pos += count as f64;
+            }
+            Kind::Synth(_) => {
+                if self.synth_pos == CHUNK {
+                    if self.synth_ending {
+                        return false;
+                    }
+                    let [l, r] = &mut self.synth_buf;
+                    self.synth.render(l, r);
+                    self.synth_ending = !self.synth.active();
+                    self.synth_pos = 0;
+                }
+                let (first, end) = (self.synth_pos, self.synth_pos + count);
+                if end > CHUNK {
+                    return false;
+                }
+                let [l, r] = &self.synth_buf;
+                mix(&l[first..end], &r[first..end], a, [gl, gr], &mut out_l[from..to], &mut out_r[from..to], peak);
+                self.synth_pos = end;
+            }
+        }
+        self.age += count as u64;
+        for f in &mut self.svf {
+            f.flush();
+        }
+        for f in &mut self.roll {
+            f.flush();
+        }
+        true
     }
 
     /// The drum's next frame.
@@ -576,6 +671,9 @@ impl Voice {
     /// Renders frames `from..to`; returns where it stopped (earlier if the voice ended).
     #[inline]
     fn span(&mut self, from: usize, to: usize, out_l: &mut [f32], out_r: &mut [f32], interp: &Interp, peak: &mut f32) -> usize {
+        if self.plain_span(from, to, out_l, out_r, peak) {
+            return to;
+        }
         let synth = matches!(self.kind, Kind::Synth(_));
         let drive = self.drive;
         let roll = self.roll_coef;
@@ -689,4 +787,18 @@ impl Voice {
         }
         to
     }
+}
+
+/// Adds `(x · a) · gain` of each side to `out`, and raises `peak` to the largest result.
+#[inline]
+fn mix(l: &[f32], r: &[f32], a: f32, gain: [f32; 2], out_l: &mut [f32], out_r: &mut [f32], peak: &mut f32) {
+    let mut most = *peak;
+    for (((l, r), ol), or) in l.iter().zip(r).zip(out_l.iter_mut()).zip(out_r.iter_mut()) {
+        let yl = (l * a) * gain[0];
+        let yr = (r * a) * gain[1];
+        *ol += yl;
+        *or += yr;
+        most = most.max(yl.abs()).max(yr.abs());
+    }
+    *peak = most;
 }

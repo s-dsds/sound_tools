@@ -46,6 +46,10 @@ const VEL_CURVE_BASE: f32 = 3.0;
 /// Tilt EQ: pivot and the gain at each end at full tone.
 const TILT_HZ: f64 = 700.0;
 const TILT_DB: f32 = 6.0;
+/// The tilt's filter rests while the tone is flat. When an edit tilts a pad that is playing,
+/// the filter first follows the signal this long (about 13 time constants), the pad still
+/// flat, and only then the tone glides in: no step from a filter starting cold.
+const TILT_WARM: f64 = 0.003;
 /// Time constant of pad level, pan, send and tone changes, and of the volume and room level.
 const PAD_GAIN_TIME: f64 = 0.005;
 /// How long a pad's processing runs on after its last voice, for its filters to settle.
@@ -193,6 +197,10 @@ struct PadState {
     fresh: bool,
     saturator: Saturator,
     tilt_low: [OnePole; 2],
+    /// The tilt is flat and its filter idle (not following the signal).
+    tilt_idle: bool,
+    /// Frames left for the filter to follow the signal before the tilt may move from flat.
+    tilt_warm: usize,
     /// Last layer played in round-robin and random modes.
     last_round: Option<usize>,
     last_random: Option<usize>,
@@ -210,6 +218,8 @@ impl PadState {
             fresh: true,
             saturator: Saturator::default(),
             tilt_low: [OnePole::default(); 2],
+            tilt_idle: true,
+            tilt_warm: 0,
             last_round: None,
             last_random: None,
         }
@@ -223,6 +233,8 @@ impl PadState {
         for f in &mut self.tilt_low {
             f.reset();
         }
+        self.tilt_idle = true;
+        self.tilt_warm = 0;
     }
 }
 
@@ -286,6 +298,7 @@ pub struct Engine {
     human: Rng,
     stamp: u64,
     tilt_coef: f32,
+    tilt_warm: usize,
     pad_gain_coef: f32,
     pad_ring: usize,
     telemetry: Telemetry,
@@ -327,6 +340,7 @@ impl Engine {
             human: Rng::new(HUMAN_SEED),
             stamp: 0,
             tilt_coef: one_pole_coef(TILT_HZ, sr),
+            tilt_warm: (TILT_WARM * sr).ceil() as usize,
             pad_gain_coef: dsp_kit::smooth::coef(PAD_GAIN_TIME, sr) as f32,
             pad_ring: (PAD_RING * sr).round() as usize,
             telemetry: Telemetry::default(),
@@ -693,6 +707,7 @@ impl Engine {
             telemetry,
             pad_gain_coef,
             tilt_coef,
+            tilt_warm,
             pad_ring,
             ..
         } = self;
@@ -757,43 +772,89 @@ impl Engine {
                 send_r[..frames].fill(0.0);
                 sent = true;
             }
-            let mut peak = 0.0f32;
-            for i in 0..n {
-                let mut x = [sum_l[i], sum_r[i]];
-                if let Some(d) = &drive {
-                    for (ch, v) in x.iter_mut().enumerate() {
-                        *v = state.saturator.tick(ch, *v, d);
-                    }
+            // Stage by stage over the block, each only where it does something; every frame
+            // goes through the same operations as it would one frame at a time.
+            if let Some(d) = &drive {
+                for (l, r) in sum_l[..n].iter_mut().zip(sum_r[..n].iter_mut()) {
+                    *l = state.saturator.tick(0, *l, d);
+                    *r = state.saturator.tick(1, *r, d);
                 }
-                if state.tilt != tilt {
-                    for (g, t) in state.tilt.iter_mut().zip(tilt) {
-                        *g = follow(*g, t, k);
-                    }
-                }
-                for (ch, v) in x.iter_mut().enumerate() {
-                    let low = state.tilt_low[ch].low(tilt_coef, *v);
-                    if state.tilt != [1.0, 1.0] {
-                        *v = low * state.tilt[0] + (*v - low) * state.tilt[1];
-                    }
-                }
-                if state.gain != gain {
-                    for (g, t) in state.gain.iter_mut().zip(gain) {
-                        *g = follow(*g, t, k);
-                    }
-                }
-                let yl = safe(x[0] * state.gain[0]);
-                let yr = safe(x[1] * state.gain[1]);
-                bus_l[i] += yl;
-                bus_r[i] += yr;
-                if sending {
-                    state.send = follow(state.send, send_gain, k);
-                    send_l[i] += yl * state.send;
-                    send_r[i] += yr * state.send;
-                }
-                peak = peak.max(yl.abs()).max(yr.abs());
             }
-            for f in &mut state.tilt_low {
-                f.flush();
+            const FLAT: [f32; 2] = [1.0, 1.0];
+            if state.tilt == FLAT && tilt == FLAT {
+                // Flat: nothing to do, and its filter rests.
+                state.tilt_idle = true;
+                state.tilt_warm = 0;
+            } else {
+                if state.tilt_idle {
+                    state.tilt_idle = false;
+                    for f in &mut state.tilt_low {
+                        f.reset();
+                    }
+                    // A pad that starts tilted starts with its filter at rest on silence, as
+                    // it should be; one that was flat while it played must warm it up first.
+                    if state.tilt != tilt {
+                        state.tilt_warm = *tilt_warm;
+                    }
+                }
+                for (l, r) in sum_l[..n].iter_mut().zip(sum_r[..n].iter_mut()) {
+                    if state.tilt_warm > 0 {
+                        state.tilt_warm -= 1;
+                    } else if state.tilt != tilt {
+                        for (g, t) in state.tilt.iter_mut().zip(tilt) {
+                            *g = follow(*g, t, k);
+                        }
+                    }
+                    for (ch, v) in [l, r].into_iter().enumerate() {
+                        let low = state.tilt_low[ch].low(tilt_coef, *v);
+                        if state.tilt != FLAT {
+                            *v = low * state.tilt[0] + (*v - low) * state.tilt[1];
+                        }
+                    }
+                }
+                for f in &mut state.tilt_low {
+                    f.flush();
+                }
+            }
+            let mut peak = 0.0f32;
+            if state.gain == gain && !sending {
+                let [gl, gr] = gain;
+                for (((l, r), bl), br) in sum_l[..n].iter().zip(&sum_r[..n]).zip(bus_l[..n].iter_mut()).zip(bus_r[..n].iter_mut()) {
+                    let yl = safe(l * gl);
+                    let yr = safe(r * gr);
+                    *bl += yl;
+                    *br += yr;
+                    peak = peak.max(yl.abs()).max(yr.abs());
+                }
+            } else if state.gain == gain && state.send == send_gain {
+                let ([gl, gr], s) = (gain, send_gain);
+                for i in 0..n {
+                    let yl = safe(sum_l[i] * gl);
+                    let yr = safe(sum_r[i] * gr);
+                    bus_l[i] += yl;
+                    bus_r[i] += yr;
+                    send_l[i] += yl * s;
+                    send_r[i] += yr * s;
+                    peak = peak.max(yl.abs()).max(yr.abs());
+                }
+            } else {
+                for i in 0..n {
+                    if state.gain != gain {
+                        for (g, t) in state.gain.iter_mut().zip(gain) {
+                            *g = follow(*g, t, k);
+                        }
+                    }
+                    let yl = safe(sum_l[i] * state.gain[0]);
+                    let yr = safe(sum_r[i] * state.gain[1]);
+                    bus_l[i] += yl;
+                    bus_r[i] += yr;
+                    if sending {
+                        state.send = follow(state.send, send_gain, k);
+                        send_l[i] += yl * state.send;
+                        send_r[i] += yr * state.send;
+                    }
+                    peak = peak.max(yl.abs()).max(yr.abs());
+                }
             }
             written[out] = true;
             dirty[out] = dirty[out].max(n);

@@ -484,6 +484,20 @@ fn bench(failed: &mut Vec<String>) {
     report("64 sample voices, filtered", load(Some(sampled(0.0)), Some((60.0, &all)), 4.0));
     report("64 sample voices, filtered, an octave up", load(Some(sampled(12.0)), Some((60.0, &all)), 2.0));
 
+    // One plain sample voice per pad, at the engine's rate and its own pitch.
+    let plain = Arc::new(test_file(10.0, SR));
+    let unity = |pads: usize, send: f32| {
+        let mut kit = Kit::new();
+        for p in 0..pads {
+            kit.pads[p] = Pad::new().with_layer(Layer::sample(plain.clone())).with("send", send);
+        }
+        kit
+    };
+    let every: Vec<usize> = (0..pads_engine::PADS).collect();
+    report("16 unity sample voices on 16 pads", load(Some(unity(16, 0.0)), Some((60.0, &all)), 4.0));
+    report("16 unity sample voices, room send 0.5", load(Some(unity(16, 0.5)), Some((60.0, &all)), 4.0));
+    report("64 unity sample voices on 64 pads", load(Some(unity(64, 0.0)), Some((60.0, &every)), 4.0));
+
     let before = LIVE.load(Ordering::Relaxed);
     let engine = Engine::new(SR, 512);
     let heap = LIVE.load(Ordering::Relaxed) - before;

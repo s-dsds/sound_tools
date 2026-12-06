@@ -371,6 +371,28 @@ fn pad_decay_scales_every_layer_and_shortens_layers_that_play_out() {
     assert!((5900..6100).contains(&render_out(&mut e, 96_000).len()));
 }
 
+#[test]
+fn pad_decay_lengthens_or_shortens_a_drums_own_ring() {
+    // Where the hit last comes within 40 dB of its peak.
+    let ring = |pad_decay: f32, trim_decay: f32| {
+        let pad = Pad::new().with_layer(Layer::synth(Sound::new(Model::Tom))).with("decay", pad_decay);
+        let mut e = engine(one_pad(pad));
+        e.controls.trims[0].decay = trim_decay;
+        e.note_on(0, 1.0);
+        let out = left(&render(&mut e, 4 * 48_000));
+        let top = peak(&out);
+        out.iter().rposition(|v| v.abs() > 0.01 * top).unwrap_or(0)
+    };
+    let normal = ring(1.0, 1.0);
+    let longer = ring(2.0, 1.0);
+    let shorter = ring(0.5, 1.0);
+    assert!(longer as f64 > 1.6 * normal as f64, "{longer} for {normal}");
+    assert!((shorter as f64) < 0.7 * normal as f64, "{shorter} for {normal}");
+    // The bank's decay trim does the same, and the two multiply.
+    assert_eq!(ring(1.0, 2.0), longer);
+    assert_eq!(ring(4.0, 0.5), longer);
+}
+
 // ---- layers -------------------------------------------------------------------------------
 
 /// A constant sample per layer, `0.1 · (layer + 1)`, played at full level whatever the velocity.
@@ -608,6 +630,39 @@ fn pad_level_pan_tune_and_tone_work_and_the_trims_add_to_them() {
     // About 8 dB between 200 Hz and 5 kHz each way.
     assert!(bright[1] / bright[0] > 2.4 * flat[1] / flat[0], "{bright:?}");
     assert!(dark[1] / dark[0] < flat[1] / flat[0] / 2.4, "{dark:?}");
+}
+
+#[test]
+fn tilting_a_pad_while_it_plays_glides_in_without_a_step() {
+    // Low enough to pass whole through the tilt's low side, which would start from nothing if
+    // its filter started cold.
+    let file = mono(sine(30.0, 0.5, 96_000, SR));
+    let pad = Pad::new().with_layer(sample_layer(&file));
+    // Near a peak of the sine.
+    let edit = 5184;
+    let play = |edited: Option<Pad>| {
+        let mut e = engine(one_pad(pad.clone()));
+        e.note_on(0, 1.0);
+        let mut out = left(&render(&mut e, edit));
+        if let Some(edited) = edited {
+            drop(e.set_kit(Arc::new(one_pad(edited))));
+        }
+        out.extend(left(&render(&mut e, 4800)));
+        out
+    };
+    let plain = play(None);
+    let change = |edited: Pad| -> Vec<f32> { play(Some(edited)).iter().zip(&plain).map(|(a, b)| a - b).collect() };
+    // At 30 Hz a tilt is a level change of 6 dB: it should glide in no rougher than one.
+    for (tone, level) in [(1.0, -6.0), (-1.0, 6.0)] {
+        let turned = change(pad.clone().with("level", level));
+        let tilted = change(pad.clone().with("tone", tone));
+        assert!(tilted[..edit + 3 * MS].iter().all(|&d| d == 0.0), "flat while the filter warms up");
+        assert!(tilted[edit + 50 * MS..].iter().any(|d| d.abs() > 0.2), "then it tilts");
+        // From before the edit, to take in the corner where each glide starts.
+        let reference = roughness(&turned, edit - 1, turned.len());
+        let rough = roughness(&tilted, edit - 1, tilted.len());
+        assert!(rough < 1.1 * reference, "tone {tone}: roughness {rough}, of a level change {reference}");
+    }
 }
 
 #[test]

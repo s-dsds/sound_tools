@@ -11,6 +11,7 @@
 //! slice starts just before the attack.
 
 use crate::sample::SampleData;
+use std::borrow::Cow;
 
 /// Analysis frame length (rounded to a power of two) and how many frames overlap.
 const FRAME: f64 = 0.023;
@@ -23,6 +24,16 @@ const PRE_ROLL: f64 = 0.0015;
 const MEDIAN_FRAMES: usize = 18;
 /// Frames on each side an onset's score must be the highest of.
 const PEAK_FRAMES: usize = 2;
+/// Bins whose rises are multiplied together before taking one logarithm (each lane of four
+/// takes eight values between 10^-8 and 1). Divides every bin count (128 to 4096).
+const RISE_GROUP: usize = 32;
+/// Frames tried for the loudest bin before the main pass: at most one in this many, or this
+/// many.
+const TOP_SEARCH: usize = 8;
+const TOP_SEARCH_MIN: usize = 64;
+/// Most threads scoring frames, and fewest frames worth a thread.
+const MAX_WORKERS: usize = 8;
+const WORKER_FRAMES: usize = 1024;
 /// Bounds of a tempo guess.
 const MIN_BPM: f64 = 70.0;
 const MAX_BPM: f64 = 180.0;
@@ -50,9 +61,9 @@ pub fn transients(sample: &SampleData, sensitivity: f32) -> Vec<usize> {
     let quietest = loudest * 10f64.powf(-(30.0 + 30.0 * s) / 10.0);
     let gap = (MIN_GAP * sr).round() as usize;
     let pre_roll = (PRE_ROLL * sr).round() as usize;
-    let high = high_pass(&mono);
     let frames = score.len();
     let mut window: Vec<f64> = Vec::with_capacity(2 * MEDIAN_FRAMES + 1);
+    let mut high: Vec<f32> = Vec::with_capacity(n + n / 2);
     for k in 1..frames {
         let lo = k.saturating_sub(PEAK_FRAMES);
         let hi = (k + PEAK_FRAMES + 1).min(frames);
@@ -70,9 +81,16 @@ pub fn transients(sample: &SampleData, sensitivity: f32) -> Vec<usize> {
         }
         // The frame is centred on k · hop; the attack is in it.
         let centre = k * hop;
-        let attack = [&mono[..], &high[..]]
-            .iter()
-            .filter_map(|x| attack_start(x, centre.saturating_sub(n / 2), (centre + n / 2).min(x.len()), n / 2))
+        let (from, to) = (centre.saturating_sub(n / 2), (centre + n / 2).min(mono.len()));
+        let plain = attack_start(&mono, from, to, n / 2);
+        // The high-passed signal, just where it is looked at.
+        let base = from.saturating_sub(n / 2);
+        high.clear();
+        high.extend((base..to).map(|i| mono[i] - if i == 0 { 0.0 } else { mono[i - 1] }));
+        let sharp = attack_start(&high, from - base, to - base, n / 2).map(|(at, contrast)| (at + base, contrast));
+        let attack = [plain, sharp]
+            .into_iter()
+            .flatten()
             .max_by(|a, b| a.1.total_cmp(&b.1))
             .map_or(centre.saturating_sub(n / 4), |(at, _)| at);
         let last = *onsets.last().unwrap_or(&0);
@@ -111,24 +129,23 @@ pub fn guess_bpm(sample: &SampleData) -> Option<f64> {
         .min_by(|a, b| (a / middle).ln().abs().total_cmp(&(b / middle).ln().abs()))
 }
 
-/// The mono mix.
-fn mono(sample: &SampleData) -> Vec<f32> {
+/// The mono mix (the channel itself for a mono sample).
+fn mono(sample: &SampleData) -> Cow<'_, [f32]> {
     let channels = sample.channels();
+    if let [only] = channels {
+        return Cow::Borrowed(&only[..sample.frames()]);
+    }
     let scale = 1.0 / channels.len().max(1) as f32;
-    (0..sample.frames()).map(|i| channels.iter().map(|c| c[i]).sum::<f32>() * scale).collect()
-}
-
-/// The first difference: mostly the high frequencies, where hats and clicks stand out over a
-/// bass line.
-fn high_pass(x: &[f32]) -> Vec<f32> {
-    let mut last = 0.0;
-    x.iter()
-        .map(|&v| {
-            let d = v - last;
-            last = v;
-            d
-        })
-        .collect()
+    let mut mix = vec![0.0f32; sample.frames()];
+    for channel in channels {
+        for (m, v) in mix.iter_mut().zip(channel) {
+            *m += v;
+        }
+    }
+    for m in &mut mix {
+        *m *= scale;
+    }
+    Cow::Owned(mix)
 }
 
 /// Per frame of `n` samples every `hop`, centred on `k · hop`: the mean rise of its spectrum in
@@ -138,45 +155,116 @@ fn high_pass(x: &[f32]) -> Vec<f32> {
 fn flux(x: &[f32], n: usize, hop: usize, floor_db: f64) -> (Vec<f64>, Vec<f64>) {
     let frames = x.len().saturating_sub(n / 2) / hop + 1;
     let bins = n / 2;
-    let window: Vec<f64> = (0..n).map(|i| 0.5 - 0.5 * (std::f64::consts::TAU * i as f64 / n as f64).cos()).collect();
-    let fft = Fft::new(n);
-    let (mut re, mut im) = (vec![0.0f64; n], vec![0.0f64; n]);
-    let mut power = |k: usize, out: &mut [f64]| {
-        let centre = (k * hop) as isize;
-        for (i, (r, w)) in re.iter_mut().zip(&window).enumerate() {
-            let at = centre - (n / 2) as isize + i as isize;
-            *r = usize::try_from(at).ok().and_then(|at| x.get(at)).map_or(0.0, |&v| f64::from(v) * w);
-        }
-        im.fill(0.0);
-        fft.run(&mut re, &mut im);
-        for (b, p) in out.iter_mut().enumerate() {
-            *p = re[b + 1] * re[b + 1] + im[b + 1] * im[b + 1];
-        }
+    let mut spectrum = Spectrum::new(n);
+    let mut power = vec![0.0f64; bins];
+
+    // The floor follows the loudest bin of the whole sample. No bin of a frame is louder than
+    // the square of the sum of its samples' magnitudes (the window is at most 1): the frames
+    // with the highest bounds are tried first, until one cannot beat the loudest bin so far or
+    // a share of the frames has been tried.
+    let mut blocks: Vec<f64> = x.chunks(hop).map(|b| f64::from(b.iter().map(|v| v.abs()).sum::<f32>())).collect();
+    blocks.resize(frames + OVERLAP, 0.0);
+    // Frame k reads the blocks from k - OVERLAP / 2 (before the start: silence) on.
+    let bound = |k: usize| {
+        let sum: f64 = (k.saturating_sub(OVERLAP / 2)..k + OVERLAP / 2).map(|b| blocks[b]).sum();
+        sum * sum
     };
-    // First pass: the loudest bin, for the floor.
-    let mut spectrum = vec![0.0f64; bins];
-    let mut energy = Vec::with_capacity(frames);
+    let mut order: Vec<(f64, usize)> = (0..frames).map(|k| (bound(k), k)).collect();
+    let tried = (frames / TOP_SEARCH).max(TOP_SEARCH_MIN).min(frames);
+    order.select_nth_unstable_by(tried - 1, |a, b| b.0.total_cmp(&a.0));
+    order.truncate(tried);
+    order.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
     let mut top = 0.0f64;
-    for k in 0..frames {
-        power(k, &mut spectrum);
-        top = spectrum.iter().fold(top, |m, &p| m.max(p));
-        energy.push(spectrum.iter().sum::<f64>());
+    for &(most, k) in &order {
+        // With room for rounding in the sums and the transform.
+        if most * 1.01 < top {
+            break;
+        }
+        spectrum.power(x, k * hop, &mut power);
+        top = power.iter().fold(top, |m, &p| m.max(p));
     }
-    let floor = (top * 10f64.powf(-floor_db / 10.0)).max(1e-30);
+    drop(order);
+    drop(blocks);
+
+    // That is nearly always the loudest bin of all. When a frame has a louder one, every frame
+    // is scored again with the floor it sets. The frames are shared out between threads; each
+    // frame's score depends only on the sample, so not on how they are shared.
+    let workers = std::thread::available_parallelism()
+        .map_or(1, std::num::NonZeroUsize::get)
+        .min(MAX_WORKERS)
+        .min(frames.div_ceil(WORKER_FRAMES))
+        .max(1);
+    let share = frames.div_ceil(workers);
     let mut score = vec![0.0f64; frames];
-    let (mut before, mut last) = (vec![0.0f64; bins], vec![0.0f64; bins]);
-    for (k, s) in score.iter_mut().enumerate() {
-        power(k, &mut spectrum);
-        for p in spectrum.iter_mut() {
-            *p = 10.0 * (*p + floor).log10();
-        }
-        if k >= 2 {
-            *s = spectrum.iter().zip(&last).zip(&before).map(|((y, a), b)| (y - a.max(*b)).max(0.0)).sum::<f64>() / bins as f64;
-        }
-        std::mem::swap(&mut before, &mut last);
-        last.copy_from_slice(&spectrum);
+    let mut energy = vec![0.0f64; frames];
+    let mut run = |top: f64| {
+        std::thread::scope(|scope| {
+            let mut shares = score.chunks_mut(share).zip(energy.chunks_mut(share)).enumerate();
+            let Some((_, (score, energy))) = shares.next() else { return 0.0 };
+            let jobs: Vec<_> = shares
+                .map(|(j, (score, energy))| scope.spawn(move || score_frames(x, n, hop, j * share, top, floor_db, score, energy)))
+                .collect();
+            // The first share on this thread.
+            let loudest = score_frames(x, n, hop, 0, top, floor_db, score, energy);
+            jobs.into_iter().map(|job| job.join().unwrap_or_else(|e| std::panic::resume_unwind(e))).fold(loudest, f64::max)
+        })
+    };
+    let loudest = run(top);
+    if loudest > top {
+        run(loudest);
     }
     (score, energy)
+}
+
+/// Scores the frames from `first` on (as many as `score` holds) with the floor set by the
+/// loudest bin `top`, and their energies. Returns the loudest bin among them.
+#[allow(clippy::too_many_arguments)]
+fn score_frames(x: &[f32], n: usize, hop: usize, first: usize, top: f64, floor_db: f64, score: &mut [f64], energy: &mut [f64]) -> f64 {
+    let bins = n / 2;
+    let floor = (top * 10f64.powf(-floor_db / 10.0)).max(1e-30);
+    let mut spectrum = Spectrum::new(n);
+    let (mut power, mut last, mut before) = (vec![0.0f64; bins], vec![0.0f64; bins], vec![0.0f64; bins]);
+    // The two frames before the first, which its rise is measured over.
+    for k in first.saturating_sub(2)..first {
+        spectrum.power(x, k * hop, &mut power);
+        std::mem::swap(&mut before, &mut last);
+        last.copy_from_slice(&power);
+    }
+    let mut loudest = 0.0f64;
+    for (i, (s, e)) in score.iter_mut().zip(energy.iter_mut()).enumerate() {
+        spectrum.power(x, (first + i) * hop, &mut power);
+        let (sum, most) = power.iter().fold((0.0f64, 0.0f64), |(s, m), &p| (s + p, m.max(p)));
+        *e = sum;
+        loudest = loudest.max(most);
+        if first + i >= 2 {
+            *s = rise(&power, &last, &before, floor, top);
+        }
+        std::mem::swap(&mut before, &mut last);
+        last.copy_from_slice(&power);
+    }
+    loudest
+}
+
+/// The mean rise in dB of the bins of `power` over the louder of `last` and `before`, all
+/// floored by `floor`. The sum of the rises is the dB of the product of the ratios: one
+/// logarithm per group of bins, the values scaled by the loudest bin `top` so the products stay
+/// in range.
+fn rise(power: &[f64], last: &[f64], before: &[f64], floor: f64, top: f64) -> f64 {
+    let scale = if top > 0.0 && top.is_finite() { 1.0 / top } else { 1.0 };
+    let mut decibels = 0.0f64;
+    for ((y, a), b) in power.chunks_exact(RISE_GROUP).zip(last.chunks_exact(RISE_GROUP)).zip(before.chunks_exact(RISE_GROUP)) {
+        let (mut up, mut down) = ([1.0f64; 4], [1.0f64; 4]);
+        for ((y, a), b) in y.chunks_exact(4).zip(a.chunks_exact(4)).zip(b.chunks_exact(4)) {
+            for j in 0..4 {
+                let held = (a[j].max(b[j]) + floor) * scale;
+                up[j] *= ((y[j] + floor) * scale).max(held);
+                down[j] *= held;
+            }
+        }
+        let ratio = (up[0] * up[1]) * (up[2] * up[3]) / ((down[0] * down[1]) * (down[2] * down[3]));
+        decibels += (10.0 * ratio.log10()).max(0.0);
+    }
+    decibels / power.len() as f64
 }
 
 /// The first sample of an attack in `x[from..to]`: the first clearly above the loudest of the
@@ -195,50 +283,116 @@ fn attack_start(x: &[f32], from: usize, to: usize, lead: usize) -> Option<(usize
     Some((at, contrast))
 }
 
-/// An in-place radix-2 FFT of one size.
-struct Fft {
+/// The power spectrum of windowed frames of one length `n`, by a complex FFT of `n / 2` points
+/// (the even samples as real parts, the odd as imaginary) unpacked into the real one.
+struct Spectrum {
     n: usize,
-    /// cos and sin of `-2πk/n` for k in 0..n/2.
-    twiddles: Vec<(f64, f64)>,
+    /// Hann window.
+    window: Vec<f32>,
+    /// Where each complex input point goes, in bit-reversed order.
+    order: Vec<usize>,
+    /// Per stage of the complex FFT after the first two: cos and sin of its twiddles.
+    stages: Vec<(Vec<f32>, Vec<f32>)>,
+    /// cos and -sin of 2πk/n, for the unpacking.
+    unpack_cos: Vec<f32>,
+    unpack_sin: Vec<f32>,
+    re: Vec<f32>,
+    im: Vec<f32>,
 }
 
-impl Fft {
+impl Spectrum {
     fn new(n: usize) -> Self {
-        let twiddles = (0..n / 2)
-            .map(|k| {
-                let a = -std::f64::consts::TAU * k as f64 / n as f64;
-                (a.cos(), a.sin())
-            })
-            .collect();
-        Self { n, twiddles }
+        let m = n / 2;
+        let bits = m.trailing_zeros();
+        let tau = std::f64::consts::TAU;
+        let mut stages = Vec::new();
+        let mut half = 4;
+        while half < m {
+            let angle = |k: usize| -tau * k as f64 / (2 * half) as f64;
+            stages.push(((0..half).map(|k| angle(k).cos() as f32).collect(), (0..half).map(|k| angle(k).sin() as f32).collect()));
+            half *= 2;
+        }
+        Self {
+            n,
+            window: (0..n).map(|i| (0.5 - 0.5 * (tau * i as f64 / n as f64).cos()) as f32).collect(),
+            order: (0..m).map(|j| j.reverse_bits() >> (usize::BITS - bits)).collect(),
+            stages,
+            unpack_cos: (0..m).map(|k| (-tau * k as f64 / n as f64).cos() as f32).collect(),
+            unpack_sin: (0..m).map(|k| (-tau * k as f64 / n as f64).sin() as f32).collect(),
+            re: vec![0.0; m],
+            im: vec![0.0; m],
+        }
     }
 
-    fn run(&self, re: &mut [f64], im: &mut [f64]) {
-        let n = self.n;
-        let bits = n.trailing_zeros();
-        for i in 0..n {
-            let j = i.reverse_bits() >> (usize::BITS - bits);
-            if j > i {
-                re.swap(i, j);
-                im.swap(i, j);
+    /// `out[b]` is the power of bin `b + 1` (1..=n/2) of the frame centred on `centre`, padded
+    /// with silence outside `x`.
+    fn power(&mut self, x: &[f32], centre: usize, out: &mut [f64]) {
+        let (n, m) = (self.n, self.n / 2);
+        let Self { window, order, re, im, .. } = self;
+        let start = centre as isize - m as isize;
+        if start >= 0 && start as usize + n <= x.len() {
+            let frame = &x[start as usize..start as usize + n];
+            for ((v, w), &at) in frame.chunks_exact(2).zip(window.chunks_exact(2)).zip(order.iter()) {
+                re[at] = v[0] * w[0];
+                im[at] = v[1] * w[1];
+            }
+        } else {
+            let sample = |i: isize| usize::try_from(i).ok().and_then(|i| x.get(i)).copied().unwrap_or(0.0);
+            for (j, &at) in order.iter().enumerate() {
+                let i = start + 2 * j as isize;
+                re[at] = sample(i) * window[2 * j];
+                im[at] = sample(i + 1) * window[2 * j + 1];
             }
         }
-        let mut len = 2;
-        while len <= n {
-            let stride = n / len;
-            for start in (0..n).step_by(len) {
-                for k in 0..len / 2 {
-                    let (c, s) = self.twiddles[k * stride];
-                    let (a, b) = (start + k, start + k + len / 2);
-                    let tr = re[b] * c - im[b] * s;
-                    let ti = re[b] * s + im[b] * c;
-                    re[b] = re[a] - tr;
-                    im[b] = im[a] - ti;
-                    re[a] += tr;
-                    im[a] += ti;
+        self.transform();
+        let (re, im) = (&self.re, &self.im);
+        let ups = self.unpack_cos[1..].iter().zip(&self.unpack_sin[1..]);
+        let fore = re[1..].iter().zip(&im[1..]);
+        let back = re[1..].iter().rev().zip(im[1..].iter().rev());
+        for ((((&ar, &ai), (&br, &bi)), (&c, &s)), out) in fore.zip(back).zip(ups).zip(out.iter_mut()) {
+            // The spectra of the even and of the odd samples, and the twiddle that joins them.
+            let (er, ei) = (0.5 * (ar + br), 0.5 * (ai - bi));
+            let (or, oi) = (0.5 * (ai + bi), -0.5 * (ar - br));
+            // Squared in f64: a loud bin's square can be out of f32's range.
+            let xr = f64::from(er + (c * or - s * oi));
+            let xi = f64::from(ei + (c * oi + s * or));
+            *out = xr * xr + xi * xi;
+        }
+        let nyquist = f64::from(re[0] - im[0]);
+        out[m - 1] = nyquist * nyquist;
+    }
+
+    /// The complex FFT of `re` and `im`, already in bit-reversed order.
+    fn transform(&mut self) {
+        let Self { re, im, stages, .. } = self;
+        // The first two stages at once: their twiddles are 1 and -i.
+        for (r, i) in re.chunks_exact_mut(4).zip(im.chunks_exact_mut(4)) {
+            let (r0, r1, r2, r3) = (r[0] + r[1], r[0] - r[1], r[2] + r[3], r[2] - r[3]);
+            let (i0, i1, i2, i3) = (i[0] + i[1], i[0] - i[1], i[2] + i[3], i[2] - i[3]);
+            r[0] = r0 + r2;
+            i[0] = i0 + i2;
+            r[2] = r0 - r2;
+            i[2] = i0 - i2;
+            // Times -i: (r3, i3) becomes (i3, -r3).
+            r[1] = r1 + i3;
+            i[1] = i1 - r3;
+            r[3] = r1 - i3;
+            i[3] = i1 + r3;
+        }
+        for (cos, sin) in stages.iter() {
+            let half = cos.len();
+            for (r, i) in re.chunks_exact_mut(2 * half).zip(im.chunks_exact_mut(2 * half)) {
+                let (ra, rb) = r.split_at_mut(half);
+                let (ia, ib) = i.split_at_mut(half);
+                for (((((ra, rb), ia), ib), c), s) in ra.iter_mut().zip(rb.iter_mut()).zip(ia.iter_mut()).zip(ib.iter_mut()).zip(cos).zip(sin) {
+                    let tr = *rb * c - *ib * s;
+                    let ti = *rb * s + *ib * c;
+                    *rb = *ra - tr;
+                    *ib = *ia - ti;
+                    *ra += tr;
+                    *ia += ti;
                 }
             }
-            len *= 2;
         }
     }
 }
@@ -390,6 +544,66 @@ mod tests {
         let tone: Vec<f32> = (0..50_000).map(|i| (i as f32 * 0.05).sin() * 0.5).collect();
         assert_eq!(transients(&sample(tone), 1.0), [0]);
         assert_eq!(transients(&sample(vec![0.0; 100]), f32::NAN), [0]);
+    }
+
+    #[test]
+    fn the_spectrum_is_the_windowed_dft() {
+        let mut noise = Noise(5);
+        let x: Vec<f32> = (0..3000).map(|_| noise.next()).collect();
+        for n in [256, 1024] {
+            let mut spectrum = Spectrum::new(n);
+            let mut got = vec![0.0f64; n / 2];
+            // Inside the signal, and running over its start (padded with silence).
+            for centre in [1500, 100] {
+                spectrum.power(&x, centre, &mut got);
+                let start = centre as isize - (n / 2) as isize;
+                let want: Vec<f64> = (1..=n / 2)
+                    .map(|b| {
+                        let (mut re, mut im) = (0.0f64, 0.0f64);
+                        for i in 0..n {
+                            let v = usize::try_from(start + i as isize).map_or(0.0, |at| f64::from(x[at]));
+                            let w = 0.5 - 0.5 * (std::f64::consts::TAU * i as f64 / n as f64).cos();
+                            let a = -std::f64::consts::TAU * (b * i) as f64 / n as f64;
+                            re += v * w * a.cos();
+                            im += v * w * a.sin();
+                        }
+                        re * re + im * im
+                    })
+                    .collect();
+                let peak = want.iter().fold(0.0f64, |m, &v| m.max(v));
+                for (b, (g, w)) in got.iter().zip(&want).enumerate() {
+                    assert!((g - w).abs() < 1e-5 * peak, "n {n}, centre {centre}, bin {}: {g} for {w}", b + 1);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn scores_do_not_depend_on_how_the_frames_are_shared_out() {
+        let mut noise = Noise(6);
+        let mut x = vec![0.0f32; ms(1500.0)];
+        for k in 0..10 {
+            burst(&mut x, ms(20.0 + 140.0 * k as f64), 0.1 + 0.08 * k as f32, 20.0, &mut noise);
+        }
+        let (n, hop) = (1024, 256);
+        let frames = (x.len() - n / 2) / hop + 1;
+        let whole = |top| {
+            let (mut score, mut energy) = (vec![0.0; frames], vec![0.0; frames]);
+            let loudest = score_frames(&x, n, hop, 0, top, 65.0, &mut score, &mut energy);
+            (score, energy, loudest)
+        };
+        let (_, _, top) = whole(0.0);
+        let (score, energy, _) = whole(top);
+        assert!(score.iter().any(|&s| s > 1.0));
+        for cuts in [vec![0, 1, frames], vec![0, 2, 3, 40, 41, frames], vec![0, frames / 2, frames]] {
+            let (mut parts, mut energies) = (vec![0.0; frames], vec![0.0; frames]);
+            for w in cuts.windows(2) {
+                let loudest = score_frames(&x, n, hop, w[0], top, 65.0, &mut parts[w[0]..w[1]], &mut energies[w[0]..w[1]]);
+                assert!(loudest <= top);
+            }
+            assert!(parts.iter().zip(&score).all(|(a, b)| a.to_bits() == b.to_bits()), "{cuts:?}");
+            assert!(energies.iter().zip(&energy).all(|(a, b)| a.to_bits() == b.to_bits()), "{cuts:?}");
+        }
     }
 
     #[test]

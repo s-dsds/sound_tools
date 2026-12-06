@@ -219,6 +219,11 @@ impl Room {
         // reach and what circulates is inaudible.
         let reach = ((PRE_DELAY_MS + PRE_DELAY_SIZE_MS + EARLY_MAX_MS * MAX_SCALE) * frames_per_ms + QUIET * sr) as usize;
         let mut level = 0.0f32;
+        // Read positions, worked out again only when the size has moved.
+        let mut at_scale = f64::NAN;
+        let mut early_at = [[(0, 0.0f32); 8]; 2];
+        let mut diffuse_at = [(0, 0.0f32); 2];
+        let mut line_base = [0.0f64; LINES];
         for i in start..n {
             self.quiet = if in_l[i] == 0.0 && in_r[i] == 0.0 { self.quiet.saturating_add(1) } else { 0 };
             if self.coef_left == 0 {
@@ -247,9 +252,23 @@ impl Room {
                 self.late_gain = (late_norm * (self.scale / REF_SCALE).sqrt()) as f32;
             }
             self.coef_left -= 1;
-            // The pre-delay follows the gliding size too.
-            let size = (self.scale - MIN_SCALE) / SCALE_RANGE;
-            let pre_delay = (PRE_DELAY_MS + PRE_DELAY_SIZE_MS * size) * frames_per_ms;
+            if self.scale != at_scale {
+                at_scale = self.scale;
+                // The pre-delay follows the gliding size too.
+                let size = (self.scale - MIN_SCALE) / SCALE_RANGE;
+                let pre_delay = (PRE_DELAY_MS + PRE_DELAY_SIZE_MS * size) * frames_per_ms;
+                for (at, taps) in early_at.iter_mut().zip(&EARLY) {
+                    for (at, &(ms, _, from)) in at.iter_mut().zip(taps) {
+                        *at = position(&self.pre[from], pre_delay + ms * fs);
+                    }
+                }
+                for (at, line) in diffuse_at.iter_mut().zip(&self.pre) {
+                    *at = position(line, pre_delay);
+                }
+                for (base, ms) in line_base.iter_mut().zip(LENGTHS_MS) {
+                    *base = ms * fs;
+                }
+            }
             let mut x = [in_l[i], in_r[i]];
             for c in 0..2 {
                 let high = self.high_pass[c].tick(&self.high_pass_coefs, x[c]).high;
@@ -259,14 +278,14 @@ impl Room {
             // Early reflections.
             let mut early = [0.0f32; 2];
             for (side, taps) in EARLY.iter().enumerate() {
-                for &(ms, gain, from) in taps {
-                    early[side] += gain * self.pre[from].read_linear(pre_delay + ms * fs);
+                for (&(_, gain, from), &at) in taps.iter().zip(&early_at[side]) {
+                    early[side] += gain * read_at(&self.pre[from], at);
                 }
             }
             // Diffused input to the late part.
             let mut diffused = [0.0f32; 2];
             for c in 0..2 {
-                let mut v = self.pre[c].read_linear(pre_delay);
+                let mut v = read_at(&self.pre[c], diffuse_at[c]);
                 for (line, &d) in self.diffusers[c].iter_mut().zip(&self.diffuse_frames[c]) {
                     let delayed = line.tap(d);
                     let w = v + DIFFUSE_GAIN * delayed;
@@ -276,15 +295,21 @@ impl Room {
                 diffused[c] = v;
             }
             // Late: read, absorb, mix, feed back.
-            let mut y = [0.0f32; LINES];
+            // Each step in its own loop over the lines, so the arithmetic ones run side by side.
+            let mut d = [0.0f64; LINES];
             for k in 0..LINES {
                 let [c, s] = self.lfo[k];
                 let [tc, ts] = self.turn[k];
                 self.lfo[k] = [c * tc - s * ts, s * tc + c * ts];
-                let d = LENGTHS_MS[k] * fs + depth * s;
-                let raw = self.lines[k].read_cubic(d);
+                d[k] = line_base[k] + depth * s;
+            }
+            let mut y = [0.0f32; LINES];
+            for k in 0..LINES {
+                y[k] = self.lines[k].read_cubic(d[k]);
+            }
+            for k in 0..LINES {
                 let (a, b) = self.absorb_coefs[k];
-                self.absorb[k] = b * raw + a * self.absorb[k];
+                self.absorb[k] = b * y[k] + a * self.absorb[k];
                 y[k] = self.absorb[k];
             }
             let mut late = [0.0f32; 2];
@@ -329,6 +354,24 @@ impl Room {
         }
         true
     }
+}
+
+/// Where [`DelayLine::read_linear`] reads for a delay of `d`: the whole delay and the fraction.
+#[inline]
+fn position(line: &DelayLine, d: f64) -> (usize, f32) {
+    let d = if d >= 1.0 { d.min(line.max_delay() as f64) } else { 1.0 };
+    let i = d as usize;
+    (i, (d - i as f64) as f32)
+}
+
+/// [`DelayLine::read_linear`] at a [`position`].
+#[inline]
+fn read_at(line: &DelayLine, (i, f): (usize, f32)) -> f32 {
+    let a = line.tap(i);
+    if f == 0.0 {
+        return a;
+    }
+    a + (line.tap(i + 1) - a) * f
 }
 
 /// The Hadamard transform, scaled to keep energy.
