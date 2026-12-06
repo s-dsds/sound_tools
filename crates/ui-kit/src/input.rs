@@ -47,10 +47,13 @@ pub struct Input {
     pub keys: Vec<Key>,
     /// Text typed since the previous frame.
     pub text: String,
-    /// Files dropped on the window since the previous frame.
+    /// Where files are being dragged over the window right now, in logical pixels. `None` when
+    /// no file drag is over the window.
+    pub drag: Option<Pos>,
+    /// Files released on the window since the previous frame.
     pub dropped: Vec<PathBuf>,
-    /// Files are being dragged over the window.
-    pub drag_hover: bool,
+    /// Where the files in [`Input::dropped`] were released, in logical pixels.
+    pub drop_pos: Pos,
     /// Seconds since the previous frame.
     pub dt: f32,
     /// Seconds since the window opened.

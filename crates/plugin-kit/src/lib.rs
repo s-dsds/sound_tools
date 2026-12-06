@@ -12,9 +12,12 @@
 //! * [`transport`]: the host's tempo and song position, on the audio thread and for the editor.
 //! * [`latest`]: the latest telemetry from the audio thread, for the editor.
 //! * `gui` (feature `gui`): hosts a ui-kit editor through the CLAP GUI extension.
+//! * `browser` (feature `gui`): an in-window file browser.
 //! * `tape` (feature `gui`): draws the recent input of a tape effect.
 
 pub mod audio;
+#[cfg(feature = "gui")]
+pub mod browser;
 pub mod denormal;
 pub mod edits;
 pub mod entry;

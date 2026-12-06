@@ -10,6 +10,7 @@ struct Gallery {
     choice: usize,
     name: String,
     clicks: u32,
+    dropped: Vec<String>,
 }
 
 impl App for Gallery {
@@ -57,15 +58,26 @@ impl App for Gallery {
         ui.text_field(Ui::id("name"), row.take_left(180.0), &mut self.name, 32);
 
         area.take_top(12.0);
+        let drop = ui.drop_target(area);
+        for file in &drop.files {
+            self.dropped.push(file.file_name().map_or_else(|| file.display().to_string(), |n| n.to_string_lossy().into_owned()));
+        }
         ui.well(area);
-        ui.caption(area.inset(10.0).row(0, 6, 0.0), "WELL");
+        if drop.hovered {
+            ui.p.rrect_stroke(area, t.radius, 2.0, t.accent);
+        }
+        ui.caption(area.inset(10.0).row(0, 6, 0.0), "DROP FILES HERE");
+        let list = area.inset(10.0);
+        for (i, name) in self.dropped.iter().rev().take(4).enumerate() {
+            ui.p.text_in(Rect::new(list.x, list.y + 22.0 + i as f32 * 18.0, list.w, 18.0), name, Text::new(t.font, t.text));
+        }
     }
 }
 
 fn main() {
     let snapshot = std::env::args().nth(1).map(|path| Snapshot { path: path.into(), frame: 3 });
     let options = WindowOptions { title: "ui-kit gallery".into(), width: 640.0, height: 360.0, snapshot, ..WindowOptions::default() };
-    let app = Gallery { knobs: [0.5, 0.75, 1.0, 0.15], slider: 0.6, on: true, choice: 1, name: "Baby".into(), clicks: 0 };
+    let app = Gallery { knobs: [0.5, 0.75, 1.0, 0.15], slider: 0.6, on: true, choice: 1, name: "Baby".into(), clicks: 0, dropped: Vec::new() };
     let window = open(options, None, move |_| app).expect("cannot open window");
     window.run_until_closed().expect("window failed");
 }

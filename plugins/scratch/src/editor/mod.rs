@@ -3,7 +3,6 @@
 //! Top to bottom: header, the sample with its cues, the move list beside the move editor, and
 //! the row of live controls.
 
-mod browser;
 mod lanes;
 mod settings;
 mod wave;
@@ -11,7 +10,7 @@ mod wave;
 use crate::core::{Command, Core, Loaded, SampleStatus};
 use crate::doc::{Document, MAX_MOVES};
 use crate::params;
-use browser::{Browser, BrowserAction};
+use plugin_kit::browser::{is_audio_file, Browser, BrowserAction};
 use plugin_kit::Edit;
 use scratch_engine::{pass_seconds, preview, Preview, KeyMode, MoveDef, Shape, Telemetry};
 use std::path::PathBuf;
@@ -466,7 +465,7 @@ impl App for Editor {
         self.telemetry = self.core.telemetry.load();
         self.drawn_params = self.param_state();
 
-        if let Some(path) = ui.input.dropped.iter().find(|p| browser::is_audio_file(p)) {
+        if let Some(path) = ui.input.dropped.iter().find(|p| is_audio_file(p)) {
             self.core.load_sample(path);
             self.browser = None;
         }
@@ -489,9 +488,12 @@ impl App for Editor {
                     self.last_dir = Some(browser.dir().to_owned());
                     self.browser = None;
                 }
-                BrowserAction::Pick(path) => {
+                BrowserAction::Highlight(_) => {}
+                BrowserAction::Pick(paths) => {
                     self.last_dir = Some(browser.dir().to_owned());
-                    self.core.load_sample(&path);
+                    if let Some(path) = paths.first() {
+                        self.core.load_sample(path);
+                    }
                     self.browser = None;
                 }
             }
@@ -523,7 +525,7 @@ impl App for Editor {
             ui.request_redraw();
         }
 
-        if ui.input.drag_hover {
+        if ui.input.drag.is_some() {
             let t = ui.theme;
             ui.p.rrect(ui.bounds.inset(6.0), 10.0, t.accent.alpha(0.12));
             ui.p.rrect_stroke(ui.bounds.inset(6.0), 10.0, 2.0, t.accent);

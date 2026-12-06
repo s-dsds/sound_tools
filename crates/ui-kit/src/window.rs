@@ -290,17 +290,10 @@ impl<A: App> WindowHandler for Handler<A> {
         let s = &mut *guard;
         let scale = s.size.scale_factor as f32;
         let input = &mut s.input;
-        let move_to = |input: &mut Input, x: f64, y: f64, modifiers: Modifiers| {
-            let pos = Pos::new(x as f32 / scale, y as f32 / scale);
-            input.mouse_delta = input.mouse_delta + (pos - input.mouse);
-            input.mouse = pos;
-            input.mouse_in = true;
-            set_modifiers(input, modifiers);
-        };
         let status = match event {
             Event::Mouse(mouse) => match mouse {
                 MouseEvent::CursorMoved { position, modifiers } => {
-                    move_to(input, position.x, position.y, modifiers);
+                    move_to(input, scale, position.x, position.y, modifiers);
                     EventStatus::Captured
                 }
                 MouseEvent::ButtonPressed { button, modifiers } => {
@@ -347,30 +340,10 @@ impl<A: App> WindowHandler for Handler<A> {
                     input.mouse_in = false;
                     EventStatus::Captured
                 }
-                MouseEvent::DragEntered { position, modifiers, data } | MouseEvent::DragMoved { position, modifiers, data } => {
-                    move_to(input, position.x, position.y, modifiers);
-                    input.drag_hover = matches!(data, DropData::Files(_));
-                    if input.drag_hover {
-                        EventStatus::AcceptDrop(DropEffect::Copy)
-                    } else {
-                        EventStatus::Ignored
-                    }
-                }
-                MouseEvent::DragLeft => {
-                    input.drag_hover = false;
-                    EventStatus::Captured
-                }
-                MouseEvent::DragDropped { position, modifiers, data } => {
-                    move_to(input, position.x, position.y, modifiers);
-                    input.drag_hover = false;
-                    match data {
-                        DropData::Files(files) => {
-                            input.dropped.extend(files);
-                            EventStatus::AcceptDrop(DropEffect::Copy)
-                        }
-                        _ => EventStatus::Ignored,
-                    }
-                }
+                drag @ (MouseEvent::DragEntered { .. }
+                | MouseEvent::DragMoved { .. }
+                | MouseEvent::DragLeft
+                | MouseEvent::DragDropped { .. }) => fold_drag(input, scale, drag),
                 _ => EventStatus::Ignored,
             },
             Event::Keyboard(key) => {
@@ -427,6 +400,48 @@ impl<A: App> WindowHandler for Handler<A> {
     }
 }
 
+fn move_to(input: &mut Input, scale: f32, x: f64, y: f64, modifiers: Modifiers) {
+    let pos = Pos::new(x as f32 / scale, y as f32 / scale);
+    input.mouse_delta = input.mouse_delta + (pos - input.mouse);
+    input.mouse = pos;
+    input.mouse_in = true;
+    set_modifiers(input, modifiers);
+}
+
+/// Folds a drag-and-drop event into `input` and says whether the window takes the drop. Only
+/// files count; anything else is refused.
+fn fold_drag(input: &mut Input, scale: f32, event: MouseEvent) -> EventStatus {
+    match event {
+        MouseEvent::DragEntered { position, modifiers, data } | MouseEvent::DragMoved { position, modifiers, data } => {
+            move_to(input, scale, position.x, position.y, modifiers);
+            if matches!(data, DropData::Files(_)) {
+                input.drag = Some(input.mouse);
+                EventStatus::AcceptDrop(DropEffect::Copy)
+            } else {
+                input.drag = None;
+                EventStatus::Ignored
+            }
+        }
+        MouseEvent::DragLeft => {
+            input.drag = None;
+            EventStatus::Captured
+        }
+        MouseEvent::DragDropped { position, modifiers, data } => {
+            move_to(input, scale, position.x, position.y, modifiers);
+            input.drag = None;
+            match data {
+                DropData::Files(files) => {
+                    input.dropped.extend(files);
+                    input.drop_pos = input.mouse;
+                    EventStatus::AcceptDrop(DropEffect::Copy)
+                }
+                _ => EventStatus::Ignored,
+            }
+        }
+        _ => EventStatus::Ignored,
+    }
+}
+
 fn set_modifiers(input: &mut Input, modifiers: Modifiers) {
     input.shift = modifiers.contains(Modifiers::SHIFT);
     input.ctrl = modifiers.intersects(Modifiers::CONTROL | Modifiers::META);
@@ -447,4 +462,54 @@ fn write_png(path: &std::path::Path, image: &femtovg::imgref::ImgVec<femtovg::rg
     }
     writer.write_image_data(&bytes)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use baseview::dpi::PhysicalPosition;
+
+    fn files(names: &[&str]) -> DropData {
+        DropData::Files(names.iter().map(Into::into).collect())
+    }
+
+    fn at(x: f64, y: f64) -> PhysicalPosition<f64> {
+        PhysicalPosition::new(x, y)
+    }
+
+    #[test]
+    fn hovering_files_are_followed_in_logical_pixels_and_accepted() {
+        let mut input = Input::default();
+        let entered = MouseEvent::DragEntered { position: at(200.0, 100.0), modifiers: Modifiers::empty(), data: files(&["a.wav"]) };
+        assert_eq!(fold_drag(&mut input, 2.0, entered), EventStatus::AcceptDrop(DropEffect::Copy));
+        assert_eq!(input.drag, Some(Pos::new(100.0, 50.0)));
+        let moved = MouseEvent::DragMoved { position: at(300.0, 100.0), modifiers: Modifiers::empty(), data: files(&["a.wav"]) };
+        fold_drag(&mut input, 2.0, moved);
+        assert_eq!(input.drag, Some(Pos::new(150.0, 50.0)));
+        fold_drag(&mut input, 2.0, MouseEvent::DragLeft);
+        assert_eq!(input.drag, None);
+    }
+
+    #[test]
+    fn a_drop_hands_over_the_files_once_and_ends_the_drag() {
+        let mut input = Input { drag: Some(Pos::new(1.0, 1.0)), ..Input::default() };
+        let dropped = MouseEvent::DragDropped { position: at(40.0, 20.0), modifiers: Modifiers::empty(), data: files(&["a.wav", "b.flac"]) };
+        assert_eq!(fold_drag(&mut input, 2.0, dropped), EventStatus::AcceptDrop(DropEffect::Copy));
+        assert_eq!(input.drag, None);
+        assert_eq!(input.dropped.len(), 2);
+        assert_eq!(input.drop_pos, Pos::new(20.0, 10.0));
+        input.end_frame();
+        assert!(input.dropped.is_empty());
+    }
+
+    #[test]
+    fn dragged_things_that_are_not_files_are_refused() {
+        let mut input = Input::default();
+        let entered = MouseEvent::DragEntered { position: at(5.0, 5.0), modifiers: Modifiers::empty(), data: DropData::None };
+        assert_eq!(fold_drag(&mut input, 1.0, entered), EventStatus::Ignored);
+        assert_eq!(input.drag, None);
+        let dropped = MouseEvent::DragDropped { position: at(5.0, 5.0), modifiers: Modifiers::empty(), data: DropData::None };
+        assert_eq!(fold_drag(&mut input, 1.0, dropped), EventStatus::Ignored);
+        assert!(input.dropped.is_empty());
+    }
 }

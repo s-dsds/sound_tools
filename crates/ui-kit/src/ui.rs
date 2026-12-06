@@ -19,6 +19,8 @@ pub(crate) struct UiState {
     frame: u64,
     pub(crate) cursor: MouseCursor,
     pub(crate) redraw: bool,
+    /// Some drop target already took this frame's dropped files.
+    drop_taken: bool,
 }
 
 impl Default for UiState {
@@ -33,6 +35,7 @@ impl Default for UiState {
             frame: 0,
             cursor: MouseCursor::Default,
             redraw: false,
+            drop_taken: false,
         }
     }
 }
@@ -49,6 +52,26 @@ struct Menu {
     items: Vec<String>,
     selected: Option<usize>,
     opened_frame: u64,
+}
+
+/// What files dragged onto a region did this frame.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct DropState {
+    /// Files are being dragged over the region right now.
+    pub hovered: bool,
+    /// Files released in the region this frame; empty most of the time.
+    pub files: Vec<std::path::PathBuf>,
+}
+
+fn claim_drop(input: &Input, taken: &mut bool, rect: Rect) -> DropState {
+    let hovered = input.drag.is_some_and(|p| rect.contains(p));
+    let files = if !*taken && !input.dropped.is_empty() && rect.contains(input.drop_pos) {
+        *taken = true;
+        input.dropped.clone()
+    } else {
+        Vec::new()
+    };
+    DropState { hovered, files }
 }
 
 /// What the pointer did to a region this frame.
@@ -110,6 +133,7 @@ impl<'a> Ui<'a> {
         st.frame += 1;
         st.cursor = MouseCursor::Default;
         st.redraw = false;
+        st.drop_taken = false;
         Self { p, input, theme, bounds, st }
     }
 
@@ -131,6 +155,12 @@ impl<'a> Ui<'a> {
 
     pub fn set_cursor(&mut self, cursor: MouseCursor) {
         self.st.cursor = cursor;
+    }
+
+    /// Files dragged onto `rect` and dropped in it, for this frame. When targets overlap, call
+    /// this for the top one first: it takes the dropped files, so the others see none.
+    pub fn drop_target(&mut self, rect: Rect) -> DropState {
+        claim_drop(self.input, &mut self.st.drop_taken, rect)
     }
 
     /// A widget is being dragged.
@@ -515,5 +545,31 @@ mod tests {
         assert_ne!(a, Ui::id("depth"));
         let rows: std::collections::HashSet<u64> = (0..100).map(|i| Ui::id_n(a, i)).collect();
         assert_eq!(rows.len(), 100);
+    }
+
+    #[test]
+    fn dropped_files_go_to_the_first_target_that_contains_them() {
+        let input = Input {
+            dropped: vec!["a.wav".into(), "b.wav".into()],
+            drop_pos: Pos::new(50.0, 50.0),
+            ..Input::default()
+        };
+        let mut taken = false;
+        let elsewhere = claim_drop(&input, &mut taken, Rect::new(200.0, 0.0, 50.0, 50.0));
+        assert!(elsewhere.files.is_empty());
+        let top = claim_drop(&input, &mut taken, Rect::new(0.0, 0.0, 100.0, 100.0));
+        assert_eq!(top.files.len(), 2);
+        let below = claim_drop(&input, &mut taken, Rect::new(0.0, 0.0, 200.0, 200.0));
+        assert!(below.files.is_empty());
+    }
+
+    #[test]
+    fn hovering_files_light_up_every_target_under_them() {
+        let input = Input { drag: Some(Pos::new(10.0, 10.0)), ..Input::default() };
+        let mut taken = false;
+        assert!(claim_drop(&input, &mut taken, Rect::new(0.0, 0.0, 20.0, 20.0)).hovered);
+        assert!(claim_drop(&input, &mut taken, Rect::new(0.0, 0.0, 100.0, 100.0)).hovered);
+        assert!(!claim_drop(&input, &mut taken, Rect::new(50.0, 50.0, 10.0, 10.0)).hovered);
+        assert!(!claim_drop(&Input::default(), &mut taken, Rect::new(0.0, 0.0, 20.0, 20.0)).hovered);
     }
 }
