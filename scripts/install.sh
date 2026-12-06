@@ -7,7 +7,7 @@ set -eu
 cd "$(dirname "$0")/.."
 : "${CLAP_DIR:=$HOME/.clap}"
 
-cargo build --release -p scratch -p repeater -p glitch
+cargo build --release -p scratch -p repeater -p glitch -p pads
 mkdir -p "$CLAP_DIR"
 # On Linux a .clap is the shared library itself. Install via a temp file so a host that has the
 # old one open keeps a consistent file.
@@ -19,3 +19,4 @@ install_plugin() {
 install_plugin scratch Scratch
 install_plugin repeater Repeater
 install_plugin glitch Glitch
+install_plugin pads Pads
