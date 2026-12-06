@@ -1,0 +1,10 @@
+[package]
+name = "drum-synth"
+description = "Drum synthesis without samples: kick, snare, toms, hats, cymbals, clap, percussion. No plugin or UI code."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+dsp-kit = { path = "../dsp-kit" }
