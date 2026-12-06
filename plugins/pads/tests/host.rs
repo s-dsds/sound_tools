@@ -562,19 +562,21 @@ fn a_sample_loads_in_the_background_and_a_missing_one_is_silent() {
     let audio = tone(6000);
     let file = dir.wav("hit", &audio);
     let missing = dir.0.join("not-there.wav");
+    // Files load one at a time, in path order: once this one sounds, the missing one has been
+    // looked for and given up on.
+    let after = dir.wav("z-after", &tone(100));
     let state = plain_state(|doc| {
         doc.add_layer(0, LayerDoc::file(&file));
         doc.add_layer(1, LayerDoc::file(&missing));
+        doc.add_layer(2, LayerDoc::file(&after));
     });
     let mut rig = Rig::with_state(&state);
     rig.wait_until_audible(BASE);
     let out = rig.main(8000, &[(0, Ev::On(BASE, 1.0))]);
     assert_eq!(out[0][..6000], audio[..]);
     rig.reset();
-    for _ in 0..20 {
-        assert_eq!(peak(&rig.main(BLOCK, &[(0, Ev::On(BASE + 1, 1.0))])), 0.0, "a missing file plays nothing");
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    rig.wait_until_audible(BASE + 2);
+    assert_eq!(peak(&rig.main(BLOCK, &[(0, Ev::On(BASE + 1, 1.0))])), 0.0, "a missing file plays nothing");
     let saved: serde_json::Value = serde_json::from_slice(&rig.save()).unwrap();
     let path = saved["doc"]["pads"][1]["layers"][0]["sample"]["path"].as_str().unwrap();
     assert_eq!(Path::new(path), missing, "but it stays in the kit");
@@ -833,7 +835,7 @@ mod gui {
     }
 
     #[test]
-    fn opens_draws_and_closes_and_a_click_on_a_pad_plays_it() {
+    fn opens_draws_and_closes_and_a_click_on_a_pad_plays_and_selects_it_and_a_drag_swaps_pads() {
         if !display_available() {
             return;
         }
@@ -874,8 +876,11 @@ mod gui {
 
         // Click pad 1 (bottom left); the audio thread plays it in the next block. A real pointer
         // passing over the window can spoil a synthetic click; try a few times.
-        let c = pads::editor::default_pad_rect(0).center();
-        let event = |response_type: u8, held: bool| ButtonPressEvent {
+        let at = |k: usize| {
+            let c = pads::editor::default_pad_rect(k).center();
+            ((c.x * scale) as i16, (c.y * scale) as i16)
+        };
+        let button = |response_type: u8, held: bool, (x, y): (i16, i16)| ButtonPressEvent {
             response_type,
             detail: 1,
             sequence: 0,
@@ -885,12 +890,12 @@ mod gui {
             child: x11rb::NONE,
             root_x: 0,
             root_y: 0,
-            event_x: (c.x * scale) as i16,
-            event_y: (c.y * scale) as i16,
+            event_x: x,
+            event_y: y,
             state: if held { KeyButMask::BUTTON1 } else { KeyButMask::default() },
             same_screen: true,
         };
-        let motion = MotionNotifyEvent {
+        let move_to = |held: bool, (x, y): (i16, i16)| MotionNotifyEvent {
             response_type: MOTION_NOTIFY_EVENT,
             detail: Motion::NORMAL,
             sequence: 0,
@@ -900,21 +905,21 @@ mod gui {
             child: x11rb::NONE,
             root_x: 0,
             root_y: 0,
-            event_x: (c.x * scale) as i16,
-            event_y: (c.y * scale) as i16,
-            state: KeyButMask::default(),
+            event_x: x,
+            event_y: y,
+            state: if held { KeyButMask::BUTTON1 } else { KeyButMask::default() },
             same_screen: true,
         };
         let mut heard = 0.0;
         for _ in 0..3 {
-            conn.send_event(false, id, EventMask::NO_EVENT, motion).unwrap();
+            conn.send_event(false, id, EventMask::NO_EVENT, move_to(false, at(0))).unwrap();
             conn.flush().unwrap();
             pump(&mut rig.instance, Duration::from_millis(40));
-            conn.send_event(false, id, EventMask::NO_EVENT, event(BUTTON_PRESS_EVENT, false)).unwrap();
+            conn.send_event(false, id, EventMask::NO_EVENT, button(BUTTON_PRESS_EVENT, false, at(0))).unwrap();
             conn.flush().unwrap();
             pump(&mut rig.instance, Duration::from_millis(80));
             heard = peak(&rig.main(4800, &[]));
-            conn.send_event(false, id, EventMask::NO_EVENT, event(BUTTON_RELEASE_EVENT, true)).unwrap();
+            conn.send_event(false, id, EventMask::NO_EVENT, button(BUTTON_RELEASE_EVENT, true, at(0))).unwrap();
             conn.flush().unwrap();
             pump(&mut rig.instance, Duration::from_millis(80));
             if heard > 0.0 {
@@ -922,6 +927,52 @@ mod gui {
             }
         }
         assert!(heard > 0.05, "the click played the kick: {heard}");
+
+        let saved_doc = |rig: &mut Rig| pads::doc::load_state(&rig.save()).expect("the saved state loads").1;
+        let mut selected = None;
+        for _ in 0..3 {
+            conn.send_event(false, id, EventMask::NO_EVENT, move_to(false, at(1))).unwrap();
+            conn.send_event(false, id, EventMask::NO_EVENT, button(BUTTON_PRESS_EVENT, false, at(1))).unwrap();
+            conn.flush().unwrap();
+            pump(&mut rig.instance, Duration::from_millis(80));
+            conn.send_event(false, id, EventMask::NO_EVENT, button(BUTTON_RELEASE_EVENT, true, at(1))).unwrap();
+            conn.flush().unwrap();
+            pump(&mut rig.instance, Duration::from_millis(80));
+            selected = Some(saved_doc(&mut rig).view.selected_pad);
+            if selected == Some(1) {
+                break;
+            }
+        }
+        assert_eq!(selected, Some(1), "a click on pad 2 selects it");
+
+        // Drag pad 1 onto pad 2: they change places.
+        let names = |doc: &Document| (doc.pads[0].name.clone(), doc.pads[1].name.clone());
+        let before = names(&saved_doc(&mut rig));
+        let mut swapped = false;
+        for _ in 0..3 {
+            conn.send_event(false, id, EventMask::NO_EVENT, move_to(false, at(0))).unwrap();
+            conn.send_event(false, id, EventMask::NO_EVENT, button(BUTTON_PRESS_EVENT, false, at(0))).unwrap();
+            conn.flush().unwrap();
+            pump(&mut rig.instance, Duration::from_millis(60));
+            let ((x0, y0), (x1, y1)) = (at(0), at(1));
+            for step in 1..=6 {
+                let x = x0 + (x1 - x0) * step / 6;
+                let y = y0 + (y1 - y0) * step / 6;
+                conn.send_event(false, id, EventMask::NO_EVENT, move_to(true, (x, y))).unwrap();
+                conn.flush().unwrap();
+                pump(&mut rig.instance, Duration::from_millis(30));
+            }
+            conn.send_event(false, id, EventMask::NO_EVENT, button(BUTTON_RELEASE_EVENT, true, at(1))).unwrap();
+            conn.flush().unwrap();
+            pump(&mut rig.instance, Duration::from_millis(80));
+            let after = names(&saved_doc(&mut rig));
+            swapped = after == (before.1.clone(), before.0.clone());
+            if swapped {
+                break;
+            }
+            assert_eq!(after, before, "a spoilt drag changes nothing");
+        }
+        assert!(swapped, "dragging pad 1 onto pad 2 swaps them: {before:?}");
 
         let plugin = rig.instance.plugin_handle();
         gui.hide(&plugin).unwrap();

@@ -1,5 +1,7 @@
 use super::*;
-use crate::doc::LayerDoc;
+use crate::doc::{DropAs, LayerDoc};
+use crate::pool::SampleStatus;
+use pads_engine::PADS;
 use crate::processor::Player;
 use drum_synth::{Model, Sound};
 use std::sync::atomic::AtomicUsize;
@@ -352,7 +354,7 @@ fn the_mailbox_stays_bounded_while_nobody_empties_it() {
     }
     let out = commands(&core);
     assert!(out.len() <= MAILBOX_LIMIT);
-    assert_eq!(out[0], Command::AllOff, "and no pad is left held");
+    assert_eq!(out[..2], [Command::AllOff, Command::Audition(None)], "and nothing is left sounding");
     assert!(commands(&core).is_empty());
     core.press_pad(1, 0.5);
     let _ = core.snapshot();
@@ -541,15 +543,33 @@ fn transients_are_found_in_the_background_and_remembered() {
         assert!(*cut <= hit && cut + 200 >= hit, "{cut} for a hit at {hit}");
     }
     assert_eq!(core.transients(&file, 0.504), Some(cuts.clone()), "the same sensitivity, to the percent");
-    assert_eq!(core.grid(&file, 4).unwrap(), [0, 24_000, 48_000, 72_000]);
+    assert_eq!(core.grid(&file, 0, u32::MAX, 4).unwrap(), [0, 24_000, 48_000, 72_000]);
+    assert_eq!(core.grid(&file, 1000, 9000, 4).unwrap(), [1000, 3000, 5000, 7000], "a layer's region");
+    assert_eq!(core.grid(&file, 90_000, u32::MAX, 3).unwrap(), [90_000, 92_000, 94_000], "to the end of the file");
     assert!(core.guess_bpm(&file).is_some_and(|bpm| (bpm - 120.0).abs() < 0.01), "one bar at 120");
-    assert_eq!(core.grid(Path::new("/nope.wav"), 4), None);
+    assert_eq!(core.grid(Path::new("/nope.wav"), 0, u32::MAX, 4), None);
 }
 
 #[test]
-fn shutting_down_waits_for_the_loads_and_forgets_the_callbacks() {
+fn synth_previews_are_drawn_in_the_background_for_the_latest_sound_and_remembered() {
+    let core = Core::with_document(Document::empty());
+    let kick = Sound::new(Model::Kick);
+    let longer = kick.with("decay", 1.5);
+    let revision = core.revision();
+    assert_eq!(core.synth_preview(&kick), None, "being drawn");
+    assert_eq!(core.synth_preview(&longer), None, "a newer sound replaces the request");
+    settle(&core);
+    assert!(core.revision() > revision, "the editor is told");
+    let drawn = core.synth_preview(&longer).expect("the latest sound is drawn");
+    assert_eq!(drawn.sound, longer);
+    assert!(Arc::ptr_eq(&drawn, &core.synth_preview(&longer).unwrap()), "and remembered");
+    assert!(lock(&core.previews).done.len() <= 2 && !lock(&core.previews).busy);
+}
+
+#[test]
+fn shutting_down_stops_between_files_waits_for_the_threads_and_forgets_the_callbacks() {
     let dir = TempDir::new("shutdown");
-    let files: Vec<PathBuf> = (0..4).map(|i| dir.wav(&format!("f{i}"), &[tone(48_000)])).collect();
+    let files: Vec<PathBuf> = (0..8).map(|i| dir.wav(&format!("f{i}"), &[tone(480_000), tone(480_000)])).collect();
     let core = Core::with_document(Document::empty());
     let woken = Arc::new(AtomicUsize::new(0));
     let counter = Arc::clone(&woken);
@@ -557,9 +577,15 @@ fn shutting_down_waits_for_the_loads_and_forgets_the_callbacks() {
         counter.fetch_add(1, Ordering::SeqCst);
     })));
     core.drop_files(0, &files, DropAs::Layers);
+    core.audition(&dir.wav("heard", &[tone(480_000)]));
     core.shutdown();
-    assert!(lock(&core.workers).is_empty());
+    assert_eq!(Arc::weak_count(&core), 1, "no background thread is left holding the core");
+    assert!(files.iter().any(|f| core.sample_status(f).is_some_and(|s| s.is_loading())), "the files after the one in hand wait");
     let after = woken.load(Ordering::SeqCst);
     core.edit(|doc| doc.rename_pad(0, "later"));
+    core.audition(&files[0]);
     assert_eq!(woken.load(Ordering::SeqCst), after, "no callback after shutdown");
+    assert!(lock(&core.workers).is_empty(), "and no new work");
 }
+
+mod background;

@@ -38,6 +38,8 @@ pub struct Input {
     /// The press was the second of a double click.
     pub double: bool,
     pub right_pressed: bool,
+    /// Middle button is held (for panning views).
+    pub middle_down: bool,
     /// Scroll since the previous frame, in lines. Positive `y` scrolls up / zooms in.
     pub wheel: Pos,
     pub shift: bool,

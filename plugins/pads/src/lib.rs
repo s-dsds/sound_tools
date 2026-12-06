@@ -20,6 +20,7 @@ pub mod doc;
 pub mod editor;
 pub mod params;
 pub mod pool;
+pub mod preview;
 pub mod processor;
 
 use crate::core::Core;
@@ -159,10 +160,12 @@ plugin_kit::impl_plugin_gui!(MainThread<'_>, |this| {
     on_hide: {
         this.shared.core.release_pointer();
         this.shared.core.stop_audition();
+        this.shared.core.end_gestures();
     },
     on_destroy: {
         this.shared.core.release_pointer();
         this.shared.core.stop_audition();
+        this.shared.core.end_gestures();
         this.shared.core.set_waker(None);
     },
 });

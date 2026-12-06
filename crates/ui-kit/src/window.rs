@@ -311,6 +311,7 @@ impl<A: App> WindowHandler for Handler<A> {
                             let _ = self.ctx.focus();
                         }
                         MouseButton::Right => input.right_pressed = true,
+                        MouseButton::Middle => input.middle_down = true,
                         _ => {}
                     }
                     EventStatus::Captured
@@ -320,6 +321,9 @@ impl<A: App> WindowHandler for Handler<A> {
                     if button == MouseButton::Left {
                         input.released = true;
                         input.down = false;
+                    }
+                    if button == MouseButton::Middle {
+                        input.middle_down = false;
                     }
                     EventStatus::Captured
                 }

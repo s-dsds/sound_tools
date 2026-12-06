@@ -1,5 +1,7 @@
 use super::*;
 use crate::params::{self, DEFS};
+use drum_synth::Model;
+use plugin_kit::Params;
 use crate::pool::SampleStatus;
 use sample_kit::{Peaks, SampleData};
 use std::sync::Arc;
@@ -101,7 +103,7 @@ fn state_round_trips_the_document_and_the_parameters() {
     let mut doc = Document::factory();
     doc.kit_name = "Session".into();
     doc.base_key = 48;
-    doc.view = View { selected_pad: 21, browser_dir: Some("/samples".into()) };
+    doc.view = View { selected_pad: 21, browser_dir: Some("/samples".into()), follow_keys: true, sample_dir: Some("/drums".into()) };
     doc.set_pad_color(1, 5);
     doc.pads[1].set("output", 3.0);
     doc.add_layer(1, LayerDoc::file(wav("clap")).with("tune", -2.0).with("reverse", 1.0));
@@ -212,13 +214,44 @@ fn foreign_too_new_and_corrupt_state_is_refused() {
     assert!(matches!(state(r#"{"format":"dsds.glitch","version":1}"#), Err(StateError::Foreign)));
     assert!(matches!(state(r#"{"format":"dsds.pads-kit","version":1}"#), Err(StateError::Foreign)));
     assert!(matches!(state(r#"{"format":"dsds.pads","version":2}"#), Err(StateError::TooNew(2))));
-    assert!(matches!(state(r#"{"format":"dsds.pads","version":1,"doc":{"pads":7}}"#), Err(StateError::Corrupt(_))));
     assert!(matches!(state("{\"format\":\"dsds.pads\""), Err(StateError::Corrupt(_))));
     assert!(matches!(load_state(&[0xff, 0, 3]), Err(StateError::Corrupt(_))));
     assert!(matches!(state("{}"), Err(StateError::Corrupt(_))));
     for e in [StateError::Foreign, StateError::TooNew(9), StateError::Corrupt("x".into())] {
         assert!(!e.to_string().is_empty());
     }
+}
+
+#[test]
+fn one_badly_typed_value_costs_only_itself() {
+    let text = r#"{"format":"dsds.pads","version":1,
+        "params":{"volume":-6,"glue":null,"room":"lots"},
+        "doc":{"kit_name":7,"base_key":40.0,"view":[],"pads":[
+            {"index":0,"name":"Boom","color":300,"values":{"level":-3.5,"pan":null,"tune":"up"},"layers":[
+                {"slot":1.0,"synth":{"model":"MODEL","values":{"decay":null}},"values":{"level":-2,"tune":null},"mute":"yes"},
+                5,
+                {"sample":{"path":"/x.wav","start":-20,"end":1e12},"slot":"two"}]},
+            {"index":2.4,"name":["no"],"layers":"none","values":7},
+            "not a pad"]}}"#
+        .replace("MODEL", Model::Kick.key());
+    let (values, doc) = load_state(text.as_bytes()).expect("a few bad values do not lose the project");
+    assert_eq!(values.get("volume"), Some(&-6.0));
+    assert!(!values.contains_key("glue") && !values.contains_key("room"), "those take their defaults");
+    assert_eq!((doc.kit_name.as_str(), doc.base_key, doc.view.clone()), ("", 40, View::default()));
+    let pad = &doc.pads[0];
+    assert_eq!((pad.name.as_str(), pad.color, pad.get("level")), ("Boom", 0, -3.5));
+    assert_eq!((pad.get("pan"), pad.get("tune")), (0.0, 0.0));
+    let synth = pad.layers[1].as_ref().expect("the slot, from 1.0");
+    assert_eq!(synth.source, SourceDoc::Synth(Sound::new(Model::Kick)));
+    assert_eq!((synth.get("level"), synth.get("tune"), synth.mute), (-2.0, 0.0, false));
+    let sample = pad.layers[0].as_ref().expect("a slot that is no number: the first free one");
+    assert_eq!(sample.source, SourceDoc::Sample { path: "/x.wav".into(), start: 0, end: u32::MAX });
+    assert_eq!(pad.layer_count(), 2, "the entry that is no layer is skipped");
+    assert!(doc.pads[2].is_blank(), "index 2.4 is pad 3, with nothing readable");
+
+    let high = load_state(br#"{"format":"dsds.pads","version":1,"doc":{"base_key":300,"pads":7}}"#).unwrap().1;
+    assert_eq!(high.base_key, MAX_BASE_KEY, "brought into range");
+    assert_eq!(high.pads, Document::factory().pads, "pads that are no list: as if absent");
 }
 
 #[test]
@@ -331,6 +364,22 @@ fn slicing_puts_each_slice_on_its_own_pad_named_after_the_file() {
         assert_eq!((pad.get("cut"), pad.get("cut_by")), (0.0, 0.0));
     }
     assert_eq!(doc.pads[23], PadDoc::new(), "nothing past the last slice");
+}
+
+#[test]
+fn slicing_a_region_starts_at_the_region_and_the_slices_do_not_follow_the_link() {
+    let mut doc = Document::empty();
+    doc.add_layer(0, LayerDoc::new(SourceDoc::Sample { path: wav("loop"), start: 1000, end: 9000 }));
+    doc.pads[0].set("link", 5.0);
+    let pads = doc.slice_to_pads(0, 0, &[0, 2500, 5000, 7500], 16, false);
+    assert_eq!(pads, 16..20);
+    let part = |start, end| SourceDoc::Sample { path: wav("loop"), start, end };
+    let slices: Vec<_> = pads.clone().map(|i| doc.layer(i, 0).unwrap().source.clone()).collect();
+    assert_eq!(slices, [part(1000, 2500), part(2500, 5000), part(5000, 7500), part(7500, 9000)], "nothing before the first cut is lost");
+    assert!(pads.clone().all(|i| doc.pads[i].get("link") == 0.0), "a slice does not also hit pad 5");
+    assert_eq!(doc.pads[0].get("link"), 5.0, "the source pad keeps its link");
+    assert_eq!(doc.slice_to_pads(0, 0, &[1000, 1000, 400], 32, false), 32..33, "the region's start once, cuts before it dropped");
+    assert_eq!(doc.layer(32, 0).unwrap().source, part(1000, 9000));
 }
 
 #[test]

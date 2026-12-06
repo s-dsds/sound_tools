@@ -14,15 +14,13 @@
 //! saved. Kit files (`.padskit`) use the same document format.
 
 use crate::pool::SamplePool;
-use drum_synth::{Model, Sound};
+use drum_synth::Sound;
 use pads_engine::{
     factory_kit, factory_pad_names, layer_index, pad_index, Kit, Layer, Pad, Source, BANK_PADS, CHOKE_GROUPS, LAYERS,
     LAYER_PARAMS, LAYER_SPECS, PADS, PAD_PARAMS, PAD_SPECS,
 };
 use plugin_kit::browser::is_audio_file;
-use plugin_kit::Params;
-use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
@@ -219,6 +217,10 @@ pub struct View {
     pub selected_pad: usize,
     /// The folder the file browser was last in.
     pub browser_dir: Option<PathBuf>,
+    /// Notes from the host select the pad they play.
+    pub follow_keys: bool,
+    /// Where the file browser opens when it has not been anywhere yet.
+    pub sample_dir: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -482,10 +484,11 @@ impl Document {
     /// Cuts the sample layer in slot `layer` of pad `pad` onto pads, one slice per pad, and
     /// returns the pads written.
     ///
-    /// `cuts` are frames of the file where slices start, ascending; the first is where the first
-    /// slice starts, and each slice ends where the next starts (the last where the layer ends).
-    /// Cuts outside the layer's frames, and repeats, are ignored. Slice `k` replaces pad
-    /// `first_pad + k` (as far as there are pads) with a pad that has the source pad's values and
+    /// `cuts` are frames of the file where slices start, ascending. The layer's own start is
+    /// always where the first slice starts; cuts at or before it, at or after the layer's end,
+    /// and repeats are ignored; each slice ends where the next starts (the last where the layer
+    /// ends). With no cuts at all nothing is sliced. Slice `k` replaces pad `first_pad + k` (as
+    /// far as there are pads) with a pad that has the source pad's values (but no link) and
     /// colour and one layer: a copy of the sliced layer playing just its slice. Each is named
     /// "`<file name> k+1`". With `exclusive`, the slice pads share a choke group, as both Cut and
     /// Cut by, so each slice silences the one still playing, like a chopped break: the lowest
@@ -493,23 +496,20 @@ impl Document {
     pub fn slice_to_pads(&mut self, pad: usize, layer: usize, cuts: &[usize], first_pad: usize, exclusive: bool) -> Range<usize> {
         let Some(source_layer) = self.layer(pad, layer).cloned() else { return 0..0 };
         let SourceDoc::Sample { path, start, end } = &source_layer.source else { return 0..0 };
-        if first_pad >= PADS {
+        if first_pad >= PADS || cuts.is_empty() {
             return 0..0;
         }
         let (start, end) = (*start, *end);
-        let mut starts: Vec<u32> = Vec::new();
+        let mut starts: Vec<u32> = vec![start];
         for &cut in cuts {
             let Ok(cut) = u32::try_from(cut) else { break };
             if cut == u32::MAX || (end != u32::MAX && cut >= end) {
                 break;
             }
-            if cut < start || starts.last().is_some_and(|&last| cut <= last) {
+            if starts.last().is_some_and(|&last| cut <= last) {
                 continue;
             }
             starts.push(cut);
-        }
-        if starts.is_empty() {
-            return 0..0;
         }
         let count = starts.len().min(PADS - first_pad);
         let written = first_pad..first_pad + count;
@@ -524,6 +524,8 @@ impl Document {
             layer.source = SourceDoc::Sample { path: path.clone(), start: from, end: to };
             let mut slice = PadDoc { name: numbered(&stem, k + 1), color, values, layers: [const { None }; LAYERS] };
             slice.layers[0] = Some(layer);
+            // A slice hitting the source pad's linked pad as well would only get in the way.
+            slice.set("link", 0.0);
             if let Some(group) = group {
                 slice.set("cut", group);
                 slice.set("cut_by", group);
@@ -621,283 +623,9 @@ fn build_layer(layer: &LayerDoc, pool: &SamplePool) -> Layer {
     Layer { source, values: layer.values, mute: layer.mute }
 }
 
-// ---- saved form ---------------------------------------------------------------------------
+mod saved;
 
-fn by_key<const N: usize>(specs: &[pads_engine::Spec; N], values: &[f32; N]) -> BTreeMap<String, f32> {
-    specs.iter().zip(values).map(|(s, v)| (s.key.to_owned(), *v)).collect()
-}
-
-#[derive(Serialize, Deserialize, Default)]
-#[serde(default)]
-struct SavedSynth {
-    /// [`Model::key`].
-    model: String,
-    /// By the model's spec keys.
-    values: BTreeMap<String, f32>,
-}
-
-#[derive(Serialize, Deserialize, Default)]
-#[serde(default)]
-struct SavedSample {
-    /// Absolute.
-    path: String,
-    start: u32,
-    /// Absent: to the end of the file.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    end: Option<u32>,
-}
-
-#[derive(Serialize, Deserialize, Default)]
-#[serde(default)]
-struct SavedLayer {
-    /// Absent: the first free slot.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    slot: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    synth: Option<SavedSynth>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    sample: Option<SavedSample>,
-    values: BTreeMap<String, f32>,
-    mute: bool,
-}
-
-#[derive(Serialize, Deserialize, Default)]
-#[serde(default)]
-struct SavedPad {
-    /// Pads without an index are ignored.
-    index: Option<usize>,
-    name: String,
-    color: u8,
-    values: BTreeMap<String, f32>,
-    layers: Vec<SavedLayer>,
-}
-
-#[derive(Serialize, Deserialize, Default)]
-#[serde(default)]
-struct SavedView {
-    selected_pad: usize,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    browser_dir: Option<String>,
-}
-
-/// The saved form of [`Document`]. A missing `pads` list means the factory kit; in a list,
-/// missing pads are empty.
-#[derive(Serialize, Deserialize, Default)]
-#[serde(default)]
-struct SavedDoc {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    kit_name: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    base_key: Option<u8>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    view: Option<SavedView>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pads: Option<Vec<SavedPad>>,
-}
-
-/// Paths are saved as text; a path that is not valid Unicode is saved with its odd characters
-/// replaced (and will not be found again).
-fn path_text(path: &Path) -> String {
-    path.to_string_lossy().into_owned()
-}
-
-impl SavedLayer {
-    fn from(slot: usize, layer: &LayerDoc) -> Self {
-        let (synth, sample) = match &layer.source {
-            SourceDoc::Synth(sound) => {
-                let values = sound.model.specs().iter().zip(sound.values).map(|(s, v)| (s.key.to_owned(), v)).collect();
-                (Some(SavedSynth { model: sound.model.key().to_owned(), values }), None)
-            }
-            SourceDoc::Sample { path, start, end } => {
-                let end = (*end != u32::MAX).then_some(*end);
-                (None, Some(SavedSample { path: path_text(path), start: *start, end }))
-            }
-        };
-        Self { slot: Some(slot), synth, sample, values: by_key(&LAYER_SPECS, &layer.values), mute: layer.mute }
-    }
-
-    /// None for a source this build does not know (an unknown model, or none at all).
-    fn load(self) -> Option<(Option<usize>, LayerDoc)> {
-        let source = match (self.synth, self.sample) {
-            (Some(synth), _) => {
-                let model = Model::from_key(&synth.model)?;
-                let sound = synth.values.iter().fold(Sound::new(model), |sound, (k, v)| sound.with(k, *v));
-                SourceDoc::Synth(sound)
-            }
-            (None, Some(sample)) if !sample.path.is_empty() => {
-                SourceDoc::Sample { path: PathBuf::from(sample.path), start: sample.start, end: sample.end.unwrap_or(u32::MAX) }
-            }
-            _ => return None,
-        };
-        let mut layer = LayerDoc::new(source);
-        for (key, value) in &self.values {
-            layer.set(key, *value);
-        }
-        layer.mute = self.mute;
-        Some((self.slot, layer))
-    }
-}
-
-impl SavedPad {
-    fn from(index: usize, pad: &PadDoc) -> Self {
-        Self {
-            index: Some(index),
-            name: pad.name.clone(),
-            color: pad.color,
-            values: by_key(&PAD_SPECS, &pad.values),
-            layers: pad.layers.iter().enumerate().filter_map(|(i, l)| Some(SavedLayer::from(i, l.as_ref()?))).collect(),
-        }
-    }
-
-    fn load(self) -> PadDoc {
-        let mut pad = PadDoc::new();
-        pad.name = clean_name(&self.name);
-        pad.color = self.color;
-        for (key, value) in &self.values {
-            pad.set(key, *value);
-        }
-        let mut unplaced = Vec::new();
-        for (slot, layer) in self.layers.into_iter().filter_map(SavedLayer::load) {
-            match slot.filter(|&s| s < LAYERS && pad.layers[s].is_none()) {
-                Some(s) => pad.layers[s] = Some(layer),
-                None => unplaced.push(layer),
-            }
-        }
-        for layer in unplaced {
-            if let Some(s) = pad.free_slot() {
-                pad.layers[s] = Some(layer);
-            }
-        }
-        pad
-    }
-}
-
-impl From<&Document> for SavedDoc {
-    fn from(doc: &Document) -> Self {
-        Self {
-            kit_name: Some(doc.kit_name.clone()),
-            base_key: Some(doc.base_key),
-            view: Some(SavedView {
-                selected_pad: doc.view.selected_pad,
-                browser_dir: doc.view.browser_dir.as_deref().map(path_text),
-            }),
-            pads: Some(doc.pads.iter().enumerate().filter(|(_, p)| !p.is_blank()).map(|(i, p)| SavedPad::from(i, p)).collect()),
-        }
-    }
-}
-
-impl From<SavedDoc> for Document {
-    fn from(saved: SavedDoc) -> Self {
-        let mut doc = match saved.pads {
-            None => Document::factory(),
-            Some(pads) => {
-                let mut doc = Document::empty();
-                for pad in pads {
-                    if let Some(index) = pad.index.filter(|&i| i < PADS) {
-                        doc.pads[index] = pad.load();
-                    }
-                }
-                doc
-            }
-        };
-        if let Some(name) = saved.kit_name {
-            doc.kit_name = name;
-        }
-        if let Some(key) = saved.base_key {
-            doc.base_key = key;
-        }
-        if let Some(view) = saved.view {
-            doc.view = View { selected_pad: view.selected_pad, browser_dir: view.browser_dir.map(PathBuf::from) };
-        }
-        doc.sanitize();
-        doc
-    }
-}
-
-// ---- state and kit files ------------------------------------------------------------------
-
-const FORMAT: &str = "dsds.pads";
-const KIT_FORMAT: &str = "dsds.pads-kit";
-const VERSION: u32 = 1;
-
-/// The saved form of a plugin instance.
-#[derive(Serialize, Deserialize)]
-struct StateFile {
-    format: String,
-    version: u32,
-    /// Parameter values by key, so parameters can be added or reordered later.
-    #[serde(default)]
-    params: BTreeMap<String, f64>,
-    #[serde(default)]
-    doc: SavedDoc,
-}
-
-#[derive(Debug)]
-pub enum StateError {
-    /// Not written by this plugin.
-    Foreign,
-    /// Written by a newer version than this build understands.
-    TooNew(u32),
-    Corrupt(String),
-}
-
-impl std::fmt::Display for StateError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Foreign => write!(f, "this was not saved by Pads"),
-            Self::TooNew(v) => write!(f, "this was saved by a newer version of Pads (format {v})"),
-            Self::Corrupt(e) => write!(f, "the data is damaged: {e}"),
-        }
-    }
-}
-
-impl std::error::Error for StateError {}
-
-fn to_json(file: &StateFile) -> Vec<u8> {
-    serde_json::to_vec(file).expect("state is plain data and always serializes")
-}
-
-fn parse(bytes: &[u8], formats: &[&str]) -> Result<StateFile, StateError> {
-    let file: StateFile = serde_json::from_slice(bytes).map_err(|e| StateError::Corrupt(e.to_string()))?;
-    if !formats.contains(&file.format.as_str()) {
-        return Err(StateError::Foreign);
-    }
-    if file.version > VERSION {
-        return Err(StateError::TooNew(file.version));
-    }
-    Ok(file)
-}
-
-/// The plugin's state: the parameters and the whole document.
-pub fn save_state(params: &Params, doc: &Document) -> Vec<u8> {
-    to_json(&StateFile {
-        format: FORMAT.to_owned(),
-        version: VERSION,
-        params: params.defs().iter().enumerate().map(|(i, d)| (d.key.to_owned(), params.get(i))).collect(),
-        doc: SavedDoc::from(doc),
-    })
-}
-
-/// Reads a state written by [`save_state`]: the parameter values by key and the document.
-pub fn load_state(bytes: &[u8]) -> Result<(BTreeMap<String, f64>, Document), StateError> {
-    let file = parse(bytes, &[FORMAT])?;
-    Ok((file.params, Document::from(file.doc)))
-}
-
-/// A kit file: the kit's name and pads (no parameters, keys or view).
-pub fn save_kit(doc: &Document) -> Vec<u8> {
-    let mut saved = SavedDoc::from(doc);
-    saved.base_key = None;
-    saved.view = None;
-    to_json(&StateFile { format: KIT_FORMAT.to_owned(), version: VERSION, params: BTreeMap::new(), doc: saved })
-}
-
-/// Reads a kit file, or the kit of a saved plugin state. Only the kit name and the pads of the
-/// result mean anything.
-pub fn load_kit(bytes: &[u8]) -> Result<Document, StateError> {
-    let file = parse(bytes, &[KIT_FORMAT, FORMAT])?;
-    Ok(Document::from(SavedDoc { base_key: None, view: None, ..file.doc }))
-}
+pub use saved::{load_kit, load_state, save_kit, save_state, StateError};
 
 #[cfg(test)]
 mod tests;

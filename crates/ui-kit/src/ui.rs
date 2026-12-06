@@ -13,6 +13,8 @@ pub(crate) struct UiState {
     press_pos: Pos,
     menu: Option<Menu>,
     menu_choice: Option<(u64, usize)>,
+    /// The row picked in a menu opened with [`Ui::open_menu_tree`], as its path.
+    tree_choice: Option<(u64, Vec<usize>)>,
     /// Text field with keyboard focus.
     focus: Option<u64>,
     scroll: Vec<(u64, f32)>,
@@ -30,6 +32,7 @@ impl Default for UiState {
             press_pos: Pos::default(),
             menu: None,
             menu_choice: None,
+            tree_choice: None,
             focus: None,
             scroll: Vec::new(),
             frame: 0,
@@ -52,6 +55,59 @@ struct Menu {
     items: Vec<String>,
     selected: Option<usize>,
     opened_frame: u64,
+    /// The rows of a menu opened with [`Ui::open_menu_tree`]; empty for a plain menu.
+    tree: Vec<MenuItem>,
+    /// The rows whose submenus are open, one per level.
+    open: Vec<usize>,
+}
+
+/// One row of a menu opened with [`Ui::open_menu_tree`].
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MenuItem {
+    pub label: String,
+    /// A small colour chip drawn before the label.
+    pub swatch: Option<Color>,
+    /// Drawn dim; it cannot be picked.
+    pub disabled: bool,
+    /// The rows of the submenu this row opens beside it when the pointer rests on it. A row with
+    /// children is never picked itself.
+    pub children: Vec<MenuItem>,
+}
+
+impl MenuItem {
+    pub fn new(label: impl Into<String>) -> Self {
+        Self { label: label.into(), ..Self::default() }
+    }
+
+    /// A row that opens `children` as a submenu.
+    pub fn submenu(label: impl Into<String>, children: Vec<MenuItem>) -> Self {
+        Self { label: label.into(), children, ..Self::default() }
+    }
+
+    pub fn with_swatch(mut self, color: Color) -> Self {
+        self.swatch = Some(color);
+        self
+    }
+
+    pub fn with_disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+}
+
+/// The rows of the submenu reached by `path` (the rows opened, level by level).
+fn tree_level<'m>(tree: &'m [MenuItem], path: &[usize]) -> &'m [MenuItem] {
+    let mut items = tree;
+    for &i in path {
+        items = items.get(i).map_or(&[], |item| item.children.as_slice());
+    }
+    items
+}
+
+/// The row of a menu level under `y`, if any.
+fn tree_row(level: Rect, rows: usize, y: f32) -> Option<usize> {
+    let at = ((y - level.y - 4.0) / MENU_ROW).floor();
+    (at >= 0.0 && (at as usize) < rows).then_some(at as usize)
 }
 
 /// What files dragged onto a region did this frame.
@@ -383,8 +439,65 @@ impl<'a> Ui<'a> {
             rect.y = (anchor.y - height - 4.0).max(self.bounds.y + 4.0);
         }
         rect.x = rect.x.min(self.bounds.right() - width - 4.0).max(self.bounds.x + 4.0);
-        self.st.menu = Some(Menu { owner, rect, items, selected, opened_frame: self.st.frame });
+        self.st.menu = Some(Menu { owner, rect, items, selected, opened_frame: self.st.frame, tree: Vec::new(), open: Vec::new() });
         self.st.redraw = true;
+    }
+
+    /// Size of a menu level holding `items`, at least `min_w` wide.
+    fn tree_size(&self, items: &[MenuItem], min_w: f32) -> (f32, f32) {
+        let style = self.text_style();
+        let width = items
+            .iter()
+            .map(|item| {
+                let chip = if item.swatch.is_some() { 20.0 } else { 0.0 };
+                let arrow = if item.children.is_empty() { 0.0 } else { 18.0 };
+                self.p.text_width(&item.label, style) + chip + arrow
+            })
+            .fold(min_w, f32::max)
+            + 28.0;
+        (width, items.len() as f32 * MENU_ROW + 8.0)
+    }
+
+    /// Opens a pop-up menu owned by `owner` below (or above) `anchor`, whose rows may open
+    /// submenus of their own. Read the choice with [`Ui::menu_tree_result`].
+    pub fn open_menu_tree(&mut self, owner: u64, anchor: Rect, items: Vec<MenuItem>) {
+        let (width, height) = self.tree_size(&items, anchor.w);
+        let mut rect = Rect::new(anchor.x, anchor.bottom() + 4.0, width, height);
+        if rect.bottom() > self.bounds.bottom() - 4.0 {
+            rect.y = (anchor.y - height - 4.0).max(self.bounds.y + 4.0);
+        }
+        rect.x = rect.x.min(self.bounds.right() - width - 4.0).max(self.bounds.x + 4.0);
+        self.st.menu =
+            Some(Menu { owner, rect, items: Vec::new(), selected: None, opened_frame: self.st.frame, tree: items, open: Vec::new() });
+        self.st.redraw = true;
+    }
+
+    /// The row picked from the menu `owner` opened with [`Ui::open_menu_tree`], once: its index
+    /// in each level, from the top level down.
+    pub fn menu_tree_result(&mut self, owner: u64) -> Option<Vec<usize>> {
+        match self.st.tree_choice.take() {
+            Some((o, path)) if o == owner => Some(path),
+            other => {
+                self.st.tree_choice = other;
+                None
+            }
+        }
+    }
+
+    /// Whether a pop-up menu is open.
+    pub fn menu_is_open(&self) -> bool {
+        self.st.menu.is_some()
+    }
+
+    /// Gives the keyboard to the text field `id`, as if it had been clicked.
+    pub fn set_focus(&mut self, id: u64) {
+        self.st.focus = Some(id);
+        self.st.redraw = true;
+    }
+
+    /// Whether a text field has the keyboard.
+    pub fn editing_text(&self) -> bool {
+        self.st.focus.is_some()
     }
 
     /// The item picked from the menu `owner` opened, once.
@@ -499,6 +612,10 @@ impl<'a> Ui<'a> {
     /// Draws overlays (the open menu). Called by the window after the app's frame.
     pub(crate) fn finish(&mut self) {
         let Some(menu) = self.st.menu.take() else { return };
+        if !menu.tree.is_empty() {
+            self.finish_tree(menu);
+            return;
+        }
         let input = self.input;
         let t = self.theme;
         let rect = menu.rect;
@@ -532,6 +649,103 @@ impl<'a> Ui<'a> {
             self.st.redraw = true;
         }
     }
+
+    /// Where each open level of a tree menu is: the top level, then one per open submenu,
+    /// beside the row that opened it (on the left when there is no room on the right).
+    fn tree_levels(&self, menu: &Menu) -> Vec<Rect> {
+        let mut levels = vec![menu.rect];
+        for (k, &row) in menu.open.iter().enumerate() {
+            let items = tree_level(&menu.tree, &menu.open[..=k]);
+            if items.is_empty() {
+                break;
+            }
+            let parent = levels[k];
+            let (w, h) = self.tree_size(items, 0.0);
+            let mut x = parent.right() - 4.0;
+            if x + w > self.bounds.right() - 4.0 {
+                x = (parent.x - w + 4.0).max(self.bounds.x + 4.0);
+            }
+            let row_y = parent.y + 4.0 + row as f32 * MENU_ROW;
+            let y = (row_y - 4.0).min(self.bounds.bottom() - h - 4.0).max(self.bounds.y + 4.0);
+            levels.push(Rect::new(x, y, w, h));
+        }
+        levels
+    }
+
+    /// Draws a tree menu and handles the pointer over it.
+    fn finish_tree(&mut self, mut menu: Menu) {
+        let input = self.input;
+        let t = self.theme;
+        let fresh = menu.opened_frame == self.st.frame;
+        let mut levels = self.tree_levels(&menu);
+        menu.open.truncate(levels.len() - 1);
+
+        // The deepest level under the pointer, and the row there.
+        let mut hovered = None;
+        if input.mouse_in {
+            if let Some(k) = (0..levels.len()).rev().find(|&k| levels[k].contains(input.mouse)) {
+                let rows = tree_level(&menu.tree, &menu.open[..k]).len();
+                hovered = tree_row(levels[k], rows, input.mouse.y).map(|row| (k, row));
+            }
+        }
+        // Resting on a row opens its submenu and closes the ones deeper than it.
+        if let Some((k, row)) = hovered {
+            let item = &tree_level(&menu.tree, &menu.open[..k])[row];
+            menu.open.truncate(k);
+            if !item.children.is_empty() && !item.disabled {
+                menu.open.push(row);
+            }
+            levels = self.tree_levels(&menu);
+        }
+
+        for (k, level) in levels.iter().enumerate() {
+            let items = tree_level(&menu.tree, &menu.open[..k]);
+            self.p.shadow(*level, t.radius, 14.0, Color::BLACK.alpha(0.55));
+            self.p.rrect(*level, t.radius, t.panel.mix(t.control, 0.5));
+            self.p.rrect_stroke(*level, t.radius, 1.0, t.border);
+            for (i, item) in items.iter().enumerate() {
+                let row = Rect::new(level.x + 4.0, level.y + 4.0 + i as f32 * MENU_ROW, level.w - 8.0, MENU_ROW);
+                let lit = hovered == Some((k, i)) || menu.open.get(k) == Some(&i);
+                if lit && !item.disabled {
+                    self.p.rrect(row, t.radius - 2.0, t.control_hover);
+                    self.st.cursor = MouseCursor::Hand;
+                }
+                let mut text = row.inset_xy(10.0, 0.0);
+                if let Some(color) = item.swatch {
+                    let chip = text.take_left(20.0);
+                    self.p.rrect(Rect::new(chip.x, chip.y + (chip.h - 12.0) * 0.5, 12.0, 12.0), 3.0, color);
+                }
+                if !item.children.is_empty() {
+                    let c = Pos::new(text.right() - 4.0, row.y + MENU_ROW * 0.5);
+                    let points = [Pos::new(c.x - 2.0, c.y - 4.0), Pos::new(c.x + 2.0, c.y), Pos::new(c.x - 2.0, c.y + 4.0)];
+                    self.p.polyline(&points, 1.5, if item.disabled { t.text_faint } else { t.text_dim });
+                    text.take_right(16.0);
+                }
+                let color = if item.disabled { t.text_faint } else { t.text };
+                self.p.text_in(text, &item.label, Text::new(t.font, color));
+            }
+        }
+
+        let mut keep = true;
+        if let (Some((k, row)), true, false) = (hovered, input.released, fresh) {
+            let item = &tree_level(&menu.tree, &menu.open[..k])[row];
+            if item.children.is_empty() && !item.disabled {
+                let mut path = menu.open[..k].to_vec();
+                path.push(row);
+                self.st.tree_choice = Some((menu.owner, path));
+                keep = false;
+            }
+        }
+        let outside = !levels.iter().any(|l| l.contains(input.mouse));
+        if !fresh && ((input.pressed && outside) || input.key(Key::Escape)) {
+            keep = false;
+        }
+        if keep {
+            self.st.menu = Some(menu);
+        } else {
+            self.st.redraw = true;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -545,6 +759,24 @@ mod tests {
         assert_ne!(a, Ui::id("depth"));
         let rows: std::collections::HashSet<u64> = (0..100).map(|i| Ui::id_n(a, i)).collect();
         assert_eq!(rows.len(), 100);
+    }
+
+    #[test]
+    fn a_tree_menu_path_leads_to_the_rows_of_its_submenu_and_rows_are_found_by_height() {
+        let tree = vec![
+            MenuItem::new("Copy"),
+            MenuItem::submenu("Colour", vec![MenuItem::new("Red"), MenuItem::submenu("More", vec![MenuItem::new("Teal")])]),
+        ];
+        assert_eq!(tree_level(&tree, &[]).len(), 2);
+        assert_eq!(tree_level(&tree, &[1])[0].label, "Red");
+        assert_eq!(tree_level(&tree, &[1, 1])[0].label, "Teal");
+        assert!(tree_level(&tree, &[0]).is_empty(), "a plain row has no submenu");
+        assert!(tree_level(&tree, &[7]).is_empty(), "a row out of range has none either");
+        let level = Rect::new(0.0, 100.0, 120.0, 2.0 * MENU_ROW + 8.0);
+        assert_eq!(tree_row(level, 2, 100.0 + 4.0 + 1.0), Some(0));
+        assert_eq!(tree_row(level, 2, 100.0 + 4.0 + MENU_ROW + 1.0), Some(1));
+        assert_eq!(tree_row(level, 2, 100.0 + 2.0), None, "the margin above the first row");
+        assert_eq!(tree_row(level, 2, 100.0 + 4.0 + 2.0 * MENU_ROW + 1.0), None);
     }
 
     #[test]

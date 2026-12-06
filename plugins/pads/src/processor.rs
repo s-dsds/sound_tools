@@ -211,6 +211,8 @@ impl Player {
                 None => self.keys_off(),
             },
             Some(CoreEventSpace::NoteChoke(e)) => match specific(e.key()) {
+                // TODO: silence the pad at once with `Engine::choke_pad(pad)` once pads-engine has
+                // it; until then a choke of one key only releases its pad.
                 Some(key) => self.key_off(key),
                 None => self.all_off(),
             },

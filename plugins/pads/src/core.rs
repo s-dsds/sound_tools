@@ -6,8 +6,9 @@
 //!
 //! **Threads.** Methods marked "audio thread" never wait, allocate or free; everything else may
 //! wait briefly on a lock and allocate, and is for the host's main thread, the editor or a
-//! background thread, never the audio thread. Audio files are decoded, and transients found, on
-//! background threads of their own.
+//! background thread, never the audio thread. Audio files are decoded, transients found, synth
+//! hits drawn and auditions decoded on background threads, at most one of each kind, each
+//! working on one item at a time (see [`Core::shutdown`]).
 //!
 //! **Memory.** Every `Arc<Kit>` and `Arc<SampleData>` the audio thread may hold is also held
 //! here until the audio thread has let go of it, so the audio thread never frees one. Kits wait
@@ -15,66 +16,35 @@
 //! graveyard and is freed only once nothing else holds it, by [`Core::collect_garbage`], which
 //! runs after edits and loads, from the host's `on_main_thread`, and when the editor calls it.
 
-use crate::doc::{self, clean_name, DropAs, Document, StateError, View};
+mod history;
+mod mailbox;
+mod samples;
+mod work;
+
+use crate::doc::{self, clean_name, Document, StateError};
 use crate::params;
-use crate::pool::{SamplePool, SampleStatus};
-use pads_engine::{Kit, Telemetry, PADS};
-use plugin_kit::{Edits, Latest, Params, Retire};
-use sample_kit::{loader, slice, Peaks, SampleData};
-use std::collections::{HashSet, VecDeque};
+use crate::pool::SamplePool;
+use pads_engine::{Kit, Telemetry};
+use plugin_kit::{Edit, Edits, Latest, Params, Retire};
+use sample_kit::SampleData;
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::thread::JoinHandle;
 
-/// Undo steps kept.
-pub const HISTORY: usize = 64;
-/// Commands kept while nothing drains the mailbox (the plugin is not processing).
-pub const MAILBOX_LIMIT: usize = 256;
+pub use history::HISTORY;
+pub use mailbox::{Command, MAILBOX_LIMIT};
+pub use samples::UNREADABLE;
+
+use history::History;
+use mailbox::post;
+
 /// Largest kit file read.
 const MAX_KIT_BYTES: u64 = 16 * 1024 * 1024;
-/// Transient analyses remembered.
-const TRANSIENT_CACHE: usize = 8;
-
-/// Messages to the audio thread.
-#[derive(Clone)]
-pub enum Command {
-    /// Hits a pad (0..64) at a velocity (0..=1).
-    NoteOn { pad: usize, velocity: f32 },
-    NoteOff(usize),
-    /// Fades every voice out quickly.
-    AllOff,
-    /// Previews a file on the main output; `None` stops.
-    Audition(Option<Arc<SampleData>>),
-}
-
-impl std::fmt::Debug for Command {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::NoteOn { pad, velocity } => write!(f, "NoteOn {{ pad: {pad}, velocity: {velocity} }}"),
-            Self::NoteOff(pad) => write!(f, "NoteOff({pad})"),
-            Self::AllOff => f.write_str("AllOff"),
-            Self::Audition(Some(data)) => write!(f, "Audition({} frames)", data.frames()),
-            Self::Audition(None) => f.write_str("Audition(None)"),
-        }
-    }
-}
-
-impl PartialEq for Command {
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (Self::NoteOn { pad: a, velocity: v }, Self::NoteOn { pad: b, velocity: w }) => a == b && v == w,
-            (Self::NoteOff(a), Self::NoteOff(b)) => a == b,
-            (Self::AllOff, Self::AllOff) => true,
-            (Self::Audition(a), Self::Audition(b)) => match (a, b) {
-                (Some(a), Some(b)) => Arc::ptr_eq(a, b),
-                (None, None) => true,
-                _ => false,
-            },
-            _ => false,
-        }
-    }
-}
+/// Decoded audio that only undo steps still use, at most, before the oldest steps are let go
+/// of (so a long session of trying samples does not hold every one of them in memory).
+pub const PINNED_BUDGET: usize = 512 * 1024 * 1024;
 
 /// The last pad a note from the host hit.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -106,70 +76,6 @@ impl std::error::Error for KitError {}
 
 type Waker = Box<dyn Fn() + Send + Sync>;
 
-/// The document and its undo history.
-struct History {
-    doc: Arc<Document>,
-    undo: VecDeque<Arc<Document>>,
-    redo: Vec<Arc<Document>>,
-    /// While a gesture is open: whether it has pushed its undo step yet.
-    gesture: Option<bool>,
-}
-
-/// What an edit changed.
-enum Change {
-    Nothing,
-    /// Only the [`View`].
-    View,
-    /// The kit or its keys; `forget` when samples may have stopped being used.
-    Kit { forget: bool },
-}
-
-impl History {
-    fn commit(&mut self, next: Document) -> Change {
-        if next == *self.doc {
-            return Change::Nothing;
-        }
-        if next.same_kit(&self.doc) {
-            self.doc = Arc::new(next);
-            return Change::View;
-        }
-        let paths_changed = next.sample_paths() != self.doc.sample_paths();
-        let previous = std::mem::replace(&mut self.doc, Arc::new(next));
-        let push = match &mut self.gesture {
-            Some(true) => false,
-            Some(pushed) => {
-                *pushed = true;
-                true
-            }
-            None => true,
-        };
-        let mut trimmed = false;
-        if push {
-            self.undo.push_back(previous);
-            if self.undo.len() > HISTORY {
-                self.undo.pop_front();
-                trimmed = true;
-            }
-        }
-        let had_redo = !self.redo.is_empty();
-        self.redo.clear();
-        Change::Kit { forget: paths_changed || trimmed || had_redo }
-    }
-
-    /// Every document kept: the current one and those undo and redo go back to.
-    fn all(&self) -> impl Iterator<Item = &Arc<Document>> {
-        std::iter::once(&self.doc).chain(&self.undo).chain(&self.redo)
-    }
-}
-
-/// `doc` with `view` instead of its own.
-fn with_view(doc: &Document, view: View) -> Arc<Document> {
-    let mut doc = doc.clone();
-    doc.view = view;
-    doc.sanitize();
-    Arc::new(doc)
-}
-
 /// Samples nobody may need any more, kept until nothing else holds them so that the last
 /// reference is never dropped on the audio thread. Unlike a [`Retire`], it holds each sample
 /// once, however often it is buried: two entries of one sample would keep each other alive.
@@ -192,13 +98,6 @@ impl Graveyard {
     fn len(&self) -> usize {
         lock(&self.0).len()
     }
-}
-
-/// A transient analysis: done (`Some`) or running (`None`).
-struct Transients {
-    path: PathBuf,
-    sensitivity: u32,
-    cuts: Option<Vec<usize>>,
 }
 
 pub struct Core {
@@ -224,12 +123,23 @@ pub struct Core {
     /// A kit the audio thread has not picked up yet.
     pending_kit: Mutex<Option<Arc<Kit>>>,
     commands: Mutex<Vec<Command>>,
+    /// Files waiting to be decoded, see [`samples`].
+    loads: Mutex<samples::Loads>,
     /// The file last auditioned, kept while the audio thread may play it.
     audition: Mutex<Option<(PathBuf, Arc<SampleData>)>>,
+    /// Counts auditions and stops; an audition still decoding plays only if it is the latest.
     audition_generation: AtomicU64,
-    transients: Mutex<VecDeque<Transients>>,
+    auditions: Mutex<work::Auditions>,
+    analyses: Mutex<work::Analyses>,
+    previews: Mutex<work::Previews>,
+    /// The background threads, for [`Core::shutdown`] to wait for.
     workers: Mutex<Vec<JoinHandle<()>>>,
+    /// Set by [`Core::shutdown`] (under the `workers` lock): no more background work.
     stopping: AtomicBool,
+    /// See [`PINNED_BUDGET`].
+    pinned_budget: AtomicUsize,
+    /// Parameters the editor is dragging: the host heard their Begin and not yet their End.
+    open_params: Mutex<Vec<bool>>,
     revision: AtomicU64,
     /// The pad held down with the mouse, or [`NO_PAD`].
     pointer: AtomicU16,
@@ -252,34 +162,6 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 const NO_PAD: u16 = u16::MAX;
-
-/// Decodes a file into a pool entry.
-fn decode(path: &Path) -> SampleStatus {
-    match loader::load(path) {
-        Ok(data) => {
-            let peaks = Arc::new(Peaks::build(&data));
-            SampleStatus::Ready { data: Arc::new(data), peaks }
-        }
-        Err(e) => SampleStatus::Failed(e.to_string()),
-    }
-}
-
-/// The audio files of `paths`, a folder standing for the audio files directly in it (by name).
-fn expand_folders(paths: &[PathBuf]) -> Vec<PathBuf> {
-    let mut files = Vec::new();
-    for path in paths {
-        if path.is_dir() {
-            let mut inside: Vec<PathBuf> = std::fs::read_dir(path)
-                .map(|dir| dir.flatten().map(|e| e.path()).filter(|p| p.is_file() && plugin_kit::browser::is_audio_file(p)).collect())
-                .unwrap_or_default();
-            inside.sort_by_key(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase()));
-            files.extend(inside);
-        } else {
-            files.push(path.clone());
-        }
-    }
-    files
-}
 
 impl Core {
     /// A core holding the default document (the factory kit), or, with the environment variable
@@ -316,11 +198,16 @@ impl Core {
             kit: Mutex::new(Arc::clone(&kit)),
             pending_kit: Mutex::new(None),
             commands: Mutex::new(Vec::with_capacity(MAILBOX_LIMIT + 8)),
+            loads: Mutex::default(),
             audition: Mutex::new(None),
             audition_generation: AtomicU64::new(0),
-            transients: Mutex::new(VecDeque::new()),
+            auditions: Mutex::default(),
+            analyses: Mutex::default(),
+            previews: Mutex::default(),
             workers: Mutex::new(Vec::new()),
             stopping: AtomicBool::new(false),
+            pinned_budget: AtomicUsize::new(PINNED_BUDGET),
+            open_params: Mutex::new(vec![false; params::COUNT]),
             revision: AtomicU64::new(0),
             pointer: AtomicU16::new(NO_PAD),
             last_note: AtomicU64::new(0),
@@ -334,152 +221,6 @@ impl Core {
         let doc = core.doc();
         core.load_missing(&doc);
         core
-    }
-
-    // ---- document -----------------------------------------------------------------------------
-
-    /// The document as it is now. Cheap (a shared pointer): the editor can call it every frame.
-    pub fn doc(&self) -> Arc<Document> {
-        Arc::clone(&lock(&self.history).doc)
-    }
-
-    /// Changes the document, then makes everything follow: the change is sanitised, becomes an
-    /// undo step (one per gesture, see [`Core::begin_gesture`]), the kit is rebuilt and handed to
-    /// the audio thread, new sample files start loading, the host learns that the project changed
-    /// and what the keys are called. An edit that changes nothing does none of this, and one that
-    /// changes only the [`View`] only redraws the editor.
-    ///
-    /// `change` runs with the document locked: it must not call back into the core.
-    pub fn edit<R>(&self, change: impl FnOnce(&mut Document) -> R) -> R {
-        let (result, outcome) = {
-            let mut history = lock(&self.history);
-            let mut next = Document::clone(&history.doc);
-            let result = change(&mut next);
-            next.sanitize();
-            (result, history.commit(next))
-        };
-        match outcome {
-            Change::Nothing => {}
-            Change::View => self.touch(),
-            Change::Kit { forget } => {
-                self.document_changed(forget);
-                self.mark_dirty();
-            }
-        }
-        result
-    }
-
-    /// Changes the editor conveniences only: no undo step, nothing for the host.
-    pub fn set_view(&self, change: impl FnOnce(&mut View)) {
-        self.edit(|doc| change(&mut doc.view));
-    }
-
-    /// Starts a gesture (a knob drag): the edits until [`Core::end_gesture`] make one undo step.
-    pub fn begin_gesture(&self) {
-        let mut history = lock(&self.history);
-        if history.gesture.is_none() {
-            history.gesture = Some(false);
-        }
-    }
-
-    pub fn end_gesture(&self) {
-        lock(&self.history).gesture = None;
-    }
-
-    pub fn can_undo(&self) -> bool {
-        !lock(&self.history).undo.is_empty()
-    }
-
-    pub fn can_redo(&self) -> bool {
-        !lock(&self.history).redo.is_empty()
-    }
-
-    /// Goes back one step; false if there is none. The [`View`] stays as it is.
-    pub fn undo(&self) -> bool {
-        self.step(true)
-    }
-
-    /// Goes forward again after an undo; false if there is nothing to redo.
-    pub fn redo(&self) -> bool {
-        self.step(false)
-    }
-
-    fn step(&self, back: bool) -> bool {
-        {
-            let mut history = lock(&self.history);
-            history.gesture = None;
-            let target = if back { history.undo.pop_back() } else { history.redo.pop() };
-            let Some(target) = target else { return false };
-            let view = history.doc.view.clone();
-            let current = std::mem::replace(&mut history.doc, with_view(&target, view));
-            if back {
-                history.redo.push(current);
-            } else {
-                history.undo.push_back(current);
-            }
-        }
-        // Undo and redo only move documents between the stacks: every sample they use is still
-        // in use.
-        self.document_changed(false);
-        self.mark_dirty();
-        true
-    }
-
-    /// Forgets every undo and redo step.
-    pub fn clear_history(&self) {
-        {
-            let mut history = lock(&self.history);
-            history.undo.clear();
-            history.redo.clear();
-            history.gesture = None;
-        }
-        self.forget_unused_samples();
-        self.collect_garbage();
-        self.touch();
-    }
-
-    /// Puts audio files dropped on pad `pad` into the kit, as one undo step; see
-    /// [`Document::drop_files`]. A folder stands for the audio files directly in it, by name.
-    /// Returns how many files were placed.
-    pub fn drop_files(&self, pad: usize, paths: &[PathBuf], how: DropAs) -> usize {
-        let files = expand_folders(paths);
-        self.edit(|doc| doc.drop_files(pad, &files, how))
-    }
-
-    /// Everything that follows a change of the kit or its keys.
-    fn document_changed(&self, forget: bool) {
-        let doc = self.doc();
-        self.base_key.store(doc.base_key, Ordering::Relaxed);
-        self.set_key_names(doc.key_names());
-        self.load_missing(&doc);
-        if forget {
-            self.forget_unused_samples();
-        }
-        self.republish();
-        self.collect_garbage();
-        self.touch();
-    }
-
-    /// Builds the kit from the latest document and samples and hands it to the audio thread.
-    fn republish(&self) {
-        let mut current = lock(&self.kit);
-        let doc = self.doc();
-        let kit = Arc::new(doc::build_kit(&doc, &lock(&self.pool)));
-        // Kept before it can reach the audio thread; this also frees the kits it is done with.
-        self.kits.keep(&kit);
-        *current = Arc::clone(&kit);
-        *lock(&self.pending_kit) = Some(kit);
-    }
-
-    fn mark_dirty(&self) {
-        self.state_dirty.store(true, Ordering::Release);
-        self.notify_main_thread();
-    }
-
-    /// True once after the kit changed; the caller then tells the host that the project needs
-    /// saving.
-    pub fn take_state_dirty(&self) -> bool {
-        self.state_dirty.swap(false, Ordering::AcqRel)
     }
 
     // ---- keys ---------------------------------------------------------------------------------
@@ -499,16 +240,15 @@ impl Core {
         self.key_names_changed.swap(false, Ordering::AcqRel)
     }
 
-    fn set_key_names(&self, names: Vec<(u8, String)>) {
-        {
-            let mut current = lock(&self.key_names);
-            if *current == names {
-                return;
-            }
-            *current = names;
+    /// Stores the key names; true if they changed (the caller then tells the host).
+    fn set_key_names(&self, names: Vec<(u8, String)>) -> bool {
+        let mut current = lock(&self.key_names);
+        if *current == names {
+            return false;
         }
+        *current = names;
         self.key_names_changed.store(true, Ordering::Release);
-        self.notify_main_thread();
+        true
     }
 
     /// `notifier` asks the host to call the plugin back on its main thread.
@@ -521,255 +261,6 @@ impl Core {
         if let Some(notify) = lock(&self.main_thread_notifier).as_ref() {
             notify();
         }
-    }
-
-    // ---- samples ------------------------------------------------------------------------------
-
-    /// Where `path` is in its loading; None for a file the kit does not use.
-    pub fn sample_status(&self, path: &Path) -> Option<SampleStatus> {
-        lock(&self.pool).get(path).cloned()
-    }
-
-    /// Whether any file is still being decoded.
-    pub fn is_loading(&self) -> bool {
-        lock(&self.pool).is_loading()
-    }
-
-    /// Decodes `path` again (after it failed, or changed on disk). Its layers fall silent until
-    /// it is ready.
-    pub fn reload_sample(&self, path: &Path) {
-        {
-            let mut pool = lock(&self.pool);
-            if !pool.contains(path) {
-                return;
-            }
-            if let Some(SampleStatus::Ready { data, .. }) = pool.insert(path.to_owned(), SampleStatus::Loading) {
-                self.graveyard.bury(&data);
-            }
-        }
-        // Its transients may have moved too; an analysis still running is let go of.
-        lock(&self.transients).retain(|t| t.path != path);
-        self.spawn_loader(vec![path.to_owned()]);
-        self.republish();
-        self.touch();
-    }
-
-    /// Starts decoding every file of `doc` that the pool does not have.
-    fn load_missing(&self, doc: &Document) {
-        let wanted: Vec<PathBuf> = {
-            let mut pool = lock(&self.pool);
-            let missing: Vec<PathBuf> = doc.sample_paths().into_iter().filter(|p| !pool.contains(p)).map(Path::to_owned).collect();
-            for path in &missing {
-                pool.insert(path.clone(), SampleStatus::Loading);
-            }
-            missing
-        };
-        if !wanted.is_empty() {
-            self.spawn_loader(wanted);
-        }
-    }
-
-    fn spawn_loader(&self, paths: Vec<PathBuf>) {
-        let Some(core) = self.me.upgrade() else { return };
-        let list = paths.clone();
-        let spawned = std::thread::Builder::new().name("pads-load".into()).spawn(move || core.load_files(list));
-        match spawned {
-            Ok(handle) => {
-                let mut workers = lock(&self.workers);
-                workers.retain(|h| !h.is_finished());
-                workers.push(handle);
-            }
-            Err(e) => {
-                let mut pool = lock(&self.pool);
-                for path in paths {
-                    pool.insert(path, SampleStatus::Failed(format!("cannot start loading: {e}")));
-                }
-            }
-        }
-    }
-
-    /// Background thread: decodes `paths` one after the other, publishing each as it is ready.
-    fn load_files(&self, paths: Vec<PathBuf>) {
-        for path in paths {
-            if self.stopping.load(Ordering::Relaxed) {
-                break;
-            }
-            if !lock(&self.pool).get(&path).is_some_and(SampleStatus::is_loading) {
-                continue;
-            }
-            let status = decode(&path);
-            {
-                let mut pool = lock(&self.pool);
-                // Forgotten (or decoded by someone else) meanwhile: this result is not wanted.
-                if !pool.get(&path).is_some_and(SampleStatus::is_loading) {
-                    continue;
-                }
-                pool.insert(path, status);
-            }
-            self.republish();
-            self.collect_garbage();
-            self.touch();
-        }
-    }
-
-    /// Moves the samples no kept document uses from the pool to the graveyard.
-    fn forget_unused_samples(&self) {
-        let history = lock(&self.history);
-        let used: HashSet<&Path> = history.all().flat_map(|d| d.sample_paths()).collect();
-        let mut pool = lock(&self.pool);
-        let unused: Vec<PathBuf> = pool.paths().filter(|p| !used.contains(p)).map(Path::to_owned).collect();
-        for path in unused {
-            if let Some(SampleStatus::Ready { data, .. }) = pool.remove(&path) {
-                self.graveyard.bury(&data);
-            }
-        }
-    }
-
-    /// Frees the kits and samples nothing holds any more: neither the audio thread (its kit, its
-    /// voices, its audition) nor the document. Never frees what the audio thread may still use.
-    pub fn collect_garbage(&self) {
-        self.kits.collect();
-        self.graveyard.collect();
-    }
-
-    // ---- slicing helpers ----------------------------------------------------------------------
-
-    /// Frames where the transients of `path` start, from 0, at `sensitivity` (0..=1; see
-    /// [`sample_kit::slice::transients`]). The analysis runs on a background thread: until it is
-    /// done (or while the file is not decoded yet) this returns None, and the editor is woken when
-    /// the result is ready. The last few results are remembered, so asking again is cheap.
-    pub fn transients(&self, path: &Path, sensitivity: f32) -> Option<Vec<usize>> {
-        let key = (sensitivity.clamp(0.0, 1.0) * 100.0).round() as u32;
-        let data = {
-            let mut cache = lock(&self.transients);
-            if let Some(entry) = cache.iter().find(|t| t.path == path && t.sensitivity == key) {
-                return entry.cuts.clone();
-            }
-            let data = lock(&self.pool).data(path)?;
-            if cache.len() >= TRANSIENT_CACHE {
-                if let Some(done) = cache.iter().position(|t| t.cuts.is_some()) {
-                    cache.remove(done);
-                }
-            }
-            cache.push_back(Transients { path: path.to_owned(), sensitivity: key, cuts: None });
-            data
-        };
-        let Some(core) = self.me.upgrade() else { return None };
-        let path = path.to_owned();
-        let spawned = std::thread::Builder::new().name("pads-slice".into()).spawn(move || {
-            let cuts = slice::transients(&data, key as f32 / 100.0);
-            drop(data);
-            if let Some(entry) = lock(&core.transients).iter_mut().find(|t| t.path == path && t.sensitivity == key) {
-                entry.cuts = Some(cuts);
-            }
-            core.touch();
-        });
-        if let Ok(handle) = spawned {
-            lock(&self.workers).push(handle);
-        }
-        None
-    }
-
-    /// `parts` slices of `path` as even as whole frames allow (frames where they start, from 0).
-    /// Cheap; None while the file is not decoded.
-    pub fn grid(&self, path: &Path, parts: usize) -> Option<Vec<usize>> {
-        Some(slice::grid(lock(&self.pool).data(path)?.frames(), parts))
-    }
-
-    /// The tempo of `path` if it is a loop of whole bars (see [`sample_kit::slice::guess_bpm`]).
-    /// Cheap; None while the file is not decoded, or when no tempo fits.
-    pub fn guess_bpm(&self, path: &Path) -> Option<f64> {
-        let data = lock(&self.pool).data(path)?;
-        slice::guess_bpm(&data)
-    }
-
-    // ---- audition -----------------------------------------------------------------------------
-
-    /// Previews `path` on the main output, from its start; decodes it in the background first
-    /// unless the kit already has it. A newer audition (or [`Core::stop_audition`]) replaces it.
-    pub fn audition(&self, path: &Path) {
-        let generation = self.audition_generation.fetch_add(1, Ordering::SeqCst) + 1;
-        let in_kit = lock(&self.pool).data(path);
-        let ready = in_kit.or_else(|| lock(&self.audition).as_ref().filter(|(p, _)| p == path).map(|(_, data)| Arc::clone(data)));
-        if let Some(data) = ready {
-            self.start_audition(path, data);
-            return;
-        }
-        let Some(core) = self.me.upgrade() else { return };
-        let path = path.to_owned();
-        let spawned = std::thread::Builder::new().name("pads-audition".into()).spawn(move || {
-            let Ok(data) = loader::load(&path) else { return };
-            if core.audition_generation.load(Ordering::SeqCst) == generation && !core.stopping.load(Ordering::Relaxed) {
-                core.start_audition(&path, Arc::new(data));
-            }
-        });
-        if let Ok(handle) = spawned {
-            let mut workers = lock(&self.workers);
-            workers.retain(|h| !h.is_finished());
-            workers.push(handle);
-        }
-    }
-
-    fn start_audition(&self, path: &Path, data: Arc<SampleData>) {
-        let previous = lock(&self.audition).replace((path.to_owned(), Arc::clone(&data)));
-        if let Some((_, old)) = previous {
-            // The audio thread may still be playing it.
-            self.graveyard.bury(&old);
-        }
-        self.send(Command::Audition(Some(data)));
-    }
-
-    /// Stops the preview (it fades out over a few ms) and any decode still on its way.
-    pub fn stop_audition(&self) {
-        self.audition_generation.fetch_add(1, Ordering::SeqCst);
-        self.send(Command::Audition(None));
-    }
-
-    // ---- playing ------------------------------------------------------------------------------
-
-    /// Hits pad `pad` at `velocity` (0..=1), as from the editor.
-    pub fn press_pad(&self, pad: usize, velocity: f32) {
-        if pad < PADS {
-            self.send(Command::NoteOn { pad, velocity });
-        }
-    }
-
-    /// Releases pad `pad` (gated sample layers fade out).
-    pub fn release_pad(&self, pad: usize) {
-        if pad < PADS {
-            self.send(Command::NoteOff(pad));
-        }
-    }
-
-    /// Fades out every voice quickly.
-    pub fn all_off(&self) {
-        self.send(Command::AllOff);
-    }
-
-    /// The mouse presses pad `pad`: plays it, letting go of the pad it held before.
-    pub fn press_pointer(&self, pad: usize, velocity: f32) {
-        if pad >= PADS {
-            return;
-        }
-        let previous = self.pointer.swap(pad as u16, Ordering::AcqRel);
-        if previous != NO_PAD {
-            self.release_pad(usize::from(previous));
-        }
-        self.press_pad(pad, velocity);
-    }
-
-    /// Lets go of the pad held with the mouse, if any (only that pad, never one the host holds).
-    pub fn release_pointer(&self) {
-        let previous = self.pointer.swap(NO_PAD, Ordering::AcqRel);
-        if previous != NO_PAD {
-            self.release_pad(usize::from(previous));
-        }
-    }
-
-    /// The pad held down with the mouse.
-    pub fn pointer_pad(&self) -> Option<usize> {
-        let pad = self.pointer.load(Ordering::Relaxed);
-        (pad != NO_PAD).then_some(usize::from(pad))
     }
 
     // ---- what the audio thread reports --------------------------------------------------------
@@ -836,8 +327,20 @@ impl Core {
         *lock(&self.host_notifier) = notifier;
     }
 
-    /// A parameter change made in the editor: applies it and reports it to the host.
-    pub fn param_edit(&self, index: usize, edit: plugin_kit::Edit) {
+    /// A parameter change made in the editor: applies it and reports it to the host. A gesture
+    /// that is already open is not opened again, nor one that is not open closed.
+    pub fn param_edit(&self, index: usize, edit: Edit) {
+        {
+            let mut open = lock(&self.open_params);
+            let Some(open) = open.get_mut(index) else { return };
+            match edit {
+                Edit::Begin if *open => return,
+                Edit::End if !*open => return,
+                Edit::Begin => *open = true,
+                Edit::End => *open = false,
+                Edit::Value(_) => {}
+            }
+        }
         self.edits.push(&self.params, index, edit);
         if let Some(notify) = lock(&self.host_notifier).as_ref() {
             notify();
@@ -846,48 +349,19 @@ impl Core {
 
     /// Sets a parameter from the editor as one complete gesture.
     pub fn param_set(&self, index: usize, plain: f64) {
-        self.param_edit(index, plugin_kit::Edit::Begin);
-        self.param_edit(index, plugin_kit::Edit::Value(plain));
-        self.param_edit(index, plugin_kit::Edit::End);
+        self.param_edit(index, Edit::Begin);
+        self.param_edit(index, Edit::Value(plain));
+        self.param_edit(index, Edit::End);
     }
 
-    // ---- audio thread mailbox -----------------------------------------------------------------
-
-    fn send(&self, command: Command) {
-        let mut commands = lock(&self.commands);
-        // Nothing drains the mailbox while the plugin is not processing; do not let it grow
-        // forever, and leave no pad held.
-        if commands.len() >= MAILBOX_LIMIT {
-            commands.clear();
-            commands.push(Command::AllOff);
+    /// Closes whatever the editor left open: the undo step being gathered and every parameter
+    /// gesture. For a window that closes or hides in the middle of a drag.
+    pub fn end_gestures(&self) {
+        self.end_gesture();
+        let open: Vec<usize> = lock(&self.open_params).iter().enumerate().filter(|(_, open)| **open).map(|(i, _)| i).collect();
+        for index in open {
+            self.param_edit(index, Edit::End);
         }
-        commands.push(command);
-    }
-
-    /// Audio thread: swaps the pending commands into `out` (which must be empty, with room for
-    /// [`MAILBOX_LIMIT`] + 1 commands). Never waits; if the mailbox is busy the commands arrive
-    /// next block.
-    pub fn take_commands(&self, out: &mut Vec<Command>) {
-        if let Ok(mut commands) = self.commands.try_lock() {
-            if !commands.is_empty() {
-                std::mem::swap(&mut *commands, out);
-            }
-        }
-    }
-
-    /// Audio thread: the kit to play from now on, if it changed. Never waits. The kit it
-    /// replaces must simply be dropped: the core still holds it.
-    pub fn take_kit(&self) -> Option<Arc<Kit>> {
-        self.pending_kit.try_lock().ok()?.take()
-    }
-
-    /// The kit a freshly activated audio processor starts from. Anything still in the mailbox is
-    /// already in it, or is a note for an audio processor that no longer exists.
-    pub fn snapshot(&self) -> Arc<Kit> {
-        lock(&self.commands).clear();
-        let current = lock(&self.kit);
-        lock(&self.pending_kit).take();
-        Arc::clone(&current)
     }
 
     // ---- saved state and kit files ------------------------------------------------------------
@@ -911,6 +385,7 @@ impl Core {
             history.gesture = None;
         }
         self.document_changed(true);
+        self.recheck(&self.doc());
         Ok(())
     }
 
@@ -944,22 +419,47 @@ impl Core {
             doc.kit_name = clean_name(&name);
             doc.pads = kit.pads;
         });
+        self.recheck(&self.doc());
         Ok(())
     }
 
     /// Stops background work and drops every callback into the host or the window. Must be
     /// called before the plugin library can be unloaded.
+    ///
+    /// It waits for the background threads to end. They cannot simply be left to finish: the
+    /// host may unload the library right after, and a thread still running its code would crash
+    /// the host. They end soon: each takes one item at a time (a file, an analysis, a drawing)
+    /// and looks for the stop before the next, so the wait is for the items in hand at most; a
+    /// decode cannot be stopped part way, the decoder offers no way to. The threads hold the
+    /// core only weakly, so a core dropped without this does not live on in them.
     pub fn shutdown(&self) {
-        self.stopping.store(true, Ordering::Relaxed);
+        let workers: Vec<_> = {
+            let mut workers = lock(&self.workers);
+            self.stopping.store(true, Ordering::SeqCst);
+            workers.drain(..).collect()
+        };
         self.audition_generation.fetch_add(1, Ordering::SeqCst);
         self.set_waker(None);
         self.set_host_notifier(None);
         self.set_main_thread_notifier(None);
-        let workers: Vec<_> = lock(&self.workers).drain(..).collect();
         for worker in workers {
             let _ = worker.join();
         }
         self.collect_garbage();
+    }
+
+    /// Starts `work` on a background thread that holds the core only weakly. Refused once
+    /// [`Core::shutdown`] has begun.
+    fn spawn(&self, name: &str, work: fn(Weak<Core>)) -> std::io::Result<()> {
+        let mut workers = lock(&self.workers);
+        if self.stopping.load(Ordering::SeqCst) {
+            return Err(std::io::Error::other("shutting down"));
+        }
+        let me = self.me.clone();
+        let handle = std::thread::Builder::new().name(name.to_owned()).spawn(move || work(me))?;
+        workers.retain(|h| !h.is_finished());
+        workers.push(handle);
+        Ok(())
     }
 }
 
