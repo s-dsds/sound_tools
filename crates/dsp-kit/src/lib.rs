@@ -7,10 +7,12 @@
 //! * [`smooth`]: one-pole smoothing.
 //! * [`delay`]: a delay line with fractional reads and a free clear.
 //! * [`filter`]: state-variable filter, one-pole, DC blocker.
+//! * [`spec`]: parameter descriptions (range, default, display) for generic editors.
 
 pub mod delay;
 pub mod filter;
 pub mod interp;
 pub mod scope;
 pub mod smooth;
+pub mod spec;
 pub mod tape;
