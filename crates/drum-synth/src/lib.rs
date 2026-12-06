@@ -7,7 +7,31 @@
 //!
 //! This file is the contract the kit engine is written against:
 //! [`Model`], [`Sound`], [`Hit`], [`Voice`], [`factory_sounds`], [`factory_kit`], [`render`].
+//!
+//! Every model is built the same way, from loosely physical parts rather than oscillators:
+//! banks of decaying modes (the drum's resonances, at the frequencies and with the decays the
+//! real instrument has) struck by short pulses and bursts of noise, plus filtered noise for what
+//! is noisy in the real thing (snare wires, cymbal wash, the air of a clap), and a little
+//! saturation. Velocity changes the timbre as well as the level, and a hit's variation makes
+//! each one slightly different. See each model's module for how it is put together.
+//!
+//! [`analysis`] has the measurements the tests and the tuning tools use.
 
+pub mod analysis;
+mod clap;
+mod cymbal;
+mod dsp;
+mod factory;
+mod hat;
+mod kick;
+mod perc;
+mod plate;
+mod skin;
+mod snare;
+mod tom;
+mod voice;
+
+pub use voice::Voice;
 pub use dsp_kit::spec::{Shape, Spec};
 
 /// Most parameters a model has.
@@ -66,10 +90,18 @@ impl Model {
         Model::ALL.into_iter().find(|m| m.key() == key)
     }
 
-    /// This model's parameters, at most [`SOUND_PARAMS`].
+    /// This model's parameters, at most [`SOUND_PARAMS`]. The first is always "tune", in
+    /// semitones.
     pub fn specs(self) -> &'static [Spec] {
-        // Placeholder table: the real models bring their own.
-        &PLACEHOLDER_SPECS
+        match self {
+            Model::Kick => &kick::SPECS,
+            Model::Snare => &snare::SPECS,
+            Model::Tom => &tom::SPECS,
+            Model::Hat => &hat::SPECS,
+            Model::Cymbal => &cymbal::SPECS,
+            Model::Clap => &clap::SPECS,
+            Model::Perc => &perc::SPECS,
+        }
     }
 
     /// Index of the spec with this key.
@@ -77,27 +109,6 @@ impl Model {
         self.specs().iter().position(|s| s.key == key)
     }
 }
-
-const PLACEHOLDER_SPECS: [Spec; 2] = [
-    Spec {
-        key: "tune",
-        name: "Tune",
-        min: -24.0,
-        max: 24.0,
-        default: 0.0,
-        shape: Shape::Linear { decimals: 1, unit: "st" },
-        hint: "Pitch of the drum.",
-    },
-    Spec {
-        key: "decay",
-        name: "Decay",
-        min: 0.02,
-        max: 4.0,
-        default: 0.3,
-        shape: Shape::Log { decimals: 2, unit: "s" },
-        hint: "How long the drum rings.",
-    },
-];
 
 /// One drum: a model and its parameter values, by spec index, in plain units.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -143,33 +154,14 @@ impl Sound {
 /// Named ready-made sounds, grouped by model in [`Model::ALL`] order. The first sound of each
 /// model is its default.
 pub fn factory_sounds() -> Vec<(&'static str, Sound)> {
-    Model::ALL.into_iter().map(|m| (m.name(), Sound::new(m))).collect()
+    factory::sounds()
 }
 
 /// The sixteen sounds of the default kit with their names, laid out like a General MIDI drum
 /// map from key 36: kick, side stick, snare, clap, second snare, floor tom, closed hat, floor
 /// tom 2, pedal hat, low tom, open hat, mid tom, high-mid tom, crash, high tom, ride.
 pub fn factory_kit() -> [(&'static str, Sound); 16] {
-    use Model::*;
-    let layout = [
-        ("Kick", Kick, 0.0),
-        ("Side stick", Perc, 0.0),
-        ("Snare", Snare, 0.0),
-        ("Clap", Clap, 0.0),
-        ("Snare 2", Snare, 2.0),
-        ("Floor tom", Tom, -7.0),
-        ("Closed hat", Hat, 0.0),
-        ("Floor tom 2", Tom, -4.0),
-        ("Pedal hat", Hat, -2.0),
-        ("Low tom", Tom, -2.0),
-        ("Open hat", Hat, 0.0),
-        ("Mid tom", Tom, 1.0),
-        ("High-mid tom", Tom, 4.0),
-        ("Crash", Cymbal, 0.0),
-        ("High tom", Tom, 7.0),
-        ("Ride", Cymbal, 2.0),
-    ];
-    layout.map(|(name, model, tune)| (name, Sound::new(model).with("tune", tune)))
+    factory::kit()
 }
 
 /// How one hit is played.
@@ -188,78 +180,6 @@ pub struct Hit {
 impl Default for Hit {
     fn default() -> Self {
         Self { velocity: 1.0, tune: 0.0, vary: 0.0, seed: 0 }
-    }
-}
-
-/// Plays one hit of a sound. Create once (allocation happens here only), reuse for hit after hit.
-pub struct Voice {
-    sample_rate: f64,
-    phase: f64,
-    step: f64,
-    level: f32,
-    fall: f32,
-    /// Extra per-frame gain while choking; 1 otherwise.
-    choke: f32,
-}
-
-impl Voice {
-    pub fn new(sample_rate: f64) -> Self {
-        let sample_rate = if sample_rate.is_finite() && sample_rate >= 1000.0 { sample_rate } else { 48_000.0 };
-        Self { sample_rate, phase: 0.0, step: 0.0, level: 0.0, fall: 0.0, choke: 1.0 }
-    }
-
-    pub fn sample_rate(&self) -> f64 {
-        self.sample_rate
-    }
-
-    /// Starts a hit, replacing whatever was playing.
-    pub fn start(&mut self, sound: &Sound, hit: Hit) {
-        let sound = sound.sanitized();
-        let base = match sound.model {
-            Model::Kick => 55.0,
-            Model::Snare => 190.0,
-            Model::Tom => 120.0,
-            Model::Hat => 8000.0,
-            Model::Cymbal => 5000.0,
-            Model::Clap => 1200.0,
-            Model::Perc => 600.0,
-        };
-        let semitones = f64::from(sound.get("tune") + hit.tune);
-        self.step = base * (semitones / 12.0).exp2() / self.sample_rate;
-        self.phase = 0.0;
-        self.level = hit.velocity.clamp(0.0, 1.0);
-        let decay = f64::from(sound.get("decay")).max(0.005);
-        self.fall = (-6.9 / (decay * self.sample_rate)).exp() as f32;
-        self.choke = 1.0;
-    }
-
-    /// Writes the next frames of the hit (overwriting the buffers; silence once it is over).
-    /// Both buffers must have the same length.
-    pub fn render(&mut self, left: &mut [f32], right: &mut [f32]) {
-        for (l, r) in left.iter_mut().zip(right.iter_mut()) {
-            let v = (self.phase * std::f64::consts::TAU).sin() as f32 * self.level;
-            self.phase = (self.phase + self.step).fract();
-            self.level *= self.fall * self.choke;
-            if self.level < 1e-6 {
-                self.level = 0.0;
-            }
-            *l = v;
-            *r = v;
-        }
-    }
-
-    /// Fades the hit out over about `seconds` (a hand on the cymbal, a voice being stolen).
-    pub fn choke(&mut self, seconds: f32) {
-        let frames = (f64::from(seconds.max(0.0)) * self.sample_rate).max(1.0);
-        self.choke = (-6.9 / frames).exp() as f32;
-    }
-
-    /// The key was released. Most drums ignore it.
-    pub fn release(&mut self) {}
-
-    /// Whether the hit is still sounding.
-    pub fn active(&self) -> bool {
-        self.level > 0.0
     }
 }
 

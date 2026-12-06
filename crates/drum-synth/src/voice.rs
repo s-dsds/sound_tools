@@ -1,0 +1,259 @@
+//! Playing one hit: what every model shares (per-hit variation, the choke, the end of the hit, the
+//! output ceiling) and the hand-over to the model that makes the sound.
+//!
+//! The work goes in control blocks of [`BLOCK`] frames counted from the start of the hit. At the
+//! start of each block the model updates what moves slowly (pitch bends, filter sweeps) and
+//! reports how loud it can still get; below −90 dBFS the hit is over. Because blocks are counted
+//! from the hit and not from the host, the output is the same whatever block sizes the host uses.
+
+use crate::dsp::{ceiling, db, hash, Fade, Modes, Rng, BLOCK, SILENCE};
+use crate::{clap, cymbal, hat, kick, perc, snare, tom};
+use crate::{Hit, Model, Sound};
+use dsp_kit::filter::{Svf, SvfCoefs};
+
+/// Longest a hit may last, whatever its settings.
+const MAX_SECONDS: f64 = 30.0;
+/// Largest random detune of a hit at full variation, in cents.
+const VARY_CENTS: f32 = 6.0;
+/// Largest random level change of a hit at full variation, in dB.
+const VARY_DB: f32 = 1.0;
+
+/// What the models share: the sample rate, the mode bank and the noise source.
+pub(crate) struct Core {
+    pub sample_rate: f64,
+    pub modes: Modes,
+    pub noise: Rng,
+}
+
+/// Small random differences between hits, each in -1..1 already scaled by the hit's variation.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Var {
+    /// Where the stick lands.
+    Position,
+    /// How bright the hit is beyond its velocity.
+    Brightness,
+    /// How long the stick stays on the skin.
+    Contact,
+    /// How far a skin bends.
+    Bend,
+}
+
+/// How hard a hit is, at what pitch, and how it differs from the last one.
+pub(crate) struct Strike {
+    /// 0..=1.
+    pub velocity: f32,
+    /// Frequency ratio from the sound's and the hit's tuning.
+    pub pitch: f64,
+    /// 0..=1, the hit's variation.
+    pub vary: f32,
+    vars: [f32; 4],
+    /// For models that need more random draws per hit; the same sequence every hit without
+    /// variation.
+    pub rng: Rng,
+}
+
+impl Strike {
+    pub fn var(&self, v: Var) -> f32 {
+        self.vars[v as usize]
+    }
+}
+
+enum Engine {
+    Silent,
+    Kick(kick::Kick),
+    Snare(snare::Snare),
+    Tom(tom::Tom),
+    Hat(hat::Hat),
+    Cymbal(cymbal::Cymbal),
+    Clap(clap::Clap),
+    Perc(perc::Perc),
+}
+
+impl Engine {
+    fn control(&mut self, core: &mut Core) -> f32 {
+        match self {
+            Engine::Silent => 0.0,
+            Engine::Kick(e) => e.control(core),
+            Engine::Snare(e) => e.control(core),
+            Engine::Tom(e) => e.control(core),
+            Engine::Hat(e) => e.control(core),
+            Engine::Cymbal(e) => e.control(core),
+            Engine::Clap(e) => e.control(core),
+            Engine::Perc(e) => e.control(core),
+        }
+    }
+
+    fn run(&mut self, core: &mut Core, out: &mut [f32]) {
+        match self {
+            Engine::Silent => {}
+            Engine::Kick(e) => e.run(core, out),
+            Engine::Snare(e) => e.run(core, out),
+            Engine::Tom(e) => e.run(core, out),
+            Engine::Hat(e) => e.run(core, out),
+            Engine::Cymbal(e) => e.run(core, out),
+            Engine::Clap(e) => e.run(core, out),
+            Engine::Perc(e) => e.run(core, out),
+        }
+    }
+}
+
+/// Output level of each model, dB: a full-velocity hit of the default sound peaks around −6 dBFS
+/// (hats and cymbals a little lower, where they sit in a kit).
+fn trim(model: Model) -> f32 {
+    match model {
+        Model::Kick => -2.0,
+        Model::Snare => -1.0,
+        Model::Tom => -3.0,
+        Model::Hat => -7.0,
+        Model::Cymbal | Model::Clap | Model::Perc => 0.0,
+    }
+}
+
+/// Plays one hit of a sound. Create once (allocation happens here only), reuse for hit after hit.
+pub struct Voice {
+    core: Core,
+    engine: Engine,
+    fade: Fade,
+    /// Above 48 kHz, everything over 20 kHz is filtered out, so that noise, which spreads its
+    /// power up to Nyquist, has as much in the audible band as at 44.1 or 48 kHz and the same
+    /// hit is as loud at any rate.
+    limit: Option<[SvfCoefs; 2]>,
+    limit_filter: [Svf; 2],
+    gain: f32,
+    active: bool,
+    /// Frames into the current control block.
+    pos: usize,
+    /// Control blocks left before the hit is cut off whatever it does.
+    blocks_left: u32,
+}
+
+impl Voice {
+    pub fn new(sample_rate: f64) -> Self {
+        let sample_rate = if sample_rate.is_finite() && sample_rate >= 1000.0 { sample_rate } else { 48_000.0 };
+        Self {
+            core: Core { sample_rate, modes: Modes::new(), noise: Rng::new(0) },
+            engine: Engine::Silent,
+            fade: Fade::default(),
+            // A 4th-order Butterworth: flat to 16 kHz, steep above.
+            limit: (sample_rate > 50_000.0)
+                .then(|| [SvfCoefs::new(21_000.0, 0.541, sample_rate), SvfCoefs::new(21_000.0, 1.307, sample_rate)]),
+            limit_filter: [Svf::default(); 2],
+            gain: 0.0,
+            active: false,
+            pos: 0,
+            blocks_left: 0,
+        }
+    }
+
+    pub fn sample_rate(&self) -> f64 {
+        self.core.sample_rate
+    }
+
+    /// Starts a hit, replacing whatever was playing.
+    pub fn start(&mut self, sound: &Sound, hit: Hit) {
+        let sound = sound.sanitized();
+        let model = sound.model;
+        let finite = |v: f32, lo: f32, hi: f32| if v.is_finite() { v.clamp(lo, hi) } else { 0.0 };
+        let velocity = finite(hit.velocity, 0.0, 1.0);
+        let vary = finite(hit.vary, 0.0, 1.0);
+        let tune = finite(hit.tune, -48.0, 48.0);
+        let salt = (model.index() as u32 + 1).wrapping_mul(0x9e37_79b9);
+        let seed = if vary > 0.0 { hash(hit.seed ^ salt) } else { salt };
+        let mut draws = Rng::new(seed);
+        let mut draw = || draws.noise() * vary;
+        let cents = draw() * VARY_CENTS;
+        let level = draw() * VARY_DB;
+        let vars = [draw(), draw(), draw(), draw()];
+        let semitones = f64::from(sound.values[0] + tune) + f64::from(cents) / 100.0;
+        let strike = Strike {
+            velocity,
+            pitch: (semitones / 12.0).exp2(),
+            vary,
+            vars,
+            rng: Rng::new(seed.wrapping_add(1)),
+        };
+
+        let core = &mut self.core;
+        core.modes.clear();
+        core.noise = Rng::new(seed.wrapping_add(2));
+        let v = &sound.values;
+        self.engine = match model {
+            Model::Kick => Engine::Kick(kick::Kick::start(core, v, &strike)),
+            Model::Snare => Engine::Snare(snare::Snare::start(core, v, &strike)),
+            Model::Tom => Engine::Tom(tom::Tom::start(core, v, &strike)),
+            Model::Hat => Engine::Hat(hat::Hat::start(core, v, &strike)),
+            Model::Cymbal => Engine::Cymbal(cymbal::Cymbal::start(core, v, &strike)),
+            Model::Clap => Engine::Clap(clap::Clap::start(core, v, &strike)),
+            Model::Perc => Engine::Perc(perc::Perc::start(core, v, &strike)),
+        };
+        self.gain = db(level + trim(model));
+        self.fade = Fade::default();
+        self.limit_filter = [Svf::default(); 2];
+        self.active = velocity > 0.0;
+        self.pos = 0;
+        self.blocks_left = (MAX_SECONDS * core.sample_rate / BLOCK as f64) as u32;
+    }
+
+    /// Writes the next frames of the hit (overwriting the buffers; silence once it is over).
+    /// Both buffers must have the same length; frames past the shorter one are silenced.
+    pub fn render(&mut self, left: &mut [f32], right: &mut [f32]) {
+        let n = left.len().min(right.len());
+        left[n..].fill(0.0);
+        right[n..].fill(0.0);
+        let mut i = 0;
+        while i < n {
+            if self.pos == 0 && self.active {
+                self.control();
+            }
+            if !self.active {
+                left[i..n].fill(0.0);
+                right[i..n].fill(0.0);
+                return;
+            }
+            let len = (BLOCK - self.pos).min(n - i);
+            let out = &mut left[i..i + len];
+            out.fill(0.0);
+            self.engine.run(&mut self.core, out);
+            if let Some([a, b]) = &self.limit {
+                let [fa, fb] = &mut self.limit_filter;
+                for v in out.iter_mut() {
+                    *v = fb.tick(b, fa.tick(a, *v).low).low;
+                }
+            }
+            for v in out.iter_mut() {
+                *v = ceiling(*v * self.gain * self.fade.next());
+            }
+            right[i..i + len].copy_from_slice(out);
+            self.pos = (self.pos + len) % BLOCK;
+            i += len;
+        }
+    }
+
+    fn control(&mut self) {
+        for f in &mut self.limit_filter {
+            f.flush();
+        }
+        let bound = self.engine.control(&mut self.core) * self.gain * self.fade.gain();
+        self.blocks_left = self.blocks_left.saturating_sub(1);
+        // NaN fails this test too and ends the hit.
+        if !(bound >= SILENCE) || self.blocks_left == 0 {
+            self.active = false;
+            self.engine = Engine::Silent;
+        }
+    }
+
+    /// Fades the hit out over about `seconds` (a hand on the cymbal, a voice being stolen): −60 dB
+    /// after `seconds`, silent soon after.
+    pub fn choke(&mut self, seconds: f32) {
+        let seconds = if seconds.is_finite() { f64::from(seconds.max(0.0)) } else { 0.0 };
+        self.fade.start(seconds, self.core.sample_rate);
+    }
+
+    /// The key was released. Drums ignore it: a hit rings out however long the key is held.
+    pub fn release(&mut self) {}
+
+    /// Whether the hit is still sounding.
+    pub fn active(&self) -> bool {
+        self.active
+    }
+}
