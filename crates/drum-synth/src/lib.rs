@@ -6,7 +6,7 @@
 //! the audio path allocates, locks or panics.
 //!
 //! This file is the contract the kit engine is written against:
-//! [`Model`], [`Sound`], [`Hit`], [`Voice`], [`factory_sounds`], [`render`].
+//! [`Model`], [`Sound`], [`Hit`], [`Voice`], [`factory_sounds`], [`factory_kit`], [`render`].
 
 pub use dsp_kit::spec::{Shape, Spec};
 
@@ -144,6 +144,32 @@ impl Sound {
 /// model is its default.
 pub fn factory_sounds() -> Vec<(&'static str, Sound)> {
     Model::ALL.into_iter().map(|m| (m.name(), Sound::new(m))).collect()
+}
+
+/// The sixteen sounds of the default kit with their names, laid out like a General MIDI drum
+/// map from key 36: kick, side stick, snare, clap, second snare, floor tom, closed hat, floor
+/// tom 2, pedal hat, low tom, open hat, mid tom, high-mid tom, crash, high tom, ride.
+pub fn factory_kit() -> [(&'static str, Sound); 16] {
+    use Model::*;
+    let layout = [
+        ("Kick", Kick, 0.0),
+        ("Side stick", Perc, 0.0),
+        ("Snare", Snare, 0.0),
+        ("Clap", Clap, 0.0),
+        ("Snare 2", Snare, 2.0),
+        ("Floor tom", Tom, -7.0),
+        ("Closed hat", Hat, 0.0),
+        ("Floor tom 2", Tom, -4.0),
+        ("Pedal hat", Hat, -2.0),
+        ("Low tom", Tom, -2.0),
+        ("Open hat", Hat, 0.0),
+        ("Mid tom", Tom, 1.0),
+        ("High-mid tom", Tom, 4.0),
+        ("Crash", Cymbal, 0.0),
+        ("High tom", Tom, 7.0),
+        ("Ride", Cymbal, 2.0),
+    ];
+    layout.map(|(name, model, tune)| (name, Sound::new(model).with("tune", tune)))
 }
 
 /// How one hit is played.
