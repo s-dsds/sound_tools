@@ -119,6 +119,15 @@ impl Player {
         }
     }
 
+    /// A host choke for one key: the pad it hit (or the pad under it now) stops at once, even a
+    /// one-shot or a ringing drum.
+    pub fn key_choke(&mut self, core: &Core, key: u8) {
+        let held = self.held.get_mut(usize::from(key)).and_then(Option::take).map(usize::from);
+        if let Some(pad) = held.or_else(|| pad_at(core.base_key(), key)) {
+            self.engine.choke_pad(pad);
+        }
+    }
+
     /// Releases every key held.
     pub fn keys_off(&mut self) {
         for key in 0..=127u8 {
@@ -211,9 +220,7 @@ impl Player {
                 None => self.keys_off(),
             },
             Some(CoreEventSpace::NoteChoke(e)) => match specific(e.key()) {
-                // TODO: silence the pad at once with `Engine::choke_pad(pad)` once pads-engine has
-                // it; until then a choke of one key only releases its pad.
-                Some(key) => self.key_off(key),
+                Some(key) => self.key_choke(core, key),
                 None => self.all_off(),
             },
             Some(CoreEventSpace::Midi(e)) => self.midi(core, e.data()),

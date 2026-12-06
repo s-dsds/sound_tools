@@ -8,7 +8,7 @@ use clack_extensions::params::{
     ParamRescanFlags, PluginParams,
 };
 use clack_extensions::state::PluginState;
-use clack_host::events::event_types::{MidiEvent, NoteOffEvent, NoteOnEvent, ParamValueEvent};
+use clack_host::events::event_types::{MidiEvent, NoteChokeEvent, NoteOffEvent, NoteOnEvent, ParamValueEvent};
 use clack_host::prelude::*;
 use pads::doc::{save_state, Document, LayerDoc};
 use pads::params::{self, DEFS};
@@ -112,6 +112,8 @@ enum Ev {
     /// Key, velocity (0..=1).
     On(u8, f64),
     Off(u8),
+    /// A CLAP note choke for one key.
+    Choke(u8),
     Midi([u8; 3]),
     /// Parameter id, plain value.
     Param(u32, f64),
@@ -122,6 +124,7 @@ impl Ev {
         match self {
             Ev::On(k, v) => buffer.push(&NoteOnEvent::new(time, key(k), v)),
             Ev::Off(k) => buffer.push(&NoteOffEvent::new(time, key(k), 0.0)),
+            Ev::Choke(k) => buffer.push(&NoteChokeEvent::new(time, key(k))),
             Ev::Midi(data) => buffer.push(&MidiEvent::new(time, 0, data)),
             Ev::Param(id, value) => buffer.push(&ParamValueEvent::new(time, ClapId::new(id), Pckn::match_all(), value)),
         }
@@ -595,12 +598,13 @@ fn releasing_a_key_or_all_notes_off_stops_a_sample() {
     let stop = 4800;
     let quiet = stop + 2400;
     // Pad 1 is gated, pad 2 is not.
-    let cases: [(&str, Ev, Ev); 6] = [
+    let cases: [(&str, Ev, Ev); 7] = [
         ("note off", Ev::On(BASE, 1.0), Ev::Off(BASE)),
         ("MIDI note off", Ev::Midi([0x90, BASE, 127]), Ev::Midi([0x80, BASE, 0])),
         ("MIDI note on at velocity 0", Ev::Midi([0x92, BASE, 127]), Ev::Midi([0x92, BASE, 0])),
         ("all notes off", Ev::Midi([0x90, BASE + 1, 127]), Ev::Midi([0xB0, 123, 0])),
         ("all sound off", Ev::On(BASE + 1, 1.0), Ev::Midi([0xB5, 120, 0])),
+        ("a choke of the key", Ev::On(BASE + 1, 1.0), Ev::Choke(BASE + 1)),
         ("nothing", Ev::On(BASE + 1, 1.0), Ev::Off(BASE + 1)),
     ];
     for (what, on, off) in cases {

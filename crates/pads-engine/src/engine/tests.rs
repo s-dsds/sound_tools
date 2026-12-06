@@ -1113,6 +1113,28 @@ fn all_off_fades_everything_quickly_and_reset_silences_at_once() {
 }
 
 #[test]
+fn choking_a_pad_stops_it_and_its_link_quickly_and_leaves_the_others() {
+    let file = mono(vec![0.25; 96_000]);
+    let kit = one_pad(Pad::new().with_layer(sample_layer(&file)).with("link", 3.0))
+        .with_pad(2, Pad::new().with_layer(sample_layer(&file)))
+        .with_pad(1, Pad::new().with_layer(sample_layer(&file)));
+    let mut e = engine(kit);
+    e.controls.room = 0.0;
+    e.note_on(0, 1.0);
+    e.note_on(1, 1.0);
+    render(&mut e, 4800);
+    assert_eq!(e.telemetry().voices, 3);
+    e.choke_pad(0);
+    let out = left(&render(&mut e, 20 * MS));
+    assert_eq!(e.telemetry().voices, 1, "pad 2 plays on; pad 1 and its link stop");
+    assert!(out.windows(2).all(|w| (w[1] - w[0]).abs() < 0.01), "a fade, not a click");
+    let tail = out[15 * MS];
+    assert!(tail > 0.1, "the other pad is still heard: {tail}");
+    e.choke_pad(PADS);
+    e.choke_pad(usize::MAX);
+}
+
+#[test]
 fn audition_plays_a_file_and_stops_without_a_click() {
     let data = noise(9600, 12);
     let file = mono(data.clone());

@@ -472,6 +472,21 @@ impl Engine {
         }
     }
 
+    /// Stops `pad` and its linked pad now, whatever their layers: every voice fades out over a
+    /// choke's few milliseconds (a hand on the cymbal). The room rings on.
+    pub fn choke_pad(&mut self, pad: usize) {
+        if pad >= PADS {
+            return;
+        }
+        let link = self.link(pad);
+        for v in self.voices.iter_mut().filter(|v| v.active) {
+            if v.pad == pad || Some(v.pad) == link {
+                v.release();
+                v.fade(CHOKE_TIME);
+            }
+        }
+    }
+
     /// Releases every gated layer and fades every voice out quickly. The room rings on.
     pub fn all_off(&mut self) {
         for v in self.voices.iter_mut().filter(|v| v.active) {
