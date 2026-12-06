@@ -26,6 +26,9 @@ const DRIVE: usize = 9;
 /// Fundamental at Tune 0.
 const BASE_HZ: f64 = 125.0;
 
+/// The specs that are ring or decay times, for [`crate::Sound::with_decay_scaled`].
+pub(crate) const DECAY_TIMES: &[usize] = &[DECAY];
+
 pub(crate) const SPECS: [Spec; 10] = [
     Spec {
         key: "tune",
@@ -119,6 +122,8 @@ pub(crate) const SPECS: [Spec; 10] = [
     },
 ];
 
+const ROOM_LEVEL: f32 = 0.15;
+
 pub(crate) struct Tom {
     pulse: Pulse,
     bend: f32,
@@ -129,6 +134,9 @@ pub(crate) struct Tom {
     shell: Burst,
     shell_filter: Svf,
     shell_coefs: SvfCoefs,
+    room: Burst,
+    room_filter: [Svf; 2],
+    room_coefs: SvfCoefs,
     noise_gain: f32,
     drive: f32,
     makeup: f32,
@@ -165,6 +173,9 @@ impl Tom {
 
         let stick_level = v[STICK] * vel.powf(2.0) * 0.5;
         let shell_level = v[SHELL] * vel.powf(1.5) * 0.25;
+        // The shell, the hardware and the room answer the hit with a faint broadband rustle
+        // between 1 and 5 kHz that outlasts the attack by a tenth of a second or two.
+        let room_level = vel.powf(1.5) * (0.3 + 0.7 * v[SHELL]) * ROOM_LEVEL;
         let drive = 1.0 + 3.0 * v[DRIVE];
         Self {
             pulse: Pulse::with_edge(f64::from(contact), amp, 0.1 + 0.25 * vel, sr),
@@ -176,6 +187,9 @@ impl Tom {
             shell: Burst::new(shell_level, 1.5e-3, 0.02, sr),
             shell_filter: Svf::default(),
             shell_coefs: SvfCoefs::new(f0 * 3.2, 0.8, sr),
+            room: Burst::new(room_level, 4e-3, 0.06, sr),
+            room_filter: [Svf::default(); 2],
+            room_coefs: SvfCoefs::new(1400.0, 0.45, sr),
             noise_gain: noise_scale(sr),
             drive,
             makeup: 1.0 / drive.powf(0.6),
@@ -188,8 +202,11 @@ impl Tom {
         self.bend *= self.bend_fall;
         self.stick_filter.flush();
         self.shell_filter.flush();
+        for f in &mut self.room_filter {
+            f.flush();
+        }
         let pending = if self.pulse.done() { 0.0 } else { 1.0 };
-        (core.modes.level() + self.stick.level() + self.shell.level() + pending) * self.drive * self.makeup
+        (core.modes.level() + self.stick.level() + self.shell.level() + self.room.level() + pending) * self.drive * self.makeup
     }
 
     pub fn run(&mut self, core: &mut Core, out: &mut [f32]) {
@@ -204,7 +221,10 @@ impl Tom {
             let stick = self.stick_filter.tick(&self.stick_coefs, w * self.stick.next()).band_unity();
             let w = core.noise.noise() * self.noise_gain;
             let shell = self.shell_filter.tick(&self.shell_coefs, w * self.shell.next()).band;
-            *o = soft((*o + stick + shell) * self.drive) * self.makeup;
+            let w = core.noise.noise() * self.noise_gain;
+            let [a, b] = &mut self.room_filter;
+            let room = b.tick(&self.room_coefs, a.tick(&self.room_coefs, w * self.room.next()).band_unity()).band_unity();
+            *o = soft((*o + stick + shell + room) * self.drive) * self.makeup;
         }
     }
 }

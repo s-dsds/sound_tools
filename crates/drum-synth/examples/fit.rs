@@ -5,11 +5,13 @@
 //!
 //! cargo run --release -p drum-synth --example drum-fit -- <file> <sound or model name>
 //!     [hit=N | at=SECONDS] [evals=N] [seconds=S] [set=key:value,…] [fix=key,…] [seed=N] [out=DIR]
+//!     [noise=WEIGHT]
 //!
 //! `hit` picks a hit in the file (1-based; default: the loudest), `at` takes the hit starting
 //! near that time instead (for busy recordings), `set` changes the starting sound, `fix` keeps
 //! parameters at the starting sound's values, `out` writes the reference hit and the best fit
-//! as WAVs.
+//! as WAVs. The envelopes cannot tell noise from a cluster of lines; `noise` adds the mean
+//! difference in noisiness (see `analysis::noisiness`), times WEIGHT, to the distance.
 
 mod common;
 
@@ -25,8 +27,30 @@ const RANGE: f32 = 60.0;
 
 struct Target {
     env: Envelopes,
+    noise: Vec<Vec<Option<f32>>>,
+    noise_weight: f32,
+    /// Frames of each hit the noisiness looks at.
+    noise_len: usize,
     rate: f64,
     frames: usize,
+}
+
+/// Mean absolute difference of two noisiness grids, over the cells both have.
+fn noise_distance(a: &[Vec<Option<f32>>], b: &[Vec<Option<f32>>]) -> f32 {
+    let pairs: Vec<f32> =
+        a.iter().flatten().zip(b.iter().flatten()).filter_map(|(x, y)| Some((x.as_ref()? - y.as_ref()?).abs())).collect();
+    if pairs.is_empty() {
+        0.0
+    } else {
+        pairs.iter().sum::<f32>() / pairs.len() as f32
+    }
+}
+
+fn print_noise(name: &str, grid: &[Vec<Option<f32>>]) {
+    for (&(from, to), row) in NOISE_SPANS.iter().zip(grid) {
+        let cells: Vec<String> = row.iter().map(|v| v.map_or(format!("{:>7}", "-"), |v| format!("{v:>7.2}"))).collect();
+        println!("  {name:<9} {:>4.0}-{:<4.0} ms {}", from * 1e3, to * 1e3, cells.join(""));
+    }
 }
 
 /// A sound plus the hit's velocity, which the search also moves (nobody knows how hard the
@@ -40,9 +64,14 @@ struct Candidate {
 fn measure(c: &Candidate, t: &Target) -> f32 {
     let hit = Hit { velocity: c.velocity, ..Hit::default() };
     let (x, _) = render(&c.sound, hit, t.rate, t.frames as f64 * HOP + 0.05);
-    let start = onset(&x);
-    let env = envelopes(&x[start.min(x.len())..], t.rate, BANDS, LOW, HIGH, HOP, t.frames, RANGE);
-    distance(&env, &t.env).0
+    let x = &x[onset(&x).min(x.len())..];
+    let env = envelopes(x, t.rate, BANDS, LOW, HIGH, HOP, t.frames, RANGE);
+    let noise = if t.noise_weight > 0.0 {
+        noise_distance(&noisiness_grid(&x[..x.len().min(t.noise_len)], t.rate), &t.noise) * t.noise_weight
+    } else {
+        0.0
+    };
+    distance(&env, &t.env).0 + noise
 }
 
 fn main() {
@@ -79,7 +108,15 @@ fn main() {
     let longest = option("seconds").and_then(|v| v.parse::<f64>().ok()).unwrap_or(1.5);
     let seconds = (reference.len() as f64 / rate).min(longest);
     let frames = (seconds / HOP) as usize;
-    let target = Target { env: envelopes(reference, rate, BANDS, LOW, HIGH, HOP, frames, RANGE), rate, frames };
+    let noise_len = ((seconds * rate) as usize).min(reference.len());
+    let target = Target {
+        env: envelopes(reference, rate, BANDS, LOW, HIGH, HOP, frames, RANGE),
+        noise: noisiness_grid(&reference[..noise_len], rate),
+        noise_len,
+        noise_weight: option("noise").and_then(|v| v.parse().ok()).unwrap_or(0.0),
+        rate,
+        frames,
+    };
     println!("reference: hit {} of {} at {:.3} s, {:.0} ms used", pick + 1, hits.len(), s as f64 / rate, seconds * 1e3);
 
     let start = match common::find_sound(&args[2]) {
@@ -171,8 +208,18 @@ fn main() {
     println!("settings: &[{}]", settings.join(", "));
     let hit = Hit { velocity: c.velocity, ..Hit::default() };
     let (mine, _) = render(&c.sound, hit, rate, frames as f64 * HOP + 0.05);
-    let mine_env = envelopes(&mine[onset(&mine)..], rate, BANDS, LOW, HIGH, HOP, frames, RANGE);
-    let (_, per_band) = distance(&mine_env, &target.env);
+    let mine = &mine[onset(&mine)..];
+    let mine_env = envelopes(mine, rate, BANDS, LOW, HIGH, HOP, frames, RANGE);
+    let (envelope_distance, per_band) = distance(&mine_env, &target.env);
+    let mine_noise = noisiness_grid(&mine[..mine.len().min(noise_len)], rate);
+    println!(
+        "envelope distance {envelope_distance:.2} dB; noisiness distance {:.3} (mean |fit - reference|)",
+        noise_distance(&mine_noise, &target.noise)
+    );
+    let bands: Vec<String> = NOISE_BANDS.iter().map(|(lo, hi)| format!("{:>7}", format!("{}-{}k", lo / 1000.0, hi / 1000.0))).collect();
+    println!("noisiness (1 = noise, 0 = lines)   {}", bands.join(""));
+    print_noise("reference", &target.noise);
+    print_noise("fit", &mine_noise);
     println!("remaining distance per band (dB), with the mean level difference (fit - reference):");
     for (k, d) in per_band.iter().enumerate() {
         let bias: f32 =
@@ -198,7 +245,7 @@ fn main() {
         let dir = Path::new(&dir);
         let _ = std::fs::create_dir_all(dir);
         let _ = common::write_wav(&dir.join("reference.wav"), &[reference], rate);
-        let _ = common::write_wav(&dir.join("fit.wav"), &[&mine], rate);
+        let _ = common::write_wav(&dir.join("fit.wav"), &[mine], rate);
         println!("wrote {}", dir.display());
     }
 }

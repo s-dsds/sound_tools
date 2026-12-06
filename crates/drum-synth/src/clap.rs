@@ -23,6 +23,9 @@ const MAX_HANDS: usize = 8;
 /// Centre of the hands' resonances at Tune 0.
 const BASE_HZ: f64 = 1200.0;
 
+/// The specs that are ring or decay times, for [`crate::Sound::with_decay_scaled`].
+pub(crate) const DECAY_TIMES: &[usize] = &[DECAY];
+
 pub(crate) const SPECS: [Spec; 8] = [
     Spec {
         key: "tune",

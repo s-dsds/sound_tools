@@ -29,6 +29,9 @@ const DRIVE: usize = 9;
 /// Fundamental at Tune 0.
 const BASE_HZ: f64 = 55.0;
 
+/// The specs that are ring or decay times, for [`crate::Sound::with_decay_scaled`].
+pub(crate) const DECAY_TIMES: &[usize] = &[DECAY];
+
 pub(crate) const SPECS: [Spec; 10] = [
     Spec {
         key: "tune",
@@ -122,6 +125,8 @@ pub(crate) const SPECS: [Spec; 10] = [
     },
 ];
 
+const ROOM_LEVEL: f32 = 0.12;
+
 pub(crate) struct Kick {
     pulse: Pulse,
     /// How far above 1 the pitch ratio is now, and its fall per control block.
@@ -133,6 +138,9 @@ pub(crate) struct Kick {
     air: Burst,
     air_filter: Svf,
     air_coefs: SvfCoefs,
+    room: Burst,
+    room_filter: [Svf; 2],
+    room_coefs: SvfCoefs,
     noise_gain: f32,
     drive: f32,
     makeup: f32,
@@ -185,6 +193,10 @@ impl Kick {
         let air_hz = 420.0 * (f0 / BASE_HZ).sqrt();
         let air_level = v[AIR] * vel.powf(1.5) * 3.0;
 
+        // The shell, the hardware and the room answer the hit with a faint broadband rustle
+        // between 1 and 5 kHz that outlasts the knock by a tenth of a second or two.
+        let room_level = vel.powf(1.5) * (0.3 + 0.7 * v[BODY]) * ROOM_LEVEL;
+
         let drive = 1.0 + 4.0 * v[DRIVE];
         Self {
             pulse,
@@ -196,6 +208,9 @@ impl Kick {
             air: Burst::new(air_level, 1.5e-3, 0.012, sr),
             air_filter: Svf::default(),
             air_coefs: SvfCoefs::new(air_hz, 0.5, sr),
+            room: Burst::new(room_level, 4e-3, 0.045, sr),
+            room_filter: [Svf::default(); 2],
+            room_coefs: SvfCoefs::new(1400.0, 0.45, sr),
             noise_gain: noise_scale(sr),
             drive,
             makeup: 1.0 / drive.powf(0.6),
@@ -209,8 +224,11 @@ impl Kick {
         self.bend *= self.bend_fall;
         self.click_filter.flush();
         self.air_filter.flush();
+        for f in &mut self.room_filter {
+            f.flush();
+        }
         let pending = if self.pulse.done() { 0.0 } else { 1.0 };
-        let level = core.modes.level() + self.click.level() + self.air.level() + pending;
+        let level = core.modes.level() + self.click.level() + self.air.level() + self.room.level() + pending;
         level * self.drive * self.makeup
     }
 
@@ -226,7 +244,10 @@ impl Kick {
             let click = self.click_filter.tick(&self.click_coefs, w * self.click.next()).band_unity();
             let w = core.noise.noise() * self.noise_gain;
             let air = self.air_filter.tick(&self.air_coefs, w * self.air.next()).band;
-            *o = soft((*o + click + air) * self.drive) * self.makeup;
+            let w = core.noise.noise() * self.noise_gain;
+            let [a, b] = &mut self.room_filter;
+            let room = b.tick(&self.room_coefs, a.tick(&self.room_coefs, w * self.room.next()).band_unity()).band_unity();
+            *o = soft((*o + click + air + room) * self.drive) * self.makeup;
         }
     }
 }

@@ -83,6 +83,9 @@ const CLAVE: Material = Material {
 
 const CONGA_HZ: f64 = 320.0;
 
+/// The specs that are ring or decay times, for [`crate::Sound::with_decay_scaled`].
+pub(crate) const DECAY_TIMES: &[usize] = &[DECAY];
+
 pub(crate) const SPECS: [Spec; 8] = [
     Spec {
         key: "tune",

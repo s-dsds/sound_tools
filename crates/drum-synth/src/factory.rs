@@ -28,13 +28,13 @@ const SOUNDS: [(&str, Model, &[(&str, f32)]); 32] = [
     ("High tom", Model::Tom, &[("tune", 5.0), ("decay", 0.9), ("bend", 0.08)]),
     ("Closed hat", Model::Hat, &[]),
     ("Loose closed hat", Model::Hat, &[("open", 0.12), ("decay", 0.1), ("sizzle", 0.7), ("edge", 0.4)]),
-    ("Pedal hat", Model::Hat, &[("stick", 0.0), ("chick", 1.0), ("decay", 0.05)]),
+    ("Pedal hat", Model::Hat, PEDAL_HAT),
     ("Half-open hat", Model::Hat, &[("open", 0.45), ("sizzle", 0.7), ("edge", 0.35)]),
-    ("Open hat", Model::Hat, &[("open", 0.8), ("sizzle", 0.6), ("edge", 0.35)]),
+    ("Open hat", Model::Hat, OPEN_HAT),
     ("Crash", Model::Cymbal, &[]),
     ("Dark crash", Model::Cymbal, &[("tune", -2.0), ("decay", 3.5), ("tone", 0.25), ("character", 3.0)]),
     ("Ride", Model::Cymbal, RIDE),
-    ("Ride bell", Model::Cymbal, &[("size", 1.0), ("decay", 4.0), ("bloom", 0.1), ("ping", 0.4), ("bell", 1.0), ("wash", 0.15)]),
+    ("Ride bell", Model::Cymbal, &[("size", 0.4), ("decay", 4.0), ("bloom", 0.4), ("ping", 0.0), ("bell", 0.8), ("tone", 0.1), ("wash", 0.1)]),
     ("Splash", Model::Cymbal, &[("tune", 7.0), ("size", 0.0), ("decay", 1.2), ("bloom", 0.5), ("tone", 0.65), ("character", 5.0)]),
     ("China", Model::Cymbal, &[("tune", -1.0), ("decay", 2.5), ("bloom", 0.4), ("trash", 1.0), ("character", 7.0)]),
     ("Clap", Model::Clap, &[]),
@@ -51,7 +51,11 @@ const TIGHT_SNARE: &[(&str, f32)] =
     &[("tune", 3.0), ("decay", 0.2), ("snares", 0.65), ("snare_decay", 0.3), ("snare_tone", 0.6), ("crack", 0.6), ("ring", 0.25), ("drive", 0.4)];
 
 const RIDE: &[(&str, f32)] =
-    &[("size", 0.85), ("decay", 5.0), ("bloom", 0.15), ("ping", 0.85), ("tone", 0.3), ("wash", 0.5), ("stick", 0.8)];
+    &[("size", 0.85), ("decay", 4.5), ("bloom", 0.2), ("ping", 1.0), ("tone", 0.15), ("wash", 0.35), ("stick", 0.5)];
+
+const PEDAL_HAT: &[(&str, f32)] = &[("stick", 0.0), ("chick", 1.0), ("decay", 0.1)];
+
+const OPEN_HAT: &[(&str, f32)] = &[("open", 0.9), ("sizzle", 0.6), ("edge", 0.6)];
 
 pub(crate) fn sounds() -> Vec<(&'static str, Sound)> {
     SOUNDS.iter().map(|&(name, model, settings)| (name, make(model, settings))).collect()
@@ -68,9 +72,9 @@ pub(crate) fn kit() -> [(&'static str, Sound); 16] {
         ("Floor tom", Tom, &[("tune", -7.0), ("decay", 1.5), ("heads", 0.5)]),
         ("Closed hat", Hat, &[]),
         ("Floor tom 2", Tom, &[("tune", -4.5), ("decay", 1.35), ("heads", 0.5)]),
-        ("Pedal hat", Hat, &[("stick", 0.0), ("chick", 1.0), ("decay", 0.05)]),
+        ("Pedal hat", Hat, PEDAL_HAT),
         ("Low tom", Tom, &[("tune", -2.0), ("decay", 1.2)]),
-        ("Open hat", Hat, &[("open", 0.8), ("sizzle", 0.6), ("edge", 0.35)]),
+        ("Open hat", Hat, OPEN_HAT),
         ("Mid tom", Tom, &[("tune", 1.0)]),
         ("High-mid tom", Tom, &[("tune", 4.0)]),
         ("Crash", Cymbal, &[]),

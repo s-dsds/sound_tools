@@ -108,6 +108,19 @@ impl Model {
     pub fn index_of(self, key: &str) -> Option<usize> {
         self.specs().iter().position(|s| s.key == key)
     }
+
+    /// Indices of the specs that are ring or decay times.
+    fn decay_times(self) -> &'static [usize] {
+        match self {
+            Model::Kick => kick::DECAY_TIMES,
+            Model::Snare => snare::DECAY_TIMES,
+            Model::Tom => tom::DECAY_TIMES,
+            Model::Hat => hat::DECAY_TIMES,
+            Model::Cymbal => cymbal::DECAY_TIMES,
+            Model::Clap => clap::DECAY_TIMES,
+            Model::Perc => perc::DECAY_TIMES,
+        }
+    }
 }
 
 /// One drum: a model and its parameter values, by spec index, in plain units.
@@ -131,6 +144,22 @@ impl Sound {
     pub fn with(mut self, key: &str, value: f32) -> Self {
         if let Some(i) = self.model.index_of(key) {
             self.values[i] = self.model.specs()[i].sanitize(value);
+        }
+        self
+    }
+
+    /// The same sound ringing longer or shorter: every parameter that is a ring or decay time
+    /// (each model's Decay, and the snare's Snare decay as well) multiplied by `scale`, then
+    /// brought into its range. Scale 1 returns the sound unchanged, and so does a scale that is
+    /// negative, infinite or not a number; 0 gives the shortest the sound can be. For a kit's per-pad
+    /// Decay control, so the sound keeps its own decay as the starting point.
+    pub fn with_decay_scaled(mut self, scale: f32) -> Self {
+        if scale == 1.0 || !(scale >= 0.0 && scale.is_finite()) {
+            return self;
+        }
+        let specs = self.model.specs();
+        for &i in self.model.decay_times() {
+            self.values[i] = specs[i].sanitize(self.values[i] * scale);
         }
         self
     }

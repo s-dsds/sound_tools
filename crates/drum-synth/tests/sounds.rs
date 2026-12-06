@@ -194,6 +194,26 @@ fn more_decay_rings_longer() {
 }
 
 #[test]
+fn a_larger_decay_scale_rings_longer_for_every_model() {
+    for model in Model::ALL {
+        let (name, s) = factory_sounds().into_iter().find(|(_, s)| s.model == model).unwrap();
+        assert_eq!(s.with_decay_scaled(1.0), s, "{name}");
+        assert_eq!(s.with_decay_scaled(f32::NAN), s, "{name}");
+        assert_eq!(s.with_decay_scaled(-1.0), s, "{name}");
+        let lengths: Vec<f64> = [0.4, 1.0, 2.5]
+            .iter()
+            .map(|&scale| time_to_drop(&play(&s.with_decay_scaled(scale), Hit::default(), 20.0), SR, 40.0).unwrap_or(20.0))
+            .collect();
+        assert!(lengths[0] < lengths[1] && lengths[1] < lengths[2], "{name}: {lengths:?}");
+        // Out of range is held at the range's ends.
+        let huge = s.with_decay_scaled(1e6);
+        for (i, spec) in s.model.specs().iter().enumerate() {
+            assert!(huge.values[i] >= spec.min && huge.values[i] <= spec.max, "{name} {}", spec.key);
+        }
+    }
+}
+
+#[test]
 fn the_kick_drops_in_pitch_onto_a_deep_note() {
     for name in ["Kick", "Punchy kick", "Long sub kick"] {
         let x = play(&sound(name), Hit::default(), 1.0);
@@ -303,7 +323,12 @@ fn a_hit_sounds_the_same_at_44_1_and_96_khz() {
     for (name, s) in factory_sounds() {
         let a = render(&s, Hit::default(), 44_100.0, 6.0).0;
         let b = render(&s, Hit::default(), 96_000.0, 6.0).0;
-        let (la, lb) = (loudness(&a, 44_100.0), loudness(&b, 96_000.0));
+        // Noise feeding long-ringing modes makes the loudness of one hit wander by half a
+        // decibel or so from seed to seed, so compare the mean of a few.
+        let mean_loudness = |rate: f64| -> f32 {
+            (1..=4).map(|seed| loudness(&render(&s, Hit { vary: 0.001, seed, ..Hit::default() }, rate, 6.0).0, rate)).sum::<f32>() / 4.0
+        };
+        let (la, lb) = (mean_loudness(44_100.0), mean_loudness(96_000.0));
         assert!((la - lb).abs() < 1.0, "{name}: {la:.1} LUFS at 44.1 kHz, {lb:.1} at 96 kHz");
         let ta = time_to_drop(&a, 44_100.0, 40.0).unwrap_or(6.0);
         let tb = time_to_drop(&b, 96_000.0, 40.0).unwrap_or(6.0);

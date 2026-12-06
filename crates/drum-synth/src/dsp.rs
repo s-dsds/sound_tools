@@ -36,12 +36,6 @@ pub(crate) fn noise_scale(sample_rate: f64) -> f32 {
     (sample_rate / REFERENCE_RATE).sqrt() as f32
 }
 
-/// Gain that keeps a noise burst striking the modes at the same strength at any sample rate (a
-/// burst of the same length has more frames, and so more energy, at a higher rate).
-pub(crate) fn burst_scale(sample_rate: f64) -> f32 {
-    (REFERENCE_RATE / sample_rate).sqrt() as f32
-}
-
 /// Decibels to gain.
 pub(crate) fn db(v: f32) -> f32 {
     10f32.powf(v / 20.0)
@@ -151,11 +145,48 @@ pub(crate) struct Modes {
     w: [f32; MAX_MODES],
     r: [f32; MAX_MODES],
     ratio: f32,
+    /// Cosine and sine of each mode's rotation as bent, before any flutter.
+    c0: [f32; MAX_MODES],
+    s0: [f32; MAX_MODES],
+    flutter: Flutter,
+}
+
+/// The slow wobble of every mode (see [`Modes::set_flutter`]): a phasor per mode turning at its
+/// own rate, its rotation per control block, and the amplitude factor it last applied.
+struct Flutter {
+    amp: f32,
+    freq: f32,
+    re: [f32; MAX_MODES],
+    im: [f32; MAX_MODES],
+    c: [f32; MAX_MODES],
+    s: [f32; MAX_MODES],
+    last: [f32; MAX_MODES],
+}
+
+impl Flutter {
+    const OFF: Self = Self {
+        amp: 0.0,
+        freq: 0.0,
+        re: [1.0; MAX_MODES],
+        im: [0.0; MAX_MODES],
+        c: [1.0; MAX_MODES],
+        s: [0.0; MAX_MODES],
+        last: [1.0; MAX_MODES],
+    };
 }
 
 impl Modes {
     pub fn new() -> Self {
-        Self { groups: [Group::default(); GROUPS], len: 0, w: [0.0; MAX_MODES], r: [0.0; MAX_MODES], ratio: 1.0 }
+        Self {
+            groups: [Group::default(); GROUPS],
+            len: 0,
+            w: [0.0; MAX_MODES],
+            r: [0.0; MAX_MODES],
+            ratio: 1.0,
+            c0: [1.0; MAX_MODES],
+            s0: [0.0; MAX_MODES],
+            flutter: Flutter::OFF,
+        }
     }
 
     pub fn clear(&mut self) {
@@ -165,6 +196,8 @@ impl Modes {
         }
         self.len = 0;
         self.ratio = 1.0;
+        self.flutter.amp = 0.0;
+        self.flutter.freq = 0.0;
     }
 
     pub fn len(&self) -> usize {
@@ -188,8 +221,11 @@ impl Modes {
         let g = &mut self.groups[k / LANES];
         let l = k % LANES;
         let ratio = f64::from(self.ratio);
-        g.cr[l] = (r * (w * ratio).cos()) as f32;
-        g.ci[l] = (r * (w * ratio).sin()) as f32;
+        let (sin, cos) = (w * ratio).sin_cos();
+        self.c0[k] = cos as f32;
+        self.s0[k] = sin as f32;
+        g.cr[l] = (r * cos) as f32;
+        g.ci[l] = (r * sin) as f32;
         g.a[l] = strike;
         g.b[l] = feed * (1.0 - r * r).max(0.0).sqrt() as f32;
         g.re[l] = 0.0;
@@ -207,9 +243,59 @@ impl Modes {
         for k in 0..self.len {
             let w = (self.w[k] * ratio).min(0.95 * std::f32::consts::PI);
             let (s, c) = w.sin_cos();
+            self.c0[k] = c;
+            self.s0[k] = s;
             let g = &mut self.groups[k / LANES];
             g.cr[k % LANES] = self.r[k] * c;
             g.ci[k % LANES] = self.r[k] * s;
+        }
+    }
+
+    /// Makes every mode wobble slowly from now on, as the modes of a real plate trade energy:
+    /// its amplitude by up to ±`amp` (a fraction) and its frequency by up to ±`freq` (a
+    /// fraction), each at its own rate between `slow` and `fast` Hz and from its own phase, drawn
+    /// from `rng`. Call once the modes are added; [`Modes::flutter`] moves it on.
+    pub fn set_flutter(&mut self, amp: f32, freq: f32, slow: f64, fast: f64, rng: &mut Rng, sample_rate: f64) {
+        let f = &mut self.flutter;
+        f.amp = amp.clamp(0.0, 0.9);
+        f.freq = freq.max(0.0);
+        for k in 0..self.len {
+            let rate = slow * (fast / slow).powf(f64::from(rng.unit()));
+            let step = 2.0 * PI * rate * BLOCK as f64 / sample_rate;
+            let phase = 2.0 * PI * f64::from(rng.unit());
+            f.re[k] = phase.cos() as f32;
+            f.im[k] = phase.sin() as f32;
+            f.c[k] = step.cos() as f32;
+            f.s[k] = step.sin() as f32;
+            // Start each mode at the amplitude its wobble has now, so nothing jumps.
+            f.last[k] = 1.0 + f.amp * f.im[k];
+        }
+    }
+
+    /// Moves the wobble on by one control block (does nothing unless [`Modes::set_flutter`] was
+    /// called for this hit).
+    pub fn flutter(&mut self) {
+        let f = &mut self.flutter;
+        if f.amp == 0.0 && f.freq == 0.0 {
+            return;
+        }
+        for k in 0..self.len {
+            let re = f.re[k] * f.c[k] - f.im[k] * f.s[k];
+            let im = f.re[k] * f.s[k] + f.im[k] * f.c[k];
+            f.re[k] = re;
+            f.im[k] = im;
+            let a = 1.0 + f.amp * im;
+            let m = a / f.last[k];
+            f.last[k] = a;
+            // A small turn added to the rotation, kept on the circle to second order.
+            let d = f.freq * self.w[k] * self.ratio * re;
+            let norm = self.r[k] * (1.0 - 0.5 * d * d);
+            let g = &mut self.groups[k / LANES];
+            let l = k % LANES;
+            g.re[l] *= m;
+            g.im[l] *= m;
+            g.cr[l] = (self.c0[k] - d * self.s0[k]) * norm;
+            g.ci[l] = (self.s0[k] + d * self.c0[k]) * norm;
         }
     }
 
@@ -243,15 +329,17 @@ impl Modes {
     /// they never linger as denormals.
     pub fn level(&mut self) -> f32 {
         let used = self.len.div_ceil(LANES);
+        let f = &self.flutter;
         let mut sum = 0.0f32;
-        for g in &mut self.groups[..used] {
+        for (j, g) in self.groups[..used].iter_mut().enumerate() {
             for l in 0..LANES {
-                let m = g.re[l].abs() + g.im[l].abs();
+                let m = (g.re[l] * g.re[l] + g.im[l] * g.im[l]).sqrt();
                 if m < 1e-12 || !m.is_finite() {
                     g.re[l] = 0.0;
                     g.im[l] = 0.0;
                 } else {
-                    sum += m;
+                    // A wobbling mode may still grow back to the top of its wobble.
+                    sum += if f.amp > 0.0 { m * (1.0 + f.amp) / f.last[j * LANES + l] } else { m };
                 }
             }
         }

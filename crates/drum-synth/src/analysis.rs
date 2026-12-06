@@ -298,6 +298,81 @@ pub fn split_hits(x: &[f32], sample_rate: f64) -> Vec<(usize, usize)> {
     hits
 }
 
+/// Bands and time spans for [`noisiness_grid`]: (low Hz, high Hz) and (from s, to s).
+pub const NOISE_BANDS: [(f64, f64); 4] = [(500.0, 2000.0), (2000.0, 5000.0), (5000.0, 10_000.0), (10_000.0, 16_000.0)];
+pub const NOISE_SPANS: [(f64, f64); 4] = [(0.0, 0.05), (0.05, 0.2), (0.2, 0.6), (0.6, 1.5)];
+
+/// Spectral flatness of white noise (e^-γ): what [`noisiness`] divides by.
+const NOISE_FLATNESS: f64 = 0.561_459_5;
+
+/// How much a band of a hit is a noise continuum rather than a few clean partials: the spectral
+/// flatness (geometric over arithmetic mean of the power of the FFT bins in the band) of
+/// windows about 40 ms long, half overlapping, from `from` to `to` seconds, averaged and divided
+/// by white noise's. About 1 for noise, towards 0 for separate lines with dark gaps between
+/// them; a single decaying mode wider than a bin counts as a little noisy, as it sounds.
+/// Windows where the band is more than 40 dB under its loudest window are left out (recording
+/// hiss is flat too); `None` if none is left.
+pub fn noisiness(x: &[f32], sample_rate: f64, low: f64, high: f64, from: f64, to: f64) -> Option<f32> {
+    flatness(&power_windows(x, sample_rate), sample_rate, low, high, from, to)
+}
+
+/// [`noisiness`] of every band in [`NOISE_BANDS`] over every span in [`NOISE_SPANS`]: [span][band].
+pub fn noisiness_grid(x: &[f32], sample_rate: f64) -> Vec<Vec<Option<f32>>> {
+    let windows = power_windows(x, sample_rate);
+    NOISE_SPANS
+        .iter()
+        .map(|&(from, to)| NOISE_BANDS.iter().map(|&(lo, hi)| flatness(&windows, sample_rate, lo, hi, from, to)).collect())
+        .collect()
+}
+
+/// The windows [`noisiness`] looks at: their length, and the start and bin powers of each.
+struct PowerWindows {
+    len: usize,
+    windows: Vec<(usize, Vec<f64>)>,
+}
+
+fn power_windows(x: &[f32], sample_rate: f64) -> PowerWindows {
+    let len = ((0.04 * sample_rate) as usize).next_power_of_two();
+    let mut windows = vec![];
+    let mut start = 0;
+    while start + len <= x.len() {
+        windows.push((start, spectrum(x, start, len).iter().map(|m| m * m + 1e-30).collect()));
+        start += len / 2;
+    }
+    PowerWindows { len, windows }
+}
+
+fn flatness(w: &PowerWindows, sample_rate: f64, low: f64, high: f64, from: f64, to: f64) -> Option<f32> {
+    let len = w.len;
+    let bin = sample_rate / len as f64;
+    let (k0, k1) = (((low / bin).ceil() as usize).max(1), ((high / bin).floor() as usize).min(len / 2 - 1));
+    if k1 <= k0 || w.windows.is_empty() {
+        return None;
+    }
+    // (start of the window, band power, flatness) of every window over the whole hit, so the gate
+    // knows the band's loudest.
+    let windows: Vec<(usize, f64, f64)> = w
+        .windows
+        .iter()
+        .map(|(start, power)| {
+            let power = &power[k0..=k1];
+            let mean = power.iter().sum::<f64>() / power.len() as f64;
+            let geo = (power.iter().map(|p| p.ln()).sum::<f64>() / power.len() as f64).exp();
+            (*start, mean, geo / mean)
+        })
+        .collect();
+    let top = windows.iter().map(|w| w.1).fold(0.0, f64::max);
+    let chosen: Vec<f64> = windows
+        .iter()
+        .filter(|(start, power, _)| {
+            let centre = (*start + len / 2) as f64 / sample_rate;
+            centre >= from && centre < to && *power > top * 1e-4
+        })
+        .map(|w| w.2)
+        .collect();
+    (!chosen.is_empty()).then(|| (chosen.iter().sum::<f64>() / chosen.len() as f64 / NOISE_FLATNESS) as f32)
+}
+
 /// Band-energy envelopes for comparing hits: `bands` log-spaced bands from `low` to `high` Hz,
 /// in frames of `hop` seconds, `frames` long, in dB relative to the loudest band-frame and
 /// floored `range` dB below it.
@@ -446,4 +521,34 @@ pub fn grid(x: &[f32], sample_rate: f64, times: &[f64], hop: f64, bands: usize, 
         })
         .collect();
     (env.centres, rows)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn noisiness_is_about_1_for_noise_and_near_0_for_a_few_sines() {
+        let sr = 48_000.0;
+        let mut seed = 1u32;
+        let noise: Vec<f32> = (0..48_000)
+            .map(|_| {
+                seed ^= seed << 13;
+                seed ^= seed >> 17;
+                seed ^= seed << 5;
+                seed as f32 / u32::MAX as f32 - 0.5
+            })
+            .collect();
+        let sines: Vec<f32> = (0..48_000)
+            .map(|i| {
+                let t = i as f64 / sr;
+                [2500.0, 3100.0, 4200.0].iter().map(|f| (2.0 * PI * f * t).sin() as f32).sum::<f32>()
+            })
+            .collect();
+        let n = noisiness(&noise, sr, 2000.0, 5000.0, 0.0, 1.0).unwrap();
+        let s = noisiness(&sines, sr, 2000.0, 5000.0, 0.0, 1.0).unwrap();
+        assert!((0.85..1.15).contains(&n), "noise: {n:.2}");
+        assert!(s < 0.1, "sines: {s:.2}");
+        assert!(noisiness(&noise, sr, 2000.0, 5000.0, 2.0, 3.0).is_none(), "nothing after the end");
+    }
 }

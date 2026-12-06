@@ -7,6 +7,7 @@
 //! sound), "all" (every factory sound), or an audio file: each hit in the file is found by its
 //! onset and measured on its own. `<file> onsets` lists every onset with its band levels (to
 //! find hits in a busy recording); `<file> <seconds> [length]` measures the hit at that time.
+//! With DRUM_WAV=dir, rendered sounds are also written there as WAV files.
 
 mod common;
 
@@ -43,9 +44,18 @@ fn main() {
             }
         },
     };
+    // DRUM_WAV=dir: also write each rendered hit there, to listen to or draw.
+    let wav_dir = std::env::var("DRUM_WAV").ok().map(std::path::PathBuf::from);
     for (name, sound) in sounds {
         let (left, _) = render(&sound, hit, RATE, 10.0);
         report(name, &left, RATE, pitch_range(sound.model));
+        if let Some(dir) = &wav_dir {
+            let _ = std::fs::create_dir_all(dir);
+            let file = dir.join(format!("{}.wav", name.to_lowercase().replace(' ', "-")));
+            if let Err(e) = common::write_wav(&file, &[&left], RATE) {
+                eprintln!("{}: {e}", file.display());
+            }
+        }
     }
 }
 
@@ -155,6 +165,7 @@ fn report(name: &str, x: &[f32], sr: f64, pitch: Option<(f64, f64)>) {
         .map(|(hz, db)| format!("{hz:.0}({db:.0})"))
         .collect();
     println!("partials 5-150 ms (Hz(dB)): {}", partials.join(" "));
+    print_noisiness(x, sr);
     // DRUM_GRID=fine: the first 40 ms in 1 ms frames, for looking at attacks.
     let fine = std::env::var("DRUM_GRID").is_ok_and(|v| v == "fine");
     let (times, hop): (&[f64], f64) = if fine {
@@ -168,5 +179,16 @@ fn report(name: &str, x: &[f32], sr: f64, pitch: Option<(f64, f64)>) {
     for (t, row) in times.iter().zip(rows) {
         let cells: Vec<String> = row.iter().map(|v| format!("{:>5.0}", v)).collect();
         println!("{:>5.0} {}", t * 1e3, cells.join(""));
+    }
+}
+
+/// Noisiness (1 = a noise continuum, 0 = separate lines) per band and time span.
+pub fn print_noisiness(x: &[f32], sr: f64) {
+    let grid = noisiness_grid(x, sr);
+    let bands: Vec<String> = NOISE_BANDS.iter().map(|(lo, hi)| format!("{:>8}", format!("{}-{}k", lo / 1000.0, hi / 1000.0))).collect();
+    println!("noisiness     {}", bands.join(""));
+    for (&(from, to), row) in NOISE_SPANS.iter().zip(&grid) {
+        let cells: Vec<String> = row.iter().map(|v| v.map_or(format!("{:>8}", "-"), |v| format!("{v:>8.2}"))).collect();
+        println!("{:>5.0}-{:<5.0}ms {}", from * 1e3, to * 1e3, cells.join(""));
     }
 }

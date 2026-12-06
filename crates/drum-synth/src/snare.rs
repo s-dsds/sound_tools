@@ -35,6 +35,9 @@ const BASE_HZ: f64 = 240.0;
 const RIM_MODES: [(f64, f64, f32); 6] =
     [(870.0, 0.22, 1.0), (1430.0, 0.18, 0.8), (2120.0, 0.15, 0.7), (2890.0, 0.12, 0.55), (3950.0, 0.1, 0.4), (5100.0, 0.08, 0.3)];
 
+/// The specs that are ring or decay times, for [`crate::Sound::with_decay_scaled`].
+pub(crate) const DECAY_TIMES: &[usize] = &[DECAY, SNARE_DECAY];
+
 pub(crate) const SPECS: [Spec; 12] = [
     Spec {
         key: "tune",
