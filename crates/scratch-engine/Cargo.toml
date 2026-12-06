@@ -9,14 +9,12 @@ license.workspace = true
 [features]
 default = []
 # Audio file decoding (off the audio thread only).
-decode = ["dep:symphonia"]
+decode = ["sample-kit/decode"]
 
 [dependencies]
+sample-kit = { path = "../sample-kit" }
 dsp-kit = { path = "../dsp-kit" }
 serde = { workspace = true }
-symphonia = { version = "0.6.1", optional = true, default-features = false, features = [
-    "flac", "wav", "pcm", "ogg", "vorbis", "mp3", "aiff", "opt-simd",
-] }
 
 [[example]]
 name = "render"

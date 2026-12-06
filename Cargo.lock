@@ -780,6 +780,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sample-kit"
+version = "0.1.0"
+dependencies = [
+ "symphonia",
+]
+
+[[package]]
 name = "scratch"
 version = "0.1.0"
 dependencies = [
@@ -800,8 +807,8 @@ name = "scratch-engine"
 version = "0.1.0"
 dependencies = [
  "dsp-kit",
+ "sample-kit",
  "serde",
- "symphonia",
 ]
 
 [[package]]

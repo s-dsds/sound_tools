@@ -1,0 +1,17 @@
+[package]
+name = "sample-kit"
+description = "Audio samples in memory: the decoded data, a peak pyramid for drawing, file decoding."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[features]
+default = []
+# Audio file decoding (off the audio thread only).
+decode = ["dep:symphonia"]
+
+[dependencies]
+symphonia = { version = "0.6.1", optional = true, default-features = false, features = [
+    "flac", "wav", "pcm", "ogg", "vorbis", "mp3", "aiff", "opt-simd",
+] }

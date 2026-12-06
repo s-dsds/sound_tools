@@ -11,13 +11,13 @@
 
 pub mod curve;
 pub mod engine;
-#[cfg(feature = "decode")]
-pub mod loader;
 pub mod moves;
 pub mod preview;
-pub mod sample;
 
 pub use dsp_kit::interp;
+#[cfg(feature = "decode")]
+pub use sample_kit::loader;
+pub use sample_kit::sample;
 
 pub use curve::{Curve, Point, Shape};
 pub use engine::{Controls, Engine, Program, Telemetry, MAX_CUES};
