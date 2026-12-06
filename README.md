@@ -89,12 +89,47 @@ The editor shows the last eight beats of input with the slice a Tape pad is read
 where Chaos fired; the pads light up while they act, in the colour of their trick, with a teal
 ring when Chaos fired them.
 
+## Pads
+
+An MPC-style drum instrument: 64 pads in four banks of sixteen, where each pad stacks up to eight
+layers. A layer is either a **synthesized drum** or a **sample** (a whole file or a slice of one).
+The factory kit has no samples at all: kick, snares, toms, hats, crash and ride are modelled from
+the physics of real drums and tuned against recordings of real ones.
+
+![The Pads editor](docs/pads-editor.png)
+
+- **Pads**: keys from C2 (36) play pads A1 to D16, pad 1 at the bottom left as on an MPC. Click a
+  pad to play it (harder toward its top). Drag a pad onto another to swap them; Ctrl-drag copies.
+  Right-click a pad to rename, copy, paste, clear, colour it, or start it from a factory drum.
+  Each pad has its level, pan, tune, decay, drive, tone and room send. Voices can be mono or poly.
+  Choke groups ("Cut" / "Cut by") work like an open hat silenced by the closed one. A pad can be
+  sent to one of 16 stereo outputs, and can link to another pad so both play together.
+- **Layers**: up to eight per pad, played all together, in turn (round robin) or at random, each
+  within its own velocity range. Every layer has level, pan, tune, fine tune, a start delay (for
+  flams and lining layers up) and velocity to level and to tone. It also has a filter with an
+  envelope, an attack/hold/decay envelope, drive, and for samples a pitch envelope, reverse and
+  gate/release.
+- **Drums without samples**: Kick, Snare, Tom, Hat, Cymbal, Clap and Perc models, with 32 factory
+  sounds. Velocity changes the timbre, not only the level. Humanize makes no two hits the same.
+- **Samples**: drop files from the file manager onto a pad (several files go one per pad) or onto
+  the layer list (one layer each), or use the built-in browser, which previews what you highlight.
+  Supported formats are WAV, FLAC, AIFF, MP3 and Ogg. The waveform view zooms, and its start and
+  end handles snap to zero crossings.
+- **Slicing**: cut a loop at its transients (with a sensitivity) or on an even grid, and put the
+  slices on consecutive pads. "Exclusive" makes the slices cut each other, like a chopped break.
+- **Main bus**: a drum room, glue compression, a soft clipper, humanize and volume, all
+  automatable. Level, pan, tune and decay of the 16 pads of bank A are automatable too.
+- **Kits**: everything is saved with the project; kits can also be saved and loaded as `.padskit`
+  files. Edits can be undone (Ctrl+Z).
+
+Samples are referenced by path, not copied into the project.
+
 ## Build and install
 
 Needs a Rust toolchain. On Linux the editors need X11 and OpenGL at run time (XWayland is fine).
 
 ```sh
-scripts/install.sh        # builds and installs Scratch.clap, Repeater.clap and Glitch.clap in ~/.clap
+scripts/install.sh        # builds and installs Scratch.clap, Repeater.clap, Glitch.clap and Pads.clap in ~/.clap
 cargo test --workspace    # the GUI tests open short-lived windows when a display is available
 ```
 
@@ -109,12 +144,18 @@ cargo run -p repeater --features dev --bin repeater-dev -- --snapshot out.png --
 cargo run -p glitch --features dev --bin glitch-dev -- --active 2,15 --chaos 0.6  # pads held, Chaos on
 cargo run -p glitch --features dev --bin glitch-dev -- --select 20       # a pad open in the pad editor
 cargo run -p glitch --features dev --bin glitch-dev -- --settings        # where the pad keys sit
+cargo run -p pads --features dev --bin pads-dev -- --add-sample 1=loop.wav --layer 2  # a loop layered on the kick
+cargo run -p pads --features dev --bin pads-dev -- --browser ~/Samples  # the browser (options: see src/bin/pads-dev.rs)
 # Every factory move rendered on a file, to listen to the engine without a host:
 cargo run --release -p scratch-engine --features decode --example render -- in.flac out.wav 20 95
 # A scripted Repeater demo over a file:
 cargo run --release -p repeater-engine --example repeater-render -- in.flac out.wav 120
 # Every factory Glitch pad held for a bar, then 8 bars of Chaos, over a file:
 cargo run --release -p glitch-engine --example glitch-render -- in.flac out.wav 120
+# Every factory drum at three velocities, plus a played groove, without samples:
+cargo run --release -p drum-synth --example drum-demo -- target/demo/drum-synth
+# The Pads factory kit playing a beat; with --loop, a file sliced at its transients onto bank B:
+cargo run --release -p pads-engine --example pads-render -- out.wav [bpm] [--loop FILE]
 ```
 
 ## Layout
@@ -125,11 +166,15 @@ cargo run --release -p glitch-engine --example glitch-render -- in.flac out.wav 
 | `crates/scratch-engine` | The scratch sound: record physics, moves, cues, file decoding. No plugin or UI code. |
 | `crates/repeater-engine` | The repeater sound: tape, slice reader, per-repeat progressions, key zones. No plugin or UI code. |
 | `crates/glitch-engine` | The glitch sound: pads of tape tricks (on the repeater engine) and a rack of processors, the factory pads, the seeded Chaos player. No plugin or UI code. |
-| `crates/plugin-kit` | CLAP plumbing shared by all plugins, on top of `clack`: parameters, host edits, host transport and song position, stereo in-place audio, editor window hosting, the tape view. |
+| `crates/sample-kit` | Decoded samples, waveform peaks, file decoding, and slicing (transients, grid, tempo guess). |
+| `crates/drum-synth` | Drums without samples: modal kick, snare, toms, hats, cymbals, clap and percussion, the factory sounds, and tools to measure and fit them against recordings. |
+| `crates/pads-engine` | The Pads sound: kit of 64 pads of synth and sample layers, voices, chokes, links, 16 buses, room, glue and clipper. No plugin or UI code. |
+| `crates/plugin-kit` | CLAP plumbing shared by all plugins, on top of `clack`: parameters, host edits, host transport and song position, stereo in-place audio, editor window hosting, the tape view, the file browser. |
 | `crates/ui-kit` | Immediate-mode UI toolkit: `baseview` window, `femtovg` drawing, widgets. |
 | `plugins/scratch` | The Scratch plugin: parameters, saved state, audio processor, editor. |
 | `plugins/repeater` | The Repeater plugin: parameters, saved state, audio processor, editor. |
 | `plugins/glitch` | The Glitch plugin: parameters, saved pads, audio processor, editor. |
+| `plugins/pads` | The Pads plugin: parameters, kit document with undo, background sample loading, kit files, audio processor, editor. |
 
 The audio thread never allocates, locks or frees: edits are compiled off-thread into a `Program`
 and swapped in whole.
