@@ -20,6 +20,9 @@ use std::sync::Arc;
 
 /// Frames between updates of the slowly moving values.
 const CTRL: u32 = 16;
+/// A synthesized drum is rendered this many frames at a time, counted from the voice's start,
+/// so it sounds (and is found to be over) the same whatever the block sizes.
+const CHUNK: usize = 16;
 /// Fade-in when a sample starts inside the file, and fade-out when it stops inside it.
 const FADE_IN: f64 = 0.001;
 const FADE_OUT: f64 = 0.002;
@@ -138,7 +141,11 @@ pub(crate) struct Voice {
     nominal: f64,
 
     synth: drum_synth::Voice,
-    synth_over: bool,
+    /// The drum's current chunk, and how much of it has been played.
+    synth_buf: [[f32; CHUNK]; 2],
+    synth_pos: usize,
+    /// The drum ended within the current chunk.
+    synth_ending: bool,
 
     attack: u64,
     hold: u64,
@@ -203,7 +210,9 @@ impl Voice {
             fade_out_scale: 0.0,
             nominal: 0.0,
             synth: drum_synth::Voice::new(sample_rate),
-            synth_over: false,
+            synth_buf: [[0.0; CHUNK]; 2],
+            synth_pos: CHUNK,
+            synth_ending: false,
             attack: 0,
             hold: 0,
             plays_out: true,
@@ -245,7 +254,8 @@ impl Voice {
                 let hit = Hit { velocity, tune, vary: s.variation.vary, seed: s.variation.seed };
                 self.synth.start(sound, hit);
                 self.kind = Kind::Synth(sound.model);
-                self.synth_over = false;
+                self.synth_pos = CHUNK;
+                self.synth_ending = false;
                 self.data = None;
                 self.nominal = SYNTH_RING * sr;
             }
@@ -391,7 +401,8 @@ impl Voice {
         let scale = f64::from(self.pv[pp::DECAY] * trim.decay);
         let curve = lv[lp::CURVE];
         if lv[lp::DECAY] >= LAYER_SPECS[lp::DECAY].max {
-            self.plays_out = scale >= 1.0;
+            // Once the decay has begun it runs on: playing out again would jump back up.
+            self.plays_out = scale >= 1.0 && !self.decay.started();
             if !self.plays_out {
                 self.decay.set(scale * self.nominal, curve);
             }
@@ -519,12 +530,11 @@ impl Voice {
         }
     }
 
-    /// Adds the next `out[0].len()` frames to `out`. `scratch` is as long and is overwritten.
-    /// Returns how many frames it covered: all of them, or up to where it ended.
-    pub fn render(&mut self, out: [&mut [f32]; 2], scratch: [&mut [f32]; 2], interp: &Interp, trim: &Trim) -> usize {
+    /// Adds the next `out[0].len()` frames to `out`. Returns how many frames it covered: all of
+    /// them, or up to where it ended.
+    pub fn render(&mut self, out: [&mut [f32]; 2], interp: &Interp, trim: &Trim) -> usize {
         let [out_l, out_r] = out;
-        let [src_l, src_r] = scratch;
-        let n = out_l.len().min(out_r.len()).min(src_l.len()).min(src_r.len());
+        let n = out_l.len().min(out_r.len());
         self.peak = 0.0;
         if !self.active {
             return 0;
@@ -534,15 +544,6 @@ impl Voice {
         if i == n {
             return n;
         }
-        let synth = matches!(self.kind, Kind::Synth(_));
-        if synth {
-            if self.synth_over {
-                src_l[i..n].fill(0.0);
-                src_r[i..n].fill(0.0);
-            } else {
-                self.synth.render(&mut src_l[i..n], &mut src_r[i..n]);
-            }
-        }
         let mut peak = 0.0f32;
         while i < n && self.active {
             if self.tick_left == 0 {
@@ -550,32 +551,31 @@ impl Voice {
                 self.tick_left = CTRL;
             }
             let end = n.min(i + self.tick_left as usize);
-            let done = self.span(i, end, out_l, out_r, src_l, src_r, interp, &mut peak);
+            let done = self.span(i, end, out_l, out_r, interp, &mut peak);
             self.tick_left -= (done - i) as u32;
             i = done;
-        }
-        if synth && self.active && !self.synth_over && !self.synth.active() {
-            self.synth_over = true;
-            self.source_over();
         }
         self.peak = peak;
         i
     }
 
-    /// Renders frames `from..to`; returns where it stopped (earlier if the voice ended).
-    #[allow(clippy::too_many_arguments)]
+    /// The drum's next frame.
     #[inline]
-    fn span(
-        &mut self,
-        from: usize,
-        to: usize,
-        out_l: &mut [f32],
-        out_r: &mut [f32],
-        src_l: &[f32],
-        src_r: &[f32],
-        interp: &Interp,
-        peak: &mut f32,
-    ) -> usize {
+    fn synth_frame(&mut self) -> [f32; 2] {
+        if self.synth_pos == CHUNK {
+            let [l, r] = &mut self.synth_buf;
+            self.synth.render(l, r);
+            self.synth_ending = !self.synth.active();
+            self.synth_pos = 0;
+        }
+        let k = self.synth_pos;
+        self.synth_pos += 1;
+        [self.synth_buf[0][k], self.synth_buf[1][k]]
+    }
+
+    /// Renders frames `from..to`; returns where it stopped (earlier if the voice ended).
+    #[inline]
+    fn span(&mut self, from: usize, to: usize, out_l: &mut [f32], out_r: &mut [f32], interp: &Interp, peak: &mut f32) -> usize {
         let synth = matches!(self.kind, Kind::Synth(_));
         let drive = self.drive;
         let roll = self.roll_coef;
@@ -583,19 +583,29 @@ impl Voice {
         let filter = self.filter;
         let gain_coef = self.gain_coef;
         for j in from..to {
-            // Source and envelope.
-            let [l, r] = if self.tail > 0 {
-                [0.0; 2]
-            } else {
+            // Source and envelope. Where the source ends, the filter may ring on from this very
+            // frame (fed silence), so no frame is skipped.
+            let [l, r] = 'source: {
+                if self.tail > 0 {
+                    break 'source [0.0; 2];
+                }
+                if synth && self.synth_ending && self.synth_pos == CHUNK {
+                    self.synth_ending = false;
+                    self.source_over();
+                    if !self.active {
+                        return j;
+                    }
+                    break 'source [0.0; 2];
+                }
                 let Some(env) = self.envelope() else {
                     self.source_over();
                     if !self.active {
                         return j;
                     }
-                    continue;
+                    break 'source [0.0; 2];
                 };
                 let src = if synth {
-                    [src_l[j], src_r[j]]
+                    self.synth_frame()
                 } else {
                     match self.read(interp) {
                         Some(frame) => frame,
@@ -604,7 +614,7 @@ impl Voice {
                             if !self.active {
                                 return j;
                             }
-                            [0.0; 2]
+                            break 'source [0.0; 2];
                         }
                     }
                 };

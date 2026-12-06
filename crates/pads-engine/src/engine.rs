@@ -20,7 +20,7 @@
 use crate::glue::Glue;
 use crate::kit::{factory_kit, lp, pp, Kit, Layer, BANK_PADS, LAYERS, LAYER_SPECS, OUTPUTS, PADS, PAD_PARAMS, PAD_SPECS};
 use crate::room::{Room, RoomParams};
-use crate::tools::{db, pan_gains, Clip, Clipper, Drive, Rng, Saturator};
+use crate::tools::{db, finite_or_zero, pan_gains, Clip, Clipper, Drive, Rng, Saturator};
 use crate::voice::{Start, Trim, Variation, Voice};
 use dsp_kit::filter::{one_pole_coef, OnePole};
 use crate::interp::Interp;
@@ -37,7 +37,7 @@ const CHOKE_TIME: f64 = 0.008;
 const MONO_TIME: f64 = 0.005;
 const STEAL_TIME: f64 = 0.003;
 const ALL_OFF_TIME: f64 = 0.010;
-/// Humanize at 1: level, pitch and timing spread of a hit.
+/// Humanize at 1: level and pitch spread of a hit, and how late it can come.
 const HUMANIZE_DB: f32 = 1.5;
 const HUMANIZE_SEMITONES: f32 = 0.1;
 const HUMANIZE_MS: f32 = 3.0;
@@ -46,7 +46,7 @@ const VEL_CURVE_BASE: f32 = 3.0;
 /// Tilt EQ: pivot and the gain at each end at full tone.
 const TILT_HZ: f64 = 700.0;
 const TILT_DB: f32 = 6.0;
-/// Time constant of pad level, pan, send and tone changes.
+/// Time constant of pad level, pan, send and tone changes, and of the volume and room level.
 const PAD_GAIN_TIME: f64 = 0.005;
 /// How long a pad's processing runs on after its last voice, for its filters to settle.
 const PAD_RING: f64 = 0.005;
@@ -109,8 +109,8 @@ pub struct Controls {
     pub glue: f32,
     /// 0..=1: soft-clip drive on the main output.
     pub clip: f32,
-    /// 0..=1: how much each hit varies: the synth's own variation, and for sample layers up to
-    /// ±1.5 dB, ±10 cents and 0..3 ms late.
+    /// 0..=1: how much each hit varies: every layer comes 0..3 ms late, synth layers vary as
+    /// their model does, sample layers by up to ±1.5 dB and ±10 cents.
     pub humanize: f32,
     /// Pads of bank A.
     pub trims: [PadTrim; BANK_PADS],
@@ -168,7 +168,7 @@ pub struct Telemetry {
     pub voices: usize,
     /// Peak of the main output in the last block, left and right.
     pub peak: [f32; 2],
-    /// Most gain reduction of the glue in the last block, in dB (0 or more).
+    /// Most gain reduction of the glue in the last block, in dB (0 or more), before its make-up.
     pub glue_reduction: f32,
 }
 
@@ -270,7 +270,6 @@ pub struct Engine {
     dirty: [usize; OUTPUTS],
     rendered: usize,
     pad_sum: [Vec<f32>; 2],
-    scratch: [Vec<f32>; 2],
     send: [Vec<f32>; 2],
     wet: [Vec<f32>; 2],
     room: Room,
@@ -313,7 +312,6 @@ impl Engine {
             dirty: [0; OUTPUTS],
             rendered: 0,
             pad_sum: buffer(),
-            scratch: buffer(),
             send: buffer(),
             wet: buffer(),
             room: Room::new(sr),
@@ -358,16 +356,24 @@ impl Engine {
     }
 
     /// Plays `kit` from now on and returns the previous one, for the caller to drop off the
-    /// audio thread.
+    /// audio thread (always `Some`).
     ///
     /// Sounding voices keep what they play. A voice whose pad and layer slot still holds the
     /// same kind of source (the same drum model, or the same sample data) takes on the new
     /// parameter values, so a knob turned while a cymbal rings is heard on it; a muted layer's
     /// voices fade out; a voice whose slot changed just plays out.
     ///
-    /// Voices hold clones of the `Arc<SampleData>` they play and drop them when they end: the
-    /// caller must keep every sample it puts in a kit alive elsewhere until it has taken the kit
-    /// back (and the voices are over), so that the audio thread never frees one.
+    /// # Samples must never be freed here
+    ///
+    /// The engine clones the `Arc<SampleData>` of a kit or an audition into its voices and drops
+    /// those clones whenever they end, at times the caller cannot see (a sample's last frame, a
+    /// choke, a filter's ring-out starting, an audition reaching its end, an empty file passed
+    /// to [`Engine::audition`]). So the caller keeps a registry of every sample it has ever put
+    /// in a kit or passed to `audition`, and drops one, off the audio thread, only once
+    /// [`Arc::strong_count`] is 1: the engine can only clone a sample from a copy it already
+    /// holds, so once it holds none it never will again, and the count cannot rise behind the
+    /// caller's back.
+    #[must_use = "the previous kit must be dropped off the audio thread"]
     pub fn set_kit(&mut self, kit: Arc<Kit>) -> Option<Arc<Kit>> {
         let old = std::mem::replace(&mut self.kit, kit);
         self.load_pad_values();
@@ -392,9 +398,12 @@ impl Engine {
     }
 
     /// Previews a file on the main output (after the glue and clip, before the volume), from its
-    /// start at its own pitch; `None` stops. Returns the previous file, if one was still
-    /// playing, for the caller to drop; a replaced or stopped file fades out over 5 ms. As with
-    /// [`Engine::set_kit`], the caller keeps every file it passes alive elsewhere.
+    /// start at its own pitch; `None` (or an empty file) stops. Returns the previous file, if
+    /// one was still playing; a replaced or stopped file fades out over 5 ms. The caller keeps
+    /// every file it passes here in its registry, as explained at [`Engine::set_kit`]: the
+    /// engine may drop its copy at any time (when the file ends), and drops an empty file at
+    /// once.
+    #[must_use = "the previous file must be dropped off the audio thread"]
     pub fn audition(&mut self, sample: Option<Arc<SampleData>>) -> Option<Arc<SampleData>> {
         let previous = self.audition.take();
         if let Some(mut old) = previous.as_ref().map(|a| Audition { data: Arc::clone(&a.data), pos: a.pos, speed: a.speed, level: a.level }) {
@@ -428,9 +437,11 @@ impl Engine {
         }
         let velocity = velocity.min(1.0);
         let variation = self.variation();
-        self.trigger(pad, velocity, &variation);
+        // The voices of this hit start from here on: neither pad's cut silences them.
+        let hit = self.stamp + 1;
+        self.trigger(pad, velocity, &variation, hit);
         if let Some(link) = self.link(pad) {
-            self.trigger(link, velocity, &variation);
+            self.trigger(link, velocity, &variation, hit);
         }
     }
 
@@ -507,11 +518,12 @@ impl Engine {
             vary: h,
             seed: r.next_u32(),
         };
-        (variation, HUMANIZE_MS * h * r.bipolar())
+        (variation, HUMANIZE_MS * h * r.unit())
     }
 
-    /// Plays one pad (not its link).
-    fn trigger(&mut self, pad: usize, velocity: f32, &(variation, offset_ms): &(Variation, f32)) {
+    /// Plays one pad (not its link). Voices stamped `hit` or later belong to the same hit and
+    /// are not cut.
+    fn trigger(&mut self, pad: usize, velocity: f32, &(variation, offset_ms): &(Variation, f32), hit: u64) {
         let values = self.pads[pad].values;
         let curve = values[pp::VEL_CURVE];
         let velocity = if curve == 0.0 { velocity } else { velocity.powf(VEL_CURVE_BASE.powf(curve)).clamp(0.0, 1.0) };
@@ -520,7 +532,7 @@ impl Engine {
         // Cut groups and mono: fade what this hit silences, before it starts.
         let cut = values[pp::CUT];
         let mono = values[pp::VOICES] == 0.0;
-        for v in self.voices.iter_mut().filter(|v| v.active && !v.fading) {
+        for v in self.voices.iter_mut().filter(|v| v.active && !v.fading && v.stamp < hit) {
             if mono && v.pad == pad {
                 v.fade(MONO_TIME);
             } else if cut != 0.0 && self.pads[v.pad].values[pp::CUT_BY] == cut {
@@ -570,8 +582,12 @@ impl Engine {
         let trim = self.trim(pad);
         for &i in chosen {
             let Some(layer) = &layers[i] else { continue };
+            // A sample still loading (or an empty slice) plays nothing: it must not take a slot.
+            if !layer.source.is_synth() && layer.source.frames().is_none() {
+                continue;
+            }
             let values = layer_values(layer);
-            let delay_ms = (values[lp::DELAY] + offset_ms).max(0.0);
+            let delay_ms = values[lp::DELAY] + offset_ms;
             let wait = (f64::from(delay_ms) * 1e-3 * self.sample_rate).round() as u32;
             self.stamp += 1;
             let start = Start {
@@ -673,7 +689,6 @@ impl Engine {
             written,
             dirty,
             pad_sum,
-            scratch,
             send,
             telemetry,
             pad_gain_coef,
@@ -701,8 +716,7 @@ impl Engine {
                 let k = mask.trailing_zeros() as usize;
                 mask &= mask - 1;
                 let v = &mut voices[k];
-                let [a, b] = &mut *scratch;
-                covered = covered.max(v.render([&mut *sum_l, &mut *sum_r], [&mut a[..n], &mut b[..n]], interp, &voice_trim));
+                covered = covered.max(v.render([&mut *sum_l, &mut *sum_r], interp, &voice_trim));
                 if !v.active {
                     state.voices &= !(1u128 << k);
                 }
@@ -820,35 +834,44 @@ impl Engine {
             return;
         }
         let [main_l, main_r] = &mut self.buses[0];
-        let (from, to) = (self.room_gain, c.room);
+        let coef = self.pad_gain_coef;
+        let mut g = self.room_gain;
         for i in 0..n {
-            let g = if from == to { to } else { from + (to - from) * (i + 1) as f32 / n as f32 };
+            g = follow(g, c.room, coef);
             main_l[i] += wet_l[i] * g;
             main_r[i] += wet_r[i] * g;
         }
-        self.room_gain = to;
+        self.room_gain = g;
         self.written[0] = true;
         self.dirty[0] = n;
     }
 
     /// Glue, clip, audition and volume on the main bus.
+    ///
+    /// The glue, the clipper and the volume glide carry state from frame to frame; when nothing
+    /// was written they still go through the silent frames (or are already where silence would
+    /// leave them), so the output does not depend on the block size.
     fn render_main(&mut self, n: usize, c: &Controls) {
+        let clip = Clip::new(c.clip);
+        if clip.is_none() {
+            self.clipper.reset();
+        } else if !self.written[0] && !self.clipper.at_rest() {
+            // Its first silent frame still sounds: the bus is silent up to here, so clip it.
+            self.written[0] = true;
+            self.dirty[0] = n;
+        }
         let [main_l, main_r] = &mut self.buses[0];
         let (main_l, main_r) = (&mut main_l[..n], &mut main_r[..n]);
         if self.written[0] {
             self.glue.process(main_l, main_r, c.glue);
-            match Clip::new(c.clip) {
-                Some(clip) => {
-                    for (l, r) in main_l.iter_mut().zip(main_r.iter_mut()) {
-                        *l = self.clipper.tick(0, *l, &clip);
-                        *r = self.clipper.tick(1, *r, &clip);
-                    }
+            if let Some(clip) = clip {
+                for (l, r) in main_l.iter_mut().zip(main_r.iter_mut()) {
+                    *l = self.clipper.tick(0, *l, &clip);
+                    *r = self.clipper.tick(1, *r, &clip);
                 }
-                None => self.clipper.reset(),
             }
         } else {
-            self.glue.rest(n);
-            self.clipper.reset();
+            self.glue.rest(n, c.glue);
         }
 
         if self.audition.is_some() || self.audition_tail_pos < self.audition_tail_len {
@@ -873,15 +896,23 @@ impl Engine {
             self.dirty[0] = n;
         }
 
-        let (from, to) = (self.volume, c.volume);
-        if self.written[0] && !(from == 1.0 && to == 1.0) {
-            for (i, (l, r)) in main_l.iter_mut().zip(main_r.iter_mut()).enumerate() {
-                let g = if from == to { to } else { from + (to - from) * (i + 1) as f32 / n as f32 };
+        let coef = self.pad_gain_coef;
+        let mut g = self.volume;
+        if !self.written[0] {
+            for _ in 0..n {
+                if g == c.volume {
+                    break;
+                }
+                g = follow(g, c.volume, coef);
+            }
+        } else if !(g == 1.0 && c.volume == 1.0) {
+            for (l, r) in main_l.iter_mut().zip(main_r.iter_mut()) {
+                g = follow(g, c.volume, coef);
                 *l *= g;
                 *r *= g;
             }
         }
-        self.volume = to;
+        self.volume = g;
 
         let mut peak = [0.0f32; 2];
         if self.written[0] {
@@ -916,11 +947,12 @@ fn layer_values(layer: &Layer) -> [f32; crate::kit::LAYER_PARAMS] {
     std::array::from_fn(|i| LAYER_SPECS[i].sanitize(layer.values[i]))
 }
 
-/// One step of a smoothed gain toward its target, landing on it when close.
+/// One step of a smoothed gain toward its target, landing on it when close (or when the step
+/// has become too small to change an `f32`).
 #[inline]
 fn follow(value: f32, target: f32, coef: f32) -> f32 {
     let next = value + (target - value) * coef;
-    if (next - target).abs() <= 1e-6 {
+    if (next - target).abs() <= 1e-6 || next == value {
         target
     } else {
         next
@@ -930,11 +962,7 @@ fn follow(value: f32, target: f32, coef: f32) -> f32 {
 /// Finite and within ±16 (+24 dBFS).
 #[inline]
 fn safe(x: f32) -> f32 {
-    if x.is_finite() {
-        x.clamp(-16.0, 16.0)
-    } else {
-        0.0
-    }
+    finite_or_zero(x).clamp(-16.0, 16.0)
 }
 
 #[cfg(test)]

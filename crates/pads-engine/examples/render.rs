@@ -291,8 +291,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     engine.controls.room_decay = 0.7;
     engine.controls.room_damp = 0.55;
     engine.controls.glue = 0.3;
-    // Stacked hits peak above 0 dBFS at full volume.
-    engine.controls.volume = 0.7;
+    // Some headroom: at full volume, stacked full-velocity hits come within 1 dB of full scale.
+    engine.controls.volume = 0.8;
     engine.controls.humanize = 0.3;
     let mut player = Player::new(engine);
 

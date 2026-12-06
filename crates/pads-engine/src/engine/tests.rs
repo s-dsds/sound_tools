@@ -19,7 +19,7 @@ fn dry() -> Controls {
 fn engine(kit: Kit) -> Engine {
     let mut e = Engine::new(SR, MAX_BLOCK);
     e.controls = dry();
-    e.set_kit(Arc::new(kit));
+    drop(e.set_kit(Arc::new(kit)));
     e
 }
 
@@ -800,15 +800,21 @@ fn clip_holds_the_main_output_to_full_scale_and_leaves_quiet_parts_alone() {
 #[test]
 fn volume_scales_the_main_output_without_steps() {
     let file = mono(vec![0.5; 48_000]);
-    let mut e = engine(one_pad(Pad::new().with_layer(sample_layer(&file))));
-    e.controls.volume = 0.5;
-    e.note_on(0, 1.0);
-    let out = left(&render(&mut e, 4800));
-    assert!(out[..BLOCK].windows(2).all(|w| w[1] <= w[0]), "it glides from the last volume");
-    assert!(out[BLOCK..].iter().all(|&v| v == 0.25));
-    e.controls.volume = 2.0;
-    let out = left(&render(&mut e, BLOCK));
-    assert!(out.windows(2).all(|w| w[1] >= w[0]) && out[BLOCK - 1] == 1.0);
+    // It glides from the last volume (5 ms time constant), whatever the block size, then holds.
+    let glide = 3600;
+    for block in [BLOCK, 7, 500] {
+        let mut e = engine(one_pad(Pad::new().with_layer(sample_layer(&file))));
+        e.controls.volume = 0.5;
+        e.note_on(0, 1.0);
+        let out = left(&render_all(&mut e, 4800, block).swap_remove(0));
+        let bad = out[..glide].windows(2).position(|w| w[1] > w[0]);
+        assert!(bad.is_none(), "block {block}: {bad:?} {:?}", bad.map(|k| &out[k.saturating_sub(2)..k + 3]));
+        assert!(out[..48].iter().all(|&v| v > 0.3), "block {block}: not a jump");
+        assert!(out[glide..].iter().all(|&v| v == 0.25), "block {block}");
+        e.controls.volume = 2.0;
+        let out = left(&render_all(&mut e, 4800, block).swap_remove(0));
+        assert!(out.windows(2).all(|w| w[1] >= w[0]) && out[..48].iter().all(|&v| v < 0.5) && out[glide..].iter().all(|&v| v == 1.0));
+    }
 }
 
 // ---- humanize -----------------------------------------------------------------------------
@@ -816,6 +822,12 @@ fn volume_scales_the_main_output_without_steps() {
 /// A short pattern with room and glue: the main bus. The factory kit and a sample pad, or (with
 /// `synth` false) sample pads only.
 fn performance(humanize: f32, block: usize, synth: bool) -> Vec<[f32; 2]> {
+    let c = Controls::default();
+    performance_with(humanize, block, synth, Controls { glue: 0.3, ..c })
+}
+
+/// [`performance`] with other controls.
+fn performance_with(humanize: f32, block: usize, synth: bool, controls: Controls) -> Vec<[f32; 2]> {
     let mut kit = if synth { factory_kit() } else { Kit::new() };
     if !synth {
         let hit = |seed: u64, frames: usize| mono(noise(frames, seed));
@@ -828,9 +840,8 @@ fn performance(humanize: f32, block: usize, synth: bool) -> Vec<[f32; 2]> {
     }
     kit.pads[16] = Pad::new().with_layer(sample_layer(&mono(noise(3000, 10))).with("tune", 3.0));
     let mut e = Engine::new(SR, MAX_BLOCK);
-    e.set_kit(Arc::new(kit));
-    e.controls.humanize = humanize;
-    e.controls.glue = 0.3;
+    drop(e.set_kit(Arc::new(kit)));
+    e.controls = Controls { humanize, ..controls };
     let mut out = Vec::new();
     for (step, pads) in [&[0usize, 6][..], &[6], &[2, 6, 16], &[6], &[0, 10], &[16], &[2, 8], &[13]].iter().enumerate() {
         for &p in *pads {
@@ -860,22 +871,30 @@ fn humanize_zero_repeats_bit_for_bit_and_hits_repeat_exactly() {
 
 #[test]
 fn the_output_does_not_depend_on_the_block_size() {
-    // Everything this engine does is stepped per frame or on a grid counted from each voice's
-    // start, so samples, room and glue come out the same in any block size; synthesized drums
-    // too, as far as the synth's voices are block-size independent.
+    // Everything here is stepped per frame or on a grid counted from each voice's (or the
+    // room's) start; synthesized drums are rendered in chunks on that grid too. So the output
+    // is the same in any block size, with the room on or off (when off, the main bus goes
+    // unwritten between hits and the glue, clipper and volume glide rest through the silence).
     let worst = |x: &[[f32; 2]], y: &[[f32; 2]]| {
         assert_eq!(x.len(), y.len());
         x.iter().zip(y).map(|(p, q)| (p[0] - q[0]).abs().max((p[1] - q[1]).abs())).fold(0.0f32, f32::max)
     };
-    let a = performance(0.0, BLOCK, false);
-    assert!(peak2(&a) > 0.1);
-    for block in [500, 37, 1] {
-        assert_eq!(worst(&a, &performance(0.0, block, false)), 0.0, "block {block}");
-    }
-    let a = performance(0.0, BLOCK, true);
-    for block in [500, 37] {
-        let w = worst(&a, &performance(0.0, block, true));
-        assert!(w < 1e-3, "block {block}: {w}");
+    let c = Controls::default();
+    let mixes = [
+        Controls { glue: 0.3, ..c },
+        Controls { room: 0.0, glue: 1.0, ..c },
+        Controls { room: 0.0, glue: 1.0, clip: 0.4, volume: 0.6, ..c },
+        Controls { room: 0.6, room_size: 0.9, room_decay: 3.0, glue: 1.0, clip: 0.6, ..c },
+    ];
+    for (m, mix) in mixes.iter().enumerate() {
+        for synth in [false, true] {
+            let a = performance_with(0.0, BLOCK, synth, *mix);
+            assert!(peak2(&a) > 0.1);
+            for block in [MAX_BLOCK, 500, 37, 1] {
+                let w = worst(&a, &performance_with(0.0, block, synth, *mix));
+                assert_eq!(w, 0.0, "mix {m}, synth {synth}, block {block}");
+            }
+        }
     }
 }
 
@@ -932,7 +951,7 @@ fn a_kit_swap_while_a_voice_sounds_does_not_click_and_an_edit_reaches_it() {
     assert!(steps < slope * 1.05, "{steps} vs {slope}");
     assert!((peak(&out[9600..14_400]) - 0.5 * 10f32.powf(-0.6)).abs() < 0.005, "{}", peak(&out[9600..14_400]));
     // A pad edit reaches it too.
-    e.set_kit(Arc::new(one_pad(Pad::new().with_layer(layer.clone().with("level", -12.0)).with("pan", 1.0))));
+    drop(e.set_kit(Arc::new(one_pad(Pad::new().with_layer(layer.clone().with("level", -12.0)).with("pan", 1.0)))));
     let after = render(&mut e, 4800);
     assert!(peak(&left(&after[2400..])) < 1e-4);
 
@@ -941,7 +960,7 @@ fn a_kit_swap_while_a_voice_sounds_does_not_click_and_an_edit_reaches_it() {
     e.note_on(0, 1.0);
     render(&mut e, 4800);
     let other = mono(vec![0.0; 10]);
-    e.set_kit(Arc::new(one_pad(Pad::new().with_layer(sample_layer(&other).with("level", -40.0)))));
+    drop(e.set_kit(Arc::new(one_pad(Pad::new().with_layer(sample_layer(&other).with("level", -40.0))))));
     let out = left(&render(&mut e, 4800));
     assert!((peak(&out) - 0.5).abs() < 0.01);
     // A muted slot fades out.
@@ -950,12 +969,12 @@ fn a_kit_swap_while_a_voice_sounds_does_not_click_and_an_edit_reaches_it() {
     render(&mut e, 4800);
     let mut muted = layer;
     muted.mute = true;
-    e.set_kit(Arc::new(one_pad(Pad::new().with_layer(muted))));
+    drop(e.set_kit(Arc::new(one_pad(Pad::new().with_layer(muted)))));
     let out = left(&render(&mut e, 10 * MS));
     assert_eq!(e.telemetry().voices, 0);
     assert!(out.windows(2).all(|w| (w[1] - w[0]).abs() < 0.02));
     e.note_on(0, 1.0);
-    e.set_kit(Arc::new(Kit::new()));
+    drop(e.set_kit(Arc::new(Kit::new())));
     render(&mut e, 4800);
     assert_eq!(e.telemetry().voices, 0, "a muted layer never started");
 }
@@ -964,11 +983,11 @@ fn a_kit_swap_while_a_voice_sounds_does_not_click_and_an_edit_reaches_it() {
 fn a_synth_voice_takes_layer_edits_while_it_rings() {
     let kit = |level: f32| Arc::new(Kit::new().with_pad(0, Pad::new().with_layer(Layer::synth(Sound::new(Model::Cymbal)).with("level", level))));
     let mut e = engine(Kit::new());
-    e.set_kit(kit(0.0));
+    drop(e.set_kit(kit(0.0)));
     e.note_on(0, 1.0);
     render(&mut e, 4800);
     let before = rms(&left(&render(&mut e, 4800)));
-    e.set_kit(kit(-60.0));
+    drop(e.set_kit(kit(-60.0)));
     render(&mut e, 4800);
     let after = rms(&left(&render(&mut e, 4800)));
     assert!(before > 1e-3 && after < before * 0.01, "{before} {after}");
@@ -1058,7 +1077,7 @@ fn audition_plays_a_file_and_stops_without_a_click() {
     assert!(!e.bus_active(0));
     // To its end, at its own pitch, and then the engine lets go of it.
     let slow = Arc::new(SampleData::new(vec![vec![0.5; 2400]], 24_000.0));
-    e.audition(Some(slow.clone()));
+    drop(e.audition(Some(slow.clone())));
     let out = left(&render(&mut e, 9600));
     assert!(out[100..4700].iter().all(|v| (v - 0.5).abs() < 0.01));
     assert!(out[4900..].iter().all(|&v| v == 0.0));
@@ -1075,7 +1094,7 @@ fn voices_hold_their_sample_and_let_go_of_it_when_they_end() {
     e.note_on(0, 1.0);
     render(&mut e, BLOCK);
     let held = Arc::strong_count(&file);
-    e.set_kit(Arc::new(Kit::new()));
+    drop(e.set_kit(Arc::new(Kit::new())));
     // The kit is gone; the voice still plays from its own reference.
     let out = left(&render(&mut e, BLOCK));
     assert!(out.iter().all(|&v| v == 0.25));
@@ -1095,7 +1114,7 @@ fn hits_last_as_long_at_other_sample_rates() {
         let mut e = Engine::new(sr, MAX_BLOCK);
         e.controls = dry();
         let file = Arc::new(SampleData::new(vec![vec![0.5; 48_000]], SR));
-        e.set_kit(Arc::new(one_pad(Pad::new().with_layer(sample_layer(&file).with("decay", 200.0)))));
+        drop(e.set_kit(Arc::new(one_pad(Pad::new().with_layer(sample_layer(&file).with("decay", 200.0))))));
         e.note_on(0, 1.0);
         let mut frames = 0;
         while e.telemetry().voices > 0 || frames == 0 {
@@ -1165,9 +1184,10 @@ fn random_kits_notes_controls_and_block_sizes_stay_finite_and_bounded() {
         Arc::new(kit)
     };
     assert_eq!(LAYER_SPECS.len(), LAYER_PARAMS);
+    crate::tools::NON_FINITE.with(|n| n.set(0));
     for round in 0..3 {
         let mut e = Engine::new([44_100.0, 48_000.0, 96_000.0][round], 300);
-        e.set_kit(random_kit(&mut r));
+        drop(e.set_kit(random_kit(&mut r)));
         for _ in 0..400 {
             match r.below(10) {
                 0..=3 => e.note_on(r.below(PADS + 2), wild(&mut r, 0.0, 1.0)),
@@ -1187,12 +1207,12 @@ fn random_kits_notes_controls_and_block_sizes_stay_finite_and_bounded() {
                 }
                 6 => {
                     if r.below(4) == 0 {
-                        e.set_kit(random_kit(&mut r));
+                        drop(e.set_kit(random_kit(&mut r)));
                     }
                 }
                 7 => {
                     if r.below(4) == 0 {
-                        e.audition(Some(files[r.below(files.len())].clone()));
+                        drop(e.audition(Some(files[r.below(files.len())].clone())));
                     } else if r.below(8) == 0 {
                         e.all_off();
                     } else if r.below(20) == 0 {
@@ -1211,4 +1231,139 @@ fn random_kits_notes_controls_and_block_sizes_stay_finite_and_bounded() {
             assert!(t.pads.iter().all(|p| (0.0..=1.0).contains(p)) && t.voices <= POOL && t.glue_reduction.is_finite());
         }
     }
+    // The guards on the way to the output never had to replace a non-finite value.
+    assert_eq!(crate::tools::NON_FINITE.with(|n| n.get()), 0);
+}
+
+// ---- review fixes ---------------------------------------------------------------------------
+
+/// Largest second difference of `x[from..to]`: a smooth signal's is small, a gap or step's large.
+fn roughness(x: &[f32], from: usize, to: usize) -> f32 {
+    (from.max(1)..to.min(x.len() - 1)).map(|k| (x[k + 1] - 2.0 * x[k] + x[k - 1]).abs()).fold(0.0, f32::max)
+}
+
+#[test]
+fn a_resonant_filter_rings_on_without_a_gap_where_the_envelope_ends() {
+    let tone = mono(sine(1000.0, 0.5, 48_000, SR));
+    let layer = sample_layer(&tone)
+        .with("filter", 1.0)
+        .with("cutoff", 1000.0)
+        .with("resonance", 1.0)
+        .with("decay", 20.0)
+        .with("curve", 0.0);
+    let mut e = engine(one_pad(Pad::new().with_layer(layer)));
+    e.note_on(0, 1.0);
+    let out = left(&render(&mut e, 2560));
+    // Hold (0.1 ms, 5 frames) and decay (20 ms) end here; the filter rings on from that frame.
+    let end = 5 + 960;
+    let before = roughness(&out, end - 200, end - 5);
+    let around = roughness(&out, end - 3, end + 4);
+    assert!(around < 2.0 * before + 1e-3, "before {before}, around the end {around}");
+    assert!(out[end..end + 20].iter().any(|v| v.abs() > 1e-3), "it rings on");
+}
+
+#[test]
+fn a_decay_change_while_a_voice_fades_never_brings_it_back_up() {
+    let file = mono(vec![0.5; 96_000]);
+    // A layer that plays out, shortened by the trim, which then goes back past 1; and a decaying
+    // layer edited to play out.
+    for kit_edit in [false, true] {
+        let layer = sample_layer(&file).with("decay", if kit_edit { 400.0 } else { 10_000.0 });
+        let mut e = engine(one_pad(Pad::new().with_layer(layer.clone())));
+        if !kit_edit {
+            e.controls.trims[0].decay = 0.25;
+        }
+        e.note_on(0, 1.0);
+        let mut out = left(&render(&mut e, 4800));
+        assert!(out[4799] < 0.5, "it decays");
+        if kit_edit {
+            drop(e.set_kit(Arc::new(one_pad(Pad::new().with_layer(layer.with("decay", 10_000.0))))));
+        } else {
+            e.controls.trims[0].decay = 1.5;
+        }
+        out.extend(left(&render(&mut e, 4800)));
+        let rise = out.windows(2).map(|w| w[1] - w[0]).fold(0.0f32, f32::max);
+        assert!(rise <= 1e-6, "kit edit {kit_edit}: rises by {rise}");
+        assert!(out[9599] < out[4799], "kit edit {kit_edit}: it decays on");
+    }
+}
+
+#[test]
+fn glue_turned_off_in_silence_leaves_no_make_up_behind() {
+    let file = mono(sine(120.0, 0.5, 2400, SR));
+    let pad = || one_pad(Pad::new().with_layer(sample_layer(&file)));
+    let mut e = engine(pad());
+    e.controls.glue = 1.0;
+    e.note_on(0, 1.0);
+    render(&mut e, 4800);
+    // Silence (nothing written to the main bus: the room is off), then the glue goes off and
+    // its reduction lets go.
+    render(&mut e, 2400);
+    e.controls.glue = 0.0;
+    render(&mut e, 4 * 48_000);
+    e.note_on(0, 1.0);
+    let glued = render(&mut e, 4800);
+    let mut d = engine(pad());
+    d.note_on(0, 1.0);
+    assert_eq!(glued, render(&mut d, 4800));
+}
+
+#[test]
+fn a_pad_linked_to_a_pad_of_its_own_choke_group_sounds_with_it() {
+    let file = mono(vec![0.25; 48_000]);
+    let hat = || Pad::new().with_layer(sample_layer(&file)).with("cut", 1.0).with("cut_by", 1.0);
+    let kit = Kit::new().with_pad(0, hat().with("link", 17.0)).with_pad(16, hat());
+    let mut e = engine(kit);
+    e.note_on(0, 1.0);
+    let out = render(&mut e, 4800);
+    assert_eq!(e.telemetry().voices, 2);
+    assert!((left(&out)[4799] - 0.5).abs() < 1e-6, "{}", left(&out)[4799]);
+    // A later hit still cuts both.
+    e.note_on(16, 1.0);
+    render(&mut e, 4800);
+    assert_eq!(e.telemetry().voices, 1);
+}
+
+#[test]
+fn humanize_delays_every_hit_by_zero_to_three_ms_and_never_brings_one_early() {
+    // Short DC blips, so the first non-zero frame is the onset.
+    let blip = mono(vec![0.5; 100]);
+    let kit = Kit::new()
+        .with_pad(0, Pad::new().with_layer(sample_layer(&blip)))
+        .with_pad(1, Pad::new().with_layer(sample_layer(&blip).with("delay", 10.0)));
+    let mut e = engine(kit);
+    e.controls.humanize = 1.0;
+    for (pad, delay) in [(0, 0), (1, 10 * MS)] {
+        let mut onsets = Vec::new();
+        for _ in 0..60 {
+            e.note_on(pad, 1.0);
+            let out = left(&render(&mut e, 1600));
+            onsets.push(out.iter().position(|&v| v != 0.0).expect("it plays") - delay);
+        }
+        assert!(onsets.iter().all(|&o| o <= 3 * MS), "pad {pad}: {onsets:?}");
+        let on_time = onsets.iter().filter(|&&o| o == 0).count();
+        assert!(on_time <= 3, "pad {pad}: {on_time} of 60 exactly on time");
+        let mean = onsets.iter().sum::<usize>() as f64 / onsets.len() as f64;
+        assert!((mean / (1.5 * MS as f64) - 1.0).abs() < 0.3, "pad {pad}: mean {mean}");
+    }
+}
+
+#[test]
+fn a_layer_whose_sample_is_not_loaded_steals_no_voice() {
+    let dc = mono(vec![0.01; 48_000]);
+    let mut kit = Kit::new();
+    for p in 0..63 {
+        kit.pads[p] = Pad::new().with_layer(sample_layer(&dc));
+    }
+    kit.pads[63] = Pad::new().with_layer(Layer::new(Source::file(None)));
+    let mut e = engine(kit);
+    for p in 0..63 {
+        e.note_on(p, 1.0);
+    }
+    e.note_on(0, 1.0);
+    render(&mut e, 64);
+    e.note_on(63, 1.0);
+    let out = left(&render(&mut e, 1000));
+    assert_eq!(e.telemetry().voices, VOICES);
+    assert!((out[999] - 0.64).abs() < 1e-4, "{}", out[999]);
 }

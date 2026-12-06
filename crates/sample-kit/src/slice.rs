@@ -87,7 +87,8 @@ pub fn transients(sample: &SampleData, sensitivity: f32) -> Vec<usize> {
 /// Frames `i · frames / parts` for `i` in `0..parts`: `parts` slices as even as whole frames
 /// allow (fewer when there are fewer frames than parts). Always begins with 0.
 pub fn grid(frames: usize, parts: usize) -> Vec<usize> {
-    let parts = parts.max(1);
+    // More parts than frames would only repeat cuts (and could not be allocated).
+    let parts = parts.clamp(1, frames.max(1));
     let mut cuts: Vec<usize> = (0..parts).map(|i| (i as u128 * frames as u128 / parts as u128) as usize).collect();
     cuts.dedup();
     cuts
@@ -399,6 +400,8 @@ mod tests {
         assert_eq!(grid(3, 8), [0, 1, 2]);
         assert_eq!(grid(0, 4), [0]);
         assert_eq!(grid(usize::MAX, 2), [0, usize::MAX / 2]);
+        assert_eq!(grid(1000, usize::MAX), (0..1000).collect::<Vec<_>>());
+        assert_eq!(grid(0, usize::MAX), [0]);
     }
 
     #[test]

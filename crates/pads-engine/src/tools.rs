@@ -66,6 +66,11 @@ impl Fall {
         self.x >= 1.0 - 1e-9
     }
 
+    /// Whether it has begun to fall.
+    pub fn started(&self) -> bool {
+        self.x > 0.0
+    }
+
     /// The current value, then one frame on.
     #[inline]
     pub fn next(&mut self) -> f32 {
@@ -121,7 +126,7 @@ impl Saturator {
 
     #[inline]
     pub fn tick(&mut self, channel: usize, x: f32, d: &Drive) -> f32 {
-        let x = if x.is_finite() { x } else { 0.0 };
+        let x = finite_or_zero(x);
         let u = finite(d.gain * f64::from(x));
         let last = std::mem::replace(&mut self.last[channel], u);
         // Only the residual is averaged, so on large jumps the sum can overshoot the curve's
@@ -157,9 +162,34 @@ fn cubic_residual_integral(u: f64) -> f64 {
 #[inline]
 fn finite(u: f64) -> f64 {
     if u.is_nan() {
+        count_non_finite();
         0.0
     } else {
         u.clamp(-MAX_INPUT, MAX_INPUT)
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Non-finite values the guards replaced on this thread: tests check that none were needed.
+    pub(crate) static NON_FINITE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[inline(always)]
+fn count_non_finite() {
+    #[cfg(test)]
+    NON_FINITE.with(|n| n.set(n.get() + 1));
+}
+
+/// `x`, or 0 when it is not finite: the last guard before the output, which should never have
+/// anything to do (tests count when it does).
+#[inline]
+pub(crate) fn finite_or_zero(x: f32) -> f32 {
+    if x.is_finite() {
+        x
+    } else {
+        count_non_finite();
+        0.0
     }
 }
 
@@ -203,6 +233,11 @@ impl Clip {
 impl Clipper {
     pub fn reset(&mut self) {
         self.last = [0.0; 2];
+    }
+
+    /// Whether clipping silence would give silence from the first frame.
+    pub fn at_rest(&self) -> bool {
+        self.last == [0.0; 2]
     }
 
     #[inline]
@@ -281,6 +316,12 @@ impl Rng {
     #[inline]
     pub fn bipolar(&mut self) -> f32 {
         (f64::from(self.next_u32()) / f64::from(u32::MAX) * 2.0 - 1.0) as f32
+    }
+
+    /// Uniform in 0..=1.
+    #[inline]
+    pub fn unit(&mut self) -> f32 {
+        (f64::from(self.next_u32()) / f64::from(u32::MAX)) as f32
     }
 
     /// Uniform in 0..n (n > 0).

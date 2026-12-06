@@ -15,6 +15,12 @@
 //!   slow rate, which keeps the modes from ringing metallic.
 //! * Size scales every time (taps, lines, pre-delay) from a booth to a large hall; it glides, so
 //!   turning it while the room rings bends the tail's pitch a little instead of clicking.
+//! * The late level is evened out over sizes and decays: a small, long room would otherwise be
+//!   many times louder than a large, short one (its lines recirculate more often and longer).
+//!   It keeps the default room's level, follows the size's line lengths, and lets long decays
+//!   come out only a little louder overall (energy ∝ √decay).
+//! * Everything that changes inside the room is updated on its own grid of frames, so its sound
+//!   does not depend on how the host cuts the blocks.
 //! * Once the input has been silent for a while and the tail is below -100 dBFS, everything is
 //!   cleared and the room idles: the tail ends exactly, and starts the same next time.
 
@@ -52,7 +58,12 @@ const OUT_SIGNS: [[f32; LINES]; 2] = [
     [1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, -1.0, -1.0, -1.0, 1.0, 1.0, -1.0, -1.0, -1.0, -1.0],
 ];
 const IN_GAIN: f32 = 0.5;
-const LATE_GAIN: f32 = 0.25;
+/// Late level at the reference size and decay (the defaults), where it was tuned by ear.
+const LATE_GAIN: f64 = 0.25;
+const REF_SCALE: f64 = MIN_SCALE + SCALE_RANGE * 0.4;
+const REF_DECAY: f64 = 0.8;
+/// Frames between updates of the absorption filters and the late level.
+const COEF_FRAMES: usize = 16;
 /// Early reflections per output side: (ms at scale 1 after the pre-delay, gain, input side).
 const EARLY: [[(f64, f32, usize); 8]; 2] = [
     [(3.1, 0.80, 0), (5.3, -0.62, 1), (7.9, 0.55, 0), (10.6, 0.47, 1), (13.7, -0.41, 0), (17.2, 0.35, 1), (21.4, -0.29, 0), (26.3, 0.24, 1)],
@@ -101,9 +112,16 @@ pub(crate) struct Room {
     turn: [[f64; 2]; LINES],
     /// Frames since the oscillators were last brought back to unit length.
     lfo_age: usize,
+    /// Absorption filter (pole, gain) per line and the late level, and the frames until they
+    /// are next updated.
+    absorb_coefs: [(f32, f32); LINES],
+    late_gain: f32,
+    coef_left: usize,
     scale: f64,
     /// Input frames since the last non-zero one.
     quiet: usize,
+    /// Loudest value fed to the lines since the last update.
+    window: f32,
     idle: bool,
 }
 
@@ -130,8 +148,12 @@ impl Room {
                 [w.cos(), w.sin()]
             }),
             lfo_age: 0,
+            absorb_coefs: [(0.0, 0.0); LINES],
+            late_gain: 0.0,
+            coef_left: 0,
             scale: MIN_SCALE + 0.5 * SCALE_RANGE,
             quiet: 0,
+            window: 0.0,
             idle: true,
         };
         room.clear();
@@ -160,6 +182,8 @@ impl Room {
             *lfo = [phase.cos(), phase.sin()];
         }
         self.lfo_age = 0;
+        self.coef_left = 0;
+        self.window = 0.0;
         self.quiet = usize::MAX / 2;
         self.idle = true;
     }
@@ -170,14 +194,17 @@ impl Room {
         let [in_l, in_r] = input;
         let [out_l, out_r] = output;
         let n = in_l.len().min(in_r.len()).min(out_l.len()).min(out_r.len());
-        let silent = in_l[..n].iter().chain(&in_r[..n]).all(|&x| x == 0.0);
         let target = MIN_SCALE + SCALE_RANGE * f64::from(p.size.clamp(0.0, 1.0));
+        let mut start = 0;
         if self.idle {
-            if silent {
-                return false;
-            }
+            // It wakes at the first sound, wherever that falls in the block.
+            let Some(first) = (0..n).find(|&i| in_l[i] != 0.0 || in_r[i] != 0.0) else { return false };
             self.idle = false;
             self.scale = target;
+            self.quiet = 0;
+            out_l[..first].fill(0.0);
+            out_r[..first].fill(0.0);
+            start = first;
         }
         let sr = self.sample_rate;
         let damp = f64::from(p.damp.clamp(0.0, 1.0));
@@ -185,24 +212,44 @@ impl Room {
         let low_pass = one_pole_coef(LOW_PASS * (-LOW_PASS_OCTAVES * damp).exp2(), sr);
         let hf_decay = decay * (HF_RATIO[0] + (HF_RATIO[1] - HF_RATIO[0]) * damp);
         let frames_per_ms = 1e-3 * sr;
-        // Absorption per line for the size at the start of the block: a one-pole low-pass whose
-        // gain at 0 Hz makes the line lose 60 dB in `decay` seconds, and at Nyquist in `hf_decay`.
-        let mut absorb = [(0.0f32, 0.0f32); LINES];
-        for (k, coefs) in absorb.iter_mut().enumerate() {
-            let length = LENGTHS_MS[k] * self.scale * frames_per_ms;
-            let low = 10f64.powf(-3.0 * length / (decay * sr));
-            let high = 10f64.powf(-3.0 * length / (hf_decay * sr));
-            let r = high / low;
-            let a = (1.0 - r) / (1.0 + r);
-            *coefs = (a as f32, (low * (1.0 - a)) as f32);
-        }
         let scale_coef = dsp_kit::smooth::coef(SCALE_TIME, sr);
-        let pre_delay = (PRE_DELAY_MS + PRE_DELAY_SIZE_MS * f64::from(p.size.clamp(0.0, 1.0))) * frames_per_ms;
         let depth = MOD_MS * frames_per_ms;
+        let late_norm = LATE_GAIN * (REF_DECAY / decay).powf(0.25);
+        // The tail is over once the input has been silent for longer than the reflections
+        // reach and what circulates is inaudible.
+        let reach = ((PRE_DELAY_MS + PRE_DELAY_SIZE_MS + EARLY_MAX_MS * MAX_SCALE) * frames_per_ms + QUIET * sr) as usize;
         let mut level = 0.0f32;
-        for i in 0..n {
+        for i in start..n {
+            self.quiet = if in_l[i] == 0.0 && in_r[i] == 0.0 { self.quiet.saturating_add(1) } else { 0 };
+            if self.coef_left == 0 {
+                if self.quiet >= reach && self.window < IDLE_LEVEL {
+                    self.clear();
+                    out_l[i..n].fill(0.0);
+                    out_r[i..n].fill(0.0);
+                    return true;
+                }
+                self.window = 0.0;
+            }
             self.scale = dsp_kit::smooth::follow(self.scale, target, scale_coef, 1e-9);
             let fs = self.scale * frames_per_ms;
+            if self.coef_left == 0 {
+                self.coef_left = COEF_FRAMES;
+                // Absorption per line: a one-pole low-pass whose gain at 0 Hz makes the line
+                // lose 60 dB in `decay` seconds, and at Nyquist in `hf_decay`.
+                for (k, coefs) in self.absorb_coefs.iter_mut().enumerate() {
+                    let length = LENGTHS_MS[k] * fs;
+                    let low = 10f64.powf(-3.0 * length / (decay * sr));
+                    let high = 10f64.powf(-3.0 * length / (hf_decay * sr));
+                    let r = high / low;
+                    let a = (1.0 - r) / (1.0 + r);
+                    *coefs = (a as f32, (low * (1.0 - a)) as f32);
+                }
+                self.late_gain = (late_norm * (self.scale / REF_SCALE).sqrt()) as f32;
+            }
+            self.coef_left -= 1;
+            // The pre-delay follows the gliding size too.
+            let size = (self.scale - MIN_SCALE) / SCALE_RANGE;
+            let pre_delay = (PRE_DELAY_MS + PRE_DELAY_SIZE_MS * size) * frames_per_ms;
             let mut x = [in_l[i], in_r[i]];
             for c in 0..2 {
                 let high = self.high_pass[c].tick(&self.high_pass_coefs, x[c]).high;
@@ -236,18 +283,19 @@ impl Room {
                 self.lfo[k] = [c * tc - s * ts, s * tc + c * ts];
                 let d = LENGTHS_MS[k] * fs + depth * s;
                 let raw = self.lines[k].read_cubic(d);
-                let (a, b) = absorb[k];
+                let (a, b) = self.absorb_coefs[k];
                 self.absorb[k] = b * raw + a * self.absorb[k];
                 y[k] = self.absorb[k];
             }
             let mut late = [0.0f32; 2];
             for side in 0..2 {
-                late[side] = LATE_GAIN * y.iter().zip(&OUT_SIGNS[side]).map(|(v, s)| v * s).sum::<f32>();
+                late[side] = self.late_gain * y.iter().zip(&OUT_SIGNS[side]).map(|(v, s)| v * s).sum::<f32>();
             }
             hadamard(&mut y);
             for k in 0..LINES {
                 let v = y[k] + IN_GAIN * (IN_SIGNS[0][k] * diffused[0] + IN_SIGNS[1][k] * diffused[1]);
                 level = level.max(v.abs());
+                self.window = self.window.max(v.abs());
                 self.lines[k].push(v);
             }
             out_l[i] = EARLY_GAIN * early[0] + late[0];
@@ -273,13 +321,6 @@ impl Room {
             if !(a.abs() >= 1e-25) {
                 *a = 0.0;
             }
-        }
-        // The tail is over once the input has been silent for longer than the reflections reach
-        // and what circulates is inaudible.
-        self.quiet = if silent { self.quiet.saturating_add(n) } else { 0 };
-        let reach = ((PRE_DELAY_MS + PRE_DELAY_SIZE_MS + EARLY_MAX_MS * MAX_SCALE) * frames_per_ms + QUIET * sr) as usize;
-        if self.quiet >= reach && level < IDLE_LEVEL && !level.is_nan() {
-            self.clear();
         }
         if !level.is_finite() {
             self.clear();
@@ -411,6 +452,61 @@ mod tests {
             let both: Vec<f32> = l.iter().zip(&r).map(|(a, b)| a + b).collect();
             let measured = t60(&both, sr);
             assert!((measured - 1.0).abs() < 0.3, "{sr}: {measured}");
+        }
+    }
+
+    #[test]
+    fn changing_the_size_glides_without_a_click() {
+        // A steady low tone into the room, its size changed at a block boundary.
+        for (from, to) in [(0.0f32, 1.0f32), (1.0, 0.0), (0.4, 0.45)] {
+            let mut room = Room::new(SR);
+            let block = 64;
+            let mut p = RoomParams { size: from, decay: 0.8, damp: 0.5 };
+            let (mut ol, mut or) = (vec![0.0f32; block], vec![0.0f32; block]);
+            let mut wet = Vec::new();
+            while wet.len() < 60_000 {
+                if wet.len() == 48_000 {
+                    p.size = to;
+                }
+                let at = wet.len();
+                let input: Vec<f32> = (at..at + block).map(|k| 0.5 * (TAU * 60.0 * k as f64 / SR).sin() as f32).collect();
+                room.process([&input, &input], [&mut ol, &mut or], &p);
+                wet.extend_from_slice(&ol);
+            }
+            let step = |a: usize, b: usize| (a..b).map(|k| (wet[k + 1] - wet[k]).abs()).fold(0.0f32, f32::max);
+            let (before, at) = (step(40_000, 47_990), step(47_990, 48_100));
+            assert!(at < 1.5 * before, "size {from} -> {to}: steps of {before} before, {at} at the change");
+        }
+    }
+
+    #[test]
+    fn the_room_is_stable_and_ends_at_its_extremes() {
+        for size in [0.0f32, 1.0] {
+            for (decay, damp) in [(4.0f32, 0.0f32), (0.1, 1.0), (4.0, 1.0), (0.1, 0.0)] {
+                let p = RoomParams { size, decay, damp };
+                let (l, r, idle) = impulse_response(p, SR, (20.0 * SR) as usize);
+                assert!(idle, "{p:?} never ends");
+                assert!(l.iter().chain(&r).all(|v| v.is_finite() && v.abs() < 1.0), "{p:?}");
+                assert!(l.len() as f64 / SR < 2.0 * f64::from(decay) + 0.6, "{p:?}: ends after {} s", l.len() as f64 / SR);
+                if decay > 1.0 {
+                    let both: Vec<f32> = l.iter().zip(&r).map(|(a, b)| a + b).collect();
+                    let measured = t60(&both, SR);
+                    assert!((measured / f64::from(decay) - 1.0).abs() < 0.3, "{p:?}: measured {measured:.2} s");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_room_is_about_as_loud_at_any_size_and_decay() {
+        let energy = |size: f32, decay: f32| {
+            let (l, r, _) = impulse_response(RoomParams { size, decay, damp: 0.5 }, SR, (12.0 * SR) as usize);
+            l.iter().chain(&r).map(|&v| f64::from(v).powi(2)).sum::<f64>()
+        };
+        let reference = energy(0.4, 0.8);
+        for (size, decay) in [(0.0, 4.0), (1.0, 4.0), (0.0, 0.8), (1.0, 0.8), (0.0, 0.2), (1.0, 0.2), (0.4, 4.0), (0.4, 0.2)] {
+            let db = 10.0 * (energy(size, decay) / reference).log10();
+            assert!(db.abs() < 5.0, "size {size}, decay {decay}: {db:+.1} dB");
         }
     }
 }
