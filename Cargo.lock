@@ -416,6 +416,7 @@ dependencies = [
  "serde_json",
  "ui-kit",
  "wavetable",
+ "x11rb",
 ]
 
 [[package]]
