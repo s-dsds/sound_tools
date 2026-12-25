@@ -11,6 +11,9 @@ use crate::string::StringVoice;
 pub const STRINGS: usize = 6;
 /// Frames between two looks at what glides on the outside.
 const BLOCK: usize = 32;
+/// Seconds of both parts of the fade of what a string at rest leaves: slow against the lowest thing a
+/// box answers to, or it would be a thump.
+const LEFT: f64 = 0.05;
 
 /// The strings of an instrument.
 pub struct Rig {
@@ -27,6 +30,9 @@ pub struct Rig {
     /// Knocks on the board reach the bridge through the wood: how much of them, and dulled.
     wood: f64,
     dull: f64,
+    /// What strings that were put to rest still pulled with: on its way out, and following that.
+    left: [Pair; 2],
+    left_fall: f64,
     count: usize,
     sympathy: f64,
 }
@@ -51,6 +57,8 @@ impl Rig {
             force: Down::new(),
             wood: 0.03,
             dull: 0.0,
+            left: [Pair::ZERO; 2],
+            left_fall: (-1.0 / (LEFT * rate)).exp(),
             count: 0,
             sympathy: 0.3,
         };
@@ -127,8 +135,17 @@ impl Rig {
                 force += pull.0[self.gives];
                 resistance += s.resistance * s.tie * s.tie;
                 heard += pull.dot(self.along);
+                if !s.awake {
+                    // It fell asleep just now.
+                    self.left = self.left.map(|l| l + s.left);
+                }
             }
         }
+        let [from, left] = &mut self.left;
+        *from = *from * self.left_fall;
+        *left = *from + (*left - *from) * self.left_fall;
+        force += left.0[self.gives];
+        heard += left.dot(self.along);
         let share = self.along.0[self.gives];
         let moved = self.bridge.tick(force * self.rate + self.dull, resistance);
         let mut lift = Pair::ZERO;
@@ -151,20 +168,25 @@ impl Rig {
         let moves = self.bridge.motion() > 2e-4;
         let tie = if moves { self.sympathy.sqrt() } else { 0.0 };
         self.strings.iter_mut().for_each(|s| s.stir(tie));
+        if self.left.iter().all(|l| l.0.iter().all(|v| v.abs() * self.rate < 1e-5)) {
+            self.left = [Pair::ZERO; 2];
+        }
     }
 
     /// Nothing sounds and nothing will until something is done to a string.
     pub fn is_idle(&self) -> bool {
-        self.strings.iter().all(|s| !s.awake) && self.electrics.quiet() && self.bridge.motion() < 1e-6
+        let still = self.strings.iter().all(|s| !s.awake) && self.left[1] == Pair::ZERO;
+        still && self.electrics.quiet() && self.bridge.motion() < 1e-6
     }
 
-    /// Silence at once.
+    /// Silence at once, and from here on as if it were new: see [`StringVoice::reset`].
     pub fn reset(&mut self) {
         self.strings.iter_mut().for_each(|s| s.reset());
         self.bridge.clear();
         self.electrics.clear();
         self.force.clear();
         self.dull = 0.0;
+        self.left = [Pair::ZERO; 2];
         self.count = 0;
     }
 }

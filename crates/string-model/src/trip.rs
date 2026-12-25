@@ -186,6 +186,24 @@ impl StringVoice {
     /// [`StringVoice::reread`], and where the new wave does not meet the old one, the gap is
     /// spread over `soft` cells.
     pub(crate) fn refit(&mut self, reach: Pair, far: usize, soft: usize) {
+        // A finger that is still landing goes on with its part of it.
+        let held = self.landing.map_or(Pair::ZERO, |l| l.now());
+        let (edge, off) = self.replan(reach, far, Some(held));
+        let off = off - held;
+        let soft = soft.clamp(2, (edge / 2).max(2));
+        self.follow(-1.0);
+        for j in 0..soft.min(edge) {
+            let i = self.waves.in_at(edge - j);
+            let x = 0.5 + 0.5 * (std::f64::consts::PI * j as f64 / soft as f64).cos();
+            self.waves.cells[i] -= off * x;
+        }
+        self.follow(1.0);
+    }
+
+    /// [`StringVoice::reread`] with everything that lies beyond the new end taken off the string.
+    /// Returns the last cell of the old wave, and the gap from there to the new one: the string is
+    /// that far from the new end. `held`: how much of it a finger holds on to; `None` is all of it.
+    pub(crate) fn replan(&mut self, reach: Pair, far: usize, held: Option<Pair>) -> (usize, Pair) {
         // Whatever lies beyond the new end first: the wave read there must already be without it.
         let free = (reach.0[0].min(reach.0[1]) as usize).min(far).saturating_sub(2).max(2);
         self.lift_beyond(free);
@@ -193,13 +211,12 @@ impl StringVoice {
         let edge = far.min(self.far) - 1;
         let last = self.reread(reach, far);
         let off = self.waves.inc(edge) - last;
-        let soft = soft.clamp(2, (edge / 2).max(2));
-        for j in 0..soft.min(edge) {
-            let i = self.waves.in_at(edge - j);
-            let x = 0.5 + 0.5 * (std::f64::consts::PI * j as f64 / soft as f64).cos();
-            self.waves.cells[i] -= off * x;
+        for k in edge + 1..far {
+            let i = self.waves.in_at(k);
+            self.waves.cells[i] += held.unwrap_or(off);
         }
         self.follow(1.0);
+        (edge, off)
     }
 
     /// Contacts that measure speed: around anything that moves the string at once.

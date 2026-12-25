@@ -24,6 +24,12 @@ pub struct StringSpec {
     pub stretch: f64,
     /// How much the winding squeaks and scrapes, 0..=1.
     pub winding: f64,
+    /// How smoothly it slides over frets, 0..=1: 0 jumps from one to the next, 1 is as on a bare
+    /// board. It is the part of the way between two frets that the flesh takes to roll over one.
+    pub smooth: f64,
+    /// Seconds a fingertip of the left hand needs to bring the string down when it hammers softly;
+    /// hard it takes a third of that. The harder a string is to press, the more the flesh gives way.
+    pub landing: f64,
     pub board: BoardSpec,
 }
 
@@ -62,6 +68,8 @@ impl StringSpec {
             pull: 8.0,
             stretch: 20.0,
             winding: 0.5,
+            smooth: 0.0,
+            landing: 0.0022,
             board,
         }
     }
@@ -82,6 +90,7 @@ impl StringSpec {
             highs,
             winding,
             finger_loss: 0.022,
+            landing: 0.0050,
             pull: 17.0,
             stretch: 24.0,
             ..Self::new(hz, 1.05, tension, UPRIGHT_BOARD)
@@ -101,11 +110,21 @@ impl StringSpec {
             2 => ([170.0, 170.0, 180.0, 170.0][s], [1.8e-4, 1.2e-4, 1e-4, 8e-5][s], [6.5, 6.0, 5.5, 5.0][s], 680.0, 0.06),
             _ => ([180.0, 190.0, 200.0, 185.0][s], [1.2e-4, 8e-5, 6.5e-5, 5.5e-5][s], [18.0, 17.0, 15.0, 13.0][s], 3400.0, 1.0),
         };
+        // A finger covers some 15 mm of string, the frets are 25 to 40 mm apart: that much of the way
+        // it hands the string over. On a smooth winding it does so without a catch.
+        let (smooth, landing) = match kind {
+            0 => (0.75, 0.0060),
+            1 => (0.45, 0.0045),
+            2 => (0.85, 0.0065),
+            _ => (0.35, 0.0040),
+        };
         Self {
             stiffness,
             sustain,
             highs,
             winding,
+            smooth,
+            landing,
             finger_loss: 0.012,
             pull: 11.0,
             stretch: 22.0,
@@ -124,11 +143,18 @@ impl StringSpec {
             1 => ([105.0, 112.0, 116.0, 96.0, 84.0, 85.0][s], [1.7e-4, 1.1e-4, 8e-5, 6e-5, 6e-5, 2.6e-5][s], 0.6, 1700.0, 0.12),
             _ => ([79.0, 88.0, 83.0, 74.0, 68.5, 72.0][s], [1e-4, 6e-5, 4.2e-5, 1.1e-4, 4.5e-5, 2e-5][s], 1.15, 5200.0, 1.0),
         };
+        // As for the bass, with a narrower finger and closer frets. A plain string has no winding.
+        let smooth = match kind {
+            0 => 0.35,
+            1 => 0.7,
+            _ => 0.3,
+        };
         Self {
             stiffness,
             sustain: [13.0, 12.5, 11.5, 10.5, 9.0, 7.5][s] * sustain,
             highs,
             winding: if s < 3 { winding } else { 0.04 },
+            smooth: if s < 3 { smooth } else { 0.4 },
             finger_loss: 0.006,
             pull: [4.5, 4.5, 4.2, 3.6, 3.2, 3.0][s],
             stretch: 16.0,
@@ -149,6 +175,8 @@ impl StringSpec {
             pull: c(self.pull, 0.0, 60.0, 5.0),
             stretch: c(self.stretch, 0.0, 100.0, 20.0),
             winding: c(self.winding, 0.0, 1.0, 0.5),
+            smooth: c(self.smooth, 0.0, 1.0, 0.5),
+            landing: c(self.landing, 0.0003, 0.03, 0.003),
             board: BoardSpec {
                 frets: self.board.frets.min(36),
                 end: c(self.board.end, 0.02, 1.5, 0.2),

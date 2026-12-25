@@ -15,6 +15,8 @@ const MODES: usize = 48;
 const CHUNK: usize = 256;
 /// Named modes; the rest is filled in.
 const NAMED: usize = 20;
+/// Seconds in which most of a change of the settings has come about.
+const GLIDE: f64 = 0.03;
 
 /// (Hz, Q, level). The first is no resonance but the whole top moving with the bridge: it fills the
 /// gaps between the others, as the rest of the wood and the room do.
@@ -92,18 +94,107 @@ impl Default for BodySettings {
 /// One number for each mode.
 type Bank = [f32; MODES];
 
-pub struct Body {
-    rate: f64,
-    rows: [Row; NAMED],
-    settings: BodySettings,
-    // A mode is a damped rotation of (re, im).
-    re: Bank,
-    im: Bank,
+/// What the settings come to.
+#[derive(Clone)]
+struct Shape {
+    // A mode is a damped rotation of (re, im). Any mixture of two of them only rings shorter.
     cos: Bank,
     sin: Bank,
     gain: Bank,
     left: Bank,
     right: Bank,
+    /// Echoes from floor and wall: frames they are late, and how much of them is heard.
+    taps: [f32; 3],
+    bounce: f32,
+}
+
+impl Shape {
+    /// `longest`: frames an echo can be late.
+    fn new(rows: &[Row; NAMED], s: &BodySettings, rate: f64, longest: usize) -> Self {
+        let none = [0.0; MODES];
+        let mut new = Self { cos: none, sin: none, gain: none, left: none, right: none, taps: [1.0; 3], bounce: 0.0 };
+        let mut seed = 0x51ed_2701u32;
+        let mut random = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            f64::from(seed as i32) / 2_147_483_648.0
+        };
+        let scale = 2f64.powf((0.5 - s.size) * 0.55);
+        let ring = 2f64.powf((s.wood - 0.5) * 1.8);
+        let last = rows[NAMED - 1].0;
+        let mut hz = last;
+        for i in 0..MODES {
+            let (r1, r2, r3) = (random(), random(), random());
+            let (f, q, level) = if i < NAMED {
+                rows[i]
+            } else {
+                hz *= 1.046 + 0.022 * r1;
+                // Falls away above the bridge.
+                (hz, 17.0 + 6.0 * r2, (0.30 + 0.10 * r3) * (last / hz).powf(1.5) * if i % 2 == 0 { -1.0 } else { 1.0 })
+            };
+            // The bridge is as big as it is; the box is not.
+            let f = f * if f < 420.0 { scale } else { scale.sqrt() };
+            let q = q * if i == 0 { 1.0 } else if i < 3 { ring.powf(0.4) } else { ring };
+            let lowest = i == 1 || i == 2;
+            let air = if lowest { 0.25 + 1.5 * s.air } else { 1.0 };
+            // Farther away less of what only the nearness gives, and less of the top.
+            let far = if lowest { 1.25 - 0.6 * s.distance } else { 1.0 - 0.35 * s.distance * (f / 2500.0).min(1.0) };
+            let w = (TAU * f / rate).min(2.8);
+            let fall = (-w / (2.0 * q)).exp();
+            new.cos[i] = (fall * w.cos()) as f32;
+            new.sin[i] = (fall * w.sin()) as f32;
+            // Unity at the resonance; a longer ring is not to be a louder one, or only half.
+            new.gain[i] = ((1.0 - fall) * 2.0 * if i == 0 { 1.0 } else { ring.sqrt() }) as f32;
+            let level = level * air * far * if w > 2.7 { 0.0 } else { 1.0 };
+            // The lows come from the whole box, the rest from here and there.
+            let side = 0.55 * r2 * (f / 700.0).min(1.0) * (0.6 + 0.4 * s.distance);
+            new.left[i] = (level * (1.0 + side)) as f32;
+            new.right[i] = (level * (1.0 - side)) as f32;
+        }
+        // Whole frames: only on the way from one place to another it is between two.
+        let ms = |t: f64| (t * 1e-3 * rate).floor().clamp(1.0, longest as f64) as f32;
+        // Up from the floor, and from either side.
+        new.taps = [ms(1.6 + 3.2 * s.distance), ms(4.3 + 7.1 * s.distance), ms(5.6 + 8.9 * s.distance)];
+        new.bounce = (0.55 * s.distance) as f32;
+        new
+    }
+
+    /// Becomes `a` and `share` of `b`.
+    #[inline(always)]
+    fn mix(&mut self, a: &Shape, b: &Shape, share: f32) {
+        let banks = [
+            (&mut self.cos, &a.cos, &b.cos),
+            (&mut self.sin, &a.sin, &b.sin),
+            (&mut self.gain, &a.gain, &b.gain),
+            (&mut self.left, &a.left, &b.left),
+            (&mut self.right, &a.right, &b.right),
+        ];
+        for (now, a, b) in banks {
+            for i in 0..MODES {
+                now[i] = a[i] + b[i] * share;
+            }
+        }
+        for i in 0..3 {
+            self.taps[i] = a.taps[i] + b.taps[i] * share;
+        }
+        self.bounce = a.bounce + b.bounce * share;
+    }
+}
+
+pub struct Body {
+    rate: f64,
+    rows: [Row; NAMED],
+    settings: BodySettings,
+    now: Shape,
+    goal: Shape,
+    /// How far it was from there when they changed, how much of that is left, and what a frame leaves
+    /// of it.
+    off: Shape,
+    left: f32,
+    keep: f32,
+    re: Bank,
+    im: Bank,
     knock: Bank,
     /// The blow of a hand: where it is in its half sine, its step, its force.
     blow: (f64, f64, f64),
@@ -111,9 +202,6 @@ pub struct Body {
     // Floor and wall, for a microphone that is not right on it.
     past: Box<[f32]>,
     at: usize,
-    taps: [usize; 3],
-    bounce: f32,
-    bounce_to: f32,
     dull: [f32; 3],
     block: [f32; 2],
     block_follow: f32,
@@ -145,25 +233,25 @@ impl Body {
     fn new(rows: [Row; NAMED], sample_rate: f64) -> Self {
         let rate = crate::clean(sample_rate, 8_000.0, 768_000.0, 48_000.0);
         let honk = |hz: f64, q: f64| ((std::f64::consts::PI * hz / rate).tan(), 1.0 / q);
-        let mut b = Self {
+        let settings = BodySettings::default();
+        let past = ((0.02 * rate) as usize).next_power_of_two();
+        let shape = Shape::new(&rows, &settings, rate, past - 2);
+        Self {
             rate,
             rows,
-            settings: BodySettings::default(),
+            settings,
+            now: shape.clone(),
+            off: shape.clone(),
+            goal: shape,
+            left: 0.0,
+            keep: 1.0 - coef(GLIDE, rate) as f32,
             re: [0.0; MODES],
             im: [0.0; MODES],
-            cos: [0.0; MODES],
-            sin: [0.0; MODES],
-            gain: [0.0; MODES],
-            left: [0.0; MODES],
-            right: [0.0; MODES],
             knock: [0.0; MODES],
             blow: (1.0, 0.0, 0.0),
             hand: 0.0,
-            past: vec![0.0; ((0.02 * rate) as usize).next_power_of_two()].into_boxed_slice(),
+            past: vec![0.0; past].into_boxed_slice(),
             at: 0,
-            taps: [1; 3],
-            bounce: 0.0,
-            bounce_to: 0.0,
             dull: [0.0; 3],
             block: [0.0; 2],
             block_follow: coef(1.0 / (TAU * 18.0), rate) as f32,
@@ -176,67 +264,28 @@ impl Body {
                 top_follow: coef(1.0 / (TAU * 6500.0), rate),
             },
             quiet: usize::MAX,
-        };
-        b.build();
-        b.bounce = b.bounce_to;
-        b
+        }
     }
 
-    /// Cheap when nothing changed.
+    /// Glides there within a tenth of a second while it rings. Cheap when nothing changed.
     pub fn set(&mut self, s: &BodySettings) {
         let c = |v: f64| crate::clean(v, 0.0, 1.0, 0.5);
         let s = BodySettings { size: c(s.size), wood: c(s.wood), air: c(s.air), distance: c(s.distance) };
         if s != self.settings {
             self.settings = s;
-            self.build();
+            self.goal = Shape::new(&self.rows, &s, self.rate, self.past.len() - 2);
+            self.off.mix(&self.now, &self.goal, -1.0);
+            self.left = 1.0;
+            if self.is_idle() {
+                self.arrive();
+            }
         }
     }
 
-    fn build(&mut self) {
-        let s = self.settings;
-        let mut seed = 0x51ed_2701u32;
-        let mut random = || {
-            seed ^= seed << 13;
-            seed ^= seed >> 17;
-            seed ^= seed << 5;
-            f64::from(seed as i32) / 2_147_483_648.0
-        };
-        let scale = 2f64.powf((0.5 - s.size) * 0.55);
-        let ring = 2f64.powf((s.wood - 0.5) * 1.8);
-        let last = self.rows[NAMED - 1].0;
-        let mut hz = last;
-        for i in 0..MODES {
-            let (r1, r2, r3) = (random(), random(), random());
-            let (f, q, level) = if i < NAMED {
-                self.rows[i]
-            } else {
-                hz *= 1.046 + 0.022 * r1;
-                // Falls away above the bridge.
-                (hz, 17.0 + 6.0 * r2, (0.30 + 0.10 * r3) * (last / hz).powf(1.5) * if i % 2 == 0 { -1.0 } else { 1.0 })
-            };
-            // The bridge is as big as it is; the box is not.
-            let f = f * if f < 420.0 { scale } else { scale.sqrt() };
-            let q = q * if i == 0 { 1.0 } else if i < 3 { ring.powf(0.4) } else { ring };
-            let lowest = i == 1 || i == 2;
-            let air = if lowest { 0.25 + 1.5 * s.air } else { 1.0 };
-            // Farther away less of what only the nearness gives, and less of the top.
-            let far = if lowest { 1.25 - 0.6 * s.distance } else { 1.0 - 0.35 * s.distance * (f / 2500.0).min(1.0) };
-            let w = (TAU * f / self.rate).min(2.8);
-            let fall = (-w / (2.0 * q)).exp();
-            self.cos[i] = (fall * w.cos()) as f32;
-            self.sin[i] = (fall * w.sin()) as f32;
-            // Unity at the resonance; a longer ring is not to be a louder one, or only half.
-            self.gain[i] = ((1.0 - fall) * 2.0 * if i == 0 { 1.0 } else { ring.sqrt() }) as f32;
-            let level = level * air * far * if w > 2.7 { 0.0 } else { 1.0 };
-            // The lows come from the whole box, the rest from here and there.
-            let side = 0.55 * r2 * (f / 700.0).min(1.0) * (0.6 + 0.4 * s.distance);
-            self.left[i] = (level * (1.0 + side)) as f32;
-            self.right[i] = (level * (1.0 - side)) as f32;
-        }
-        let ms = |t: f64| ((t * 1e-3 * self.rate) as usize).clamp(1, self.past.len() - 1);
-        // Up from the floor, and from either side.
-        self.taps = [ms(1.6 + 3.2 * s.distance), ms(4.3 + 7.1 * s.distance), ms(5.6 + 8.9 * s.distance)];
-        self.bounce_to = (0.55 * s.distance) as f32;
+    /// Ends a change of the settings at once.
+    fn arrive(&mut self) {
+        self.now.clone_from(&self.goal);
+        self.left = 0.0;
     }
 
     /// A hand on the wood. `place` 0 is the middle of the top, a deep thump; 0.5 the shoulder; 1 the
@@ -278,10 +327,13 @@ impl Body {
             return;
         }
         let mask = self.past.len() - 1;
-        let glide = coef(0.02, self.rate) as f32;
         let dull = coef(1.0 / (TAU * 2600.0), self.rate) as f32;
         let mut loudest = 0.0f32;
         for i in 0..n {
+            if self.left > 0.0 {
+                self.left = if self.left > 1e-6 { self.left * self.keep } else { 0.0 };
+                self.now.mix(&self.goal, &self.off, self.left);
+            }
             let x = if bridge[i].is_finite() { bridge[i].clamp(-1000.0, 1000.0) } else { 0.0 };
             let (mut l, mut r) = self.modes(x);
             // Without the slowest of it, which nothing plays anyway.
@@ -291,12 +343,17 @@ impl Body {
             }
             self.at = (self.at + 1) & mask;
             self.past[self.at] = 0.5 * (l + r);
-            self.bounce += (self.bounce_to - self.bounce) * glide;
-            for (d, tap) in self.dull.iter_mut().zip(self.taps) {
-                *d += (self.past[(self.at.wrapping_sub(tap)) & mask] - *d) * dull;
+            for (d, tap) in self.dull.iter_mut().zip(self.now.taps) {
+                let whole = tap as usize;
+                let back = |frames: usize| self.past[self.at.wrapping_sub(frames) & mask];
+                let mut y = back(whole);
+                if self.left > 0.0 {
+                    y += (back(whole + 1) - y) * (tap - whole as f32);
+                }
+                *d += (y - *d) * dull;
             }
-            left[i] = LEVEL * (l + self.bounce * (self.dull[0] + 0.75 * self.dull[1]));
-            right[i] = LEVEL * (r + self.bounce * (self.dull[0] + 0.75 * self.dull[2]));
+            left[i] = LEVEL * (l + self.now.bounce * (self.dull[0] + 0.75 * self.dull[1]));
+            right[i] = LEVEL * (r + self.now.bounce * (self.dull[0] + 0.75 * self.dull[2]));
             piezo[i] = self.piezo.tick(f64::from(x) + 0.3 * f64::from(self.hand));
             loudest = loudest.max(left[i].abs()).max(right[i].abs()).max(piezo[i].abs());
         }
@@ -321,17 +378,17 @@ impl Body {
             self.hand = (self.blow.2 * (std::f64::consts::PI * self.blow.0).sin()) as f32;
             self.blow.0 += self.blow.1;
         }
-        let hand = self.hand;
+        let (hand, s) = (self.hand, &self.now);
         let (mut l, mut r) = ([0.0f32; 8], [0.0f32; 8]);
         for c in 0..MODES / 8 {
             for j in 0..8 {
                 let i = c * 8 + j;
                 let (a, b) = (self.re[i], self.im[i]);
-                let re = a * self.cos[i] - b * self.sin[i] + self.gain[i] * (x + hand * self.knock[i]);
-                self.im[i] = a * self.sin[i] + b * self.cos[i];
+                let re = a * s.cos[i] - b * s.sin[i] + s.gain[i] * (x + hand * self.knock[i]);
+                self.im[i] = a * s.sin[i] + b * s.cos[i];
                 self.re[i] = re;
-                l[j] += re * self.left[i];
-                r[j] += re * self.right[i];
+                l[j] += re * s.left[i];
+                r[j] += re * s.right[i];
             }
         }
         (l.iter().sum(), r.iter().sum())
@@ -343,6 +400,7 @@ impl Body {
     }
 
     pub fn reset(&mut self) {
+        self.arrive();
         self.re = [0.0; MODES];
         self.im = [0.0; MODES];
         self.blow.0 = 1.0;

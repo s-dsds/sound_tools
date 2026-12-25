@@ -14,12 +14,38 @@ use crate::trip::PAST;
 pub(crate) struct Slide {
     from: f64,
     pub to: f64,
+    /// The fret it has got to.
+    fret: f64,
     /// 0..=1 and its step per second.
     done: f64,
     speed: f64,
     /// Loudness of the squeak, and the two coefficients that give it its pitch.
     loud: f64,
     tune: f64,
+}
+
+/// A finger on its way down to the board, with the string under it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Landing {
+    /// How far the string was from there.
+    off: Pair,
+    /// 0..=1, and its step per sample.
+    done: f64,
+    step: f64,
+}
+
+impl Landing {
+    /// How far it still is.
+    #[inline(always)]
+    pub fn now(&self) -> Pair {
+        self.off * (0.5 + 0.5 * (std::f64::consts::PI * self.done).cos())
+    }
+    /// One sample; `None` once it is there.
+    #[inline(always)]
+    pub fn next(self) -> Option<Self> {
+        let done = self.done + self.step;
+        if done < 1.0 { Some(Self { done, ..self }) } else { None }
+    }
 }
 
 impl Slide {
@@ -174,7 +200,7 @@ impl StringVoice {
         // The string is pressed from its height down to the board: that is the pluck of it.
         let height = self.height_at(to) * (0.15 + 0.55 * strength);
         if to > self.stop {
-            self.land(to, height, 0.0022 - 0.0015 * strength);
+            self.land(to, height, self.spec.landing * (1.0 - 0.68 * strength));
         }
         self.knock += (4.0 + 26.0 * strength) * self.settings.noise * if self.bare() { 1.0 } else { 0.35 };
     }
@@ -195,9 +221,14 @@ impl StringVoice {
         let height = self.height_at(from);
         // Down on the board where it was stopped, and dragged aside a little.
         let away = Pair([-height * 0.9, height * (0.5 + 2.2 * strength)]);
-        let grip = Grip::new(at.round() as usize, 0.008 * self.cells, self.free);
+        // With room to spare: the pull makes the string tighter, and so the cells that may be used
+        // fewer. A finger on the last of them would be thrown off with all its pull at once.
+        let free = self.free.saturating_sub((0.03 * self.half()) as usize).max(2);
+        let grip = Grip::new(at.round() as usize, 0.008 * self.cells, free);
         let hold = self.pull_aside(&grip, away, false);
-        let tip = Tip { release: 0.0022 - 0.0015 * strength, roll: 0.0, ..Tip::FINGERTIP };
+        // Leaving is slipping off, which soft flesh slows down less than landing.
+        let release = (0.0022 * self.spec.landing).sqrt() * (1.0 - 0.68 * strength);
+        let tip = Tip { release, roll: 0.0, ..Tip::FINGERTIP };
         self.finger.take(grip.mean(|k| self.shape_now(k)), &grip, hold, &tip, self.rate, 0.0);
     }
 
@@ -221,7 +252,7 @@ impl StringVoice {
         let tune = (std::f64::consts::TAU * (speed / 0.0006).clamp(300.0, 7000.0) / self.rate).min(0.5);
         let rough = self.spec.winding * self.settings.noise * 1.1e-5;
         let loud = crate::clean(loud, 0.0, 1.0, 0.5) * rough * speed.min(3.0) / tune.sqrt();
-        self.slide = Some(Slide { from: self.stop, to, done: 0.0, speed: 1.0 / seconds, loud, tune });
+        self.slide = Some(Slide { from: self.stop, to, fret: self.stop, done: 0.0, speed: 1.0 / seconds, loud, tune });
     }
 
     /// Whether the stop is still on its way.
@@ -246,12 +277,26 @@ impl StringVoice {
             return;
         }
         // Between two frets it is the one nearer the bridge that stops the string.
-        let near = if over { s.to } else { at.ceil().clamp(s.from.min(s.to), s.from.max(s.to)) };
-        if near > self.stop {
-            let height = self.height_at(near) * 0.35;
-            self.land(near, height, 0.0009);
-        } else if near < self.stop {
-            self.extend(near);
+        let (low, high) = (s.from.min(s.to), s.from.max(s.to));
+        let near = if over { s.to } else { at.ceil().clamp(low, high) };
+        let smooth = self.spec.smooth;
+        let landed = near > s.fret && smooth < 1.0;
+        if let Some(slide) = &mut self.slide {
+            slide.fret = near;
+        }
+        // Coming from the one before, the flesh hands the string over little by little.
+        let rolls = !over && smooth > 0.0;
+        let to = if rolls { (near - 1.0 + ((at - near + 1.0) / smooth).min(1.0)).clamp(low, high) } else { near };
+        if landed {
+            let height = self.height_at(near) * 0.35 * (1.0 - smooth).powi(2);
+            self.land(to, height, 0.0009);
+        } else if smooth > 0.0 {
+            self.stop = to;
+            if over {
+                self.placed();
+            }
+        } else if to < self.stop {
+            self.extend(to);
         }
     }
 
@@ -321,12 +366,13 @@ impl StringVoice {
         self.damp = d;
     }
 
-    /// Silence at once.
+    /// Silence at once, all hands and bows off, and from here on as if it were new. It stays set,
+    /// tuned, stopped and bent as it is.
     pub fn reset(&mut self) {
         self.damp = None;
-        self.stale = true;
         self.hair.want = None;
-        self.rest();
+        self.touches.iter_mut().for_each(|t| t.want = Touch::NONE);
+        self.renew();
     }
 
     /// Nothing sounds; it costs nothing until something is done to it.
@@ -437,6 +483,9 @@ impl StringVoice {
             t.scale(ring_on);
         }
         self.hair.scale(ring_on);
+        if let Some(l) = &mut self.landing {
+            l.off = l.off * ring_on;
+        }
         self.board.scale(ring_on);
         self.energy = self.energy * (ring_on * ring_on);
     }
@@ -518,8 +567,9 @@ impl StringVoice {
             self.hidden += slope;
             self.energy += slope.squared() * 0.25;
         }
-        // Where the string was at the new stop, it no longer is: the finger took it there.
-        self.refit(reach, far, (seconds * self.rate) as usize);
+        // Where the string was at the new stop, it is still; now the finger takes it to the board.
+        let (_, off) = self.replan(reach, far, None);
+        self.landing = Some(Landing { off, done: 0.0, step: 1.0 / (seconds * self.rate).max(2.0) });
         self.layout(false);
         self.placed();
         self.wake();
@@ -537,6 +587,7 @@ impl StringVoice {
         // the old stop by now is as much further behind.
         let more = 2.0 * (self.half() - stop);
         let level = self.waves.out_between(stop);
+        self.landing = None;
         let at = stop.ceil() as usize;
         for k in (at..=(reach.0[0].max(reach.0[1]) as usize) + PAST).rev() {
             let from = k as f64 - more;

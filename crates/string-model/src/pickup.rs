@@ -263,6 +263,7 @@ impl Electrics {
     pub fn clear(&mut self) {
         self.s = [0.0; 2];
         self.block = 0.0;
+        (self.g, self.k) = self.want;
         self.down.clear();
     }
 }

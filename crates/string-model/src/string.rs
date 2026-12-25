@@ -5,6 +5,7 @@ use crate::board::{Board, Surface};
 use crate::bow::Hair;
 use crate::bridge::Support;
 use crate::end::{Coefs, End};
+use crate::gesture::{Landing, Slide};
 use crate::hand::{Finger, Noise, Thumb};
 use crate::pair::Pair;
 use crate::pickup::Sense;
@@ -71,7 +72,8 @@ pub struct StringVoice {
     pub(crate) stop: f64,
     pub(crate) bend: f64,
     pub(crate) bend_to: f64,
-    pub(crate) slide: Option<crate::gesture::Slide>,
+    pub(crate) slide: Option<Slide>,
+    pub(crate) landing: Option<Landing>,
     /// Seconds a hand lets it ring, over its own decay.
     pub(crate) damp: Option<f64>,
     /// The same as one over the seconds, on its way there.
@@ -108,6 +110,8 @@ pub struct StringVoice {
     pub(crate) thumb: Thumb,
     pub(crate) hair: Hair,
     pub(crate) noise: Noise,
+    /// What `noise` begins with, for a string that is to be as new.
+    seed: Noise,
     squeak: [f64; 3],
 
     // At the bridge.
@@ -120,6 +124,8 @@ pub struct StringVoice {
     /// pulled aside (nobody hears that happen), quick where a note was cut.
     pub(crate) hidden: Pair,
     pub(crate) cut: Pair,
+    /// What it still pulled with (newtons per rate) when it was put to rest, for the rig to go on with.
+    pub(crate) left: Pair,
     cut_fall: f64,
     hidden_fall: f64,
 
@@ -147,6 +153,7 @@ impl StringVoice {
     /// `rate` is the rate it runs at.
     pub(crate) fn new(spec: &StringSpec, support: &Support, rate: f64, seed: u32) -> Self {
         let spec = spec.clean();
+        let seed = Noise(0x9e37_79b9 ^ seed.wrapping_mul(0x85eb_ca6b));
         let mut s = Self {
             open_hz: spec.open_hz,
             settings: StringSettings::default(),
@@ -162,6 +169,7 @@ impl StringVoice {
             bend: 0.0,
             bend_to: 0.0,
             slide: None,
+            landing: None,
             damp: None,
             damping: 0.0,
             designed: (f64::NAN, f64::NAN),
@@ -186,13 +194,15 @@ impl StringVoice {
             finger: Finger::new(),
             thumb: Thumb::new(),
             hair: Hair::new(),
-            noise: Noise(0x9e37_79b9 ^ seed.wrapping_mul(0x85eb_ca6b)),
+            noise: seed,
+            seed,
             squeak: [0.0; 3],
             was_in: Pair::ZERO,
             bridge: Pair::ZERO,
             settles: 1.0 / (0.15 * rate),
             hidden: Pair::ZERO,
             cut: Pair::ZERO,
+            left: Pair::ZERO,
             cut_fall: (-1.0 / (0.0018 * rate)).exp(),
             hidden_fall: (-1.0 / (0.3 * rate)).exp(),
             sense: Sense::off(rate),
@@ -289,7 +299,11 @@ impl StringVoice {
         self.watch_board();
         let still = self.energy.sum() < self.silence() && self.age as f64 > 3.0 * self.period;
         if still && !self.finger.on && !self.thumb.on && !self.hair.on && self.slide.is_none() && !self.stirred {
+            // Waves that small nobody misses. But a string that hands held aside may be there yet, and
+            // the whole of that pull must not go from one sample to the next.
+            let left = (self.waves.inc(0) - self.was_in) * 2.0 - self.hidden - self.cut;
             self.rest();
+            self.left = left * (self.resistance * self.tie);
         }
         // Whatever happens, nothing that is not a number and nothing absurd stays.
         let e = self.energy.sum();
@@ -360,6 +374,8 @@ impl StringVoice {
         self.knock = 0.0;
         self.sense.clear();
         self.board_on = false;
+        self.landing = None;
+        self.left = Pair::ZERO;
         if let Some(s) = self.slide.take() {
             self.stop = s.to;
         }
@@ -368,6 +384,15 @@ impl StringVoice {
         self.awake = false;
         self.damping = self.damp.map_or(0.0, |s| 1.0 / s);
         self.layout(true);
+    }
+
+    /// As it was when it was made, but for how it is set, tuned, stopped and bent.
+    pub(crate) fn renew(&mut self) {
+        self.rest();
+        self.noise = self.seed;
+        self.corrected = 0.0;
+        // It may have been laid out for another pitch and only drifted to this one.
+        self.retune();
     }
 
     /// What comes in to the bridge in this sample, against the last.
@@ -482,6 +507,10 @@ impl StringVoice {
         let mut y = -self.end.tick(&self.coefs, x);
         if let Some(s) = &self.slide {
             y += Pair::both(s.squeal(&mut self.noise, &mut self.squeak));
+        }
+        if let Some(l) = self.landing {
+            y += l.now();
+            self.landing = l.next();
         }
         let i = w.in_at(self.far);
         w.cells[i] = y;
