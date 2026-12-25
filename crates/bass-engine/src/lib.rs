@@ -35,6 +35,6 @@ pub use patch::{Patch, Source};
 pub use presets::factory_patches;
 pub use program::Program;
 pub use render::{render, RenderNote};
-pub use resample::resample;
+pub use resample::{resample, resample_unless};
 pub use telemetry::Telemetry;
 pub use wobble::{rate_key_name, RATE_KEY, RATE_KEYS};

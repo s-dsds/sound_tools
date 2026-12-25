@@ -3,7 +3,7 @@
 
 use crate::params::{self, master, osc, sub, voice, ENV, MASTER, OSC, REVERB, SUB, VOICE};
 use crate::patch::*;
-use crate::render::{render, RenderNote};
+use crate::render::{render_unless, RenderNote};
 use crate::voice::hz;
 use std::sync::Arc;
 use wavetable::import::{from_audio, Cycle};
@@ -23,6 +23,11 @@ const CLEAN: f32 = 4.0;
 /// Osc 1, everything else reset. A clean sub stays as it is, outside the table. Takes a moment:
 /// not for the audio thread.
 pub fn resample(patch: &Patch) -> Patch {
+    resample_unless(patch, &|| false).unwrap_or_else(|| patch.clone())
+}
+
+/// The same, given up (None) soon after `stop` says so.
+pub fn resample_unless(patch: &Patch, stop: &dyn Fn() -> bool) -> Option<Patch> {
     let mut source = patch.clone();
     source.sanitize();
     let keep_sub = source.values[SUB.at(0, sub::ON)] >= 0.5 && source.values[SUB.at(0, sub::ROUTE)] == CLEAN;
@@ -63,7 +68,7 @@ pub fn resample(patch: &Patch) -> Patch {
     let tune = source.values[VOICE.at(0, voice::TUNE)];
     let cycle = f64::from(hz(f32::from(KEY) + tune + 12.0 * octave + pitch));
 
-    let [left, right] = play(&heard, SKIP + SECONDS);
+    let [left, right] = play(&heard, stop)?;
     let skip = (SKIP * SAMPLE_RATE) as usize;
     let mono: Vec<f32> = left[skip..].iter().zip(&right[skip..]).map(|(l, r)| 0.5 * (l + r)).collect();
     let samples = from_audio(&mono, SAMPLE_RATE, Cycle::Hz(cycle));
@@ -79,12 +84,12 @@ pub fn resample(patch: &Patch) -> Patch {
     let split = MASTER.at(0, master::SPLIT);
     let goal = if source.values[split] >= 0.5 {
         heard.values[split] = source.values[split];
-        play(&heard, SKIP + SECONDS)
+        play(&heard, stop)?
     } else {
         [left, right]
     };
-    match_loudness(&mut new, rms(&goal));
-    new
+    match_loudness(&mut new, rms(&goal), stop)?;
+    Some(new)
 }
 
 /// Makes the loudness of a note steady, so that all of the sound can be heard.
@@ -95,9 +100,10 @@ fn open_envelope(patch: &mut Patch) {
     }
 }
 
-fn play(patch: &Patch, seconds: f64) -> [Vec<f32>; 2] {
+fn play(patch: &Patch, stop: &dyn Fn() -> bool) -> Option<[Vec<f32>; 2]> {
+    let seconds = SKIP + SECONDS;
     let beats = seconds * BPM / 60.0;
-    render(patch, SAMPLE_RATE, &[RenderNote { beat: 0.0, beats: beats + 1.0, key: KEY, velocity: 1.0 }], BPM, seconds)
+    render_unless(patch, SAMPLE_RATE, &[RenderNote { beat: 0.0, beats: beats + 1.0, key: KEY, velocity: 1.0 }], BPM, seconds, stop)
 }
 
 fn rms(sound: &[Vec<f32>; 2]) -> f32 {
@@ -119,8 +125,8 @@ fn lowest(patch: &Patch) -> (f32, f32) {
 }
 
 /// Sets Osc 1's level so the new patch, sub aside, is as loud as `goal`; what the knob cannot
-/// give comes from the volume.
-fn match_loudness(patch: &mut Patch, goal: f32) {
+/// give comes from the volume. None if `stop` said so.
+fn match_loudness(patch: &mut Patch, goal: f32, stop: &dyn Fn() -> bool) -> Option<()> {
     let level = OSC.at(0, osc::LEVEL);
     let mut heard = patch.clone();
     heard.values[SUB.at(0, sub::ON)] = 0.0;
@@ -128,9 +134,9 @@ fn match_loudness(patch: &mut Patch, goal: f32) {
     open_envelope(&mut heard);
     // The clip bends the way there, so go in a few steps.
     for _ in 0..3 {
-        let now = rms(&play(&heard, SKIP + SECONDS));
+        let now = rms(&play(&heard, stop)?);
         if goal < 1e-5 || now < 1e-5 {
-            return;
+            return Some(());
         }
         // The level knob is squared.
         heard.values[level] *= (goal / now).sqrt().clamp(0.1, 10.0);
@@ -147,4 +153,5 @@ fn match_loudness(patch: &mut Patch, goal: f32) {
     for i in [level, MASTER.at(0, master::VOLUME), SUB.at(0, sub::LEVEL)] {
         patch.values[i] = heard.values[i];
     }
+    Some(())
 }

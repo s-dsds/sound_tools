@@ -17,10 +17,13 @@ pub struct RenderNote {
 
 /// Longest rendering, in seconds.
 const LONGEST: f64 = 600.0;
+/// Frames between two looks at whether to stop. Whole blocks, so that looking changes nothing.
+const PIECE: usize = 8 * BLOCK;
+const BLOCK: usize = 512;
 
 /// An engine set up to play `patch`.
 pub fn engine(patch: &Patch, sample_rate: f64) -> Engine {
-    let mut engine = Engine::new(sample_rate, 512);
+    let mut engine = Engine::new(sample_rate, BLOCK);
     engine.values = patch.values;
     drop(engine.set_program(Arc::new(Program::new(patch))));
     engine
@@ -29,6 +32,18 @@ pub fn engine(patch: &Patch, sample_rate: f64) -> Engine {
 /// Plays `notes` with the song running from beat 0 at `bpm`, for `seconds`. Left and right.
 /// The rate keys work as they do live.
 pub fn render(patch: &Patch, sample_rate: f64, notes: &[RenderNote], bpm: f64, seconds: f64) -> [Vec<f32>; 2] {
+    render_unless(patch, sample_rate, notes, bpm, seconds, &|| false).unwrap_or_default()
+}
+
+/// The same, given up (None) soon after `stop` says so.
+pub fn render_unless(
+    patch: &Patch,
+    sample_rate: f64,
+    notes: &[RenderNote],
+    bpm: f64,
+    seconds: f64,
+    stop: &dyn Fn() -> bool,
+) -> Option<[Vec<f32>; 2]> {
     let mut engine = engine(patch, sample_rate);
     let sr = engine.sample_rate();
     let bpm = if bpm.is_finite() { bpm.clamp(10.0, 999.0) } else { 120.0 };
@@ -45,16 +60,23 @@ pub fn render(patch: &Patch, sample_rate: f64, notes: &[RenderNote], bpm: f64, s
     events.sort_by_key(|e| (e.0, e.1.is_some()));
     let (mut left, mut right) = (vec![0.0; frames], vec![0.0; frames]);
     let mut done = 0;
+    let mut play = |engine: &mut Engine, from: usize, to: usize| {
+        left[from..to].chunks_mut(PIECE).zip(right[from..to].chunks_mut(PIECE)).all(|(l, r)| {
+            engine.process(l, r);
+            !stop()
+        })
+    };
     engine.transport(bpm, Some(0.0));
     for (at, on, key) in events {
         let at = at.min(frames);
-        engine.process(&mut left[done..at], &mut right[done..at]);
+        if !play(&mut engine, done, at) {
+            return None;
+        }
         done = at;
         match on {
             Some(velocity) => engine.note_on(key, velocity),
             None => engine.note_off(key),
         }
     }
-    engine.process(&mut left[done..], &mut right[done..]);
-    [left, right]
+    play(&mut engine, done, frames).then_some([left, right])
 }

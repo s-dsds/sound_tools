@@ -45,7 +45,13 @@ pub fn load(path: &Path) -> Result<SampleData, LoadError> {
 }
 
 /// Decodes an audio file held in memory. `extension` is a hint for telling formats apart.
-pub fn decode(mut bytes: Vec<u8>, extension: Option<&str>) -> Result<SampleData, LoadError> {
+pub fn decode(bytes: Vec<u8>, extension: Option<&str>) -> Result<SampleData, LoadError> {
+    decode_while(bytes, extension, &|_, _| true)
+}
+
+/// The same, but only as long as `go_on` agrees. It is asked every few thousand frames, with the
+/// frames so far and the sample rate; once it refuses, what has been decoded is the result.
+pub fn decode_while(mut bytes: Vec<u8>, extension: Option<&str>, go_on: &dyn Fn(usize, f64) -> bool) -> Result<SampleData, LoadError> {
     repair_flac_stream_info(&mut bytes);
     let stream = MediaSourceStream::new(Box::new(Cursor::new(bytes)), Default::default());
     let mut hint = Hint::new();
@@ -101,6 +107,9 @@ pub fn decode(mut bytes: Vec<u8>, extension: Option<&str>) -> Result<SampleData,
         let seconds = channels[0].len() as f64 / rate.max(1.0);
         if seconds > MAX_SECONDS {
             return Err(LoadError::TooLong { seconds });
+        }
+        if !go_on(channels[0].len(), rate) {
+            break;
         }
     }
     if channels.first().map_or(true, Vec::is_empty) {
@@ -208,6 +217,15 @@ mod tests {
     fn decodes_a_flac_whose_minimum_block_size_counts_the_last_block() {
         // Written like this by some encoders; every other FLAC reader accepts it.
         check(&decode(flac(&BLOCKS, 1000), Some("flac")).unwrap());
+    }
+
+    #[test]
+    fn decoding_ends_where_the_caller_has_enough() {
+        let part = decode_while(flac(&BLOCKS, 4096), None, &|frames, rate| {
+            assert_eq!(rate, 44_100.0);
+            frames < 5000
+        });
+        assert_eq!(part.unwrap().frames(), 8192);
     }
 
     #[test]
