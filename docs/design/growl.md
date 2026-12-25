@@ -58,10 +58,13 @@ pub mod import {
     /// resampled so a frame holds one cycle, phases aligned so morphing does not cancel.
     pub fn from_audio(samples: &[f32], sample_rate: f64, cycle: Cycle) -> Vec<f32>;
     pub enum Cycle { Auto, Frames(usize), Hz(f64) }   // Hz: the pitch is known (resampling a note)
+    /// The frame size in a WAV file's `clm ` chunk: `from_audio` only sees samples, so the caller
+    /// asks this first and passes `Cycle::Frames(n)`, or `Cycle::Auto` when it is None.
+    pub fn frame_size(file: &[u8]) -> Option<usize>;
 }
 
 pub enum Warp { /* the 14 of params::osc::WARPS, same order */ }  impl Warp { pub fn from_index(usize) -> Self }
-pub enum FmMode { Phase, Ring, Am }
+pub enum FmMode { Phase, Ring, Am }        impl FmMode { pub fn from_index(usize) -> Self }
 
 /// What the oscillator should reach by the end of the block.
 #[derive(Clone, Copy)]

@@ -8,9 +8,16 @@
 pub mod import;
 
 mod factory;
+mod fft;
 mod osc;
+mod quick;
 mod table;
+mod warp;
 
 pub use factory::{factory, factory_tables, FactoryTable};
-pub use osc::{FmMode, Osc, OscTarget, Warp, MAX_BLOCK, MAX_UNISON};
+pub use osc::{FmMode, Osc, OscTarget, MAX_BLOCK, MAX_UNISON};
 pub use table::{Wavetable, FRAME, MAX_FRAMES};
+pub use warp::Warp;
+
+#[cfg(test)]
+mod osc_tests;
