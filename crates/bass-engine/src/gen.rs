@@ -129,7 +129,7 @@ impl Noise {
             1 => {
                 for y in out.iter_mut() {
                     let x = self.rng.bipolar() * self.density;
-                    *y = self.pink.iter_mut().map(|(f, coef, gain)| f.low(*coef, x) * *gain).sum::<f32>() * 1.6;
+                    *y = self.pink.iter_mut().map(|(f, coef, gain)| f.low(*coef, x) * *gain).sum::<f32>() * 0.45;
                 }
             }
             2 => {
@@ -188,3 +188,69 @@ impl Noise {
     }
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rms(x: &[f32]) -> f32 {
+        (x.iter().map(|x| x * x).sum::<f32>() / x.len() as f32).sqrt()
+    }
+
+    fn noise(kind: usize, color: f32, rate: f64) -> Vec<f32> {
+        let mut n = Noise::new(rate);
+        n.start();
+        let mut out = vec![0.0; 2 * rate as usize];
+        out.chunks_mut(64).for_each(|b| n.render(kind, color, 65.4, b));
+        out
+    }
+
+    #[test]
+    fn every_noise_is_about_as_loud_as_the_others() {
+        for kind in [0, 1, 3, 4] {
+            for color in [-0.5, 0.0, 0.5] {
+                let db = 20.0 * rms(&noise(kind, color, 96_000.0)).log10();
+                assert!((-20.0..-3.0).contains(&db), "kind {kind}, color {color}: {db}");
+            }
+        }
+        // Crackles are few: their peaks count.
+        let top = noise(2, 0.0, 96_000.0).iter().fold(0.0f32, |m, x| m.max(x.abs()));
+        assert!((0.7..2.6).contains(&top), "{top}");
+    }
+
+    #[test]
+    fn noise_is_as_loud_at_every_sample_rate() {
+        for kind in 0..5 {
+            // What can be heard of it, up to 10 kHz.
+            let loud = |rate: f64| {
+                let coef = one_pole_coef(10_000.0, rate);
+                let mut low = [OnePole::default(); 3];
+                let x: Vec<f32> = noise(kind, 0.0, rate).iter().map(|&x| low.iter_mut().fold(x, |x, f| f.low(coef, x))).collect();
+                20.0 * rms(&x).log10()
+            };
+            let (a, b) = (loud(88_200.0), loud(192_000.0));
+            assert!((a - b).abs() < 2.0, "kind {kind}: {a} and {b} dB");
+        }
+    }
+
+    #[test]
+    fn the_sub_starts_at_zero_keeps_its_pitch_and_never_overshoots_much() {
+        for shape in 0..4 {
+            for harmonics in [0.0, 1.0] {
+                let mut s = Sub::default();
+                s.start(50.0, harmonics);
+                let mut out = vec![0.0; 96_000];
+                out.chunks_mut(64).for_each(|b| s.render(shape, 50.0, harmonics, 96_000.0, b));
+                let top = out.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+                assert!((0.6..1.45).contains(&top), "shape {shape}, harmonics {harmonics}: {top}");
+                let mean = out.iter().sum::<f32>() / out.len() as f32;
+                assert!(mean.abs() < 0.01, "shape {shape}: no offset ({mean})");
+                if shape < 2 {
+                    assert!(out[0].abs() < 0.03, "shape {shape}: {}", out[0]);
+                }
+                let far = out[1920 * 40 - 1..].iter().zip(&out[1920 - 1..]).fold(0.0f32, |m, (a, b)| m.max((a - b).abs()));
+                assert!(far < 0.05 || shape >= 2, "shape {shape}: in step after 40 cycles, {far}");
+            }
+        }
+    }
+}
