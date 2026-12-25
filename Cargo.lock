@@ -401,6 +401,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "growl"
+version = "0.1.0"
+dependencies = [
+ "bass-engine",
+ "clack-extensions",
+ "clack-host",
+ "clack-plugin",
+ "clap-sys",
+ "dsp-kit",
+ "plugin-kit",
+ "sample-kit",
+ "serde",
+ "serde_json",
+ "ui-kit",
+ "wavetable",
+]
+
+[[package]]
 name = "hermit-abi"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
