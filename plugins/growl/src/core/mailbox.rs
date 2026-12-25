@@ -45,8 +45,9 @@ impl Core {
         }
     }
 
-    /// The pitch wheel on screen, -1..=1.
+    /// The pitch wheel on screen, -1..=1. [`Core::release_pointer`] lets go of it.
     pub fn pitch_bend(&self, bend: f32) {
+        self.pointer_bend.store(bend != 0.0, Ordering::Release);
         self.send(Command::Bend(bend));
     }
 
@@ -76,11 +77,14 @@ impl Core {
         }
     }
 
-    /// Lets go of the key held with the mouse, if any.
+    /// Lets go of the key held with the mouse, if any, and of the pitch wheel, which springs back.
     pub fn release_pointer(&self) {
         let previous = self.pointer.swap(NO_KEY, Ordering::AcqRel);
         if previous != NO_KEY {
             self.release_key(previous as u8);
+        }
+        if self.pointer_bend.swap(false, Ordering::AcqRel) {
+            self.send(Command::Bend(0.0));
         }
     }
 

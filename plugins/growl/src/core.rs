@@ -84,6 +84,8 @@ pub struct Core {
     revision: AtomicU64,
     /// The key held down with the mouse, or [`NO_KEY`].
     pointer: AtomicU16,
+    /// The pitch wheel on screen is away from its middle.
+    pointer_bend: AtomicBool,
     waker: Mutex<Option<Waker>>,
     host_notifier: Mutex<Option<Waker>>,
     main_thread_notifier: Mutex<Option<Waker>>,
@@ -139,6 +141,7 @@ impl Core {
             stopping: AtomicBool::new(false),
             revision: AtomicU64::new(0),
             pointer: AtomicU16::new(NO_KEY),
+            pointer_bend: AtomicBool::new(false),
             waker: Mutex::new(None),
             host_notifier: Mutex::new(None),
             main_thread_notifier: Mutex::new(None),
@@ -245,7 +248,9 @@ impl Core {
     /// open before. Nothing changes if the state is refused. Builds the wavetables it needs before
     /// it returns, so a host that renders right away hears the right sound.
     pub fn load_state(&self, bytes: &[u8]) -> Result<(), PatchError> {
-        let patch = Patch::from_json(bytes)?;
+        let mut patch = Patch::from_json(bytes)?;
+        // First: it may replace a table, and the one to build is the one that stays.
+        history::clean(&mut patch);
         self.warm(&patch);
         let preset = library::factory_id(&patch).or_else(|| self.find_preset(&patch.name, &patch.category));
         self.restore(patch, preset);
@@ -259,8 +264,8 @@ impl Core {
     ///
     /// It waits for the background threads to end. They cannot simply be left to finish: the
     /// host may unload the library right after, and a thread still running its code would crash
-    /// the host. They look for the stop between two items, so the wait is for the items in hand
-    /// at most. The threads hold the core only weakly, so a core dropped without this does not
+    /// the host. They look for the stop again and again, also in the middle of a rendering or a
+    /// long file, so the wait is short. The threads hold the core only weakly, so a core dropped without this does not
     /// live on in them.
     pub fn shutdown(&self) {
         let workers: Vec<_> = {

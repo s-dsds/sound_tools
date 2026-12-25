@@ -119,7 +119,6 @@ impl Core {
         if !values.is_empty() {
             self.values_changed.store(true, Ordering::Release);
         }
-        self.state_dirty.store(true, Ordering::Release);
         if waits {
             self.start_on_tables();
         }

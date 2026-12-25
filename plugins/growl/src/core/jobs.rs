@@ -1,7 +1,6 @@
 //! Slow work the editor asks for, done one after another on a background thread: resampling the
 //! sound and turning recordings into wavetables.
 
-use super::history::Origin;
 use super::publish::guarded;
 use super::{lock, Core};
 use bass_engine::params::{osc, OSC};
@@ -9,6 +8,7 @@ use bass_engine::patch::{TableRef, UserTable, OSCS};
 use bass_engine::Patch;
 use sample_kit::loader;
 use std::collections::VecDeque;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
 use wavetable::import::{from_audio, Cycle};
@@ -35,8 +35,8 @@ pub struct Notice {
 }
 
 enum Job {
-    Resample { patch: Box<Patch>, origin: Arc<Origin> },
-    Import { osc: usize, path: PathBuf },
+    Resample { patch: Box<Patch>, sound: u64 },
+    Import { osc: usize, path: PathBuf, sound: u64 },
 }
 
 impl Job {
@@ -44,6 +44,13 @@ impl Job {
         match self {
             Job::Resample { .. } => Task::Resampling,
             Job::Import { osc, .. } => Task::Importing(*osc),
+        }
+    }
+
+    /// The sound it is for: see [`Core::sound_id`].
+    fn sound(&self) -> u64 {
+        match self {
+            Job::Resample { sound, .. } | Job::Import { sound, .. } => *sound,
         }
     }
 }
@@ -79,8 +86,18 @@ fn noted_frame(bytes: &[u8]) -> Option<usize> {
     }
 }
 
-/// Reads an audio file as a wavetable. The error is for the user.
-fn import(path: &Path) -> Result<UserTable, String> {
+/// Reads the file at `path` until `stop` says so.
+fn read_unless(path: &Path, stop: &dyn Fn() -> bool) -> std::io::Result<Vec<u8>> {
+    const PIECE: u64 = 4 * 1024 * 1024;
+    let mut file = std::fs::File::open(path)?;
+    let mut bytes = Vec::new();
+    while !stop() && bytes.len() as u64 <= MAX_AUDIO_BYTES && file.by_ref().take(PIECE).read_to_end(&mut bytes)? > 0 {}
+    Ok(bytes)
+}
+
+/// Reads an audio file as a wavetable. The error is for the user. Ends early, with whatever
+/// result, once `stop` says so.
+fn import(path: &Path, stop: &dyn Fn() -> bool) -> Result<UserTable, String> {
     let info = std::fs::metadata(path).map_err(|e| format!("cannot read file: {e}"))?;
     if !info.is_file() {
         return Err("not a file".into());
@@ -88,14 +105,22 @@ fn import(path: &Path) -> Result<UserTable, String> {
     if info.len() > MAX_AUDIO_BYTES {
         return Err("the file is too large".into());
     }
-    let bytes = std::fs::read(path).map_err(|e| format!("cannot read file: {e}"))?;
+    let bytes = read_unless(path, stop).map_err(|e| format!("cannot read file: {e}"))?;
     let frame = noted_frame(&bytes);
-    let data = loader::decode(bytes, path.extension().and_then(|e| e.to_str())).map_err(|e| e.to_string())?;
+    // The longest file that can be a wavetable as it is.
+    let table = MAX_FRAMES * frame.unwrap_or(FRAME);
+    let seconds = |rate: f64| (rate * MAX_AUDIO_SECONDS) as usize;
+    // A little more than is used, to tell a file of just that length from a longer one.
+    let go_on = |frames: usize, rate: f64| !stop() && frames <= table.max(seconds(rate));
+    let data = loader::decode_while(bytes, path.extension().and_then(|e| e.to_str()), &go_on).map_err(|e| e.to_string())?;
+    if stop() {
+        return Err("stopped".into());
+    }
     let rate = data.sample_rate();
     let whole = data.frames();
     // A file cut in whole frames must keep its length, or it would no longer look like one.
-    let cut = frame.is_none() && whole % FRAME != 0;
-    let most = if cut { (rate * MAX_AUDIO_SECONDS) as usize } else { MAX_FRAMES * frame.unwrap_or(FRAME) };
+    let is_table = frame.is_some() || whole % FRAME == 0 && whole <= table;
+    let most = if is_table { table } else { seconds(rate) };
     let channels = data.channels();
     let gain = 1.0 / channels.len().max(1) as f32;
     let mono: Vec<f32> = (0..whole.min(most)).map(|i| channels.iter().map(|c| c[i]).sum::<f32>() * gain).collect();
@@ -112,16 +137,16 @@ impl Core {
     /// else reset. Runs in the background; when done it becomes one undo step, unless another
     /// preset was loaded meanwhile. Ignored while one is already under way.
     pub fn resample(&self) {
-        let job = Job::Resample { patch: Box::new(self.patch()), origin: self.origin() };
-        self.start_job(job);
+        let (patch, sound) = self.snapshot();
+        self.start_job(Job::Resample { patch: Box::new(patch), sound });
     }
 
     /// Makes a wavetable of the audio file at `path` and has oscillator `osc` (0..3) play it,
-    /// turning the oscillator on. Runs in the background; when done it becomes one undo step. How
-    /// it went is told by [`Core::take_notice`].
+    /// turning the oscillator on. Runs in the background; when done it becomes one undo step, unless
+    /// another sound was loaded meanwhile. How it went is told by [`Core::take_notice`].
     pub fn import_table(&self, osc: usize, path: &Path) {
         if osc < OSCS {
-            self.start_job(Job::Import { osc, path: path.to_owned() });
+            self.start_job(Job::Import { osc, path: path.to_owned(), sound: self.sound_id() });
         }
     }
 
@@ -139,6 +164,11 @@ impl Core {
     fn notify(&self, text: String, error: bool) {
         *lock(&self.notice) = Some(Notice { text, error });
         self.touch();
+    }
+
+    /// Forgets the jobs waiting that are not for sound `sound`.
+    pub(super) fn keep_jobs_of(&self, sound: u64) {
+        lock(&self.jobs).queue.retain(|job| job.sound() == sound);
     }
 
     fn start_job(&self, job: Job) {
@@ -170,25 +200,33 @@ impl Core {
             job
         };
         let Some(job) = job else { return false };
+        let stop = || self.stopping();
         match job {
-            Job::Resample { patch, origin } => match guarded(|| bass_engine::resample(&patch)) {
+            Job::Resample { patch, sound } => match guarded(|| bass_engine::resample_unless(&patch, &stop)) {
                 // An undo step of its own: the user may well want to go back and forth.
-                Some(made) => {
-                    if !self.replace_if(&origin, made) {
+                Some(Some(made)) => {
+                    if !self.replace_made(sound, made) {
                         self.notify("Another sound was loaded: resampling dropped".into(), false);
                     }
                 }
+                Some(None) => {}
                 None => self.notify("Resampling failed".into(), true),
             },
-            Job::Import { osc, path } => {
+            Job::Import { osc, path, sound } => {
                 let file = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-                match guarded(|| import(&path)).unwrap_or_else(|| Err("the file cannot be read".into())) {
+                let table = guarded(|| import(&path, &stop)).unwrap_or_else(|| Err("the file cannot be read".into()));
+                match table {
+                    _ if stop() => {}
                     Ok(table) => {
-                        self.edit(|patch| {
+                        let done = self.edit_made(sound, |patch| {
                             patch.tables[osc] = TableRef::User(Arc::new(table));
                             patch.values[OSC.at(osc, osc::ON)] = 1.0;
                         });
-                        self.notify(format!("{file} is now the table of Osc {}", osc + 1), false);
+                        if done {
+                            self.notify(format!("{file} is now the table of Osc {}", osc + 1), false);
+                        } else {
+                            self.notify(format!("Another sound was loaded: {file} dropped"), false);
+                        }
                     }
                     Err(e) => self.notify(format!("{file}: {e}"), true),
                 }

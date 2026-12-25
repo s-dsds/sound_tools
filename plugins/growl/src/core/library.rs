@@ -1,5 +1,6 @@
 //! The presets: the factory's, and the user's own files in a folder.
 
+use super::history::{clean_name, NAME_LEN};
 use super::publish::guarded;
 use super::{lock, Core, MAX_PATCH_BYTES};
 use bass_engine::{factory_patches, Patch, PatchError};
@@ -14,6 +15,8 @@ pub const EXTENSION: &str = "growl";
 const MAX_FILES: usize = 5000;
 /// Category of a preset file that names none.
 const NO_CATEGORY: &str = "User";
+/// Name of a preset saved without one.
+const UNTITLED: &str = "Untitled";
 
 /// Which preset.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -139,13 +142,33 @@ fn stem(path: &Path) -> String {
     path.file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned())
 }
 
+/// What a preset is called whose file at `path` says `name`.
+fn name_in(mut name: String, path: &Path) -> String {
+    clean_name(&mut name);
+    if name.trim().is_empty() {
+        name = stem(path);
+        clean_name(&mut name);
+    }
+    name
+}
+
+/// What the user typed for a name; `default` if there is nothing in it.
+fn typed(text: &str, default: &str) -> String {
+    let text: String = text.trim().chars().filter(|c| !c.is_control()).take(NAME_LEN).collect();
+    if text.is_empty() {
+        default.to_owned()
+    } else {
+        text
+    }
+}
+
 fn is_preset_file(path: &Path) -> bool {
     path.extension().is_some_and(|e| e.eq_ignore_ascii_case(EXTENSION))
 }
 
 /// The presets in `folder` and the folders directly in it. Files that are not presets are left
-/// out.
-fn scan(folder: &Path) -> Vec<Preset> {
+/// out. Ends early once `stop` says so.
+fn scan(folder: &Path, stop: &dyn Fn() -> bool) -> Vec<Preset> {
     let list = |dir: &Path| -> Vec<PathBuf> { std::fs::read_dir(dir).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default() };
     let mut files = Vec::new();
     for path in list(folder) {
@@ -157,7 +180,7 @@ fn scan(folder: &Path) -> Vec<Preset> {
     }
     files.sort();
     files.truncate(MAX_FILES);
-    files.into_iter().filter_map(|path| read_head(&path)).collect()
+    files.into_iter().take_while(|_| !stop()).filter_map(|path| read_head(&path)).collect()
 }
 
 fn read_head(path: &Path) -> Option<Preset> {
@@ -165,8 +188,12 @@ fn read_head(path: &Path) -> Option<Preset> {
     if head.format != bass_engine::file::FORMAT {
         return None;
     }
-    let name = if head.name.trim().is_empty() { stem(path) } else { head.name };
-    let category = if head.category.trim().is_empty() { NO_CATEGORY.to_owned() } else { head.category };
+    let name = name_in(head.name, path);
+    let mut category = head.category;
+    clean_name(&mut category);
+    if category.trim().is_empty() {
+        category = NO_CATEGORY.to_owned();
+    }
     Some(Preset { id: PresetId::User(path.to_owned()), name, category })
 }
 
@@ -176,12 +203,12 @@ pub(super) fn file_name(name: &str) -> String {
     let safe: String = name
         .chars()
         .map(|c| if c.is_control() || r#"/\:*?"<>|"#.contains(c) { '_' } else { c })
-        .take(super::history::NAME_LEN)
+        .take(NAME_LEN)
         .collect();
     // Dots in front hide a file, and dots or spaces at the end get lost on some systems.
     let safe = safe.trim_matches(|c: char| c == '.' || c.is_whitespace());
     if safe.is_empty() {
-        "Untitled".to_owned()
+        UNTITLED.to_owned()
     } else {
         safe.to_owned()
     }
@@ -228,7 +255,7 @@ impl Core {
     /// Scan thread: reads the folder once; true if it has to be read again.
     fn scan_once(&self) -> bool {
         let generation = lock(&self.library).generation;
-        let user = self.folder.as_deref().filter(|_| !self.stopping()).and_then(|folder| guarded(|| scan(folder))).unwrap_or_default();
+        let user = self.folder.as_deref().filter(|_| !self.stopping()).and_then(|folder| guarded(|| scan(folder, &|| self.stopping()))).unwrap_or_default();
         {
             let mut library = lock(&self.library);
             if library.generation != generation && !self.stopping() {
@@ -276,9 +303,7 @@ impl Core {
             PresetId::Factory(index) => factory_patches().get(*index).cloned().ok_or(PresetError::NotFound)?,
             PresetId::User(path) => {
                 let mut patch = Patch::from_json(&read_file(path)?).map_err(PresetError::Format)?;
-                if patch.name.trim().is_empty() {
-                    patch.name = stem(path);
-                }
+                patch.name = name_in(patch.name, path);
                 patch
             }
         };
@@ -323,7 +348,7 @@ impl Core {
     /// Whether [`Core::save_preset`] would replace a preset of that name, so the editor can ask
     /// first.
     pub fn preset_exists(&self, name: &str) -> bool {
-        self.save_path(name.trim()).is_ok_and(|(_, exists)| exists)
+        self.save_path(&typed(name, UNTITLED)).is_ok_and(|(_, exists)| exists)
     }
 
     /// Where a preset called `name` goes, and whether that replaces one of the same name. Two
@@ -347,17 +372,9 @@ impl Core {
     /// Saves the sound as the user's preset `name` in `category`, replacing one of the same name;
     /// the sound is then that preset, unmodified. Both are trimmed; an empty name is "Untitled".
     pub fn save_preset(&self, name: &str, category: &str) -> Result<PresetId, PresetError> {
-        let clean = |text: &str, default: &str| {
-            let text: String = text.trim().chars().filter(|c| !c.is_control()).take(super::history::NAME_LEN).collect();
-            if text.is_empty() {
-                default.to_owned()
-            } else {
-                text
-            }
-        };
-        let (name, category) = (clean(name, "Untitled"), clean(category, NO_CATEGORY));
+        let (name, category) = (typed(name, UNTITLED), typed(category, NO_CATEGORY));
         let (path, _) = self.save_path(&name)?;
-        let mut patch = self.patch();
+        let (mut patch, sound) = self.snapshot();
         (patch.name, patch.category) = (name.clone(), category.clone());
         if let Some(folder) = path.parent() {
             std::fs::create_dir_all(folder).map_err(PresetError::Io)?;
@@ -369,7 +386,7 @@ impl Core {
             PresetError::Io(e)
         })?;
         let id = PresetId::User(path.clone());
-        self.mark_saved(id.clone(), &name, &category);
+        self.mark_saved(id.clone(), patch, sound);
         self.relist(&path, Some(Preset { id: id.clone(), name, category }));
         Ok(id)
     }

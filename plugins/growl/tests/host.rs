@@ -126,6 +126,9 @@ enum Ev {
     /// Key, velocity (0..=1).
     On(u8, f64),
     Off(u8),
+    /// The same with a note id of their own.
+    OnId(u8, u32),
+    OffId(u8, u32),
     OffAll,
     Choke(u8),
     Midi([u8; 3]),
@@ -139,6 +142,8 @@ impl Ev {
         match self {
             Ev::On(k, v) => buffer.push(&NoteOnEvent::new(time, key(k), v)),
             Ev::Off(k) => buffer.push(&NoteOffEvent::new(time, key(k), 0.0)),
+            Ev::OnId(k, n) => buffer.push(&NoteOnEvent::new(time, Pckn::new(0u16, 0u16, u16::from(k), n), 1.0)),
+            Ev::OffId(k, n) => buffer.push(&NoteOffEvent::new(time, Pckn::new(0u16, 0u16, u16::from(k), n), 0.0)),
             Ev::OffAll => buffer.push(&NoteOffEvent::new(time, Pckn::match_all(), 0.0)),
             Ev::Choke(k) => buffer.push(&NoteChokeEvent::new(time, key(k))),
             Ev::Midi(data) => buffer.push(&MidiEvent::new(time, 0, data)),
@@ -428,6 +433,28 @@ fn a_note_sounds_at_its_pitch_until_it_is_let_go() {
 }
 
 #[test]
+fn a_clap_note_without_velocity_is_a_note_and_a_midi_one_is_not() {
+    // `sine` ignores velocity, so the quietest note is as loud as any.
+    assert!(peak(&Rig::with(&sine()).run(9600, &[(0, Ev::On(60, 0.0))])[0]) > 0.05);
+    let mut rig = Rig::with(&sine());
+    let [l, _] = rig.run(24_000, &[(0, Ev::On(60, 1.0)), (4000, Ev::Midi([0x90, 60, 0]))]);
+    assert!(peak(&l[18_000..]) < 1e-3);
+}
+
+#[test]
+fn the_end_of_an_earlier_note_does_not_end_a_later_one_on_the_same_key() {
+    let mut rig = Rig::with(&sine());
+    let [l, _] = rig.run(40_000, &[(0, Ev::OnId(60, 1)), (5000, Ev::OnId(60, 2)), (6000, Ev::OffId(60, 1)), (24_000, Ev::OffId(60, 2))]);
+    assert!(peak(&l[18_000..24_000]) > 0.05, "the second note goes on");
+    assert!(peak(&l[36_000..]) < 1e-3, "until its own end");
+    // Without ids any end will do.
+    let [l, _] = rig.run(24_000, &[(0, Ev::OnId(60, 3)), (4000, Ev::Midi([0x80, 60, 0]))]);
+    assert!(peak(&l[18_000..]) < 1e-3);
+    let [l, _] = rig.run(24_000, &[(0, Ev::Midi([0x90, 60, 100])), (4000, Ev::OffId(60, 9))]);
+    assert!(peak(&l[18_000..]) < 1e-3);
+}
+
+#[test]
 fn the_factory_sound_plays_in_stereo_and_stays_under_full_scale() {
     let mut rig = Rig::new();
     let [l, r] = rig.run(24_000, &[(0, Ev::On(36, 1.0))]);
@@ -640,10 +667,10 @@ fn a_new_sound_has_the_host_read_the_values_again() {
     assert!(callback_requests(&rig.instance) > asked);
     assert_eq!(heard(&rig.instance), before, "nothing is said before the host gives its main thread");
     rig.instance.call_on_main_thread_callback();
-    assert_eq!(heard(&rig.instance), (before.0 + 1, before.1 + 1, before.2 + 1));
+    assert_eq!(heard(&rig.instance), (before.0 + 1, before.1 + 1, before.2), "and opening a project does not change it");
     assert_eq!(rig.param(SUB.at(0, 2)), 0.0);
     rig.instance.call_on_main_thread_callback();
-    assert_eq!(heard(&rig.instance), (before.0 + 1, before.1 + 1, before.2 + 1), "said once");
+    assert_eq!(heard(&rig.instance), (before.0 + 1, before.1 + 1, before.2), "said once");
 }
 
 #[test]

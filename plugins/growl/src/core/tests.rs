@@ -8,6 +8,8 @@ use std::path::Path;
 use std::sync::atomic::AtomicUsize;
 use std::time::{Duration, Instant};
 
+mod meanwhile;
+
 const POS: usize = OSC.at(0, osc::POS);
 const CUTOFF: usize = FILTER.at(0, 2);
 

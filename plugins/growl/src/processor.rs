@@ -33,6 +33,8 @@ pub struct Player {
     /// Keys down, and keys let go of while the pedal is down.
     held: [bool; 128],
     pedalled: [bool; 128],
+    /// The host's id of the latest note on each key, if it gave one.
+    ids: [Option<u32>; 128],
     pedal: bool,
     /// The key pressed last, which note expressions are about.
     newest: Option<u8>,
@@ -66,6 +68,7 @@ impl Player {
             commands: Vec::with_capacity(MAILBOX_LIMIT + 8),
             held: [false; 128],
             pedalled: [false; 128],
+            ids: [None; 128],
             pedal: false,
             newest: None,
             channel_pressure: 0.0,
@@ -120,13 +123,11 @@ impl Player {
         core.rate_keys() && usize::from(key.wrapping_sub(RATE_KEY)) < RATE_KEY_NAMES.len()
     }
 
-    /// A key goes down.
+    /// A key goes down. However softly: that velocity 0 is a release is only true of MIDI.
     pub fn key_on(&mut self, core: &Core, key: u8, velocity: f32) {
         let Some(held) = self.held.get_mut(usize::from(key)) else { return };
-        if !(velocity > 0.0) {
-            return;
-        }
         *held = true;
+        self.ids[usize::from(key)] = None;
         self.pedalled[usize::from(key)] = false;
         if !Self::is_rate_key(core, key) {
             // A new note starts without expressions; the host sends them after it.
@@ -134,7 +135,7 @@ impl Player {
             self.set_tuning(core, 0.0);
             self.set_note_pressure(0.0);
         }
-        self.engine.note_on(key, velocity.min(1.0));
+        self.engine.note_on(key, unit(velocity, 0.0));
     }
 
     /// A key comes up: its note goes on while the pedal is down.
@@ -182,6 +183,14 @@ impl Player {
     pub fn all_off(&mut self) {
         self.keys_off();
         self.engine.all_off();
+    }
+
+    /// Whether the end of note `id` (None: any note) on `key` is about the latest note there. The
+    /// engine has one note per key; when a host overlaps two, the end of the first must not cut
+    /// the second.
+    fn is_latest(&self, key: u8, id: Option<u32>) -> bool {
+        let latest = self.ids.get(usize::from(key)).copied().flatten();
+        id.is_none() || latest.is_none() || id == latest
     }
 
     /// Whether an expression for `key` (None: any key) is about the newest note. The engine has
@@ -267,23 +276,40 @@ impl Player {
             Some(CoreEventSpace::NoteOn(e)) => {
                 if let Some(key) = specific(e.key()) {
                     self.key_on(core, key, e.velocity() as f32);
+                    if let Some(id) = self.ids.get_mut(usize::from(key)) {
+                        *id = e.note_id().into_specific();
+                    }
                 }
             }
-            Some(CoreEventSpace::NoteOff(e)) => match e.key() {
-                Match::Specific(_) => {
-                    if let Some(key) = specific(e.key()) {
+            Some(CoreEventSpace::NoteOff(e)) => match (e.key(), e.note_id().into_specific()) {
+                (Match::Specific(_), id) => {
+                    if let Some(key) = specific(e.key()).filter(|key| self.is_latest(*key, id)) {
                         self.key_off(core, key);
                     }
                 }
-                Match::All => self.keys_off(),
+                (Match::All, Some(id)) => {
+                    for key in 0..128 {
+                        if self.ids[usize::from(key)] == Some(id) {
+                            self.key_off(core, key);
+                        }
+                    }
+                }
+                (Match::All, None) => self.keys_off(),
             },
-            Some(CoreEventSpace::NoteChoke(e)) => match e.key() {
-                Match::Specific(_) => {
-                    if let Some(key) = specific(e.key()) {
+            Some(CoreEventSpace::NoteChoke(e)) => match (e.key(), e.note_id().into_specific()) {
+                (Match::Specific(_), id) => {
+                    if let Some(key) = specific(e.key()).filter(|key| self.is_latest(*key, id)) {
                         self.key_choke(key);
                     }
                 }
-                Match::All => self.all_off(),
+                (Match::All, Some(id)) => {
+                    for key in 0..128 {
+                        if self.ids[usize::from(key)] == Some(id) {
+                            self.key_choke(key);
+                        }
+                    }
+                }
+                (Match::All, None) => self.all_off(),
             },
             Some(CoreEventSpace::NoteExpression(e)) => {
                 if e.value().is_finite() && self.is_newest(specific(e.key())) {

@@ -66,18 +66,35 @@ pub(super) struct History {
     nudged: Option<(usize, Instant)>,
 }
 
-/// Splits a patch into the shared part, with default values, and its values.
-fn split(mut patch: Patch) -> (Patch, Values) {
+/// Brings everything in range, names included.
+pub(super) fn clean(patch: &mut Patch) {
     patch.sanitize();
     clean_name(&mut patch.name);
     clean_name(&mut patch.category);
     patch.macro_names.iter_mut().for_each(clean_name);
+    for table in &mut patch.tables {
+        if let TableRef::User(table) = table {
+            // Another `Arc` would be another table to those that have built this one.
+            if !is_clean(&table.name) {
+                clean_name(&mut Arc::make_mut(table).name);
+            }
+        }
+    }
+}
+
+/// Splits a patch into the shared part, with default values, and its values.
+fn split(mut patch: Patch) -> (Patch, Values) {
+    clean(&mut patch);
     let values = std::mem::replace(&mut patch.values, params::defaults());
     (patch, values)
 }
 
-fn clean_name(name: &mut String) {
-    if name.chars().any(char::is_control) || name.chars().count() > NAME_LEN {
+fn is_clean(name: &str) -> bool {
+    !name.chars().any(char::is_control) && name.chars().count() <= NAME_LEN
+}
+
+pub(super) fn clean_name(name: &mut String) {
+    if !is_clean(name) {
         *name = name.chars().filter(|c| !c.is_control()).take(NAME_LEN).collect();
     }
 }
@@ -170,16 +187,31 @@ impl Core {
 
     /// The complete sound, parameter values included. A copy.
     pub fn patch(&self) -> Patch {
-        let mut patch = Patch::clone(&self.doc());
+        self.snapshot().0
+    }
+
+    /// The complete sound and its [`Core::sound_id`].
+    pub(super) fn snapshot(&self) -> (Patch, u64) {
+        self.read(&lock(&self.history))
+    }
+
+    /// The same with the history held. That is what keeps the values and the rest of the same
+    /// sound: whoever loads another one holds it too.
+    fn read(&self, history: &History) -> (Patch, u64) {
+        let mut patch = Patch::clone(&history.state.doc);
         crate::params::read(&self.params, &mut patch.values);
-        patch
+        (patch, history.state.sound)
     }
 
     /// Whether the sound differs from the preset it came from (or from how it was last saved).
     /// Cheap enough to ask every frame.
     pub fn is_modified(&self) -> bool {
-        let State { doc, origin, .. } = lock(&self.history).state.clone();
-        origin.values.iter().enumerate().any(|(i, v)| self.params.get(i) as f32 != *v) || !same(&doc, &origin.doc)
+        let (state, moved) = {
+            let history = lock(&self.history);
+            let values = &history.state.origin.values;
+            (history.state.clone(), values.iter().enumerate().any(|(i, v)| self.params.get(i) as f32 != *v))
+        };
+        moved || !same(&state.doc, &state.origin.doc)
     }
 
     /// The preset the sound came from, if it came from one.
@@ -194,11 +226,6 @@ impl Core {
         lock(&self.history).state.sound
     }
 
-    /// Something that is the same as long as no other sound was loaded.
-    pub(super) fn origin(&self) -> Arc<Origin> {
-        Arc::clone(&lock(&self.history).state.origin)
-    }
-
     // ---- changing -----------------------------------------------------------------------------
 
     /// Changes the sound: `change` gets the complete patch and may touch anything in it. The
@@ -209,10 +236,7 @@ impl Core {
     /// here. `change` runs with the sound locked: it must not call back into the core.
     pub fn edit<R>(&self, change: impl FnOnce(&mut Patch) -> R) -> R {
         let mut history = lock(&self.history);
-        let mut patch = Patch::clone(&history.state.doc);
-        crate::params::read(&self.params, &mut patch.values);
-        let result = change(&mut patch);
-        let changed = self.apply(&mut history, patch, None);
+        let (result, changed) = self.edit_locked(&mut history, change);
         drop(history);
         if changed {
             self.after_change();
@@ -220,55 +244,106 @@ impl Core {
         result
     }
 
+    fn edit_locked<R>(&self, history: &mut History, change: impl FnOnce(&mut Patch) -> R) -> (R, bool) {
+        let mut patch = self.read(history).0;
+        let before = patch.values;
+        let result = change(&mut patch);
+        let changed = self.apply(history, patch, &before, None);
+        if changed {
+            self.state_dirty.store(true, Ordering::Release);
+        }
+        (result, changed)
+    }
+
     /// Replaces the whole sound as one undo step, as if it were preset `preset`.
     pub(super) fn replace(&self, patch: Patch, preset: Option<PresetId>) {
         let mut history = lock(&self.history);
         self.replace_locked(&mut history, patch, preset);
+        self.state_dirty.store(true, Ordering::Release);
         drop(history);
         self.after_change();
     }
 
-    /// The same, unless another sound was loaded since [`Core::origin`] gave `since`.
-    pub(super) fn replace_if(&self, since: &Arc<Origin>, patch: Patch) -> bool {
+    /// Replaces the sound with what the background made of sound `sound`: as [`Core::replace`],
+    /// but only if that is still the sound, and see [`Core::apart`].
+    pub(super) fn replace_made(&self, sound: u64, patch: Patch) -> bool {
+        self.apart(sound, |history| {
+            self.replace_locked(history, patch, None);
+            self.state_dirty.store(true, Ordering::Release);
+        })
+    }
+
+    /// [`Core::edit`] with something the background made for sound `sound`: only if that is still
+    /// the sound, and see [`Core::apart`].
+    pub(super) fn edit_made(&self, sound: u64, change: impl FnOnce(&mut Patch)) -> bool {
+        self.apart(sound, |history| {
+            self.edit_locked(history, change);
+        })
+    }
+
+    /// Runs `work` if the sound is still `sound`. What it does is an undo step of its own even in
+    /// the middle of a drag: the user did not do it with that drag. The drag goes on after it, as
+    /// another step.
+    fn apart(&self, sound: u64, work: impl FnOnce(&mut History)) -> bool {
         let mut history = lock(&self.history);
-        if !Arc::ptr_eq(since, &history.state.origin) {
+        if history.state.sound != sound {
             return false;
         }
-        self.replace_locked(&mut history, patch, None);
+        let held = history.gesture.as_mut().map(|g| (std::mem::take(&mut g.explicit), std::mem::take(&mut g.open)));
+        history.close(self);
+        work(&mut history);
+        if let Some((explicit, open)) = held {
+            let gesture = history.gather();
+            (gesture.explicit, gesture.open) = (explicit, open);
+        }
         drop(history);
         self.after_change();
         true
     }
 
-    fn replace_locked(&self, history: &mut History, patch: Patch, preset: Option<PresetId>) {
+    fn replace_locked(&self, history: &mut History, mut patch: Patch, preset: Option<PresetId>) {
         // A drag still open ends here: what follows is another sound.
         self.finish(history);
+        // Now, so that the sound and its origin share their tables.
+        clean(&mut patch);
         let (doc, values) = split(patch.clone());
         let origin = Origin { preset, doc: Arc::new(doc), values };
-        self.apply(history, patch, Some(Arc::new(origin)));
+        let before = self.read(history).0.values;
+        self.apply(history, patch, &before, Some(Arc::new(origin)));
     }
 
-    /// Replaces the whole sound and forgets the history.
+    /// Replaces the whole sound by the one of a project just opened, and forgets the history and
+    /// what the background was still to do for the old one. The project does not need saving.
     pub(super) fn restore(&self, patch: Patch, preset: Option<PresetId>) {
         let mut history = lock(&self.history);
         self.replace_locked(&mut history, patch, preset);
         history.undo.clear();
         history.redo.clear();
         history.nudged = None;
+        self.state_dirty.store(false, Ordering::Release);
+        let sound = history.state.sound;
         drop(history);
+        self.keep_jobs_of(sound);
         self.after_change();
     }
 
-    /// The sound is now what preset `preset` holds. Not an undo step.
-    pub(super) fn mark_saved(&self, preset: PresetId, name: &str, category: &str) {
+    /// Sound `sound` was written to preset `preset` as `written`, and belongs to it now. What
+    /// changed since then counts as modified; if the sound is another one by now, nothing
+    /// happens. Not an undo step.
+    pub(super) fn mark_saved(&self, preset: PresetId, written: Patch, sound: u64) {
+        let (written, values) = split(written);
+        let written = Arc::new(written);
         {
             let mut history = lock(&self.history);
-            let mut patch = Patch::clone(&history.state.doc);
-            crate::params::read(&self.params, &mut patch.values);
-            (patch.name, patch.category) = (name.to_owned(), category.to_owned());
-            let (doc, values) = split(patch);
-            let doc = Arc::new(doc);
-            history.state = State { doc: Arc::clone(&doc), origin: Arc::new(Origin { preset: Some(preset), doc, values }), sound: history.state.sound };
+            let state = &mut history.state;
+            if state.sound != sound {
+                return;
+            }
+            let mut doc = Patch::clone(&state.doc);
+            doc.name.clone_from(&written.name);
+            doc.category.clone_from(&written.category);
+            state.doc = if same(&doc, &written) { Arc::clone(&written) } else { Arc::new(doc) };
+            state.origin = Arc::new(Origin { preset: Some(preset), doc: written, values });
         }
         self.state_dirty.store(true, Ordering::Release);
         self.after_change();
@@ -285,10 +360,13 @@ impl Core {
     }
 
     /// Makes `patch` the sound, noting for undo what it replaces. False if nothing changed.
-    fn apply(&self, history: &mut History, patch: Patch, origin: Option<Arc<Origin>>) -> bool {
+    ///
+    /// `before` is what the values were when `patch` was made. Only those that differ from it are
+    /// set: the host may have automated others since, and that must not be undone.
+    fn apply(&self, history: &mut History, patch: Patch, before: &Values, origin: Option<Arc<Origin>>) -> bool {
         let (doc, new) = split(patch);
         let changed: Vec<(usize, f64)> =
-            new.iter().enumerate().filter(|(i, v)| self.params.get(*i) as f32 != **v).map(|(i, v)| (i, f64::from(*v))).collect();
+            new.iter().zip(before).enumerate().filter(|(_, (new, old))| new != old).map(|(i, (new, _))| (i, f64::from(*new))).collect();
         let doc_changed = !same(&doc, &history.state.doc);
         if !doc_changed && changed.is_empty() && origin.is_none() {
             return false;
@@ -430,6 +508,7 @@ impl Core {
                 history.undo.push_back(current);
             }
             self.publish(&history.state.doc, doc_changed, &target.values);
+            self.state_dirty.store(true, Ordering::Release);
         }
         self.after_change();
         true
