@@ -86,6 +86,31 @@ fn steps(p: &Param) -> u32 {
     if p.spec.is_stepped() { (p.spec.max - p.spec.min) as u32 } else { 0 }
 }
 
+/// Whether parameter `index` is a time in milliseconds.
+fn is_time(index: usize) -> bool {
+    matches!(params::table()[index].spec.shape, Shape::Linear { unit: "ms", .. } | Shape::Log { unit: "ms", .. })
+}
+
+/// The value `plain` of parameter `index` in words, if it is a time better read in seconds.
+fn in_seconds(index: usize, plain: f64) -> Option<String> {
+    let seconds = plain / 1000.0;
+    match is_time(index) {
+        true if seconds >= 9.995 => Some(format!("{seconds:.1} s")),
+        true if seconds >= 0.9995 => Some(format!("{seconds:.2} s")),
+        _ => None,
+    }
+}
+
+/// `text` as typed for parameter `index`, with seconds turned into milliseconds.
+fn typed(index: usize, text: &str) -> String {
+    let lower = text.trim().to_ascii_lowercase();
+    let seconds = lower.strip_suffix("sec").or_else(|| lower.strip_suffix('s')).filter(|n| is_time(index) && !n.ends_with('m'));
+    match seconds.and_then(|n| n.trim().parse::<f64>().ok()) {
+        Some(seconds) => format!("{}", seconds * 1000.0),
+        None => text.to_owned(),
+    }
+}
+
 pub(super) fn param_id(index: usize) -> u64 {
     Ui::id_n(Ui::id("parameter"), index)
 }
@@ -93,7 +118,12 @@ pub(super) fn param_id(index: usize) -> u64 {
 impl Editor {
     /// A parameter's value in words.
     pub(super) fn value_text(&self, index: usize) -> String {
-        self.core.params.def(index).text(self.core.params.get(index))
+        self.in_words(index, self.core.params.get(index))
+    }
+
+    /// The value `plain` of parameter `index` in words.
+    pub(super) fn in_words(&self, index: usize, plain: f64) -> String {
+        in_seconds(index, plain).unwrap_or_else(|| self.core.params.def(index).text(plain))
     }
 
     /// Where parameter `index` is now: moved by its connections while something plays.
@@ -113,9 +143,8 @@ impl Editor {
     pub(super) fn hint_param(&mut self, ui: &Ui, rect: Rect, index: usize) {
         if self.turn.is_none() && self.hovering(ui, rect) {
             let p = &params::table()[index];
-            let def = self.core.params.def(index);
             let more = if p.modulatable() { "  \u{b7}  Shift: fine, double click: reset, right click: modulate" } else { "" };
-            self.hint = format!("{}  {}  \u{b7}  {}{more}", p.name, def.text(self.core.params.get(index)), p.spec.hint);
+            self.hint = format!("{}  {}  \u{b7}  {}{more}", p.name, self.value_text(index), p.spec.hint);
         }
     }
 
@@ -146,10 +175,10 @@ impl Editor {
             let color = if s.off { t.text_faint.alpha(0.5) } else { look::source_color(s.source) };
             ui.p.arc(c, r + 3.4 + 2.4 * ring as f32, angle(lo), angle(hi), 1.8, color);
         }
-        let text = self.value_text(index);
         let written = matches!(p.spec.shape, Shape::Steps | Shape::Choice(_));
         if written {
             // Whole numbers and note lengths are read, not guessed from an angle.
+            let text = self.value_text(index);
             let size = if text.len() > 4 { 8.0 } else if text.len() > 2 { 9.5 } else { 12.0 };
             ui.p.text(c, &text, Text::new(size, t.text).bold().align(Align::Center));
         } else {
@@ -176,7 +205,7 @@ impl Editor {
         }
         let shown = match (turning, hand.and_then(|i| self.doc.slots.get(i))) {
             (Some(Grip::Amount(_)), Some(slot)) => Some((links::amount_text(slot.amount), look::source_color(slot.source))),
-            _ if active && !written && !self.wiring() => Some((text, t.text)),
+            _ if active && !written && !self.wiring() => Some((self.value_text(index), t.text)),
             _ => None,
         };
         let style = Text::new(10.5, t.text_dim).align(Align::Center);
@@ -249,7 +278,7 @@ impl Editor {
                         self.core.param_edit(index, Edit::Value(value));
                     }
                 }
-                self.hint = format!("{}  {}", p.name, def.text(self.core.params.get(index)));
+                self.hint = format!("{}  {}", p.name, self.value_text(index));
             }
             Grip::Amount(slot) => {
                 let to = if it.pressed && it.double { f64::from(links::FIRST_AMOUNT) } else { (turn.at + by).clamp(-1.0, 1.0) };
@@ -287,7 +316,7 @@ impl Editor {
         if !done {
             self.typing = Some(typing);
         } else if !ui.input.key(ui_kit::Key::Escape) && !typing.text.trim().is_empty() {
-            match self.core.params.def(index).parse(&typing.text) {
+            match self.core.params.def(index).parse(&typed(index, &typing.text)) {
                 Some(value) => self.core.param_set(index, value),
                 None => self.notify(format!("\"{}\" is no value for {}", typing.text.trim(), p.name), true),
             }
@@ -358,6 +387,11 @@ impl Editor {
 
     /// A parameter as a horizontal slider.
     pub(super) fn slider(&mut self, ui: &mut Ui, index: usize, rect: Rect) {
+        if self.typing.as_ref().is_some_and(|typing| typing.index == index) {
+            let c = rect.center();
+            self.type_over(ui, index, Rect::new(c.x - 29.0, c.y - 5.0, 58.0, LABEL_H));
+            return;
+        }
         let def = self.core.params.def(index);
         let position = self.core.params.normalized(index);
         let color = if self.links[index].is_empty() { VALUE } else { self.doc.slots.get(self.links[index][0]).map_or(VALUE, |s| look::source_color(s.source)) };
@@ -396,6 +430,19 @@ impl Editor {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn long_times_are_shown_and_typed_in_seconds() {
+        use bass_engine::params::{env, filter, ENV, FILTER};
+        let decay = ENV.at(0, env::DECAY);
+        let shown = [400.0, 999.0, 999.9, 1000.0, 1250.0, 20000.0].map(|v| in_seconds(decay, v).unwrap_or_default());
+        assert_eq!(shown, ["", "", "1.00 s", "1.00 s", "1.25 s", "20.0 s"]);
+        let read = |text: &str| params::table()[decay].spec.parse(&typed(decay, text));
+        assert_eq!(["1.5 s", "2s", "250 ms", "250", "3 sec"].map(read), [1500.0, 2000.0, 250.0, 250.0, 3000.0].map(Some));
+        let cutoff = FILTER.at(0, filter::CUTOFF);
+        assert_eq!(in_seconds(cutoff, 5000.0), None);
+        assert_eq!(typed(cutoff, "5 s"), "5 s");
+    }
 
     #[test]
     fn a_notch_of_the_wheel_is_one_step_or_a_fiftieth() {

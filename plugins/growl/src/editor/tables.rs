@@ -10,9 +10,9 @@ use wavetable::{factory_tables, FactoryTable, Wavetable};
 
 /// Frames drawn behind the current one, and points across each.
 const BEHIND: usize = 15;
-const POINTS: usize = 72;
+const POINTS: usize = 56;
 /// Points across the current wave.
-const FINE: usize = 180;
+const FINE: usize = 140;
 
 /// A table's outline, drawn anew only when the table changes.
 #[derive(Default)]

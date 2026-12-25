@@ -58,14 +58,11 @@ pub fn shorten(text: &str, width: f32, measure: impl Fn(&str) -> f32) -> String 
     if measure(text) <= width {
         return text.to_owned();
     }
-    let mut ends: Vec<usize> = text.char_indices().map(|(i, _)| i).collect();
-    while let Some(end) = ends.pop() {
-        let cut = format!("{}\u{2026}", text[..end].trim_end());
-        if measure(&cut) <= width {
-            return cut;
-        }
-    }
-    String::new()
+    let ends: Vec<usize> = text.char_indices().map(|(i, _)| i).collect();
+    let cut = |end: usize| format!("{}\u{2026}", text[..end].trim_end());
+    // How many of the places to cut at are near enough.
+    let fitting = ends.partition_point(|end| measure(&cut(*end)) <= width);
+    fitting.checked_sub(1).map_or(String::new(), |last| cut(ends[last]))
 }
 
 /// Text cut to fit `rect`.
@@ -212,6 +209,17 @@ mod tests {
         assert_eq!(shorten("Yoi", 60.0, mono), "Yoi");
         assert_eq!(shorten("Ünïcödé names", 36.0, mono), "Ünïcö\u{2026}");
         assert_eq!(shorten("Yoi", 3.0, mono), "");
+    }
+
+    #[test]
+    fn very_long_text_is_cut_without_measuring_every_length() {
+        let count = std::cell::Cell::new(0);
+        let mono = |s: &str| {
+            count.set(count.get() + 1);
+            s.chars().count() as f32
+        };
+        assert_eq!(shorten(&"a".repeat(100_000), 11.0, mono), format!("{}\u{2026}", "a".repeat(10)));
+        assert!(count.get() < 25, "{}", count.get());
     }
 
     #[test]

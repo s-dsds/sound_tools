@@ -197,7 +197,11 @@ impl Editor {
             ui.set_cursor(MouseCursor::Hand);
         }
         if it.clicked {
-            self.change(|p| p.slots[i].off = !p.slots[i].off);
+            self.change(|p| {
+                if let Some(s) = p.slots.get_mut(i) {
+                    s.off = !s.off;
+                }
+            });
         }
         self.hover(ui, c.on, "Switches this connection on or off.");
 
@@ -249,7 +253,11 @@ impl Editor {
         let live = !slot.source.bipolar();
         let on = slot.centered || !live;
         if look::small_button(ui, part(6), c.center.inset_xy(2.0, 2.0), "\u{00b1}", on.then_some(if live { color } else { t.control_hover })) && live {
-            self.change(|p| p.slots[i].centered = !p.slots[i].centered);
+            self.change(|p| {
+                if let Some(s) = p.slots.get_mut(i) {
+                    s.centered = !s.centered;
+                }
+            });
         }
         self.hover(ui, c.center, "Both ways: moves the knob up and down around where it stands, by half as much.");
 

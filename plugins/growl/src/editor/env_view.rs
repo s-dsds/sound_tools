@@ -153,7 +153,7 @@ impl Editor {
             ui.p.circle(h.at, if lit { 5.2 } else { 3.9 }, if lit { Color::WHITE } else { color });
             if lit {
                 ui.set_cursor(if h.sustain { MouseCursor::Move } else { MouseCursor::EwResize });
-                let text = |o: usize| format!("{} {}", params::table()[first + o].spec.name, self.core.params.def(first + o).text(self.core.params.get(first + o)));
+                let text = |o: usize| format!("{} {}", params::table()[first + o].spec.name, self.value_text(first + o));
                 self.hint = if h.sustain { format!("{}  \u{b7}  {}", text(h.time), text(env::SUSTAIN)) } else { text(h.time) };
             }
         }

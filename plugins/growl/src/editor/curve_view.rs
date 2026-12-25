@@ -9,7 +9,7 @@ use bass_engine::patch::{Curve, LFOS};
 use ui_kit::{Align, Color, MouseCursor, Pos, Rect, Text, Ui};
 
 pub(super) struct View {
-    hold: Option<Hold>,
+    pub hold: Option<Hold>,
     grid: usize,
     seed: u64,
 }
@@ -22,7 +22,7 @@ impl Default for View {
 
 /// What the pointer holds of the curve.
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Hold {
+pub(super) enum Hold {
     Point(usize),
     Line(usize),
 }

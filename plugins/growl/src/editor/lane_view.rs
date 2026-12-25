@@ -19,7 +19,7 @@ const SPEEDS: [f64; 5] = [0.25, 0.5, 1.0, 2.0, 4.0];
 #[derive(Default)]
 pub(super) struct View {
     selected: usize,
-    drag: Option<(usize, Edge)>,
+    pub drag: Option<(usize, Edge)>,
     follower: Follower,
 }
 
@@ -243,7 +243,7 @@ impl Editor {
             self.lane.selected = i;
             let up = ui.input.wheel.y > 0.0;
             self.change(|p| {
-                let s = &mut p.wobble.0[i];
+                let Some(s) = p.wobble.0.get_mut(i) else { return };
                 s.rate = if up { (s.rate + 1).min(RATE_LABELS.len() as u8 - 1) } else { s.rate.saturating_sub(1) };
             });
         }

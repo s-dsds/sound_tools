@@ -226,7 +226,7 @@ impl Editor {
         };
         items.push(MenuItem::submenu("Modulate with", FAMILIES.iter().map(family).collect()).with_disabled(!p.modulatable()));
         items.push(MenuItem::new("Type a value..."));
-        items.push(MenuItem::new(format!("Reset to {}", p.spec.text(p.spec.default))));
+        items.push(MenuItem::new(format!("Reset to {}", self.in_words(index, f64::from(p.spec.default)))));
         self.menu = Some(KnobMenu { index, slots });
         ui.open_menu_tree(Ui::id(MENU), anchor, items);
     }
@@ -253,11 +253,14 @@ impl Editor {
                     return;
                 }
                 self.touched = None;
-                self.change(|patch| match action {
-                    Do::Remove(_) => drop(patch.slots.remove(i)),
-                    Do::Switch(_) => patch.slots[i].off = !patch.slots[i].off,
-                    Do::Center(_) => patch.slots[i].centered = !patch.slots[i].centered,
-                    _ => patch.slots[i].amount = -patch.slots[i].amount,
+                self.change(|patch| {
+                    let Some(slot) = patch.slots.get_mut(i) else { return };
+                    match action {
+                        Do::Remove(_) => drop(patch.slots.remove(i)),
+                        Do::Switch(_) => slot.off = !slot.off,
+                        Do::Center(_) => slot.centered = !slot.centered,
+                        _ => slot.amount = -slot.amount,
+                    }
                 });
             }
         }

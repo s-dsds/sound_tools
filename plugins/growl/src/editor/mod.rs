@@ -151,6 +151,8 @@ pub struct Editor {
     /// The sound without its parameter values, and the revision it is from.
     doc: Arc<Patch>,
     revision: Option<u64>,
+    /// Which loaded sound that is.
+    sound: u64,
     /// For every parameter, the slots that move it.
     links: Vec<Vec<usize>>,
     tel: Telemetry,
@@ -207,6 +209,7 @@ impl Editor {
         Self {
             doc: core.doc(),
             revision: None,
+            sound: core.sound_id(),
             links: vec![Vec::new(); PARAMS],
             tel: Telemetry::default(),
             playing: false,
@@ -317,6 +320,23 @@ impl Editor {
         }
     }
 
+    /// Everything in the hand was for a sound that is gone: puts it down where it is.
+    fn drop_all(&mut self) {
+        self.turn = None;
+        self.typing = None;
+        self.wire = None;
+        self.menu = None;
+        self.picking = None;
+        self.touched = None;
+        self.lane.drag = None;
+        self.curve.hold = None;
+        self.steps_last = None;
+        self.moving_fx = None;
+        self.macro_name = None;
+        self.let_go();
+        self.end_gesture();
+    }
+
     fn hovering(&self, ui: &Ui, rect: Rect) -> bool {
         ui.input.mouse_in && rect.contains(ui.input.mouse) && !ui.menu_is_open() && !self.wiring()
     }
@@ -339,13 +359,19 @@ impl Editor {
 
     // ---- each frame ---------------------------------------------------------------------------
 
-    fn refresh(&mut self, ui: &Ui) {
+    fn refresh(&mut self, ui: &mut Ui) {
         let dt = ui.input.dt.clamp(0.0, 0.5);
         self.time = ui.input.time;
         let revision = self.core.revision();
         if self.revision != Some(revision) {
             self.revision = Some(revision);
             self.reload();
+        }
+        let sound = self.core.sound_id();
+        if self.sound != sound {
+            self.sound = sound;
+            self.drop_all();
+            ui.cancel_drag();
         }
         if let Some(notice) = self.core.take_notice() {
             self.notify(notice.text, notice.error);
@@ -459,6 +485,7 @@ impl Editor {
 impl Drop for Editor {
     fn drop(&mut self) {
         // The window is closing in the middle of something: its end will never come.
+        self.release_bend();
         self.core.release_pointer();
         self.core.end_gestures();
     }
@@ -496,10 +523,18 @@ impl App for Editor {
         if self.typing.as_ref().is_some_and(|typing| !typing.seen) {
             self.typing = None;
         }
+        if !ui.editing_text() {
+            self.macro_name = None;
+        }
         // Nothing holds the button any more: whatever was being dragged has ended, even if the
         // control it was on is no longer there to notice.
-        if !ui.input.down && !ui.is_dragging() {
+        if !ui.input.down {
             self.turn = None;
+            self.wire = None;
+            self.moving_fx = None;
+            self.lane.drag = None;
+            self.curve.hold = None;
+            self.release_bend();
             self.let_go();
             if !ui.editing_text() {
                 self.end_gesture();
@@ -525,6 +560,35 @@ mod tests {
             }
         }
         assert!(a.dock.h >= 250.0, "room for the wobble lane: {}", a.dock.h);
+    }
+
+    #[test]
+    fn closing_the_window_lets_go_of_the_pitch_wheel() {
+        let core = Core::with_folder(None);
+        let mut editor = Editor::new(Arc::clone(&core));
+        core.pitch_bend(0.7);
+        editor.wheels.bend = 0.7;
+        drop(editor);
+        let mut commands = Vec::new();
+        core.take_commands(&mut commands);
+        assert_eq!(commands.last(), Some(&crate::core::Command::Bend(0.0)));
+        core.shutdown();
+    }
+
+    #[test]
+    fn a_new_sound_takes_the_old_one_out_of_the_hand() {
+        let core = Core::with_folder(None);
+        let mut editor = Editor::new(Arc::clone(&core));
+        editor.grab(3);
+        editor.begin_gesture();
+        editor.touched = Some(0);
+        editor.typing = Some(knobs::Typing { index: 3, text: String::new(), seen: true });
+        editor.macro_name = Some((0, "x".into()));
+        editor.lane.drag = Some((0, lane_edit::Edge::High));
+        editor.drop_all();
+        assert!(editor.param_drag.is_empty() && !editor.gesture && editor.touched.is_none());
+        assert!(editor.typing.is_none() && editor.macro_name.is_none() && editor.lane.drag.is_none());
+        core.shutdown();
     }
 
     #[test]

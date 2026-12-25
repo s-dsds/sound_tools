@@ -16,7 +16,7 @@ const LAST: u8 = 95;
 /// The wheels as last left with the mouse.
 #[derive(Default)]
 pub(super) struct Wheels {
-    bend: f32,
+    pub bend: f32,
     wheel: f32,
 }
 
@@ -84,8 +84,7 @@ impl Editor {
                 }
             }
             if it.released && bend {
-                self.wheels.bend = 0.0;
-                self.core.pitch_bend(0.0);
+                self.release_bend();
             }
             if it.hovered || it.held {
                 ui.set_cursor(MouseCursor::NsResize);
@@ -102,6 +101,14 @@ impl Editor {
             let color = look::source_color(source);
             ui.p.rrect(Rect::new(rect.x + 2.0, y - 3.0, rect.w - 4.0, 6.0), 2.5, if it.hovered || it.held { Color::WHITE } else { color });
             self.hover(ui, rect, if bend { "The pitch wheel. It springs back." } else { "The modulation wheel. Drag \"Wheel\" in the dock onto what it should move." });
+        }
+    }
+
+    /// The pitch wheel springs back, if it was held.
+    pub(super) fn release_bend(&mut self) {
+        if self.wheels.bend != 0.0 {
+            self.wheels.bend = 0.0;
+            self.core.pitch_bend(0.0);
         }
     }
 
