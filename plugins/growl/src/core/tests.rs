@@ -320,7 +320,7 @@ fn a_saved_preset_is_found_again_by_another_instance() {
     });
     assert!(core.is_modified() && !core.preset_exists("My: Bass"));
     let id = core.save_preset("  My: Bass ", "Neuro").unwrap();
-    assert!(!core.is_modified() && core.preset_exists("My: Bass"));
+    assert!(!core.is_modified() && core.preset_exists(" My: Bass"));
     assert_eq!(core.preset(), Some(id.clone()));
     let PresetId::User(path) = &id else { panic!("{id:?}") };
     assert_eq!(path.file_name().unwrap(), "My_ Bass.growl");

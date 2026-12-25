@@ -320,10 +320,10 @@ impl Core {
         }
     }
 
-    /// The file [`Core::save_preset`] would write for `name` if it already holds a preset of
-    /// that name, so the editor can ask before replacing it.
+    /// Whether [`Core::save_preset`] would replace a preset of that name, so the editor can ask
+    /// first.
     pub fn preset_exists(&self, name: &str) -> bool {
-        self.save_path(name).is_ok_and(|(_, exists)| exists)
+        self.save_path(name.trim()).is_ok_and(|(_, exists)| exists)
     }
 
     /// Where a preset called `name` goes, and whether that replaces one of the same name. Two
