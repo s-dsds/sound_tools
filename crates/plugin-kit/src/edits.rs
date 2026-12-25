@@ -47,7 +47,9 @@ impl Edits {
         }
     }
 
-    /// Forwards everything queued to the host. Safe on the audio thread: if the UI happens to
+    /// Forwards everything queued to the host. A value goes out as the parameter is now, not as it
+    /// was queued: a preset may have been loaded in between, and the host must not be left with
+    /// the older one. Safe on the audio thread: if the UI happens to
     /// hold the lock, the edits simply go out with the next block.
     pub fn drain_into(&self, params: &Params, out: &mut OutputEvents, time: u32) {
         let Ok(mut q) = self.queue.try_lock() else { return };
@@ -55,7 +57,7 @@ impl Edits {
             let id = ClapId::new(params.def(index).id);
             let pushed = match edit {
                 Edit::Begin => out.try_push(ParamGestureBeginEvent::new(time, id)),
-                Edit::Value(v) => out.try_push(ParamValueEvent::new(time, id, Pckn::match_all(), params.def(index).sanitize(v))),
+                Edit::Value(_) => out.try_push(ParamValueEvent::new(time, id, Pckn::match_all(), params.get(index))),
                 Edit::End => out.try_push(ParamGestureEndEvent::new(time, id)),
             };
             if pushed.is_err() {
@@ -68,5 +70,38 @@ impl Edits {
 
     pub fn is_empty(&self) -> bool {
         self.queue.lock().map_or(true, |q| q.is_empty())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::params::{ParamDef, Scale, Unit};
+    use clack_plugin::events::io::EventBuffer;
+    use clack_plugin::events::spaces::CoreEventSpace;
+
+    static DEFS: [ParamDef; 1] = [ParamDef { id: 7, key: "a", name: "A", min: 0.0, max: 1.0, default: 0.0, unit: Unit::Percent, scale: Scale::Linear }];
+
+    #[test]
+    fn the_host_hears_the_value_as_it_is_and_whole_gestures() {
+        let (params, edits) = (Params::new(&DEFS), Edits::default());
+        edits.push(&params, 0, Edit::Begin);
+        edits.push(&params, 0, Edit::Value(0.25));
+        edits.push(&params, 0, Edit::End);
+        // A preset comes before the host asks.
+        params.set(0, 0.75);
+        let mut buffer = EventBuffer::new();
+        edits.drain_into(&params, &mut OutputEvents::from_buffer(&mut buffer), 0);
+        let seen: Vec<_> = buffer
+            .iter()
+            .map(|e| match e.as_core_event() {
+                Some(CoreEventSpace::ParamGestureBegin(_)) => "begin".to_owned(),
+                Some(CoreEventSpace::ParamValue(e)) => e.value().to_string(),
+                Some(CoreEventSpace::ParamGestureEnd(_)) => "end".to_owned(),
+                _ => "?".to_owned(),
+            })
+            .collect();
+        assert_eq!(seen, ["begin", "0.75", "end"]);
+        assert!(edits.is_empty());
     }
 }
