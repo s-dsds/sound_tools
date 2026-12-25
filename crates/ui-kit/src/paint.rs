@@ -1,7 +1,8 @@
 //! Vector drawing in logical pixels, on top of femtovg.
 
 use crate::geom::{Pos, Rect};
-use femtovg::{Baseline, FontId, LineCap, LineJoin, Paint, Path, Solidity};
+use crate::kept::{Ink, Kept, Shape};
+use femtovg::{Baseline, FontId, Paint};
 
 pub type Canvas = femtovg::Canvas<femtovg::renderer::OpenGl>;
 
@@ -76,55 +77,48 @@ pub struct Fonts {
     pub bold: FontId,
 }
 
+/// Takes down what to draw. What is the same as in the last frame costs next to nothing.
 pub struct Painter<'a> {
-    pub canvas: &'a mut Canvas,
-    pub fonts: Fonts,
+    pub(crate) canvas: &'a Canvas,
+    pub(crate) fonts: Fonts,
+    pub(crate) kept: &'a mut Kept,
+    pub(crate) clip: Option<Rect>,
 }
 
 impl Painter<'_> {
+    fn draw(&mut self, shape: Shape, ink: Ink) {
+        self.kept.shape(shape, ink, self.clip);
+    }
+
     pub fn rect(&mut self, r: Rect, color: Color) {
-        let mut path = Path::new();
-        path.rect(r.x, r.y, r.w, r.h);
-        self.canvas.fill_path(&path, &Paint::color(color.into()));
+        self.draw(Shape::Rect(r), Ink::Fill(color));
     }
 
     /// Filled rounded rectangle.
     pub fn rrect(&mut self, r: Rect, radius: f32, color: Color) {
-        let mut path = Path::new();
-        path.rounded_rect(r.x, r.y, r.w, r.h, radius);
-        self.canvas.fill_path(&path, &Paint::color(color.into()));
+        self.draw(Shape::Rounded(r, radius), Ink::Fill(color));
     }
 
     /// Rounded rectangle outline, drawn inside `r`.
     pub fn rrect_stroke(&mut self, r: Rect, radius: f32, width: f32, color: Color) {
         let h = width * 0.5;
-        let mut path = Path::new();
-        path.rounded_rect(r.x + h, r.y + h, r.w - width, r.h - width, (radius - h).max(0.0));
-        self.canvas.stroke_path(&path, &Paint::color(color.into()).with_line_width(width));
+        let inner = Rect::new(r.x + h, r.y + h, r.w - width, r.h - width);
+        self.draw(Shape::Rounded(inner, (radius - h).max(0.0)), Ink::Stroke(width, color, false));
     }
 
     /// Rounded rectangle filled with a top-to-bottom gradient.
     pub fn rrect_gradient(&mut self, r: Rect, radius: f32, top: Color, bottom: Color) {
-        let mut path = Path::new();
-        path.rounded_rect(r.x, r.y, r.w, r.h, radius);
-        let paint = Paint::linear_gradient(r.x, r.y, r.x, r.bottom(), top.into(), bottom.into());
-        self.canvas.fill_path(&path, &paint);
+        self.draw(Shape::Rounded(r, radius), Ink::Gradient((r.y, r.bottom()), top, bottom));
     }
 
     /// Soft drop shadow under a rounded rectangle.
     pub fn shadow(&mut self, r: Rect, radius: f32, blur: f32, color: Color) {
-        let mut path = Path::new();
-        path.rect(r.x - blur, r.y - blur, r.w + 2.0 * blur, r.h + 3.0 * blur);
-        let paint =
-            Paint::box_gradient(r.x, r.y + blur * 0.4, r.w, r.h, radius, blur, color.into(), Color::TRANSPARENT.into());
-        self.canvas.fill_path(&path, &paint);
+        let area = Rect::new(r.x - blur, r.y - blur, r.w + 2.0 * blur, r.h + 3.0 * blur);
+        self.draw(Shape::Rect(area), Ink::Shadow(Rect::new(r.x, r.y + blur * 0.4, r.w, r.h), radius, blur, color));
     }
 
     pub fn line(&mut self, a: Pos, b: Pos, width: f32, color: Color) {
-        let mut path = Path::new();
-        path.move_to(a.x, a.y);
-        path.line_to(b.x, b.y);
-        self.canvas.stroke_path(&path, &Paint::color(color.into()).with_line_width(width).with_line_cap(LineCap::Round));
+        self.polyline(&[a, b], width, color);
     }
 
     /// One-pixel-crisp vertical line.
@@ -138,54 +132,25 @@ impl Painter<'_> {
     }
 
     pub fn polyline(&mut self, points: &[Pos], width: f32, color: Color) {
-        let Some(first) = points.first() else { return };
-        let mut path = Path::new();
-        path.move_to(first.x, first.y);
-        for p in &points[1..] {
-            path.line_to(p.x, p.y);
-        }
-        let paint = Paint::color(color.into())
-            .with_line_width(width)
-            .with_line_cap(LineCap::Round)
-            .with_line_join(LineJoin::Round);
-        self.canvas.stroke_path(&path, &paint);
+        self.kept.lines(points, false, Ink::Stroke(width, color, true), self.clip);
     }
 
     /// Closed filled polygon.
     pub fn polygon(&mut self, points: &[Pos], color: Color) {
-        let Some(first) = points.first() else { return };
-        let mut path = Path::new();
-        path.move_to(first.x, first.y);
-        for p in &points[1..] {
-            path.line_to(p.x, p.y);
-        }
-        path.close();
-        self.canvas.fill_path(&path, &Paint::color(color.into()));
+        self.kept.lines(points, true, Ink::Fill(color), self.clip);
     }
 
     /// Closed polygon filled with a gradient from `top` at height `y0` to `bottom` at `y1`.
     pub fn polygon_gradient(&mut self, points: &[Pos], (y0, y1): (f32, f32), top: Color, bottom: Color) {
-        let Some(first) = points.first() else { return };
-        let mut path = Path::new();
-        path.move_to(first.x, first.y);
-        for p in &points[1..] {
-            path.line_to(p.x, p.y);
-        }
-        path.close();
-        let paint = Paint::linear_gradient(first.x, y0, first.x, y1, top.into(), bottom.into());
-        self.canvas.fill_path(&path, &paint);
+        self.kept.lines(points, true, Ink::Gradient((y0, y1), top, bottom), self.clip);
     }
 
     pub fn circle(&mut self, c: Pos, radius: f32, color: Color) {
-        let mut path = Path::new();
-        path.circle(c.x, c.y, radius);
-        self.canvas.fill_path(&path, &Paint::color(color.into()));
+        self.draw(Shape::Circle(c, radius), Ink::Fill(color));
     }
 
     pub fn circle_stroke(&mut self, c: Pos, radius: f32, width: f32, color: Color) {
-        let mut path = Path::new();
-        path.circle(c.x, c.y, radius);
-        self.canvas.stroke_path(&path, &Paint::color(color.into()).with_line_width(width));
+        self.draw(Shape::Circle(c, radius), Ink::Stroke(width, color, false));
     }
 
     /// Arc from angle `a0` to `a1` (radians, clockwise from 3 o'clock), with round ends.
@@ -193,29 +158,12 @@ impl Painter<'_> {
         if (a1 - a0).abs() < 1e-4 {
             return;
         }
-        let (a0, a1) = if a0 <= a1 { (a0, a1) } else { (a1, a0) };
-        let mut path = Path::new();
-        path.arc(c.x, c.y, radius, a0, a1, Solidity::Hole);
-        self.canvas.stroke_path(&path, &Paint::color(color.into()).with_line_width(width).with_line_cap(LineCap::Round));
-    }
-
-    fn text_paint(&self, style: Text) -> Paint {
-        let font = if style.bold { self.fonts.bold } else { self.fonts.regular };
-        Paint::color(style.color.into())
-            .with_font(&[font])
-            .with_font_size(style.size)
-            .with_text_baseline(Baseline::Middle)
-            .with_text_align(match style.align {
-                Align::Left => femtovg::Align::Left,
-                Align::Center => femtovg::Align::Center,
-                Align::Right => femtovg::Align::Right,
-            })
+        self.draw(Shape::Arc(c, radius, a0.min(a1), a0.max(a1)), Ink::Stroke(width, color, true));
     }
 
     /// Draws text anchored at `at` (according to the alignment), vertically centred on `at.y`.
     pub fn text(&mut self, at: Pos, text: &str, style: Text) {
-        let paint = self.text_paint(style);
-        let _ = self.canvas.fill_text(at.x, at.y, text, &paint);
+        self.kept.text(self.canvas, self.fonts, at, text, style, self.clip);
     }
 
     /// Draws text inside `r`, vertically centred, clipped to `r`.
@@ -225,25 +173,45 @@ impl Painter<'_> {
             Align::Center => r.x + r.w * 0.5,
             Align::Right => r.right(),
         };
+        let at = Pos::new(x, r.y + r.h * 0.5);
         if self.text_width(text, style) > r.w {
-            self.clipped(r, |p| p.text(Pos::new(x, r.y + r.h * 0.5), text, style));
+            self.clipped(r, |p| p.text(at, text, style));
         } else {
-            self.text(Pos::new(x, r.y + r.h * 0.5), text, style);
+            self.text(at, text, style);
         }
     }
 
     pub fn text_width(&self, text: &str, style: Text) -> f32 {
-        let paint = self.text_paint(style);
-        self.canvas.measure_text(0.0, 0.0, text, &paint).map_or(0.0, |m| m.width())
+        self.kept.width(self.canvas, self.fonts, text, style)
     }
 
     /// Runs `draw` with everything outside `r` clipped away.
     pub fn clipped(&mut self, r: Rect, draw: impl FnOnce(&mut Self)) {
-        self.canvas.save();
-        self.canvas.intersect_scissor(r.x, r.y, r.w, r.h);
+        let outer = self.clip;
+        self.clip = Some(outer.map_or(r, |outer| outer.intersect(&r)));
         draw(self);
-        self.canvas.restore();
+        self.clip = outer;
     }
+}
+
+fn text_paint(fonts: Fonts, style: Text) -> Paint {
+    Paint::color(style.color.into())
+        .with_font(&[if style.bold { fonts.bold } else { fonts.regular }])
+        .with_font_size(style.size)
+        .with_text_baseline(Baseline::Middle)
+        .with_text_align(match style.align {
+            Align::Left => femtovg::Align::Left,
+            Align::Center => femtovg::Align::Center,
+            Align::Right => femtovg::Align::Right,
+        })
+}
+
+pub(crate) fn fill_text(canvas: &mut Canvas, fonts: Fonts, at: Pos, text: &str, style: Text) {
+    let _ = canvas.fill_text(at.x, at.y, text, &text_paint(fonts, style));
+}
+
+pub(crate) fn measure(canvas: &Canvas, fonts: Fonts, text: &str, style: Text) -> f32 {
+    canvas.measure_text(0.0, 0.0, text, &text_paint(fonts, style)).map_or(0.0, |m| m.width())
 }
 
 #[cfg(test)]

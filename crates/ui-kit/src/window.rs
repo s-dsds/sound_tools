@@ -5,6 +5,7 @@
 
 use crate::geom::{Pos, Rect};
 use crate::input::{Input, Key};
+use crate::kept::Kept;
 use crate::paint::{Canvas, Fonts, Painter};
 use crate::theme::Theme;
 use crate::ui::{Ui, UiState};
@@ -210,6 +211,7 @@ pub fn open<A: App>(
                 state: RefCell::new(State {
                     canvas,
                     fonts,
+                    kept: Kept::default(),
                     app,
                     ui: UiState::default(),
                     input: Input::default(),
@@ -255,6 +257,8 @@ impl std::error::Error for SetupError {}
 struct State<A> {
     canvas: Canvas,
     fonts: Fonts,
+    /// What is on the screen.
+    kept: Kept,
     app: A,
     ui: UiState,
     input: Input,
@@ -314,15 +318,16 @@ impl<A: App> WindowHandler for Handler<A> {
         unsafe { self.gl.make_current() }.map_err(|e| HandlerError::from_boxed(Box::new(e)))?;
         s.canvas.set_size(width, height, 1.0);
         s.canvas.reset();
-        s.canvas.clear_rect(0, 0, width, height, s.theme.bg.into());
         s.canvas.scale(scale, scale);
+        s.kept.begin(scale);
         {
             let bounds = Rect::new(0.0, 0.0, width as f32 / scale, height as f32 / scale);
-            let painter = Painter { canvas: &mut s.canvas, fonts: s.fonts };
+            let painter = Painter { canvas: &s.canvas, fonts: s.fonts, kept: &mut s.kept, clip: None };
             let mut ui = Ui::new(painter, &s.input, &s.theme, bounds, &mut s.ui);
             s.app.frame(&mut ui);
             ui.finish();
         }
+        s.kept.show(&mut s.canvas, s.fonts, width, height, s.theme.bg);
         s.canvas.flush();
 
         #[cfg(feature = "snapshot")]
@@ -332,6 +337,17 @@ impl<A: App> WindowHandler for Handler<A> {
                     Ok(image) => {
                         if let Err(e) = write_png(&snap.path, &image) {
                             eprintln!("snapshot failed: {e}");
+                        }
+                        // The same frame painted whole must look the same.
+                        s.kept.forget();
+                        s.kept.show(&mut s.canvas, s.fonts, width, height, s.theme.bg);
+                        s.canvas.flush();
+                        if let Ok(whole) = s.canvas.screenshot() {
+                            let far = |a: u8, b: u8| a.abs_diff(b) > 2;
+                            let off = image.pixels().zip(whole.pixels()).filter(|(a, b)| far(a.r, b.r) || far(a.g, b.g) || far(a.b, b.b)).count();
+                            if off > 0 {
+                                eprintln!("snapshot: {off} pixels were not repainted when they changed");
+                            }
                         }
                     }
                     Err(e) => eprintln!("snapshot failed: {e:?}"),

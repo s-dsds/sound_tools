@@ -17,6 +17,8 @@ pub(crate) struct UiState {
     tree_choice: Option<(u64, Vec<usize>)>,
     /// Text field with keyboard focus.
     focus: Option<u64>,
+    /// The frame in which that field was last drawn, or was given the keyboard.
+    focus_seen: u64,
     scroll: Vec<(u64, f32)>,
     frame: u64,
     pub(crate) cursor: MouseCursor,
@@ -34,6 +36,7 @@ impl Default for UiState {
             menu_choice: None,
             tree_choice: None,
             focus: None,
+            focus_seen: 0,
             scroll: Vec::new(),
             frame: 0,
             cursor: MouseCursor::Default,
@@ -43,7 +46,31 @@ impl Default for UiState {
     }
 }
 
+/// Owns the button after [`Ui::cancel_drag`]: no widget has this id.
+const NOBODY: u64 = 0;
+
 impl UiState {
+    fn give_focus(&mut self, id: u64) {
+        self.focus = Some(id);
+        self.focus_seen = self.frame;
+        self.redraw = true;
+    }
+
+    /// Lets go of what no widget is there to let go of any more: every widget has had its turn
+    /// in this frame. `down`: the button is held.
+    fn tidy(&mut self, down: bool) {
+        if !down {
+            self.active = None;
+        }
+        if self.focus.is_some() && self.focus_seen != self.frame {
+            // A field may appear in the frame after it was given the keyboard.
+            if self.focus_seen + 1 < self.frame {
+                self.focus = None;
+            }
+            self.redraw = true;
+        }
+    }
+
     pub(crate) fn wants_keyboard(&self) -> bool {
         self.focus.is_some() || self.menu.is_some()
     }
@@ -489,10 +516,18 @@ impl<'a> Ui<'a> {
         self.st.menu.is_some()
     }
 
+    /// Takes whatever is being dragged out of the hand, and closes the open menu: what they were
+    /// for is gone. Until the button is up again nothing reacts to it.
+    pub fn cancel_drag(&mut self) {
+        if self.st.active.is_some() {
+            self.st.active = Some(NOBODY);
+        }
+        self.st.menu = None;
+    }
+
     /// Gives the keyboard to the text field `id`, as if it had been clicked.
     pub fn set_focus(&mut self, id: u64) {
-        self.st.focus = Some(id);
-        self.st.redraw = true;
+        self.st.give_focus(id);
     }
 
     /// Whether a text field has the keyboard.
@@ -541,6 +576,7 @@ impl<'a> Ui<'a> {
         }
         let focused = self.st.focus == Some(id);
         if focused {
+            self.st.focus_seen = self.st.frame;
             for c in input.text.chars().filter(|c| !c.is_control()) {
                 if text.chars().count() < max_len {
                     text.push(c);
@@ -611,6 +647,7 @@ impl<'a> Ui<'a> {
 
     /// Draws overlays (the open menu). Called by the window after the app's frame.
     pub(crate) fn finish(&mut self) {
+        self.st.tidy(self.input.down);
         let Some(menu) = self.st.menu.take() else { return };
         if !menu.tree.is_empty() {
             self.finish_tree(menu);
@@ -650,10 +687,19 @@ impl<'a> Ui<'a> {
         }
     }
 
+    /// How far the submenus of `items` reach beyond them.
+    fn tree_reach(&self, items: &[MenuItem]) -> f32 {
+        let beyond = |item: &MenuItem| self.tree_size(&item.children, 0.0).0 - 4.0 + self.tree_reach(&item.children);
+        items.iter().filter(|item| !item.children.is_empty()).map(beyond).fold(0.0, f32::max)
+    }
+
     /// Where each open level of a tree menu is: the top level, then one per open submenu,
-    /// beside the row that opened it (on the left when there is no room on the right).
+    /// beside the row that opened it. All go to the right, or all to the left where only that
+    /// has room for every one of them, so that none covers another.
     fn tree_levels(&self, menu: &Menu) -> Vec<Rect> {
         let mut levels = vec![menu.rect];
+        let reach = self.tree_reach(&menu.tree);
+        let leftwards = menu.rect.right() + reach > self.bounds.right() - 4.0 && menu.rect.x - reach >= self.bounds.x + 4.0;
         for (k, &row) in menu.open.iter().enumerate() {
             let items = tree_level(&menu.tree, &menu.open[..=k]);
             if items.is_empty() {
@@ -662,7 +708,7 @@ impl<'a> Ui<'a> {
             let parent = levels[k];
             let (w, h) = self.tree_size(items, 0.0);
             let mut x = parent.right() - 4.0;
-            if x + w > self.bounds.right() - 4.0 {
+            if leftwards || x + w > self.bounds.right() - 4.0 {
                 x = (parent.x - w + 4.0).max(self.bounds.x + 4.0);
             }
             let row_y = parent.y + 4.0 + row as f32 * MENU_ROW;
@@ -751,6 +797,32 @@ impl<'a> Ui<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_button_is_free_again_when_what_was_dragged_is_gone() {
+        let mut st = UiState { active: Some(7), ..UiState::default() };
+        st.tidy(true);
+        assert_eq!(st.active, Some(7), "still held");
+        st.tidy(false);
+        assert_eq!(st.active, None);
+    }
+
+    #[test]
+    fn a_text_field_that_is_not_drawn_loses_the_keyboard() {
+        let mut st = UiState { frame: 10, ..UiState::default() };
+        st.give_focus(7);
+        st.tidy(false);
+        st.frame = 11;
+        st.tidy(false);
+        assert!(st.focus.is_some() && st.redraw, "it may still come");
+        st.focus_seen = 11;
+        st.frame = 12;
+        st.tidy(false);
+        assert!(st.focus.is_some());
+        st.frame = 13;
+        st.tidy(false);
+        assert!(!st.wants_keyboard());
+    }
 
     #[test]
     fn ids_are_stable_and_distinct() {
