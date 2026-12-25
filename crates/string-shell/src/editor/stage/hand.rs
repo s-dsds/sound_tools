@@ -76,7 +76,7 @@ impl Stage {
         let wrist = [(62.0, 56.0), (80.0, 96.0), (92.0, floor)];
         let line: Vec<Pos> = wrist.iter().map(|&(x, y)| at(x, y)).collect();
         p.polyline(&line, 39.0, look.line);
-        p.polyline(&line, 36.0, look.skin);
+        p.polyline(&line, 36.0, look.fill);
         let sleeve = |p: &mut Painter, from: f32, wide: f32, color: Color, edge: Color| {
             let x = 62.0 + (from - 56.0) * 0.46;
             let points = [
@@ -112,7 +112,7 @@ impl Stage {
         let mut around = back.clone();
         around.extend(back.first().copied());
         p.polyline(&around, 3.0, look.line);
-        p.polygon(&back, look.skin);
+        p.polygon(&back, look.fill);
 
         let fingers = if pick { &PICKING } else { &PLUCKING };
         for (i, Finger(points, width)) in fingers.iter().enumerate() {
@@ -125,7 +125,7 @@ impl Stage {
             let line: Vec<Pos> = points.iter().map(|&(x, y)| at(x, y)).collect();
             let line = super::art::smooth(&line, false);
             p.polyline(&line, width + 3.0, look.line);
-            p.polyline(&line, *width, look.skin);
+            p.polyline(&line, *width, look.fill);
             if hard > 0.38 && !pick && i < 4 {
                 // Nails show when they are used.
                 if let Some(tip) = line.last() {
@@ -168,7 +168,7 @@ impl Stage {
                 }
             } else {
                 // The edge of a hand laid on the strings, softer where it ends.
-                let skin = look.hand.skin;
+                let fill = look.hand.fill;
                 p.shadow(r, 14.0, 8.0, Color::BLACK.alpha(0.35));
                 let edge = [
                     (r.x + 6.0, r.y),
@@ -184,7 +184,7 @@ impl Stage {
                 around.extend(edge.first().copied());
                 p.polyline(&around, 2.6, look.hand.line.alpha(0.9));
                 let (from, to) = (Pos::new(r.x, r.y), Pos::new(r.right(), r.bottom()));
-                p.polygon_shaded(&edge, Shade::Along(from, to, skin.mix(Color::WHITE, 0.10), skin.mix(Color::BLACK, 0.22)));
+                p.polygon_shaded(&edge, Shade::Along(from, to, fill.mix(Color::WHITE, 0.10), fill.mix(Color::BLACK, 0.22)));
                 // The folds a palm gets when it bends.
                 for (at, bow) in [(0.42f32, 0.16f32), (0.68, 0.10)] {
                     if w * at > 9.0 {

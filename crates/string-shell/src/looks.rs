@@ -54,9 +54,9 @@ pub struct Knob {
     pub track: Color,
 }
 
-/// The hand on the strings.
+/// The hand on the strings: a print in the colours of the look, nobody's in particular.
 pub struct Hand {
-    pub skin: Color,
+    pub fill: Color,
     /// Between the fingers and around them.
     pub line: Color,
     pub cuff: Color,
@@ -138,7 +138,7 @@ pub static UPRIGHT: Look = Look {
     zones: (Color::hex(0x5da9e9), Color::hex(0xf0b35a)),
     stage: Color::hex(0x0d2038),
     hand: Hand {
-        skin: Color::hex(0xb6cbe2),
+        fill: Color::hex(0xb6cbe2),
         line: Color::hex(0x10233c),
         cuff: Color::hex(0xf4f1e8),
         sleeve: Color::hex(0x14263d),
@@ -170,7 +170,7 @@ pub static OFFBEAT: Look = Look {
     zones: (Color::hex(0x0f7d74), Color::hex(0xd8402c)),
     stage: Color::hex(0x14776f),
     hand: Hand {
-        skin: Color::hex(0x1b1a17),
+        fill: Color::hex(0x1b1a17),
         line: Color::hex(0xfaf4e6),
         cuff: Color::hex(0xfdf9ee),
         sleeve: Color::hex(0x1b1a17),
@@ -202,7 +202,7 @@ pub static WACKA: Look = Look {
     zones: (Color::hex(0xecb93d), Color::hex(0xe4572e)),
     stage: Color::hex(0x3a1f10),
     hand: Hand {
-        skin: Color::hex(0x5a2d16),
+        fill: Color::hex(0x5b3589),
         line: Color::hex(0xf9ead0),
         cuff: Color::hex(0xf9ead0),
         sleeve: Color::hex(0xc8401f),
@@ -234,11 +234,11 @@ pub static ROOTS: Look = Look {
     zones: (Color::hex(0x3da85f), Color::hex(0xe5483a)),
     stage: Color::hex(0x101210),
     hand: Hand {
-        skin: Color::hex(0x6d4a2c),
-        line: Color::hex(0x17100a),
+        fill: Color::hex(0x1b211b),
+        line: Color::hex(0xf2b632),
         cuff: Color::hex(0x23281f),
         sleeve: Color::hex(0x3a4330),
-        bands: &[Color::hex(0xe5483a), Color::hex(0xf2b632), Color::hex(0x3da85f)],
+        bands: &[Color::hex(0xf2b632)],
         pick: Color::hex(0xe8dcc0),
     },
     finger: (Color::hex(0xf2b632), Color::hex(0x141003)),
