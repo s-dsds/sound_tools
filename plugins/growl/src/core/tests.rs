@@ -272,6 +272,45 @@ fn loading_a_sound_is_one_step_and_starts_unmodified() {
 }
 
 #[test]
+fn the_sound_id_changes_with_loads_and_not_with_edits_or_saves() {
+    let dir = TempDir::new();
+    let core = dir.core();
+    let first = core.sound_id();
+    core.param_set(POS, 0.5);
+    core.edit(|p| p.name = "Mine".into());
+    core.save_preset("Mine", "x").unwrap();
+    core.undo();
+    core.randomize(1, 0.5);
+    assert_eq!(core.sound_id(), first);
+    let mut seen = vec![first];
+    let mut new = |what: &str| {
+        assert!(!seen.contains(&core.sound_id()), "{what}");
+        seen.push(core.sound_id());
+    };
+    core.next_preset();
+    new("a preset");
+    core.init();
+    new("init");
+    let init = core.sound_id();
+    core.load_state(&core.save_state()).unwrap();
+    new("a project, even with the same sound");
+    let project = core.sound_id();
+    assert_ne!(init, project);
+    core.resample();
+    wait(|| core.task().is_none());
+    new("a resampled sound");
+    let resampled = core.sound_id();
+    core.param_set(POS, 0.1);
+    core.undo();
+    assert_eq!(core.sound_id(), resampled);
+    core.undo();
+    assert_eq!(core.sound_id(), project, "undo across the load");
+    core.redo();
+    assert_eq!(core.sound_id(), resampled);
+    core.shutdown();
+}
+
+#[test]
 fn next_and_previous_go_round_every_preset() {
     let dir = TempDir::new();
     let core = dir.core();

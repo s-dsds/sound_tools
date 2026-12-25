@@ -35,6 +35,8 @@ pub(super) struct State {
     /// Its `values` are the table's defaults, always: see [`Core::doc`].
     pub(super) doc: Arc<Patch>,
     pub(super) origin: Arc<Origin>,
+    /// Which loaded sound this is an edit of: see [`Core::sound_id`].
+    pub(super) sound: u64,
 }
 
 /// What an undo or redo goes back to.
@@ -55,6 +57,8 @@ struct Gesture {
 
 pub(super) struct History {
     pub(super) state: State,
+    /// Sounds loaded so far, for the next one's id.
+    sounds: u64,
     undo: VecDeque<Step>,
     redo: Vec<Step>,
     gesture: Option<Gesture>,
@@ -105,7 +109,7 @@ impl History {
         let (doc, values) = split(patch);
         let doc = Arc::new(doc);
         let origin = Arc::new(Origin { preset, doc: Arc::clone(&doc), values });
-        Self { state: State { doc, origin }, undo: VecDeque::new(), redo: Vec::new(), gesture: None, nudged: None }
+        Self { state: State { doc, origin, sound: 0 }, sounds: 0, undo: VecDeque::new(), redo: Vec::new(), gesture: None, nudged: None }
     }
 
     /// The gesture being gathered, a new one if there is none.
@@ -174,13 +178,20 @@ impl Core {
     /// Whether the sound differs from the preset it came from (or from how it was last saved).
     /// Cheap enough to ask every frame.
     pub fn is_modified(&self) -> bool {
-        let State { doc, origin } = lock(&self.history).state.clone();
+        let State { doc, origin, .. } = lock(&self.history).state.clone();
         origin.values.iter().enumerate().any(|(i, v)| self.params.get(i) as f32 != *v) || !same(&doc, &origin.doc)
     }
 
     /// The preset the sound came from, if it came from one.
     pub fn preset(&self) -> Option<PresetId> {
         lock(&self.history).state.origin.preset.clone()
+    }
+
+    /// Which sound this is: another number after a preset, the init sound, a resampled sound or a
+    /// project was loaded, and after an undo or redo across such a load (back to a number it had
+    /// before). Edits and saving keep it.
+    pub fn sound_id(&self) -> u64 {
+        lock(&self.history).state.sound
     }
 
     /// Something that is the same as long as no other sound was loaded.
@@ -257,7 +268,7 @@ impl Core {
             (patch.name, patch.category) = (name.to_owned(), category.to_owned());
             let (doc, values) = split(patch);
             let doc = Arc::new(doc);
-            history.state = State { doc: Arc::clone(&doc), origin: Arc::new(Origin { preset: Some(preset), doc, values }) };
+            history.state = State { doc: Arc::clone(&doc), origin: Arc::new(Origin { preset: Some(preset), doc, values }), sound: history.state.sound };
         }
         self.state_dirty.store(true, Ordering::Release);
         self.after_change();
@@ -291,6 +302,8 @@ impl Core {
         }
         if let Some(origin) = origin {
             history.state.origin = origin;
+            history.sounds += 1;
+            history.state.sound = history.sounds;
         }
         self.publish(&history.state.doc, doc_changed, &changed);
         history.close(self);
