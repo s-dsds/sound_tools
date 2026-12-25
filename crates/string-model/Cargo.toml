@@ -1,0 +1,10 @@
+[package]
+name = "string-model"
+description = "Physical model of a string you can pluck, bow, touch, slide on and slap against a fingerboard."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+dsp-kit = { path = "../dsp-kit" }

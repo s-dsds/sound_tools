@@ -1,0 +1,15 @@
+[package]
+name = "string-engine"
+description = "Upright, Offbeat, Wacka and Roots without the plugin: instruments, player, grooves, rack."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+dsp-kit = { path = "../dsp-kit" }
+bass-fx = { path = "../bass-fx" }
+string-model = { path = "../string-model" }
+amp-kit = { path = "../amp-kit" }
+serde = { workspace = true }
+serde_json = { workspace = true }

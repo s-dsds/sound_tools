@@ -1,0 +1,11 @@
+[package]
+name = "amp-kit"
+description = "Pedals, tube amps, speaker cabinets, spring tank and tape echo, all from formulas."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+dsp-kit = { path = "../dsp-kit" }
+bass-fx = { path = "../bass-fx" }

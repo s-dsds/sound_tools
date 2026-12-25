@@ -1,0 +1,192 @@
+//! Patches as JSON files, one extension for each instrument (`.upright`, `.roots`...).
+//!
+//! `{"format": "dsds.strings", "version": 1, "kind": "roots", "name": ..., "values":
+//! {"hand_place": 0.5, ...}, "grooves": [{"name": ..., "grid": "1/16", "steps": [...]}, ...]}`.
+//! Reading is lenient: whatever is missing or broken takes its default, unknown fields are
+//! ignored. Something that is not a patch at all, or a patch of another instrument, is an error.
+
+use crate::kind::Kind;
+use crate::params;
+use crate::patch::{Degree, Grid, Groove, Part, Patch, Step, Stroke, STEPS};
+use serde_json::{json, Map, Value};
+
+pub const FORMAT: &str = "dsds.strings";
+pub const VERSION: u32 = 1;
+
+/// Why something could not be read as a patch.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PatchError {
+    /// Not JSON; the parser's words.
+    Json(String),
+    /// JSON, but not a patch.
+    Format,
+    /// A patch, but of another instrument: its key.
+    Kind(String),
+}
+
+impl std::fmt::Display for PatchError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            PatchError::Json(e) => write!(f, "not a patch file: {e}"),
+            PatchError::Format => write!(f, "not a patch file"),
+            PatchError::Kind(k) => write!(f, "a sound for {k}"),
+        }
+    }
+}
+
+impl std::error::Error for PatchError {}
+
+fn step_to_json(kind: Kind, s: &Step) -> Value {
+    if !s.on && s.wah == Step::OFF.wah {
+        return Value::Null;
+    }
+    let mut out = Map::new();
+    if !s.on {
+        out.insert("off".into(), json!(true));
+    }
+    out.insert("style".into(), json!(kind.styles()[usize::from(s.style).min(crate::kind::STYLES - 1)].key));
+    out.insert("velocity".into(), json!(s.velocity));
+    out.insert("length".into(), json!(s.length));
+    // Only what is not as usual, to keep files readable.
+    if s.degree != Degree::Root {
+        out.insert("note".into(), json!(s.degree.key()));
+    }
+    if s.part != Part::All {
+        out.insert("part".into(), json!(s.part.key()));
+    }
+    if s.stroke != Stroke::Auto {
+        out.insert("stroke".into(), json!(s.stroke.key()));
+    }
+    if s.shift != 0 {
+        out.insert("shift".into(), json!(s.shift));
+    }
+    if s.wah != Step::OFF.wah {
+        out.insert("wah".into(), json!(s.wah));
+    }
+    Value::Object(out)
+}
+
+fn named<T: Copy>(value: &Value, field: &str, all: &[T], key: impl Fn(T) -> &'static str) -> Option<T> {
+    let text = value.get(field)?.as_str()?;
+    all.iter().copied().find(|t| key(*t) == text)
+}
+
+fn step_from_json(kind: Kind, v: &Value) -> Step {
+    let mut s = Step::OFF;
+    if !v.is_object() {
+        return s;
+    }
+    let number = |field: &str, or: f32| v.get(field).and_then(Value::as_f64).map_or(or, |n| n as f32);
+    s.on = !v.get("off").and_then(Value::as_bool).unwrap_or(false);
+    s.style = v.get("style").and_then(Value::as_str).and_then(|k| kind.style_named(k)).unwrap_or(0) as u8;
+    s.velocity = number("velocity", s.velocity);
+    s.length = number("length", s.length);
+    s.wah = number("wah", s.wah);
+    s.shift = number("shift", 0.0) as i8;
+    s.degree = named(v, "note", &Degree::ALL, Degree::key).unwrap_or_default();
+    s.part = named(v, "part", &Part::ALL, Part::key).unwrap_or_default();
+    s.stroke = named(v, "stroke", &Stroke::ALL, Stroke::key).unwrap_or_default();
+    s.sanitized()
+}
+
+fn groove_to_json(kind: Kind, g: &Groove) -> Value {
+    let steps: Vec<Value> = g.active().iter().map(|s| step_to_json(kind, s)).collect();
+    json!({ "name": g.name(), "grid": g.grid.name(), "steps": steps })
+}
+
+fn groove_from_json(kind: Kind, v: &Value) -> Groove {
+    let mut g = Groove::empty();
+    g.set_name(v.get("name").and_then(Value::as_str).unwrap_or(""));
+    g.grid = named(v, "grid", &Grid::ALL, Grid::name).unwrap_or_default();
+    if let Some(steps) = v.get("steps").and_then(Value::as_array).filter(|s| !s.is_empty()) {
+        g.len = steps.len().min(STEPS) as u8;
+        for (to, from) in g.steps.iter_mut().zip(steps) {
+            *to = step_from_json(kind, from);
+        }
+    }
+    g.sanitized()
+}
+
+impl Patch {
+    pub fn to_json(&self) -> String {
+        let table = params::table(self.kind);
+        let values: Map<String, Value> =
+            params::exposed(self.kind).iter().map(|&i| (table[i].key.clone(), json!(self.values[i]))).collect();
+        let grooves: Vec<Value> = self.grooves.iter().map(|g| groove_to_json(self.kind, g)).collect();
+        let value = json!({
+            "format": FORMAT,
+            "version": VERSION,
+            "kind": self.kind.key(),
+            "name": self.name,
+            "category": self.category,
+            "values": values,
+            "grooves": grooves,
+        });
+        // Cannot fail: no maps with odd keys, no failing serializers.
+        serde_json::to_string_pretty(&value).unwrap_or_default()
+    }
+
+    /// Reads a patch of `kind`.
+    pub fn from_json(kind: Kind, bytes: &[u8]) -> Result<Self, PatchError> {
+        let value: Value = serde_json::from_slice(bytes).map_err(|e| PatchError::Json(e.to_string()))?;
+        if value.get("format").and_then(Value::as_str) != Some(FORMAT) {
+            return Err(PatchError::Format);
+        }
+        match value.get("kind").and_then(Value::as_str) {
+            Some(k) if k == kind.key() => {}
+            Some(k) => return Err(PatchError::Kind(k.to_owned())),
+            None => return Err(PatchError::Format),
+        }
+        let text = |field: &str, or: &str| value.get(field).and_then(Value::as_str).unwrap_or(or).to_owned();
+        let mut patch = Patch::named(kind, &text("name", "Untitled"), &text("category", ""));
+        let table = params::table(kind);
+        for &i in params::exposed(kind) {
+            if let Some(v) = value.get("values").and_then(|v| v.get(&table[i].key)).and_then(Value::as_f64) {
+                patch.values[i] = table[i].spec.sanitize(v as f32);
+            }
+        }
+        if let Some(grooves) = value.get("grooves").and_then(Value::as_array) {
+            for (to, from) in patch.grooves.iter_mut().zip(grooves) {
+                *to = groove_from_json(kind, from);
+            }
+        }
+        Ok(patch)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_patch_survives_the_trip() {
+        for kind in Kind::ALL {
+            let mut patch = Patch::named(kind, "Tëst", "Dub").with("hand_place", 0.123).on(&["echo"]);
+            let mut g = Groove::empty();
+            g.set_name("One drop");
+            (g.grid, g.len) = (Grid::EighthTriplet, 12);
+            g.steps[2] = Step { on: true, style: 5, velocity: 0.33, length: 2.5, degree: Degree::LowFifth, part: Part::Note, stroke: Stroke::Up, shift: -3, wah: 0.9 };
+            g.steps[3].wah = 0.1;
+            patch = patch.groove(3, g);
+            assert_eq!(Patch::from_json(kind, patch.to_json().as_bytes()), Ok(patch));
+        }
+    }
+
+    #[test]
+    fn broken_files_give_what_can_be_had() {
+        let text = r#"{"format":"dsds.strings","kind":"roots","values":{"hand_place":9,"hand_dig":"x","nonsense":1},
+            "grooves":[{"grid":"1/7","steps":[null,{"style":"nope","velocity":-4,"note":"h"},5]},7]}"#;
+        let p = Patch::from_json(Kind::Roots, text.as_bytes()).unwrap();
+        assert_eq!((p.get("hand_place"), p.get("hand_dig")), (Some(1.0), Patch::init(Kind::Roots).get("hand_dig")));
+        assert_eq!((p.grooves[0].len, p.grooves[0].steps[1].on, p.grooves[0].steps[1].velocity), (3, true, 0.0));
+        assert_eq!(p.grooves[1], Groove::empty());
+    }
+
+    #[test]
+    fn a_patch_of_another_instrument_is_refused() {
+        let json = Patch::init(Kind::Wacka).to_json();
+        assert_eq!(Patch::from_json(Kind::Roots, json.as_bytes()), Err(PatchError::Kind("wacka".into())));
+        assert_eq!(Patch::from_json(Kind::Roots, b"{}"), Err(PatchError::Format));
+        assert!(matches!(Patch::from_json(Kind::Roots, b"\x00"), Err(PatchError::Json(_))));
+    }
+}
