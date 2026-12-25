@@ -124,6 +124,12 @@ the caller, clip, safety limiter), `Down2`/`Up2` (steep, low-latency half-band p
   very steep ratios both ways). Silence must stay silent: upward gain is capped and gated.
 - `Shifter` is a true single-sideband shifter. `Phaser` kind "Barber pole" rises forever.
 - `Output`: never above 0 dBFS (sample peak) whatever comes in.
+- As built: `Split::process(l, r, low)` leaves the highs in place and writes the mono lows to `low`;
+  `Output` applies `volume` (dB) itself, before the clip; `Squash::gains()` is in dB; `Squash` time
+  is a multiplier, higher is slower. Drive tops out at 48 dB for the clippers, 30 dB for the folders,
+  14 dB for Rectify. `Dist`, `Shifter`, `Squash` and `Output` turn phases even when dry (levels stay
+  flat); the others leave the dry sound bit for bit. Self-oscillating filters let go once their
+  input has been silent for 0.25 s, so nothing drones on after the last note.
 - Off units cost nothing: the caller skips them; `idle()` says when a tail (delay, reverb, comb) is
   below -100 dB so it can stop.
 

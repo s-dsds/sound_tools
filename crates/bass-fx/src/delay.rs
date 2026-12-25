@@ -72,6 +72,8 @@ impl Delay {
         if !(seconds > 0.001) {
             seconds = 0.001;
         }
+        // Halving infinity would take a while.
+        seconds = seconds.min(1e6);
         while seconds > Self::MAX_SECONDS {
             seconds *= 0.5;
         }

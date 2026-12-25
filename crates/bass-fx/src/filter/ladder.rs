@@ -155,7 +155,7 @@ fn acid_sound(s: &Tuned, sr: f64) -> Sound {
     // The loop turns by half a cycle at 1/√2 of the poles' frequency, with a gain of 1/17.
     let g = warp(s.cutoff, sr) * std::f64::consts::SQRT_2;
     let k = 18.6 * s.reso.powf(1.3);
-    Sound { g, k, keep: 0.2 + 0.8 * s.morph, pre, post: post * (1.0 + 0.8 * s.reso), shallow: 0.0 }
+    Sound { g, k, keep: 0.2 + 0.8 * s.morph, pre, post: post * (1.0 + 0.8 * s.reso * (1.0 - s.morph)), shallow: 0.0 }
 }
 
 impl Acid {
@@ -237,7 +237,10 @@ pub(super) struct Scream {
 fn scream_sound(s: &Tuned, sr: f64) -> Sound {
     let (pre, post) = drive_gains(s.drive);
     // It starts to sing at 2; the rest is excess for the distortion to chew on.
-    Sound { g: warp(s.cutoff, sr), k: 3.3 * s.reso, keep: s.morph, pre, post: post * (1.0 - 0.25 * s.reso), shallow: 0.0 }
+    // Overdriven like that it sings flat, by a good semitone at the end: tuned up to match.
+    let excess = ((s.reso - 0.606) / 0.394).max(0.0);
+    let g = warp(s.cutoff * (0.098 * excess.powf(1.3)).exp2(), sr);
+    Sound { g, k: 3.3 * s.reso, keep: s.morph, pre, post: post * (1.0 - 0.25 * s.reso), shallow: 0.0 }
 }
 
 /// Lopsided and folding back: past its top, more in gives less out, which breaks the howl up.

@@ -3,7 +3,7 @@
 //! The dry sound takes the same way up and down as the wet one, so the two are always in phase
 //! and Mix never hollows anything out.
 
-use crate::half::{Half, STEEP_WIDTH};
+use crate::half::{Half, STEEP, STEEP_WIDTH};
 use crate::tools::{clamp, db, floor, guard, limit, out, peak_of, pieces, soft, unit, Lin, Pair, Tail};
 use crate::{DistKind, DistSettings, MAX_BLOCK};
 use std::array::from_fn;
@@ -73,31 +73,50 @@ fn fold(x: f64) -> f64 {
 fn range(kind: DistKind) -> f64 {
     match kind {
         DistKind::Foldback | DistKind::SineFold => 30.0,
-        DistKind::Rectify => 30.0,
+        DistKind::Rectify => 14.0,
         DistKind::Bitcrush => 12.0,
         DistKind::Downsample => 0.0,
         _ => 48.0,
     }
 }
 
-/// Gain that keeps a bass at about -12 dBFS as loud as it came in: the curve is tried on one
-/// cycle of a rounded saw.
+/// Gain that keeps a bass at about -12 dBFS as loud as it came in: the curve is tried on a saw
+/// and something like a sine, at three levels around that.
 fn makeup(kind: DistKind, gain: f64, offset: f64, drive: f64) -> f64 {
-    const STEPS: usize = 48;
+    const STEPS: usize = 16;
+    const LEVELS: [f64; 3] = [0.21, 0.27, 0.34];
     let rest = curve(kind, offset, drive);
-    let (mut before, mut sum, mut after) = (0.0, 0.0, 0.0);
-    for i in 0..STEPS {
-        let p = (i as f64 + 0.5) / STEPS as f64;
-        // Half saw, half parabola (nearly a sine).
-        let x = 0.16 * (2.0 * p - 1.0) - 0.16 * if p < 0.5 { 16.0 * p * (0.5 - p) } else { -16.0 * (p - 0.5) * (1.0 - p) };
-        let y = curve(kind, x * gain + offset, drive) - rest;
-        before += x * x;
-        sum += y;
-        after += y * y;
+    let mut ratio = 0.0;
+    for level in LEVELS {
+        for saw in [true, false] {
+            let (mut before, mut sum, mut after) = (0.0, 0.0, 0.0);
+            for i in 0..STEPS {
+                let p = (i as f64 + 0.5) / STEPS as f64;
+                let half = 2.0 * (p % 0.5);
+                let arch = 4.0 * half * (1.0 - half);
+                let x = level * if saw { 2.0 * p - 1.0 } else if p < 0.5 { arch } else { -arch };
+                let y = curve(kind, x * gain + offset, drive) - rest;
+                before += x * x;
+                sum += y;
+                after += y * y;
+            }
+            let n = STEPS as f64;
+            ratio += (after / n - (sum / n) * (sum / n)) / (before / n);
+        }
     }
-    let n = STEPS as f64;
-    let spread = (after / n - (sum / n) * (sum / n)).max(1e-9);
-    (before / n / spread).sqrt().clamp(1e-3, 8.0)
+    let mut ratio = ratio / (2 * LEVELS.len()) as f64;
+    // Folded many times over, everything ends up equally loud; too few points would only find
+    // that out with a flutter.
+    let folded = match kind {
+        DistKind::Foldback => 1.0 / 3.0,
+        DistKind::SineFold => 0.5,
+        _ => 0.0,
+    };
+    if folded > 0.0 {
+        let much = (0.27 * gain - 1.5).clamp(0.0, 1.0);
+        ratio += (folded / (0.27 * 0.27 * 0.42) - ratio) * much;
+    }
+    (1.0 / ratio.max(1e-9)).sqrt().clamp(1e-3, 4.0)
 }
 
 fn sound(s: &DistSettings) -> Sound {
@@ -115,8 +134,8 @@ pub struct Dist {
     sr: f64,
     target: DistSettings,
     now: Option<(DistSettings, Sound)>,
-    up: (Half<10>, Half<4>),
-    down: (Half<4>, Half<10>),
+    up: (Half<STEEP>, Half<4>),
+    down: (Half<4>, Half<STEEP>),
     /// The sample-and-hold of "Downsample": progress to the next sample, and the held one.
     hold: (f64, Pair),
     tone: Pair,

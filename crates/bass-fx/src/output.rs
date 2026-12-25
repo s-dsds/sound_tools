@@ -1,6 +1,6 @@
 //! The last stop: volume, width, a soft ceiling, and a limiter nothing gets past.
 
-use crate::half::{Half, STEEP_WIDTH};
+use crate::half::{Half, STEEP, STEEP_WIDTH};
 use crate::tools::{clamp, db, guard, out, peak_of, pieces, soft2, unit, Lin, Pair, Tail};
 use crate::OutputSettings;
 
@@ -22,8 +22,8 @@ pub struct Output {
     sr: f64,
     target: OutputSettings,
     now: Option<Sound>,
-    up: Half<10>,
-    down: Half<10>,
+    up: Half<STEEP>,
+    down: Half<STEEP>,
     /// Gain of the limiter.
     gain: f64,
     release: f64,

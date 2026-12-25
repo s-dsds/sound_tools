@@ -225,6 +225,10 @@ impl Tail {
     pub fn new() -> Self {
         Self { quiet: usize::MAX / 2 }
     }
+    /// One that has yet to hear silence.
+    pub fn busy() -> Self {
+        Self { quiet: 0 }
+    }
     /// Takes the loudest value anywhere in the unit during `frames`.
     #[inline]
     pub fn feed(&mut self, peak: f64, frames: usize) {

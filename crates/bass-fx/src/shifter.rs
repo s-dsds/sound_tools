@@ -86,7 +86,7 @@ impl Shifter {
             self.phase += step.next();
             self.phase -= floor(self.phase);
             let (sin, cos) = (TAU * self.phase).sin_cos();
-            let wet = real * cos + turned * sin;
+            let wet = real * cos - turned * sin;
             self.line.push(wet);
             let y = real + (wet - real) * mix.next();
             *l = out(y.0[0]);

@@ -8,8 +8,8 @@ use crate::FilterKind;
 
 #[derive(Clone, Copy)]
 struct Sound {
-    /// Length of the loop in samples.
-    period: f64,
+    /// Length of the line in samples: one period less what the damping delays by itself.
+    length: f64,
     feedback: f64,
     /// One-pole coefficient of the damping, 1 lets everything through.
     damp: f64,
@@ -24,7 +24,10 @@ fn sound(s: &Tuned, sr: f64) -> Sound {
     // A turned-over echo comes back upright after two rounds, so half the length gives the pitch.
     let period = sr / s.cutoff * if sign < 0.0 { 0.5 } else { 1.0 };
     let damp = 1.0 - (-std::f64::consts::TAU * (18_000.0 * 0.03f64.powf(s.morph)) / sr).exp();
-    Sound { period, feedback: sign * amount, damp, pre, post: post * (1.0 - 0.55 * amount) }
+    // How much later the damping lets the fundamental through.
+    let w = std::f64::consts::TAU * s.cutoff / sr;
+    let lag = ((1.0 - damp) * w.sin()).atan2(1.0 - (1.0 - damp) * w.cos()) / w;
+    Sound { length: (period - lag).max(2.0), feedback: sign * amount, damp, pre, post: post * (1.0 - 0.55 * amount) }
 }
 
 pub(super) struct Comb {
@@ -53,16 +56,14 @@ impl Comb {
         };
         let from = self.last.replace((*settings, to)).map_or(to, |(_, s)| s);
         let n = l.len();
-        let mut period = Geo::new(from.period, to.period, n);
+        let mut length = Geo::new(from.length, to.length, n);
         let (mut feedback, mut damp) = (Lin::new(from.feedback, to.feedback, n), Lin::new(from.damp, to.damp, n));
         let (mut pre, mut post) = (Lin::new(from.pre, to.pre, n), Lin::new(from.post, to.post, n));
         const CEILING: f64 = 1.3;
         for (l, r) in l.iter_mut().zip(r.iter_mut()) {
             let x = soft2(Pair::new(*l, *r) * pre.next(), 1.0, 1.0);
             let c = damp.next();
-            // The damping delays too: the line is shorter by that much, to stay in tune.
-            let d = period.next() - (1.0 - c) / c;
-            let back = self.line.read(d);
+            let back = self.line.read(length.next());
             self.damped += (back - self.damped) * c;
             let y = x + soft2(self.damped, CEILING, 1.0 / CEILING) * feedback.next();
             self.line.push(y);

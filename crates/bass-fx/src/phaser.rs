@@ -150,6 +150,11 @@ impl Phaser {
             self.left -= 1;
             let x = Pair::new(guard(*l), guard(*r));
             let feedback = self.feedback.next();
+            if kind != PhaserKind::Flanger {
+                // Keeps the flanger's past filled, so that switching to it does not start one
+                // delay late with a jump.
+                self.line.push(x);
+            }
             let mix = mix.next();
             let y = match kind {
                 PhaserKind::Phaser => {
@@ -195,13 +200,13 @@ impl Phaser {
 
     fn silence(&mut self) {
         self.chain.reset();
-        self.line.clear();
         self.stripes = [STILL; STRIPES];
         self.left = 0;
     }
 
     pub fn reset(&mut self) {
         self.silence();
+        self.line.clear();
         self.now = None;
         self.last = None;
         self.phase = 0.0;

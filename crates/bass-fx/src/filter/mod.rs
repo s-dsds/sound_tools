@@ -117,7 +117,7 @@ impl Filter {
             },
             target: FilterSettings::default(),
             now: None,
-            input: Tail::new(),
+            input: Tail::busy(),
             tail: Tail::new(),
             let_go: (0.25 * sr) as usize,
             // The longest comb holds 50 ms.
@@ -194,7 +194,7 @@ impl Filter {
             self.cores.reset(kind);
         }
         self.now = None;
-        self.input = Tail::new();
+        self.input = Tail::busy();
         self.tail = Tail::new();
     }
 

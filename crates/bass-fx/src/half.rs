@@ -86,7 +86,7 @@ impl<const N: usize> Half<N> {
 
 /// Allpasses of the public pair, and their transition: flat up to 0.46 of the lower rate, over
 /// 90 dB down from 0.54.
-const STEEP: usize = 10;
+pub(crate) const STEEP: usize = 8;
 pub(crate) const STEEP_WIDTH: f64 = 0.04;
 
 /// To twice the rate, stereo.
