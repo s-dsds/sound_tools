@@ -12,6 +12,7 @@ mod eq;
 mod filter;
 mod half;
 mod hyper;
+mod line;
 mod output;
 mod phaser;
 mod reverb;
@@ -19,6 +20,7 @@ mod settings;
 mod shifter;
 mod split;
 mod squash;
+mod tools;
 
 pub use delay::Delay;
 pub use dist::Dist;
