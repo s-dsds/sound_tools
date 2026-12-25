@@ -9,13 +9,21 @@ pub struct Pad {
     pub sound: Drum,
     pub gain: f32,
     pub pan: f32,
+    /// Choked after this many beats, as a foot closes a hat.
+    pub ring: f64,
+}
+
+impl Pad {
+    pub fn choked(self, ring: f64) -> Pad {
+        Pad { ring, ..self }
+    }
 }
 
 /// A sound of the default kit or of the factory list by name.
 pub fn pad(name: &str, gain: f32, pan: f32, tweaks: &[(&str, f32)]) -> Pad {
     let kit = factory_kit();
     let sound = kit.iter().copied().chain(factory_sounds()).find(|s| s.0 == name).unwrap_or_else(|| panic!("no drum {name}")).1;
-    Pad { sound: tweaks.iter().fold(sound, |s, &(key, v)| s.with(key, v)), gain, pan }
+    Pad { sound: tweaks.iter().fold(sound, |s, &(key, v)| s.with(key, v)), gain, pan, ring: 16.0 }
 }
 
 /// Hits from a bar of sixteenths repeated over `bars`: X hard, x normal, o soft, . a ghost note,
@@ -44,12 +52,12 @@ pub fn play(out: &mut Sound, pad: &Pad, hits: &[(f64, f32)], bpm: f64) {
     let (gl, gr) = ((1.0 - pad.pan).min(1.0) * pad.gain, (1.0 + pad.pan).min(1.0) * pad.gain);
     for (i, &(beat, velocity)) in hits.iter().enumerate() {
         let at = frame(beat);
-        let cut = hits.get(i + 1).map_or(usize::MAX, |n| frame(n.0) - at);
+        let cut = hits.get(i + 1).map_or(usize::MAX, |n| frame(n.0) - at).min(frame(pad.ring));
         let hit = Hit { velocity, vary: 0.25, seed: i as u32 * 7919 + 13, tune: 0.0 };
         let (l, r) = render(&pad.sound, hit, RATE, 4.0);
         let room = out[0].len().saturating_sub(at);
         for k in 0..l.len().min(room) {
-            let fade = if k < cut { 1.0 } else { 1.0 - (k - cut) as f32 / 480.0 };
+            let fade = if k < cut { 1.0 } else { 1.0 - (k - cut) as f32 / 1200.0 };
             if fade <= 0.0 {
                 break;
             }

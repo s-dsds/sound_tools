@@ -204,8 +204,8 @@ pub fn dnb() -> Sound {
     play(&mut drums, &pad("Clap", 0.2, 0.0, &[]), &bars("---- X--- ---- X---", 9..15), BPM);
     play(&mut drums, &pad("Snare 2", 0.4, 0.1, &[("tune", 4.0)]), &ghosts, BPM);
     play(&mut drums, &pad("Closed hat", 0.27, -0.25, &[]), &chain(&[bars("x-o- x-o- x-o- x-o-", 0..2), bars("x-oo x-o- x-oo x-o.", 2..16)]), BPM);
-    play(&mut drums, &pad("Open hat", 0.22, 0.25, &[("decay", 0.25)]), &bars("--x- --x- --x- --x-", 4..16), BPM);
-    play(&mut drums, &pad("Ride", 0.14, 0.35, &[]), &bars("x--- o--- x--- o---", 9..16), BPM);
+    play(&mut drums, &pad("Open hat", 0.22, 0.25, &[("decay", 0.05)]).choked(0.45), &bars("--x- --x- --x- --x-", 4..16), BPM);
+    play(&mut drums, &pad("Ride", 0.14, 0.35, &[]).choked(0.9), &bars("x--- o--- x--- o---", 9..16), BPM);
     play(&mut drums, &pad("Crash", 0.4, -0.2, &[]), &[(8.0, 0.9), (36.0, 1.0), (64.0, 1.0)], BPM);
 
     const F: u8 = 29;
@@ -255,7 +255,7 @@ pub fn dubstep() -> Sound {
     play(&mut drums, &pad("Closed hat", 0.24, -0.3, &[]), &bars("--x- --o- --x- .-o-  --x- .-o- --x- --oo", 2..16), BPM);
     play(&mut drums, &pad("Closed hat", 0.18, 0.3, &[("tune", 3.0)]), &bars("---- o--- ---- o--.", 4..16), BPM);
     play(&mut drums, &pad("Side stick", 0.3, 0.3, &[]), &bars("---- ---x ---- ---- ---- ---- ---- -x--", 0..16), BPM);
-    play(&mut drums, &pad("Open hat", 0.2, 0.2, &[("decay", 0.4)]), &bars("---- ---- ---- --x-", 10..16), BPM);
+    play(&mut drums, &pad("Open hat", 0.2, 0.2, &[("decay", 0.05)]).choked(0.45), &bars("---- ---- ---- --x-", 10..16), BPM);
     play(&mut drums, &pad("Dark crash", 0.4, 0.2, &[]), &[(8.0, 0.9), (40.0, 1.0), (64.0, 0.9)], BPM);
 
     const F: u8 = 29;
@@ -279,8 +279,8 @@ pub fn dubstep() -> Sound {
     let end = bass("Dungeon", vec![(64.0, 3.9, F, 1.0)]).turn("macro1", &[(64.0, 0.9), (68.0, 0.2)]);
 
     let siren = over("Siren Call", 0.2, vec![(2.0, 1.0, 53, 0.9), (4.0, 1.0, 56, 0.8), (38.5, 1.0, 58, 0.9), (47.0, 0.75, 53, 0.7)]);
-    let chord = over("Warehouse Chord", 0.24, at(&[0.0, 8.0, 16.0, 24.0, 40.0, 48.0, 56.0], &[(1.5, 0.4, 41, 0.9), (5.25, 0.4, 39, 0.75)])).turn("macro1", &[(0.0, 0.1), (40.0, 0.4)]);
-    let voices = over("Abyss Drone", 0.22, vec![(0.0, 8.0, 41, 0.8), (38.0, 26.0, 41, 0.8)]).set("sub_on", 0.0);
+    let chord = over("Warehouse Chord", 0.17, at(&[0.0, 8.0, 16.0, 24.0, 40.0, 48.0, 56.0], &[(1.5, 0.4, 41, 0.9), (5.25, 0.4, 39, 0.75)])).turn("macro1", &[(0.0, 0.1), (40.0, 0.4)]);
+    let voices = over("Abyss Drone", 0.11, vec![(0.0, 8.0, 41, 0.8), (38.0, 26.0, 41, 0.8)]).set("sub_on", 0.0);
     let pull = over("Black Hole", 0.4, vec![(4.0, 4.0, 36, 1.0), (36.5, 3.5, 41, 1.0)]);
     mix(vec![intro, half, classic, bus, lurch, hollow, temple, yoy, triplet, end, siren, chord, voices, pull], drums, &kicks, BPM)
 }
@@ -301,8 +301,8 @@ pub fn brostep() -> Sound {
     play(&mut drums, &pad("Snare 2", 0.75, 0.0, &[("tune", 1.0), ("snare_decay", 0.4), ("decay", 0.3)]), &snares, BPM);
     play(&mut drums, &pad("Clap", 0.36, 0.0, &[]), &bars("---- ---- X--- ----", 2..16), BPM);
     play(&mut drums, &pad("Closed hat", 0.3, -0.25, &[]), &bars("x-o- x-o- x-o- x-oo", 2..16), BPM);
-    play(&mut drums, &pad("Open hat", 0.22, 0.25, &[("decay", 0.3)]), &bars("---- --x- ---- --x-", 2..16), BPM);
-    play(&mut drums, &pad("China", 0.17, 0.35, &[("decay", 1.0)]), &bars("x--- x--- x--- x---", 10..16), BPM);
+    play(&mut drums, &pad("Open hat", 0.22, 0.25, &[("decay", 0.05)]).choked(0.45), &bars("---- --x- ---- --x-", 2..16), BPM);
+    play(&mut drums, &pad("China", 0.17, 0.35, &[("decay", 1.0)]).choked(0.8), &bars("x--- x--- x--- x---", 10..16), BPM);
     play(&mut drums, &pad("Crash", 0.42, -0.2, &[]), &[(8.0, 1.0), (24.0, 0.8), (40.0, 1.0), (64.0, 1.0)], BPM);
 
     const F: u8 = 29;
