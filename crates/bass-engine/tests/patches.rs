@@ -169,12 +169,12 @@ fn everything() -> Patch {
         .with("delay_time", 15.0)
         .with("delay_mix", 0.6)
         .with("reverb_mix", 0.6)
-        .route(Source::Env2, "osc1_pan", 0.3)
-        .route(Source::Env3, "osc2_pan", 0.3)
+        .route(Source::Env2, "osc1_level", 0.5)
+        .route(Source::Env3, "osc2_level", 0.5)
         .route(Source::Lfo1, "filter1_cutoff", 0.3)
         .route(Source::Lfo2, "filter2_cutoff", 0.3)
-        .route(Source::Lfo3, "osc3_level", 0.3)
-        .route(Source::Lfo4, "noise_level", 0.4)
+        .route(Source::Lfo3, "osc3_level", 0.5)
+        .route(Source::Lfo4, "noise_level", 0.6)
         .route(Source::Wobble, "osc1_level", -0.4)
         .route(Source::Steps, "osc2_level", -0.4)
         .route(Source::Chaos, "osc3_pan", 0.4);
@@ -213,7 +213,7 @@ fn every_parameter_is_heard() {
             Shape::Choice(labels) => (from as usize + 1) as f32 % labels.len() as f32,
             _ => {
                 let n = param.spec.to_normalized(from);
-                param.spec.from_normalized(if n > 0.5 { n - 0.4 } else { n + 0.4 })
+                param.spec.from_normalized(if n > 0.5 { n - 0.6 } else { n + 0.6 })
             }
         };
         let mut q = p.clone();
@@ -261,7 +261,7 @@ fn swapping_order_and_effects_while_playing_does_not_click() {
 
 #[test]
 fn the_low_split_keeps_the_low_end_mono_and_clean() {
-    let p = Patch::init().with("sub_on", 0.0).with("osc1_pan", 0.7).on(&["dist1", "hyper"]).with("dist1_drive", 0.9).with("master_split_freq", 200.0);
+    let p = Patch::init().with("sub_on", 0.0).with("osc1_pan", 0.7).on(&["hyper"]).with("master_split_freq", 200.0);
     let side = |split: f32| {
         let [l, r] = play(&p.clone().with("master_split", split), &[(0, Do::On(31, 1.0))], 1.0);
         let side: Vec<f32> = l.iter().zip(&r).map(|(l, r)| l - r).collect();

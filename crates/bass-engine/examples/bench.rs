@@ -35,20 +35,33 @@ fn cost(patch: &Patch, keys: &[u8], seconds: f64) -> f64 {
     for _ in 0..50 {
         e.process(&mut l, &mut r);
     }
-    let blocks = (seconds * SR) as usize / BLOCK;
-    let start = Instant::now();
-    for _ in 0..blocks {
-        e.process(black_box(&mut l), black_box(&mut r));
+    // The best of many short stretches: other work on the machine only ever makes it slower.
+    let blocks = (0.1 * SR) as usize / BLOCK;
+    let mut best = f64::MAX;
+    for _ in 0..(seconds * 10.0) as usize {
+        let start = Instant::now();
+        for _ in 0..blocks {
+            e.process(black_box(&mut l), black_box(&mut r));
+        }
+        best = best.min(start.elapsed().as_secs_f64());
     }
-    start.elapsed().as_secs_f64() / (blocks * BLOCK) as f64 * SR * 100.0
+    best / (blocks * BLOCK) as f64 * SR * 100.0
 }
 
 fn main() {
     let heavy = heavy();
+    // `bass-bench heavy` for a profiler.
+    if std::env::args().nth(1).as_deref() == Some("heavy") {
+        println!("{:.2} %", cost(&heavy, &[29], 60.0));
+        return;
+    }
     println!("{:24} {:6.2} %", "Silence", cost(&heavy, &[], 20.0));
     println!("{:24} {:6.2} %", heavy.name, cost(&heavy, &[29], 10.0));
     let chord = heavy.clone().with("voice_mode", 2.0);
     println!("{:24} {:6.2} %", "Heavy, eight voices", cost(&chord, &[29, 32, 36, 41, 44, 48, 53, 56], 5.0));
+    for fx in ["filter1", "filter2", "dist1", "squash", "hyper", "phaser", "fxfilter", "shifter", "eq", "delay", "reverb"] {
+        println!("  init with {:12} {:6.2} %", fx, cost(&Patch::init().on(&[fx]), &[29], 5.0));
+    }
     for p in factory_patches() {
         println!("{:24} {:6.2} %", p.name, cost(p, &[29], 10.0));
     }
