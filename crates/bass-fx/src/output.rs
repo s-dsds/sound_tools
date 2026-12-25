@@ -17,6 +17,22 @@ struct Sound {
     makeup: f64,
 }
 
+/// Keeps `x` under `ceiling`. Up to nearly there nothing changes; what is just at the ceiling, as
+/// clipped sound is, loses a tenth of a dB, so no loudness goes.
+#[inline(always)]
+fn hold(x: Pair, ceiling: f64) -> Pair {
+    const KNEE: f64 = 0.95;
+    let (knee, room) = (KNEE * ceiling, (1.0 - KNEE) * ceiling);
+    x.map(|v| {
+        let over = (v.abs() - knee) / room;
+        if over <= 0.0 {
+            v
+        } else {
+            (knee + room * over / (1.0 + over * over).sqrt()).copysign(v)
+        }
+    })
+}
+
 /// Width, volume, clip and safety limiter.
 pub struct Output {
     sr: f64,
@@ -83,6 +99,8 @@ impl Output {
                 (driven + (soft2(driven, 1.0, 1.0) - driven) * clip) * makeup
             });
             let y = self.down.down(two);
+            // The way down rounds what was cut flat, and it swings over the ceiling again.
+            let y = y + (hold(y, makeup) - y) * clip;
             let peak = y.0[0].abs().max(y.0[1].abs());
             // Down at once, up slowly: no look-ahead, so no delay, and never a peak too many.
             self.gain += (1.0 - self.gain) * self.release;

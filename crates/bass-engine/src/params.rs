@@ -179,7 +179,7 @@ pub mod lfo {
 pub mod wobble {
     use super::*;
     pub const COPIES: usize = 1;
-    offsets!(MODE, SPEED, SMOOTH, DEPTH, KEYS);
+    offsets!(MODE, SPEED, SMOOTH, DEPTH, KEYS, SHIFT);
     pub const MODES: [&str; 2] = ["Retrig", "Song"];
     pub const SPEEDS: [&str; 5] = ["1/4x", "1/2x", "1x", "2x", "4x"];
     pub const SPECS: [Spec; COUNT] = [
@@ -188,6 +188,7 @@ pub mod wobble {
         pct("smooth", "Smooth", 0.05, "Rounds the corners."),
         pct("depth", "Depth", 1.0, "How deep it wobbles."),
         on("keys", "Rate Keys", true, "The twelve keys from C6 play the wobble's speed live while held."),
+        lin("shift", "Rate Shift", (-8.0, 8.0, 0.0), "", "Moves every wobble through the list of speeds, faster to the right. Modulate it for wobbles that speed up."),
     ];
 }
 
@@ -240,7 +241,7 @@ pub mod voice {
 pub mod dist {
     use super::*;
     pub const COPIES: usize = 2;
-    offsets!(ON, KIND, DRIVE, BIAS, TONE, MIX);
+    offsets!(ON, KIND, DRIVE, BIAS, TONE, MIX, LOWCUT);
     pub const KINDS: [&str; 9] = ["Tube", "Soft clip", "Hard clip", "Diode", "Foldback", "Sine fold", "Rectify", "Bitcrush", "Downsample"];
     pub const SPECS: [Spec; COUNT] = [
         on("on", "On", false, "Turns it on."),
@@ -249,6 +250,7 @@ pub mod dist {
         bi("bias", "Bias", 0.0, "Pushes it off centre: even harmonics, spit."),
         bi("tone", "Tone", 0.0, "Darker or brighter after the distortion."),
         pct("mix", "Mix", 1.0, "Wet against dry."),
+        log("lowcut", "Low Cut", (20.0, 500.0, 20.0), 0, "Hz", "Keeps lows out of the distortion, where detuned waves would turn into rumble. At 20 Hz it is off."),
     ];
 }
 
@@ -374,7 +376,7 @@ pub mod reverb {
 pub mod master {
     use super::*;
     pub const COPIES: usize = 1;
-    offsets!(VOLUME, SPLIT, SPLIT_FREQ, WIDTH, PUMP, PUMP_RATE, PUMP_TIME, CLIP);
+    offsets!(VOLUME, SPLIT, SPLIT_FREQ, WIDTH, PUMP, PUMP_RATE, PUMP_TIME, CLIP, SUB_ONLY);
     pub const SPECS: [Spec; COUNT] = [
         Spec { key: "volume", name: "Volume", min: -60.0, max: 12.0, default: -6.0, shape: Shape::Linear { decimals: 1, unit: "dB" }, hint: "Loudness. All the way down is silence." },
         on("split", "Low Split", true, "Keeps everything under the split in mono and out of the effects."),
@@ -384,6 +386,7 @@ pub mod master {
         pick("pump_rate", "Pump Rate", &RATE_LABELS, RATE_1_4, "How often it ducks, locked to the song."),
         log("pump_time", "Pump Time", (20.0, 1000.0, 180.0), 0, "ms", "Time to come back."),
         pct("clip", "Clip", 0.3, "Drives the output into a soft ceiling. At 0 % a safety limiter still holds 0 dB."),
+        on("sub_only", "Sub Owns Lows", false, "With Low Split on, only sources routed Clean are left under the split. The lows of all others go, instead of beating against the sub."),
     ];
 }
 

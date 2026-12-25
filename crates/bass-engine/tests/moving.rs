@@ -435,3 +435,48 @@ fn a_centred_source_starts_and_rests_on_the_knob() {
         assert!((lo + 0.05 * depth).abs() < 0.001 && (hi - 0.05 * depth).abs() < 0.001, "depth {depth}, bend {bend}: {lo} {hi}");
     }
 }
+
+#[test]
+fn rate_shift_moves_every_wobble_through_the_list_of_speeds() {
+    let lane = [("1/2", "1/4", WobbleShape::Up, 0.0, 1.0), ("1/2", "1/8", WobbleShape::Up, 0.0, 1.0)];
+    let faster = bass_engine::params::RATE_LABELS.iter().position(|l| *l == "1/8").unwrap() - bass_engine::params::RATE_1_4;
+    let at = |shift: f32, key: bool| {
+        let mut e = engine(&bare().lane(&lane).with("wobble_shift", shift), SR);
+        e.transport(BPM, Some(0.0));
+        if key {
+            e.note_on(RATE_KEY + 8, 1.0);
+        }
+        e.note_on(36, 1.0);
+        self::lane(&mut e, 2400)
+    };
+    let twice = [("1/2", "1/8", WobbleShape::Up, 0.0, 1.0), ("1/2", "1/16", WobbleShape::Up, 0.0, 1.0)];
+    let mut e = engine(&bare().lane(&twice), SR);
+    e.transport(BPM, Some(0.0));
+    e.note_on(36, 1.0);
+    assert_eq!(at(faster as f32, false), self::lane(&mut e, 2400), "a quarter becomes an eighth");
+    assert_eq!(at(faster as f32 + 0.4, false), at(faster as f32, false), "whole entries only");
+    assert_eq!(at(5.0, true), at(0.0, true), "a rate key plays its own speed");
+}
+
+#[test]
+fn a_rate_shift_that_moves_keeps_the_phase_and_locks_again() {
+    let shift = index_of("wobble_shift").unwrap();
+    let p = bare().lane(&[("4 bars", "1/4", WobbleShape::Up, 0.0, 1.0)]);
+    let mut e = engine(&p, SR);
+    e.transport(BPM, Some(0.0));
+    e.note_on(36, 1.0);
+    let mut last = f64::from(run(&mut e, 0.3).wobble_phase);
+    for i in 0..1500 {
+        // Up and down and up: at most 1/64 at half as fast again.
+        e.values[shift] = if i > 1000 { 0.0 } else { (i / 150 % 9) as f32 - 4.0 };
+        let now = f64::from(run(&mut e, 32.0 / SR).wobble_phase);
+        let by = (now - last).rem_euclid(1.0);
+        assert!(by < 1.5 * 16.0 * 32.0 / SR * BPM / 60.0, "step {i} jumps by {by}");
+        last = now;
+    }
+    let t = run(&mut e, 1.0);
+    let steps = ((0.3 * SR / 32.0).round() + 1500.0 + (SR / 32.0).round()) * 32.0;
+    let want = (steps / SR * BPM / 60.0).fract();
+    let off = (f64::from(t.wobble_phase) - want + 0.5).rem_euclid(1.0) - 0.5;
+    assert!(off.abs() < 1e-3, "{off} out of step");
+}

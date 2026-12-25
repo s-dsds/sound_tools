@@ -109,7 +109,7 @@ fn programs_coming_faster_than_they_fade_do_not_click_and_the_last_one_plays() {
 
 #[test]
 fn the_engine_never_holds_the_last_copy_of_a_program_it_let_go_of() {
-    let mut e = Engine::new(SR);
+    let mut e = Engine::new(SR, 512);
     e.note_on(36, 1.0);
     // The caller keeps each until the engine does not hold it any more, as the plugin does.
     let mut kept: Vec<Arc<Program>> = Vec::new();
@@ -244,4 +244,12 @@ fn a_delay_that_fell_silent_does_not_replay_what_it_held() {
     let mut l = vec![0.0; 9600];
     e.process(&mut l, &mut vec![0.0; 9600]);
     assert!(peak(&l) > 0.05, "its own echo comes");
+}
+
+#[test]
+fn the_sub_takes_and_gives_back_the_lows_without_a_click() {
+    let p = wet();
+    none_click(&[("takes", p.clone(), "master_sub_only", 1.0), ("gives back", p.with("master_sub_only", 1.0), "master_sub_only", 0.0)], -45.0);
+    let p = wet().on(&["dist1"]).with("master_split", 0.0);
+    none_click(&[("low cut on", p.clone(), "dist1_lowcut", 200.0), ("low cut off", p.with("dist1_lowcut", 200.0), "dist1_lowcut", 20.0)], -45.0);
 }

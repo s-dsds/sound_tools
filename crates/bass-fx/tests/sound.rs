@@ -386,3 +386,59 @@ fn the_reverb_dies_away_in_the_decay_time() {
         }
     }
 }
+
+#[test]
+fn the_low_cut_keeps_lows_out_of_the_distortion_and_is_off_at_20_hz() {
+    let sr = 48_000.0;
+    // Two detuned lows and one high note.
+    let input: Vec<f32> = (0..48_000)
+        .map(|i| {
+            let s = |hz: f64| (std::f64::consts::TAU * hz * i as f64 / sr).sin() as f32;
+            0.2 * (s(43.0) + s(45.0)) + 0.1 * s(1000.0)
+        })
+        .collect();
+    let play = |lowcut: f32| {
+        let (mut l, mut r) = (input.clone(), input.clone());
+        let mut u = Dist::new(sr);
+        run!(u, DistSettings { drive: 0.0, lowcut, ..Default::default() }, l, r);
+        l[24_000..].to_vec()
+    };
+    let level = |x: &[f32], hz: f64| {
+        let (mut a, mut b) = (0.0, 0.0);
+        for (i, v) in x.iter().enumerate() {
+            let (s, c) = (std::f64::consts::TAU * hz * i as f64 / sr).sin_cos();
+            a += f64::from(*v) * s;
+            b += f64::from(*v) * c;
+        }
+        20.0 * (a.hypot(b) / x.len() as f64 * 2.0).log10()
+    };
+    let (off, on) = (play(20.0), play(200.0));
+    let low = level(&off, 43.0) - level(&on, 43.0);
+    assert!((low - 26.7).abs() < 1.5, "12 dB per octave: {low}");
+    assert!((level(&off, 1000.0) - level(&on, 1000.0)).abs() < 1.5, "highs stay");
+    assert!(off.iter().zip(play(0.0)).all(|(a, b)| *a == b), "20 Hz is the end of the range");
+}
+
+#[test]
+fn the_clip_holds_its_ceiling_and_keeps_the_loudness() {
+    for sr in [44_100.0, 48_000.0, 96_000.0] {
+        for clip in [0.2f32, 0.4, 1.0] {
+            let mut u = Output::new(sr);
+            let mut phase = [0.0f64; 9];
+            // Nine saws, far too loud: the worst there is for a clipper.
+            let mut l: Vec<f32> = (0..96_000)
+                .map(|_| {
+                    phase.iter_mut().enumerate().map(|(k, p)| {
+                        *p = (*p + 55.0 * (1.0 + 0.013 * k as f64) / sr).fract();
+                        (2.0 * *p - 1.0) as f32
+                    }).sum::<f32>() * 0.4
+                })
+                .collect();
+            let mut r = l.clone();
+            run!(u, OutputSettings { volume: 0.0, clip, width: 0.5 }, l, r);
+            let ceiling = -3.0 * clip;
+            let top = 20.0 * peak(&l).log10();
+            assert!(top <= ceiling + 0.01 && top > ceiling - 0.3, "clip {clip} at {sr}: {top} dB");
+        }
+    }
+}

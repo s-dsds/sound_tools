@@ -208,6 +208,10 @@ How it came out, where the above leaves room:
   on from there at the place the song position gives.
 - A centered connection rests on the knob while Rise or a Wobble Depth below 100 % holds its
   source back.
+- "Rate Shift" moves the lane's speeds by whole entries of the list, keeping the phase like a rate
+  key; a held rate key plays its own speed. "Sub Owns Lows" drops what the effects bus has under the
+  split. A distortion's "Low Cut" is in its wet path only; 20 Hz is off. The clip has a second, gentle
+  stage after the way back down, so its ceiling (3 dB lower at 100 %) holds.
 - After `all_off` notes come up again over 4 ms from silence.
 - LFO Smooth is the average of the curve around the phase (no lag, no state, so it stays locked).
 - Over "Open" and "Closed" steps a rate key wobbles as a sine, or it would do nothing.

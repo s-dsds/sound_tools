@@ -41,6 +41,8 @@ pub struct Rack {
     /// Resting: idle, and what its lines still held let go.
     resting: [bool; Fx::COUNT],
     splitting: f32,
+    /// How much of the lows of the effects bus is left: 1, or 0 when the sub owns them.
+    sharing: f32,
     order: [Fx; Fx::COUNT],
     /// Fades out before a new order is taken over, and back in.
     order_gain: f32,
@@ -69,6 +71,7 @@ impl Rack {
             fed: [1.0; Fx::COUNT],
             resting: [false; Fx::COUNT],
             splitting: 0.0,
+            sharing: 1.0,
             order: Fx::ALL,
             order_gain: 1.0,
             pump: 1.0,
@@ -133,7 +136,8 @@ impl Rack {
         let m = |o| v[params::MASTER.at(0, o)];
         let fresh = std::mem::take(&mut self.fresh);
         let mut low = [0.0; STEP];
-        self.keep_low(fresh, m(master::SPLIT) >= 0.5, m(master::SPLIT_FREQ), fx, clean, &mut low);
+        let share = f32::from(m(master::SUB_ONLY) < 0.5);
+        self.keep_low(fresh, m(master::SPLIT) >= 0.5, share, m(master::SPLIT_FREQ), fx, clean, &mut low);
 
         // A new order fades over: out, swapped, in.
         let gain_before = if fresh { 1.0 } else { self.order_gain };
@@ -172,12 +176,16 @@ impl Rack {
         self.output.process(l, r);
     }
 
-    /// Takes the low end out of both buses, in mono, into `low`.
-    fn keep_low(&mut self, fresh: bool, on: bool, freq: f32, fx: &mut [Side; 2], clean: &mut [Side; 2], low: &mut Side) {
+    /// Takes the low end out of both buses, in mono, into `low`; `share` is how much of that of
+    /// the effects bus is to stay.
+    fn keep_low(&mut self, fresh: bool, on: bool, share: f32, freq: f32, fx: &mut [Side; 2], clean: &mut [Side; 2], low: &mut Side) {
         let before = if fresh { f32::from(on) } else { self.splitting };
         let goal = f32::from(on);
         let now = if fresh { goal } else { before + (goal - before).clamp(-self.fade_step, self.fade_step) };
         self.splitting = now;
+        let had = if fresh || before == 0.0 { share } else { self.sharing };
+        self.sharing = had + (share - had).clamp(-self.fade_step, self.fade_step);
+        let shares = [(soft(had), soft(self.sharing)), (1.0, 1.0)];
         if before == 0.0 && now == 0.0 {
             return;
         }
@@ -185,7 +193,7 @@ impl Rack {
             self.split.reset();
             self.clean_split.reset();
         }
-        for (split, bus) in [(&mut self.split, fx), (&mut self.clean_split, clean)] {
+        for ((split, bus), (from, to)) in [(&mut self.split, fx), (&mut self.clean_split, clean)].into_iter().zip(shares) {
             let dry = *bus;
             let mut part = [0.0; STEP];
             split.set(&SplitSettings { freq });
@@ -194,6 +202,9 @@ impl Rack {
             if before < 1.0 || now < 1.0 {
                 crossfade(bus, &dry, before, now);
                 fade(&mut part, before, now);
+            }
+            if from < 1.0 || to < 1.0 {
+                fade(&mut part, from, to);
             }
             low.iter_mut().zip(&part).for_each(|(y, x)| *y += x);
         }
@@ -250,6 +261,7 @@ impl Rack {
                     bias: p[dist::BIAS],
                     tone: p[dist::TONE],
                     mix: p[dist::MIX],
+                    lowcut: p[dist::LOWCUT],
                 }
             ),
             Fx::Filter => play!(

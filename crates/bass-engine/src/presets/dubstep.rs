@@ -30,6 +30,7 @@ fn classic_wobble() -> Patch {
         .knob(2, "Dirt", 0.0, &[("dist1_drive", 0.5)])
         .knob(3, "Depth", 0.95, &[])
         .knob(4, "Resonance", 0.0, &[("filter1_reso", 0.45)])
+        .lane_speed(5)
         .wheel(&[("filter1_cutoff", 0.25)])
         .thin(2)
         .level(-4.3)
@@ -53,6 +54,7 @@ fn half_step() -> Patch {
         .knob(2, "Bright", 0.0, &[("filter1_cutoff", 0.25), ("osc2_level", 0.3)])
         .knob(3, "Dirt", 0.0, &[("dist1_drive", 0.45), ("filter1_drive", 0.35)])
         .knob(4, "Echo", 0.1, &[("delay_mix", 0.5), ("delay_feedback", 0.3)])
+        .lane_speed(5)
         .wheel(&[("filter1_cutoff", 0.25)])
         .thin(2)
         .level(-4.7)
@@ -76,6 +78,7 @@ fn triplet_walk() -> Patch {
         .knob(2, "Bright", 0.0, &[("filter1_cutoff", 0.25)])
         .knob(3, "Dirt", 0.0, &[("dist1_drive", 0.5)])
         .knob(4, "Whistle", 0.0, &[("filter1_reso", 0.35)])
+        .lane_speed(5)
         .wheel(&[("filter1_cutoff", 0.25)])
         .thin(2)
         .level(-6.3)
@@ -122,6 +125,7 @@ fn hollow_box() -> Patch {
         .knob(2, "Box", 0.25, &[("filter1_reso", 0.4), ("reverb_mix", 0.4)])
         .knob(3, "Dirt", 0.0, &[("dist1_drive", 0.5)])
         .knob(4, "Bright", 0.0, &[("filter1_cutoff", 0.25)])
+        .lane_speed(5)
         .wheel(&[("filter1_cutoff", 0.25)])
         .level(-4.9)
 }
@@ -172,6 +176,7 @@ fn tin_temple() -> Patch {
         .knob(3, "Metal", 0.3, &[("filter1_reso", 0.2), ("filter1_mix", 0.25), ("osc1_pos", 0.3)])
         .knob(4, "Dirt", 0.0, &[("dist1_drive", 0.5)])
         .knob(5, "Space", 0.2, &[("reverb_mix", 0.6)])
+        .lane_speed(6)
         .wheel(&[("filter2_cutoff", 0.25)])
         .level(-5.0)
 }
@@ -200,6 +205,7 @@ fn low_ceremony() -> Patch {
         .knob(3, "Dust", 0.3, &[("noise_level", 0.4)])
         .knob(4, "Bright", 0.0, &[("filter1_cutoff", 0.28)])
         .knob(5, "Space", 0.3, &[("reverb_mix", 0.5), ("delay_mix", 0.3)])
+        .lane_speed(6)
         .wheel(&[("filter1_cutoff", 0.25)])
         .level(-4.5)
 }
@@ -290,6 +296,7 @@ fn oil_drum() -> Patch {
         .knob(2, "Dent", 0.2, &[("osc1_fm", 0.5), ("osc2_level", 0.3)])
         .knob(3, "Dirt", 0.0, &[("dist1_drive", 0.5)])
         .knob(4, "Space", 0.2, &[("reverb_mix", 0.6)])
+        .lane_speed(5)
         .wheel(&[("filter1_cutoff", 0.25)])
         .thin(2)
         .level(-6.2)
@@ -312,6 +319,7 @@ fn yoy() -> Patch {
         .knob(3, "Dirt", 0.0, &[("dist1_drive", 0.45)])
         .knob(4, "Head", 0.4, &[("filter1_cutoff", 0.16)])
         .with("filter1_cutoff", 460.0)
+        .lane_speed(5)
         .wheel(&[("filter1_morph", -0.4), ("filter2_cutoff", 0.15)])
         .level(-6.2)
 }

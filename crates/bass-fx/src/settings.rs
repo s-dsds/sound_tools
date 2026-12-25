@@ -74,11 +74,13 @@ pub struct DistSettings {
     pub tone: f32,
     /// 0..=1.
     pub mix: f32,
+    /// Lows under this, in Hz, stay out of the distortion. 20 is off.
+    pub lowcut: f32,
 }
 
 impl Default for DistSettings {
     fn default() -> Self {
-        Self { kind: DistKind::Tube, drive: 0.3, bias: 0.0, tone: 0.0, mix: 1.0 }
+        Self { kind: DistKind::Tube, drive: 0.3, bias: 0.0, tone: 0.0, mix: 1.0, lowcut: 20.0 }
     }
 }
 

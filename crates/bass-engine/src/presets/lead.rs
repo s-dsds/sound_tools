@@ -184,6 +184,7 @@ fn razor_lead() -> Patch {
         .knob(3, "Dirt", 0.0, &[("dist1_drive", 0.5)])
         .knob(4, "Width", 0.3, &[("hyper_mix", 0.5), ("osc1_detune", 0.25)])
         .knob(5, "Echo", 0.2, &[("delay_mix", 0.5)])
+        .lane_speed(6)
         .wheel(&[("osc1_warp", 0.5)])
         .level(-0.8)
 }

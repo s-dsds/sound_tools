@@ -49,7 +49,7 @@ pub fn resample(patch: &Patch) -> Patch {
     }
     new.values[VOICE.at(0, voice::DRIFT)] = 0.0;
     new.values[VOICE.at(0, voice::ROUTING)] = 0.0;
-    for o in [master::VOLUME, master::SPLIT, master::SPLIT_FREQ] {
+    for o in [master::VOLUME, master::SPLIT, master::SPLIT_FREQ, master::SUB_ONLY] {
         new.values[MASTER.at(0, o)] = source.values[MASTER.at(0, o)];
     }
     for i in SUB.at(0, 0)..SUB.at(0, SUB.len()) {

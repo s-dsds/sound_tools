@@ -25,6 +25,8 @@ const EDGE_TIME: f64 = 0.02;
 pub struct WobblePlayer {
     phase: Locked,
     key: Option<u8>,
+    /// How far Rate Shift moves the speeds, in entries of the list.
+    shift: isize,
     /// Place in the pattern, in beats.
     at: f64,
     last: f32,
@@ -52,6 +54,12 @@ impl WobblePlayer {
             self.key = key;
             self.phase.unlock();
         }
+        let shift = p[wobble::SHIFT].round() as isize;
+        if shift != self.shift {
+            self.shift = shift;
+            // Played like a rate key: the wobble goes on from where it is.
+            self.phase.unlock();
+        }
         // Each step starts a new wobble. That is also where the lane is back in step after a rate
         // key: easing toward a phase that starts over again and again might never arrive.
         let edge = index != usize::from(self.step) || at < self.at;
@@ -62,7 +70,7 @@ impl WobblePlayer {
                 self.phase.follow(rate, position * rate, time.beats)
             }
             None => {
-                let rate = SPEEDS[p[wobble::SPEED] as usize] / RATE_BEATS[usize::from(step.rate)];
+                let rate = SPEEDS[p[wobble::SPEED] as usize] / RATE_BEATS[usize::from(step.rate).saturating_add_signed(shift).min(RATE_BEATS.len() - 1)];
                 let goal = (at - lane.starts[index]) * rate;
                 if edge || self.phase.is_locked() {
                     // Nor is a new speed of the lane itself eased into: it is part of the pattern.

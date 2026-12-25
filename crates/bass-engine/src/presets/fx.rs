@@ -186,7 +186,7 @@ fn broken_modem() -> Patch {
         .knob(1, "Data", 0.9, &[])
         .knob(2, "Dropouts", 0.7, &[])
         .knob(3, "Lost", 0.2, &[])
-        .knob(4, "Speed", 0.25, &[("seq_rate", 0.3)])
+        .knob(4, "Speed", 0.25, &[("seq_rate", 0.3), ("wobble_shift", 0.25)])
         .knob(5, "Echo", 0.2, &[("delay_mix", 0.5), ("delay_feedback", 0.3)])
         .wheel(&[("dist1_drive", 0.4), ("dist2_drive", 0.3)])
         .level(-3.5)

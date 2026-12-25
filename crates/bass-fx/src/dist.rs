@@ -22,6 +22,9 @@ struct Sound {
     low: f64,
     high: f64,
     mix: f64,
+    /// Tuning of the low cut, and how much of it is in: nothing at 20 Hz, all from 25 Hz.
+    cut: f64,
+    thin: f64,
 }
 
 /// How the curve of a kind maps one sample.
@@ -119,14 +122,17 @@ fn makeup(kind: DistKind, gain: f64, offset: f64, drive: f64) -> f64 {
     (1.0 / ratio.max(1e-9)).sqrt().clamp(1e-3, 4.0)
 }
 
-fn sound(s: &DistSettings) -> Sound {
+fn sound(s: &DistSettings, sr: f64) -> Sound {
     let drive = unit(s.drive);
     let gain = db(range(s.kind) * drive);
     // Grows a little slower than the gain: at full drive some spit is left, but not only spit.
     let offset = clamp(s.bias, -1.0, 1.0) * 0.22 * gain.powf(0.88);
     let tone = clamp(s.tone, -1.0, 1.0);
     let (low, high) = if tone < 0.0 { (db(-3.0 * tone), db(26.0 * tone)) } else { (db(-7.0 * tone), db(13.0 * tone)) };
-    Sound { gain, offset, drive, makeup: makeup(s.kind, gain, offset, drive), low, high, mix: unit(s.mix) }
+    let lowcut = clamp(s.lowcut, 20.0, 500.0);
+    let cut = (std::f64::consts::PI * lowcut / (sr * OVER as f64)).tan();
+    let thin = ((lowcut - 20.0) / 5.0).min(1.0);
+    Sound { gain, offset, drive, makeup: makeup(s.kind, gain, offset, drive), low, high, mix: unit(s.mix), cut, thin }
 }
 
 /// Distortion with a drive of up to 48 dB that keeps its loudness.
@@ -140,6 +146,8 @@ pub struct Dist {
     hold: (f64, Pair),
     tone: Pair,
     dc: Pair,
+    /// The two states of the low cut.
+    low: [Pair; 2],
     tone_c: f64,
     dc_c: f64,
     tail: Tail,
@@ -158,6 +166,7 @@ impl Dist {
             hold: (1.0, Pair::ZERO),
             tone: Pair::ZERO,
             dc: Pair::ZERO,
+            low: [Pair::ZERO; 2],
             tone_c: pole(TONE_HZ),
             dc_c: pole(6.0),
             tail: Tail::new(),
@@ -176,7 +185,7 @@ impl Dist {
         let n = l.len();
         let to = match &self.now {
             Some((was, sound)) if *was == self.target => *sound,
-            _ => sound(&self.target),
+            _ => sound(&self.target, self.sr),
         };
         let (was, from) = self.now.replace((self.target, to)).unwrap_or((self.target, to));
         let input = peak_of(l, r);
@@ -189,17 +198,25 @@ impl Dist {
             }
         }
         let dry = &dry[..n * OVER];
+        let mut cut = [Pair::ZERO; MAX_BLOCK * OVER];
+        let fed = if from.thin > 0.0 || to.thin > 0.0 {
+            self.cut_lows(&from, &to, dry, &mut cut[..n * OVER]);
+            &cut[..n * OVER]
+        } else {
+            self.low = [Pair::ZERO; 2];
+            dry
+        };
         let mut wet = [Pair::ZERO; MAX_BLOCK * OVER];
         let wet = &mut wet[..n * OVER];
         if was.kind == self.target.kind {
-            self.shape(was.kind, &from, &to, dry, wet);
+            self.shape(was.kind, &from, &to, fed, wet);
         } else {
             // One kind fades into the other.
             let mut old = [Pair::ZERO; MAX_BLOCK * OVER];
             let held = self.hold;
-            self.shape(was.kind, &from, &from, dry, &mut old[..n * OVER]);
+            self.shape(was.kind, &from, &from, fed, &mut old[..n * OVER]);
             self.hold = held;
-            self.shape(self.target.kind, &to, &to, dry, wet);
+            self.shape(self.target.kind, &to, &to, fed, wet);
             let mut fade = Lin::new(0.0, 1.0, wet.len());
             for (w, o) in wet.iter_mut().zip(old) {
                 *w = o + (*w - o) * fade.next();
@@ -228,7 +245,27 @@ impl Dist {
         self.down.1.flush();
         self.dc.flush();
         self.tone.flush();
+        self.low.iter_mut().for_each(Pair::flush);
         self.tail.feed(input.max(peak_of(l, r)), n);
+    }
+
+    /// A high-pass of 12 dB per octave. From rest it starts as the plain sound, so it can come in
+    /// at any moment.
+    fn cut_lows(&mut self, from: &Sound, to: &Sound, dry: &[Pair], wet: &mut [Pair]) {
+        let n = wet.len();
+        let (mut cut, mut thin) = (Lin::new(from.cut, to.cut, n), Lin::new(from.thin, to.thin, n));
+        let [mut a, mut b] = self.low;
+        for (x, y) in dry.iter().zip(wet) {
+            let g = cut.next();
+            let k = std::f64::consts::SQRT_2;
+            let high = (*x - a * (g + k) - b) * (1.0 / (1.0 + g * (g + k)));
+            let band = high * g + a;
+            a = high * g + band;
+            let low = band * g + b;
+            b = band * g + low;
+            *y = *x + (high - *x) * thin.next();
+        }
+        self.low = [a, b];
     }
 
     fn shape(&mut self, kind: DistKind, from: &Sound, to: &Sound, dry: &[Pair], wet: &mut [Pair]) {
@@ -281,6 +318,7 @@ impl Dist {
         self.hold = (1.0, Pair::ZERO);
         self.tone = Pair::ZERO;
         self.dc = Pair::ZERO;
+        self.low = [Pair::ZERO; 2];
         self.tail = Tail::new();
     }
 

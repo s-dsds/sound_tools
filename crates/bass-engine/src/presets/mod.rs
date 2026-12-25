@@ -78,6 +78,14 @@ impl Patch {
     fn thin(self, n: usize) -> Self {
         self.filter(n, "High 24", 112.0, 0.0, &[("key", 1.0)]).serial()
     }
+    /// The same with both filters left for the sound: the split throws away what is under the sub.
+    fn sub_owns_lows(self) -> Self {
+        self.with("master_sub_only", 1.0).with("master_split_freq", 112.0)
+    }
+    /// Macro `n` moves the whole lane through the speeds, up to four times as fast.
+    fn lane_speed(self, n: usize) -> Self {
+        self.knob(n, "Speed", 0.0, &[("wobble_shift", 0.375)])
+    }
     fn dist(self, n: usize, kind: &str, drive: f32, values: &[(&str, f32)]) -> Self {
         self.unit(&format!("dist{n}"), values).pick(&format!("dist{n}_kind"), kind).with(&format!("dist{n}_drive"), drive)
     }

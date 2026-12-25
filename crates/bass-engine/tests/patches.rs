@@ -7,6 +7,7 @@ use bass_engine::render::engine;
 use bass_engine::{factory_patches, resample, Patch, PatchError, Program, Source};
 use common::*;
 use dsp_kit::spec::Shape;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 fn full() -> Patch {
@@ -272,35 +273,46 @@ fn the_low_split_keeps_the_low_end_mono_and_clean() {
 
 #[test]
 fn a_resampled_patch_sounds_like_the_one_it_came_from() {
-    // One of each kind: the whole bank would take a minute.
-    let kinds = ["Clean Sub", "Reese", "Classic Wobble", "Neuro", "Yoi", "Screech"];
-    for p in factory_patches().iter().filter(|p| kinds.contains(&p.name.as_str())) {
-        let new = resample(p);
-        let name = &p.name;
-        let mut check = new.clone();
-        check.sanitize();
-        assert_eq!(check, new, "{name}");
-        let clean_sub = if p.get("sub_route") == Some(4.0) { p.get("sub_on") } else { Some(0.0) };
-        assert_eq!(new.get("sub_on"), clean_sub, "{name}");
-        assert_eq!(new.get("osc2_on"), Some(0.0), "{name}");
-        assert_eq!(new.slots.len(), 1, "{name}");
-        if name == "Clean Sub" {
-            continue;
+    let patches = &factory_patches()[1..];
+    // On all cores: it is a lot of rendering.
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|s| {
+        for _ in 0..std::thread::available_parallelism().map_or(4, |n| n.get()) {
+            s.spawn(|| {
+                while let Some(p) = patches.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    compare_resampled(p);
+                }
+            });
         }
-        let TableRef::User(t) = &new.tables[0] else { panic!("{name} has no table of its own") };
-        assert!(t.samples.len() >= 40 * 2048, "{name}: {} frames", t.samples.len() / 2048);
-        let loud = |p: &Patch| {
-            // A clean sub is not in the table and drowns everything else in a comparison. The note
-            // is held open: distortion hides how it fades before, but not after.
-            let sub = if p.get("sub_route") == Some(4.0) { 0.0 } else { p.get("sub_on").unwrap() };
-            let steady = p.clone().with("sub_on", sub).with("env1_sustain", 1.0).with("env1_attack", 1.0);
-            let steady = steady.with("delay_on", 0.0).with("reverb_on", 0.0).with("master_pump", 0.0);
-            let [l, r] = play(&steady, &[(0, Do::On(29, 1.0))], 2.0);
-            db((rms(&l) + rms(&r)) * 0.5)
-        };
-        let (a, b) = (loud(p), loud(&new));
-        assert!((a - b).abs() < 3.0, "{name}: {a:.1} dB before, {b:.1} after");
+    });
+}
+
+fn compare_resampled(p: &Patch) {
+    let new = resample(p);
+    let name = &p.name;
+    let mut check = new.clone();
+    check.sanitize();
+    assert_eq!(check, new, "{name}");
+    let clean_sub = if p.get("sub_route") == Some(4.0) { p.get("sub_on") } else { Some(0.0) };
+    assert_eq!(new.get("sub_on"), clean_sub, "{name}");
+    assert_eq!(new.get("osc2_on"), Some(0.0), "{name}");
+    assert_eq!(new.slots.len(), 1, "{name}");
+    if name == "Clean Sub" {
+        return;
     }
+    let TableRef::User(t) = &new.tables[0] else { panic!("{name} has no table of its own") };
+    assert!(t.samples.len() >= 40 * 2048, "{name}: {} frames", t.samples.len() / 2048);
+    let loud = |p: &Patch| {
+        // A clean sub is not in the table and drowns everything else in a comparison. The note
+        // is held open: distortion hides how it fades before, but not after.
+        let sub = if p.get("sub_route") == Some(4.0) { 0.0 } else { p.get("sub_on").unwrap() };
+        let steady = p.clone().with("sub_on", sub).with("env1_sustain", 1.0).with("env1_attack", 1.0);
+        let steady = steady.with("delay_on", 0.0).with("reverb_on", 0.0).with("master_pump", 0.0);
+        let [l, r] = play(&steady, &[(0, Do::On(29, 1.0))], 2.0);
+        db((rms(&l) + rms(&r)) * 0.5)
+    };
+    let (a, b) = (loud(p), loud(&new));
+    assert!((a - b).abs() < 3.0, "{name}: {a:.1} dB before, {b:.1} after");
 }
 
 #[test]
@@ -320,4 +332,23 @@ fn a_resampled_pluck_is_as_loud_as_before() {
         let (a, b) = (loud(&p), loud(&new));
         assert!((a - b).abs() < 2.5, "{a:.1} dB before, {b:.1} after");
     }
+}
+
+#[test]
+fn the_sub_can_own_the_lows() {
+    let p = Patch::init().with("osc1_level", 0.8).with("sub_octave", 0.0).with("master_split_freq", 200.0).with("master_clip", 0.0);
+    let hear = |p: &Patch| play(p, &[(0, Do::On(29, 1.0))], 1.0)[0][9600..].to_vec();
+    let low = |x: &[f32]| (db(tone(x, 43.654, SR)), db(tone(x, 43.654 * 10.0, SR)));
+    let (plain, owned) = (hear(&p), hear(&p.clone().with("master_sub_only", 1.0)));
+    // Without the sub nothing is left under the split, and the highs stay.
+    let quiet = p.clone().with("sub_on", 0.0);
+    let (all, cut) = (hear(&quiet), hear(&quiet.clone().with("master_sub_only", 1.0)));
+    assert!(low(&all).0 - low(&cut).0 > 18.0, "{:?} {:?}", low(&all), low(&cut));
+    assert!((low(&all).1 - low(&cut).1).abs() < 1.0);
+    // With it, the sub is what it was.
+    let alone = hear(&p.clone().with("osc1_on", 0.0));
+    assert!((low(&owned).0 - low(&alone).0).abs() < 0.5 && plain != owned, "{:?} {:?}", low(&owned), low(&alone));
+    // Without the split it does nothing.
+    let open = p.with("master_split", 0.0);
+    assert_eq!(hear(&open), hear(&open.clone().with("master_sub_only", 1.0)));
 }

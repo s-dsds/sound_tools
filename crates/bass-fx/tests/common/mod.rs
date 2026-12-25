@@ -129,7 +129,7 @@ impl Unit {
                 level: r() * 48.0 - 24.0,
             }),
             Unit::Dist(u, kind) => {
-                u.set(&DistSettings { kind: *kind, drive: r(), bias: r() * 2.0 - 1.0, tone: r() * 2.0 - 1.0, mix: r() })
+                u.set(&DistSettings { kind: *kind, drive: r(), bias: r() * 2.0 - 1.0, tone: r() * 2.0 - 1.0, mix: r(), lowcut: 20.0 + 480.0 * r() })
             }
             Unit::Squash(u) => u.set(&SquashSettings {
                 time: log(0.1, 10.0),

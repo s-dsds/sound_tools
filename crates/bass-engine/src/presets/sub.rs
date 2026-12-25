@@ -115,6 +115,7 @@ fn tidal_sub() -> Patch {
         .knob(2, "Open", 0.0, &[("filter1_cutoff", 0.25)])
         .knob(3, "Dirt", 0.0, &[("filter1_drive", 0.6), ("sub_harmonics", 0.8)])
         .knob(4, "Whistle", 0.0, &[("filter1_reso", 0.45)])
+        .lane_speed(5)
         .wheel(&[("filter1_cutoff", 0.25)])
         .thin(2)
         .level(-3.6)
