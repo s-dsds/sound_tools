@@ -20,3 +20,10 @@ path = "examples/render.rs"
 [[example]]
 name = "bass-bench"
 path = "examples/bench.rs"
+
+[[example]]
+name = "growl-demo"
+path = "examples/demo/main.rs"
+
+[dev-dependencies]
+drum-synth = { path = "../drum-synth" }

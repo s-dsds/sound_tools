@@ -53,6 +53,7 @@ name = "bass-engine"
 version = "0.1.0"
 dependencies = [
  "bass-fx",
+ "drum-synth",
  "dsp-kit",
  "serde",
  "serde_json",

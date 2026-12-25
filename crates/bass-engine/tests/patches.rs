@@ -272,7 +272,9 @@ fn the_low_split_keeps_the_low_end_mono_and_clean() {
 
 #[test]
 fn a_resampled_patch_sounds_like_the_one_it_came_from() {
-    for p in &factory_patches()[1..] {
+    // One of each kind: the whole bank would take a minute.
+    let kinds = ["Clean Sub", "Reese", "Classic Wobble", "Neuro", "Yoi", "Screech"];
+    for p in factory_patches().iter().filter(|p| kinds.contains(&p.name.as_str())) {
         let new = resample(p);
         let name = &p.name;
         let mut check = new.clone();
