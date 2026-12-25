@@ -18,6 +18,8 @@ use baseview::{
 use femtovg::renderer::OpenGl;
 use keyboard_types::{KeyState, Modifiers, NamedKey};
 use std::cell::RefCell;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const REGULAR_FONT: &[u8] = include_bytes!("../assets/Inter-Regular.ttf");
@@ -40,11 +42,71 @@ pub trait App: 'static {
 
 /// Requests a new frame from any thread.
 #[derive(Clone)]
-pub struct Waker(WindowWaker);
+pub struct Waker {
+    window: WindowWaker,
+    /// Set when the first frame begins.
+    ///
+    /// Nobody may ask for a redraw before that, and nobody needs to: the first frame comes by
+    /// itself. baseview (0.4.2, X11) sends such an early request while the window is not mapped
+    /// yet and does not listen for the answer; it then waits for it forever and the window stays
+    /// blank.
+    drawing: Arc<AtomicBool>,
+}
 
 impl Waker {
     pub fn wake(&self) {
-        self.0.request_redraw();
+        if self.drawing.load(Ordering::SeqCst) {
+            self.window.request_redraw();
+        }
+    }
+}
+
+/// What a pretend user does before the snapshot is taken, one thing per frame.
+#[cfg(feature = "snapshot")]
+#[derive(Clone, Debug, PartialEq)]
+pub enum Act {
+    /// Moves the pointer there, in logical pixels.
+    Move(Pos),
+    Press,
+    Release,
+    /// Both at once: the second press of a double click.
+    Double,
+    RightPress,
+    Wheel(f32),
+    Shift(bool),
+    Alt(bool),
+    Type(String),
+    Key(Key),
+    /// Does nothing for a frame.
+    Wait,
+}
+
+#[cfg(feature = "snapshot")]
+impl Act {
+    fn apply(&self, input: &mut Input) {
+        match self {
+            Act::Move(to) => {
+                input.mouse_delta = input.mouse_delta + (*to - input.mouse);
+                input.mouse = *to;
+                input.mouse_in = true;
+            }
+            Act::Press | Act::Double => {
+                input.pressed = true;
+                input.down = true;
+                input.double = *self == Act::Double;
+            }
+            Act::Release => {
+                input.released = true;
+                input.down = false;
+            }
+            Act::RightPress => input.right_pressed = true,
+            Act::Wheel(y) => input.wheel.y += y,
+            Act::Shift(on) => input.shift = *on,
+            Act::Alt(on) => input.alt = *on,
+            Act::Type(text) => input.text.push_str(text),
+            Act::Key(key) => input.keys.push(*key),
+            Act::Wait => {}
+        }
     }
 }
 
@@ -73,6 +135,9 @@ pub struct WindowOptions {
     pub theme: Theme,
     #[cfg(feature = "snapshot")]
     pub snapshot: Option<Snapshot>,
+    /// Played before the snapshot, from the third frame on; the real pointer is then ignored.
+    #[cfg(feature = "snapshot")]
+    pub script: Vec<Act>,
 }
 
 impl Default for WindowOptions {
@@ -89,6 +154,8 @@ impl Default for WindowOptions {
             theme: Theme::default(),
             #[cfg(feature = "snapshot")]
             snapshot: None,
+            #[cfg(feature = "snapshot")]
+            script: Vec::new(),
         }
     }
 }
@@ -116,6 +183,8 @@ pub fn open<A: App>(
     let theme = options.theme.clone();
     #[cfg(feature = "snapshot")]
     let snapshot = options.snapshot.clone();
+    #[cfg(feature = "snapshot")]
+    let script: std::collections::VecDeque<Act> = options.script.iter().cloned().collect();
     Window::create_with_host(
         settings,
         move |ctx: WindowContext| -> Result<Handler<A>, HandlerError> {
@@ -133,7 +202,8 @@ pub fn open<A: App>(
             let _ = unsafe { gl.make_not_current() };
             let (canvas, fonts) = built.map_err(|e| HandlerError::from_boxed(Box::new(e)))?;
 
-            let app = make_app(Waker(ctx.waker()));
+            let drawing = Arc::new(AtomicBool::new(false));
+            let app = make_app(Waker { window: ctx.waker(), drawing: Arc::clone(&drawing) });
             let timer = ctx.create_timer(POLL_INTERVAL).ok();
             let now = Instant::now();
             Ok(Handler {
@@ -149,9 +219,16 @@ pub fn open<A: App>(
                     last_frame: now,
                     last_press: None,
                     cursor: MouseCursor::Default,
+                    drawing,
                     frame: 0,
                     #[cfg(feature = "snapshot")]
                     snapshot,
+                    #[cfg(feature = "snapshot")]
+                    scripted: !script.is_empty(),
+                    #[cfg(feature = "snapshot")]
+                    script,
+                    #[cfg(feature = "snapshot")]
+                    settle: 0,
                     #[cfg(feature = "snapshot")]
                     closing: false,
                 }),
@@ -186,10 +263,19 @@ struct State<A> {
     started: Instant,
     last_frame: Instant,
     last_press: Option<(Instant, Pos)>,
+    drawing: Arc<AtomicBool>,
     cursor: MouseCursor,
     frame: u64,
     #[cfg(feature = "snapshot")]
     snapshot: Option<Snapshot>,
+    #[cfg(feature = "snapshot")]
+    script: std::collections::VecDeque<Act>,
+    /// There was a script: real pointer and keyboard events are ignored.
+    #[cfg(feature = "snapshot")]
+    scripted: bool,
+    /// Frames drawn since the script ended.
+    #[cfg(feature = "snapshot")]
+    settle: u32,
     /// The snapshot is taken and the window asked to close; stop scheduling frames.
     #[cfg(feature = "snapshot")]
     closing: bool,
@@ -214,6 +300,15 @@ impl<A: App> WindowHandler for Handler<A> {
         s.input.time = now.duration_since(s.started).as_secs_f64();
         s.last_frame = now;
         s.frame += 1;
+        // Before the app looks at anything, so a change it misses asks for the next frame.
+        s.drawing.store(true, Ordering::SeqCst);
+        #[cfg(feature = "snapshot")]
+        if s.scripted && s.frame >= 3 {
+            match s.script.pop_front() {
+                Some(act) => act.apply(&mut s.input),
+                None => s.settle += 1,
+            }
+        }
 
         // SAFETY: only this thread uses the context; it is released below.
         unsafe { self.gl.make_current() }.map_err(|e| HandlerError::from_boxed(Box::new(e)))?;
@@ -231,7 +326,7 @@ impl<A: App> WindowHandler for Handler<A> {
         s.canvas.flush();
 
         #[cfg(feature = "snapshot")]
-        if s.snapshot.as_ref().is_some_and(|snap| snap.frame <= s.frame) {
+        if s.snapshot.as_ref().is_some_and(|snap| snap.frame <= s.frame) && (!s.scripted || s.settle >= 2) {
             if let Some(snap) = s.snapshot.take() {
                 match s.canvas.screenshot() {
                     Ok(image) => {
@@ -267,10 +362,13 @@ impl<A: App> WindowHandler for Handler<A> {
     }
 
     fn resized(&self, new_size: WindowSize) -> Result<(), HandlerError> {
-        if let Ok(mut s) = self.state.try_borrow_mut() {
+        let drawn = self.state.try_borrow_mut().is_ok_and(|mut s| {
             s.size = new_size;
+            s.drawing.load(Ordering::SeqCst)
+        });
+        if drawn {
+            self.ctx.request_redraw();
         }
-        self.ctx.request_redraw();
         Ok(())
     }
 
@@ -279,7 +377,8 @@ impl<A: App> WindowHandler for Handler<A> {
         if self.state.try_borrow().is_ok_and(|s| s.closing) {
             return;
         }
-        let changed = self.state.try_borrow_mut().is_ok_and(|mut s| s.app.poll());
+        // Not before the first frame: see `Waker::drawing`.
+        let changed = self.state.try_borrow_mut().is_ok_and(|mut s| s.drawing.load(Ordering::SeqCst) && s.app.poll());
         if changed {
             self.ctx.request_redraw();
         }
@@ -288,6 +387,10 @@ impl<A: App> WindowHandler for Handler<A> {
     fn on_event(&self, event: Event) -> EventStatus {
         let Ok(mut guard) = self.state.try_borrow_mut() else { return EventStatus::Ignored };
         let s = &mut *guard;
+        #[cfg(feature = "snapshot")]
+        if s.scripted {
+            return EventStatus::Ignored;
+        }
         let scale = s.size.scale_factor as f32;
         let input = &mut s.input;
         let status = match event {

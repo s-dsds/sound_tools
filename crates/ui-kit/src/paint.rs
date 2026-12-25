@@ -163,6 +163,19 @@ impl Painter<'_> {
         self.canvas.fill_path(&path, &Paint::color(color.into()));
     }
 
+    /// Closed polygon filled with a gradient from `top` at height `y0` to `bottom` at `y1`.
+    pub fn polygon_gradient(&mut self, points: &[Pos], (y0, y1): (f32, f32), top: Color, bottom: Color) {
+        let Some(first) = points.first() else { return };
+        let mut path = Path::new();
+        path.move_to(first.x, first.y);
+        for p in &points[1..] {
+            path.line_to(p.x, p.y);
+        }
+        path.close();
+        let paint = Paint::linear_gradient(first.x, y0, first.x, y1, top.into(), bottom.into());
+        self.canvas.fill_path(&path, &paint);
+    }
+
     pub fn circle(&mut self, c: Pos, radius: f32, color: Color) {
         let mut path = Path::new();
         path.circle(c.x, c.y, radius);
