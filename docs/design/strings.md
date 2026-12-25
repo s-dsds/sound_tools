@@ -342,6 +342,66 @@ parameters; lenient like `bass-engine/src/file.rs`; a patch of another instrumen
 
 Speed: one bass note under 3 % of a core with its default rack, six strings strummed under 6 %.
 
+### As built: the player
+
+`Player` has the inputs of `Engine` (`note_on` .. `transport`, `set_values`, `set_grooves`) and one
+output: `advance(frames, |offset, Action|)`, in order, `offset < frames`. `target(t)` gives what
+wheel and pressure do to a parameter of the rack, `show(&mut Telemetry)` the picture.
+
+| `Action` | What the string or the rack has to do |
+| --- | --- |
+| `Stop {string, fret, how, noise}` | The finger. `Set` ends what rang and a strike follows; `Hammer(force)`, `Pull(force)`, `Slide(seconds)` take a ringing string there. Below fret 0 (lowest string of a bass) the string is let down |
+| `Damp {string, seconds, noise}` | Dies in that time and **stays damped until the next `Stop`** |
+| `Strike {string, strike}` | `tool`, `place` in metres from the bridge, `hardness`, `strength`, `snap`, `palm`, `up`. On a damped string it is the click of a dead note |
+| `Touch {string, node}` | Finger on a node, frets above the stop; 0 takes it away |
+| `Push {string, semitones, seconds}` | A bend of one string; a `Set` starts from 0 again |
+| `Bow {string, force, speed, place, seconds}` | `force` 0 lifts it. Always lifted before a `Damp` or a `Strike` |
+| `Palm {string, amount}` | The palm on a string that rings |
+| `Bend`, `Vibrato` | All strings |
+| `Knock`, `Splash`, `Throw`, `Foot` | Wood, spring tank, echo send, wah pedal |
+
+What the tests hold it to: hammers go up, pulls go down, slides start at a fret, nothing is hammered
+on a string that does not ring, a line ends on the key that is still held, the size of blocks
+changes nothing, and when all keys are up everything ends by itself.
+
+One rule in the code: **what a string does is only changed by an action that is carried out**
+(`wire.rs`). What it will do is worked out from that and the queue each time, never remembered. So a
+plan can be called off at any moment. Do not add a field that says where a finger is going.
+
+Different from the above, or not said there:
+
+- **Range.** Roots goes up to key 63, its 20th fret.
+- **Chords.** Keys within 30 ms are one stroke, not 12: hands on keys are that far apart. The first
+  key sounds at once. Strings that were struck already are not struck again; if a finger is wrong
+  for the whole chord it is put right, the more quietly the sooner: with keys 7 ms apart about two
+  fingers in three chords, some four frets each. The shape can depend on the order of the keys (in
+  about a quarter of the chords that were tried), as one that keeps ringing strings is preferred.
+- **Lines on guitars** (As Played): a key that comes while a single other one has been down for more
+  than 80 ms goes on as a line. With Legato off it is struck and joins the other one as a chord.
+- **Basses under a pattern or the right hand**: the newest key is the root. Older ones wait and come
+  back when it is let go.
+- **Touch.** Soft turns into the ghost or scratch on all four. Hard: Finger to Dig on Upright, Stab
+  to Chuck on Wacka; Offbeat and Roots have nothing harder that is still their sound.
+- **Scales.** Harmonic minor is natural minor with a major V and a diminished chord on the raised
+  seventh. Over a plain major chord, lines use the flat seventh.
+- **Walk** aims at the root of the chord that is held, as nobody knows the next one.
+- **Swing** moves the second of each pair of eighths or sixteenths; triplet grids ignore it.
+- **Single Notes**: keys struck within 12 ms are one, and the lowest plays.
+- **Tremolo, roll and shake** go in the note length of the song that is nearest to what a wrist does
+  (80 ms on guitars, 115 on basses, 105 for the shake), and follow the left hand while they last.
+- **Scratches** go over all chosen strings once, however many keys follow. A Chuck goes over all
+  six. The scratch of a Double is over before the chord comes, whatever Strum Time says.
+- **Bends** of a chord are a semitone and of all its strings alike; of a single note a whole tone.
+  Going on to the fret the finger is on lets the bend down.
+- **Clusters** of more than six different notes are thinned before a shape is looked for.
+- **Voicing** in release, on a laptop core at full clock: 3 to 7 us for a chord with a name, 26 at
+  most, 31 for any keys at all on six strings. The same laptop throttled to 1 GHz takes several times
+  that, so compare steps (a test limits them) and not times.
+
+`player-print` shows all of it as tab, `-- styles` every style of each instrument. The random-play
+tests take the number of plays from `WILD` (`WILD=20000 cargo test -p string-engine wild`) and print
+the shortest play that fails: run them long after any change to `hands.rs`, `ring.rs`, `left.rs`.
+
 ## string-shell
 
 As Growl's shell (`plugins/growl`), which had many bugs found and fixed: start from its `core/`

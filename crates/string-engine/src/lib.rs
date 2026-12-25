@@ -4,6 +4,7 @@
 //! * [`params`]: every parameter, its range, id and saved-state key.
 //! * [`patch`]: a complete sound (parameter values and patterns).
 //! * [`file`]: patches as JSON.
+//! * [`player`]: keys and patterns in, movements of two hands out.
 //! * [`engine`]: notes in, sound out.
 //! * [`telemetry`]: what the editor shows of it.
 //!
@@ -14,6 +15,7 @@ pub mod file;
 pub mod kind;
 pub mod params;
 pub mod patch;
+pub mod player;
 pub mod telemetry;
 
 pub use engine::Engine;

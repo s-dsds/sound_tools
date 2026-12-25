@@ -1,0 +1,123 @@
+//! The player never allocates once it is created: every allocation of this thread is counted.
+
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
+use string_engine::kind::{Kind, RIGHT_KEY};
+use string_engine::params::{exposed, table};
+use string_engine::patch::{Degree, Grid, Groove, Part, Patch, Step, Stroke};
+use string_engine::player::Player;
+use string_engine::Telemetry;
+
+struct Counting;
+
+thread_local! {
+    static ALLOCATIONS: Cell<usize> = const { Cell::new(0) };
+}
+
+fn count() {
+    // While a thread ends there is nobody left to count for.
+    let _ = ALLOCATIONS.try_with(|n| n.set(n.get() + 1));
+}
+
+unsafe impl GlobalAlloc for Counting {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        count();
+        unsafe { System.alloc(layout) }
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        unsafe { System.dealloc(ptr, layout) }
+    }
+
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        count();
+        unsafe { System.realloc(ptr, layout, new_size) }
+    }
+}
+
+#[global_allocator]
+static GLOBAL: Counting = Counting;
+
+/// A small deterministic random source.
+struct Rng(u64);
+impl Rng {
+    fn below(&mut self, n: u64) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 >> 20) % n
+    }
+    fn unit(&mut self) -> f32 {
+        self.below(10_001) as f32 / 10_000.0
+    }
+}
+
+fn busy_patch(kind: Kind, rng: &mut Rng) -> Patch {
+    let mut patch = Patch::init(kind);
+    for groove in &mut patch.grooves {
+        *groove = Groove::empty();
+        groove.grid = Grid::ALL[rng.below(4) as usize];
+        for step in &mut groove.steps {
+            *step = Step {
+                on: rng.below(3) > 0,
+                style: rng.below(12) as u8,
+                velocity: rng.unit(),
+                degree: Degree::ALL[rng.below(14) as usize],
+                part: Part::ALL[rng.below(4) as usize],
+                stroke: Stroke::ALL[rng.below(3) as usize],
+                shift: rng.below(5) as i8 - 2,
+                wah: rng.unit(),
+                ..Step::OFF
+            };
+        }
+    }
+    patch
+}
+
+#[test]
+fn playing_never_allocates() {
+    let mut allocated = Vec::new();
+    for kind in Kind::ALL {
+        let mut rng = Rng(kind as u64 * 977 + 5);
+        // The list of what an instrument shows is made on first use, by this test and not the player.
+        assert!(!exposed(kind).is_empty());
+        let mut patch = busy_patch(kind, &mut rng);
+        let mut player = Player::new(kind, 48_000.0);
+        player.set_grooves(&patch.grooves);
+        let mut view = Telemetry::default();
+        let mut movements = 0;
+        let before = ALLOCATIONS.with(Cell::get);
+        for round in 0..30_000 {
+            match rng.below(12) {
+                0..=3 => {
+                    let key = kind.style_key() + rng.below(u64::from(RIGHT_KEY + 12 - kind.style_key())) as u8;
+                    player.note_on(key, rng.unit());
+                }
+                4..=7 => player.note_off(rng.below(128) as u8),
+                8 => {
+                    let i = exposed(kind)[rng.below(exposed(kind).len() as u64) as usize];
+                    let spec = &table(kind)[i].spec;
+                    patch.values[i] = spec.sanitize(spec.min + (spec.max - spec.min) * rng.unit());
+                    player.set_values(&patch.values);
+                }
+                9 => player.mod_wheel(rng.unit()),
+                10 => player.pressure(rng.unit()),
+                _ => player.pitch_bend(rng.unit() * 2.0 - 1.0),
+            }
+            match round % 5_000 {
+                4_000 => player.all_notes_off(),
+                4_500 => player.all_off(),
+                4_900 => player.reset(),
+                4_950 => player.set_grooves(&patch.grooves),
+                _ => {}
+            }
+            let beat = (round % 700 > 100).then_some(f64::from(round % 700) * 0.011);
+            player.transport(120.0, beat);
+            player.advance(256, |_, _| movements += 1);
+            player.show(&mut view);
+        }
+        allocated.push(ALLOCATIONS.with(Cell::get) - before);
+        assert!(movements > 10_000, "{kind:?} plays: {movements}");
+    }
+    assert_eq!(allocated, [0; 4]);
+}
