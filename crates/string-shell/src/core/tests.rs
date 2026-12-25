@@ -590,15 +590,16 @@ fn keys_held_to_listen_to_a_pattern_come_up_again() {
         core.take_commands(&mut told);
         told.clone()
     };
-    let on = |key| Command::NoteOn { key, velocity: 0.75 };
-    core.hold_keys(&[40, 43]);
+    core.hold_keys(&[40, 43, 200]);
     assert!(core.is_holding());
-    assert_eq!(sent(&core), [on(40), on(43)]);
+    assert_eq!(sent(&core), [Command::Listen { keys: 1 << 40 | 1 << 43, turn: 1 }]);
     core.hold_keys(&[45]);
-    assert_eq!(sent(&core), [Command::NoteOff(40), Command::NoteOff(43), on(45)], "those before come up first");
+    core.listen_ended(1);
+    assert!(core.is_holding(), "that was another one");
+    assert_eq!(sent(&core), [Command::Listen { keys: 1 << 45, turn: 2 }], "the player lets go of those before");
     core.let_ring();
     core.let_ring();
-    assert_eq!((sent(&core), core.is_holding()), (vec![Command::NoteOff(45)], false));
+    assert_eq!((sent(&core), core.is_holding()), (vec![Command::LetRing], false));
     // The audio thread they were for is gone: nothing is left to let go of.
     core.hold_keys(&[40]);
     core.clear_commands();

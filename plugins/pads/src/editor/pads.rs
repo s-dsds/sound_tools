@@ -168,7 +168,7 @@ impl Editor {
                 }
             }
             if it.released {
-                if let Some(press) = self.press.take().filter(|p| p.dragging) {
+                if let Some(press) = self.press.take().filter(|p| p.dragging && !ui.input.let_go) {
                     if let Some(to) = pad_under(grid, mouse).map(|k| bank * BANK_PADS + k).filter(|&to| to != press.pad) {
                         if ui.input.ctrl {
                             self.core.edit(|d| d.copy_pad(press.pad, to));

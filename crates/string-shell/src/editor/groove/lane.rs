@@ -8,6 +8,7 @@
 use super::edit;
 use super::{wah_color, Drag, ON};
 use crate::editor::widgets::{self, ink_on};
+use crate::core::Nudge;
 use crate::editor::Editor;
 use string_engine::kind::STYLES;
 use string_engine::params::{play, wah, PLAY, WAH};
@@ -113,7 +114,7 @@ impl Editor {
             self.groove.drag = Some(self.drag_lane(cells, drag, it, step, level, input.mouse.x));
         }
         if it.released {
-            if let Drag::Pressed { step, was_on: true } = drag {
+            if let (Drag::Pressed { step, was_on: true }, true) = (drag, it.clicked) {
                 self.change_groove(|g| g.steps[step].on = false);
             }
             self.groove.drag = None;
@@ -162,7 +163,7 @@ impl Editor {
     /// The wheel over a note: the next note of the chord on a bass, the next style on a guitar.
     fn turn_step(&mut self, i: usize, by: isize) {
         let guitar = self.kind.is_guitar();
-        self.change_groove(|g| {
+        self.nudge_groove(Nudge::Step { slot: self.slot(), step: i }, |g| {
             let step = &mut g.steps[i];
             if guitar && step.part != Part::Note {
                 step.style = (isize::from(step.style as i8) + by).clamp(0, STYLES as isize - 1) as u8;

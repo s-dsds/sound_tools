@@ -530,15 +530,20 @@ fixes taught. No wavetables, matrix or background renders. The plugin is generic
 - Patterns reach the audio thread as a fixed-size copy taken with `try_lock`; if that fails they
   come with the next block.
 - **Listen**, beside the groove, holds an A (Am on the guitars) so a pattern can be heard with both
-  hands free. It stops when the window closes.
+  hands free. It stops when the window closes, and when the host silences everything.
+- A key sounds while anybody holds it: the host, the mouse, Listen (`Holder`).
+- What is begun with a pattern (a click, a drag, a menu, a name) is done to that pattern: it stays on
+  show until then, even if automation picks another. `tests/script.rs` plays such things, one act a
+  frame.
 - The panels are pages: Playing, Amp & pedals and Dub desk (Upright has two: Playing, Amp & space).
   A test checks that everything `exposed` can be reached. Big Knob is the desk's stepped high-pass,
   THROW holds the echo send open.
 - Drawing (`editor/stage/`): the board (where strings and frets are) is shared by drawing and mouse;
   one art file each; strings, fingers, hand and pedal on top. Upright's fingerboard has faint
   semitone lines and dots, or nobody could click a note. From Attack 62 % the hand holds a pick,
-  from 38 % nails show; some styles say what it holds (a pick, a bow, nothing). The low string is at
-  the bottom, as the player sees it and in tablature. Bowed notes are drawn down and up in turn: the
+  from 38 % nails show; some styles say what it holds (a pick, a bow, nothing), and Knock
+  hits the wood below the strings. The low string is at the bottom, as the player sees it and in
+  tablature. Bowed notes are drawn down and up in turn: the
   engine always says down.
 - A string swings 13 pixels (the guitars 7.5) each way at full level, on the 0.6th power of the
   level, so that it is still seen to move while it is heard. The blur has an edge, dark enough to
@@ -548,6 +553,8 @@ fixes taught. No wavetables, matrix or background renders. The plugin is generic
 - The arrow beside a pattern's name lists the patterns of all factory presets: by preset, and by
   category once there are more than ten. One goes into the slot on show as one undo step; nothing
   else of its preset comes along, nor is the groove turned on.
+- Hiding a window takes everything out of the hand (`Waker::let_go`, called by `plugin_kit`'s `Gui`
+  for all plugins): the release of the button would never arrive.
 - `ui-kit` got, without a change for the others: shaded fills (`Shade`), `Painter::together` (thin
   things that move together are repainted as one area) and `Painter::still` (a picture painted once
   on an image of its own; the instrument is one, with the foam and the base of the pedal). Without

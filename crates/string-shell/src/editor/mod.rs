@@ -287,8 +287,7 @@ impl Editor {
     fn drop_all(&mut self) {
         self.turn = None;
         self.typing = None;
-        self.groove.drag = None;
-        self.groove.name = None;
+        self.groove.drop_all();
         self.stage.drag = None;
         self.throwing = false;
         self.let_go();
@@ -516,7 +515,7 @@ mod tests {
         let mut commands = Vec::new();
         core.take_commands(&mut commands);
         use crate::core::Command::*;
-        for end in [Bend(0.0), NoteOff(40), NoteOff(33)] {
+        for end in [Bend(0.0), NoteOff(40), LetRing] {
             assert!(commands.contains(&end), "{end:?} in {commands:?}");
         }
         assert!(core.params.get(throw) == 0.0 && !core.is_holding() && core.pointer_key().is_none());

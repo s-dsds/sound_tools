@@ -255,3 +255,18 @@ fn a_pitch_wheel_held_with_the_mouse_springs_back_with_it() {
     core.release_pointer();
     assert_eq!(sent(&core), [Command::Bend(0.5), Command::Bend(0.0)], "it is back already");
 }
+
+#[test]
+fn two_instances_can_save_the_same_preset_at_once() {
+    let dir = TempDir::new();
+    let cores = [dir.core(), dir.core()];
+    let failed: Vec<PresetError> = std::thread::scope(|s| {
+        let save = |core: &Core| (0..150).filter_map(|_| core.save_preset("Same", "X").err()).collect::<Vec<_>>();
+        let savers = cores.each_ref().map(|core| s.spawn(move || save(core)));
+        savers.into_iter().flat_map(|saver| saver.join().unwrap()).collect()
+    });
+    assert!(failed.is_empty(), "{} of 300 failed, the first with: {}", failed.len(), failed[0]);
+    let left: Vec<_> = std::fs::read_dir(dir.0.join("presets")).unwrap().flatten().map(|f| f.file_name()).collect();
+    assert_eq!(left, ["Same.growl"]);
+    cores.iter().for_each(|core| core.shutdown());
+}

@@ -154,7 +154,7 @@ impl Editor {
     /// After everything else: the cable to the pointer, and the connection when it is let go.
     pub(super) fn finish_wiring(&mut self, ui: &mut Ui) {
         if !ui.input.down {
-            let Some(wire) = self.wire.take().filter(|w| w.moved) else { return };
+            let Some(wire) = self.wire.take().filter(|w| w.moved && !ui.input.let_go) else { return };
             if let Some(index) = wire.over {
                 self.connect(wire.source, index);
             }

@@ -5,10 +5,12 @@
 mod common;
 
 use clack_extensions::gui::{GuiApiType, GuiConfiguration, PluginGui};
-use common::{new_instance, param, save, Instance};
+use clack_host::events::io::EventBuffer;
+use common::{new_instance, param, peak, save, Instance, Rig};
 use std::ffi::CString;
 use std::time::Duration;
-use string_engine::params::{hand, play, HAND, PLAY};
+use string_engine::params::{echo, hand, play, ECHO, HAND, PLAY};
+use string_engine::patch::{Groove, Step};
 use string_engine::{Kind, Patch};
 use string_shell::editor::{spots, WIDTH};
 use x11rb::connection::Connection;
@@ -106,13 +108,11 @@ impl Mouse {
     }
 }
 
-/// Opens the window of an instrument; None where nothing can be seen.
-fn open(kind: Kind) -> Option<(Instance, PluginGui, Mouse)> {
+/// Opens the window of an instrument with a title of its own; None where nothing can be seen.
+fn open(instance: &mut Instance, title: String) -> Option<(PluginGui, Mouse)> {
     if !cfg!(target_os = "linux") || std::env::var_os("DISPLAY").is_none_or(|d| d.is_empty()) {
         return None;
     }
-    let title = format!("{} window test", kind.name());
-    let mut instance = new_instance(kind);
     let gui = instance.plugin_handle().get_extension::<PluginGui>().unwrap();
     let plugin = instance.plugin_handle();
     gui.create(&plugin, GuiConfiguration { api_type: GuiApiType::X11, is_floating: true }).unwrap();
@@ -130,12 +130,12 @@ fn open(kind: Kind) -> Option<(Instance, PluginGui, Mouse)> {
         if stable >= 10 {
             break;
         }
-        pump(&mut instance, 10);
+        pump(instance, 10);
     }
     let window = found.expect("the editor window should appear").1;
     let size = conn.get_geometry(window).unwrap().reply().unwrap();
     let drawn = (0..30).any(|_| {
-        pump(&mut instance, 100);
+        pump(instance, 100);
         let image = conn.get_image(ImageFormat::Z_PIXMAP, window, 0, 0, size.width, size.height, !0).unwrap().reply();
         image.is_ok_and(|image| image.data.chunks(4).any(|pixel| pixel != &image.data[..4]))
     });
@@ -144,13 +144,14 @@ fn open(kind: Kind) -> Option<(Instance, PluginGui, Mouse)> {
         gui.destroy(&instance.plugin_handle());
         return None;
     }
-    Some((instance, gui, Mouse { scale: f32::from(size.width) / WIDTH, conn, root, window }))
+    Some((gui, Mouse { scale: f32::from(size.width) / WIDTH, conn, root, window }))
 }
 
 #[test]
 fn the_mouse_moves_the_hand_picks_a_style_and_draws_a_step() {
     for kind in [Kind::Upright, Kind::Wacka] {
-        let Some((mut instance, gui, mouse)) = open(kind) else { return };
+        let mut instance = new_instance(kind);
+        let Some((gui, mouse)) = open(&mut instance, format!("{} window test", kind.name())) else { return };
         let middle = |r: ui_kit::Rect| (r.center().x, r.center().y);
 
         // The real pointer passing over the window can spoil a pretend drag: a few tries each.
@@ -189,4 +190,75 @@ fn the_mouse_moves_the_hand_picks_a_style_and_draws_a_step() {
         gui.hide(&instance.plugin_handle()).unwrap();
         gui.destroy(&instance.plugin_handle());
     }
+}
+
+/// Plays for `milliseconds` while the host's event loop runs; the highest peak heard.
+fn listen(rig: &mut Rig, milliseconds: u64) -> f32 {
+    let mut top = 0.0f32;
+    for _ in 0..milliseconds.div_ceil(5) {
+        rig.instance.call_on_main_thread_callback();
+        top = top.max(peak(&rig.block(256, 2, &EventBuffer::new())[0]));
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    top
+}
+
+#[test]
+fn what_the_mouse_holds_is_let_go_when_the_window_is_hidden() {
+    let kind = Kind::Roots;
+    // A pattern goes on for as long as a key is held.
+    let mut four = Groove::empty();
+    for i in [0, 4, 8, 12] {
+        four.steps[i] = Step { on: true, velocity: 0.9, length: 0.5, ..Step::OFF };
+    }
+    let mut rig = Rig::with(&Patch::init(kind).with("groove_on", 1.0).groove(0, four));
+    let Some((gui, mouse)) = open(&mut rig.instance, "Roots hiding test".to_owned()) else { return };
+
+    let string = (300.0, spots::hand(kind, 0.0).center().y - 40.0);
+    let along = (500.0, string.1);
+    mouse.go(false, string);
+    listen(&mut rig, 60);
+    mouse.button(BUTTON_PRESS_EVENT, string);
+    let held = listen(&mut rig, 700);
+    assert!(held > 0.05, "a string held with the mouse plays: {held}");
+    gui.hide(&rig.instance.plugin_handle()).unwrap();
+    listen(&mut rig, 4000);
+    let hidden = listen(&mut rig, 700);
+    assert!(hidden < 0.01, "it plays on in a hidden window: {hidden}");
+    gui.show(&rig.instance.plugin_handle()).unwrap();
+    listen(&mut rig, 500);
+    mouse.go(false, along);
+    let shown = listen(&mut rig, 700);
+    assert!(shown < 0.01, "shown again, the mouse without a button plays: {shown}");
+    // The release arrives late, or never; the next press is a new one.
+    mouse.button(BUTTON_RELEASE_EVENT, along);
+    listen(&mut rig, 60);
+    mouse.button(BUTTON_PRESS_EVENT, along);
+    let again = listen(&mut rig, 700);
+    assert!(again > 0.05, "a new press plays again: {again}");
+    mouse.button(BUTTON_RELEASE_EVENT, along);
+
+    // The throw of the echo, on the page of its tab.
+    let throw = ECHO.at(echo::THROW);
+    for (at, then) in [((55.0, 458.0), BUTTON_RELEASE_EVENT), ((253.0, 450.0), BUTTON_PRESS_EVENT)] {
+        mouse.go(false, at);
+        listen(&mut rig, 60);
+        mouse.button(BUTTON_PRESS_EVENT, at);
+        listen(&mut rig, 100);
+        if then == BUTTON_RELEASE_EVENT {
+            mouse.button(BUTTON_RELEASE_EVENT, at);
+            listen(&mut rig, 100);
+        }
+    }
+    assert_eq!(param(&mut rig.instance, throw), Some(1.0), "held down");
+    gui.hide(&rig.instance.plugin_handle()).unwrap();
+    listen(&mut rig, 500);
+    assert_eq!(param(&mut rig.instance, throw), Some(0.0), "in a hidden window");
+    gui.show(&rig.instance.plugin_handle()).unwrap();
+    listen(&mut rig, 500);
+    mouse.go(false, (500.0, 300.0));
+    listen(&mut rig, 100);
+    assert_eq!(param(&mut rig.instance, throw), Some(0.0), "shown again");
+    gui.hide(&rig.instance.plugin_handle()).unwrap();
+    gui.destroy(&rig.instance.plugin_handle());
 }

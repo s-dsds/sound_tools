@@ -143,7 +143,7 @@ impl Editor {
         let to = (0..Fx::COUNT).find(|p| place_rect(area, *p).inset(-0.5 * GAP).contains(mouse));
         if !ui.input.down {
             self.moving_fx = None;
-            if let Some(to) = to {
+            if let Some(to) = to.filter(|_| !ui.input.let_go) {
                 self.change(|patch| patch.fx_order = moved(&patch.fx_order, fx, to));
             }
             return;

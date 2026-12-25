@@ -6,6 +6,7 @@ use serde::Deserialize;
 use std::io::Read;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Weak};
 use string_engine::{factory_patches, Kind, Patch, PatchError};
 
@@ -161,6 +162,15 @@ fn typed(text: &str, default: &str) -> String {
     } else {
         text
     }
+}
+
+/// Where to write first what will be at `path`: a name nobody else uses, not even another instance
+/// of the plugin in this process.
+fn temp_beside(path: &Path) -> PathBuf {
+    static COUNT: AtomicU64 = AtomicU64::new(0);
+    let mut name = path.file_name().unwrap_or_default().to_owned();
+    name.push(format!(".{}-{}.tmp", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed)));
+    path.with_file_name(name)
 }
 
 fn is_preset_file(kind: Kind, path: &Path) -> bool {
@@ -383,7 +393,7 @@ impl Core {
             std::fs::create_dir_all(folder).map_err(PresetError::Io)?;
         }
         // Through a temporary file, so a failed write leaves the old file whole.
-        let temp = path.with_extension(format!("{}.{}.tmp", self.kind.key(), std::process::id()));
+        let temp = temp_beside(&path);
         std::fs::write(&temp, patch.to_json()).and_then(|()| std::fs::rename(&temp, &path)).map_err(|e| {
             let _ = std::fs::remove_file(&temp);
             PresetError::Io(e)

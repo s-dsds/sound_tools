@@ -161,7 +161,7 @@ fn the_audio_thread_neither_allocates_nor_frees_while_the_sound_is_edited() {
             assert_eq!(counted(), before, "{}, round {round}: {} allocations or frees", kind.name(), counted() - before);
         }
         assert!(loudest > 0.05, "{} played: {loudest}", kind.name());
-        audio(|| player.reset());
+        audio(|| player.reset(&core));
         assert_eq!(counted(), before);
         core.shutdown();
     }

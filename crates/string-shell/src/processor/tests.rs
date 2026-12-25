@@ -298,11 +298,85 @@ fn a_reset_forgets_everything_held() {
     rig.midi([0xb0, 64, 127]);
     rig.midi([0x90, 40, 127]);
     rig.midi([0xe0, 127, 127]);
-    rig.player.reset();
+    rig.player.reset(&rig.core);
     rig.told();
     rig.midi([0x80, 40, 0]);
     rig.midi([0x90, 41, 127]);
     rig.midi([0x80, 41, 0]);
     rig.block();
     assert_eq!(rig.told(), [On(41, 1.0), Off(41)], "no key, no pedal, no bend");
+}
+
+#[test]
+fn a_key_sounds_while_anybody_holds_it() {
+    let mut rig = Rig::new(Kind::Roots);
+    // Listen, the mouse and the host all hold a low A.
+    rig.core.hold_keys(&[33]);
+    rig.block();
+    assert_eq!(rig.told(), [On(33, 0.75)]);
+    rig.core.press_pointer(33, 0.5);
+    rig.core.release_pointer();
+    rig.block();
+    assert_eq!(rig.told(), [On(33, 0.5)], "plucked again, and still held");
+    rig.midi([0x90, 33, 127]);
+    rig.midi([0x80, 33, 0]);
+    rig.midi([0x80, 33, 0]);
+    assert_eq!(rig.told(), [On(33, 1.0)]);
+    assert!(rig.core.is_holding());
+    rig.midi([0x90, 33, 127]);
+    rig.core.let_ring();
+    rig.block();
+    assert_eq!(rig.told(), [On(33, 1.0)], "now the host holds it");
+    assert!(!rig.core.is_holding());
+    rig.midi([0x80, 33, 0]);
+    assert_eq!(rig.told(), [Off(33)]);
+}
+
+#[test]
+fn listening_ends_when_everything_does() {
+    for way in ["CC 123", "CC 120", "all notes off", "all choked", "both choked", "a reset", "silence", "a full mailbox"] {
+        let mut rig = Rig::new(Kind::Wacka);
+        rig.core.hold_keys(&[57, 60]);
+        rig.block();
+        assert_eq!(rig.told(), [On(57, 0.75), On(60, 0.75)]);
+        let all = Pckn::match_all();
+        match way {
+            "CC 123" => rig.midi([0xb0, 123, 0]),
+            "CC 120" => rig.midi([0xb0, 120, 0]),
+            "all notes off" => drop(rig.event(&NoteOffEvent::new(0, all, 0.0))),
+            "all choked" => drop(rig.event(&NoteChokeEvent::new(0, all))),
+            "both choked" => {
+                rig.event(&NoteChokeEvent::new(0, note(57, None)));
+                assert!(rig.core.is_holding(), "one still sounds");
+                rig.event(&NoteChokeEvent::new(0, note(60, None)));
+            }
+            "a reset" => rig.player.reset(&rig.core),
+            "silence" => rig.core.all_off(),
+            _ => (0..300).for_each(|_| rig.core.press_key(40, 1.0)),
+        }
+        if way == "silence" {
+            rig.block();
+        }
+        assert!(!rig.core.is_holding(), "{way}: nothing sounds, and the button says Stop");
+        rig.block();
+        rig.told();
+        rig.core.hold_keys(&[64]);
+        rig.block();
+        assert_eq!((rig.told(), rig.core.is_holding()), (vec![On(64, 0.75)], true), "{way}: and again");
+    }
+}
+
+#[test]
+fn a_new_listen_is_not_ended_by_what_ended_the_last() {
+    let mut rig = Rig::new(Kind::Roots);
+    rig.core.hold_keys(&[33]);
+    rig.block();
+    rig.core.let_ring();
+    rig.core.hold_keys(&[33]);
+    // It has not reached the audio thread yet.
+    rig.midi([0xb0, 123, 0]);
+    assert!(rig.core.is_holding());
+    rig.told();
+    rig.block();
+    assert_eq!(rig.told(), [On(33, 0.75)]);
 }

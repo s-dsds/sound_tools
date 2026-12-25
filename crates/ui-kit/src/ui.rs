@@ -283,7 +283,7 @@ impl<'a> Ui<'a> {
                 self.st.active = None;
                 out.held = false;
                 out.released = true;
-                out.clicked = rect.contains(input.mouse);
+                out.clicked = rect.contains(input.mouse) && !input.let_go;
             }
         }
         out
@@ -533,6 +533,11 @@ impl<'a> Ui<'a> {
     /// Whether a text field has the keyboard.
     pub fn editing_text(&self) -> bool {
         self.st.focus.is_some()
+    }
+
+    /// Whether the text field `id` has it.
+    pub fn is_editing(&self, id: u64) -> bool {
+        self.st.focus == Some(id)
     }
 
     /// The item picked from the menu `owner` opened, once.

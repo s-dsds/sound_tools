@@ -5,7 +5,7 @@
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use ui_kit::{open, App, KnobStyle, Rect, Ui, WindowOptions};
+use ui_kit::{open, App, KnobStyle, Rect, Ui, Waker, WindowOptions};
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::{
     AtomEnum, ButtonPressEvent, ConnectionExt, EventMask, FocusOutEvent, KeyButMask, MotionNotifyEvent, NotifyDetail,
@@ -15,6 +15,7 @@ use x11rb::rust_connection::RustConnection;
 
 const KNOB: Rect = Rect::new(40.0, 40.0, 80.0, 110.0);
 const SLIDER: Rect = Rect::new(160.0, 60.0, 200.0, 30.0);
+const BUTTON: Rect = Rect::new(160.0, 120.0, 100.0, 30.0);
 
 #[derive(Default)]
 struct Seen {
@@ -22,6 +23,8 @@ struct Seen {
     slider: f64,
     /// Gestures completed on the knob (began .. ended).
     knob_gestures: u32,
+    clicks: u32,
+    waker: Option<Waker>,
     frames: u64,
     /// One line per frame that carried pointer activity, for failure messages.
     trace: Vec<String>,
@@ -52,6 +55,7 @@ impl App for Probe {
         if let Some(v) = ui.slider(Ui::id("slider"), SLIDER, seen.slider, 0.5, ui.theme.accent2).value {
             seen.slider = v;
         }
+        seen.clicks += u32::from(ui.button(Ui::id("button"), BUTTON, "Button"));
     }
 }
 
@@ -70,7 +74,7 @@ fn find_window(conn: &RustConnection, parent: Window, title: &[u8], depth: u32) 
 
 /// A window with a knob and a slider, plus an X connection to feed it events.
 struct Rig {
-    _window: ui_kit::baseview::Window,
+    window: ui_kit::baseview::Window,
     conn: RustConnection,
     root: Window,
     id: Window,
@@ -88,7 +92,10 @@ impl Rig {
         let options = WindowOptions { title: title.to_owned(), width: 400.0, height: 200.0, ..WindowOptions::default() };
         let window = open(options, None, {
             let seen = Arc::clone(&seen);
-            move |_| Probe(seen)
+            move |waker| {
+                seen.lock().unwrap().waker = Some(waker);
+                Probe(seen)
+            }
         })
         .unwrap();
         window.show().unwrap();
@@ -109,7 +116,7 @@ impl Rig {
         }
         let id = id.expect("the window should appear").1;
         let geometry = conn.get_geometry(id).unwrap().reply().unwrap();
-        Some(Self { _window: window, conn, root, id, seen, scale: f32::from(geometry.width) / 400.0 })
+        Some(Self { window, conn, root, id, seen, scale: f32::from(geometry.width) / 400.0 })
     }
 
     /// Sends one event and gives the window time to draw a frame with it.
@@ -175,6 +182,15 @@ impl Rig {
         });
     }
 
+    /// Hidden and shown again; the button may come up meanwhile, which the window never hears.
+    fn hide_and_show(&self) {
+        self.window.hide().unwrap();
+        self.seen().waker.as_ref().unwrap().let_go();
+        std::thread::sleep(Duration::from_millis(200));
+        self.window.show().unwrap();
+        std::thread::sleep(Duration::from_millis(400));
+    }
+
     fn seen(&self) -> std::sync::MutexGuard<'_, Seen> {
         self.seen.lock().unwrap()
     }
@@ -227,4 +243,42 @@ fn a_drag_survives_the_window_losing_focus() {
     let seen = rig.seen();
     assert!((seen.knob - 0.7).abs() < 0.02, "knob ended at {}\n{}", seen.knob, seen.trace.join("\n"));
     assert_eq!(seen.knob_gestures, 1);
+}
+
+#[test]
+fn a_window_that_was_hidden_holds_nothing_until_the_next_press() {
+    let Some(rig) = Rig::new("ui-kit pointer test: hiding") else { return };
+    let c = KNOB.center();
+    rig.move_to(c.x, c.y, false);
+    rig.press(c.x, c.y);
+    rig.move_to(c.x, c.y - 20.0, true);
+    let turned = rig.seen().knob;
+    assert!(turned > 0.55, "held and turned: {turned}");
+    rig.hide_and_show();
+    assert_eq!(rig.seen().knob_gestures, 1, "the drag ended");
+    rig.move_to(c.x, c.y + 20.0, false);
+    rig.release(c.x, c.y + 20.0);
+    {
+        let seen = rig.seen();
+        assert_eq!((seen.knob, seen.knob_gestures), (turned, 1), "{}", seen.trace.join("\n"));
+    }
+    rig.move_to(c.x, c.y, false);
+    rig.press(c.x, c.y);
+    rig.move_to(c.x, c.y + 20.0, true);
+    rig.release(c.x, c.y + 20.0);
+    {
+        let seen = rig.seen();
+        let trace = seen.trace.join("\n");
+        assert!(seen.knob < turned && seen.knob_gestures == 2, "a new press takes hold of it: {}\n{trace}", seen.knob);
+    }
+
+    let b = BUTTON.center();
+    rig.move_to(b.x, b.y, false);
+    rig.press(b.x, b.y);
+    rig.hide_and_show();
+    rig.release(b.x, b.y);
+    assert_eq!(rig.seen().clicks, 0, "a press that was let go of is no click");
+    rig.press(b.x, b.y);
+    rig.release(b.x, b.y);
+    assert_eq!(rig.seen().clicks, 1);
 }

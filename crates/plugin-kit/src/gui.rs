@@ -7,7 +7,7 @@
 use clack_extensions::gui::{GuiApiType, GuiConfiguration, GuiSize, HostGui, Window as ClapWindow};
 use clack_plugin::prelude::*;
 use std::cell::RefCell;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use ui_kit::baseview::host::{Host, HostCallbacks, HostMainThreadCaller};
 use ui_kit::baseview::{HandlerError, ParentWindowHandle, Window, WindowSize};
 use ui_kit::{App, Waker, WindowOptions};
@@ -166,6 +166,8 @@ struct State {
     title: String,
     host: Option<ErasedHost>,
     window: Option<Window>,
+    /// The window's waker, once its thread has made the editor.
+    waker: Arc<Mutex<Option<Waker>>>,
 }
 
 pub struct Gui<A: App> {
@@ -191,6 +193,7 @@ impl<A: App> Gui<A> {
                 title: title.to_owned(),
                 host: None,
                 window: None,
+                waker: Arc::default(),
             }),
         }
     }
@@ -220,6 +223,7 @@ impl<A: App> Gui<A> {
     pub fn destroy(&self) {
         let mut s = self.state.borrow_mut();
         s.window = None;
+        s.waker = Arc::default();
         s.host = None;
         s.created = false;
     }
@@ -279,9 +283,16 @@ impl<A: App> Gui<A> {
         }
     }
 
+    /// Hides the window. It goes on drawing, but hears no more of the mouse: whatever that held
+    /// is let go of.
     pub fn hide(&self) -> Result<(), PluginError> {
-        if let Some(window) = &self.state.borrow().window {
+        let s = self.state.borrow();
+        if let Some(window) = &s.window {
             let _ = window.hide();
+            let waker = s.waker.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            if let Some(waker) = waker.as_ref() {
+                waker.let_go();
+            }
         }
         Ok(())
     }
@@ -315,9 +326,15 @@ impl<A: App> Gui<A> {
         let callbacks = Callbacks { host, gui: host.0.get_extension::<HostGui>(), logical: self.state.borrow().logical };
         let window_host = Host::new().with_main_thread(MainThreadCaller(host)).with_callbacks(callbacks);
         let make = Arc::clone(&self.make);
+        let shared: Arc<Mutex<Option<Waker>>> = Arc::default();
+        self.state.borrow_mut().waker = Arc::clone(&shared);
         // The window may call back into `request_resize` while it is being created, so no borrow
         // of `state` is held across this call.
-        let window = ui_kit::open(options, Some(window_host), move |waker| make(waker)).map_err(|e| {
+        let window = ui_kit::open(options, Some(window_host), move |waker| {
+            *shared.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(waker.clone());
+            make(waker)
+        })
+        .map_err(|e| {
             eprintln!("cannot open the editor window: {e}");
             PluginError::Message("cannot open the editor window")
         })?;

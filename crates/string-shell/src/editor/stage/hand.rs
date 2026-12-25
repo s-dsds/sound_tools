@@ -17,6 +17,8 @@ pub(super) enum Grip {
     Nothing,
     Pick,
     Bow,
+    /// Knocks on the wood below the strings.
+    Knock,
 }
 
 impl Grip {
@@ -25,7 +27,8 @@ impl Grip {
         match style {
             "bow" => Grip::Bow,
             "pick" => Grip::Pick,
-            "pluck" | "thumb" | "slap" | "knock" => Grip::Nothing,
+            "knock" => Grip::Knock,
+            "pluck" | "thumb" | "slap" => Grip::Nothing,
             _ if hard >= PICK => Grip::Pick,
             _ => Grip::Nothing,
         }
@@ -64,6 +67,11 @@ impl Stage {
             let gone = 1.0 - 2.0 * (-(self.time - self.stroke).max(0.0) / BOWING.1).exp() as f32;
             return Pos::new(x, b.mid + b.half(x) + 16.0 + BOWING.0 * if self.strokes % 2 == 0 { -gone } else { gone });
         }
+        if self.grip == Grip::Knock {
+            // On the wood in the moment of the knock, then off it again.
+            let off = self.stroke_now().map_or(1.0, |t| t * (2.0 - t));
+            return Pos::new(x + 5.0 * off, b.mid + b.half(x) + 24.0 + 11.0 * off);
+        }
         // Not all the way down to the low strings: there would be little of the hand left to see.
         let string = b.y(self.aim.min(b.count - 1), x) - b.mid;
         let mut at = Pos::new(x, if guitar { b.mid } else { b.mid + 0.65 * string });
@@ -95,11 +103,18 @@ impl Stage {
         let tips = self.tips(self.board.place(place));
         let at = |x: f32, y: f32| Pos::new(tips.x + x, tips.y + y);
         let floor = self.board.stage.bottom() - tips.y + 30.0;
-        let pick = self.grip != Grip::Nothing;
+        let pick = matches!(self.grip, Grip::Pick | Grip::Bow);
         if self.grip == Grip::Bow {
             self.bow(p, tips);
         }
 
+        if let Some(t) = self.stroke_now().filter(|t| self.grip == Grip::Knock && *t < 0.8) {
+            // The wood shakes around the spot.
+            for k in 0..3 {
+                let r = 15.0 + 9.0 * k as f32 + 22.0 * t;
+                p.arc(at(6.0, 0.0), r, 2.2, 4.4, 2.0, look.cuff.alpha((0.8 - t) * (0.9 - 0.25 * k as f32)));
+            }
+        }
         // Its shadow on the instrument.
         for (x, y) in if pick { [(12.0, 16.0), (8.0, 28.0)] } else { [(6.0, 8.0), (-6.0, 48.0)] } {
             p.polyline(&[at(66.0, 56.0), at(x + 22.0, y + 5.0), at(x, y)], 19.0, Color::BLACK.alpha(0.22));
@@ -264,5 +279,21 @@ mod tests {
     fn the_hand_holds_what_the_style_needs_and_else_what_attack_says() {
         assert_eq!((Grip::of("bow", 0.1), Grip::of("pick", 0.1), Grip::of("thumb", 1.0)), (Grip::Bow, Grip::Pick, Grip::Nothing));
         assert_eq!((Grip::of("finger", 0.2), Grip::of("strum", 0.9)), (Grip::Nothing, Grip::Pick));
+    }
+
+    #[test]
+    fn a_knock_hits_the_wood_and_not_the_strings() {
+        let area = Rect::new(0.0, 0.0, 1100.0, 250.0);
+        let mut stage = Stage::new(Kind::Upright, &crate::looks::UPRIGHT, area);
+        let x = stage.board.place(0.4);
+        assert!(stage.board.spot(stage.tips(x)).is_some(), "plucking is on the strings");
+        stage.grip = Grip::of("knock", 0.9);
+        let rests = stage.tips(x);
+        (stage.stroke, stage.time) = (1.0, 1.0);
+        let hits = stage.tips(x);
+        for at in [rests, hits] {
+            assert!(stage.board.spot(at).is_none() && area.contains(at), "{at:?}");
+        }
+        assert!(hits.y < rests.y && stage.on_hand(x, hits));
     }
 }

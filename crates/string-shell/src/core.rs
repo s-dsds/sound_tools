@@ -29,9 +29,9 @@ use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::thread::JoinHandle;
 use string_engine::{Kind, Patch, PatchError, Telemetry};
 
-pub use history::HISTORY;
+pub use history::{Nudge, HISTORY};
 pub use library::{user_folder, Preset, PresetError, PresetId};
-pub use mailbox::{Command, MAILBOX_LIMIT};
+pub use mailbox::{Command, Holder, MAILBOX_LIMIT};
 pub use publish::{News, Sheet};
 
 use history::History;
@@ -71,8 +71,11 @@ pub struct Core {
     revision: AtomicU64,
     /// The key held down with the mouse, or [`NO_KEY`].
     pointer: AtomicU16,
-    /// Keys the editor holds down for the user, so a pattern plays with both hands free.
-    held: Mutex<Vec<u8>>,
+    /// Which [`Core::hold_keys`] holds keys down for the user, so that a pattern plays with both
+    /// hands free; 0 if none does.
+    listening: AtomicU32,
+    /// How many there were.
+    listens: AtomicU32,
     /// The pitch wheel on screen is away from its middle.
     pointer_bend: AtomicBool,
     waker: Mutex<Option<Waker>>,
@@ -126,7 +129,8 @@ impl Core {
             stopping: AtomicBool::new(false),
             revision: AtomicU64::new(0),
             pointer: AtomicU16::new(NO_KEY),
-            held: Mutex::default(),
+            listening: AtomicU32::new(0),
+            listens: AtomicU32::new(0),
             pointer_bend: AtomicBool::new(false),
             waker: Mutex::new(None),
             host_notifier: Mutex::new(None),

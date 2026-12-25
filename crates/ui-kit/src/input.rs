@@ -35,6 +35,9 @@ pub struct Input {
     /// Left button went down / up since the previous frame.
     pub pressed: bool,
     pub released: bool,
+    /// The button was taken out of the hand in this frame ([`Waker::let_go`](crate::Waker::let_go)):
+    /// what it held ends where it is, and nothing is dropped or clicked.
+    pub let_go: bool,
     /// The press was the second of a double click.
     pub double: bool,
     pub right_pressed: bool,
@@ -67,11 +70,23 @@ impl Input {
         self.keys.contains(&key)
     }
 
+    /// The buttons held are up, without having been released.
+    pub(crate) fn let_go(&mut self) {
+        self.let_go = std::mem::take(&mut self.down);
+        self.middle_down = false;
+        if self.let_go {
+            self.pressed = false;
+            self.released = false;
+            self.double = false;
+        }
+    }
+
     /// Clears everything that describes a single frame, keeping held state.
     pub(crate) fn end_frame(&mut self) {
         self.mouse_delta = Pos::default();
         self.pressed = false;
         self.released = false;
+        self.let_go = false;
         self.double = false;
         self.right_pressed = false;
         self.wheel = Pos::default();

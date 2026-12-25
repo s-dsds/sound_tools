@@ -146,46 +146,50 @@ impl Mouse {
     }
 }
 
-#[test]
-fn the_mouse_turns_a_knob_and_drags_the_wobble_onto_it() {
+/// Opens the window of `instance`; None where nothing can be seen.
+fn open(instance: &mut Instance, title: &str) -> Option<(PluginGui, Mouse)> {
     if !cfg!(target_os = "linux") || std::env::var_os("DISPLAY").is_none_or(|d| d.is_empty()) {
-        return;
+        return None;
     }
-    const TITLE: &str = "Growl window test";
     let floating = GuiConfiguration { api_type: GuiApiType::X11, is_floating: true };
-    let mut instance = new_instance();
     let gui = instance.plugin_handle().get_extension::<PluginGui>().unwrap();
     let plugin = instance.plugin_handle();
     gui.create(&plugin, floating).unwrap();
     gui.set_scale(&plugin, 1.0).unwrap();
-    gui.suggest_title(&plugin, &CString::new(TITLE).unwrap());
+    gui.suggest_title(&plugin, &CString::new(title).unwrap());
     gui.show(&plugin).unwrap();
 
     let (conn, screen) = x11rb::connect(None).unwrap();
     let root = conn.setup().roots[screen].root;
     let (mut found, mut stable) = (None, 0);
     for _ in 0..300 {
-        let now = find_window(&conn, root, TITLE.as_bytes(), 0);
+        let now = find_window(&conn, root, title.as_bytes(), 0);
         stable = if now.is_some() && now == found { stable + 1 } else { 0 };
         found = now;
         if stable >= 10 {
             break;
         }
-        pump(&mut instance, 10);
+        pump(instance, 10);
     }
     let window = found.expect("the editor window should appear").1;
     let size = conn.get_geometry(window).unwrap().reply().unwrap();
     let drawn = (0..30).any(|_| {
-        pump(&mut instance, 100);
+        pump(instance, 100);
         let image = conn.get_image(ImageFormat::Z_PIXMAP, window, 0, 0, size.width, size.height, !0).unwrap().reply();
         image.is_ok_and(|image| image.data.chunks(4).any(|pixel| pixel != &image.data[..4]))
     });
     if !drawn {
         eprintln!("skipped: the editor window never drew on this display");
         gui.destroy(&instance.plugin_handle());
-        return;
+        return None;
     }
-    let mouse = Mouse { scale: f32::from(size.width) / WIDTH, conn, root, window };
+    Some((gui, Mouse { scale: f32::from(size.width) / WIDTH, conn, root, window }))
+}
+
+#[test]
+fn the_mouse_turns_a_knob_and_drags_the_wobble_onto_it() {
+    let mut instance = new_instance();
+    let Some((gui, mouse)) = open(&mut instance, "Growl window test") else { return };
     let middle = |r: ui_kit::Rect| (r.center().x, r.center().y);
     let cutoff = FILTER.at(0, filter::CUTOFF);
     let knob = middle(spots::cutoff());
@@ -207,6 +211,37 @@ fn the_mouse_turns_a_knob_and_drags_the_wobble_onto_it() {
     });
     assert!(connected, "dropping the Wobble tab on the knob connects them");
 
+    gui.hide(&instance.plugin_handle()).unwrap();
+    gui.destroy(&instance.plugin_handle());
+}
+
+#[test]
+fn what_the_mouse_holds_is_let_go_when_the_window_is_hidden() {
+    let mut instance = new_instance();
+    let Some((gui, mouse)) = open(&mut instance, "Growl hiding test") else { return };
+    let cutoff = FILTER.at(0, filter::CUTOFF);
+    let knob = (spots::cutoff().center().x, spots::cutoff().center().y);
+    let before = param(&mut instance, cutoff);
+    mouse.go(false, knob);
+    pump(&mut instance, 60);
+    mouse.button(BUTTON_PRESS_EVENT, knob);
+    pump(&mut instance, 60);
+    mouse.go(true, (knob.0, knob.1 - 30.0));
+    pump(&mut instance, 100);
+    let turned = param(&mut instance, cutoff);
+    assert!(turned > before, "the knob is held");
+    gui.hide(&instance.plugin_handle()).unwrap();
+    pump(&mut instance, 300);
+    gui.show(&instance.plugin_handle()).unwrap();
+    pump(&mut instance, 500);
+    // No release ever came: the window was not there to get it.
+    mouse.go(false, (knob.0, knob.1 + 30.0));
+    pump(&mut instance, 200);
+    assert_eq!(param(&mut instance, cutoff), turned, "the mouse without a button leaves the knob alone");
+    mouse.button(BUTTON_RELEASE_EVENT, knob);
+    pump(&mut instance, 60);
+    mouse.drag(&mut instance, knob, (knob.0, knob.1 + 30.0));
+    assert!(param(&mut instance, cutoff) < turned, "a new press takes hold of it again");
     gui.hide(&instance.plugin_handle()).unwrap();
     gui.destroy(&instance.plugin_handle());
 }

@@ -26,6 +26,8 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]
+# With windows that can be played by a script.
+ui-kit = { path = "../ui-kit", features = ["snapshot"] }
 clack-host = { version = "0.2.0", default-features = false, features = ["clack-plugin"] }
 clack-extensions = { workspace = true, features = ["clack-host"] }
 clap-sys = "0.5.0"

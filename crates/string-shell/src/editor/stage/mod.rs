@@ -350,14 +350,15 @@ impl Editor {
                 _ => {}
             }
         }
-        if it.pressed && it.double {
-            // Back to where the instrument keeps it.
-            let home = match over {
-                Some(Drag::Hand { .. }) => &[PLACE, HARD][..],
-                Some(Drag::Palm) => &[MUTE],
-                Some(Drag::Pedal { .. }) => &[PEDAL],
-                _ => &[],
-            };
+        // What a double click takes back to where the instrument keeps it. A string is plucked
+        // again, however quickly.
+        let home = match over {
+            Some(Drag::Hand { .. }) => &[PLACE, HARD][..],
+            Some(Drag::Palm) => &[MUTE],
+            Some(Drag::Pedal { .. }) => &[PEDAL],
+            _ => &[],
+        };
+        if it.pressed && it.double && !home.is_empty() {
             for &index in home {
                 self.core.param_edit(index, Edit::Value(self.core.params.def(index).default));
             }
@@ -415,8 +416,12 @@ impl Editor {
         }
     }
 
-    /// The wheel turns what the pointer is on, up for more.
+    /// The wheel turns what the pointer is on, up for more; not while something is held, which it
+    /// would take out of the hand.
     fn wheel_on_stage(&mut self, ui: &Ui, over: Option<Drag>) {
+        if ui.is_dragging() {
+            return;
+        }
         let index = match over {
             Some(Drag::Hand { .. }) => HARD,
             Some(Drag::Palm) => MUTE,

@@ -52,6 +52,8 @@ pub struct Waker {
     /// yet and does not listen for the answer; it then waits for it forever and the window stays
     /// blank.
     drawing: Arc<AtomicBool>,
+    /// Asks the next frame to begin with empty hands: see [`Waker::let_go`].
+    let_go: Arc<AtomicBool>,
 }
 
 impl Waker {
@@ -59,6 +61,16 @@ impl Waker {
         if self.drawing.load(Ordering::SeqCst) {
             self.window.request_redraw();
         }
+    }
+
+    /// Takes everything out of the user's hand: from the next frame on no button is down until
+    /// one is pressed anew, and what was being dragged ends without counting as a click.
+    ///
+    /// For a window that has just been hidden. It goes on drawing, but the release of the button
+    /// never reaches it.
+    pub fn let_go(&self) {
+        self.let_go.store(true, Ordering::SeqCst);
+        self.wake();
     }
 }
 
@@ -203,8 +215,8 @@ pub fn open<A: App>(
             let _ = unsafe { gl.make_not_current() };
             let (canvas, fonts) = built.map_err(|e| HandlerError::from_boxed(Box::new(e)))?;
 
-            let drawing = Arc::new(AtomicBool::new(false));
-            let app = make_app(Waker { window: ctx.waker(), drawing: Arc::clone(&drawing) });
+            let (drawing, let_go) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
+            let app = make_app(Waker { window: ctx.waker(), drawing: Arc::clone(&drawing), let_go: Arc::clone(&let_go) });
             let timer = ctx.create_timer(POLL_INTERVAL).ok();
             let now = Instant::now();
             Ok(Handler {
@@ -222,6 +234,7 @@ pub fn open<A: App>(
                     last_press: None,
                     cursor: MouseCursor::Default,
                     drawing,
+                    let_go,
                     frame: 0,
                     #[cfg(feature = "snapshot")]
                     snapshot,
@@ -268,6 +281,7 @@ struct State<A> {
     last_frame: Instant,
     last_press: Option<(Instant, Pos)>,
     drawing: Arc<AtomicBool>,
+    let_go: Arc<AtomicBool>,
     cursor: MouseCursor,
     frame: u64,
     #[cfg(feature = "snapshot")]
@@ -306,6 +320,10 @@ impl<A: App> WindowHandler for Handler<A> {
         s.frame += 1;
         // Before the app looks at anything, so a change it misses asks for the next frame.
         s.drawing.store(true, Ordering::SeqCst);
+        if s.let_go.swap(false, Ordering::SeqCst) {
+            s.input.let_go();
+            s.last_press = None;
+        }
         #[cfg(feature = "snapshot")]
         if s.scripted && s.frame >= 3 {
             match s.script.pop_front() {
@@ -440,8 +458,8 @@ impl<A: App> WindowHandler for Handler<A> {
                 MouseEvent::ButtonReleased { button, modifiers } => {
                     set_modifiers(input, modifiers);
                     if button == MouseButton::Left {
-                        input.released = true;
-                        input.down = false;
+                        // The button may have been taken out of the hand since: see `Waker::let_go`.
+                        input.released |= std::mem::take(&mut input.down);
                     }
                     if button == MouseButton::Middle {
                         input.middle_down = false;

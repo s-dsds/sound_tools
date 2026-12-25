@@ -175,7 +175,7 @@ impl Editor {
             ui.set_cursor(MouseCursor::Move);
             self.hint = "Drop the layer where it should go: the order is the order Round robin plays them in.".to_owned();
             if ui.input.released || !ui.input.down {
-                if to != from {
+                if to != from && !ui.input.let_go {
                     let target = slots[to];
                     self.core.edit(|d| d.move_layer(pad, press.slot, target));
                     self.layer_of[pad] = target;

@@ -17,8 +17,20 @@ use string_engine::{Kind, Patch};
 
 /// Undo steps kept.
 pub const HISTORY: usize = 64;
-/// Changes of one parameter closer together than this are one undo step (a turn of the wheel).
+/// Changes of one thing closer together than this are one undo step (a turn of the wheel).
 const NUDGE: Duration = Duration::from_millis(400);
+
+/// The one thing a small change is of. Such changes of the same thing in quick succession make
+/// one undo step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Nudge {
+    /// A parameter, by index.
+    Param(usize),
+    /// How many steps the pattern in a slot has.
+    Length { slot: usize },
+    /// A step of the pattern in a slot.
+    Step { slot: usize, step: usize },
+}
 /// Most characters of a sound's name or category.
 pub(super) const NAME_LEN: usize = 48;
 
@@ -51,6 +63,8 @@ struct Gesture {
     before: Step,
     /// Opened by [`Core::begin_gesture`], until [`Core::end_gesture`].
     explicit: bool,
+    /// What it is all about, if [`Core::nudge`] made it.
+    nudge: Option<Nudge>,
     /// Parameters the editor is dragging: the host heard their Begin and not yet their End.
     open: Vec<usize>,
 }
@@ -62,8 +76,8 @@ pub(super) struct History {
     undo: VecDeque<Step>,
     redo: Vec<Step>,
     gesture: Option<Gesture>,
-    /// The parameter the last step changed, if it changed just one, and when.
-    nudged: Option<(usize, Instant)>,
+    /// The one thing the last step changed, if it was just one, and when.
+    nudged: Option<(Nudge, Instant)>,
 }
 
 /// Brings everything in range, names included. What the instrument does not have stays as the
@@ -115,7 +129,7 @@ impl History {
     fn gather(&mut self) -> &mut Gesture {
         let state = &self.state;
         self.gesture.get_or_insert_with(|| Gesture {
-            before: Step { state: state.clone(), values: Vec::new() }, explicit: false, open: Vec::new(),
+            before: Step { state: state.clone(), values: Vec::new() }, explicit: false, nudge: None, open: Vec::new(),
         })
     }
 
@@ -132,23 +146,24 @@ impl History {
         if self.gesture.as_ref().is_some_and(|g| g.explicit || !g.open.is_empty()) {
             return;
         }
-        let Some(Gesture { mut before, .. }) = self.gesture.take() else { return };
+        let Some(Gesture { mut before, nudge, .. }) = self.gesture.take() else { return };
         before.values.retain(|(i, v)| core.params.get(*i) != *v);
         let state_changed = !Arc::ptr_eq(&before.state.origin, &self.state.origin) || !same(&before.state.doc, &self.state.doc);
         if !state_changed && before.values.is_empty() {
             return;
         }
         let single = match before.values[..] {
-            [(index, _)] if !state_changed => Some(index),
+            [(index, _)] if !state_changed => Some(Nudge::Param(index)),
+            [] => nudge,
             _ => None,
         };
         let now = Instant::now();
-        let nudge = self.redo.is_empty()
+        let more = self.redo.is_empty()
             && !self.undo.is_empty()
-            && self.nudged.is_some_and(|(index, at)| Some(index) == single && now.duration_since(at) < NUDGE);
-        self.nudged = single.map(|index| (index, now));
+            && self.nudged.is_some_and(|(last, at)| Some(last) == single && now.duration_since(at) < NUDGE);
+        self.nudged = single.map(|what| (what, now));
         self.redo.clear();
-        if nudge {
+        if more {
             return;
         }
         self.undo.push_back(before);
@@ -219,8 +234,24 @@ impl Core {
     /// For a knob use [`Core::param_edit`]: a host records those, but only re-reads values changed
     /// here. `change` runs with the sound locked: it must not call back into the core.
     pub fn edit<R>(&self, change: impl FnOnce(&mut Patch) -> R) -> R {
+        self.edit_as(None, change)
+    }
+
+    /// The same for a small change of `what` alone, such as a notch of the wheel: several in a
+    /// row are one undo step.
+    pub fn nudge<R>(&self, what: Nudge, change: impl FnOnce(&mut Patch) -> R) -> R {
+        self.edit_as(Some(what), change)
+    }
+
+    fn edit_as<R>(&self, what: Option<Nudge>, change: impl FnOnce(&mut Patch) -> R) -> R {
         let mut history = lock(&self.history);
+        // Inside a gesture it is a part of that like any other.
+        if what.is_some() && history.gesture.is_none() {
+            history.gather().nudge = what;
+        }
         let (result, changed) = self.edit_locked(&mut history, change);
+        // One that changed nothing leaves nothing open.
+        history.close(self);
         drop(history);
         if changed {
             self.after_change();

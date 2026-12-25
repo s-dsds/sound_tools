@@ -101,7 +101,6 @@ mod tests {
     use super::*;
     use crate::core::Core;
     use crate::looks;
-    use crate::params::SLOT;
     use string_engine::Kind;
 
     /// The most rows a menu may have and still fit into the window.
@@ -143,7 +142,7 @@ mod tests {
         for kind in Kind::ALL {
             let core = Core::with_folder(kind, None);
             let mut editor = Editor::new(core.clone(), looks::of(kind));
-            core.param_set(SLOT, 2.0);
+            editor.groove.slot = 2;
             let before = core.doc();
             let mut found = Vec::new();
             all(&entries(factory_patches(kind)), &[], &mut found);

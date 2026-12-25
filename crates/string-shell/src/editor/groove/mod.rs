@@ -7,6 +7,7 @@ mod shelf;
 
 use super::widgets::{self, ink_on};
 use super::Editor;
+use crate::core::Nudge;
 use crate::params::SLOT;
 use string_engine::params::{groove, GROOVE};
 use string_engine::patch::{Grid, Groove, Step, GROOVES, NAME, STEPS};
@@ -17,6 +18,8 @@ const ON: usize = GROOVE.at(groove::ON);
 /// What "Listen" holds down: a low A, or A minor where hands like to be.
 const BASS_KEYS: [u8; 1] = [33];
 const GUITAR_KEYS: [u8; 3] = [57, 60, 64];
+/// The text field for a pattern's name.
+const NAME_FIELD: &str = "groove-name";
 
 /// What the pointer is doing on the lane.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -34,6 +37,12 @@ pub(super) enum Drag {
 /// The lane as the editor remembers it.
 #[derive(Default)]
 pub(super) struct View {
+    /// The pattern on show, which everything done in the panel is done to.
+    slot: usize,
+    /// Something begun with that pattern is not over: it stays, whichever the host picks meanwhile.
+    busy: bool,
+    /// The mouse was last pressed in this panel.
+    here: bool,
     pub drag: Option<Drag>,
     /// The step the open menu is for.
     menu: Option<usize>,
@@ -64,9 +73,23 @@ pub(super) fn parts(area: Rect) -> Parts {
     Parts { bar, lane: inner, knobs }
 }
 
+impl View {
+    /// Everything in the hand was for a sound that is gone.
+    pub fn drop_all(&mut self) {
+        self.drag = None;
+        self.name = None;
+        self.busy = false;
+    }
+}
+
 impl Editor {
     /// The pattern on show.
     fn slot(&self) -> usize {
+        self.groove.slot
+    }
+
+    /// The pattern the host and the slots say.
+    fn slot_picked(&self) -> usize {
         (self.core.params.get(SLOT) as usize).min(GROOVES - 1)
     }
 
@@ -76,6 +99,37 @@ impl Editor {
         self.change(|patch| edit(&mut patch.grooves[slot]))
     }
 
+    /// The same for a small change of `what`: several in a row are one undo step.
+    fn nudge_groove(&mut self, what: Nudge, edit: impl FnOnce(&mut Groove)) {
+        let slot = self.slot();
+        self.core.nudge(what, |patch| edit(&mut patch.grooves[slot]));
+        self.reload();
+    }
+
+    /// Shows the pattern picked, unless something is still being done to the one on show.
+    fn follow_slot(&mut self, ui: &Ui, area: Rect) {
+        if !self.groove.busy {
+            self.groove.slot = self.slot_picked();
+        }
+        if (ui.input.pressed || ui.input.right_pressed) && !ui.menu_is_open() {
+            self.groove.here = area.contains(ui.input.mouse);
+        }
+    }
+
+    /// After everything in the panel had its turn: whether something goes on. What was picked in
+    /// a menu arrives one frame after the menu has closed, and still counts.
+    fn hold_slot(&mut self, ui: &mut Ui) {
+        if self.groove.name.is_some() && !ui.is_editing(Ui::id(NAME_FIELD)) {
+            // Something else took the keyboard.
+            self.keep_name();
+        }
+        let held = self.groove.here && (ui.input.down || ui.menu_is_open());
+        self.groove.busy = held || self.groove.name.is_some();
+        if !self.groove.busy && self.slot() != self.slot_picked() {
+            ui.request_redraw();
+        }
+    }
+
     /// Whether this instrument has a pedal whose way can be drawn.
     fn has_wah(&self) -> bool {
         matches!(self.kind, Kind::Wacka | Kind::Roots)
@@ -83,6 +137,7 @@ impl Editor {
 
     pub(super) fn groove_panel(&mut self, ui: &mut Ui, area: Rect) {
         ui.panel(area);
+        self.follow_slot(ui, area);
         let at = parts(area);
         self.groove_bar(ui, at.bar);
         self.lane(ui, at.lane);
@@ -96,6 +151,7 @@ impl Editor {
             self.knob(ui, g(offset), at.knobs.row(i / 3, 2, 2.0).column(i % 3, 3, 0.0), name, on);
         }
         self.listen(ui, at.knobs.row(1, 2, 2.0).column(2, 3, 0.0));
+        self.hold_slot(ui);
     }
 
     fn groove_bar(&mut self, ui: &mut Ui, area: Rect) {
@@ -200,14 +256,22 @@ impl Editor {
         if name.is_empty() { format!("Pattern {}", groove::SLOTS[slot]) } else { name.to_owned() }
     }
 
+    /// The name typed becomes the pattern's.
+    fn keep_name(&mut self) {
+        if let Some(text) = self.groove.name.take() {
+            self.change_groove(|g| g.set_name(text.trim()));
+        }
+    }
+
     fn groove_name(&mut self, ui: &mut Ui, rect: Rect) {
-        let id = Ui::id("groove-name");
+        let id = Ui::id(NAME_FIELD);
         if let Some(mut text) = self.groove.name.take() {
             let done = ui.text_field(id, rect, &mut text, NAME);
-            if !done {
+            if !(done && ui.input.key(Key::Escape)) {
                 self.groove.name = Some(text);
-            } else if !ui.input.key(Key::Escape) {
-                self.change_groove(|g| g.set_name(text.trim()));
+            }
+            if done {
+                self.keep_name();
             }
             return;
         }
@@ -251,7 +315,7 @@ impl Editor {
         ui.p.text_in(middle, &format!("{len} steps"), Text::new(11.0, t.text).align(Align::Center));
         let to = to.clamp(1, STEPS as isize) as u8;
         if usize::from(to) != len {
-            self.change_groove(|g| g.len = to);
+            self.nudge_groove(Nudge::Length { slot: self.slot() }, |g| g.len = to);
         }
         self.hover(ui, rect, "How many steps before it starts over, up to 32. The wheel works too.");
     }

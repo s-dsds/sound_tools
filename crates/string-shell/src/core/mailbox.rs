@@ -4,15 +4,31 @@
 use super::{lock, Core, NO_KEY};
 use std::sync::atomic::Ordering;
 
+/// Who holds a key down. It sounds for as long as anybody does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Holder {
+    Host = 1,
+    /// A key pressed in the window.
+    Mouse = 2,
+    /// "Listen": see [`Core::hold_keys`].
+    Listen = 4,
+}
+
 /// Commands kept while nothing drains the mailbox (the plugin is not processing).
 pub const MAILBOX_LIMIT: usize = 256;
 
 /// Messages to the audio thread.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Command {
-    /// A MIDI key at a velocity (0..=1).
+    /// A MIDI key at a velocity (0..=1), pressed in the window.
     NoteOn { key: u8, velocity: f32 },
     NoteOff(u8),
+    /// Holds down the keys whose bits are set, and no others, for [`Core::hold_keys`]: the `turn`th
+    /// time it does.
+    Listen { keys: u128, turn: u32 },
+    /// Lets go of them.
+    LetRing,
     /// The pitch wheel, -1..=1.
     Bend(f32),
     /// The modulation wheel, 0..=1.
@@ -21,18 +37,8 @@ pub enum Command {
     AllOff,
 }
 
-/// Puts `command` in the mailbox. Nothing drains it while the plugin is not processing; it does
-/// not grow forever: when full, what is in it is replaced by silence.
-fn post(commands: &mut Vec<Command>, command: Command) {
-    if commands.len() >= MAILBOX_LIMIT {
-        commands.clear();
-        commands.push(Command::AllOff);
-    }
-    commands.push(command);
-}
-
 impl Core {
-    /// Plays MIDI key `key` at `velocity` (0..=1), as from the host.
+    /// Plays MIDI key `key` at `velocity` (0..=1).
     pub fn press_key(&self, key: u8, velocity: f32) {
         if key < 128 {
             self.send(Command::NoteOn { key, velocity });
@@ -89,27 +95,30 @@ impl Core {
     }
 
     /// Holds `keys` down until [`Core::let_ring`], so that a pattern can be heard with both hands
-    /// free. Keys held like this before come up.
+    /// free. Keys held like this before come up. It also ends when the host silences everything.
     pub fn hold_keys(&self, keys: &[u8]) {
-        self.let_ring();
-        let mut held = lock(&self.held);
-        for &key in keys {
-            self.press_key(key, 0.75);
-        }
-        held.extend_from_slice(keys);
+        let keys = keys.iter().filter(|key| **key < 128).fold(0, |all, key| all | 1u128 << key);
+        let turn = self.listens.fetch_add(1, Ordering::Relaxed).wrapping_add(1);
+        // 0 stands for nothing held.
+        self.send(Command::Listen { keys, turn: turn.max(1) });
     }
 
     /// Lets go of what [`Core::hold_keys`] holds.
     pub fn let_ring(&self) {
-        let held = std::mem::take(&mut *lock(&self.held));
-        for key in held {
-            self.release_key(key);
+        if self.listening.swap(0, Ordering::AcqRel) != 0 {
+            self.send(Command::LetRing);
         }
     }
 
     /// Whether keys are held for the user.
     pub fn is_holding(&self) -> bool {
-        !lock(&self.held).is_empty()
+        self.listening.load(Ordering::Acquire) != 0
+    }
+
+    /// Audio thread: nothing is left of what the `turn`th [`Core::hold_keys`] held. One that came
+    /// after it goes on.
+    pub fn listen_ended(&self, turn: u32) {
+        let _ = self.listening.compare_exchange(turn, 0, Ordering::AcqRel, Ordering::Relaxed);
     }
 
     /// The key held down with the mouse.
@@ -118,8 +127,19 @@ impl Core {
         (key != NO_KEY).then_some(key as u8)
     }
 
+    /// Puts `command` in the mailbox. Nothing drains it while the plugin is not processing; it
+    /// does not grow forever: when full, what is in it is replaced by silence.
     fn send(&self, command: Command) {
-        post(&mut lock(&self.commands), command);
+        let mut commands = lock(&self.commands);
+        if commands.len() >= MAILBOX_LIMIT {
+            commands.clear();
+            commands.push(Command::AllOff);
+            self.listening.store(0, Ordering::Release);
+        }
+        if let Command::Listen { turn, .. } = command {
+            self.listening.store(turn, Ordering::Release);
+        }
+        commands.push(command);
     }
 
     /// Audio thread: swaps the pending commands into `out` (which must be empty, with room for
@@ -135,7 +155,8 @@ impl Core {
 
     /// Throws away what is in the mailbox: notes for an audio thread that no longer exists.
     pub fn clear_commands(&self) {
-        lock(&self.commands).clear();
-        lock(&self.held).clear();
+        let mut commands = lock(&self.commands);
+        commands.clear();
+        self.listening.store(0, Ordering::Release);
     }
 }
