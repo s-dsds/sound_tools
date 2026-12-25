@@ -73,3 +73,54 @@ impl Env {
         self.level
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const P: [f32; COUNT] = [5.0, 10.0, 20.0, 40.0, 0.5, 30.0, 0.0];
+
+    #[test]
+    fn the_stages_take_their_times() {
+        let mut e = Env::default();
+        assert!(e.done());
+        e.start();
+        // To each corner in uneven steps.
+        for (ms, level) in [(5.0, 0.0), (5.0, 0.5), (5.0, 1.0), (15.0, 1.0), (5.0, 1.0), (20.0, 0.75), (20.0, 0.5), (500.0, 0.5)] {
+            let mut last = 0.0;
+            for part in [0.3, 0.45, 0.25] {
+                last = e.advance(ms * part, &P);
+            }
+            assert!((last - level).abs() < 1e-3, "{last} instead of {level}");
+        }
+        e.release();
+        assert!((e.advance(15.0, &P) - 0.25).abs() < 1e-3);
+        assert!(!e.done());
+        assert_eq!(e.advance(15.1, &P), 0.0);
+        assert!(e.done());
+    }
+
+    #[test]
+    fn one_long_step_equals_many_short_ones() {
+        let (mut a, mut b) = (Env::default(), Env::default());
+        a.start();
+        b.start();
+        let long = a.advance(60.0, &P);
+        let short = (0..600).map(|_| b.advance(0.1, &P)).last().unwrap();
+        assert!((long - short).abs() < 1e-3);
+    }
+
+    #[test]
+    fn letting_go_in_the_attack_falls_from_there() {
+        let mut e = Env::default();
+        e.start();
+        assert!((e.advance(10.0, &P) - 0.5).abs() < 1e-3);
+        e.release();
+        assert!((e.advance(0.0, &P) - 0.5).abs() < 1e-3);
+        // Before anything was heard there is nothing to let go of.
+        e.start();
+        e.advance(1.0, &P);
+        e.release();
+        assert!(e.done());
+    }
+}

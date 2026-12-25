@@ -27,14 +27,20 @@ fn bend_area(x: f32, bend: f32) -> f32 {
     ((x + (-k * x).exp_m1() / k) / -(-k).exp_m1()) as f32
 }
 
+/// A sine from shut to open and back.
+fn opening(x: f32) -> f32 {
+    0.5 - 0.5 * (x * std::f32::consts::TAU).cos()
+}
+
 impl Curve {
     fn of(points: &[(f32, f32, f32)]) -> Self {
         Self(points.iter().map(|&(x, y, bend)| Point { x, y, bend }).collect())
     }
-    /// Starts shut, opens in the middle: the classic wobble.
+    /// Starts shut, opens in the middle: the classic wobble. Few enough points to go on drawing
+    /// from; within 0.6 % of a true sine.
     pub fn sine() -> Self {
-        // Four bent quarters would only come close; this many straight ones are exact to 0.3 %.
-        Self((0..=24).map(|i| i as f32 / 24.0).map(|x| Point { x, y: 0.5 - 0.5 * (x * std::f32::consts::TAU).cos(), bend: 0.0 }).collect())
+        const BENDS: [f32; 4] = [-0.336, -0.055, 0.055, 0.336];
+        Self((0..=8).map(|i| Point { x: i as f32 / 8.0, y: opening(i as f32 / 8.0), bend: BENDS[i % 4] }).collect())
     }
     pub fn triangle() -> Self {
         Self::of(&[(0.0, 0.0, 0.0), (0.5, 1.0, 0.0), (1.0, 0.0, 0.0)])
@@ -98,7 +104,8 @@ impl WobbleShape {
     }
     pub fn curve(self) -> Curve {
         match self {
-            WobbleShape::Sine => Curve::sine(),
+            // Nobody edits this one, so it can have all the points it wants.
+            WobbleShape::Sine => Curve((0..=24).map(|i| Point { x: i as f32 / 24.0, y: opening(i as f32 / 24.0), bend: 0.0 }).collect()),
             WobbleShape::Triangle => Curve::triangle(),
             WobbleShape::Down => Curve::saw_down(),
             WobbleShape::Up => Curve::saw_up(),
@@ -194,5 +201,69 @@ impl Compiled {
             return self.at(x);
         }
         ((self.area_any(x + half, cycles) - self.area_any(x - half, cycles)) / (2.0 * half)).clamp(0.0, 1.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn all() -> Vec<Curve> {
+        let mut all: Vec<Curve> = WobbleShape::ALL.iter().map(|s| s.curve()).collect();
+        all.push(Curve::sine());
+        all.push(Curve::of(&[(0.0, 0.3, 0.9), (0.1, 1.0, -1.0), (0.1, 0.2, 0.02), (0.7, 0.9, 1.0), (1.0, 0.0, 0.0)]));
+        all
+    }
+
+    #[test]
+    fn a_bent_line_keeps_its_ends_and_never_turns_back() {
+        for b in [-1.0, -0.4, -1e-4, 0.0, 1e-4, 0.4, 1.0] {
+            assert!(bend(0.0, b).abs() < 1e-6 && (bend(1.0, b) - 1.0).abs() < 1e-6, "{b}");
+            let y: Vec<f32> = (0..=100).map(|i| bend(i as f32 / 100.0, b)).collect();
+            assert!(y.windows(2).all(|w| w[1] > w[0]), "{b}");
+        }
+        assert!(bend(0.5, 0.5) > 0.7 && bend(0.5, -0.5) < 0.3);
+    }
+
+    #[test]
+    fn the_sine_is_a_sine() {
+        for i in 0..=200 {
+            let x = i as f32 / 200.0;
+            assert!((Curve::sine().eval(x) - opening(x)).abs() < 0.006, "{x}");
+        }
+    }
+
+    #[test]
+    fn the_engine_hears_what_the_editor_draws() {
+        for c in all() {
+            let fast = Compiled::new(&c);
+            for i in 0..1000 {
+                let x = i as f32 / 1000.0;
+                assert!((c.eval(x) - fast.eval(x, 0.0, true)).abs() < 1e-6, "{c:?} at {x}");
+            }
+        }
+    }
+
+    #[test]
+    fn smooth_is_the_average_around_the_point() {
+        for (k, c) in all().iter().enumerate() {
+            let fast = Compiled::new(c);
+            for (smooth, cycles) in [(0.05, true), (0.5, true), (1.0, true), (0.5, false)] {
+                for i in 0..50 {
+                    let x = i as f32 / 50.0;
+                    let half = 0.25 * smooth;
+                    let n = 4000;
+                    let mean = (0..n)
+                        .map(|j| {
+                            let u = x - half + 2.0 * half * (j as f32 + 0.5) / n as f32;
+                            c.eval(if cycles { u.rem_euclid(1.0) } else { u.clamp(0.0, 1.0) })
+                        })
+                        .sum::<f32>()
+                        / n as f32;
+                    let got = fast.eval(x, smooth, cycles);
+                    assert!((got - mean).abs() < 3e-3, "curve {k}, smooth {smooth}, at {x}: {got} instead of {mean}");
+                }
+            }
+        }
     }
 }
