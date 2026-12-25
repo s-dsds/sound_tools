@@ -64,11 +64,13 @@ fn play(core: &Core, keys: &[u8], beats: f64, bpm: f64) {
     core.store_telemetry(&player.engine.telemetry());
 }
 
-/// Runs an engine in real time, without sound, until `stop`.
-fn live(core: &Core, bpm: f64, stop: &AtomicBool) {
+/// Runs an engine in real time, without sound, until `stop`, holding `keys` down.
+fn live(core: &Core, keys: &[u8], bpm: f64, stop: &AtomicBool) {
     const PART: usize = 480;
     let mut player = Player::new(core, SAMPLE_RATE, PART);
     let (mut l, mut r) = ([0.0f32; PART], [0.0f32; PART]);
+    // Only now: the player starts with nothing held.
+    keys.iter().for_each(|&key| core.press_key(key, 0.9));
     let start = Instant::now();
     let mut frames = 0usize;
     while !stop.load(Ordering::Relaxed) {
@@ -196,9 +198,8 @@ fn main() {
     }
     let stop = Arc::new(AtomicBool::new(false));
     let engine = alive.then(|| {
-        keys.iter().for_each(|&key| core.press_key(key, 0.9));
         let (core, stop) = (core.clone(), Arc::clone(&stop));
-        std::thread::spawn(move || live(&core, bpm, &stop))
+        std::thread::spawn(move || live(&core, &keys, bpm, &stop))
     });
 
     let hold = !alive;

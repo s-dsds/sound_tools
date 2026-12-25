@@ -415,7 +415,8 @@ impl Editor {
         look::text_in(&mut ui.p, rect, text, Text::new(11.0, color));
     }
 
-    /// Whatever moves by itself needs the next frame.
+    /// Something moves by itself. `poll` then has a frame drawn 30 times a second, which looks
+    /// smooth and costs a laptop half of what every refresh of the screen would.
     fn animating(&self) -> bool {
         (self.playing && !self.hold) || self.level.iter().any(|l| *l > 0.0) && !self.hold || self.core.task().is_some()
     }
@@ -503,9 +504,6 @@ impl App for Editor {
             if !ui.editing_text() {
                 self.end_gesture();
             }
-        }
-        if self.animating() {
-            ui.request_redraw();
         }
     }
 }

@@ -95,7 +95,8 @@ fn slant(area: Rect, wave: &[f32], z: f32) -> Vec<Pos> {
     wave.iter().enumerate().map(|(i, v)| Pos::new(area.x + z * dx + width * i as f32 / last, y - sane(*v) * tall)).collect()
 }
 
-fn draw_table(ui: &mut Ui, outline: &mut Outline, table: &Arc<Wavetable>, area: Rect, pos: f32) {
+/// Draws a table as a stack of its waves, only each `every`th of them, and the one at `pos` bright.
+fn draw_table(ui: &mut Ui, outline: &mut Outline, table: &Arc<Wavetable>, area: Rect, pos: f32, every: usize) {
     outline.update(table);
     let t = ui.theme;
     let last = (outline.frames.len() - 1).max(1) as f32;
@@ -107,6 +108,9 @@ fn draw_table(ui: &mut Ui, outline: &mut Outline, table: &Arc<Wavetable>, area: 
         if !drawn && z < pos {
             current(ui, area, &now, pos);
             drawn = true;
+        }
+        if i % every != 0 {
+            continue;
         }
         let near = (1.0 - (z - pos).abs() * 2.5).clamp(0.0, 1.0);
         let color = t.accent.mix(Color::hex(0x5b3a8f), z).alpha(0.22 + 0.35 * near);
@@ -175,7 +179,9 @@ impl Editor {
             return;
         };
         let pos = self.live(index);
-        draw_table(ui, &mut self.tables.0[osc], &table, inner, pos);
+        // Every line costs time, and nobody looks closely at one that is off.
+        let every = if self.is_on(OSC.at(osc, osc::ON)) { 1 } else { 3 };
+        draw_table(ui, &mut self.tables.0[osc], &table, inner, pos, every);
         let frames = table.frames();
         let text = format!("{} / {frames}", (pos * (frames - 1) as f32).round() as usize + 1);
         ui.p.text_in(Rect::new(area.x + 7.0, area.y + 3.0, 80.0, 12.0), &text, Text::new(9.5, t.text_faint));
@@ -241,7 +247,7 @@ impl Editor {
             Some(built) => {
                 // Sweeps through the table, as a wobble would.
                 let sweep = if self.hold { 0.4 } else { 0.5 - 0.5 * (self.time * 1.6).cos() as f32 };
-                draw_table(ui, &mut self.tables.0[OSCS], &built, plot.inset_xy(0.0, plot.h * 0.12), sweep);
+                draw_table(ui, &mut self.tables.0[OSCS], &built, plot.inset_xy(0.0, plot.h * 0.12), sweep, 1);
                 if !self.hold {
                     ui.request_redraw();
                 }

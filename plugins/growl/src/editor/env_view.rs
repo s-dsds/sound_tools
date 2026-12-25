@@ -163,8 +163,8 @@ impl Editor {
             ui.p.circle(Pos::new(rect.x, y), 3.5, Color::WHITE);
         }
         if i == 0 {
-            let note = Rect::new(rect.right() - 230.0, rect.y + 4.0, 228.0, 14.0);
-            ui.p.text_in(note, "Also the loudness of every note", Text::new(10.5, t.text_faint).align(ui_kit::Align::Right));
+            let note = Rect::new(c.release - 238.0, rect.bottom() - 20.0, 228.0, 14.0);
+            ui.p.text_in(note, "Also the loudness of every note", Text::new(10.5, t.text_dim).align(ui_kit::Align::Right));
         }
     }
 }

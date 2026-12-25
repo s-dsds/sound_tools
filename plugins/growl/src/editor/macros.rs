@@ -33,7 +33,7 @@ impl Editor {
             let it = self.drag_source(ui, id, chip, source);
             if it.pressed && it.double {
                 self.wire = None;
-                self.macro_name = Some((i, self.doc.macro_names[i].clone()));
+                self.macro_name = Some((i, String::new()));
                 ui.set_focus(Ui::id(FIELD));
             }
             ui.p.rrect(chip, t.radius, if it.hovered { t.control_hover } else { t.control });
@@ -53,12 +53,11 @@ impl Editor {
     fn macro_field(&mut self, ui: &mut Ui, rect: Rect, i: usize) {
         let Some((_, mut name)) = self.macro_name.take() else { return };
         let done = ui.text_field(Ui::id(FIELD), rect, &mut name, 16);
-        self.hint = "Type a name and press Enter".to_owned();
+        self.hint = format!("A new name for {}, then Enter. Left empty it keeps the old one.", self.doc.macro_names[i]);
         if !done {
             self.macro_name = Some((i, name));
-        } else if !ui.input.key(ui_kit::Key::Escape) {
-            let name = if name.trim().is_empty() { format!("Macro {}", i + 1) } else { name.trim().to_owned() };
-            self.change(|p| p.macro_names[i] = name);
+        } else if !name.trim().is_empty() && !ui.input.key(ui_kit::Key::Escape) {
+            self.change(|p| p.macro_names[i] = name.trim().to_owned());
         }
     }
 }
