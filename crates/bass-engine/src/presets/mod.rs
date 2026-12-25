@@ -71,7 +71,7 @@ fn classic_wobble() -> Patch {
 fn neuro() -> Patch {
     Patch::named("Neuro", "Neuro")
         .table(0, "reese")
-        .table(1, "fm_metal")
+        .table(1, "metal_fm")
         .on(&["osc2", "filter1", "filter2", "dist1", "dist2", "squash", "eq"])
         .with("osc1_unison", 5.0)
         .with("osc1_detune", 0.2)

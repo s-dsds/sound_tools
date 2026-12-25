@@ -521,7 +521,12 @@ static TABLE: LazyLock<Vec<Param>> = LazyLock::new(|| {
                 } else {
                     (format!("{}{number}_{}", block.key, spec.key), format!("{}{spaced} {}", block.name, spec.name))
                 };
-                table.push(Param { id: block.id + block.ids() * copy as u32 + offset as u32, key, name, spec: *spec, block, copy, offset });
+                let mut spec = *spec;
+                // A new sound, or a host's "reset to default", is never silent: oscillator 1 is on.
+                if block.key == "osc" && copy == 0 && offset == osc::ON {
+                    spec.default = 1.0;
+                }
+                table.push(Param { id: block.id + block.ids() * copy as u32 + offset as u32, key, name, spec, block, copy, offset });
             }
         }
     }

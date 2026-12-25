@@ -151,7 +151,7 @@ pub struct Telemetry {
     pub scope: [f32; 512],                  // the output, starting at a note cycle, for drawing
 }
 pub fn render(patch: &Patch, sample_rate: f64, notes: &[RenderNote], bpm: f64, seconds: f64) -> [Vec<f32>; 2];
-pub fn resample(patch: &Patch) -> Patch;    // point 2 above; about 1 s of the held note, 256 frames
+pub fn resample(patch: &Patch) -> Patch;    // point 2 above; about 2 s of the held F1, one frame per cycle
 pub fn factory_patches() -> &'static [Patch];
 impl Patch { init(), to_json(), from_json(&[u8]) -> Result<..> (lenient), sanitize(), builder helpers }
 ```
@@ -176,6 +176,25 @@ impl Patch { init(), to_json(), from_json(&[u8]) -> Result<..> (lenient), saniti
 - CPU target: a mono patch with 3 oscillators × 7 unison, 2 filters and 6 effects under 6 % of a core;
   silence costs ~0.
 - `Telemetry` may be large: fill it at most ~100 times a second.
+
+How it came out, where the above leaves room:
+
+- Events, knobs and the song position count from the next grid line (at most 32 frames late).
+  `process` takes blocks of any length. `Engine::is_idle()` says the engine sleeps (no voice, no
+  tail): `process` then only clears. `reset` keeps program and values.
+- Mono starts a new voice for every note, also when it returns to a held key, while the old one
+  fades out over 3 ms; Legato slides the one voice. A phrase starts with a note while no other key
+  is down.
+- `RenderNote { beat, beats, key, velocity }`: times in beats; rate keys work in it too.
+- Knobs, wheels and pressure glide with 4 ms; lists and switches step. Effects being switched, and
+  a new effect order, fade over 4 ms.
+- LFO Smooth is the average of the curve around the phase (no lag, no state, so it stays locked).
+- Over "Open" and "Closed" steps a rate key wobbles as a sine, or it would do nothing.
+- The clean bus passes a split of its own: its low end adds up with the rest as without a split.
+- The pump closes in the 3 ms before the beat.
+- `curve::bend`, `Curve::eval`, `WobbleStep::eval` are what the engine plays: draw with them.
+  `program::table(&TableRef)` gives the playable table; user tables are compiled once and shared.
+- Levels: a source at Level x plays at 0.7·x² of full scale; "Both" sends 0.7 to each filter.
 
 ### Patch file
 
