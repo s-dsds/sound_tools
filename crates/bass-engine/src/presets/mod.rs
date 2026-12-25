@@ -1,11 +1,155 @@
 //! The factory patches.
 
-use crate::patch::Patch;
+use crate::patch::{Curve, Patch, Slot, Source, WobbleShape::*};
 use std::sync::LazyLock;
 
-static PATCHES: LazyLock<Vec<Patch>> = LazyLock::new(|| vec![Patch::init()]);
+static PATCHES: LazyLock<Vec<Patch>> =
+    LazyLock::new(|| vec![Patch::init(), clean_sub(), reese(), classic_wobble(), neuro(), yoi(), screech()]);
 
 /// Every factory patch, the init patch first. Built on first use, not for the audio thread.
 pub fn factory_patches() -> &'static [Patch] {
     &PATCHES
+}
+
+fn clean_sub() -> Patch {
+    Patch::named("Clean Sub", "Sub")
+        .with("osc1_on", 0.0)
+        .with("sub_octave", 0.0)
+        .with("sub_level", 0.85)
+        .with("sub_harmonics", 0.12)
+        .with("env1_release", 90.0)
+        .with("voice_mode", 1.0)
+        .with("voice_glide", 45.0)
+}
+
+fn reese() -> Patch {
+    Patch::named("Reese", "Reese")
+        .table(0, "saw_square")
+        .table(1, "saw_square")
+        .on(&["osc2", "filter1", "dist1", "hyper"])
+        .with("osc1_unison", 3.0)
+        .with("osc1_detune", 0.28)
+        .with("osc1_phase_rand", 1.0)
+        .with("osc2_unison", 2.0)
+        .with("osc2_detune", 0.22)
+        .with("osc2_pitch", 0.12)
+        .with("osc2_phase_rand", 1.0)
+        .with("sub_octave", 0.0)
+        .with("filter1_cutoff", 900.0)
+        .with("filter1_reso", 0.15)
+        .with("dist1_drive", 0.35)
+        .with("hyper_mix", 0.25)
+        .with("lfo1_mode", 1.0)
+        .with("lfo1_rate", 1.0)
+        .route(Source::Lfo1, "filter1_cutoff", 0.18)
+        .macro_knob(0, "Open", 0.0)
+        .route(Source::Macro1, "filter1_cutoff", 0.4)
+}
+
+fn classic_wobble() -> Patch {
+    Patch::named("Classic Wobble", "Wobble")
+        .table(0, "saw_square")
+        .on(&["osc2", "filter1", "dist1"])
+        .table(1, "saw_square")
+        .with("osc1_unison", 3.0)
+        .with("osc1_detune", 0.15)
+        .with("osc2_octave", -1.0)
+        .with("osc2_pos", 1.0)
+        .with("sub_octave", 0.0)
+        .with("filter1_cutoff", 90.0)
+        .with("filter1_reso", 0.35)
+        .with("filter1_drive", 0.3)
+        .with("dist1_drive", 0.25)
+        .lane(&[("1/2", "1/4", Sine, 0.0, 1.0), ("1/2", "1/8T", Sine, 0.0, 1.0)])
+        .route(Source::Wobble, "filter1_cutoff", 0.62)
+        .macro_knob(0, "Brighter", 0.0)
+        .route(Source::Macro1, "filter1_cutoff", 0.25)
+        .macro_knob(1, "Dirt", 0.0)
+        .route(Source::Macro2, "dist1_drive", 0.5)
+}
+
+fn neuro() -> Patch {
+    Patch::named("Neuro", "Neuro")
+        .table(0, "reese")
+        .table(1, "fm_metal")
+        .on(&["osc2", "filter1", "filter2", "dist1", "dist2", "squash", "eq"])
+        .with("osc1_unison", 5.0)
+        .with("osc1_detune", 0.2)
+        .with("osc1_fm_source", 1.0)
+        .with("osc1_fm", 0.12)
+        .with("osc2_level", 0.35)
+        .with("sub_octave", 0.0)
+        .pick("filter1_kind", "Notch")
+        .with("filter1_cutoff", 500.0)
+        .with("filter1_reso", 0.4)
+        .pick("filter2_kind", "Phaser")
+        .with("filter2_cutoff", 700.0)
+        .with("filter2_reso", 0.5)
+        .with("voice_routing", 1.0)
+        .with("dist1_drive", 0.45)
+        .pick("dist2_kind", "Diode")
+        .with("dist2_drive", 0.3)
+        .with("squash_depth", 0.5)
+        .with("eq_mid", -3.0)
+        .lfo(1, Curve::triangle())
+        .with("lfo1_mode", 1.0)
+        .with("lfo1_rate", 6.0)
+        .with("lfo2_mode", 1.0)
+        .with("lfo2_rate", 4.0)
+        .route(Source::Lfo1, "filter1_cutoff", 0.45)
+        .route(Source::Lfo2, "filter2_cutoff", 0.35)
+        .macro_knob(0, "Move", 0.3)
+        .macro_knob(1, "Growl", 0.2)
+        .macro_knob(2, "Dirt", 0.0)
+        .route(Source::Macro1, "osc1_pos", 0.8)
+        .slot(Slot { source: Source::Lfo1, target: "osc1_pos".into(), amount: 0.3, centered: true, bend: 0.0, via: Some(Source::Macro1), off: false })
+        .route(Source::Macro2, "osc1_fm", 0.5)
+        .route(Source::Macro3, "dist1_drive", 0.4)
+}
+
+fn yoi() -> Patch {
+    Patch::named("Yoi", "Growl")
+        .table(0, "yoi")
+        .on(&["filter1", "dist1", "squash", "fxfilter"])
+        .with("osc1_unison", 3.0)
+        .with("osc1_detune", 0.12)
+        .with("osc1_fm_source", 3.0)
+        .with("osc1_fm", 0.1)
+        .with("sub_octave", 0.0)
+        .pick("filter1_kind", "Ladder 12")
+        .with("filter1_cutoff", 500.0)
+        .with("filter1_reso", 0.3)
+        .pick("dist1_kind", "Soft clip")
+        .with("dist1_drive", 0.5)
+        .with("squash_depth", 0.7)
+        .with("fxfilter_mix", 0.6)
+        .lane(&[("1/4", "1/4", Mouth, 0.0, 1.0), ("1/4", "1/8", Mouth, 0.1, 1.0), ("1/2", "1/8T", Mouth, 0.0, 0.9)])
+        .route(Source::Wobble, "osc1_pos", 1.0)
+        .route(Source::Wobble, "filter1_cutoff", 0.4)
+        .route(Source::Wobble, "fxfilter_morph", 0.7)
+        .route(Source::Wobble, "osc1_fm", 0.15)
+}
+
+fn screech() -> Patch {
+    Patch::named("Screech", "Screech")
+        .table(0, "screech")
+        .on(&["filter1", "dist1", "squash", "reverb"])
+        .with("osc1_octave", 1.0)
+        .with("osc1_unison", 5.0)
+        .with("osc1_detune", 0.3)
+        .pick("osc1_warp_mode", "Sync")
+        .with("osc1_warp", 0.25)
+        .with("sub_octave", 0.0)
+        .pick("filter1_kind", "Scream")
+        .with("filter1_cutoff", 1800.0)
+        .with("filter1_reso", 0.6)
+        .pick("dist1_kind", "Hard clip")
+        .with("dist1_drive", 0.45)
+        .with("squash_depth", 0.6)
+        .with("reverb_mix", 0.12)
+        .with("env2_decay", 260.0)
+        .with("env2_sustain", 0.0)
+        .route(Source::Env2, "osc1_warp", 0.6)
+        .route(Source::Env2, "filter1_cutoff", 0.25)
+        .route(Source::Wobble, "osc1_pos", 0.8)
 }

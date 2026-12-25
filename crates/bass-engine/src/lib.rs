@@ -11,14 +11,21 @@
 
 pub mod curve;
 pub mod engine;
+mod env;
 pub mod file;
+mod gen;
+mod lfo;
+mod matrix;
 pub mod params;
 pub mod patch;
 pub mod presets;
 pub mod program;
+mod rack;
 pub mod render;
 pub mod resample;
 pub mod telemetry;
+mod voice;
+mod wobble;
 
 pub use engine::Engine;
 pub use file::PatchError;
@@ -28,3 +35,4 @@ pub use program::Program;
 pub use render::{render, RenderNote};
 pub use resample::resample;
 pub use telemetry::Telemetry;
+pub use wobble::{rate_key_name, RATE_KEY, RATE_KEYS};

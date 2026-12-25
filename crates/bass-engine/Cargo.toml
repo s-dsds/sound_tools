@@ -12,3 +12,11 @@ wavetable = { path = "../wavetable" }
 bass-fx = { path = "../bass-fx" }
 serde = { workspace = true }
 serde_json = { workspace = true }
+
+[[example]]
+name = "growl-render"
+path = "examples/render.rs"
+
+[[example]]
+name = "bass-bench"
+path = "examples/bench.rs"

@@ -46,3 +46,60 @@ impl Default for Telemetry {
         }
     }
 }
+
+/// Cycles of the note in a picture.
+const CYCLES: f32 = 2.0;
+
+/// Takes pictures of the output, each starting where the newest note starts a cycle, so that a
+/// steady sound stands still.
+pub(crate) struct Scope {
+    shown: [f32; SCOPE],
+    building: [f32; SCOPE],
+    taken: usize,
+    /// Position in the picture of the last sample seen.
+    at: f32,
+    phase: f32,
+    last: f32,
+    sample_rate: f32,
+}
+
+impl Scope {
+    pub fn new(sample_rate: f64) -> Self {
+        Self { shown: [0.0; SCOPE], building: [0.0; SCOPE], taken: SCOPE, at: 0.0, phase: 0.0, last: 0.0, sample_rate: sample_rate as f32 }
+    }
+    pub fn clear(&mut self) {
+        *self = Self::new(f64::from(self.sample_rate));
+    }
+    pub fn copy(&self, to: &mut [f32; SCOPE]) {
+        *to = self.shown;
+    }
+    pub fn write(&mut self, hz: f32, out: &[[f32; crate::voice::STEP]; 2]) {
+        let cycle = hz.clamp(10.0, 2000.0) / self.sample_rate;
+        // Points of the picture per frame.
+        let points = SCOPE as f32 * cycle / CYCLES;
+        for (l, r) in out[0].iter().zip(&out[1]) {
+            let x = 0.5 * (l + r);
+            self.phase += cycle;
+            if self.phase >= 1.0 {
+                self.phase -= 1.0;
+                if self.taken == SCOPE {
+                    (self.taken, self.at) = (0, 0.0);
+                    self.last = x;
+                }
+            }
+            if self.taken < SCOPE {
+                let to = self.at + points;
+                while self.taken < SCOPE && self.taken as f32 <= to {
+                    let u = (self.taken as f32 - self.at) / points;
+                    self.building[self.taken] = self.last + (x - self.last) * u;
+                    self.taken += 1;
+                }
+                self.at = to;
+                self.last = x;
+                if self.taken == SCOPE {
+                    self.shown = self.building;
+                }
+            }
+        }
+    }
+}

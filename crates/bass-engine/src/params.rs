@@ -416,6 +416,7 @@ impl Block {
     pub const fn at(&self, copy: usize, offset: usize) -> usize {
         self.first + copy * self.specs.len() + offset
     }
+    #[cfg(test)]
     const fn end(&self) -> usize {
         self.first + self.copies * self.specs.len()
     }
