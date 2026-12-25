@@ -1,4 +1,4 @@
-//! How much of a core each warp takes: `cargo run --release -p wavetable --example bench`
+//! How much of a core each warp takes: `cargo run --release -p wavetable --example wavetable-bench`
 
 use std::time::Instant;
 use wavetable::*;

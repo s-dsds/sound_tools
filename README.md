@@ -124,6 +124,32 @@ the physics of real drums and tuned against recordings of real ones.
 
 Samples are referenced by path, not copied into the project.
 
+## Growl
+
+A bass synth for drum'n'bass, classic dubstep and brostep: reeses, neuro basses, wobbles, talking
+growls and screeches, with a sub that stays solid underneath. 80 factory presets.
+
+![The Growl editor](docs/growl-editor.png)
+
+- **Sources**: three wavetable oscillators (56 tables made from formulas, up to 9 unison copies, 13
+  ways to warp the wave, FM / ring / AM from one to the next), a sub and a noise. Drop an audio file
+  or a wavetable file on an oscillator to import it.
+- **Wobble lane**: a pattern in which every step has its own wobble speed, length, shape and range.
+  The twelve keys from C6 (84) play the wobble speed live over a held note.
+- **Modulation**: three envelopes, four drawable LFOs, a step sequencer, chaos, eight macros and
+  the usual note and wheel sources. Drag a coloured tab onto a knob to connect it, then drag the dot
+  beside the knob to set the amount. 32 connections, effects included.
+- **Filters**: two per voice, side by side or in a row, 16 kinds: ladders, acid, comb, phaser,
+  vowel, scream...
+- **Effects**: two distortions, filter, three-band squash, hyper, phaser / flanger / barber pole,
+  frequency shifter, EQ, delay and reverb, in any order; then width, a pump on the beat and a clip.
+  Low Split keeps everything under about 90 Hz mono and out of the effects.
+- **Resample** turns the current sound into a wavetable in oscillator 1, effects reset, ready to be
+  mangled again.
+- **Presets**: your own are `.growl` files in `~/.local/share/dsds/growl/`. Edits can be undone.
+
+How it is built: [docs/design/growl.md](docs/design/growl.md).
+
 ## Build and install
 
 Needs a Rust toolchain. On Linux the editors need X11 and OpenGL at run time (XWayland is fine).
@@ -156,6 +182,7 @@ cargo run --release -p glitch-engine --example glitch-render -- in.flac out.wav 
 cargo run --release -p drum-synth --example drum-demo -- target/demo/drum-synth
 # The Pads factory kit playing a beat; with --loop, a file sliced at its transients onto bank B:
 cargo run --release -p pads-engine --example pads-render -- out.wav [bpm] [--loop FILE]
+cargo run --release -p bass-engine --example growl-demo      # three mini tracks and a clip of every Growl preset
 ```
 
 ## Layout
@@ -169,12 +196,16 @@ cargo run --release -p pads-engine --example pads-render -- out.wav [bpm] [--loo
 | `crates/sample-kit` | Decoded samples, waveform peaks, file decoding, and slicing (transients, grid, tempo guess). |
 | `crates/drum-synth` | Drums without samples: modal kick, snare, toms, hats, cymbals, clap and percussion, the factory sounds, and tools to measure and fit them against recordings. |
 | `crates/pads-engine` | The Pads sound: kit of 64 pads of synth and sample layers, voices, chokes, links, 16 buses, room, glue and clipper. No plugin or UI code. |
+| `crates/wavetable` | Band-limited wavetables: factory tables, import from audio, the unison oscillator with warps and FM. |
+| `crates/bass-fx` | Filters and effects for heavy bass. |
+| `crates/bass-engine` | The Growl sound: parameters, patches, voices, modulation, effect rack, factory presets, resampling. No plugin or UI code. |
 | `crates/plugin-kit` | CLAP plumbing shared by all plugins, on top of `clack`: parameters, host edits, host transport and song position, stereo in-place audio, editor window hosting, the tape view, the file browser. |
 | `crates/ui-kit` | Immediate-mode UI toolkit: `baseview` window, `femtovg` drawing, widgets. |
 | `plugins/scratch` | The Scratch plugin: parameters, saved state, audio processor, editor. |
 | `plugins/repeater` | The Repeater plugin: parameters, saved state, audio processor, editor. |
 | `plugins/glitch` | The Glitch plugin: parameters, saved pads, audio processor, editor. |
 | `plugins/pads` | The Pads plugin: parameters, kit document with undo, background sample loading, kit files, audio processor, editor. |
+| `plugins/growl` | The Growl plugin: parameters, sound with undo, preset library, background resampling and import, audio processor, editor. |
 
 The audio thread never allocates, locks or frees: edits are compiled off-thread into a `Program`
 and swapped in whole.

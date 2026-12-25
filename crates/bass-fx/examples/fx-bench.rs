@@ -1,5 +1,5 @@
 //! What each unit costs, as a share of one core.
-//! `cargo run --release -p bass-fx --example bench`
+//! `cargo run --release -p bass-fx --example fx-bench`
 
 mod common;
 use bass_fx::*;
