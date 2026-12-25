@@ -1,7 +1,8 @@
 //! Patches as JSON files, one extension for each instrument (`.upright`, `.roots`...).
 //!
 //! `{"format": "dsds.strings", "version": 1, "kind": "roots", "name": ..., "values":
-//! {"hand_place": 0.5, ...}, "grooves": [{"name": ..., "grid": "1/16", "steps": [...]}, ...]}`.
+//! {"hand_place": 0.5, ...}, "grooves": [{"name": ..., "grid": "1/16",
+//! "length": 16, "steps": [...]}, ...]}`.
 //! Reading is lenient: whatever is missing or broken takes its default, unknown fields are
 //! ignored. Something that is not a patch at all, or a patch of another instrument, is an error.
 
@@ -90,8 +91,10 @@ fn step_from_json(kind: Kind, v: &Value) -> Step {
 }
 
 fn groove_to_json(kind: Kind, g: &Groove) -> Value {
-    let steps: Vec<Value> = g.active().iter().map(|s| step_to_json(kind, s)).collect();
-    json!({ "name": g.name(), "grid": g.grid.name(), "steps": steps })
+    // Steps past the end too: they are back when the pattern is made longer again.
+    let last = g.steps.iter().rposition(|s| s.on || *s != Step::OFF).map_or(0, |i| i + 1);
+    let steps: Vec<Value> = g.steps[..last.max(g.active().len())].iter().map(|s| step_to_json(kind, s)).collect();
+    json!({ "name": g.name(), "grid": g.grid.name(), "length": g.active().len(), "steps": steps })
 }
 
 fn groove_from_json(kind: Kind, v: &Value) -> Groove {
@@ -99,7 +102,8 @@ fn groove_from_json(kind: Kind, v: &Value) -> Groove {
     g.set_name(v.get("name").and_then(Value::as_str).unwrap_or(""));
     g.grid = named(v, "grid", &Grid::ALL, Grid::name).unwrap_or_default();
     if let Some(steps) = v.get("steps").and_then(Value::as_array).filter(|s| !s.is_empty()) {
-        g.len = steps.len().min(STEPS) as u8;
+        let length = v.get("length").and_then(Value::as_u64).map_or(steps.len(), |n| n as usize);
+        g.len = length.clamp(1, STEPS) as u8;
         for (to, from) in g.steps.iter_mut().zip(steps) {
             *to = step_from_json(kind, from);
         }
@@ -170,6 +174,19 @@ mod tests {
             patch = patch.groove(3, g);
             assert_eq!(Patch::from_json(kind, patch.to_json().as_bytes()), Ok(patch));
         }
+    }
+
+    #[test]
+    fn steps_past_the_end_are_kept() {
+        let mut g = Groove::empty();
+        for i in [0, 4, 8, 12] {
+            g.steps[i] = Step { on: true, ..Step::OFF };
+        }
+        g.steps[14].wah = 0.9;
+        g.len = 8;
+        let patch = Patch::init(Kind::Wacka).groove(0, g);
+        let back = Patch::from_json(Kind::Wacka, patch.to_json().as_bytes()).unwrap();
+        assert_eq!(back.grooves[0], g);
     }
 
     #[test]
