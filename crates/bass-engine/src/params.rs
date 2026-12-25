@@ -245,7 +245,7 @@ pub mod dist {
     pub const SPECS: [Spec; COUNT] = [
         on("on", "On", false, "Turns it on."),
         pick("kind", "Kind", &KINDS, 0, "How it breaks up."),
-        pct("drive", "Drive", 0.3, "How hard it is hit, 0 to 48 dB. Loudness is kept even."),
+        pct("drive", "Drive", 0.3, "How hard it is hit. Loudness is kept even."),
         bi("bias", "Bias", 0.0, "Pushes it off centre: even harmonics, spit."),
         bi("tone", "Tone", 0.0, "Darker or brighter after the distortion."),
         pct("mix", "Mix", 1.0, "Wet against dry."),
