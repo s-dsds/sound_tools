@@ -161,6 +161,31 @@ Things to know:
   strummed chords go well over 1: leave the rack some room.
 - **Rates**: the strings run at twice the host's rate under 80 kHz. The filter back adds no delay
   worth reporting (minimum phase).
+- **Pops and slaps**: a pluck at 1.2-1.4 rad with strength 0.7-0.9 is a pop. It bounces on the frets
+  for about 50 ms, up to 400 cents sharp and with no clear pitch, is on the note by 100-150 ms, and
+  peaks at 0.8-1.3 where a firm note has 0.36. Less angle or less `growl` shortens the clatter.
+- **Slides** take 8 s at most.
+- **Sleep**: a string stops costing anything 110 dB under the strongest pluck, 85 dB under a hand
+  (`damp`, `touch`).
+
+Cost, in percent of a core of an i7-1265U at a 48 kHz host (`string-bench`; the best of eight runs
+and the worst, on a machine that was busy with other work):
+
+| | best | worst |
+| --- | --- | --- |
+| One bass string, clear of the frets | 0.37 | 0.68 |
+| One bass string, buzzing on the frets | 0.58 | 0.95 |
+| Four bass strings, clear | 1.21 | 2.12 |
+| Six guitar strings, clear | 1.88 | 3.00 |
+| Six guitar strings, buzzing | 3.15 | 4.61 |
+| One bowed string | 0.62 | 1.01 |
+| `Body` | 0.17 | 0.25 |
+| Everything at rest | 0.001 | 0.001 |
+
+What the tests hold it to: every stop within 1.5 cents (worst found 1.15), partials 2-12 where
+stiffness puts them (within 4 cents, 12 on the upright's E), decays within 15 % of the
+`StringSpec`, energy that only falls whatever touches the string, and a pull on the bridge that
+stays bounded while everything is done to it at random.
 
 ## amp-kit
 
