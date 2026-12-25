@@ -7,6 +7,7 @@ use clack_plugin::events::event_types::ParamValueEvent;
 use clack_plugin::events::spaces::CoreEventSpace;
 use clack_plugin::events::UnknownEvent;
 use clack_plugin::utils::{ClapId, Cookie};
+use dsp_kit::spec::{Shape, Spec};
 use std::collections::BTreeMap;
 use std::ffi::CStr;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -29,6 +30,9 @@ pub enum Unit {
     Suffix { decimals: u8, suffix: &'static str },
     /// One of a fixed list of named choices; plain is the index into `labels`.
     Choice { labels: &'static [&'static str] },
+    /// Shown, typed and rounded exactly as this description says ([`Spec::text`]). With
+    /// `silent_min` the minimum is shown as "-inf dB" instead (a volume all the way down).
+    Spec { spec: &'static Spec, silent_min: bool },
 }
 
 /// How a 0..=1 control position maps onto the plain range.
@@ -55,7 +59,11 @@ pub struct ParamDef {
 
 impl ParamDef {
     pub const fn is_stepped(&self) -> bool {
-        matches!(self.unit, Unit::Toggle | Unit::Slot | Unit::Whole | Unit::Choice { .. })
+        match self.unit {
+            Unit::Toggle | Unit::Slot | Unit::Whole | Unit::Choice { .. } => true,
+            Unit::Spec { spec, .. } => matches!(spec.shape, Shape::Toggle | Shape::Choice(_) | Shape::Steps | Shape::Key { .. }),
+            _ => false,
+        }
     }
 
     /// Clamps to the range and rounds stepped parameters. Non-finite input gives the default.
@@ -106,6 +114,8 @@ impl ParamDef {
             Unit::Whole => write!(out, "{v:.0}"),
             Unit::Suffix { decimals, suffix } => write!(out, "{:.*} {}", usize::from(decimals), v, suffix),
             Unit::Choice { labels } => out.write_str(labels.get(v as usize).copied().unwrap_or("?")),
+            Unit::Spec { silent_min: true, .. } if v <= self.min => out.write_str("-inf dB"),
+            Unit::Spec { spec, .. } => out.write_str(&spec.text(v as f32)),
         }
     }
 
@@ -131,8 +141,11 @@ impl ParamDef {
                 return Some(self.sanitize(i as f64));
             }
         }
-        if matches!(self.unit, Unit::Decibels) && t.starts_with("-inf") {
+        if matches!(self.unit, Unit::Decibels | Unit::Spec { silent_min: true, .. }) && t.starts_with("-inf") {
             return Some(self.min);
+        }
+        if let Unit::Spec { spec, .. } = self.unit {
+            return spec.parse(text).map(|v| self.sanitize(f64::from(v)));
         }
         let end = t
             .char_indices()
@@ -151,12 +164,21 @@ impl ParamDef {
 /// The values of a parameter table. Indices are positions in the table, not CLAP ids.
 pub struct Params {
     defs: &'static [ParamDef],
+    /// Where the host files each parameter ("Effects/Delay"); shorter than `defs`: the rest have
+    /// none.
+    modules: &'static [&'static str],
     values: Box<[AtomicU64]>,
 }
 
 impl Params {
     pub fn new(defs: &'static [ParamDef]) -> Self {
-        Self { defs, values: defs.iter().map(|d| AtomicU64::new(d.default.to_bits())).collect() }
+        Self::with_modules(defs, &[])
+    }
+
+    /// A table whose parameters the host may show in groups: `modules[i]` is the path of
+    /// parameter `i`, with "/" between levels.
+    pub fn with_modules(defs: &'static [ParamDef], modules: &'static [&'static str]) -> Self {
+        Self { defs, modules, values: defs.iter().map(|d| AtomicU64::new(d.default.to_bits())).collect() }
     }
 
     pub fn defs(&self) -> &'static [ParamDef] {
@@ -227,7 +249,7 @@ impl Params {
             flags,
             cookie: Cookie::empty(),
             name: def.name.as_bytes(),
-            module: b"",
+            module: self.modules.get(index as usize).copied().unwrap_or("").as_bytes(),
             min_value: def.min,
             max_value: def.max,
             default_value: def.default,
@@ -311,6 +333,27 @@ mod tests {
         assert_eq!(p.get(5), 0.0, "a missing parameter returns to its default");
         p.load(&BTreeMap::from([("seed".to_owned(), 1e9)]));
         assert_eq!((p.get(0), p.get(5)), (1.0, 99.0), "values are still sanitised");
+    }
+
+    #[test]
+    fn a_spec_unit_shows_and_reads_what_the_spec_does() {
+        const fn spec(min: f32, max: f32, shape: Shape) -> Spec {
+            Spec { key: "k", name: "K", min, max, default: min, shape, hint: "" }
+        }
+        static VOLUME: Spec = spec(-60.0, 12.0, Shape::Linear { decimals: 1, unit: "dB" });
+        static PAN: Spec = spec(-1.0, 1.0, Shape::Percent);
+        static KIND: Spec = spec(0.0, 1.0, Shape::Choice(&["Low", "High"]));
+        let def = |spec: &'static Spec, silent_min| ParamDef {
+            id: 1, key: "k", name: "K", min: f64::from(spec.min), max: f64::from(spec.max), default: f64::from(spec.default),
+            unit: Unit::Spec { spec, silent_min }, scale: Scale::Linear,
+        };
+        let volume = def(&VOLUME, true);
+        assert_eq!((volume.text(-60.0), volume.text(3.0), volume.text(0.0)), ("-inf dB".into(), "+3.0 dB".into(), "0.0 dB".into()));
+        assert_eq!((volume.parse("-inf"), volume.parse("-6 dB"), volume.parse("loud")), (Some(-60.0), Some(-6.0), None));
+        assert_eq!(def(&VOLUME, false).text(-60.0), VOLUME.text(-60.0));
+        assert_eq!((def(&PAN, false).text(0.5), def(&PAN, false).parse("+50 %")), ("+50 %".to_owned(), Some(0.5)));
+        assert!(def(&KIND, false).is_stepped() && !volume.is_stepped());
+        assert_eq!((def(&KIND, false).text(0.7), def(&KIND, false).parse("high")), ("High".to_owned(), Some(1.0)));
     }
 
     #[test]
