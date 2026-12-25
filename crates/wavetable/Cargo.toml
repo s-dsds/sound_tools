@@ -1,0 +1,10 @@
+[package]
+name = "wavetable"
+description = "Mipmapped wavetables: factory tables made from formulas, import from audio, and a unison oscillator with warps."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+dsp-kit = { path = "../dsp-kit" }

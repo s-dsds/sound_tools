@@ -1,0 +1,10 @@
+[package]
+name = "bass-fx"
+description = "Stereo filters and effects for heavy bass: ladders, combs, formants, distortion, multiband squash, space."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+dsp-kit = { path = "../dsp-kit" }

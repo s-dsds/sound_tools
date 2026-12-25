@@ -1,0 +1,14 @@
+[package]
+name = "bass-engine"
+description = "The Growl bass synth without the plugin: parameters, patches, voices, modulation and the effect rack. Renders offline."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+dsp-kit = { path = "../dsp-kit" }
+wavetable = { path = "../wavetable" }
+bass-fx = { path = "../bass-fx" }
+serde = { workspace = true }
+serde_json = { workspace = true }
