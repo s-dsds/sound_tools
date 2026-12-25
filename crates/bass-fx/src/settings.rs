@@ -2,6 +2,7 @@
 //! `bass-engine/src/params.rs`. Units clamp whatever they are given, so any value is safe.
 
 /// Enums whose variants are in the order of the parameter's labels; the first is the default.
+#[macro_export]
 macro_rules! kinds {
     ($(#[$doc:meta])* $name:ident { $($variant:ident),+ $(,)? }) => {
         $(#[$doc])*

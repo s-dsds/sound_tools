@@ -2,7 +2,7 @@
 
 use crate::tools::{out, Pair};
 
-pub(crate) struct Line {
+pub struct Line {
     buf: Vec<[f32; 2]>,
     at: usize,
     /// Values written since the last clear; older ones read as silence, so clearing costs nothing.

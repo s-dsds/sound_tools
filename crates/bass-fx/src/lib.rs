@@ -36,5 +36,12 @@ pub use shifter::Shifter;
 pub use split::Split;
 pub use squash::Squash;
 
+/// The small pieces the units are made of, for crates that build more units in the same way.
+pub mod parts {
+    pub use crate::half::{design, Half, STEEP, STEEP_WIDTH};
+    pub use crate::line::Line;
+    pub use crate::tools::*;
+}
+
 /// The longest block a glide is spread over.
 pub const MAX_BLOCK: usize = 64;

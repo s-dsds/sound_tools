@@ -5,7 +5,7 @@ use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub};
 /// Left and right. Two f64 fill one SSE register, so stereo costs what mono does, and filters
 /// tuned to 20 Hz at 192 kHz keep their precision.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub(crate) struct Pair(pub [f64; 2]);
+pub struct Pair(pub [f64; 2]);
 
 impl Pair {
     pub const ZERO: Self = Self([0.0; 2]);
@@ -77,7 +77,7 @@ impl AddAssign for Pair {
 /// `x` within ±`bound`. Written so that it compiles to two plain instructions, which `f64::min`
 /// with its rules for NaN does not.
 #[inline(always)]
-pub(crate) fn limit(x: f64, bound: f64) -> f64 {
+pub fn limit(x: f64, bound: f64) -> f64 {
     let x = if x < bound { x } else { bound };
     if x > -bound {
         x
@@ -89,14 +89,14 @@ pub(crate) fn limit(x: f64, bound: f64) -> f64 {
 /// Rounds down, for values that fit an i32: plain instructions, where `f64::floor` is a call on
 /// older processors.
 #[inline(always)]
-pub(crate) fn floor(x: f64) -> f64 {
+pub fn floor(x: f64) -> f64 {
     let whole = f64::from(limit(x, 2e9) as i32);
     whole - if whole > x { 1.0 } else { 0.0 }
 }
 
 /// A rational stand-in for tanh: slope 1 at 0, exactly ±1 from ±3 on.
 #[inline(always)]
-pub(crate) fn soft(x: f64) -> f64 {
+pub fn soft(x: f64) -> f64 {
     let x = limit(x, 3.0);
     let q = x * x;
     x * (27.0 + q) / (27.0 + 9.0 * q)
@@ -104,7 +104,7 @@ pub(crate) fn soft(x: f64) -> f64 {
 
 /// [`soft`] with its ceiling at `h`.
 #[inline(always)]
-pub(crate) fn soft2(x: Pair, h: f64, inv_h: f64) -> Pair {
+pub fn soft2(x: Pair, h: f64, inv_h: f64) -> Pair {
     let x = (x * inv_h).limit(3.0);
     let q = x * x;
     x * (q + 27.0) * h / (q * 9.0 + 27.0)
@@ -113,7 +113,7 @@ pub(crate) fn soft2(x: Pair, h: f64, inv_h: f64) -> Pair {
 /// A cubic saturation with its ceiling at `h`, reached at 1.5 `h`: no division, for the inside of
 /// feedback loops, where every step waits for the one before.
 #[inline(always)]
-pub(crate) fn round(x: Pair, h: f64) -> Pair {
+pub fn round(x: Pair, h: f64) -> Pair {
     let c = 4.0 / 27.0 / (h * h);
     let x = x.limit(1.5 * h);
     x - x * (x * x * c)
@@ -121,18 +121,18 @@ pub(crate) fn round(x: Pair, h: f64) -> Pair {
 
 /// `v` inside `lo..=hi`; NaN counts as the lowest.
 #[inline]
-pub(crate) fn clamp(v: f32, lo: f32, hi: f32) -> f64 {
+pub fn clamp(v: f32, lo: f32, hi: f32) -> f64 {
     f64::from(if v.is_nan() { lo } else { v.clamp(lo, hi) })
 }
 
 #[inline]
-pub(crate) fn unit(v: f32) -> f64 {
+pub fn unit(v: f32) -> f64 {
     clamp(v, 0.0, 1.0)
 }
 
 /// Decibels to gain; exactly 1 at 0 dB.
 #[inline]
-pub(crate) fn db(v: f64) -> f64 {
+pub fn db(v: f64) -> f64 {
     if v == 0.0 {
         1.0
     } else {
@@ -145,7 +145,7 @@ pub(crate) fn db(v: f64) -> f64 {
 const MAX_INPUT: f32 = 64.0;
 
 #[inline(always)]
-pub(crate) fn guard(x: f32) -> f32 {
+pub fn guard(x: f32) -> f32 {
     if x.abs() <= MAX_INPUT {
         x
     } else if x.is_nan() {
@@ -157,7 +157,7 @@ pub(crate) fn guard(x: f32) -> f32 {
 
 /// On the way out: what would be a denormal in f32 (slow for everyone downstream) becomes 0.
 #[inline(always)]
-pub(crate) fn out(x: f64) -> f32 {
+pub fn out(x: f64) -> f32 {
     if x.abs() < 1e-30 {
         0.0
     } else {
@@ -167,7 +167,7 @@ pub(crate) fn out(x: f64) -> f32 {
 
 /// A straight glide over a block; stays exactly put when there is nowhere to go.
 #[derive(Clone, Copy)]
-pub(crate) struct Lin {
+pub struct Lin {
     v: f64,
     step: f64,
 }
@@ -187,7 +187,7 @@ impl Lin {
 
 /// A glide by equal ratios, for frequencies and times. Both ends must be above 0.
 #[derive(Clone, Copy)]
-pub(crate) struct Geo {
+pub struct Geo {
     v: f64,
     ratio: f64,
 }
@@ -208,16 +208,16 @@ impl Geo {
 
 /// `tan(pi f / sr)`, the coefficient of a trapezoidal integrator tuned to `f`.
 #[inline]
-pub(crate) fn warp(hz: f64, sr: f64) -> f64 {
+pub fn warp(hz: f64, sr: f64) -> f64 {
     (std::f64::consts::PI * hz.clamp(1.0, 0.49 * sr) / sr).tan()
 }
 
 /// Level under which a tail counts as gone (-100 dB).
-pub(crate) const SILENT: f64 = 1e-5;
+pub const SILENT: f64 = 1e-5;
 
 /// Notices when a unit has been silent, in and out, for longer than anything it holds can hide.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Tail {
+pub struct Tail {
     quiet: usize,
 }
 
@@ -242,13 +242,13 @@ impl Tail {
 
 /// Loudest sample of both sides.
 #[inline]
-pub(crate) fn peak_of(l: &[f32], r: &[f32]) -> f64 {
+pub fn peak_of(l: &[f32], r: &[f32]) -> f64 {
     f64::from(l.iter().chain(r).fold(0.0f32, |m, v| m.max(v.abs())))
 }
 
 /// Splits both sides into the pieces a glide is spread over and hands them on.
 #[inline]
-pub(crate) fn pieces(l: &mut [f32], r: &mut [f32], mut f: impl FnMut(&mut [f32], &mut [f32])) {
+pub fn pieces(l: &mut [f32], r: &mut [f32], mut f: impl FnMut(&mut [f32], &mut [f32])) {
     for (l, r) in l.chunks_mut(crate::MAX_BLOCK).zip(r.chunks_mut(crate::MAX_BLOCK)) {
         let n = l.len().min(r.len());
         f(&mut l[..n], &mut r[..n]);
@@ -258,7 +258,7 @@ pub(crate) fn pieces(l: &mut [f32], r: &mut [f32], mut f: impl FnMut(&mut [f32],
 /// Loudness of the dry sound, for units whose tail steps back while something plays: quick to
 /// notice, slow to forget.
 #[derive(Clone, Copy)]
-pub(crate) struct Ducker {
+pub struct Ducker {
     level: f64,
     rise: f64,
     fall: f64,

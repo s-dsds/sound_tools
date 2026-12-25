@@ -8,7 +8,7 @@ use std::f64::consts::PI;
 /// Coefficients of a half-band filter with `N` allpasses and the given width of the transition
 /// (a share of the higher sample rate, centred on a quarter of it). Elliptic design after
 /// Valenzuela and Constantinides, by theta series.
-pub(crate) fn design<const N: usize>(transition: f64) -> [f64; N] {
+pub fn design<const N: usize>(transition: f64) -> [f64; N] {
     let k = ((1.0 - 2.0 * transition) * PI / 4.0).tan().powi(2);
     let root = (1.0 - k * k).powf(0.25);
     let e = 0.5 * (1.0 - root) / (1.0 + root);
@@ -34,7 +34,7 @@ pub(crate) fn design<const N: usize>(transition: f64) -> [f64; N] {
 
 /// The two allpass chains of a half-band filter.
 #[derive(Clone)]
-pub(crate) struct Half<const N: usize> {
+pub struct Half<const N: usize> {
     c: [f64; N],
     /// What went into and came out of each allpass last time.
     x: [Pair; N],
@@ -86,8 +86,8 @@ impl<const N: usize> Half<N> {
 
 /// Allpasses of the public pair, and their transition: flat up to 0.46 of the lower rate, over
 /// 90 dB down from 0.54.
-pub(crate) const STEEP: usize = 8;
-pub(crate) const STEEP_WIDTH: f64 = 0.04;
+pub const STEEP: usize = 8;
+pub const STEEP_WIDTH: f64 = 0.04;
 
 /// To twice the rate, stereo.
 pub struct Up2 {
