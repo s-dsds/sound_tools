@@ -147,8 +147,9 @@ pub struct Editor {
     /// Something sounds and the engine reports.
     playing: bool,
     heard_at: f64,
-    /// Take the last report for a living one (development snapshots).
+    /// Take the last report for a living one (development snapshots), and the time it is from.
     hold: bool,
+    rehearsed: f64,
     /// The parameter values drawn last.
     drawn: Vec<u64>,
     /// Output level shown, falling after peaks.
@@ -194,6 +195,7 @@ impl Editor {
             playing: false,
             heard_at: f64::NEG_INFINITY,
             hold: false,
+            rehearsed: 0.0,
             drawn: vec![0; PARAMS],
             level: [0.0; 2],
             clipped_at: None,
@@ -228,9 +230,18 @@ impl Editor {
         self.open_presets(save);
     }
 
-    /// Goes on showing the engine's last report as if a note were held.
-    pub fn hold_report(&mut self) {
+    /// Watches what an engine told, a report every `dt` seconds, and shows the last moment of it from
+    /// then on.
+    pub fn rehearse(&mut self, told: &[Telemetry], dt: f32) {
         self.hold = true;
+        for tel in told {
+            self.playing = sounds(tel);
+            self.rehearsed += f64::from(dt);
+            self.stage.follow(self.playing.then_some(tel), self.rehearsed, dt);
+        }
+        if let Some(last) = told.last() {
+            self.core.store_telemetry(last);
+        }
     }
 
     // ---- shared helpers -----------------------------------------------------------------------
@@ -345,7 +356,11 @@ impl Editor {
             *drawn = self.core.params.get(i).to_bits();
         }
         let tel = self.playing.then_some(&self.tel);
-        self.stage.follow(tel, self.time, dt, self.hold);
+        if self.hold {
+            self.stage.follow(tel, self.rehearsed, 0.0);
+        } else {
+            self.stage.follow(tel, self.time, dt);
+        }
     }
 
     /// Keyboard shortcuts, unless a text field has the keyboard.

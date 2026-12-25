@@ -104,28 +104,33 @@ fn the_audio_thread_neither_allocates_nor_frees_while_the_sound_is_edited() {
         let mut player = Player::new(&core, SR, 512);
         let (mut l, mut r) = (vec![0.0f32; 1024], vec![0.0f32; 1024]);
         let before = counted();
+        let mut loudest = 0.0f32;
         let mut run = |player: &mut Player, blocks: usize| {
             audio(|| {
                 for _ in 0..blocks {
                     player.receive(&core);
                     player.render(&core, &mut l, &mut r, 0);
                     core.store_telemetry(&player.engine.telemetry());
+                    loudest = l.iter().fold(loudest, |m, v| m.max(v.abs()));
                 }
             });
         };
         let factory = factory_patches(kind);
         let low = kind.range().0;
-        for round in 0..12usize {
-            core.press_key(low + round as u8, 0.9);
+        let shown = string_engine::params::exposed(kind);
+        // Every factory sound has its turn, and every parameter moves while something plays.
+        for round in 0..factory.len().max(12).max(shown.len() / 8 + 1) {
+            let step = round % 12;
+            core.load_patch(factory[round % factory.len()].clone());
+            core.press_key(low + step as u8, 0.9);
             core.press_key(86, 1.0);
-            core.press_key(kind.style_key() + round as u8, 1.0);
+            core.press_key(kind.style_key() + step as u8, 1.0);
             run(&mut player, 4);
-            match round % 6 {
+            match round % 5 {
                 0 => core.load_patch(everything(kind)),
-                1 => core.edit(|p| p.grooves[0].steps[round].on ^= true),
-                2 => core.load_patch(factory[round % factory.len()].clone()),
-                3 => core.hold_keys(&[low + 5, low + 9]),
-                4 => {
+                1 => core.edit(|p| p.grooves[0].steps[step].on ^= true),
+                2 => core.hold_keys(&[low + 5, low + 9]),
+                3 => {
                     core.undo();
                     core.undo();
                     core.redo();
@@ -136,22 +141,26 @@ fn the_audio_thread_neither_allocates_nor_frees_while_the_sound_is_edited() {
                 }
             }
             run(&mut player, 4);
-            core.param_edit(0, Edit::Begin);
-            core.param_edit(0, Edit::Value(1.0));
+            let moved = shown.iter().skip(8 * round).take(8);
+            for (i, &index) in moved.clone().enumerate() {
+                core.param_edit(index, Edit::Begin);
+                core.param_edit(index, Edit::Value(f64::from(table(kind)[index].spec.from_normalized((i * 5 % 8) as f32 / 7.0))));
+            }
             core.pitch_bend(0.5);
             core.mod_wheel(0.7);
             run(&mut player, 2);
-            core.param_edit(0, Edit::End);
+            moved.for_each(|&index| core.param_edit(index, Edit::End));
             run(&mut player, 4);
-            core.release_key(low + round as u8);
+            core.release_key(low + step as u8);
             core.release_key(86);
-            core.release_key(kind.style_key() + round as u8);
+            core.release_key(kind.style_key() + step as u8);
             if round % 4 == 3 {
                 core.all_off();
             }
             run(&mut player, 2);
             assert_eq!(counted(), before, "{}, round {round}: {} allocations or frees", kind.name(), counted() - before);
         }
+        assert!(loudest > 0.05, "{} played: {loudest}", kind.name());
         audio(|| player.reset());
         assert_eq!(counted(), before);
         core.shutdown();
@@ -162,14 +171,16 @@ fn the_audio_thread_neither_allocates_nor_frees_while_the_sound_is_edited() {
 fn processing_neither_allocates_nor_frees_whatever_the_host_sends() {
     for kind in Kind::ALL {
         let mut rig = Rig::new(kind);
-        let states = [everything(kind).to_json(), Patch::init(kind).to_json()];
+        let states: Vec<String> =
+            std::iter::once(everything(kind)).chain(factory_patches(kind).iter().cloned()).map(|p| p.to_json()).collect();
         let table = table(kind);
         let (mut l, mut r) = (vec![0.0f32; 2048], vec![0.0f32; 2048]);
         let mut processor = rig.processor.take().unwrap();
         let before = counted();
-        for round in 0..60usize {
-            if round % 10 == 5 {
-                assert!(load(&mut rig.instance, states[round / 10 % states.len()].as_bytes()));
+        let (mut loudest, mut moved) = (0.0f32, 0);
+        for round in 0..60usize.max(3 * states.len()) {
+            if round % 3 == 2 {
+                assert!(load(&mut rig.instance, states[round / 3 % states.len()].as_bytes()));
             }
             let frames = [256, 1, 2048, 37, 1000][round % 5];
             let mut list: Vec<(u32, usize)> = (0..24).map(|i| ((i * 13 % frames) as u32, i)).collect();
@@ -190,7 +201,8 @@ fn processing_neither_allocates_nor_frees_whatever_the_host_sends() {
                     9 => Ev::Choke(k),
                     _ => {
                         // Every parameter gets its turn, at any value.
-                        let index = (round * 24 + i) * 7 % table.len();
+                        let index = moved % table.len();
+                        moved += 1;
                         Ev::Param(index, f64::from(table[index].spec.from_normalized((i * 37 % 100) as f32 / 99.0)))
                     }
                 };
@@ -208,8 +220,10 @@ fn processing_neither_allocates_nor_frees_whatever_the_host_sends() {
             let song = (round % 7 != 0).then_some(&song);
             audio(|| processor.process(&inputs, &mut outputs, &input, &mut output, None, song)).unwrap();
             assert!(l[..frames].iter().all(|v| v.is_finite() && v.abs() <= 1.0), "{}, round {round}", kind.name());
+            loudest = l[..frames].iter().fold(loudest, |m, v| m.max(v.abs()));
             rig.instance.call_on_main_thread_callback();
         }
+        assert!(loudest > 0.05 && moved > table.len(), "{} played: {loudest}, {moved} movements", kind.name());
         assert_eq!(counted(), before, "{}: {} allocations or frees while processing", kind.name(), counted() - before);
         audio(|| processor.reset());
         assert_eq!(counted(), before);

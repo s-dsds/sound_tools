@@ -168,6 +168,7 @@ impl Editor {
         let set = self.core.right_keys();
         let (low, high) = self.kind.range();
         let (styles, right) = self.look.zones;
+        let fingered = self.fingered();
         for black in [false, true] {
             for key in (self.kind.style_key()..=LAST).filter(|k| is_black(*k) == black) {
                 let mut rect = board.key(key);
@@ -188,6 +189,7 @@ impl Editor {
                 };
                 let color = match (down, hovered) {
                     (true, _) => t.accent,
+                    _ if fingered & 1 << key != 0 => rest.mix(t.accent, 0.62),
                     (_, true) => rest.mix(if black { Color::WHITE } else { t.accent }, 0.28),
                     _ => rest,
                 };
@@ -213,6 +215,12 @@ impl Editor {
             let text = self.key_words(key);
             self.hover(ui, keys, &text);
         }
+    }
+
+    /// The keys of the notes under the fingers of the left hand, a bit each.
+    fn fingered(&self) -> u128 {
+        let strings = self.tel.strings.iter().zip(self.kind.tuning()).filter(|(s, _)| self.playing && s.held && s.fret.is_finite());
+        strings.fold(0, |all, (s, open)| all | 1 << (open + s.fret.clamp(0.0, 40.0).round() as u8).min(LAST))
     }
 
     /// What pressing `key` does.

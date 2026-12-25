@@ -112,7 +112,7 @@ cut otherwise changes nothing in the output.
 
 | Type | What it is |
 | --- | --- |
-| `StringSpec::for_upright / for_bass / for_guitar(kind, string)` | Physics of a string, `kind` in the order of `Kind::string_names`. Public fields: `open_hz, length, mass, stiffness, sustain, highs, finger_loss, pull, stretch, winding, board` |
+| `StringSpec::for_upright / for_bass / for_guitar(kind, string)` | Physics of a string, `kind` in the order of `Kind::string_names`. Public fields: `open_hz, length, mass, stiffness, sustain, highs, finger_loss, pull, stretch, winding, smooth, landing, board` |
 | `Support::{UPRIGHT, SOLID_BASS, SOLID_GUITAR, HOLLOW}` | What the bridge stands on: how strings couple and where notes die sooner |
 | `Rig` | `new, strings, string(i) -> &mut StringVoice, set_pickup, set_sympathy(0..=1), process, is_idle, reset` |
 | `StringVoice` | One string, see below |
@@ -136,7 +136,7 @@ cut otherwise changes nothing in the output.
 | `stop(semitones)` | Puts the left hand down before the right one plays; no sound of its own |
 | `pluck`, `strike` | |
 | `hammer(semitones, strength)`, `pull(semitones, strength)` | The left hand alone; a hammer to a lower stop is a pull |
-| `slide(semitones, seconds, loud)`, `sliding()` | Fret by fret, or without steps on a bare board; `loud` is the squeak |
+| `slide(semitones, seconds, loud)`, `sliding()` | Over the frets as smoothly as `StringSpec::smooth` says, without steps on a bare board; `loud` is the squeak |
 | `bend(semitones)` | Vibrato, bends, whammy: call it every block, it glides |
 | `touch(slot, Touch)` | Comes and goes within a few milliseconds, stays until `Touch::NONE` |
 | `damp(Some(seconds))` | The end of a note: 60 dB in that time. **Stays until `damp(None)`: call that before the next note** |
@@ -164,9 +164,21 @@ Things to know:
 - **Pops and slaps**: a pluck at 1.2-1.4 rad with strength 0.7-0.9 is a pop. It bounces on the frets
   for about 50 ms, up to 400 cents sharp and with no clear pitch, is on the note by 100-150 ms, and
   peaks at 0.8-1.3 where a firm note has 0.36. Less angle or less `growl` shortens the clatter.
-- **Slides** take 8 s at most.
+- **Slides** take 8 s at most. `StringSpec::smooth` is the part of the way between two frets that the
+  finger takes to hand the string over: 0 jumps from fret to fret, 1 glides as on a bare board. Either
+  way they end exactly on the fret. Basses: flatwound 0.75, tapewound 0.85, nickel 0.45, steel 0.35;
+  guitars: nickel 0.35, steel 0.3, flatwound 0.7, plain strings 0.4. On nickel the steps then lie 15 dB
+  and more under the squeak (`loud` 1, over 800 Hz on a bass, 1.5 kHz on a guitar).
+- **The left hand's fingertip**: `StringSpec::landing` is the time it takes to press the string down
+  when hammering softly, a third of that when hard: 2.2 ms on a guitar, 4.0 (steel) to 6.5 ms (tape) on
+  a bass, 5 on the double bass. Only the time matters; the width of a finger is 0.15 ms of string. The
+  end of the string travels to the board meanwhile. Pull-offs let go more slowly with it too.
+- **Reset** (`Rig::reset`, `StringVoice::reset`) takes all hands and bows off and starts the noise
+  afresh: what follows is bit for bit what a new rig plays. Settings, tuning, stop and bend stay.
+- **`Body::set` glides** (30 ms) while the box rings, and jumps when it is at rest.
 - **Sleep**: a string stops costing anything 110 dB under the strongest pluck, 85 dB under a hand
-  (`damp`, `touch`).
+  (`damp`, `touch`). What it still pulls at the bridge then (up to 0.9 N under a hand) fades out in
+  less than a second; the `Rig` is not idle before that.
 
 Cost, in percent of a core of an i7-1265U at a 48 kHz host (`string-bench`; the best of eight runs
 and the worst, on a machine that was busy with other work):
@@ -185,7 +197,9 @@ and the worst, on a machine that was busy with other work):
 What the tests hold it to: every stop within 1.5 cents (worst found 1.15), partials 2-12 where
 stiffness puts them (within 4 cents, 12 on the upright's E), decays within 15 % of the
 `StringSpec`, energy that only falls whatever touches the string, and a pull on the bridge that
-stays bounded while everything is done to it at random.
+stays bounded while everything is done to it at random. No step where a string falls asleep or a box
+changes, a reset rig that equals a new one, hammers and pulls on basses within 7 dB of the brightness of
+a finger's pluck (hammers on flatwounds no brighter at all), slides that get smoother with `smooth`.
 
 ## amp-kit
 
@@ -523,12 +537,23 @@ fixes taught. No wavetables, matrix or background renders. The plugin is generic
 - Drawing (`editor/stage/`): the board (where strings and frets are) is shared by drawing and mouse;
   one art file each; strings, fingers, hand and pedal on top. Upright's fingerboard has faint
   semitone lines and dots, or nobody could click a note. From Attack 62 % the hand holds a pick,
-  from 38 % nails show. The low string is at the bottom, as the player sees it and in tablature.
+  from 38 % nails show; some styles say what it holds (a pick, a bow, nothing). The low string is at
+  the bottom, as the player sees it and in tablature. Bowed notes are drawn down and up in turn: the
+  engine always says down.
+- A string swings 13 pixels (the guitars 7.5) each way at full level, on the 0.6th power of the
+  level, so that it is still seen to move while it is heard. The blur has an edge, dark enough to
+  show on a white pickguard. A string cut off comes to rest in about 0.1 s.
+- The keys of the notes under the fingers are lit on the keyboard, also for one-finger chords and
+  patterns.
+- The arrow beside a pattern's name lists the patterns of all factory presets: by preset, and by
+  category once there are more than ten. One goes into the slot on show as one undo step; nothing
+  else of its preset comes along, nor is the groove turned on.
 - `ui-kit` got, without a change for the others: shaded fills (`Shade`), `Painter::together` (thin
   things that move together are repainted as one area) and `Painter::still` (a picture painted once
-  on an image of its own; the instrument is one). Without `still`, moving strings cost two to
-  three times as much in a rough measurement.
-- `string-dev` also has `--pretend CHORD` (made-up hands and strings, for work on the window
-  without an engine), `--groove`, `--file`, `--presets`, `--page`, `--open`, `--beats`, `--bpm` and
-  `--live`.
-- Tests that listen (`tests/host.rs`) skip, with a message, while the engine is a silent stand-in.
+  on an image of its own; the instrument is one, with the foam and the base of the pedal). Without
+  `still`, moving strings cost two to three times as much in a rough measurement.
+- `string-dev --play "45@0=2*80 57+60+64@2" --at 0.5` plays a score through the engine and shows the
+  window as it looks at that moment, having followed it from the start: a film strip is a few calls.
+  `--tell` prints the telemetry instead, `--live` plays the score over and over in real time. Also
+  `--pretend CHORD` (made-up hands and strings), `--groove`, `--file`, `--presets`, `--page`,
+  `--open`, `--bpm`.

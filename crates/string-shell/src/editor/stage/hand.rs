@@ -1,7 +1,7 @@
 //! The striking hand, and the palm (or the foam) that mutes.
 //!
 //! Drawn like a cut-out: flat colours and one line around every finger. Up to a point of Attack
-//! it plucks with two fingers, past it a pick is held.
+//! it plucks with two fingers, past it a pick is held, unless the style says what it holds.
 
 use super::{Board, Stage};
 use string_engine::Kind;
@@ -9,6 +9,31 @@ use ui_kit::{Align, Color, Painter, Pos, Rect, Shade, Text};
 
 /// From this Attack on the hand holds a pick.
 pub(super) const PICK: f32 = 0.62;
+
+/// What the striking hand holds.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Grip {
+    #[default]
+    Nothing,
+    Pick,
+    Bow,
+}
+
+impl Grip {
+    /// For the style with this key and an Attack.
+    pub fn of(style: &str, hard: f32) -> Self {
+        match style {
+            "bow" => Grip::Bow,
+            "pick" => Grip::Pick,
+            "pluck" | "thumb" | "slap" | "knock" => Grip::Nothing,
+            _ if hard >= PICK => Grip::Pick,
+            _ => Grip::Nothing,
+        }
+    }
+}
+
+/// How far a hand with a bow goes to either side of the middle, and the seconds most of it takes.
+const BOWING: (f32, f64) = (26.0, 0.9);
 
 /// A finger from its knuckle to its tip, and how thick it is.
 struct Finger(&'static [(f32, f32)], f32);
@@ -34,6 +59,11 @@ impl Stage {
     fn tips(&self, x: f32) -> Pos {
         let b = &self.board;
         let guitar = self.kind.is_guitar();
+        if self.grip == Grip::Bow {
+            // At the end of the bow below the strings: down with one note and up with the next.
+            let gone = 1.0 - 2.0 * (-(self.time - self.stroke).max(0.0) / BOWING.1).exp() as f32;
+            return Pos::new(x, b.mid + b.half(x) + 16.0 + BOWING.0 * if self.strokes % 2 == 0 { -gone } else { gone });
+        }
         // Not all the way down to the low strings: there would be little of the hand left to see.
         let string = b.y(self.aim.min(b.count - 1), x) - b.mid;
         let mut at = Pos::new(x, if guitar { b.mid } else { b.mid + 0.65 * string });
@@ -65,12 +95,14 @@ impl Stage {
         let tips = self.tips(self.board.place(place));
         let at = |x: f32, y: f32| Pos::new(tips.x + x, tips.y + y);
         let floor = self.board.stage.bottom() - tips.y + 30.0;
-        let pick = hard >= PICK;
+        let pick = self.grip != Grip::Nothing;
+        if self.grip == Grip::Bow {
+            self.bow(p, tips);
+        }
 
         // Its shadow on the instrument.
-        for finger in if pick { &PICKING } else { &PLUCKING } {
-            let line: Vec<Pos> = finger.0.iter().map(|&(x, y)| at(x + 4.0, y + 7.0)).collect();
-            p.polyline(&line, finger.1 + 2.0, Color::BLACK.alpha(0.16));
+        for (x, y) in if pick { [(12.0, 16.0), (8.0, 28.0)] } else { [(6.0, 8.0), (-6.0, 48.0)] } {
+            p.polyline(&[at(66.0, 56.0), at(x + 22.0, y + 5.0), at(x, y)], 19.0, Color::BLACK.alpha(0.22));
         }
         // The arm, in its sleeve.
         let wrist = [(62.0, 56.0), (80.0, 96.0), (92.0, floor)];
@@ -116,7 +148,7 @@ impl Stage {
 
         let fingers = if pick { &PICKING } else { &PLUCKING };
         for (i, Finger(points, width)) in fingers.iter().enumerate() {
-            if pick && i == 4 {
+            if self.grip == Grip::Pick && i == 4 {
                 // Between the index finger and the thumb.
                 let shape = [at(-6.0, -7.0), at(16.0, 2.0), at(15.0, 22.0), at(1.0, 14.0)];
                 p.polygon(&shape, look.pick);
@@ -135,6 +167,20 @@ impl Stage {
         }
     }
 
+    /// A bow across the strings, held at `tips`.
+    fn bow(&self, p: &mut Painter, tips: Pos) {
+        let top = self.board.stage.y - 8.0;
+        let (hair, stick) = (tips.x + 2.0, tips.x + 13.0);
+        let frog = Rect::new(hair - 3.0, tips.y - 4.0, 16.0, 34.0);
+        p.line(Pos::new(hair + 9.0, top), Pos::new(hair + 9.0, tips.y + 20.0), 15.0, Color::BLACK.alpha(0.22));
+        p.line(Pos::new(hair, top), Pos::new(hair, tips.y), 5.0, Color::hex(0xf1e8d0));
+        p.line(Pos::new(hair + 1.5, top), Pos::new(hair + 1.5, tips.y), 0.8, Color::hex(0xb9ab88));
+        p.line(Pos::new(stick, top), Pos::new(stick, tips.y + 44.0), 5.5, Color::hex(0x3a150a));
+        p.line(Pos::new(stick - 1.2, top), Pos::new(stick - 1.2, tips.y + 44.0), 1.4, Color::hex(0xa8562c));
+        p.rrect(frog, 2.5, Color::hex(0x15110f));
+        p.circle(Pos::new(frog.x + 6.0, frog.y + 13.0), 3.0, Color::hex(0xe9e4da));
+    }
+
     /// The handle of the palm.
     pub(super) fn palm_tab(&self, mute: f32) -> Rect {
         let b = &self.board;
@@ -142,58 +188,60 @@ impl Stage {
         Rect::new(x - 44.0, b.mid - b.bridge_half - 38.0, 88.0, 20.0)
     }
 
+    /// Where a palm or a piece of foam lies for this Mute, if it does.
+    fn muted(&self, mute: f32) -> Option<Rect> {
+        let b = &self.board;
+        let (w, half) = (Board::palm(mute), b.bridge_half + 12.0);
+        (w > 0.0).then(|| Rect::new(b.bridge - w, b.mid - half, w, 2.0 * half))
+    }
+
+    /// The foam under the strings of the bass guitar, with its pores.
+    pub(super) fn foam(&self, p: &mut Painter, mute: f32) {
+        let Some(r) = self.muted(mute) else { return };
+        p.shadow(r, 4.0, 7.0, Color::BLACK.alpha(0.5));
+        p.rrect_gradient(r, 4.0, Color::hex(0xd9b44a), Color::hex(0xa9812c));
+        let mut seed = 7u32;
+        for _ in 0..(r.w * 0.7) as usize {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            let (u, v) = ((seed >> 8 & 0xff) as f32 / 255.0, (seed >> 16 & 0xff) as f32 / 255.0);
+            p.circle(
+                Pos::new(r.x + 4.0 + u * (r.w - 8.0), r.y + 5.0 + v * (r.h - 10.0)), 1.0 + u, Color::hex(0x7a5a18).alpha(0.55),
+            );
+        }
+    }
+
+    /// The hand that mutes, and its handle.
     pub(super) fn palm(&self, p: &mut Painter, mute: f32) {
         let b = &self.board;
         let look = self.look;
-        let w = Board::palm(mute);
-        let half = b.bridge_half + 12.0;
-        if w > 0.0 {
-            let r = Rect::new(b.bridge - w, b.mid - half, w, 2.0 * half);
-            if self.kind == Kind::Roots {
-                // A piece of foam under the strings, with its pores.
-                p.shadow(r, 4.0, 7.0, Color::BLACK.alpha(0.5));
-                p.rrect_gradient(r, 4.0, Color::hex(0xd9b44a), Color::hex(0xa9812c));
-                let mut seed = 7u32;
-                for _ in 0..(w * 0.7) as usize {
-                    seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
-                    let (u, v) = ((seed >> 8 & 0xff) as f32 / 255.0, (seed >> 16 & 0xff) as f32 / 255.0);
-                    p.circle(
-                        Pos::new(r.x + 4.0 + u * (r.w - 8.0), r.y + 5.0 + v * (r.h - 10.0)), 1.0 + u,
-                        Color::hex(0x7a5a18).alpha(0.55),
+        if let Some(r) = self.muted(mute).filter(|_| self.kind != Kind::Roots) {
+            let w = r.w;
+            // The edge of a hand laid on the strings, softer where it ends.
+            let fill = look.hand.fill;
+            p.shadow(r, 14.0, 8.0, Color::BLACK.alpha(0.35));
+            let edge = [
+                (r.x + 6.0, r.y),
+                (r.x, r.y + 0.22 * r.h),
+                (r.x + 4.0, r.y + 0.5 * r.h),
+                (r.x - 1.0, r.y + 0.78 * r.h),
+                (r.x + 8.0, r.bottom()),
+                (r.right(), r.bottom() - 4.0),
+                (r.right(), r.y + 4.0),
+            ];
+            let edge = super::art::smooth(&edge.map(|(x, y)| Pos::new(x, y)), true);
+            let mut around = edge.clone();
+            around.extend(edge.first().copied());
+            p.polyline(&around, 2.6, look.hand.line.alpha(0.9));
+            let (from, to) = (Pos::new(r.x, r.y), Pos::new(r.right(), r.bottom()));
+            p.polygon_shaded(&edge, Shade::Along(from, to, fill.mix(Color::WHITE, 0.10), fill.mix(Color::BLACK, 0.22)));
+            // The folds a palm gets when it bends.
+            for (at, bow) in [(0.42f32, 0.16f32), (0.68, 0.10)] {
+                if w * at > 9.0 {
+                    let fold = |y: f32, by: f32| Pos::new(r.x + (at - by) * w, r.y + y * r.h);
+                    p.polyline(
+                        &super::art::smooth(&[fold(0.16, 0.0), fold(0.45, bow), fold(0.80, 0.04)], false), 1.5,
+                        look.hand.line.alpha(0.4),
                     );
-                }
-                for i in 0..b.count {
-                    let y = |x: f32| b.y(i, x);
-                    p.line(Pos::new(r.x, y(r.x)), Pos::new(b.bridge, y(b.bridge)), 3.4 - 0.5 * i as f32, Color::hex(0xc9c3ab));
-                }
-            } else {
-                // The edge of a hand laid on the strings, softer where it ends.
-                let fill = look.hand.fill;
-                p.shadow(r, 14.0, 8.0, Color::BLACK.alpha(0.35));
-                let edge = [
-                    (r.x + 6.0, r.y),
-                    (r.x, r.y + 0.22 * r.h),
-                    (r.x + 4.0, r.y + 0.5 * r.h),
-                    (r.x - 1.0, r.y + 0.78 * r.h),
-                    (r.x + 8.0, r.bottom()),
-                    (r.right(), r.bottom() - 4.0),
-                    (r.right(), r.y + 4.0),
-                ];
-                let edge = super::art::smooth(&edge.map(|(x, y)| Pos::new(x, y)), true);
-                let mut around = edge.clone();
-                around.extend(edge.first().copied());
-                p.polyline(&around, 2.6, look.hand.line.alpha(0.9));
-                let (from, to) = (Pos::new(r.x, r.y), Pos::new(r.right(), r.bottom()));
-                p.polygon_shaded(&edge, Shade::Along(from, to, fill.mix(Color::WHITE, 0.10), fill.mix(Color::BLACK, 0.22)));
-                // The folds a palm gets when it bends.
-                for (at, bow) in [(0.42f32, 0.16f32), (0.68, 0.10)] {
-                    if w * at > 9.0 {
-                        let fold = |y: f32, by: f32| Pos::new(r.x + (at - by) * w, r.y + y * r.h);
-                        p.polyline(
-                            &super::art::smooth(&[fold(0.16, 0.0), fold(0.45, bow), fold(0.80, 0.04)], false), 1.5,
-                            look.hand.line.alpha(0.4),
-                        );
-                    }
                 }
             }
         }
@@ -205,5 +253,16 @@ impl Stage {
         let what = if self.kind == Kind::Roots { "Foam" } else { "Mute" };
         let text = format!("\u{2039}  {what} {:.0} %  \u{203a}", mute * 100.0);
         p.text_in(tab, &text, Text::new(10.0, t.text).bold().align(Align::Center));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_hand_holds_what_the_style_needs_and_else_what_attack_says() {
+        assert_eq!((Grip::of("bow", 0.1), Grip::of("pick", 0.1), Grip::of("thumb", 1.0)), (Grip::Bow, Grip::Pick, Grip::Nothing));
+        assert_eq!((Grip::of("finger", 0.2), Grip::of("strum", 0.9)), (Grip::Nothing, Grip::Pick));
     }
 }

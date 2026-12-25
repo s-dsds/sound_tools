@@ -302,18 +302,3 @@ impl Drop for Rig {
 pub fn peak(samples: &[f32]) -> f32 {
     samples.iter().fold(0.0, |m, v| m.max(v.abs()))
 }
-
-/// Whether the engine makes any sound yet. While it is a stand-in, tests that listen end here.
-pub fn sounds(kind: Kind) -> bool {
-    let mut engine = string_engine::Engine::new(kind, SR, BLOCK);
-    engine.note_on(kind.range().0 + 12, 1.0);
-    let (mut l, mut r) = ([0.0f32; BLOCK], [0.0f32; BLOCK]);
-    let heard = (0..40).any(|_| {
-        engine.process(&mut l, &mut r);
-        peak(&l) > 0.0
-    });
-    if !heard {
-        eprintln!("skipped: the engine of {} is silent", kind.name());
-    }
-    heard
-}

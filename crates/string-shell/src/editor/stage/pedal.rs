@@ -17,11 +17,15 @@ pub(super) fn area(b: &Board) -> Rect {
     Rect::new(b.stage.x + 1026.0, b.stage.y + 34.0, 150.0, b.stage.h - 38.0)
 }
 
-pub(super) fn draw(p: &mut Painter, b: &Board, look: &Look, view: View) {
-    let floor = b.stage.bottom() - 16.0;
-    let left = b.stage.x + 1034.0;
+/// The left end of the pedal on the floor.
+fn corner(b: &Board) -> Pos {
+    Pos::new(b.stage.x + 1034.0, b.stage.bottom() - 16.0)
+}
+
+/// What does not move: the base, a flat box with the lamp.
+pub(super) fn base(p: &mut Painter, b: &Board, look: &Look, on: bool) {
+    let Pos { x: left, y: floor } = corner(b);
     let t = &look.theme;
-    // The base: a flat box, higher at the heel.
     let at = |x: f32, y: f32| Pos::new(left + x, floor - y);
     p.shadow(Rect::new(left, floor - 8.0, 134.0, 10.0), 3.0, 9.0, Color::BLACK.alpha(0.7));
     p.polygon(
@@ -31,12 +35,18 @@ pub(super) fn draw(p: &mut Painter, b: &Board, look: &Look, view: View) {
         &[at(2.0, 2.0), at(2.0, 14.5), at(48.0, 20.0), at(86.0, 20.0), at(132.0, 14.5), at(132.0, 2.0)], Color::hex(0x55504a),
     );
     p.line(at(3.0, 14.0), at(48.0, 19.5), 1.2, Color::hex(0xb5aea2));
-    p.circle(at(67.0, 11.0), 3.4, if view.on { t.accent } else { Color::hex(0x2a2521) });
-    if view.on {
+    p.circle(at(67.0, 11.0), 3.4, if on { t.accent } else { Color::hex(0x2a2521) });
+    if on {
         p.circle(at(67.0, 11.0), 7.0, t.accent.alpha(0.25));
     }
     p.text(at(104.0, 8.0), "WAH", Text::new(9.0, Color::hex(0xf6e3bf)).bold().align(Align::Center));
+}
 
+/// What moves with the foot.
+pub(super) fn draw(p: &mut Painter, b: &Board, look: &Look, view: View) {
+    let Pos { x: left, y: floor } = corner(b);
+    let t = &look.theme;
+    let at = |x: f32, y: f32| Pos::new(left + x, floor - y);
     // The treadle turns around its middle; the toe is on the left.
     let lean = (view.at - 0.5) * 0.46;
     let (sin, cos) = lean.sin_cos();
@@ -45,10 +55,8 @@ pub(super) fn draw(p: &mut Painter, b: &Board, look: &Look, view: View) {
     p.polygon(&[at(60.0, 20.0), at(74.0, 20.0), on(5.0, 0.0), on(-5.0, 0.0)], Color::hex(0x2f2a26));
     p.polyline(&[on(-64.0, 1.0), on(64.0, 1.0)], 9.0, Color::hex(0x0e0806));
     p.polyline(&[on(-63.0, 2.5), on(63.0, 2.5)], 4.0, Color::hex(0x7b736a));
-    for i in 0..13 {
-        let x = -60.0 + 10.0 * i as f32;
-        p.line(on(x, 6.5), on(x + 5.0, 6.5), 3.0, Color::hex(0x0e0806));
-    }
+    let ribs: Vec<Pos> = (0..26).map(|i| on(-60.0 + 5.0 * (i / 2 * 2 + i % 2) as f32, if i / 2 % 2 == 0 { 7.5 } else { 5.0 })).collect();
+    p.polyline(&ribs, 2.0, Color::hex(0x0e0806));
 
     // The shoe: a sole as thick as they get, stripes, a round toe.
     let dim = if view.on { 1.0 } else { 0.45 };

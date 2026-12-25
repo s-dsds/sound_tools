@@ -3,6 +3,7 @@
 pub(super) mod edit;
 mod lane;
 mod menu;
+mod shelf;
 
 use super::widgets::{self, ink_on};
 use super::Editor;
@@ -105,7 +106,9 @@ impl Editor {
         ui.p.text_in(row.take_left(56.0), "GROOVE", Text::new(11.0, if on { t.text } else { t.text_dim }).bold());
         self.slots(ui, row.take_left(8.0 * 26.0));
         row.take_left(6.0);
-        self.groove_name(ui, row.take_left(146.0));
+        self.groove_name(ui, row.take_left(122.0));
+        row.take_left(2.0);
+        self.pattern_menu(ui, row.take_left(22.0));
         row.take_left(6.0);
 
         // The grid and the length.

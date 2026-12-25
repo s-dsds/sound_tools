@@ -152,7 +152,7 @@ fn whatever_a_host_sends_comes_out_finite_in_every_block_size() {
 
 #[test]
 fn a_note_sounds_until_it_is_let_go_in_every_dialect() {
-    for kind in Kind::ALL.into_iter().filter(|k| sounds(*k)) {
+    for kind in Kind::ALL {
         let k = middle(kind);
         for (on, off) in [
             (Ev::On(k, 0.8), Ev::Off(k)), (Ev::Midi([0x93, k, 100]), Ev::Midi([0x83, k, 0])), (Ev::On(k, 0.8), Ev::OffAll),
@@ -168,7 +168,7 @@ fn a_note_sounds_until_it_is_let_go_in_every_dialect() {
 
 #[test]
 fn a_pattern_plays_over_a_held_key_and_follows_the_song() {
-    for kind in Kind::ALL.into_iter().filter(|k| sounds(*k)) {
+    for kind in Kind::ALL {
         let mut groove = Groove::empty();
         for step in [0, 4, 8, 12] {
             groove.steps[step] = Step { on: true, velocity: 0.9, length: 1.0, ..Step::OFF };
@@ -188,7 +188,7 @@ fn a_pattern_plays_over_a_held_key_and_follows_the_song() {
 
 #[test]
 fn a_mono_output_gets_the_middle() {
-    for kind in Kind::ALL.into_iter().filter(|k| sounds(*k)) {
+    for kind in Kind::ALL {
         let mut events = EventBuffer::new();
         Ev::On(middle(kind), 1.0).push(&mut events, 0);
         let stereo = Rig::new(kind).block(MAX_FRAMES, 2, &events);

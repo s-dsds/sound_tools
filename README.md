@@ -150,12 +150,94 @@ growls and screeches, with a sub that stays solid underneath. 80 factory presets
 
 How it is built: [docs/design/growl.md](docs/design/growl.md).
 
+## Upright, Offbeat, Wacka and Roots
+
+Four instruments that are players as much as sounds, without a single sample: the strings, the body,
+the pickups, the pedals, the amps and the tape echo are all calculated. Each has its own window, and
+they share how they are played:
+
+- **Hold a note or a chord, choose how it is struck.** The octave of coloured keys at the left end
+  of the keyboard holds the twelve styles of the instrument: hold one for a moment, or turn on Latch
+  to stay in it. Very soft notes are ghosts and very hard ones dig in by themselves (Touch).
+  Overlapping notes hammer or slide.
+- **The right hand** has the keys from C6 (84) up: they strike what the left hand holds. On the
+  guitars down, up, scratched or only some of the strings; on the basses the root, fifth, octave or
+  a ghost of it. Set to Patterns they switch between grooves. A click on a string plays it, too.
+- **Grooves**: hold a key or a chord and the player plays a pattern, locked to the song. Eight per
+  sound, up to 32 steps, each with its style, note, length and loudness. Draw the bars, drag their
+  ends, right-click a step for the rest. The arrow beside the pattern's name has the patterns of all
+  presets. Swing, Feel, Ghosts and Vary keep it from sounding like a machine; Listen holds a chord
+  for you while you edit.
+- **What you see is what plays**: strings swing, fingers go where a player's would. Drag the hand to
+  strike elsewhere, up for more attack, and the palm (or the foam) for more mute.
+- **Presets**: your own are files in `~/.local/share/dsds/<name>/`. Edits can be undone.
+
+How they are built: [docs/design/strings.md](docs/design/strings.md).
+
+## Upright
+
+A jazz double bass: warm and woody for walking lines, close and dirty for funk, trip hop and
+drum'n'bass.
+
+![The Upright editor](docs/upright-editor.png)
+
+- **Styles** (keys C0 to B0): finger, thumb, dig, slap, ghost, mute, harmonic, slide, fall, rake, bow
+  and a knock on the wood.
+- **Strings and body**: steel, gut or nylon; how close they are to the fingerboard, from clean to
+  growling; the size of the box, how long the wood rings, the air out of the f-holes; a microphone at
+  any distance, mixed with the pickup under the bridge.
+- **Walking**: patterns are written in notes of the chord, with "walk" steps that find their own way
+  to the next one. Hold one key and choose the chord, or hold a chord. Double stops are possible too.
+
+## Offbeat
+
+The guitar on the two and the four: reggae and ska skanks, rocksteady picking, bubbling bass-string
+lines, dub chords that vanish into the echo.
+
+![The Offbeat editor](docs/offbeat-editor.png)
+
+- **Styles** (C1 to B1): chop, strum, scratch, double, line, pluck, slide, rake, choke, harmonic,
+  tremolo and splash, which kicks the spring tank.
+- **Chords**: as played puts the notes you hold on the neck as a guitarist would; one finger plays a
+  whole chord from one key; in key plays the chord that belongs there; or single notes. Neck Position
+  and Strings choose the voicing, Chop Length how short a chop is.
+- **Dub desk**: springs, a tape echo with a Throw button for the last hit of a bar, and the stepped
+  high-pass filter to click round in time.
+
+## Wacka
+
+The wah guitar of the seventies: chicka-wacka scratches, tight ninth-chord stabs, chicken picking.
+
+![The Wacka editor](docs/wacka-editor.png)
+
+- **Styles** (C1 to B1): stab, strum, scratch, chuck, hammer, slide, line, bend, shake, rake,
+  harmonic and quack, one slow wow over the whole note. Chords work as in Offbeat.
+- **The foot**: four pedals, and five things that can move them. You (drag the shoe, or use the
+  wheel), your touch, the beat, the strokes of the hand (down closes, up opens), or a line drawn
+  into the groove.
+- **Pedals and amps**: compressor, fuzz before or after the wah, phaser, tremolo, and five amps with
+  seven cabinets.
+
+## Roots
+
+The bass guitar of deep roots and dub: flatwounds, foam under the bridge, all weight and no hurry.
+
+![The Roots editor](docs/roots-editor.png)
+
+- **Styles** (C0 to B0): finger, thumb, mute, pick, ghost, stop, slide, fall, hammer, harmonic,
+  octave and drop, which dives into the floor and goes into the echo.
+- **Low end**: Weight fills in the octave below for big systems, the lows stay in the middle, and
+  the low pass takes off everything above. Drag the foam for shorter, fatter notes.
+- **Dub desk**: tape echo with Throw, springs and the stepped high-pass, as in Offbeat; "Echoes Only"
+  leaves the bass itself alone. A wah for the odd ones.
+
 ## Build and install
 
 Needs a Rust toolchain. On Linux the editors need X11 and OpenGL at run time (XWayland is fine).
 
 ```sh
-scripts/install.sh        # builds and installs Scratch.clap, Repeater.clap, Glitch.clap and Pads.clap in ~/.clap
+# Builds and installs Scratch, Repeater, Glitch, Pads, Growl, Upright, Offbeat, Wacka and Roots (.clap) in ~/.clap:
+scripts/install.sh
 cargo test --workspace    # the GUI tests open short-lived windows when a display is available
 ```
 
@@ -172,6 +254,8 @@ cargo run -p glitch --features dev --bin glitch-dev -- --select 20       # a pad
 cargo run -p glitch --features dev --bin glitch-dev -- --settings        # where the pad keys sit
 cargo run -p pads --features dev --bin pads-dev -- --add-sample 1=loop.wav --layer 2  # a loop layered on the kick
 cargo run -p pads --features dev --bin pads-dev -- --browser ~/Samples  # the browser (options: see src/bin/pads-dev.rs)
+cargo run -p string-shell --features dev --bin string-dev -- --kind wacka --live      # upright, offbeat, wacka or roots
+cargo run -p string-shell --features dev --bin string-dev -- --kind roots --play "33@0=2 40@2*95" --at 0.5  # half a second into two notes
 # Every factory move rendered on a file, to listen to the engine without a host:
 cargo run --release -p scratch-engine --features decode --example render -- in.flac out.wav 20 95
 # A scripted Repeater demo over a file:
@@ -183,6 +267,7 @@ cargo run --release -p drum-synth --example drum-demo -- target/demo/drum-synth
 # The Pads factory kit playing a beat; with --loop, a file sliced at its transients onto bank B:
 cargo run --release -p pads-engine --example pads-render -- out.wav [bpm] [--loop FILE]
 cargo run --release -p bass-engine --example growl-demo      # three mini tracks and a clip of every Growl preset
+cargo run --release -p string-engine --example instrument-render -- target/demo/strings groove  # the four string instruments
 ```
 
 ## Layout
@@ -199,6 +284,10 @@ cargo run --release -p bass-engine --example growl-demo      # three mini tracks
 | `crates/wavetable` | Band-limited wavetables: factory tables, import from audio, the unison oscillator with warps and FM. |
 | `crates/bass-fx` | Filters and effects for heavy bass. |
 | `crates/bass-engine` | The Growl sound: parameters, patches, voices, modulation, effect rack, factory presets, resampling. No plugin or UI code. |
+| `crates/string-model` | Plucked, bowed, slapped and muted strings, magnetic pickups and the body of the double bass. |
+| `crates/amp-kit` | Guitar and bass gear: wahs, fuzz, compressor, amps, cabinets, tremolo, springs, tape echo and the filters of a dub desk. |
+| `crates/string-engine` | The sound of Upright, Offbeat, Wacka and Roots: the player (fingerings, chords, styles, grooves), voices, rack, factory presets. No plugin or UI code. |
+| `crates/string-shell` | The plugin around it: parameters, sound with undo, preset library, audio processor, and the editor with the four looks. |
 | `crates/plugin-kit` | CLAP plumbing shared by all plugins, on top of `clack`: parameters, host edits, host transport and song position, stereo in-place audio, editor window hosting, the tape view, the file browser. |
 | `crates/ui-kit` | Immediate-mode UI toolkit: `baseview` window, `femtovg` drawing, widgets. |
 | `plugins/scratch` | The Scratch plugin: parameters, saved state, audio processor, editor. |
@@ -206,6 +295,7 @@ cargo run --release -p bass-engine --example growl-demo      # three mini tracks
 | `plugins/glitch` | The Glitch plugin: parameters, saved pads, audio processor, editor. |
 | `plugins/pads` | The Pads plugin: parameters, kit document with undo, background sample loading, kit files, audio processor, editor. |
 | `plugins/growl` | The Growl plugin: parameters, sound with undo, preset library, background resampling and import, audio processor, editor. |
+| `plugins/upright`, `offbeat`, `wacka`, `roots` | The four string instruments: a name, an id and a look each; the rest is in `crates/string-shell`. |
 
 The audio thread never allocates, locks or frees: edits are compiled off-thread into a `Program`
 and swapped in whole.

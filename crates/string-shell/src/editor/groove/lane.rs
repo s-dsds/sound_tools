@@ -302,7 +302,10 @@ impl Editor {
         } else {
             Rect::new(bar.x + 1.0, bar.y - 13.0, cells.width() - 3.0, 12.0)
         };
-        let style = if inside { Text::new(9.5, ink_on(color.mix(ui.theme.well, 0.38))) } else { plain };
+        let mut style = if inside { Text::new(9.5, ink_on(color.mix(ui.theme.well, 0.38))) } else { plain };
+        if ui.p.text_width(name, style) > room.w {
+            style.size = 8.4;
+        }
         // As many letters as fit; dots would take the room of two.
         let mut end = name.len();
         while end > 0 && ui.p.text_width(&name[..end], style) > room.w {

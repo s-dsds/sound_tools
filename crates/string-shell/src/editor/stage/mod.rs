@@ -19,13 +19,14 @@ use art::Art;
 use dsp_kit::spec::note_name;
 use plugin_kit::Edit;
 use string_engine::kind::MAX_STRINGS;
-use string_engine::params::{hand as right, pickup, wah, HAND, PICKUP, WAH};
+use string_engine::params::{hand as right, pickup, play, wah, HAND, PICKUP, PLAY, WAH};
 use string_engine::{Kind, Telemetry};
 use ui_kit::{Align, Color, MouseCursor, Painter, Pos, Rect, Text, Ui};
 
 const PLACE: usize = HAND.at(right::PLACE);
 const HARD: usize = HAND.at(right::HARD);
 const MUTE: usize = HAND.at(right::MUTE);
+const STYLE: usize = PLAY.at(play::STYLE);
 const PEDAL: usize = WAH.at(wah::PEDAL);
 /// How far the pointer goes up for all of Attack, and for all of the pedal.
 const ATTACK_PX: f32 = 130.0;
@@ -172,6 +173,7 @@ pub(super) struct Stage {
     /// Goes up with every frame in which strings move.
     tick: u32,
     pub drag: Option<Drag>,
+    grip: hand::Grip,
 }
 
 impl Stage {
@@ -197,19 +199,19 @@ impl Stage {
             time: 0.0,
             tick: 0,
             drag: None,
+            grip: hand::Grip::default(),
         }
     }
 
-    /// Takes in what the engine reports; None while it is silent. `still`: a snapshot, in which
-    /// everything is as if just struck.
-    pub fn follow(&mut self, tel: Option<&Telemetry>, time: f64, dt: f32, still: bool) {
+    /// Takes in what the engine reports; None while it is silent.
+    pub fn follow(&mut self, tel: Option<&Telemetry>, time: f64, dt: f32) {
         self.time = time;
         for (i, swing) in self.swings.iter_mut().enumerate() {
             let level = tel.map_or(0.0, |t| t.strings[i].level).clamp(0.0, 1.0);
             if let Some(view) = tel.map(|t| t.strings[i]) {
                 if view.hits != swing.hits {
                     swing.hits = view.hits;
-                    swing.since = if still { time - 0.05 } else { time };
+                    swing.since = time;
                     swing.place = tel.map_or(0.7, |t| t.place).clamp(0.05, 0.98);
                     if i < self.board.count {
                         self.aim = i;
@@ -249,8 +251,10 @@ impl Stage {
 
 impl Editor {
     pub(super) fn stage(&mut self, ui: &mut Ui, area: Rect) {
-        self.play_stage(ui, area);
         let tel = self.playing.then_some(self.tel);
+        let style = tel.map_or(self.core.params.get(STYLE) as usize, |t| usize::from(t.style));
+        self.stage.grip = self.kind.styles().get(style).map_or_else(Default::default, |s| hand::Grip::of(s.key, self.position(HARD)));
+        self.play_stage(ui, area);
         let s = &self.stage;
         let (place, hard, mute) = (self.position(PLACE), self.position(HARD), self.position(MUTE));
         let hover = ui.hovers(area).then_some(ui.input.mouse);
@@ -263,8 +267,9 @@ impl Editor {
             pedal::View { at: (at.clamp(0.0, 1.0) * 80.0).round() / 80.0, on: self.is_on(WAH.at(wah::ON)), held }
         });
         let spot = hover.filter(|_| s.drag.is_none()).and_then(|at| self.target(at)).filter(|t| *t == Drag::Strings);
-        // Hundreds of shapes that only change with the pickup.
-        let tag = lit.iter().fold(0, |all, on| all * 2 + u64::from(*on));
+        // Hundreds of shapes that only change with the pickup, the foam and the lamp of the pedal.
+        let foam = if self.kind == Kind::Roots { (mute * 200.0).round() } else { 0.0 };
+        let tag = lit.iter().chain(pedal.as_ref().map(|p| &p.on)).fold(foam as u64, |all, on| all * 2 + u64::from(*on));
         ui.p.still("instrument", area, tag, |p| {
             s.art.paint(p);
             match s.kind {
@@ -273,7 +278,13 @@ impl Editor {
                 Kind::Roots => roots::pickups(p, &s.board, lit),
                 Kind::Upright => {}
             }
+            if s.kind == Kind::Roots {
+                s.foam(p, foam / 200.0);
+            }
             s.string_shadows(p);
+            if let Some(view) = &pedal {
+                pedal::base(p, &s.board, s.look, view.on);
+            }
         });
         ui.p.clipped(area, |p| {
             s.strings(p, tel.as_ref(), self.look);
@@ -537,14 +548,14 @@ mod tests {
         let mut tel = Telemetry { strokes: 1, ..Telemetry::default() };
         tel.strings[2].hits = 1;
         tel.strings[2].level = 0.5;
-        s.follow(Some(&tel), 1.0, 0.033, false);
+        s.follow(Some(&tel), 1.0, 0.033);
         assert!(s.is_moving() && s.aim == 2 && s.swings[2].amount > 0.5 && s.swings[1].amount == 0.0);
         for k in 0..60 {
-            s.follow(None, 1.0 + 0.033 * f64::from(k), 0.033, false);
+            s.follow(None, 1.0 + 0.033 * f64::from(k), 0.033);
         }
         assert!(!s.is_moving());
         tel.strings[0].level = f32::NAN;
-        s.follow(Some(&tel), 9.0, 0.033, false);
+        s.follow(Some(&tel), 9.0, 0.033);
         assert!(s.swings.iter().all(|s| s.amount.is_finite()));
     }
 }

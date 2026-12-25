@@ -343,7 +343,8 @@ impl<A: App> WindowHandler for Handler<A> {
                         s.kept.show(&mut s.canvas, s.fonts, width, height, s.theme.bg);
                         s.canvas.flush();
                         if let Ok(whole) = s.canvas.screenshot() {
-                            let far = |a: u8, b: u8| a.abs_diff(b) > 2;
+                            // See-through edges round a little differently when painted in parts.
+                            let far = |a: u8, b: u8| a.abs_diff(b) > 4;
                             let off: Vec<usize> = image.pixels().zip(whole.pixels()).enumerate().filter(|(_, (a, b))| far(a.r, b.r) || far(a.g, b.g) || far(a.b, b.b)).map(|(i, _)| i).collect();
                             if let Some(first) = off.first() {
                                 let (x, y) = (first % image.width(), first / image.width());

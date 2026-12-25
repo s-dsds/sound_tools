@@ -7,8 +7,8 @@ use dsp_kit::spec::note_name;
 use string_engine::{Kind, Telemetry};
 use ui_kit::{Align, Color, Painter, Pos, Rect, Text};
 
-/// Points along a swinging string.
-const PARTS: usize = 22;
+/// Points along a swinging string: up to where it was plucked, and from there to the bridge.
+const PARTS: (usize, usize) = (8, 4);
 /// How long after it is struck a string still has the corner of the pluck, in seconds.
 const CORNER: f64 = 0.4;
 
@@ -26,10 +26,10 @@ struct Wire {
 fn wire(kind: Kind) -> Wire {
     let hex = Color::hex;
     match kind {
-        Kind::Upright => Wire { width: (4.2, 2.6), wound: hex(0xc9d2dd), plain: hex(0xe6dcc6), first_plain: 4, reach: 12.0 },
-        Kind::Offbeat => Wire { width: (2.8, 1.2), wound: hex(0xe8dcc0), plain: hex(0xf6f3ea), first_plain: 3, reach: 6.5 },
-        Kind::Wacka => Wire { width: (2.8, 1.2), wound: hex(0xf0dcb4), plain: hex(0xfaf4e4), first_plain: 3, reach: 6.5 },
-        Kind::Roots => Wire { width: (4.6, 2.6), wound: hex(0xd2cdb8), plain: hex(0xe6e1cf), first_plain: 4, reach: 11.0 },
+        Kind::Upright => Wire { width: (4.2, 2.6), wound: hex(0xc9d2dd), plain: hex(0xe6dcc6), first_plain: 4, reach: 13.0 },
+        Kind::Offbeat => Wire { width: (2.8, 1.2), wound: hex(0xe8dcc0), plain: hex(0xf6f3ea), first_plain: 3, reach: 7.5 },
+        Kind::Wacka => Wire { width: (2.8, 1.2), wound: hex(0xf0dcb4), plain: hex(0xfaf4e4), first_plain: 3, reach: 7.5 },
+        Kind::Roots => Wire { width: (4.6, 2.6), wound: hex(0xd2cdb8), plain: hex(0xe6e1cf), first_plain: 4, reach: 13.0 },
     }
 }
 
@@ -53,7 +53,8 @@ impl Stage {
         if self.swings.iter().any(|s| s.amount > 0.0) {
             let from = (0..b.count).filter(|i| self.swings[*i].amount > 0.0).map(|i| b.x(Self::fret(tel, i))).fold(b.bridge, f32::min);
             let half = b.bridge_half + wire.reach + 6.0;
-            p.together(Rect::new(from - 4.0, b.mid - half, b.bridge - from + 8.0, 2.0 * half), self.tick);
+            // The blur is so pointed at both ends that its smooth edge reaches some pixels past them.
+            p.together(Rect::new(from - 10.0, b.mid - half, b.bridge - from + 20.0, 2.0 * half), self.tick);
         }
         for i in 0..b.count {
             self.string(p, tel, &wire, i);
@@ -94,22 +95,27 @@ impl Stage {
         let open = b.nut + (b.bridge - b.nut) * place;
         let plucked = ((open - stop.x) / (b.bridge - stop.x)).clamp(0.1, 0.95);
         let line = |by: f32| -> Vec<Pos> {
-            (0..=PARTS)
+            (0..=PARTS.0 + PARTS.1)
                 .map(|k| {
-                    let u = k as f32 / PARTS as f32;
+                    let (before, after) = (k.min(PARTS.0) as f32 / PARTS.0 as f32, k.saturating_sub(PARTS.0) as f32 / PARTS.1 as f32);
+                    let u = plucked * before + (1.0 - plucked) * after;
                     let x = stop.x + (b.bridge - stop.x) * u;
                     Pos::new(x, b.y(i, x) + far * shape(u, plucked, round) * by)
                 })
                 .collect()
         };
-        if stop.x > b.nut {
-            draw_wire(p, &[at(b.nut), stop], width, color);
-        }
         // Too fast to see: a blur between the two ends of its way, and the string in it.
         let mut blur = line(1.0);
         blur.extend(line(-1.0).into_iter().rev());
-        p.polygon(&blur, color.alpha(0.26));
-        draw_wire(p, &line(phase.sin()), width * 0.9, color);
+        p.polygon(&blur, color.alpha(0.34));
+        // It is slowest at the ends of its way: there it shows on light wood too.
+        blur.push(blur[0]);
+        p.polyline(&blur, 1.0, color.mix(Color::BLACK, 0.55).alpha(0.55));
+        let mut wire = line(phase.sin());
+        if stop.x > b.nut {
+            wire.insert(0, at(b.nut));
+        }
+        draw_wire(p, &wire, width, color);
     }
 
     fn fingers(&self, p: &mut Painter, tel: &Telemetry, look: &Look) {
