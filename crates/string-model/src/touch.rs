@@ -9,6 +9,9 @@ use crate::pair::Pair;
 use crate::waves::{Waves, MASK};
 
 const POINTS: usize = 3;
+/// Where they are across its width. Not evenly: a partial with a node under every one of them would
+/// ring on through a dead string as a whistle, and evenly spaced points share the nodes of many.
+const SPREAD: [f64; POINTS] = [-0.5, -0.2, 0.5];
 
 /// A soft thing on the string. All lengths in metres, from the bridge.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -96,7 +99,7 @@ impl Damper {
             let mut at = [0usize; POINTS];
             let mut n = 0;
             for i in 0..POINTS {
-                let x = w.place + w.width * (i as f64 / (POINTS - 1) as f64 - 0.5);
+                let x = w.place + w.width * SPREAD[i];
                 let k = ((x * cells).round().max(1.0) as usize).max(if n > 0 { at[n - 1] + 1 } else { 1 });
                 if k < free {
                     at[n] = k;

@@ -169,6 +169,31 @@ fn a_dead_string_thuds_and_a_palm_shortens() {
 }
 
 #[test]
+fn no_partial_slips_through_under_resting_fingers() {
+    let mut worst = (0.0, String::new());
+    // Laid on the strings wherever a hand may be, not pressed down, and in front of a stop.
+    let open = (2..=14).map(|f| (0.0, f64::from(f)));
+    let stopped = (0..=5).flat_map(|stop| (stop + 2..=stop + 5).map(move |f| (f64::from(stop), f64::from(f))));
+    for (string, (stop, fret)) in open.chain(stopped).flat_map(|at| (0..6).map(move |s| (s, at))) {
+        let mut rig = guitar();
+        let s = rig.string(string);
+        s.stop(0.0);
+        let place = 2.0 * s.node(2) * 2f64.powf(-fret / 12.0);
+        s.stop(stop);
+        s.touch(0, Touch::fingers(place, 0.55));
+        run(&mut rig, 0.02);
+        rig.string(string).pluck(&Pluck { tip: Tip::PICK, place: 0.12, ..Default::default() });
+        let (x, _) = run(&mut rig, 0.4);
+        let left = peak(&x[(0.3 * RATE) as usize..]) / peak(&x[..2400]);
+        if left > worst.0 {
+            worst = (left, format!("string {string}, stopped at {stop}, fingers at fret {fret}"));
+        }
+    }
+    println!("{:.0} dB: {}", 20.0 * worst.0.log10(), worst.1);
+    assert!(worst.0 < 0.0032, "a whistle is left, {:.0} dB under the stroke: {}", 20.0 * worst.0.log10(), worst.1);
+}
+
+#[test]
 fn the_left_hand_changes_the_note_without_a_click() {
     type Move = fn(&mut StringVoice);
     let moves: [(&str, Move, f64); 7] = [
