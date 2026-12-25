@@ -19,6 +19,8 @@ pub const POINTS: usize = 32;
 pub const WOBBLE_STEPS: usize = 16;
 /// Most steps of the step sequencer.
 pub const SEQ_STEPS: usize = 32;
+/// What oscillators of a new patch play.
+pub const FIRST_TABLE: &str = "saw_square";
 
 /// A point of a [`Curve`].
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -210,4 +212,155 @@ pub struct Patch {
 /// Parameter values by key, for saving.
 pub fn values_by_key(values: &Values) -> BTreeMap<String, f64> {
     params::table().iter().zip(values).map(|(p, v)| (p.key.clone(), f64::from(*v))).collect()
+}
+
+impl Default for Patch {
+    fn default() -> Self {
+        Self::init()
+    }
+}
+
+/// Building, and putting right what came from outside.
+impl Patch {
+    /// The starting point of a new sound: one saw and the sub.
+    pub fn init() -> Self {
+        let mut patch = Self {
+            name: "Init".into(),
+            category: "Init".into(),
+            values: params::defaults(),
+            tables: std::array::from_fn(|_| TableRef::Factory(FIRST_TABLE.into())),
+            lfos: std::array::from_fn(|_| Curve::sine()),
+            wobble: Wobble(vec![WobbleStep { length: params::RATE_1_4 as u8, rate: params::RATE_1_8 as u8, shape: WobbleShape::Sine, low: 0.0, high: 1.0 }; 4]),
+            steps: Steps(vec![1.0, 0.0, 0.5, 0.0, 0.75, 0.0, 0.25, 0.0]),
+            slots: Vec::new(),
+            macro_names: std::array::from_fn(|i| format!("Macro {}", i + 1)),
+            fx_order: Fx::ALL,
+        };
+        patch.set("osc1_on", 1.0);
+        patch
+    }
+
+    /// An init patch with a name, for building presets.
+    pub fn named(name: &str, category: &str) -> Self {
+        Self { name: name.into(), category: category.into(), ..Self::init() }
+    }
+
+    /// Sets a parameter by key ("filter1_cutoff") to a plain value; it is brought in range.
+    ///
+    /// # Panics
+    /// If there is no such parameter: only for keys known to be right.
+    pub fn set(&mut self, key: &str, value: f32) -> &mut Self {
+        let i = params::index_of(key).unwrap_or_else(|| panic!("no parameter {key:?}"));
+        self.values[i] = params::table()[i].spec.sanitize(value);
+        self
+    }
+    /// [`set`](Self::set) for building in one expression.
+    pub fn with(mut self, key: &str, value: f32) -> Self {
+        self.set(key, value);
+        self
+    }
+    /// The value of a parameter by key; None if there is no such parameter.
+    pub fn get(&self, key: &str) -> Option<f32> {
+        params::index_of(key).map(|i| self.values[i])
+    }
+    /// Picks a list entry by its label ("Ladder 24"), ignoring case.
+    ///
+    /// # Panics
+    /// If the parameter or the label does not exist.
+    pub fn pick(self, key: &str, label: &str) -> Self {
+        let i = params::index_of(key).unwrap_or_else(|| panic!("no parameter {key:?}"));
+        let v = match params::table()[i].spec.shape {
+            dsp_kit::spec::Shape::Choice(labels) => labels.iter().position(|l| l.eq_ignore_ascii_case(label)),
+            _ => None,
+        };
+        let v = v.unwrap_or_else(|| panic!("{key} has no choice {label:?}"));
+        self.with(key, v as f32)
+    }
+    /// Turns blocks on ("osc2", "filter1", "delay").
+    pub fn on(mut self, blocks: &[&str]) -> Self {
+        for b in blocks {
+            self.set(&format!("{b}_on"), 1.0);
+        }
+        self
+    }
+    /// Osc `osc` (from 0) plays a factory table.
+    pub fn table(mut self, osc: usize, key: &str) -> Self {
+        self.tables[osc] = TableRef::Factory(key.into());
+        self
+    }
+    pub fn lfo(mut self, lfo: usize, curve: Curve) -> Self {
+        self.lfos[lfo] = curve;
+        self
+    }
+    /// Adds a plain connection.
+    pub fn route(self, source: Source, target: &str, amount: f32) -> Self {
+        self.slot(Slot { source, target: target.into(), amount, centered: false, bend: 0.0, via: None, off: false })
+    }
+    pub fn slot(mut self, slot: Slot) -> Self {
+        assert!(params::index_of(&slot.target).is_some(), "no parameter {:?}", slot.target);
+        self.slots.push(slot);
+        self
+    }
+    /// The wobble lane from (length, rate, shape, low, high), lengths and rates by label ("1/8T").
+    pub fn lane(mut self, steps: &[(&str, &str, WobbleShape, f32, f32)]) -> Self {
+        let rate = |label: &str| {
+            params::RATE_LABELS.iter().position(|l| *l == label).unwrap_or_else(|| panic!("no rate {label:?}")) as u8
+        };
+        self.wobble = Wobble(steps.iter().map(|&(length, r, shape, low, high)| WobbleStep { length: rate(length), rate: rate(r), shape, low, high }).collect());
+        self
+    }
+    /// Names a macro and sets it.
+    pub fn macro_knob(mut self, index: usize, name: &str, value: f32) -> Self {
+        self.macro_names[index] = name.into();
+        self.with(&format!("macro{}", index + 1), value)
+    }
+
+    /// Brings everything in range: values, curves, patterns, tables, at most [`SLOTS`]
+    /// connections to parameters that can be moved, each effect once.
+    pub fn sanitize(&mut self) {
+        for (v, p) in self.values.iter_mut().zip(params::table()) {
+            *v = p.spec.sanitize(*v);
+        }
+        for t in &mut self.tables {
+            if let TableRef::User(u) = t {
+                let good = !u.samples.is_empty()
+                    && u.samples.len() % wavetable::FRAME == 0
+                    && u.samples.len() <= wavetable::FRAME * wavetable::MAX_FRAMES
+                    && u.samples.iter().all(|&x| crate::file::storable(x) == x);
+                if !good {
+                    let mut samples: Vec<f32> = u.samples.iter().take(wavetable::FRAME * wavetable::MAX_FRAMES).map(|&x| crate::file::storable(x)).collect();
+                    samples.resize(samples.len().max(1).next_multiple_of(wavetable::FRAME), 0.0);
+                    *t = TableRef::User(Arc::new(UserTable { name: u.name.clone(), samples }));
+                }
+            }
+        }
+        for c in &mut self.lfos {
+            c.sanitize();
+        }
+        self.wobble.0.truncate(WOBBLE_STEPS);
+        if self.wobble.0.is_empty() {
+            self.wobble = Self::init().wobble;
+        }
+        let unit = |v: f32| if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 };
+        let last_rate = (params::RATE_BEATS.len() - 1) as u8;
+        for s in &mut self.wobble.0 {
+            *s = WobbleStep { length: s.length.min(last_rate), rate: s.rate.min(last_rate), shape: s.shape, low: unit(s.low), high: unit(s.high) };
+        }
+        self.steps.0.truncate(SEQ_STEPS);
+        if self.steps.0.is_empty() {
+            self.steps.0.push(0.0);
+        }
+        for s in &mut self.steps.0 {
+            *s = unit(*s);
+        }
+        self.slots.retain(|s| params::index_of(&s.target).is_some_and(|i| params::table()[i].modulatable()));
+        self.slots.truncate(SLOTS);
+        for s in &mut self.slots {
+            s.amount = if s.amount.is_finite() { s.amount.clamp(-1.0, 1.0) } else { 0.0 };
+            s.bend = if s.bend.is_finite() { s.bend.clamp(-1.0, 1.0) } else { 0.0 };
+        }
+        if Fx::ALL.iter().any(|f| !self.fx_order.contains(f)) {
+            self.fx_order = Fx::ALL;
+        }
+    }
 }
