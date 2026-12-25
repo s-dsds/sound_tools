@@ -38,7 +38,7 @@ impl Editor {
         rest.take_top(6.0);
         let grids = rest.take_bottom(72.0);
         rest.take_bottom(7.0);
-        let knobs = rest.take_right(96.0);
+        let knobs = rest.take_right(140.0);
         rest.take_right(6.0);
         self.lane_steps(ui, rest);
         self.lane_side(ui, knobs);
@@ -93,12 +93,12 @@ impl Editor {
         self.choice(ui, first + wobble::MODE, row.take_right(68.0));
     }
 
-    /// Smooth and Depth, and the rate key held.
+    /// Smooth, Depth and Shift, and the rate key held.
     fn lane_side(&mut self, ui: &mut Ui, area: Rect) {
         let t = ui.theme;
         let first = WOBBLE.at(0, 0);
         let mut rest = area;
-        self.knob_row(ui, first, rest.take_top(62.0), &[(wobble::SMOOTH, "Smooth"), (wobble::DEPTH, "Depth")]);
+        self.knob_row(ui, first, rest.take_top(62.0), &[(wobble::SMOOTH, "Smooth"), (wobble::DEPTH, "Depth"), (wobble::SHIFT, "Shift")]);
         rest.take_top(6.0);
         let held = self.tel.wobble_key.filter(|_| self.playing).and_then(|k| RATE_KEY_NAMES.get(usize::from(k)));
         let plate = rest.take_top(28.0);
@@ -116,6 +116,12 @@ impl Editor {
         self.hover(ui, plate, "Hold a key from C6 to B6 to play the speed of the wobble by hand, over the pattern.");
     }
 
+    /// How far Rate Shift moves the speeds just now, in entries of the list.
+    fn rate_shift(&self) -> isize {
+        let index = WOBBLE.at(0, wobble::SHIFT);
+        self.core.params.def(index).from_normalized(f64::from(self.live(index))).round() as isize
+    }
+
     /// Beats from the start of the lane to the playhead.
     fn lane_playhead(&mut self) -> Option<f64> {
         if !self.playing {
@@ -127,7 +133,7 @@ impl Editor {
         let speed = SPEEDS[(self.core.params.get(WOBBLE.at(0, wobble::SPEED)) as usize).min(4)];
         let cycle = match self.tel.wobble_key {
             Some(key) => RATE_KEY_NAMES.get(usize::from(key)).and_then(|n| RATE_LABELS.iter().position(|l| l == n)).map_or(1.0, |i| RATE_BEATS[i]),
-            None => lane_edit::beats(steps[at].rate) / speed,
+            None => lane_edit::beats(shifted(steps[at].rate, self.rate_shift())) / speed,
         };
         self.lane.follower.follow(at, self.tel.wobble_phase.clamp(0.0, 1.0), cycle);
         let start: f64 = steps[..at].iter().map(|s| lane_edit::beats(s.length)).sum();
@@ -158,13 +164,14 @@ impl Editor {
         let depth = self.live(first + wobble::DEPTH);
         let smooth = self.live(first + wobble::SMOOTH);
         let speed = SPEEDS[(self.core.params.get(first + wobble::SPEED) as usize).min(4)];
+        let shift = self.rate_shift();
         for (i, (step, (from, to))) in steps.iter().zip(lane_edit::spans(&steps)).enumerate() {
             let cell = Rect::new(inner.x + inner.w * from, inner.y, inner.w * (to - from), inner.h);
             let on = i == self.lane.selected;
             if on {
                 ui.p.rrect(cell.inset_xy(1.0, 0.0), 3.0, LIME.alpha(0.1));
             }
-            let line = step_line(Rect::new(cell.x, wave.y, cell.w, wave.h), step, speed, smooth, depth);
+            let line = step_line(Rect::new(cell.x, wave.y, cell.w, wave.h), &WobbleStep { rate: shifted(step.rate, shift), ..*step }, speed, smooth, depth);
             let lit = playing_step == Some(i);
             let color = if on || lit { LIME } else { LIME.mix(t.panel, 0.4) };
             look::fill_to(&mut ui.p, &line, wave.bottom(), (wave.y, wave.bottom()), color.alpha(if on { 0.42 } else { 0.24 }));
@@ -330,6 +337,11 @@ impl Editor {
     }
 }
 
+/// The speed `by` entries further down the list, as the engine moves it.
+fn shifted(rate: u8, by: isize) -> u8 {
+    usize::from(rate).saturating_add_signed(by).min(RATE_BEATS.len() - 1) as u8
+}
+
 /// The wobbles of a step as a line in `rect`.
 fn step_line(rect: Rect, step: &WobbleStep, speed: f64, smooth: f32, depth: f32) -> Vec<Pos> {
     let cycles = (lane_edit::beats(step.length) / lane_edit::beats(step.rate) * speed) as f32;
@@ -348,6 +360,11 @@ fn step_line(rect: Rect, step: &WobbleStep, speed: f64, smooth: f32, depth: f32)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_shifted_speed_stays_in_the_list() {
+        assert_eq!((shifted(5, 3), shifted(5, -9), shifted(20, 1), shifted(255, 0)), (8, 0, 20, 20));
+    }
 
     #[test]
     fn a_step_is_drawn_between_its_ends_and_opens_as_often_as_it_wobbles() {

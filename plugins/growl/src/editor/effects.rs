@@ -20,7 +20,7 @@ struct Face {
 
 fn face(fx: Fx) -> Face {
     let (kind, rows): (Option<usize>, &[&[(usize, &str)]]) = match fx {
-        Fx::Dist1 | Fx::Dist2 => (Some(dist::KIND), &[&[(dist::DRIVE, "Drive"), (dist::BIAS, "Bias"), (dist::TONE, "Tone"), (dist::MIX, "Mix")]]),
+        Fx::Dist1 | Fx::Dist2 => (Some(dist::KIND), &[&[(dist::DRIVE, "Drive"), (dist::BIAS, "Bias"), (dist::TONE, "Tone"), (dist::LOWCUT, "Low cut"), (dist::MIX, "Mix")]]),
         Fx::Filter => (
             Some(fxfilter::KIND),
             &[&[(fxfilter::CUTOFF, "Cutoff"), (fxfilter::RESO, "Reso"), (fxfilter::DRIVE, "Drive"), (fxfilter::MORPH, "Morph"), (fxfilter::MIX, "Mix")]],
@@ -171,7 +171,9 @@ impl Editor {
         ui.p.text_in(inner.take_top(HEAD_H), "OUTPUT", Text::new(11.5, t.text).bold());
         inner.take_top(4.0);
         self.switch(ui, first + master::SPLIT, inner.take_top(18.0), "Low split");
-        inner.take_top(5.0);
+        inner.take_top(4.0);
+        self.switch(ui, first + master::SUB_ONLY, inner.take_top(18.0), "Sub owns lows");
+        inner.take_top(4.0);
         self.knob_row(ui, first, inner.take_top(62.0), &[(master::SPLIT_FREQ, "Split at"), (master::WIDTH, "Width")]);
         inner.take_top(10.0);
         look::heading(ui, inner.take_top(14.0), "CLIP");
