@@ -3,7 +3,9 @@
 use crate::env::Env;
 use crate::gen::{Noise, Sub};
 use crate::lfo::{Lfo, Time};
-use crate::matrix::{Knobs, Sources, Stage};
+use crate::fade::{deposit, pan, Fade, Ghost, Leaving, Wiring};
+pub use crate::fade::{Pair, OVER, SILENCE, STEP};
+use crate::matrix::{Knobs, Signals, Stage};
 use crate::params::{self, env, filter, lfo, noise, osc, sub, voice, Values, ENV, FILTER, LFO, NOISE, OSC, SUB, VOICE};
 use crate::patch::{Source, LFOS, OSCS};
 use crate::program::Program;
@@ -11,23 +13,15 @@ use crate::wobble::{soft, Rng};
 use bass_fx::{FilterKind, FilterSettings};
 use wavetable::{FmMode, Osc, OscTarget, Warp};
 
-/// Host frames of a control step, and the same at the voices' doubled rate.
-pub const STEP: usize = 32;
-pub const OVER: usize = 2 * STEP;
-
 /// Loudness of a source at Level 100 %: room for a few of them together.
 const LEVEL: f32 = 0.7;
-/// What reaches each filter from a source sent to both.
-const BOTH: f32 = 0.707;
 /// Fade of a voice that is stolen, retriggered or choked.
 const FADE: f64 = 0.003;
+/// Fade of a filter being switched.
+const SWITCH: f64 = 0.004;
 /// Drift at 100 %, in semitones either way, and how long it takes to get somewhere else.
 const DRIFT: f32 = 0.25;
 const DRIFT_TIME: f64 = 0.4;
-
-pub type Block = [f32; OVER];
-pub type Pair = [Block; 2];
-pub const SILENCE: Pair = [[0.0; OVER]; 2];
 
 /// What voices are mixed into.
 pub struct Buses {
@@ -39,9 +33,15 @@ pub struct Buses {
 pub struct Context<'a> {
     pub time: Time,
     pub program: &'a Program,
+    /// The program before, for the wavetables that are fading out.
+    pub before: &'a Program,
+    /// Oscillators whose wavetable is another one from this step on.
+    pub changed: [bool; OSCS],
+    /// A new program waits for the fades to end: no new ones now.
+    pub waiting: bool,
     pub knobs: &'a Knobs,
     /// The sources all voices share, at their places; the rest is not read.
-    pub shared: &'a Sources,
+    pub shared: &'a Signals,
     pub sample_rate: f64,
 }
 
@@ -73,18 +73,29 @@ pub struct Voice {
     pub pitch: f32,
     envs: [Env; env::COPIES],
     pub lfos: [Lfo; LFOS],
-    pub sources: Sources,
+    pub signals: Signals,
     /// Every parameter as this voice hears it.
     pub values: Values,
     oscs: [Osc; OSCS],
     playing: [bool; OSCS],
+    /// How each oscillator is connected, and what it was before while that fades out.
+    wiring: [Wiring; OSCS],
+    ghosts: [Option<Ghost>; OSCS],
     sub: Sub,
     sub_gain: f32,
+    /// Shape and route of the sub, and the ones before while they fade out.
+    sub_way: (usize, usize),
+    sub_leaving: Option<Leaving<(usize, usize)>>,
     noise: Noise,
     noise_gain: [f32; 2],
-    filters: [bass_fx::Filter; filter::COPIES],
-    filtering: [bool; filter::COPIES],
-    routing: f32,
+    noise_route: usize,
+    noise_leaving: Option<Leaving<usize>>,
+    pub(crate) filters: [bass_fx::Filter; filter::COPIES],
+    /// How far each filter is switched on, and how far its input is let in: a comb handed a sound
+    /// in full from one moment to the next would give the edge back a delay later.
+    pub(crate) filtering: [f32; filter::COPIES],
+    pub(crate) fed: [f32; filter::COPIES],
+    pub(crate) routing: f32,
     drift: [(f32, f32); OSCS],
     drift_phase: f64,
     rng: Rng,
@@ -108,16 +119,23 @@ impl Voice {
             pitch: 36.0,
             envs: Default::default(),
             lfos: Default::default(),
-            sources: [0.0; Source::COUNT],
+            signals: Signals::default(),
             values: params::defaults(),
             oscs: std::array::from_fn(|_| Osc::new(rate)),
             playing: [false; OSCS],
+            wiring: Default::default(),
+            ghosts: Default::default(),
+            sub_way: (0, 0),
+            sub_leaving: None,
+            noise_route: 0,
+            noise_leaving: None,
+            fed: [1.0; filter::COPIES],
             sub: Sub::default(),
             sub_gain: 0.0,
             noise: Noise::new(rate),
             noise_gain: [0.0; 2],
             filters: std::array::from_fn(|_| bass_fx::Filter::new(rate)),
-            filtering: [false; filter::COPIES],
+            filtering: [0.0; filter::COPIES],
             routing: 0.0,
             drift: Default::default(),
             drift_phase: 0.0,
@@ -134,7 +152,9 @@ impl Voice {
         self.fade = None;
         self.envs = Default::default();
         self.lfos = Default::default();
-        self.sources = [0.0; Source::COUNT];
+        self.signals = Signals::default();
+        self.ghosts = Default::default();
+        (self.sub_leaving, self.noise_leaving) = (None, None);
         self.amp = 0.0;
     }
 
@@ -162,9 +182,10 @@ impl Voice {
         self.glide_from = self.pitch;
         self.glide = 0.0;
         self.rng = Rng::new(count.wrapping_mul(0x2545_F491_4F6C_DD1D));
-        self.sources[Source::Velocity.index()] = velocity;
-        self.sources[Source::Random.index()] = self.rng.bipolar();
-        self.sources[Source::Alternate.index()] = (count % 2) as f32;
+        self.signals.set(Source::Velocity, velocity);
+        let random = self.rng.bipolar();
+        self.signals.set(Source::Random, random);
+        self.signals.set(Source::Alternate, (count % 2) as f32);
         self.set_key(key);
         for e in &mut self.envs {
             e.start();
@@ -173,7 +194,7 @@ impl Voice {
 
     fn set_key(&mut self, key: u8) {
         self.key = key;
-        self.sources[Source::Key.index()] = ((f32::from(key) - 36.0) / 60.0).clamp(-1.0, 1.0);
+        self.signals.set(Source::Key, ((f32::from(key) - 36.0) / 60.0).clamp(-1.0, 1.0));
     }
 
     /// Another key without a new note.
@@ -208,23 +229,25 @@ impl Voice {
 
     /// Moves the modulators on to the end of `time` and works out every parameter.
     pub fn control(&mut self, cx: &Context, time: &Time) {
-        let Self { sources, values, .. } = self;
+        let Self { signals, values, .. } = self;
         for s in SHARED {
-            sources[s.index()] = cx.shared[s.index()];
+            signals.values[s.index()] = cx.shared.values[s.index()];
+            signals.depths[s.index()] = cx.shared.depths[s.index()];
         }
         *values = cx.knobs.values;
         let (matrix, ranges, positions) = (&cx.program.matrix, cx.knobs.ranges(), &cx.knobs.positions);
         for (i, e) in self.envs.iter_mut().enumerate() {
-            matrix.apply(Stage::ENVS[i], ranges, positions, sources, values);
+            matrix.apply(Stage::ENVS[i], ranges, positions, signals, values);
             let first = ENV.at(i, 0);
-            sources[Source::Env1.index() + i] = e.advance((time.seconds * 1000.0) as f32, &values[first..first + env::COUNT]);
+            signals.values[Source::Env1.index() + i] = e.advance((time.seconds * 1000.0) as f32, &values[first..first + env::COUNT]);
         }
         for i in (0..LFOS).rev() {
-            matrix.apply(Stage::LFOS[i], ranges, positions, sources, values);
+            matrix.apply(Stage::LFOS[i], ranges, positions, signals, values);
             let first = LFO.at(i, 0);
-            sources[Source::Lfo1.index() + i] = self.lfos[i].advance(time, &values[first..first + lfo::COUNT], &cx.program.lfos[i]);
+            signals.values[Source::Lfo1.index() + i] = self.lfos[i].advance(time, &values[first..first + lfo::COUNT], &cx.program.lfos[i]);
+            signals.depths[Source::Lfo1.index() + i] = self.lfos[i].depth;
         }
-        matrix.apply(Stage::Voice, ranges, positions, sources, values);
+        matrix.apply(Stage::Voice, ranges, positions, signals, values);
     }
 
     /// The pitch, `seconds` later: a glide takes its time whatever the distance.
@@ -248,7 +271,7 @@ impl Voice {
 
     /// The note as the modulation has it, in keys, before octaves.
     pub fn note(&self) -> f32 {
-        let bend = self.sources[Source::PitchBend.index()] * self.values[VOICE.at(0, voice::BEND)];
+        let bend = self.signals.values[Source::PitchBend.index()] * self.values[VOICE.at(0, voice::BEND)];
         self.pitch + bend + self.values[VOICE.at(0, voice::TUNE)]
     }
 
@@ -277,7 +300,7 @@ impl Voice {
         }
     }
 
-    fn filter_settings(&self, i: usize) -> FilterSettings {
+    pub(crate) fn filter_settings(&self, i: usize) -> FilterSettings {
         let p = &self.values[FILTER.at(i, 0)..FILTER.at(i, 0) + filter::COUNT];
         FilterSettings {
             kind: FilterKind::from_index(p[filter::KIND] as usize),
@@ -304,9 +327,10 @@ impl Voice {
             self.move_pitch(0.0);
             self.noise.start();
             self.playing = [false; OSCS];
-            self.filtering = [false; filter::COPIES];
-            for f in &mut self.filters {
+            for (i, f) in self.filters.iter_mut().enumerate() {
                 f.reset();
+                self.filtering[i] = f32::from(self.values[FILTER.at(i, filter::ON)] >= 0.5);
+                self.fed[i] = 1.0;
             }
             self.routing = self.values[VOICE.at(0, voice::ROUTING)];
             self.start_sources(highest);
@@ -318,12 +342,12 @@ impl Voice {
         let mut bus = [SILENCE; 4];
         let mut used = [false; 4];
         self.play_sources(cx, fresh, highest, &mut bus, &mut used);
-        self.play_filters(fresh, &mut bus, &mut used);
+        self.play_filters((cx.time.seconds / SWITCH) as f32, &mut bus, &mut used);
 
         // Loudness: envelope 1, velocity, and the fade of a voice that was cut.
         let amount = self.values[VOICE.at(0, voice::VELOCITY)];
         let velocity = 1.0 - amount + amount * self.velocity * self.velocity;
-        let envelope = self.sources[Source::Env1.index()];
+        let envelope = self.signals.values[Source::Env1.index()];
         let fade = match &mut self.fade {
             Some(f) => {
                 *f = (*f - (cx.time.seconds / FADE) as f32).max(0.0);
@@ -359,6 +383,17 @@ impl Voice {
         self.sub.start(self.sub_hz(highest), self.values[SUB.at(0, sub::HARMONICS)]);
         self.sub_gain = self.sub_level();
         self.noise_gain = self.noise_level();
+        self.sub_way = self.wanted_sub_way();
+        self.noise_route = self.values[NOISE.at(0, noise::ROUTE)] as usize;
+    }
+
+    fn wanted_sub_way(&self) -> (usize, usize) {
+        (self.values[SUB.at(0, sub::SHAPE)] as usize, self.values[SUB.at(0, sub::ROUTE)] as usize)
+    }
+
+    /// An oscillator is changing over to another wavetable or connection.
+    pub fn fading(&self) -> bool {
+        self.ghosts.iter().any(Option::is_some)
     }
 
     fn sub_hz(&self, highest: f32) -> f32 {
@@ -376,34 +411,87 @@ impl Voice {
         pan(v(noise::PAN)).map(|g| g * level(v(noise::LEVEL)))
     }
 
+    pub(crate) fn is_on(&self, param: usize) -> bool {
+        self.values[param] >= 0.5
+    }
+
+    /// The connections the parameters ask for. A source that is off is none.
+    fn wanted_wiring(&self, i: usize) -> Wiring {
+        let source = self.values[OSC.at(i, osc::FM_SOURCE)] as usize;
+        let there = match source {
+            s if s < OSCS => s > i && self.is_on(OSC.at(s, osc::ON)),
+            3 => self.is_on(SUB.at(0, sub::ON)),
+            _ => self.is_on(NOISE.at(0, noise::ON)),
+        };
+        Wiring { route: self.values[OSC.at(i, osc::ROUTE)] as usize, fm: there.then_some(source) }
+    }
+
+    /// Takes over new connections and wavetables, keeping the old ones to fade out.
+    fn rewire(&mut self, cx: &Context) {
+        for i in 0..OSCS {
+            let wiring = self.wanted_wiring(i);
+            if !self.playing[i] {
+                self.wiring[i] = wiring;
+            } else if self.ghosts[i].is_none() && (cx.changed[i] || (wiring != self.wiring[i] && !cx.waiting)) {
+                self.ghosts[i] = Some(Ghost { osc: self.oscs[i].clone(), wiring: self.wiring[i], old_table: cx.changed[i], fade: Fade::default() });
+                self.wiring[i] = wiring;
+            }
+        }
+    }
+
+    /// Whether an oscillator still listens to an FM source, on or not.
+    fn heard_by_fm(&self, source: usize) -> bool {
+        let ghosts = self.ghosts.iter().flatten().map(|g| &g.wiring);
+        self.wiring.iter().chain(ghosts).any(|w| w.fm == Some(source))
+    }
+
     /// Noise, sub, oscillators 3, 2, 1: each can modulate the ones after it.
     fn play_sources(&mut self, cx: &Context, fresh: bool, highest: f32, bus: &mut [Pair; 4], used: &mut [bool; 4]) {
-        let rate = 2.0 * cx.sample_rate as f32;
-        let mut noise_wave = [0.0; OVER];
-        let mut sub_wave = [0.0; OVER];
-        let mut waves = [[0.0; OVER]; OSCS];
+        self.rewire(cx);
+        let seconds = cx.time.seconds;
+        // Oscillators 1 to 3, sub, noise, as `FM_SOURCES` has them.
+        let mut waves = [[0.0; OVER]; OSCS + 2];
 
-        let noise_on = self.values[NOISE.at(0, noise::ON)] >= 0.5;
         let gain = self.noise_level();
-        if noise_on || self.noise_gain != [0.0; 2] {
+        if self.is_on(NOISE.at(0, noise::ON)) || self.noise_gain != [0.0; 2] || self.heard_by_fm(4) {
             let v = |o| self.values[NOISE.at(0, o)];
-            self.noise.render(v(noise::KIND) as usize, v(noise::COLOR), hz(self.note()), &mut noise_wave);
-            mix(&noise_wave, self.noise_gain, gain, v(noise::ROUTE) as usize, bus, used);
+            let (kind, color, route) = (v(noise::KIND) as usize, v(noise::COLOR), v(noise::ROUTE) as usize);
+            self.noise.render(kind, color, hz(self.note()), &mut waves[4]);
+            let left = Leaving::follow(&mut self.noise_route, route, &mut self.noise_leaving, seconds);
+            deposit(&waves[4], &waves[4], [self.noise_gain, gain], self.noise_route, left.map(|(_, w)| w.arriving()), bus, used);
+            if let Some((route, w)) = left {
+                deposit(&waves[4], &waves[4], [self.noise_gain, gain], route, Some(w.leaving()), bus, used);
+            }
+        } else {
+            self.noise_leaving = None;
+            self.noise_route = self.values[NOISE.at(0, noise::ROUTE)] as usize;
         }
         self.noise_gain = gain;
 
-        let sub_on = self.values[SUB.at(0, sub::ON)] >= 0.5;
         let gain = self.sub_level();
-        if sub_on || self.sub_gain != 0.0 {
-            let hz = self.sub_hz(highest);
-            let v = |o| self.values[SUB.at(0, o)];
-            self.sub.render(v(sub::SHAPE) as usize, hz, v(sub::HARMONICS), rate, &mut sub_wave);
-            mix(&sub_wave, [self.sub_gain; 2], [gain; 2], v(sub::ROUTE) as usize, bus, used);
+        let way = self.wanted_sub_way();
+        if self.is_on(SUB.at(0, sub::ON)) || self.sub_gain != 0.0 || self.heard_by_fm(3) {
+            let (hz, harmonics) = (self.sub_hz(highest), self.values[SUB.at(0, sub::HARMONICS)]);
+            let rate = 2.0 * cx.sample_rate as f32;
+            let left = Leaving::follow(&mut self.sub_way, way, &mut self.sub_leaving, seconds);
+            let gains = [[self.sub_gain; 2], [gain; 2]];
+            let mut old = self.sub;
+            let wave = &mut waves[3];
+            self.sub.render(self.sub_way.0, hz, harmonics, rate, wave);
+            deposit(wave, wave, gains, self.sub_way.1, left.map(|(_, w)| w.arriving()), bus, used);
+            if let Some(((shape, route), w)) = left {
+                let mut was = [0.0; OVER];
+                old.render(shape, hz, harmonics, rate, &mut was);
+                deposit(&was, &was, gains, route, Some(w.leaving()), bus, used);
+                w.blend(wave, &was);
+            }
+        } else {
+            (self.sub_way, self.sub_leaving) = (way, None);
         }
         self.sub_gain = gain;
 
         for i in (0..OSCS).rev() {
-            let on = self.values[OSC.at(i, osc::ON)] >= 0.5;
+            let on = self.is_on(OSC.at(i, osc::ON));
             if !on && !self.playing[i] {
                 continue;
             }
@@ -421,107 +509,42 @@ impl Voice {
             if !on {
                 target.gain = [0.0; 2];
             }
-            self.playing[i] = on;
-            let source = self.values[OSC.at(i, osc::FM_SOURCE)] as usize;
+            // Silent but heard as a modulator, it goes on until nobody listens.
+            self.playing[i] = on || self.heard_by_fm(i);
             let (before, after) = waves.split_at_mut(i + 1);
-            let fm: Option<&[f32]> = match source {
-                s if s < OSCS => (s > i && self.playing[s]).then(|| &after[s - i - 1][..]),
-                3 => sub_on.then_some(&sub_wave),
-                _ => noise_on.then_some(&noise_wave),
-            };
-            let route = self.values[OSC.at(i, osc::ROUTE)] as usize;
+            let mono = &mut before[i];
+            let fm = |w: &Wiring| w.fm.filter(|&s| s > i).map(|s| &after[s - i - 1][..]);
+            let wiring = self.wiring[i];
             let table = &cx.program.tables[i];
-            if route == 2 {
-                let mut both = SILENCE;
-                let [l, r] = &mut both;
-                self.oscs[i].render(table, &target, fm, [l, r], &mut before[i]);
-                for b in 0..2 {
+            const UNITY: [[f32; 2]; 2] = [[1.0; 2]; 2];
+
+            let Some(ghost) = &mut self.ghosts[i] else {
+                if let Some(b) = wiring.only_bus() {
                     used[b] = true;
-                    for (from, into) in both.iter().zip(&mut bus[b]) {
-                        from.iter().zip(into).for_each(|(x, y)| *y += BOTH * x);
-                    }
+                    let [l, r] = &mut bus[b];
+                    self.oscs[i].render(table, &target, fm(&wiring), [l, r], mono);
+                } else {
+                    let mut both = SILENCE;
+                    let [l, r] = &mut both;
+                    self.oscs[i].render(table, &target, fm(&wiring), [l, r], mono);
+                    deposit(&both[0], &both[1], UNITY, wiring.route, None, bus, used);
                 }
-            } else {
-                let b = bus_of(route);
-                used[b] = true;
-                let [l, r] = &mut bus[b];
-                self.oscs[i].render(table, &target, fm, [l, r], &mut before[i]);
-            }
-        }
-    }
-
-    /// Filter 1 and 2 into the effects bus; Filter Routing sends the first into the second.
-    fn play_filters(&mut self, fresh: bool, bus: &mut [Pair; 4], used: &mut [bool; 4]) {
-        let from = self.routing;
-        let to = self.values[VOICE.at(0, voice::ROUTING)];
-        self.routing = to;
-        let [first, second, fx, _] = bus;
-        if used[0] {
-            self.filter(0, fresh, first);
-            let serial = from > 0.0 || to > 0.0;
-            for ((x, y2), y) in first.iter().zip(second.iter_mut()).zip(fx.iter_mut()) {
-                if !serial {
-                    x.iter().zip(y).for_each(|(x, y)| *y += x);
-                    continue;
-                }
-                for (i, ((x, y2), y)) in x.iter().zip(y2).zip(y).enumerate() {
-                    let s = from + (to - from) * i as f32 / OVER as f32;
-                    *y2 += x * s;
-                    *y += x * (1.0 - s);
-                }
-            }
-            used[1] |= serial;
-            used[2] = true;
-        }
-        if used[1] {
-            self.filter(1, fresh, second);
-            for (x, y) in second.iter().zip(fx) {
-                x.iter().zip(y).for_each(|(x, y)| *y += x);
-            }
-            used[2] = true;
-        }
-    }
-
-    fn filter(&mut self, i: usize, fresh: bool, bus: &mut Pair) {
-        let on = self.values[FILTER.at(i, filter::ON)] >= 0.5;
-        if !on && !self.filtering[i] {
-            return;
-        }
-        let mut settings = self.filter_settings(i);
-        if on != self.filtering[i] && !fresh {
-            // Switched during a note: one step unfiltered to come from, or to leave to.
-            if on {
-                self.filters[i].reset();
-            }
-            settings.mix = 0.0;
-            settings.level = 0.0;
-        }
-        self.filtering[i] = on;
-        self.filters[i].set(&settings);
-        let [l, r] = bus;
-        self.filters[i].process(l, r);
-    }
-}
-
-/// Which of the four buses a route leads to; "Both" is handled by the caller.
-fn bus_of(route: usize) -> usize {
-    match route {
-        0 => 0,
-        1 => 1,
-        3 => 2,
-        _ => 3,
-    }
-}
-
-/// Adds a mono wave to the buses of `route`, its gain gliding.
-fn mix(wave: &Block, from: [f32; 2], to: [f32; 2], route: usize, bus: &mut [Pair; 4], used: &mut [bool; 4]) {
-    let (buses, scale) = if route == 2 { (0..2, BOTH) } else { (bus_of(route)..bus_of(route) + 1, 1.0) };
-    for b in buses {
-        used[b] = true;
-        for (side, out) in bus[b].iter_mut().enumerate() {
-            let step = (to[side] - from[side]) / OVER as f32;
-            for (i, (x, y)) in wave.iter().zip(out).enumerate() {
-                *y += x * scale * (from[side] + step * (i + 1) as f32);
+                continue;
+            };
+            let w = ghost.fade.step(seconds);
+            let mut new = SILENCE;
+            let [l, r] = &mut new;
+            self.oscs[i].render(table, &target, fm(&wiring), [l, r], mono);
+            deposit(&new[0], &new[1], UNITY, wiring.route, Some(w.arriving()), bus, used);
+            let mut old = SILENCE;
+            let mut was = [0.0; OVER];
+            let [l, r] = &mut old;
+            let table = if ghost.old_table { &cx.before.tables[i] } else { table };
+            ghost.osc.render(table, &target, fm(&ghost.wiring), [l, r], &mut was);
+            deposit(&old[0], &old[1], UNITY, ghost.wiring.route, Some(w.leaving()), bus, used);
+            w.blend(mono, &was);
+            if w.done() {
+                self.ghosts[i] = None;
             }
         }
     }
@@ -529,12 +552,6 @@ fn mix(wave: &Block, from: [f32; 2], to: [f32; 2], route: usize, bus: &mut [Pair
 
 fn level(knob: f32) -> f32 {
     LEVEL * knob * knob
-}
-
-/// Gains of the sides, equally loud all the way and 1 in the middle.
-fn pan(p: f32) -> [f32; 2] {
-    let (s, c) = ((p + 1.0) * std::f32::consts::FRAC_PI_4).sin_cos();
-    [c * std::f32::consts::SQRT_2, s * std::f32::consts::SQRT_2]
 }
 
 /// Frequency of a key; keys may lie anywhere.

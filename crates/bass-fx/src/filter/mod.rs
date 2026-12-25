@@ -40,7 +40,8 @@ struct Cores {
     ladder: Ladder,
     acid: Acid,
     scream: Scream,
-    clean: Clean,
+    /// With one filter, and with two in a row.
+    clean: [Clean; 2],
     comb: Comb,
     phaser: AllpassChain<8>,
     vowel: Vowel,
@@ -56,7 +57,7 @@ impl Cores {
             CombPlus | CombMinus => self.comb.run(s, l, r),
             Phaser => self.phaser.run_filter(s, l, r),
             Vowel => self.vowel.run(s, l, r),
-            Low12 | Low24 | Band12 | Band24 | High12 | High24 | Notch | Peak => self.clean.run(s, l, r),
+            Low12 | Low24 | Band12 | Band24 | High12 | High24 | Notch | Peak => self.clean[steep(s.kind)].run(s, l, r),
         }
     }
 
@@ -69,9 +70,15 @@ impl Cores {
             CombPlus | CombMinus => self.comb.reset(),
             Phaser => self.phaser.reset(),
             Vowel => self.vowel.reset(),
-            Low12 | Low24 | Band12 | Band24 | High12 | High24 | Notch | Peak => self.clean.reset(),
+            Low12 | Low24 | Band12 | Band24 | High12 | High24 | Notch | Peak => self.clean[steep(kind)].reset(),
         }
     }
+}
+
+/// Which of the clean cores plays a kind.
+fn steep(kind: FilterKind) -> usize {
+    use FilterKind::*;
+    usize::from(matches!(kind, Low24 | Band24 | High24))
 }
 
 /// Which kinds share a core, and so cannot run side by side while one fades into the other.
@@ -84,16 +91,23 @@ fn family(kind: FilterKind) -> u8 {
         Scream => 3,
         Phaser => 4,
         Vowel => 5,
-        _ => 6,
+        _ => 6 + steep(kind) as u8,
     }
 }
+
+/// How long one kind takes to fade into another, in seconds.
+const KIND_FADE: f64 = 0.004;
 
 /// One of sixteen stereo filters.
 pub struct Filter {
     cores: Cores,
     target: FilterSettings,
-    /// What the last block ended on; None after a reset.
-    now: Option<(FilterKind, f64, f64)>,
+    /// Mix and level the last block ended on; None after a reset.
+    now: Option<(f64, f64)>,
+    playing: FilterKind,
+    /// The kind before, and how far the one playing has taken over from it.
+    leaving: Option<(FilterKind, f64)>,
+    fade_step: f64,
     /// Tells when the input went quiet, to let go of a filter that would sing on for ever.
     input: Tail,
     tail: Tail,
@@ -110,13 +124,16 @@ impl Filter {
                 ladder: Ladder::new(sr),
                 acid: Acid::new(sr),
                 scream: Scream::new(sr),
-                clean: Clean::new(sr),
+                clean: [Clean::new(sr), Clean::new(sr)],
                 comb: Comb::new(sr),
                 phaser: AllpassChain::new(sr),
                 vowel: Vowel::new(sr),
             },
             target: FilterSettings::default(),
             now: None,
+            playing: FilterKind::Ladder24,
+            leaving: None,
+            fade_step: 1.0 / (KIND_FADE * sr),
             input: Tail::busy(),
             tail: Tail::new(),
             let_go: (0.25 * sr) as usize,
@@ -137,14 +154,30 @@ impl Filter {
         let n = l.len();
         let s = &self.target;
         let (mix, level) = (unit(s.mix), db(clamp(s.level, -24.0, 24.0)));
+        let (old_mix, old_level) = match self.now.replace((mix, level)) {
+            Some(now) => {
+                // Yet another kind waits until the last change is over.
+                if s.kind != self.playing && self.leaving.is_none() {
+                    if family(s.kind) != family(self.playing) {
+                        self.cores.reset(s.kind);
+                        self.leaving = Some((self.playing, 0.0));
+                    }
+                    self.playing = s.kind;
+                }
+                now
+            }
+            None => {
+                self.playing = s.kind;
+                (mix, level)
+            }
+        };
         let mut tuned = Tuned {
-            kind: s.kind,
+            kind: self.playing,
             cutoff: clamp(s.cutoff, 20.0, 20_000.0),
             reso: unit(s.reso),
             drive: unit(s.drive),
             morph: unit(s.morph),
         };
-        let (old_kind, old_mix, old_level) = self.now.replace((s.kind, mix, level)).unwrap_or((s.kind, mix, level));
 
         let (mut dry_l, mut dry_r) = ([0.0f32; MAX_BLOCK], [0.0f32; MAX_BLOCK]);
         for (x, d) in l.iter_mut().zip(&mut dry_l).chain(r.iter_mut().zip(&mut dry_r)) {
@@ -154,24 +187,31 @@ impl Filter {
         let input = peak_of(l, r);
         self.input.feed(input, n);
         if self.input.over(self.let_go) {
-            tuned.reso = match s.kind {
+            tuned.reso = match tuned.kind {
                 FilterKind::Scream => tuned.reso.min(0.5),
                 _ => tuned.reso.min(0.85),
             };
         }
 
-        if old_kind != s.kind && family(old_kind) != family(s.kind) {
-            // Both kinds for one block, one fading into the other.
+        if let Some((old_kind, x)) = self.leaving {
+            let mut share = Lin::new(x, x + n as f64 * self.fade_step, n);
+            let share: [f32; MAX_BLOCK] = std::array::from_fn(|_| {
+                let x = share.next().min(1.0);
+                (x * x * (3.0 - 2.0 * x)) as f32
+            });
             let (mut was_l, mut was_r) = (dry_l, dry_r);
             self.cores.run(&Tuned { kind: old_kind, ..tuned }, &mut was_l[..n], &mut was_r[..n]);
-            self.cores.reset(s.kind);
-            self.cores.run(&tuned, l, r);
-            let mut fade = Lin::new(0.0, 1.0, n);
-            for i in 0..n {
-                let f = fade.next() as f32;
-                l[i] = was_l[i] + (l[i] - was_l[i]) * f;
-                r[i] = was_r[i] + (r[i] - was_r[i]) * f;
+            if matches!(tuned.kind, FilterKind::CombPlus | FilterKind::CombMinus) {
+                // The edge of a sound let in all at once would come back a delay later.
+                l.iter_mut().zip(&share).chain(r.iter_mut().zip(&share)).for_each(|(x, s)| *x *= s);
             }
+            self.cores.run(&tuned, l, r);
+            for (i, share) in share[..n].iter().enumerate() {
+                l[i] = was_l[i] + (l[i] - was_l[i]) * share;
+                r[i] = was_r[i] + (r[i] - was_r[i]) * share;
+            }
+            let x = x + n as f64 * self.fade_step;
+            self.leaving = (x < 1.0).then_some((old_kind, x));
         } else {
             self.cores.run(&tuned, l, r);
         }
@@ -190,10 +230,11 @@ impl Filter {
     }
 
     pub fn reset(&mut self) {
-        for kind in [FilterKind::Ladder24, FilterKind::Acid, FilterKind::Scream, FilterKind::Low12, FilterKind::CombPlus, FilterKind::Phaser, FilterKind::Vowel] {
+        for kind in [FilterKind::Ladder24, FilterKind::Acid, FilterKind::Scream, FilterKind::Low12, FilterKind::Low24, FilterKind::CombPlus, FilterKind::Phaser, FilterKind::Vowel] {
             self.cores.reset(kind);
         }
         self.now = None;
+        self.leaving = None;
         self.input = Tail::busy();
         self.tail = Tail::new();
     }

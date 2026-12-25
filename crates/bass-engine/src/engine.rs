@@ -13,14 +13,14 @@
 //! Nothing here allocates, locks or frees after [`Engine::new`].
 
 use crate::lfo::{Clock, Time};
-use crate::matrix::{Knobs, Sources, Stage};
+use crate::matrix::{Knobs, Signals, Stage};
 use crate::params::{self, chaos, macros, seq, voice as vp, wobble, Values, CHAOS, MACROS, SEQ, VOICE, WOBBLE};
-use crate::patch::{Patch, Source, MACROS as MACRO_COUNT};
+use crate::patch::{Patch, Source, MACROS as MACRO_COUNT, OSCS};
 use crate::program::Program;
 use crate::rack::{quiet, ramp, Rack, Side};
 use crate::telemetry::{Scope, Telemetry};
 use crate::voice::{hz, Buses, Context, Voice, SILENCE, STEP};
-use crate::wobble::{ChaosPlayer, StepPlayer, WobblePlayer, RATE_KEY, RATE_KEYS};
+use crate::wobble::{soft, ChaosPlayer, StepPlayer, WobblePlayer, RATE_KEY, RATE_KEYS};
 use bass_fx::Down2;
 use std::sync::Arc;
 
@@ -73,11 +73,20 @@ pub struct Engine {
     sample_rate: f64,
     max_block: usize,
     program: Arc<Program>,
+    /// The one before it, whose wavetables may still be fading out.
+    before: Arc<Program>,
+    /// The next one, waiting for a fade to end. Without one there is a spare to give back for it:
+    /// whatever `set_program` takes, it returns something, and nothing is ever freed here.
+    next: Option<Arc<Program>>,
+    spare: Option<Arc<Program>>,
+    /// The one it was made with. Nobody else has it, so it stays: were it ever handed out as the
+    /// last copy, dropping it would free memory on the audio thread.
+    _first: Arc<Program>,
     knobs: Knobs,
     /// Effect and output parameters after modulation.
     globals: Values,
     /// The sources all voices share.
-    shared: Sources,
+    shared: Signals,
     voices: Vec<Voice>,
     /// The last voice started: its sources move the effects, even after it has ended.
     newest: usize,
@@ -104,8 +113,9 @@ pub struct Engine {
     asleep: bool,
     /// Frames of silence so far.
     quiet: usize,
-    /// `all_off` in progress: 1 to 0.
-    off: Option<f32>,
+    /// 1, except after `all_off`: then down to 0 and up again.
+    gate: f32,
+    closing: bool,
     peak: [f32; 2],
     peak_fall: f32,
     scope: Scope,
@@ -117,14 +127,19 @@ impl Engine {
         let sr = if sample_rate.is_finite() { sample_rate.clamp(8000.0, 768_000.0) } else { 48_000.0 };
         let patch = Patch::init();
         let step = STEP as f64 / sr;
+        let program = Arc::new(Program::new(&patch));
         Self {
             values: patch.values,
             sample_rate: sr,
             max_block,
-            program: Arc::new(Program::new(&patch)),
+            before: program.clone(),
+            next: None,
+            spare: Some(program.clone()),
+            _first: program.clone(),
+            program,
             knobs: Knobs::new(step),
             globals: patch.values,
-            shared: [0.0; Source::COUNT],
+            shared: Signals::default(),
             voices: (0..VOICES).map(|_| Voice::new(sr)).collect(),
             newest: 0,
             count: 0,
@@ -145,7 +160,8 @@ impl Engine {
             frame: 0,
             asleep: true,
             quiet: 0,
-            off: None,
+            gate: 1.0,
+            closing: false,
             peak: [0.0; 2],
             peak_fall: (-step / 0.01).exp() as f32,
             scope: Scope::new(sr),
@@ -159,15 +175,35 @@ impl Engine {
     pub fn max_block(&self) -> usize {
         self.max_block
     }
+    /// The program set last.
     pub fn program(&self) -> &Arc<Program> {
-        &self.program
+        self.next.as_ref().unwrap_or(&self.program)
     }
 
-    /// Plays `program` from now on, sounding notes included, and returns the one before, to be
-    /// dropped off the audio thread.
-    #[must_use = "the previous program must be dropped off the audio thread"]
+    /// Plays `program` from the next step on, sounding notes included; wavetables that changed
+    /// fade over, and a program that arrives during such a fade waits for its end.
+    ///
+    /// Returns a program the engine has no use for any more, to be dropped off the audio thread.
+    /// That is not always the one that was playing: it may be kept for a few calls longer.
+    #[must_use = "a program must be dropped off the audio thread"]
     pub fn set_program(&mut self, program: Arc<Program>) -> Arc<Program> {
-        std::mem::replace(&mut self.program, program)
+        match (self.next.replace(program), self.spare.take()) {
+            // One of them is always there.
+            (Some(old), _) | (None, Some(old)) => old,
+            (None, None) => self.before.clone(),
+        }
+    }
+
+    /// Lets the waiting program in, unless a wavetable is still fading. Says which oscillators
+    /// got another one.
+    fn take_program(&mut self) -> [bool; OSCS] {
+        if self.voices.iter().any(|v| v.active && v.fading()) {
+            return [false; OSCS];
+        }
+        let Some(next) = self.next.take() else { return [false; OSCS] };
+        let last = std::mem::replace(&mut self.program, next);
+        self.spare = Some(std::mem::replace(&mut self.before, last));
+        std::array::from_fn(|i| !Arc::ptr_eq(&self.program.tables[i], &self.before.tables[i]))
     }
 
     /// A key goes down. The rate keys (C6 to B6) play the wobble's speed while Rate Keys is on.
@@ -253,9 +289,7 @@ impl Engine {
         for v in self.voices.iter_mut().filter(|v| v.active) {
             v.cut_off();
         }
-        if !self.asleep && self.off.is_none() {
-            self.off = Some(1.0);
-        }
+        self.closing = !self.asleep;
     }
 
     /// The pitch wheel, -1..=1.
@@ -311,7 +345,7 @@ impl Engine {
     pub fn reset(&mut self) {
         self.voices.iter_mut().for_each(Voice::clear);
         self.knobs = Knobs::new(STEP as f64 / self.sample_rate);
-        self.shared = [0.0; Source::COUNT];
+        self.shared = Signals::default();
         self.newest = 0;
         self.count = 0;
         self.keys = Keys::NONE;
@@ -324,7 +358,6 @@ impl Engine {
         self.wheels = [(0.0, 0.0); 3];
         self.used = STEP;
         self.frame = 0;
-        self.off = None;
         self.sleep();
     }
 
@@ -332,12 +365,12 @@ impl Engine {
     pub fn telemetry(&self) -> Telemetry {
         let newest = &self.voices[self.newest];
         let mut t = Telemetry {
-            sources: newest.sources,
+            sources: newest.signals.values,
             lfo_phase: newest.lfos.map(|l| l.shown),
             wobble_step: self.wobble.step,
             wobble_phase: self.wobble.shown,
             seq_step: self.steps.step,
-            wobble_key: self.rate_keys.last().map(|k| k.0 - RATE_KEY),
+            wobble_key: self.rate_key(),
             voices: self.voices.iter().filter(|v| v.active).count() as u8,
             peak: self.peak,
             squash_gain: self.rack.squash_gains(),
@@ -362,11 +395,17 @@ impl Engine {
             }
         }
         let still = values;
-        self.program.matrix.apply_all(ranges, &positions, &t.sources, &mut values);
+        let signals = Signals { values: t.sources, depths: newest.signals.depths };
+        self.program().matrix.apply_all(ranges, &positions, &signals, &mut values);
         for i in 0..params::PARAMS {
             t.modulated[i] = if values[i] == still[i] { positions[i] } else { ranges[i].position(values[i]) };
         }
         t
+    }
+
+    /// The rate key held, 0..12.
+    fn rate_key(&self) -> Option<u8> {
+        self.rate_keys.last().map(|k| k.0 - RATE_KEY)
     }
 
     fn mode(&self) -> Mode {
@@ -419,7 +458,9 @@ impl Engine {
         self.quiet = 0;
         if self.asleep {
             self.asleep = false;
-            self.off = None;
+            // The players stood still: they start where the song is, with the keys held now.
+            self.wobble.wake(self.rate_key());
+            self.steps = StepPlayer::default();
             // Knobs turned in silence have long arrived.
             self.knobs.jump();
             for w in &mut self.wheels {
@@ -430,6 +471,7 @@ impl Engine {
 
     fn sleep(&mut self) {
         self.asleep = true;
+        (self.gate, self.closing) = (1.0, false);
         self.quiet = 0;
         self.rack.reset();
         self.down.iter_mut().for_each(Down2::reset);
@@ -444,12 +486,22 @@ impl Engine {
         let beats = STEP as f64 * self.clock.bpm / (60.0 * self.sample_rate);
         self.phrase += beats;
         let time = Time { beat: self.clock.beat(end), phrase: self.phrase, beats, seconds: STEP as f64 / self.sample_rate, bpm: self.clock.bpm };
+        let changed = self.take_program();
         self.knobs.step(&self.values);
         self.move_shared(&time);
 
         self.buses.fx = SILENCE;
         self.buses.clean = SILENCE;
-        let cx = Context { time, program: &self.program, knobs: &self.knobs, shared: &self.shared, sample_rate: self.sample_rate };
+        let cx = Context {
+            time,
+            program: &self.program,
+            before: &self.before,
+            changed,
+            waiting: self.next.is_some(),
+            knobs: &self.knobs,
+            shared: &self.shared,
+            sample_rate: self.sample_rate,
+        };
         let mut sounding = false;
         for (i, v) in self.voices.iter_mut().enumerate() {
             if v.active {
@@ -463,7 +515,7 @@ impl Engine {
 
         let newest = &self.voices[self.newest];
         self.globals = self.knobs.values;
-        self.program.matrix.apply(Stage::Global, self.knobs.ranges(), &self.knobs.positions, &newest.sources, &mut self.globals);
+        self.program.matrix.apply(Stage::Global, self.knobs.ranges(), &self.knobs.positions, &newest.signals, &mut self.globals);
 
         let mut clean = [[0.0; STEP]; 2];
         for (down, (from, into)) in self.down.iter_mut().zip([(&self.buses.fx, &mut self.out), (&self.buses.clean, &mut clean)]) {
@@ -472,13 +524,14 @@ impl Engine {
         }
         self.rack.process(&self.globals, &self.program.order, time.bpm, time.beat, &mut self.out, &mut clean);
 
-        if let Some(gain) = self.off {
-            let to = (gain - (time.seconds / OFF) as f32).max(0.0);
-            ramp(&mut self.out, gain, to);
-            self.off = Some(to);
-            if to == 0.0 {
-                // Notes started in the meantime go on, over effects that have forgotten.
-                self.off = None;
+        if self.closing || self.gate < 1.0 {
+            let step = (time.seconds / OFF) as f32;
+            let to = if self.closing { (self.gate - step).max(0.0) } else { (self.gate + step).min(1.0) };
+            ramp(&mut self.out, soft(self.gate), soft(to));
+            self.gate = to;
+            if self.closing && to == 0.0 {
+                // Notes started in the meantime come up again, over effects that have forgotten.
+                self.closing = false;
                 self.rack.reset();
                 self.down.iter_mut().for_each(Down2::reset);
             }
@@ -507,22 +560,24 @@ impl Engine {
 
     /// The sources that belong to no voice.
     fn move_shared(&mut self, time: &Time) {
-        for (s, w) in WHEELS.iter().zip(&mut self.wheels) {
+        for (s, w) in WHEELS.into_iter().zip(&mut self.wheels) {
             let d = w.1 - w.0;
             w.0 = if d.abs() < 1e-4 { w.1 } else { w.0 + d * self.wheel_coef };
-            self.shared[s.index()] = w.0;
+            self.shared.set(s, w.0);
         }
         let (matrix, ranges, positions) = (&self.program.matrix, self.knobs.ranges(), &self.knobs.positions);
         // What the newest voice had a step ago, with the shared ones as they become known.
-        let mut sources = self.voices[self.newest].sources;
+        let mut sources = self.voices[self.newest].signals;
         for s in WHEELS {
-            sources[s.index()] = self.shared[s.index()];
+            sources.set(s, self.shared.values[s.index()]);
         }
         let values = &mut self.globals;
         *values = self.knobs.values;
-        let mut found = |source: Source, value: f32, sources: &mut Sources| {
-            self.shared[source.index()] = value;
-            sources[source.index()] = value;
+        let key = self.rate_keys.last().map(|k| k.0 - RATE_KEY);
+        let shared = &mut self.shared;
+        let mut found = |source: Source, value: f32, sources: &mut Signals| {
+            shared.set(source, value);
+            sources.set(source, value);
         };
         matrix.apply(Stage::Macros, ranges, positions, &sources, values);
         for i in 0..MACRO_COUNT {
@@ -535,9 +590,9 @@ impl Engine {
         let value = self.steps.advance(time, &values[SEQ.at(0, 0)..SEQ.at(0, seq::COUNT)], &self.program);
         found(Source::Steps, value, &mut sources);
         matrix.apply(Stage::Wobble, ranges, positions, &sources, values);
-        let key = self.rate_keys.last().map(|k| k.0 - RATE_KEY);
         let value = self.wobble.advance(time, &values[WOBBLE.at(0, 0)..WOBBLE.at(0, wobble::COUNT)], &self.program.lane, key);
         found(Source::Wobble, value, &mut sources);
+        self.shared.depths[Source::Wobble.index()] = self.wobble.depth;
     }
 }
 

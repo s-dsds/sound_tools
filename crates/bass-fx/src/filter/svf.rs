@@ -117,28 +117,7 @@ impl Clean {
             _ => sound(settings, self.sr),
         };
         let from = self.last.replace((*settings, to)).map_or(to, |(_, s)| s);
-        if from.steep != to.steep {
-            // The number of poles changes: fade the outputs of both, from the same state.
-            let (mut wl, mut wr) = ([0.0f32; crate::MAX_BLOCK], [0.0f32; crate::MAX_BLOCK]);
-            let n = l.len();
-            wl[..n].copy_from_slice(l);
-            wr[..n].copy_from_slice(r);
-            let kept = (self.s, self.body);
-            self.render(&from, &from, &mut wl[..n], &mut wr[..n]);
-            (self.s, self.body) = kept;
-            if to.steep {
-                (self.s[2], self.s[3]) = (Pair::ZERO, Pair::ZERO);
-            }
-            self.render(&to, &to, l, r);
-            let mut fade = Lin::new(0.0, 1.0, n);
-            for i in 0..n {
-                let f = fade.next() as f32;
-                l[i] = wl[i] + (l[i] - wl[i]) * f;
-                r[i] = wr[i] + (r[i] - wr[i]) * f;
-            }
-        } else {
-            self.render(&from, &to, l, r);
-        }
+        self.render(&from, &to, l, r);
         self.s.iter_mut().chain(&mut self.body).for_each(Pair::flush);
     }
 

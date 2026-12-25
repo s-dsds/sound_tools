@@ -25,13 +25,22 @@ const EDGE_TIME: f64 = 0.02;
 pub struct WobblePlayer {
     phase: Locked,
     key: Option<u8>,
+    /// Place in the pattern, in beats.
+    at: f64,
     last: f32,
     started: bool,
     pub step: u8,
     pub shown: f32,
+    /// The Depth it was last played with.
+    pub depth: f32,
 }
 
 impl WobblePlayer {
+    /// Starts over after a silence in which it did not run, with the rate key held now.
+    pub fn wake(&mut self, key: Option<u8>) {
+        *self = Self { key, ..Self::default() };
+    }
+
     /// The lane's value at the end of the step; `p` are the wobble parameters in table order and
     /// `key` the rate key held (0..12).
     pub fn advance(&mut self, time: &Time, p: &[f32], lane: &Lane, key: Option<u8>) -> f32 {
@@ -43,19 +52,23 @@ impl WobblePlayer {
             self.key = key;
             self.phase.unlock();
         }
+        // Each step starts a new wobble. That is also where the lane is back in step after a rate
+        // key: easing toward a phase that starts over again and again might never arrive.
+        let edge = index != usize::from(self.step) || at < self.at;
+        self.at = at;
         let phase = match key {
             Some(k) => {
                 let rate = 1.0 / RATE_BEATS[RATE_OF_KEY[usize::from(k.min(RATE_KEYS - 1))]];
-                self.phase.follow(rate, position * rate, time.beats, 1.0)
+                self.phase.follow(rate, position * rate, time.beats)
             }
             None => {
                 let rate = SPEEDS[p[wobble::SPEED] as usize] / RATE_BEATS[usize::from(step.rate)];
                 let goal = (at - lane.starts[index]) * rate;
-                if self.key.is_none() && self.phase.is_locked() {
-                    // A new speed of the lane itself is part of the pattern: no easing.
+                if edge || self.phase.is_locked() {
+                    // Nor is a new speed of the lane itself eased into: it is part of the pattern.
                     self.phase = Locked::default();
                 }
-                self.phase.follow(rate, goal, time.beats, 1.0)
+                self.phase.follow(rate, goal, time.beats)
             }
         };
         let phase = if phase as f32 >= 1.0 { 0.0 } else { phase as f32 };
@@ -67,6 +80,7 @@ impl WobblePlayer {
         let smooth = p[wobble::SMOOTH];
         let open = lane.shapes[shape as usize].eval(phase, smooth, true);
         let goal = (step.low + (step.high - step.low) * open) * p[wobble::DEPTH];
+        self.depth = p[wobble::DEPTH];
         let tau = EDGE_TIME * f64::from(smooth * smooth);
         self.last = if !self.started || tau < 1e-5 { goal } else { self.last + (goal - self.last) * (1.0 - (-time.seconds / tau).exp()) as f32 };
         self.started = true;
@@ -78,25 +92,47 @@ impl WobblePlayer {
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct StepPlayer {
-    phase: Locked,
+    rate: f64,
+    /// The rate changed: the step stays until the next edge of the new grid.
+    held: bool,
+    /// Where the glide into this step came from, if not from the step before.
+    from: Option<f32>,
+    last: f32,
     pub step: u8,
 }
 
 impl StepPlayer {
     pub fn advance(&mut self, time: &Time, p: &[f32], program: &Program) -> f32 {
-        let position = if p[seq::MODE] >= 0.5 { time.beat } else { time.phrase };
+        let position = (if p[seq::MODE] >= 0.5 { time.beat } else { time.phrase }) + HAIR;
         let count = program.step_count.clamp(1, SEQ_STEPS);
-        let x = self.phase.run(1.0 / RATE_BEATS[p[seq::RATE] as usize], position, time.beats, count as f64);
+        let rate = 1.0 / RATE_BEATS[p[seq::RATE] as usize];
+        if self.rate != 0.0 && rate != self.rate {
+            self.held = true;
+        }
+        self.rate = rate;
+        let x = position * rate;
+        if self.held {
+            if x.floor() == ((position - time.beats) * rate).floor() {
+                return self.last;
+            }
+            self.held = false;
+            self.from = Some(self.last);
+        } else if x.rem_euclid(count as f64) as usize != usize::from(self.step) {
+            self.from = None;
+        }
+        let x = x.rem_euclid(count as f64);
         let step = (x as usize).min(count - 1);
         self.step = step as u8;
         let level = program.steps[step];
         let glide = p[seq::SMOOTH];
         let u = (x - step as f64) as f32;
-        if u >= glide {
-            return level;
-        }
-        let before = program.steps[(step + count - 1) % count];
-        before + (level - before) * soft(u / glide)
+        self.last = if u >= glide {
+            level
+        } else {
+            let before = self.from.unwrap_or(program.steps[(step + count - 1) % count]);
+            before + (level - before) * soft(u / glide)
+        };
+        self.last
     }
 }
 
@@ -134,6 +170,7 @@ impl ChaosPlayer {
 }
 
 /// 0 to 1 with a flat start and end.
+#[inline]
 pub fn soft(x: f32) -> f32 {
     x * x * (3.0 - 2.0 * x)
 }

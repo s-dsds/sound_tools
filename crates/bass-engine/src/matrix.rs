@@ -11,6 +11,27 @@ use dsp_kit::spec::Shape;
 
 pub type Sources = [f32; Source::COUNT];
 
+/// What the sources are worth right now.
+#[derive(Clone, Copy, Debug)]
+pub struct Signals {
+    pub values: Sources,
+    /// How far each has been faded in, by an LFO's Rise or the wobble's Depth: a centred
+    /// connection rests in the middle of that much, not of the whole.
+    pub depths: Sources,
+}
+
+impl Default for Signals {
+    fn default() -> Self {
+        Self { values: [0.0; Source::COUNT], depths: [1.0; Source::COUNT] }
+    }
+}
+
+impl Signals {
+    pub fn set(&mut self, source: Source, value: f32) {
+        self.values[source.index()] = value;
+    }
+}
+
 /// When a parameter is worked out: right before the source it belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Stage {
@@ -91,13 +112,16 @@ struct Link {
 }
 
 impl Link {
-    fn value(&self, sources: &Sources) -> f32 {
-        let s = sources[self.source];
-        let mut s = if self.bend == 0.0 { s } else { bend(s.abs().min(1.0), self.bend).copysign(s) };
-        if self.centered && !self.bipolar {
-            s -= 0.5;
-        }
-        let scale = self.via.map_or(1.0, |v| sources[v].abs());
+    fn value(&self, sources: &Signals) -> f32 {
+        let s = sources.values[self.source];
+        let bent = |s: f32| if self.bend == 0.0 { s } else { bend(s.abs().min(1.0), self.bend).copysign(s) };
+        let s = if self.centered && !self.bipolar {
+            let depth = sources.depths[self.source];
+            if depth > 0.0 { depth * (bent((s / depth).min(1.0)) - 0.5) } else { 0.0 }
+        } else {
+            bent(s)
+        };
+        let scale = self.via.map_or(1.0, |v| sources.values[v].abs());
         s * self.amount * scale
     }
 }
@@ -154,7 +178,7 @@ impl Matrix {
     }
 
     /// Writes the moved values of a stage's parameters to `values`; the others stay.
-    pub fn apply(&self, stage: Stage, ranges: &[Range; PARAMS], positions: &Values, sources: &Sources, values: &mut Values) {
+    pub fn apply(&self, stage: Stage, ranges: &[Range; PARAMS], positions: &Values, sources: &Signals, values: &mut Values) {
         let (from, to) = self.stages[stage as usize];
         for t in &self.targets[from..to] {
             let moved: f32 = self.links[t.links.0..t.links.1].iter().map(|l| l.value(sources)).sum();
@@ -163,7 +187,7 @@ impl Matrix {
     }
 
     /// Every stage at once, for the editor.
-    pub fn apply_all(&self, ranges: &[Range; PARAMS], positions: &Values, sources: &Sources, values: &mut Values) {
+    pub fn apply_all(&self, ranges: &[Range; PARAMS], positions: &Values, sources: &Signals, values: &mut Values) {
         for t in &self.targets {
             let moved: f32 = self.links[t.links.0..t.links.1].iter().map(|l| l.value(sources)).sum();
             values[t.param] = ranges[t.param].value(positions[t.param] + moved);

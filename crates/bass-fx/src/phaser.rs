@@ -35,11 +35,16 @@ struct Stripe {
 const STILL: Stripe =
     Stripe { s: [Pair::ZERO; 2], g: [Geo::STILL; 2], amount: [Lin::STILL; 2], last: [(f64::NAN, 1.0, 0.0); 2] };
 
+/// How long a kind takes to fade out, and the next one to fade in, in seconds.
+const KIND_FADE: f64 = 0.004;
+
 /// Phaser, flanger, barber pole.
 pub struct Phaser {
     sr: f64,
     target: PhaserSettings,
     playing: PhaserKind,
+    /// 1, except around a change of kind: down to 0 with the old one, up again with the new.
+    present: f64,
     /// Mix at the end of the last block.
     now: Option<f64>,
     chain: AllpassChain<12>,
@@ -66,6 +71,7 @@ impl Phaser {
             sr,
             target: PhaserSettings::default(),
             playing: PhaserKind::Phaser,
+            present: 1.0,
             now: None,
             chain: AllpassChain::new(sr),
             line: Line::new((LONGEST * sr) as usize + 4),
@@ -137,10 +143,15 @@ impl Phaser {
         let input = peak_of(l, r);
         if self.now.is_none() {
             self.playing = self.target.kind;
+            self.present = 1.0;
         }
         let kind = self.playing;
-        // Another kind: this one fades out over this block, the new one in over the next.
-        let to = if kind == self.target.kind { unit(self.target.mix) } else { 0.0 };
+        let to = unit(self.target.mix);
+        // Another kind: this one fades out first, then the new one in.
+        let step = n as f64 / (KIND_FADE * self.sr);
+        let goal = if kind == self.target.kind { (self.present + step).min(1.0) } else { (self.present - step).max(0.0) };
+        let mut present = Lin::new(self.present, goal, n);
+        self.present = goal;
         let mut mix = Lin::new(self.now.replace(to).unwrap_or(to), to, n);
         for (l, r) in l.iter_mut().zip(r.iter_mut()) {
             if self.left == 0 {
@@ -149,13 +160,15 @@ impl Phaser {
             }
             self.left -= 1;
             let x = Pair::new(guard(*l), guard(*r));
+            let x_present = present.next();
+            let share = x_present * x_present * (3.0 - 2.0 * x_present);
             let feedback = self.feedback.next();
             if kind != PhaserKind::Flanger {
                 // Keeps the flanger's past filled, so that switching to it does not start one
                 // delay late with a jump.
                 self.line.push(x);
             }
-            let mix = mix.next();
+            let mix = mix.next() * share;
             let y = match kind {
                 PhaserKind::Phaser => {
                     let g = Pair([self.g[0].next(), self.g[1].next()]);
@@ -165,7 +178,7 @@ impl Phaser {
                 PhaserKind::Flanger => {
                     let d = self.hz.each_mut().map(|hz| (self.sr / hz.next()).min(LONGEST * self.sr));
                     let wet = self.line.read_apart(d[0], d[1]);
-                    self.line.push(soft2(x + wet * feedback, 2.0, 0.5));
+                    self.line.push(soft2(x + wet * (feedback * share), 2.0, 0.5));
                     x + (wet - x) * mix
                 }
                 PhaserKind::BarberPole => {
@@ -192,7 +205,7 @@ impl Phaser {
         self.chain.flush();
         self.stripes.iter_mut().flat_map(|s| &mut s.s).for_each(Pair::flush);
         self.tail.feed(input.max(peak_of(l, r)), n);
-        if kind != self.target.kind {
+        if kind != self.target.kind && goal == 0.0 {
             self.silence();
             self.playing = self.target.kind;
         }

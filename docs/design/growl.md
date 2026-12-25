@@ -197,6 +197,18 @@ How it came out, where the above leaves room:
 - `RenderNote { beat, beats, key, velocity }`: times in beats; rate keys work in it too.
 - Knobs, wheels and pressure glide with 4 ms; lists and switches step. Effects being switched, and
   a new effect order, fade over 4 ms.
+- Everything else that switches under a sounding note (wavetable, route, FM source, sub shape, filter
+  on/off and kind) crossfades over 4 ms, old and new side by side; a further change waits for the end
+  of the fade. The input of a unit that comes on fades in as well, so its delay line holds no edge.
+- `set_program` keeps the program before, and a waiting one, for such fades: what it returns is one
+  it has no more use for, not always the last one played. A program can so be held for some calls.
+- A lane step starts its wobble anew, also in phase after a rate key was let go; the smooth
+  re-lock is for changes of rate inside a step. Players start over when the engine wakes.
+- A new Rate of the Steps leaves the current step on until the next edge of the new grid, and goes
+  on from there at the place the song position gives.
+- A centered connection rests on the knob while Rise or a Wobble Depth below 100 % holds its
+  source back.
+- After `all_off` notes come up again over 4 ms from silence.
 - LFO Smooth is the average of the curve around the phase (no lag, no state, so it stays locked).
 - Over "Open" and "Closed" steps a rate key wobbles as a sine, or it would do nothing.
 - The clean bus passes a split of its own: its low end adds up with the rest as without a split.

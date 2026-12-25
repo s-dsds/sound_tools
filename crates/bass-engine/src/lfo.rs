@@ -73,15 +73,15 @@ pub struct Locked {
 }
 
 impl Locked {
-    /// The phase (0..`cycle`) at `position` beats, `beats` after the last call; `rate` is in units
-    /// per beat.
-    pub fn run(&mut self, rate: f64, position: f64, beats: f64, cycle: f64) -> f64 {
-        self.follow(rate, (position + HAIR) * rate, beats, cycle)
+    /// The phase (0..1) at `position` beats, `beats` after the last call; `rate` is in cycles per
+    /// beat.
+    pub fn run(&mut self, rate: f64, position: f64, beats: f64) -> f64 {
+        self.follow(rate, (position + HAIR) * rate, beats)
     }
 
     /// The same for any phase to end up on, `goal`.
-    pub fn follow(&mut self, rate: f64, goal: f64, beats: f64, cycle: f64) -> f64 {
-        let goal = goal.rem_euclid(cycle);
+    pub fn follow(&mut self, rate: f64, goal: f64, beats: f64) -> f64 {
+        let goal = goal.rem_euclid(1.0);
         if !std::mem::replace(&mut self.started, true) {
             self.locked = true;
             self.rate = rate;
@@ -94,17 +94,17 @@ impl Locked {
             return goal;
         }
         let step = rate * beats;
-        self.phase = (self.phase + step).rem_euclid(cycle);
+        self.phase = (self.phase + step).rem_euclid(1.0);
         if steady {
             // At most half as fast again, or half as slow: heard as a push, not a jump.
             let mut error = goal - self.phase;
-            error -= (error / cycle).round() * cycle;
+            error -= error.round();
             let most = 0.5 * step;
             if error.abs() <= most {
                 self.phase = goal;
                 self.locked = true;
             } else {
-                self.phase = (self.phase + most.copysign(error)).rem_euclid(cycle);
+                self.phase = (self.phase + most.copysign(error)).rem_euclid(1.0);
             }
         }
         self.phase
@@ -142,6 +142,8 @@ impl Time {
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Lfo {
+    /// How far Rise has let it in, 0..=1.
+    pub depth: f32,
     /// Cycles since the note, in the modes that count them.
     own: f64,
     song: Locked,
@@ -159,7 +161,7 @@ impl Lfo {
         self.own += rate * time.beats;
         self.age += time.seconds * 1000.0;
         // Kept running in every mode, so that switching finds it in step.
-        let song = self.song.run(rate, time.beat, time.beats, 1.0);
+        let song = self.song.run(rate, time.beat, time.beats);
         let (x, cycles) = match mode {
             1 => ((song + offset).fract(), true),
             2 => ((self.own + offset).min(1.0), false),
@@ -169,7 +171,7 @@ impl Lfo {
         let x = if cycles && x as f32 >= 1.0 { 0.0 } else { x as f32 };
         self.shown = x;
         let rise = f64::from(p[RISE]);
-        let depth = if rise > 1.0 { (self.age / rise).min(1.0) as f32 } else { 1.0 };
-        curve.eval(x, p[SMOOTH], cycles) * depth
+        self.depth = if rise > 1.0 { (self.age / rise).min(1.0) as f32 } else { 1.0 };
+        curve.eval(x, p[SMOOTH], cycles) * self.depth
     }
 }

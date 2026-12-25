@@ -35,6 +35,11 @@ pub struct Rack {
     output: Output,
     /// How far each effect is faded in.
     on: [f32; Fx::COUNT],
+    /// How far the input of each is faded in. One with a delay line that got a sound in full from
+    /// one moment to the next would give the edge back a delay later.
+    fed: [f32; Fx::COUNT],
+    /// Resting: idle, and what its lines still held let go.
+    resting: [bool; Fx::COUNT],
     splitting: f32,
     order: [Fx; Fx::COUNT],
     /// Fades out before a new order is taken over, and back in.
@@ -61,6 +66,8 @@ impl Rack {
             clean_split: Split::new(sr),
             output: Output::new(sr),
             on: [0.0; Fx::COUNT],
+            fed: [1.0; Fx::COUNT],
+            resting: [false; Fx::COUNT],
             splitting: 0.0,
             order: Fx::ALL,
             order_gain: 1.0,
@@ -205,13 +212,28 @@ impl Rack {
         if before == 0.0 && now == 0.0 {
             return;
         }
-        if before == 0.0 {
+        if fresh || before == 0.0 {
             self.reset_unit(unit);
+            self.fed[n] = f32::from(fresh);
+            self.resting[n] = false;
         }
         if self.unit_idle(unit) && quiet(bus) {
+            // Echoes from further back than the unit reads now must not come up again when it
+            // is made longer.
+            if !self.resting[n] && matches!(unit, Fx::Delay | Fx::Reverb | Fx::Filter) {
+                self.reset_unit(unit);
+            }
+            self.resting[n] = true;
             return;
         }
+        self.resting[n] = false;
+        let fed = self.fed[n];
+        self.fed[n] = (fed + self.fade_step).min(1.0);
         let dry = *bus;
+        if fed < 1.0 {
+            ramp(bus, soft(fed), soft(self.fed[n]));
+        }
+        let input = *bus;
         let [l, r] = bus;
         macro_rules! play {
             ($unit:expr, $settings:expr) => {{
@@ -308,8 +330,8 @@ impl Rack {
                 }
             ),
         }
-        if before < 1.0 || now < 1.0 {
-            crossfade(bus, &dry, before, now);
+        if before < 1.0 || now < 1.0 || fed < 1.0 {
+            add_difference(bus, &input, &dry, soft(before), soft(now));
         }
     }
 }
@@ -340,6 +362,17 @@ fn fade(x: &mut Side, from: f32, to: f32) {
 pub fn ramp(bus: &mut [Side; 2], from: f32, to: f32) {
     for side in bus {
         fade(side, from, to);
+    }
+}
+
+/// `wet` becomes `dry` plus what the effect made of its `input`, by `from` to `to`: with all of
+/// the input that is a mix of dry and wet, with none of it the dry sound.
+fn add_difference(wet: &mut [Side; 2], input: &[Side; 2], dry: &[Side; 2], from: f32, to: f32) {
+    let step = (to - from) / STEP as f32;
+    for ((wet, input), dry) in wet.iter_mut().zip(input).zip(dry) {
+        for (i, ((y, x), d)) in wet.iter_mut().zip(input).zip(dry).enumerate() {
+            *y = d + (*y - x) * (from + step * (i + 1) as f32);
+        }
     }
 }
 

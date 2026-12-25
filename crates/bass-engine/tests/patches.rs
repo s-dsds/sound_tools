@@ -280,7 +280,8 @@ fn a_resampled_patch_sounds_like_the_one_it_came_from() {
         let mut check = new.clone();
         check.sanitize();
         assert_eq!(check, new, "{name}");
-        assert_eq!(new.get("sub_on"), Some(if p.get("sub_route") == Some(4.0) { 1.0 } else { 0.0 }), "{name}");
+        let clean_sub = if p.get("sub_route") == Some(4.0) { p.get("sub_on") } else { Some(0.0) };
+        assert_eq!(new.get("sub_on"), clean_sub, "{name}");
         assert_eq!(new.get("osc2_on"), Some(0.0), "{name}");
         assert_eq!(new.slots.len(), 1, "{name}");
         if name == "Clean Sub" {
@@ -289,11 +290,34 @@ fn a_resampled_patch_sounds_like_the_one_it_came_from() {
         let TableRef::User(t) = &new.tables[0] else { panic!("{name} has no table of its own") };
         assert!(t.samples.len() >= 40 * 2048, "{name}: {} frames", t.samples.len() / 2048);
         let loud = |p: &Patch| {
-            // The sub drowns everything else in a comparison.
-            let [l, r] = play(&p.clone().with("sub_on", 0.0).with("reverb_on", 0.0), &[(0, Do::On(29, 1.0))], 2.0);
+            // A clean sub is not in the table and drowns everything else in a comparison. The note
+            // is held open: distortion hides how it fades before, but not after.
+            let sub = if p.get("sub_route") == Some(4.0) { 0.0 } else { p.get("sub_on").unwrap() };
+            let steady = p.clone().with("sub_on", sub).with("env1_sustain", 1.0).with("env1_attack", 1.0);
+            let steady = steady.with("delay_on", 0.0).with("reverb_on", 0.0).with("master_pump", 0.0);
+            let [l, r] = play(&steady, &[(0, Do::On(29, 1.0))], 2.0);
             db((rms(&l) + rms(&r)) * 0.5)
         };
         let (a, b) = (loud(p), loud(&new));
         assert!((a - b).abs() < 3.0, "{name}: {a:.1} dB before, {b:.1} after");
+    }
+}
+
+#[test]
+fn a_resampled_pluck_is_as_loud_as_before() {
+    let base = Patch::init().with("env1_sustain", 0.0).with("osc1_level", 0.5);
+    for p in [
+        base.clone().with("sub_on", 0.0).with("env1_decay", 200.0),
+        base.clone().with("sub_on", 0.0).with("env1_decay", 60.0),
+        base.clone().with("env1_decay", 150.0),
+        base.with("sub_on", 0.0).with("env1_sustain", 1.0).with("env1_attack", 3000.0),
+    ] {
+        let new = resample(&p);
+        for key in ["env1_attack", "env1_decay", "env1_sustain", "master_volume"] {
+            assert_eq!(new.get(key), p.get(key), "{key}");
+        }
+        let loud = |p: &Patch| db(rms(&play(p, &[(0, Do::On(29, 1.0))], 2.0)[0]));
+        let (a, b) = (loud(&p), loud(&new));
+        assert!((a - b).abs() < 2.5, "{a:.1} dB before, {b:.1} after");
     }
 }

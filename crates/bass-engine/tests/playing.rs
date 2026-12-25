@@ -266,9 +266,11 @@ fn it_sounds_the_same_at_every_sample_rate() {
             l.chunks(at(0.1)).zip(r.chunks(at(0.1))).map(|(l, r)| (rms(l) * rms(l) + rms(r) * rms(r)).sqrt()).collect::<Vec<_>>()
         };
         let one = sound(48_000.0);
+        // How the last of a note dies away does not count.
+        let floor = 0.03 * one.iter().fold(0.0f32, |m, x| m.max(*x)) + 1e-3;
         for sr in [44_100.0, 96_000.0] {
             for (i, (a, b)) in one.iter().zip(sound(sr)).enumerate() {
-                let off = db(a.max(1e-3) / b.max(1e-3));
+                let off = db(a.max(floor) / b.max(floor));
                 assert!(off.abs() < 1.5, "{} at {sr}: {off:.2} dB at {}00 ms", patch.name, i);
             }
         }

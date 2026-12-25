@@ -1,7 +1,7 @@
 //! Resampling: the sound of a patch turned into a wavetable of a new one, ready to be mangled
 //! again. The way neuro basses are made, without leaving the synth.
 
-use crate::params::{self, master, osc, sub, voice, DELAY, ENV, MASTER, OSC, REVERB, SUB, VOICE};
+use crate::params::{self, master, osc, sub, voice, ENV, MASTER, OSC, REVERB, SUB, VOICE};
 use crate::patch::*;
 use crate::render::{render, RenderNote};
 use crate::voice::hz;
@@ -32,14 +32,11 @@ pub fn resample(patch: &Patch) -> Patch {
     if keep_sub {
         heard.values[SUB.at(0, sub::ON)] = 0.0;
     }
-    for i in [DELAY.at(0, 0), REVERB.at(0, 0), MASTER.at(0, master::SPLIT), MASTER.at(0, master::PUMP)] {
+    for i in [params::DELAY.at(0, 0), REVERB.at(0, 0), MASTER.at(0, master::SPLIT), MASTER.at(0, master::PUMP)] {
         heard.values[i] = 0.0;
     }
     heard.slots.retain(|s| s.target != "master_pump");
-    let env = ENV.at(0, 0);
-    heard.values[env + params::env::ATTACK] = 1.0;
-    heard.values[env + params::env::DELAY] = 0.1;
-    heard.values[env + params::env::SUSTAIN] = 1.0;
+    open_envelope(&mut heard);
 
     let mut new = Patch::init();
     new.name = format!("{} resampled", source.name.trim_end_matches(" resampled"));
@@ -77,8 +74,25 @@ pub fn resample(patch: &Patch) -> Patch {
     new.set("lfo1_rate", 2.0);
     new = new.route(Source::Lfo1, "osc1_pos", 1.0);
     new.sanitize();
-    match_loudness(&mut new, rms(&[left, right]));
+    // The new patch has the split again, and that changes the loudness: what it keeps from the
+    // effects is not squashed by them.
+    let split = MASTER.at(0, master::SPLIT);
+    let goal = if source.values[split] >= 0.5 {
+        heard.values[split] = source.values[split];
+        play(&heard, SKIP + SECONDS)
+    } else {
+        [left, right]
+    };
+    match_loudness(&mut new, rms(&goal));
     new
+}
+
+/// Makes the loudness of a note steady, so that all of the sound can be heard.
+fn open_envelope(patch: &mut Patch) {
+    use params::env::*;
+    for (o, v) in [(DELAY, 0.1), (ATTACK, 1.0), (SUSTAIN, 1.0)] {
+        patch.values[ENV.at(0, o)] = v;
+    }
 }
 
 fn play(patch: &Patch, seconds: f64) -> [Vec<f32>; 2] {
@@ -110,9 +124,11 @@ fn match_loudness(patch: &mut Patch, goal: f32) {
     let level = OSC.at(0, osc::LEVEL);
     let mut heard = patch.clone();
     heard.values[SUB.at(0, sub::ON)] = 0.0;
+    // The goal was measured this way, too: a pluck is not to be made as loud as a held note.
+    open_envelope(&mut heard);
     // The clip bends the way there, so go in a few steps.
     for _ in 0..3 {
-        let now = rms(&play(&heard, 1.5));
+        let now = rms(&play(&heard, SKIP + SECONDS));
         if goal < 1e-5 || now < 1e-5 {
             return;
         }
@@ -128,6 +144,7 @@ fn match_loudness(patch: &mut Patch, goal: f32) {
             heard.values[sub] *= 10f32.powf(-more / 40.0);
         }
     }
-    heard.values[SUB.at(0, sub::ON)] = patch.values[SUB.at(0, sub::ON)];
-    *patch = heard;
+    for i in [level, MASTER.at(0, master::VOLUME), SUB.at(0, sub::LEVEL)] {
+        patch.values[i] = heard.values[i];
+    }
 }

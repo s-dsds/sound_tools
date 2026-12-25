@@ -12,7 +12,9 @@
 pub mod curve;
 pub mod engine;
 mod env;
+mod fade;
 pub mod file;
+mod filters;
 mod gen;
 mod lfo;
 mod matrix;
