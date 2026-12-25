@@ -32,6 +32,8 @@ pub(crate) enum Shape {
     Lines(Range<usize>, bool),
     /// A range of the characters, drawn at a place.
     Text(Range<usize>, Pos, Text),
+    /// One of the stills, and what it covers.
+    Still(usize, Rect),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -41,6 +43,10 @@ pub(crate) enum Ink {
     Stroke(f32, Color, bool),
     /// From one colour at a height to another at a second height.
     Gradient((f32, f32), Color, Color),
+    /// From one colour at a point to another at a second point.
+    Along(Pos, Pos, Color, Color),
+    /// Around a point: from one colour at a distance to another at a greater one.
+    Radial(Pos, (f32, f32), Color, Color),
     /// Around a rectangle: radius, blur.
     Shadow(Rect, f32, f32, Color),
 }
@@ -66,11 +72,25 @@ struct List {
     chars: String,
 }
 
+/// A part of the window with much in it that hardly ever changes, painted once on an image of its
+/// own. What moves in front of it then costs one copy instead of all that lies behind.
+struct Still {
+    name: &'static str,
+    /// Of what was drawn, by the app's account, and where.
+    print: u64,
+    list: List,
+    image: Option<(ImageId, u32, u32)>,
+    painted: bool,
+}
+
 /// The drawing of the last frame, and the one being written down.
 #[derive(Default)]
 pub(crate) struct Kept {
     now: List,
     before: Vec<Mark>,
+    stills: Vec<Still>,
+    /// The list of the window while that of a still is written down.
+    outer: Option<List>,
     image: Option<(ImageId, u32, u32)>,
     scale: f32,
     widths: RefCell<HashMap<u64, f32>>,
@@ -132,6 +152,8 @@ impl Kept {
             Ink::Fill(c) => (print.add(1).color(c), 0.0),
             Ink::Stroke(w, c, round) => (print.add(2 + u64::from(round)).pair(w, 0.0).color(c), if round { w * 0.5 } else { w }),
             Ink::Gradient((y0, y1), top, bottom) => (print.add(4).pair(y0, y1).color(top).color(bottom), 0.0),
+            Ink::Along(a, b, from, to) => (print.add(7).pair(a.x, a.y).pair(b.x, b.y).color(from).color(to), 0.0),
+            Ink::Radial(c, (r0, r1), inner, outer) => (print.add(8).pair(c.x, c.y).pair(r0, r1).color(inner).color(outer), 0.0),
             Ink::Shadow(r, radius, blur, c) => (print.add(5).rect(r).pair(radius, blur).color(c), 0.0),
         };
         let mut area = grown(area, spread + FRINGE);
@@ -153,7 +175,7 @@ impl Kept {
                 (Print::new(4).pair(c.x, c.y).pair(*r, 0.0).pair(*a0, *a1), Rect::new(c.x - r, c.y - r, 2.0 * r, 2.0 * r))
             }
             // These have ways of their own.
-            Shape::Lines(..) | Shape::Text(..) => return,
+            Shape::Lines(..) | Shape::Text(..) | Shape::Still(..) => return,
         };
         self.push(shape, ink, clip, print, area);
     }
@@ -188,6 +210,39 @@ impl Kept {
         self.push(Shape::Text(start..self.now.chars.len(), at, style), Ink::Fill(style.color), clip, print, area);
     }
 
+    /// Starts a still unless it is known already; what is written down until [`Kept::end_still`]
+    /// is what it shows. Not inside another.
+    pub fn begin_still(&mut self, name: &'static str, area: Rect, tag: u64) -> bool {
+        let print = Print::new(9).text(name).add(tag).rect(area).0;
+        if self.outer.is_some() || self.stills.iter().any(|s| s.name == name && s.print == print) {
+            return false;
+        }
+        let i = self.stills.iter().position(|s| s.name == name).unwrap_or_else(|| {
+            self.stills.push(Still { name, print, list: List::default(), image: None, painted: false });
+            self.stills.len() - 1
+        });
+        self.stills[i].print = print;
+        self.stills[i].painted = false;
+        self.outer = Some(std::mem::take(&mut self.now));
+        true
+    }
+
+    pub fn end_still(&mut self, name: &str) {
+        let Some(outer) = self.outer.take() else { return };
+        let list = std::mem::replace(&mut self.now, outer);
+        if let Some(still) = self.stills.iter_mut().find(|s| s.name == name) {
+            still.list = list;
+        }
+    }
+
+    /// Puts a still where it belongs.
+    pub fn still(&mut self, name: &str, area: Rect, clip: Option<Rect>) {
+        if let Some(i) = self.stills.iter().position(|s| s.name == name) {
+            let print = Print(self.stills[i].print);
+            self.push(Shape::Still(i, area), Ink::Fill(Color::BLACK), clip, print, area);
+        }
+    }
+
     /// The width of `text`, measured once.
     pub fn width(&self, canvas: &Canvas, fonts: Fonts, text: &str, style: Text) -> f32 {
         let key = Print::new(8).pair(style.size, 0.0).add(u64::from(style.bold)).text(text).0;
@@ -202,6 +257,7 @@ impl Kept {
     #[cfg(feature = "snapshot")]
     pub fn forget(&mut self) {
         self.before.clear();
+        self.stills.iter_mut().for_each(|s| s.painted = false);
         if let Some(image) = &mut self.image {
             image.1 = 0;
         }
@@ -217,10 +273,37 @@ impl Kept {
             self.scale = scale;
             self.widths.borrow_mut().clear();
             self.before.clear();
+            self.stills.iter_mut().for_each(|s| s.painted = false);
             if let Some(image) = &mut self.image {
                 image.1 = 0;
             }
         }
+    }
+
+    /// Paints the stills of this frame that are not painted yet.
+    fn develop(&mut self, canvas: &mut Canvas, fonts: Fonts, bg: Color) {
+        for op in &self.now.ops {
+            let Shape::Still(i, area) = op.shape else { continue };
+            let still = &mut self.stills[i];
+            if still.painted {
+                continue;
+            }
+            let area = whole(area, self.scale);
+            let (width, height) = (area.w as u32, area.h as u32);
+            if !still.image.is_some_and(|(_, w, h)| (w, h) == (width, height)) {
+                if let Some((old, ..)) = still.image.take() {
+                    canvas.delete_image(old);
+                }
+                still.image = new_image(canvas, width, height);
+            }
+            // Without an image the still is painted from its list each time.
+            if let Some((image, ..)) = still.image {
+                canvas.set_render_target(RenderTarget::Image(image));
+                still.list.paint(canvas, fonts, self.scale, area, Pos::new(area.x, area.y), bg, &[]);
+            }
+            still.painted = true;
+        }
+        canvas.set_render_target(RenderTarget::Screen);
     }
 
     /// Puts the frame written down on the screen, `width` x `height` physical pixels.
@@ -232,22 +315,22 @@ impl Kept {
             if let Some((old, ..)) = self.image.take() {
                 canvas.delete_image(old);
             }
-            let flags = ImageFlags::FLIP_Y | ImageFlags::PREMULTIPLIED | ImageFlags::NEAREST;
-            let image = canvas.create_image_empty(width as usize, height as usize, PixelFormat::Rgba8, flags);
-            self.image = image.ok().map(|id| (id, width, height));
+            self.image = new_image(canvas, width, height);
         }
         let areas = if known { changes(&self.before, &self.now.marks, scale, window) } else { vec![window] };
         self.before.clone_from(&self.now.marks);
+        self.develop(canvas, fonts, bg);
+        let origin = Pos::new(0.0, 0.0);
 
         let Some((image, ..)) = self.image else {
             // No memory for an image: straight onto the screen, all of it.
-            self.now.paint(canvas, fonts, scale, window, bg);
+            self.now.paint(canvas, fonts, scale, window, origin, bg, &self.stills);
             return;
         };
         if !areas.is_empty() {
             canvas.set_render_target(RenderTarget::Image(image));
             for area in areas {
-                self.now.paint(canvas, fonts, scale, area, bg);
+                self.now.paint(canvas, fonts, scale, area, origin, bg, &self.stills);
             }
             canvas.set_render_target(RenderTarget::Screen);
         }
@@ -259,16 +342,25 @@ impl Kept {
     }
 }
 
+fn new_image(canvas: &mut Canvas, width: u32, height: u32) -> Option<(ImageId, u32, u32)> {
+    let flags = ImageFlags::FLIP_Y | ImageFlags::PREMULTIPLIED | ImageFlags::NEAREST;
+    let image = canvas.create_image_empty(width as usize, height as usize, PixelFormat::Rgba8, flags);
+    image.ok().map(|id| (id, width, height))
+}
+
+/// The physical pixels that an area in logical ones touches.
+fn whole(r: Rect, scale: f32) -> Rect {
+    let (x, y) = ((r.x * scale).floor(), (r.y * scale).floor());
+    Rect::new(x, y, (r.right() * scale).ceil() - x, (r.bottom() * scale).ceil() - y)
+}
+
 /// The areas, in whole physical pixels, in which two lists of operations may look different.
 ///
 /// Outside of them there are only operations that both lists have in the same order.
 fn changes(before: &[Mark], now: &[Mark], scale: f32, window: Rect) -> Vec<Rect> {
     let mut areas = Vec::new();
     let mut add = |mark: &Mark| {
-        let r = mark.area;
-        let (x, y) = ((r.x * scale).floor(), (r.y * scale).floor());
-        let whole = Rect::new(x, y, (r.right() * scale).ceil() - x, (r.bottom() * scale).ceil() - y);
-        let whole = whole.intersect(&window);
+        let whole = whole(mark.area, scale).intersect(&window);
         if !is_empty(whole) {
             join(&mut areas, whole);
         }
@@ -317,7 +409,7 @@ impl Op {
         // Not counting the soft pixels of an edge, nor the corners.
         let within = |r: Rect| area.x >= r.x && area.y >= r.y && area.right() <= r.right() && area.bottom() <= r.bottom();
         match self.shape {
-            Shape::Rect(r) => within(grown(r, -1.0)),
+            Shape::Rect(r) | Shape::Still(_, r) => within(grown(r, -1.0)),
             Shape::Rounded(r, radius) => {
                 let (r, radius) = (grown(r, -1.0), radius.max(0.0));
                 within(Rect::new(r.x + radius, r.y, r.w - 2.0 * radius, r.h)) || within(Rect::new(r.x, r.y + radius, r.w, r.h - 2.0 * radius))
@@ -367,12 +459,19 @@ fn needed(points: &[Pos], take: &mut impl FnMut(Pos)) {
 }
 
 impl List {
-    /// Paints all there is in `area` (physical pixels) and nothing outside it.
-    fn paint(&self, canvas: &mut Canvas, fonts: Fonts, scale: f32, area: Rect, bg: Color) {
+    /// Paints all there is in `area` (physical pixels) and nothing outside it, on an image that
+    /// begins at `origin`.
+    #[allow(clippy::too_many_arguments)]
+    fn paint(&self, canvas: &mut Canvas, fonts: Fonts, scale: f32, area: Rect, origin: Pos, bg: Color, stills: &[Still]) {
         canvas.reset();
-        canvas.clear_rect(area.x as u32, area.y as u32, area.w as u32, area.h as u32, bg.into());
+        canvas.clear_rect((area.x - origin.x) as u32, (area.y - origin.y) as u32, area.w as u32, area.h as u32, bg.into());
+        canvas.translate(-origin.x, -origin.y);
         canvas.scale(scale, scale);
         let area = Rect::new(area.x / scale, area.y / scale, area.w / scale, area.h / scale);
+        self.run(canvas, fonts, scale, area, stills);
+    }
+
+    fn run(&self, canvas: &mut Canvas, fonts: Fonts, scale: f32, area: Rect, stills: &[Still]) {
         // What lies under something opaque that fills the area need not be painted.
         let first = self.ops.iter().rposition(|op| op.hides(area)).unwrap_or(0);
         for (op, mark) in self.ops[first..].iter().zip(&self.marks[first..]) {
@@ -384,7 +483,24 @@ impl List {
                 continue;
             }
             canvas.scissor(inside.x, inside.y, inside.w, inside.h);
-            self.draw(canvas, fonts, op, inside);
+            let Shape::Still(i, r) = op.shape else {
+                self.draw(canvas, fonts, op, inside);
+                continue;
+            };
+            match stills.get(i) {
+                Some(Still { image: Some((image, ..)), .. }) => {
+                    // Pixel on pixel.
+                    let r = whole(r, scale);
+                    let mut path = Path::new();
+                    path.rect(r.x, r.y, r.w, r.h);
+                    canvas.save();
+                    canvas.reset_transform();
+                    canvas.fill_path(&path, &Paint::image(*image, r.x, r.y, r.w, r.h, 0.0, 1.0).with_anti_alias(false));
+                    canvas.restore();
+                }
+                Some(still) => still.list.run(canvas, fonts, scale, inside, &[]),
+                None => {}
+            }
         }
     }
 
@@ -411,6 +527,7 @@ impl List {
                     path.close();
                 }
             }
+            Shape::Still(..) => return,
             Shape::Text(range, at, style) => return fill_text(canvas, fonts, *at, &self.chars[range.clone()], *style),
         }
         match op.ink {
@@ -426,6 +543,12 @@ impl List {
             }
             Ink::Gradient((y0, y1), top, bottom) => {
                 canvas.fill_path(&path, &Paint::linear_gradient(0.0, y0, 0.0, y1, top.into(), bottom.into()));
+            }
+            Ink::Along(a, b, from, to) => {
+                canvas.fill_path(&path, &Paint::linear_gradient(a.x, a.y, b.x, b.y, from.into(), to.into()));
+            }
+            Ink::Radial(c, (r0, r1), inner, outer) => {
+                canvas.fill_path(&path, &Paint::radial_gradient(c.x, c.y, r0, r1, inner.into(), outer.into()));
             }
             Ink::Shadow(r, radius, blur, color) => {
                 let clear = Color::TRANSPARENT.into();
@@ -528,5 +651,32 @@ mod tests {
         assert_ne!(p(1.0, 2.0), p(2.0, 1.0));
         assert_ne!(p(0.0, 1.0), p(1.0, 0.0));
         assert_ne!(Print::new(1).text("ab").0, Print::new(1).text("ab\0").0);
+    }
+
+    #[test]
+    fn a_still_is_written_down_once_until_it_changes() {
+        let mut kept = Kept::default();
+        let area = Rect::new(0.0, 0.0, 100.0, 50.0);
+        let mut frame = |tag, area: Rect| {
+            kept.begin(1.0);
+            let fresh = kept.begin_still("stage", area, tag);
+            if fresh {
+                assert!(!kept.begin_still("inner", area, 0), "not one in another");
+                kept.shape(Shape::Rect(area), Ink::Fill(Color::BLACK), None);
+                kept.shape(Shape::Circle(area.center(), 5.0), Ink::Fill(Color::WHITE), None);
+                kept.end_still("stage");
+            }
+            kept.still("stage", area, None);
+            kept.shape(Shape::Circle(area.center(), 2.0), Ink::Fill(Color::WHITE), None);
+            assert_eq!((kept.now.ops.len(), kept.stills.len(), kept.stills[0].list.ops.len()), (2, 1, 2));
+            assert!(kept.now.ops[0].hides(grown(area, -5.0)), "what is under it need not be painted");
+            (fresh, kept.now.marks[0].print)
+        };
+        let (first, print) = frame(1, area);
+        assert!(first);
+        assert_eq!(frame(1, area), (false, print));
+        let (again, other) = frame(2, area);
+        assert!(again && other != print, "another tag is another picture");
+        assert!(frame(2, Rect::new(0.0, 0.0, 100.0, 60.0)).0, "and so is another place");
     }
 }

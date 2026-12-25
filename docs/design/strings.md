@@ -90,6 +90,78 @@ it as it should.
 Speed: one string with board contact and one pickup under 0.5 % of a core at 48 kHz host rate.
 Silent strings cost nothing (`is_idle`).
 
+### As built
+
+All strings of an instrument live in a `Rig`, on one bridge; a `Body` follows it. Everything takes
+metres from the bridge, seconds, semitones above the open string, radians, and 0..=1. Numbers out of
+range are clamped and what is not a number is replaced, so no caller can break it. Only `new`
+allocates. No setter has to be spared: all are cheap when nothing changed.
+
+```rust
+let specs: Vec<StringSpec> = (0..4).map(|s| StringSpec::for_upright(kind, s)).collect();
+let mut rig = Rig::new(&specs, &Support::UPRIGHT, sample_rate);   // up to 6; string 0 is the lowest
+let mut body = Body::upright(sample_rate);                        // or Body::hollow
+rig.string(1).stop(3.0);
+rig.string(1).pluck(&Pluck { place: 0.24, strength: 0.6, angle: 0.25, tip: Tip::SIDE, ring_on: 0.2 });
+rig.process(&mut pickup, &mut bridge);                            // both replaced; bridge in newtons
+body.process(&bridge, &mut left, &mut right, &mut piezo);         // all replaced
+```
+
+What is done to a string takes effect at the next frame: split blocks at events. How the blocks are
+cut otherwise changes nothing in the output.
+
+| Type | What it is |
+| --- | --- |
+| `StringSpec::for_upright / for_bass / for_guitar(kind, string)` | Physics of a string, `kind` in the order of `Kind::string_names`. Public fields: `open_hz, length, mass, stiffness, sustain, highs, finger_loss, pull, stretch, winding, board` |
+| `Support::{UPRIGHT, SOLID_BASS, SOLID_GUITAR, HOLLOW}` | What the bridge stands on: how strings couple and where notes die sooner |
+| `Rig` | `new, strings, string(i) -> &mut StringVoice, set_pickup, set_sympathy(0..=1), process, is_idle, reset` |
+| `StringVoice` | One string, see below |
+| `StringSettings {bright, sustain, growl, fretless, noise}` | 0.5 is the string as specified. `growl` is the action: 0 never touches the board, 0.5 only when dug into, 1 rattles |
+| `Pluck {place, strength, angle, tip, ring_on}` | `angle` 0 across the board, PI/2 off it (slaps back), negative onto it. `ring_on`: what is left of the note that still rang |
+| `Tip` | `THUMB, SIDE, FINGERTIP, FELT, NAIL, PICK`, `Tip::hardness(0..=1)` through all of them, `a.blend(b, x)` |
+| `Strike {place, strength, hard}` | A thumb or hand thrown at the string, down on the board |
+| `Touch` | `NONE, palm(weight), foam(weight), brush(place), fingers(place, weight)`; `TOUCHES` = 4 slots a string |
+| `Bow {place, speed, press, hiss}` | `speed` in m/s, signed: 0.1 soft, 0.25 normal, 0.6 loud |
+| `PickupSettings {coils: [Coil; 2], height, resonance, peak, tone}` | `Coil {place, width, gain}`; negative gain is out of phase, `Coil::NONE` is none |
+| `BodySettings {size, wood, air, distance}` | 0.5 is the instrument as it is |
+| `Body` | `upright, hollow, set, knock(place, strength, hard), process, is_idle, reset` |
+| `analysis` | Pitch, T60, spectrum, bands, attack: for tests and tools only, allocates |
+
+`StringVoice`:
+
+| Method | What it does |
+| --- | --- |
+| `tune(hz)` | The open string. Drift is free; more than 3 % lays the string out anew |
+| `set(&StringSettings)` | |
+| `stop(semitones)` | Puts the left hand down before the right one plays; no sound of its own |
+| `pluck`, `strike` | |
+| `hammer(semitones, strength)`, `pull(semitones, strength)` | The left hand alone; a hammer to a lower stop is a pull |
+| `slide(semitones, seconds, loud)`, `sliding()` | Fret by fret, or without steps on a bare board; `loud` is the squeak |
+| `bend(semitones)` | Vibrato, bends, whammy: call it every block, it glides |
+| `touch(slot, Touch)` | Comes and goes within a few milliseconds, stays until `Touch::NONE` |
+| `damp(Some(seconds))` | The end of a note: 60 dB in that time. **Stays until `damp(None)`: call that before the next note** |
+| `bow(Some(Bow))`, `bow(None)` | From now on, until lifted. Changes glide |
+| `node(n)` | Where to `brush` for harmonic `n` of the note that is stopped |
+| `is_idle()`, `reset()`, `stopped_at()`, `length()`, `swing()` | `swing` in metres, for drawing |
+
+Things to know:
+
+- **Hands on strings that are not played**: an undamped string at rest wakes up and rings along when
+  the bridge moves enough, and then costs as much as a played one. `damp(Some(..))` on every string
+  the hands cover, or `set_sympathy(0.0)`, keeps them asleep.
+- **Dig** is `strength` and `angle` together: 0.25 rad for a normal note, up to about 1.2 for a dug-in
+  one. Board contact comes from the part of the pull that is off the board, so at 0.25 rad even a full
+  pluck hardly touches it.
+- **Harmonics**: `touch(slot, Touch::brush(s.node(n)))`, pluck near the bridge, take the touch away
+  after about 0.1 s.
+- **Places have a limit**: contacts work from the bridge to about 80-90 % of the sounding length.
+  Beyond, they are moved to the nearest place that works, or left out (pickups, dampers).
+- **Levels**: a firm note (strength 0.55) is at about a third of full scale at the pickup, the
+  microphones and the piezo. A string never gives more than about 2 at the pickup, so slaps and
+  strummed chords go well over 1: leave the rack some room.
+- **Rates**: the strings run at twice the host's rate under 80 kHz. The filter back adds no delay
+  worth reporting (minimum phase).
+
 ## amp-kit
 
 Block based, stereo or mono as noted, `set(&Settings)` glides over the next `process` call (blocks
@@ -124,6 +196,54 @@ private helpers public there rather than copying them).
   with the fundamental, never a second bass on top.
 
 The whole rack under 2 % of a core.
+
+### As built
+
+All units: `new(sample_rate)`, `set(&XSettings)`, `process(..)`, `reset()`, `idle()`. Settings have
+the ranges of `params.rs` (0..1, Hz, dB, ms, seconds as noted at each field), are clamped, and NaN
+does no harm. The first `process` after `new` or `reset` jumps to the settings, later ones glide.
+Any block length works. `amp_kit::MAX_BLOCK` is 64.
+
+| Unit | `process` | Notes |
+| --- | --- | --- |
+| `Comp` | `(&mut [f32])` | `reduction()` in dB for a meter |
+| `Wah` | `(&mut [f32])` | `pedal` is the foot with all motion already in it; `depth` and `foot` (ms) only drive the Auto Mu, which adds its own envelope to `pedal`; `peak_hz()` for drawing |
+| `Fuzz` | `(&mut [f32])` | |
+| `Amp` | `(&mut [f32])` | `sagging()` 0..1; `Amp::LATENCY` = 4 frames |
+| `Cab` | `(amp, cable, &mut l, &mut r)` | `cable` is what went *into* the amp. Direct is mixed in here, delayed and turned so that it adds up; `curve(hz, side)` in dB for drawing |
+| `Trem`, `Desk`, `Weight` | `(&mut l, &mut r)` | `Trem::align(phase)`: 0 is loudest; safe to call for every block |
+| `Echo`, `Spring` | `([&l, &r], [&mut l, &mut r])` | sends: the output is overwritten with the wet sound alone |
+| `Switch` | `mono(on, x, unit)`, `stereo(on, l, r, unit)` | the On buttons: fades a unit in and out over 6 ms and does not call it while it is off; `reset()` the unit before turning it on again if its old tail should not be heard |
+
+For whoever builds the engine:
+
+- **Levels.** Made for notes that peak at 0.1 to 0.5. Fuzz and Amp keep the loudness of a played
+  note within about 3 dB over the range of their main knob, Comp that of a hard one within 4 dB
+  (soft ones come up by as much as 6), the wah that of a chord within 5 dB over the whole pedal;
+  guitar cabinets keep that of chords, bass cabinets that of low notes. A wah that is not open takes
+  5 to 10 dB off a scratch: that is the effect. Slow Squeeze (Speed 0) at full amount lets the start
+  of a hard note through at a peak of 1.7.
+- **Latency** in frames at the host rate, when on: Wah 3, Fuzz 4, Amp 4; everything else none.
+- **Order.** Give `Cab` a copy of the signal from just before the amp. For "Echoes Only" run `Desk`
+  over echo and springs before adding them to the dry sound, otherwise over the sum.
+- **Echo** time is in seconds with the tempo already applied; above `Echo::MAX_SECONDS` (8) it is
+  halved until it fits. The motor takes about 0.2 s to a new time, bends stay within two octaves.
+  Feedback 0.9 holds, 1 grows for some seconds and stays below a peak of 1.4. `throw` sends
+  everything whatever `send` says.
+- **Spring** runs at 9.2 kHz inside, whatever the host does, and sleeps when it is empty. The first
+  chirp comes after 33 ms. `kick(1.0)` peaks at about 0.9 times Mix. Feeding it some of the echo as
+  well as the dry sound is worth trying.
+- **Weight** is stereo (it listens to the middle and adds the same to both sides) and belongs last.
+  `pitch` is the fundamental in Hz: keep the last one while a note rings out, 0 means none yet. The
+  octave below fades out between 80 and 55 Hz; lower notes only get their fundamental lifted.
+- **Phaser** and **Reverb** come from bass-fx and are stereo: in the mono part of the rack give
+  both sides the same and take one.
+- Constructors allocate (and `Spring::new` works out its tables): make them with the engine.
+
+`amp-bench` prints what each unit costs, `amp-probe [name]` prints curves, levels and harmonics,
+`amp-render <dir>` writes typical chains as WAV and spectrograms. The makeup tables in `amp.rs` and
+`fuzz.rs` were filled in from `amp-probe loudness` and `amp-probe fuzz`; measure again after
+touching a gain or a curve.
 
 ## string-engine
 
@@ -249,3 +369,32 @@ fixes taught. No wavetables, matrix or background renders. The plugin is generic
   - **Keyboard** with the three zones coloured and labelled.
 - `string-dev` binary (feature `dev`) like `growl-dev`: `--kind`, `--snapshot`, `--preset`,
   `--play`, `--do`, `--list`, `--set`.
+
+### As built
+
+- Only `StringPlugin<I: Instrument>` is generic; core, processor and editor carry the `Kind` and the
+  `&'static Look` as values, so `plugin_kit::export_entry!` and `impl_plugin_gui!` work unchanged.
+- A parameter is its index in the *whole* table everywhere in the shell. Only the host counts by
+  `exposed(kind)`; ids the instrument does not show are refused, also from automation.
+- The processor is generic over a small trait `Sound` (the engine's calls), so its tests check what
+  the engine is told without needing it to sound. Pitch wheel and the newest note's tuning
+  expression are merged into one bend, because the engine has only one.
+- Patterns reach the audio thread as a fixed-size copy taken with `try_lock`; if that fails they
+  come with the next block.
+- **Listen**, beside the groove, holds an A (Am on the guitars) so a pattern can be heard with both
+  hands free. It stops when the window closes.
+- The panels are pages: Playing, Amp & pedals and Dub desk (Upright has two: Playing, Amp & space).
+  A test checks that everything `exposed` can be reached. Big Knob is the desk's stepped high-pass,
+  THROW holds the echo send open.
+- Drawing (`editor/stage/`): the board (where strings and frets are) is shared by drawing and mouse;
+  one art file each; strings, fingers, hand and pedal on top. Upright's fingerboard has faint
+  semitone lines and dots, or nobody could click a note. From Attack 62 % the hand holds a pick,
+  from 38 % nails show. The low string is at the bottom, as the player sees it and in tablature.
+- `ui-kit` got, without a change for the others: shaded fills (`Shade`), `Painter::together` (thin
+  things that move together are repainted as one area) and `Painter::still` (a picture painted once
+  on an image of its own; the instrument is one). Without `still`, moving strings cost two to
+  three times as much in a rough measurement.
+- `string-dev` also has `--pretend CHORD` (made-up hands and strings, for work on the window
+  without an engine), `--groove`, `--file`, `--presets`, `--page`, `--open`, `--beats`, `--bpm` and
+  `--live`.
+- Tests that listen (`tests/host.rs`) skip, with a message, while the engine is a silent stand-in.

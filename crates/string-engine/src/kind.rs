@@ -173,7 +173,8 @@ impl Kind {
     pub const fn range(self) -> (u8, u8) {
         match self {
             Kind::Upright => (24, 72),
-            Kind::Roots => (24, 67),
+            // Up to the last of its 20 frets.
+            Kind::Roots => (24, 63),
             Kind::Offbeat | Kind::Wacka => (36, 83),
         }
     }

@@ -1,0 +1,21 @@
+[package]
+name = "upright"
+description = "A double bass played by somebody: jazz, funk, and the kind that sits under drum'n'bass breaks. No samples."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+string-shell = { path = "../../crates/string-shell" }
+plugin-kit = { path = "../../crates/plugin-kit", features = ["gui"] }
+clack-plugin = { workspace = true }
+
+[dev-dependencies]
+clack-host = { version = "0.2.0", default-features = false, features = ["clack-plugin"] }
+clack-extensions = { workspace = true, features = ["clack-host"] }
+clap-sys = "0.5.0"
+string-engine = { path = "../../crates/string-engine" }

@@ -344,9 +344,10 @@ impl<A: App> WindowHandler for Handler<A> {
                         s.canvas.flush();
                         if let Ok(whole) = s.canvas.screenshot() {
                             let far = |a: u8, b: u8| a.abs_diff(b) > 2;
-                            let off = image.pixels().zip(whole.pixels()).filter(|(a, b)| far(a.r, b.r) || far(a.g, b.g) || far(a.b, b.b)).count();
-                            if off > 0 {
-                                eprintln!("snapshot: {off} pixels were not repainted when they changed");
+                            let off: Vec<usize> = image.pixels().zip(whole.pixels()).enumerate().filter(|(_, (a, b))| far(a.r, b.r) || far(a.g, b.g) || far(a.b, b.b)).map(|(i, _)| i).collect();
+                            if let Some(first) = off.first() {
+                                let (x, y) = (first % image.width(), first / image.width());
+                                eprintln!("snapshot: {} pixels were not repainted when they changed, the first at {x},{y}", off.len());
                             }
                         }
                     }

@@ -20,7 +20,7 @@ pub use baseview;
 pub use baseview::MouseCursor;
 pub use geom::{Pos, Rect};
 pub use input::{Input, Key};
-pub use paint::{Align, Color, Painter, Text};
+pub use paint::{Align, Color, Painter, Shade, Text};
 pub use theme::Theme;
 pub use ui::{DropState, Interaction, KnobStyle, MenuItem, Slide, Ui};
 pub use window::{open, App, Waker, WindowOptions};

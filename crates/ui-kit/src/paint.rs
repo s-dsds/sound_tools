@@ -46,6 +46,26 @@ pub enum Align {
     Right,
 }
 
+/// What fills a shape, for drawings of things with light on them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Shade {
+    Flat(Color),
+    /// From one colour at a point to another at a second point.
+    Along(Pos, Pos, Color, Color),
+    /// Around a point: the first colour up to one distance, the second from another one on.
+    Around(Pos, (f32, f32), Color, Color),
+}
+
+impl From<Shade> for Ink {
+    fn from(shade: Shade) -> Self {
+        match shade {
+            Shade::Flat(color) => Ink::Fill(color),
+            Shade::Along(a, b, from, to) => Ink::Along(a, b, from, to),
+            Shade::Around(c, reach, inner, outer) => Ink::Radial(c, reach, inner, outer),
+        }
+    }
+}
+
 /// How a piece of text is drawn.
 #[derive(Clone, Copy, Debug)]
 pub struct Text {
@@ -145,6 +165,19 @@ impl Painter<'_> {
         self.kept.lines(points, true, Ink::Gradient((y0, y1), top, bottom), self.clip);
     }
 
+    /// Closed polygon with light on it.
+    pub fn polygon_shaded(&mut self, points: &[Pos], shade: Shade) {
+        self.kept.lines(points, true, shade.into(), self.clip);
+    }
+
+    pub fn rrect_shaded(&mut self, r: Rect, radius: f32, shade: Shade) {
+        self.draw(Shape::Rounded(r, radius), shade.into());
+    }
+
+    pub fn circle_shaded(&mut self, c: Pos, radius: f32, shade: Shade) {
+        self.draw(Shape::Circle(c, radius), shade.into());
+    }
+
     pub fn circle(&mut self, c: Pos, radius: f32, color: Color) {
         self.draw(Shape::Circle(c, radius), Ink::Fill(color));
     }
@@ -183,6 +216,27 @@ impl Painter<'_> {
 
     pub fn text_width(&self, text: &str, style: Text) -> f32 {
         self.kept.width(self.canvas, self.fonts, text, style)
+    }
+
+    /// Has all of `r` painted anew when `tag` is not what it was in the last frame. Draws nothing
+    /// itself. For thin things that move together, like strings side by side: painting around them
+    /// once costs less than painting around each.
+    pub fn together(&mut self, r: Rect, tag: u32) {
+        let [a, b, c, _] = tag.to_le_bytes();
+        self.rect(r, Color(a, b, c, 0));
+    }
+
+    /// A picture that fills all of `r` and is drawn only when `tag` (or its place) is not what it
+    /// was the last time: for much detail behind things that move. `name` is its own in the window.
+    /// `draw` must leave no gaps, and cannot use another still.
+    pub fn still(&mut self, name: &'static str, r: Rect, tag: u64, draw: impl FnOnce(&mut Self)) {
+        if self.kept.begin_still(name, r, tag) {
+            let outer = self.clip.replace(r);
+            draw(self);
+            self.clip = outer;
+            self.kept.end_still(name);
+        }
+        self.kept.still(name, r, self.clip);
     }
 
     /// Runs `draw` with everything outside `r` clipped away.

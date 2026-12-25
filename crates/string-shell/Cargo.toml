@@ -1,0 +1,32 @@
+[package]
+name = "string-shell"
+description = "The plugin and the window of Upright, Offbeat, Wacka and Roots."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[features]
+default = []
+# Standalone editor window for development and screenshots.
+dev = ["ui-kit/snapshot"]
+
+[[bin]]
+name = "string-dev"
+required-features = ["dev"]
+
+[dependencies]
+ui-kit = { path = "../ui-kit" }
+string-engine = { path = "../string-engine" }
+dsp-kit = { path = "../dsp-kit" }
+plugin-kit = { path = "../plugin-kit", features = ["gui"] }
+clack-plugin = { workspace = true }
+clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "note-ports", "note-name", "gui"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+clack-host = { version = "0.2.0", default-features = false, features = ["clack-plugin"] }
+clack-extensions = { workspace = true, features = ["clack-host"] }
+clap-sys = "0.5.0"
+x11rb = "0.13.2"
