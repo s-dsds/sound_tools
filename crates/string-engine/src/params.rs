@@ -442,23 +442,30 @@ fn labels(kind: Kind, block: &Block, offset: usize) -> Option<&'static [&'static
 fn starts(kind: Kind) -> &'static [(&'static str, f32)] {
     match kind {
         Kind::Upright => &[
-            ("hand_place", 0.3), ("hand_hard", 0.12), ("hand_dig", 0.45), ("hand_release", 110.0), ("strings_action", 0.45),
-            ("play_noise", 0.45), ("bass_chord", 3.0), ("amp_on", 0.0), ("amp_cab", 0.0), ("room_mix", 0.18), ("master_width", 0.45),
+            ("hand_place", 0.45), ("hand_hard", 0.42), ("hand_dig", 0.45), ("hand_release", 110.0),
+            ("strings_action", 0.55), ("strings_sustain", 0.3), ("play_noise", 0.45), ("bass_chord", 3.0),
+            ("body_blend", 0.35), ("amp_on", 0.0), ("amp_cab", 0.0), ("room_mix", 0.18), ("master_width", 0.45),
         ],
         Kind::Offbeat => &[
-            ("play_legato", 0.0), ("play_neck", 5.0), ("hand_place", 0.62), ("hand_hard", 0.8), ("hand_length", 85.0),
-            ("strings_action", 0.2), ("pickup_select", 2.0), ("spring_on", 1.0), ("amp_bass", 0.35), ("amp_treble", 0.6),
-            ("amp_drive", 0.22), ("chord_strum", 9.0), ("play_wheel", 6.0),
+            ("play_legato", 0.0), ("play_neck", 5.0), ("play_wheel", 6.0), ("chord_strum", 9.0),
+            ("hand_place", 0.62), ("hand_hard", 0.8), ("hand_length", 85.0), ("strings_action", 0.2),
+            ("strings_sympathy", 0.0), ("pickup_select", 2.0), ("pickup_tone", 0.85), ("spring_on", 1.0),
+            ("spring_mix", 0.18), ("spring_decay", 1.8), ("amp_bass", 0.25), ("amp_treble", 0.7), ("amp_drive", 0.22),
+            ("amp_mic", 0.25),
         ],
         Kind::Wacka => &[
-            ("play_legato", 1.0), ("play_neck", 7.0), ("hand_place", 0.55), ("hand_hard", 0.75), ("hand_length", 110.0),
-            ("strings_action", 0.25), ("wah_on", 1.0), ("play_wheel", 2.0), ("play_press", 2.0), ("chord_quality", 5.0),
-            ("chord_strum", 8.0), ("comp_on", 1.0), ("amp_drive", 0.3),
+            ("play_legato", 1.0), ("play_neck", 7.0), ("play_wheel", 2.0), ("play_press", 2.0),
+            ("chord_quality", 5.0), ("chord_strum", 8.0), ("hand_place", 0.55), ("hand_hard", 0.75),
+            ("hand_length", 110.0), ("strings_action", 0.25), ("strings_sympathy", 0.0), ("strings_bright", 0.65),
+            ("pickup_tone", 1.0), ("pickup_select", 1.0), ("wah_on", 1.0), ("wah_motion", 1.0), ("wah_pedal", 0.5),
+            ("wah_depth", 0.6), ("wah_heel", 450.0), ("wah_toe", 2600.0), ("comp_on", 1.0), ("amp_drive", 0.3),
+            ("amp_treble", 0.6), ("amp_mic", 0.25),
         ],
         Kind::Roots => &[
-            ("hand_place", 0.15), ("hand_hard", 0.08), ("hand_dig", 0.4), ("hand_mute", 0.25), ("strings_bright", 0.25),
-            ("strings_action", 0.15), ("pickup_tone", 0.2), ("amp_model", 3.0), ("amp_cab", 5.0), ("amp_direct", 0.35),
-            ("comp_on", 1.0), ("room_mix", 0.0), ("master_weight", 0.35), ("master_width", 0.3), ("echo_tone", 0.35),
+            ("hand_place", 0.2), ("hand_hard", 0.2), ("hand_dig", 0.4), ("hand_mute", 0.15), ("strings_bright", 0.4),
+            ("strings_sustain", 0.3), ("strings_action", 0.15), ("strings_sympathy", 0.0), ("pickup_tone", 0.35),
+            ("amp_model", 3.0), ("amp_cab", 5.0), ("amp_direct", 0.35), ("comp_on", 1.0), ("comp_amount", 0.3),
+            ("comp_speed", 0.25), ("room_mix", 0.0), ("master_weight", 0.35), ("master_width", 0.3), ("echo_tone", 0.35),
         ],
     }
 }

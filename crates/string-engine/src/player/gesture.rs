@@ -85,8 +85,8 @@ pub fn direction(s: &Settings, was_up: bool, by_beat: bool) -> bool {
     }
 }
 
-/// How an overlapping note goes on from `from` to `to` on the same string; None: strike it.
-pub fn legato(kind: Kind, s: &Settings, hand: &fingering::Hand, from: f32, to: i8) -> Option<Landing> {
+/// How an overlapping note of this level goes on from `from` to `to` on the same string; None: strike it.
+pub fn legato(kind: Kind, s: &Settings, hand: &fingering::Hand, from: f32, to: i8, level: f32) -> Option<Landing> {
     let from = from.round() as i8;
     let far = (to - from).abs();
     if far == 0 || from < 0 || to < 0 {
@@ -100,7 +100,8 @@ pub fn legato(kind: Kind, s: &Settings, hand: &fingering::Hand, from: f32, to: i
         // Two frets next to each other, or both under the hand.
         _ => far <= 2 || far <= fingering::span(kind) + 1 && hand.shift(kind, to) == 0.0,
     };
-    let finger = if to > from { Landing::Hammer(0.6) } else { Landing::Pull(0.5) };
+    let force = 0.33 + 0.35 * level;
+    let finger = if to > from { Landing::Hammer(force) } else { Landing::Pull(force) };
     let slide = Landing::Slide(s.slide);
     match s.legato {
         Legato::Off => None,

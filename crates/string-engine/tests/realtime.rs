@@ -1,4 +1,4 @@
-//! The player never allocates once it is created: every allocation of this thread is counted.
+//! Nothing allocates once it is created, and nothing is freed: every allocation of this thread is counted.
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
@@ -6,7 +6,7 @@ use string_engine::kind::{Kind, RIGHT_KEY};
 use string_engine::params::{exposed, table};
 use string_engine::patch::{Degree, Grid, Groove, Part, Patch, Step, Stroke};
 use string_engine::player::Player;
-use string_engine::Telemetry;
+use string_engine::{Engine, Telemetry};
 
 struct Counting;
 
@@ -26,6 +26,7 @@ unsafe impl GlobalAlloc for Counting {
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        count();
         unsafe { System.dealloc(ptr, layout) }
     }
 
@@ -118,6 +119,52 @@ fn playing_never_allocates() {
         }
         allocated.push(ALLOCATIONS.with(Cell::get) - before);
         assert!(movements > 10_000, "{kind:?} plays: {movements}");
+    }
+    assert_eq!(allocated, [0; 4]);
+}
+
+#[test]
+fn the_engine_never_allocates_either() {
+    let mut allocated = Vec::new();
+    for kind in Kind::ALL {
+        let mut rng = Rng(kind as u64 * 5 + 77);
+        assert!(!exposed(kind).is_empty());
+        let mut patch = busy_patch(kind, &mut rng);
+        let mut e = Engine::new(kind, 48_000.0, 512);
+        let (mut l, mut r) = (vec![0.0; 512], vec![0.0; 512]);
+        let (mut sum, mut slept) = (0.0, 0);
+        let before = ALLOCATIONS.with(Cell::get);
+        e.set_grooves(&patch.grooves);
+        e.set_values(&patch.values);
+        for round in 0..3_000 {
+            match rng.below(12) {
+                0..=3 => e.note_on(kind.style_key() + rng.below(u64::from(RIGHT_KEY + 12 - kind.style_key())) as u8, rng.unit()),
+                4..=6 => e.note_off(rng.below(128) as u8),
+                7 | 8 => {
+                    let i = exposed(kind)[rng.below(exposed(kind).len() as u64) as usize];
+                    let spec = &table(kind)[i].spec;
+                    patch.values[i] = spec.sanitize(spec.min + (spec.max - spec.min) * rng.unit());
+                    e.set_values(&patch.values);
+                }
+                9 => e.mod_wheel(rng.unit()),
+                10 => e.choke(rng.below(128) as u8),
+                _ => e.pitch_bend(rng.unit() * 2.0 - 1.0),
+            }
+            match round % 500 {
+                400 => e.all_notes_off(),
+                450 => e.all_off(),
+                460 => slept += usize::from(e.is_idle()),
+                490 => e.reset(),
+                495 => e.set_grooves(&patch.grooves),
+                _ => {}
+            }
+            let n = 1 + rng.below(512) as usize;
+            e.transport(120.0, (round % 70 > 10).then_some(f64::from(round % 70) * 0.021));
+            e.process(&mut l[..n], &mut r[..n]);
+            sum += f64::from(l[0].abs()) + f64::from(e.telemetry().peak[0]);
+        }
+        allocated.push(ALLOCATIONS.with(Cell::get) - before);
+        assert!(sum > 1.0 && slept < 6, "{kind:?} plays");
     }
     assert_eq!(allocated, [0; 4]);
 }

@@ -196,7 +196,7 @@ impl Settings {
 
     /// How hard the string is struck, 0..=1: Dig, and the touch.
     pub fn strength(&self, dig: f32, level: f32) -> f32 {
-        (0.22 + 0.78 * dig.clamp(0.0, 1.0)) * (0.2 + 0.95 * level.clamp(0.0, 1.0))
+        (0.2 + 0.7 * dig.clamp(0.0, 1.0)) * 10f32.powf(TOUCH / 20.0 * (level.clamp(0.0, 1.0) - USUAL))
     }
 
     /// What a velocity is worth, 0..=1, for how much the touch may say.
@@ -208,12 +208,14 @@ impl Settings {
     pub fn hardness(&self, tool: Tool, add: f32, level: f32) -> f32 {
         // Flesh stays flesh: the knob moves it less than it moves a pick.
         let reach = if matches!(tool, Tool::Thumb) { 0.6 } else { 1.0 };
-        ((self.hard + add) * reach + 0.2 * (level - USUAL)).clamp(0.0, 1.0)
+        ((self.hard + add) * reach + 0.7 * (level - USUAL)).clamp(0.0, 1.0)
     }
 }
 
 /// The velocity most notes have; there touch changes nothing.
 pub const USUAL: f32 = 0.78;
+/// Decibels between the softest and the hardest pull. A softer one is darker too, so more is heard.
+const TOUCH: f32 = 30.0;
 
 #[cfg(test)]
 mod tests {

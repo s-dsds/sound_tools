@@ -1002,7 +1002,6 @@ dependencies = [
  "amp-kit",
  "bass-fx",
  "dsp-kit",
- "serde",
  "serde_json",
  "string-model",
 ]

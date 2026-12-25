@@ -160,15 +160,15 @@ const UPRIGHT: [Manner; STYLES] = {
         // Thumb: over the neck, all flesh.
         Manner { means: Means::Pluck(Tool::Thumb), place: -0.25, hardness: -0.1, strength: 0.85, snap: 0.05, soft: Some(4), ..PLAIN },
         // Dig: the finger hooks under the string.
-        Manner { hardness: 0.12, strength: 1.45, snap: 0.55, soft: Some(4), ..PLAIN },
+        Manner { hardness: 0.15, strength: 1.75, snap: 0.6, soft: Some(4), ..PLAIN },
         // Slap: straight out and back on the board, the palm lands beside it.
-        Manner { hardness: 0.2, strength: 1.5, snap: 1.0, with: With::Clack(0.55), soft: Some(4), ..PLAIN },
+        Manner { hardness: 0.2, strength: 1.8, snap: 0.85, with: With::Clack(0.55), soft: Some(4), ..PLAIN },
         // Ghost.
-        Manner { strength: 0.55, snap: 0.15, grip: Grip::Dead(0.09), ghost: true, ..PLAIN },
+        Manner { strength: 0.55, place: 0.3, hardness: 0.15, snap: 0.15, grip: Grip::Dead(0.05), ghost: true, ..PLAIN },
         // Mute: the edge of the hand on the bridge, the thumb plays.
-        Manner { means: Means::Pluck(Tool::Thumb), place: 0.1, palm: 0.7, ..PLAIN },
+        Manner { means: Means::Pluck(Tool::Thumb), place: 0.1, palm: 0.6, strength: 1.5, ..PLAIN },
         // Harmonic: nearer to the bridge, where they speak.
-        Manner { place: 0.35, strength: 0.85, grip: Grip::Node(12.0), ..PLAIN },
+        Manner { place: 0.35, strength: 1.3, grip: Grip::Node(12.0), ..PLAIN },
         // Slide.
         Manner { snap: 0.3, strength: 1.05, into: Into::Slide(2.0), ..PLAIN },
         // Fall: nearly an octave down the string.
@@ -188,19 +188,19 @@ const OFFBEAT: [Manner; STYLES] = [
     // Strum.
     Manner { strum: 1.6, soft: Some(2), ..PICKED },
     // Scratch.
-    Manner { strength: 0.7, strum: 0.8, grip: Grip::Dead(0.03), ghost: true, ..PICKED },
+    Manner { strength: 0.75, strum: 0.8, grip: Grip::Dead(0.022), ghost: true, ..PICKED },
     // Double: chk-a.
     Manner { into: Into::Scratch, length: Length::Chop(0.9), stroke: Stroke::Up, soft: Some(2), ..PICKED },
     // Line: under the palm, by the bridge.
-    Manner { place: 0.1, palm: 0.35, strength: 1.1, line: true, ..PICKED },
+    Manner { place: 0.1, palm: 0.2, strength: 1.7, line: true, ..PICKED },
     // Pluck: thumb and three fingers close at once.
-    Manner { means: Means::Pluck(Tool::Finger), hardness: -0.35, place: -0.15, strum: 0.05, ..PLAIN },
+    Manner { means: Means::Pluck(Tool::Finger), hardness: -0.35, place: -0.15, strength: 1.5, strum: 0.05, ..PLAIN },
     // Slide.
     Manner { into: Into::Slide(2.0), ..PICKED },
     // Rake: the pick falls from string to string.
     Manner { strum: 9.0, stroke: Stroke::Down, ..PICKED },
     // Choke: heavy palm.
-    Manner { palm: 0.75, strength: 1.15, ..PICKED },
+    Manner { palm: 0.4, strength: 1.4, ..PICKED },
     // Harmonic.
     Manner { place: 0.15, strength: 0.9, grip: Grip::Node(12.0), ..PICKED },
     // Tremolo.
@@ -215,19 +215,19 @@ const WACKA: [Manner; STYLES] = [
     // Strum.
     Manner { strum: 1.5, soft: Some(2), ..PICKED },
     // Scratch: chicka.
-    Manner { strength: 0.6, strum: 0.8, grip: Grip::Dead(0.025), ghost: true, ..PICKED },
+    Manner { strength: 0.8, strum: 0.8, grip: Grip::Dead(0.025), ghost: true, ..PICKED },
     // Chuck: the whole arm, all strings.
-    Manner { strength: 1.45, strum: 1.1, place: 0.05, grip: Grip::Dead(0.045), whole: true, stroke: Stroke::Down, ..PICKED },
+    Manner { strength: 1.45, strum: 1.1, place: 0.05, grip: Grip::Dead(0.03), whole: true, stroke: Stroke::Down, ..PICKED },
     // Hammer: the ninth chord of every James Brown record.
     Manner { into: Into::Hammer { frets: 2.0, after: 0.075 }, soft: Some(2), ..PICKED },
     // Slide.
     Manner { into: Into::Slide(1.0), soft: Some(2), ..PICKED },
     // Line: chicken picking.
-    Manner { place: 0.12, palm: 0.3, hardness: 0.1, strength: 1.1, line: true, ..PICKED },
+    Manner { place: 0.12, palm: 0.12, hardness: 0.1, strength: 1.7, line: true, ..PICKED },
     // Bend: a quarter tone is left to be desired.
     Manner { into: Into::Push { frets: 2.0, short: 0.25 }, strength: 1.1, ..PICKED },
     // Shake.
-    Manner { strength: 0.85, strum: 0.8, again: Again::Shake(2.0), ..PICKED },
+    Manner { strength: 0.65, strum: 0.8, again: Again::Shake(2.0), ..PICKED },
     // Rake.
     Manner { strength: 1.15, line: true, into: Into::Rake { strings: 5, gap: 0.014 }, stroke: Stroke::Down, ..PICKED },
     // Harmonic.
@@ -246,7 +246,7 @@ const ROOTS: [Manner; STYLES] = [
     // Pick: felt.
     Manner { means: Means::Pluck(Tool::Felt), place: 0.2, hardness: 0.2, soft: Some(4), ..PLAIN },
     // Ghost.
-    Manner { strength: 0.55, grip: Grip::Dead(0.07), ghost: true, ..PLAIN },
+    Manner { strength: 0.85, place: 0.3, hardness: 0.2, grip: Grip::Dead(0.06), ghost: true, ..PLAIN },
     // Stop: short, but long enough to have a bottom.
     Manner { snap: 0.1, length: Length::Chop(1.8), soft: Some(4), ..PLAIN },
     // Slide.
@@ -256,7 +256,7 @@ const ROOTS: [Manner; STYLES] = [
     // Hammer.
     Manner { snap: 0.1, into: Into::Hammer { frets: 2.0, after: 0.085 }, ..PLAIN },
     // Harmonic: over the fifth fret, two octaves up.
-    Manner { place: 0.4, strength: 0.9, grip: Grip::Node(4.98), ..PLAIN },
+    Manner { place: 0.4, strength: 1.9, grip: Grip::Node(4.98), ..PLAIN },
     // Octave: thumb and finger.
     Manner { snap: 0.15, with: With::Octave, soft: Some(4), ..PLAIN },
     // Drop.
@@ -407,7 +407,7 @@ mod tests {
         for (kind, name, m) in all() {
             let who = format!("{kind:?} {name}");
             assert!(m.place.abs() <= 0.5 && m.hardness.abs() <= 0.5 && (0.0..=1.0).contains(&m.palm), "{who}");
-            assert!((0.3..=1.6).contains(&m.strength) && (0.0..=1.0).contains(&m.snap) && m.strum > 0.0, "{who}");
+            assert!((0.3..=2.0).contains(&m.strength) && (0.0..=1.0).contains(&m.snap) && m.strum > 0.0, "{who}");
             assert!(!m.line || kind.is_guitar(), "{who}");
             // A touch leads to another style that stays what it is under the same touch.
             for other in [m.soft, m.hard].into_iter().flatten() {

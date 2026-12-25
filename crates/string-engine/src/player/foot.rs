@@ -11,7 +11,7 @@ use super::settings::{Motion, Settings};
 use super::styles::With;
 
 /// Fast as a foot that follows the touch opens, and slow as it closes again, in seconds.
-const OPEN: f32 = 0.025;
+const OPEN: f32 = 0.015;
 const CLOSE: f32 = 0.28;
 /// One "wow" of the Quack style.
 const WOW: (f32, f32) = (0.11, 0.3);
@@ -22,6 +22,8 @@ pub struct Foot {
     half: Option<i64>,
     /// What the pedal was last told to rest at.
     rest: Option<f32>,
+    /// A stroke moves it up to this frame; only then it goes where a knob or a wheel wants it.
+    busy: u64,
 }
 
 /// Where the pedal is with the wheels: it goes from `low` to `high`.
@@ -37,6 +39,14 @@ fn travel(s: &Settings, wheel: f32) -> Travel {
     Travel { pedal, low: pedal * (1.0 - s.depth), high: pedal + (1.0 - pedal) * s.depth }
 }
 
+/// Where it is while nothing moves it.
+fn resting(s: &Settings, t: Travel) -> f32 {
+    match s.motion {
+        Motion::Pedal | Motion::Groove => t.pedal,
+        _ => t.low,
+    }
+}
+
 fn go(hands: &mut Hands, at: u64, to: f32, seconds: f32) {
     // One foot: a new way takes the place of what it was going to do.
     hands.queue.cancel(|frame, a| frame >= at && matches!(a, Action::Foot { .. }));
@@ -50,19 +60,20 @@ impl Foot {
             return;
         }
         let t = travel(cx.s, wheel);
-        if with == With::Quack {
-            go(hands, at, t.high.max(0.8), WOW.0);
-            hands.push(at + cx.frames(WOW.0), Action::Foot { to: t.low, seconds: WOW.1 });
-            return;
+        let rest = resting(cx.s, t);
+        let (open, seconds, back) = match cx.s.motion {
+            _ if with == With::Quack => (t.high.max(0.8), WOW.0, Some(WOW.1)),
+            Motion::Touch => (t.low + (t.high - t.low) * level, OPEN, Some(CLOSE)),
+            Motion::Strokes => (if up { t.high } else { t.low }, cx.s.foot, None),
+            _ => return,
+        };
+        go(hands, at, open, seconds);
+        self.busy = at + cx.frames(seconds);
+        if let Some(seconds) = back {
+            hands.push(self.busy, Action::Foot { to: rest, seconds });
+            self.busy += cx.frames(seconds);
         }
-        match cx.s.motion {
-            Motion::Strokes => go(hands, at, if up { t.high } else { t.low }, cx.s.foot),
-            Motion::Touch => {
-                go(hands, at, t.low + (t.high - t.low) * level, OPEN);
-                hands.push(at + cx.frames(OPEN), Action::Foot { to: t.low, seconds: CLOSE });
-            }
-            _ => {}
-        }
+        self.rest = Some(rest);
     }
 
     /// A step of a pattern with a wah line, whether it plays or not.
@@ -73,17 +84,16 @@ impl Foot {
         }
     }
 
-    /// A knob or a wheel moved: where the foot rests may have too.
+    /// A knob or a wheel has moved where it rests: when it follows, which is not while a stroke has
+    /// it busy.
+    pub fn strays(&self, s: &Settings, wheel: f32) -> Option<u64> {
+        (s.wah && self.rest != Some(resting(s, travel(s, wheel)))).then_some(self.busy)
+    }
+
     pub fn rest(&mut self, cx: &Cx, hands: &mut Hands, wheel: f32) {
-        let t = travel(cx.s, wheel);
-        let to = match cx.s.motion {
-            Motion::Pedal | Motion::Groove => t.pedal,
-            _ => t.low,
-        };
-        if cx.s.wah && self.rest != Some(to) {
-            self.rest = Some(to);
-            go(hands, cx.now, to, if cx.s.motion == Motion::Pedal { 0.01 } else { cx.s.foot });
-        }
+        let to = resting(cx.s, travel(cx.s, wheel));
+        self.rest = Some(to);
+        go(hands, cx.now, to, if cx.s.motion == Motion::Pedal { 0.01 } else { cx.s.foot });
     }
 
     /// Rocking in time: when the next half begins, if before `end`. `awake`: somebody plays.

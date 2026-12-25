@@ -32,6 +32,8 @@ pub struct Course {
 
 /// Seconds a string takes to die that a finger leaves for another one.
 const LEFT: f32 = 0.08;
+/// So long a finger rests on a node: what it damps needs a few swings to be gone.
+const NODE: f32 = 0.09;
 /// A slide leaves the first fret after so long, or it would not be heard as one.
 pub(super) const REST: f32 = 0.012;
 /// Seconds for each fret of a bend.
@@ -328,7 +330,7 @@ impl Hands {
     pub(super) fn touch(&mut self, cx: &Cx, g: &Gesture, s: usize, t: u64) {
         if let Grip::Node(node) = g.manner.grip {
             self.push(t, Action::Touch { string: s as u8, node });
-            self.push(t + cx.frames(0.05), Action::Touch { string: s as u8, node: 0.0 });
+            self.push(t + cx.frames(NODE), Action::Touch { string: s as u8, node: 0.0 });
         }
     }
 

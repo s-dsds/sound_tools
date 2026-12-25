@@ -229,6 +229,24 @@ fn the_foot_does_what_motion_says() {
 }
 
 #[test]
+fn the_foot_does_not_miss_the_first_stroke_nor_one_under_a_moving_wheel() {
+    let feet = |p: &Stage| -> Vec<f32> {
+        p.out.iter().filter_map(|(_, a)| if let Action::Foot { to, .. } = a { Some(*to) } else { None }).collect()
+    };
+    let mut p = Stage::with(Kind::Wacka, &[("wah_on", 1.0), ("wah_motion", 1.0), ("wah_pedal", 0.3), ("play_wheel", 2.0)]);
+    p.on(57, 0.9).seconds(0.02);
+    let first = feet(&p);
+    assert!(first.len() == 2 && first[0] > first[1] + 0.2, "opens and closes: {first:?}");
+    // The wheel is turned while the pedal comes back: it does so, and then goes where the wheel is.
+    p.p.mod_wheel(0.5);
+    p.seconds(0.1);
+    assert_eq!(feet(&p).len(), 2);
+    p.seconds(0.5);
+    let all = feet(&p);
+    assert!(all.len() == 3 && all[2] > first[1], "{all:?}");
+}
+
+#[test]
 fn two_more_keys_at_once_move_a_finger_only_once() {
     // The second key sends a finger to another fret, the third at the same moment somewhere else:
     // it goes there from where it is, not from where the second key wanted it.

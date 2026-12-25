@@ -97,6 +97,8 @@ enum Decision {
     Step(Due),
     Again,
     Rock,
+    /// The foot follows a knob or a wheel.
+    Rest,
 }
 
 /// What the display shows, as it happened and not as it is planned.
@@ -390,6 +392,10 @@ impl Player {
                     let (cx, wheel) = (cx!(self), self.target(target::WAH));
                     self.foot.rock(&cx, &self.clock, &mut self.hands, wheel);
                 }
+                Decision::Rest => {
+                    let (cx, wheel) = (cx!(self), self.target(target::WAH));
+                    self.foot.rest(&cx, &mut self.hands, wheel);
+                }
             }
         }
         self.frame = end;
@@ -418,6 +424,9 @@ impl Player {
         }
         if let Some(repeat) = &self.repeat {
             consider(repeat.next().max(now), Decision::Again);
+        }
+        if let Some(at) = self.foot.strays(&self.s, self.target(target::WAH)) {
+            consider(at.max(now), Decision::Rest);
         }
         let awake = !self.left.is_empty();
         if let Some(at) = self.foot.due(&self.s, &self.clock, awake, now, end) {
@@ -489,9 +498,7 @@ impl Player {
             self.hands.push(self.frame, Action::Bend { semitones: self.bend * self.s.bend });
         }
         if std::mem::take(&mut self.moved) {
-            let (cx, wheel) = (cx!(self), self.target(target::WAH));
-            self.hands.follow(&cx);
-            self.foot.rest(&cx, &mut self.hands, wheel);
+            self.hands.follow(&cx!(self));
         }
     }
 
@@ -533,6 +540,11 @@ impl Player {
     /// Name of what the left hand holds, padded with 0.
     pub fn chord(&self) -> [u8; CHORD] {
         if self.left.last().is_some() { self.grasp.name() } else { [0; CHORD] }
+    }
+
+    /// Whether any key is down that means notes.
+    pub fn holds(&self) -> bool {
+        !self.left.is_empty()
     }
 
     /// Nothing is planned and nothing will be until something comes in.

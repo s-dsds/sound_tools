@@ -301,6 +301,8 @@ mod tests {
     #[test]
     fn patches_start_with_the_instruments_own_defaults() {
         let p = Patch::init(Kind::Roots).pick("amp_model", "Tweed").on(&["echo"]);
-        assert_eq!((p.get("amp_model"), p.get("echo_on"), p.get("pickup_tone")), (Some(1.0), Some(1.0), Some(0.2)));
+        assert_eq!((p.get("amp_model"), p.get("echo_on")), (Some(1.0), Some(1.0)));
+        assert_eq!(p.get("amp_cab"), Some(params::table(Kind::Roots)[params::index_of("amp_cab").unwrap()].spec.default));
+        assert_ne!(p.get("amp_cab"), Patch::init(Kind::Wacka).get("amp_cab"), "a bass has its own speakers");
     }
 }

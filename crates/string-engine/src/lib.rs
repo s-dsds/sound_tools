@@ -5,7 +5,10 @@
 //! * [`patch`]: a complete sound (parameter values and patterns).
 //! * [`file`]: patches as JSON.
 //! * [`player`]: keys and patterns in, movements of two hands out.
-//! * [`engine`]: notes in, sound out.
+//! * [`voices`]: what the hands do, played on modelled strings.
+//! * [`rack`]: pedals, amp, echo, springs and all else after the strings.
+//! * [`engine`]: notes in, sound out. [`mod@render`]: the same offline.
+//! * [`presets`]: the factory sounds.
 //! * [`telemetry`]: what the editor shows of it.
 //!
 //! See docs/design/strings.md.
@@ -16,16 +19,17 @@ pub mod kind;
 pub mod params;
 pub mod patch;
 pub mod player;
+pub mod presets;
+pub mod rack;
+pub mod render;
+mod scope;
 pub mod telemetry;
+pub mod voices;
 
 pub use engine::Engine;
 pub use file::PatchError;
 pub use kind::Kind;
 pub use patch::{Grooves, Patch};
+pub use presets::factory_patches;
+pub use render::{render, RenderNote};
 pub use telemetry::Telemetry;
-
-/// The factory sounds of an instrument, best first. (Only the starting point for now.)
-pub fn factory_patches(kind: Kind) -> &'static [Patch] {
-    static PATCHES: std::sync::LazyLock<[Vec<Patch>; Kind::ALL.len()]> = std::sync::LazyLock::new(|| Kind::ALL.map(|k| vec![Patch::init(k)]));
-    &PATCHES[kind as usize]
-}

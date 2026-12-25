@@ -427,6 +427,55 @@ Different from the above, or not said there:
 tests take the number of plays from `WILD` (`WILD=20000 cargo test -p string-engine wild`) and print
 the shortest play that fails: run them long after any change to `hands.rs`, `ring.rs`, `left.rs`.
 
+### As built: the sound
+
+`Player` -> `voices/` (strings, box or pickup, noises of the hands) -> `rack/` (amp-kit and bass-fx).
+All of it goes in steps of 32 frames on a grid of the engine's own; actions of the player land on
+their exact frame, those for the rack (`Foot`, `Splash`, `Throw`) on the next step. The size of the
+host's blocks changes no bit of the output. An engine whose tails are over only counts beats.
+
+Things that are the way they are for a reason:
+
+- **Strength.** `settings.rs`: 30 dB for each 1 of level, scaled by Dig. Level also makes the finger
+  harder, which is what makes soft notes dark. It turns around 0.78, the usual touch.
+- **Two rigs per kind of strings.** A string that is struck while a hand is still damping it loses
+  6 to 13 dB, as the hand takes some 4 ms to come off in string-model. Such a note starts on the same
+  string of the other rig. It costs memory, and CPU only while the old string dies.
+- **Help.** A hammer, pull or slide on a string that has nearly died gets a soft pluck along with it
+  (`HELP`), or fast lines fade away. The more the string still swings, the less.
+- **Mend** (`noise.rs`). string-model puts a damped string to sleep while it still pulls at the
+  bridge; the box makes a thump of that, some 0.4 s after a ghost. Mend fades the rest out.
+- **The box glides** (`CARVE`, 80 ms from end to end): `Body::set` jumps. **So does the room**
+  (`WALLS`, 0.8 s): the first echoes of bass-fx's `Reverb` move in steps when Size changes fast.
+  `tests/switching.rs` fails without either. It turns every knob back and forth while a note rings,
+  as a step is only as high as the wave is at that moment.
+- **Harmonics** count as the note they sound for Weight and for what the picture shows.
+- **The wah pedal** in Touch goes back to its rest after the stroke's own movement, not during it.
+- **Trims** (`rack/sound.rs`): `cable` brings the strings to the 0.1..0.5 amp-kit wants, `out` makes
+  the four alike. After a change to strengths, amp or pickups, measure again.
+
+Tuning: `instrument-probe` prints level, loudness, length, brightness and partials of every style
+(`hand`: left hand against right, spread keys, ringing times; `ladder`: soft to hard; `key=value`
+sets a parameter). `instrument-render <dir> [words]` writes WAV files, `instrument-bench` compares
+with a fixed piece of work, as the clock of a laptop moves. A new factory patch: `presets/mod.rs`.
+
+Measured with the defaults at 48 kHz. Loudness is that of the loudest 0.4 s.
+
+| | Upright | Offbeat | Wacka | Roots |
+| --- | --- | --- | --- | --- |
+| One key at full velocity: peak dB / LUFS | -6.8 / -18.6 | -6.9 / -17.4 | -7.3 / -18.8 | -9.7 / -18.1 |
+| Peak from velocity 0.1 to 1, Velocity full | 28 dB | 31 dB | 27 dB | 21 dB |
+| Low string rings for, open / at the 7th fret | 3.9 / 1.3 s | 10.7 / 6.7 | 12.0 / 6.6 | 5.7 / 4.3 |
+| Idle after the keys are up | 1.2 s | 2.2 s | 0.4 s | 1.2 s |
+| CPU, one key / six strings (basses: three) | 2.6 / 2.9 % | 2.9 / 4.0 % | 2.7 / 4.4 % | 3.0 / 4.0 % |
+
+Known to be weak: hammers and slides on Roots are 8 to 11 dB brighter than its plucks (frets under a
+flatwound; string-model has no smoother one). Choke on Offbeat, ghosts and Knock are 7 dB and more
+under their neighbours. Chord keys more than about 10 ms apart are heard as a small brush when
+fingers are put right (up to 8 dB more highs for a moment, 1 dB of level). A note after `reset`
+differs from one of a new engine at about -34 dB, as the noise in the strings is not seeded again.
+Nobody has listened to any of it yet.
+
 ## string-shell
 
 As Growl's shell (`plugins/growl`), which had many bugs found and fixed: start from its `core/`

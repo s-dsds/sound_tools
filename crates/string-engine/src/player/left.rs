@@ -4,7 +4,7 @@ use super::chords::{self, Chord};
 use super::fingering::{on_string, Wish};
 use super::gesture::{direction, legato, Gesture, Holder};
 use super::random::Dice;
-use super::settings::{KeyMode, Legato, Settings};
+use super::settings::{KeyMode, Legato, Settings, USUAL};
 use super::styles::{self, Again, Ending, Grip, Into, Manner, Means, With};
 use super::voicing::{double_stop, voice, Ask, Shape};
 use super::{cx, Player, Repeat, ROLLED, SETTLE, TOGETHER};
@@ -137,14 +137,14 @@ impl Player {
         }
         let (_, m) = self.manner(velocity);
         let plain = m.grip == Grip::Press && m.into == Into::Straight && m.again == Again::Once && m.with == With::Nothing;
-        plain && !matches!(m.means, Means::Knock) && self.take_line_to(s, key)
+        plain && !matches!(m.means, Means::Knock) && self.take_line_to(s, key, self.s.level(velocity))
     }
 
     /// Hammers, pulls or slides the ringing note to another key.
-    fn take_line_to(&mut self, s: u8, key: u8) -> bool {
+    fn take_line_to(&mut self, s: u8, key: u8, level: f32) -> bool {
         let Some(fret) = on_string(self.kind, s, key) else { return false };
         let (kind, settings, hand) = (self.kind, &self.s, &self.hand);
-        let how = |from: f32| legato(kind, settings, hand, from, fret);
+        let how = |from: f32| legato(kind, settings, hand, from, fret, level);
         if !self.hands.go_on(&cx!(self), s as usize, fret, Holder::Key(key), how) {
             return false;
         }
@@ -407,7 +407,7 @@ impl Player {
             return;
         }
         // The old root goes over into the new one. A fifth that belonged to it has no place to go.
-        if rings == before && self.take_line_to(s, root) {
+        if rings == before && self.take_line_to(s, root, USUAL) {
             self.hands.courses[s as usize].holder = holder;
             self.regrasp();
         } else {
@@ -446,7 +446,7 @@ impl Player {
                 let rings = self.line.filter(|(s, k)| *k == key && self.hands.sings(*s as usize));
                 if let (Some((s, _)), false, None) = (rings, self.s.several, self.pattern()) {
                     if self.hands.courses[s as usize].holder == Holder::Key(key) {
-                        self.take_line_to(s, back.key);
+                        self.take_line_to(s, back.key, USUAL);
                     }
                 }
             }
