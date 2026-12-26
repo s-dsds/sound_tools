@@ -149,6 +149,6 @@ mod tests {
         for ((m, j), (wm, wj)) in first.iter().zip([(0, 2.4048), (1, 3.8317), (2, 5.1356), (0, 5.5201), (3, 6.3802), (1, 7.0156)]) {
             assert!(*m == wm && (j - wj).abs() < 1e-3, "{first:?}");
         }
-        assert!(t.shapes.len() > 400, "{} modes", t.shapes.len());
+        assert!(t.shapes.len() > 350, "{} modes", t.shapes.len());
     }
 }

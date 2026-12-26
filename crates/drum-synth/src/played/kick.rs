@@ -41,10 +41,13 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         hoop: 0.0,
         near: Near { top: 0.42, bottom: 1.35, spot: 0.5 * v[SLAP], out: 0.35, up: 0.12 },
         shell: &[],
+        air: None,
+        brush: false,
     };
     let play = Playing {
         hitter,
         rim: None,
+        brush: None,
         wires: None,
         stretch: 2.0 * v[BEND],
         gain: (db(v[LEVEL]) * 0.004, db(v[LEVEL]) * 0.05),

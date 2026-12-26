@@ -33,13 +33,11 @@ pub struct Wires {
     used: usize,
     last: Lanes,
     dt: f32,
-    /// The largest change of force on the head since the last look.
-    busy: f32,
 }
 
 impl Wires {
     pub fn new(sample_rate: f64) -> Self {
-        Self { rows: [Row::default(); ROWS], used: 0, last: [0.0; LANES], dt: (1.0 / sample_rate) as f32, busy: 0.0 }
+        Self { rows: [Row::default(); ROWS], used: 0, last: [0.0; LANES], dt: (1.0 / sample_rate) as f32 }
     }
 
     /// Lays them on the head. `amount` is how many strands, `strainer` how firmly they are pulled,
@@ -47,7 +45,6 @@ impl Wires {
     pub fn start(&mut self, amount: f32, strainer: f32, pitch: f32, rng: &mut Rng) {
         self.used = if amount < 0.02 { 0 } else { ROWS };
         self.last = [0.0; LANES];
-        self.busy = 0.0;
         // All strands together weigh some 7 g; fewer strands, less weight.
         let mass = 0.0079 * amount / (ROWS * LANES) as f32;
         // Metres per second squared with which a strand is pulled back.
@@ -98,20 +95,6 @@ impl Wires {
             }
         }
         out
-    }
-
-    /// Notes how much is going on.
-    pub fn watch(&mut self, forces: &[Lanes]) {
-        for f in forces {
-            for v in f {
-                self.busy = self.busy.max(v.abs());
-            }
-        }
-    }
-
-    /// The most the force on the head has moved since the last look, in newtons.
-    pub fn busy(&mut self) -> f32 {
-        std::mem::take(&mut self.busy)
     }
 }
 

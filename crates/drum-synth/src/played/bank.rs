@@ -49,6 +49,9 @@ struct Group {
     near: Lanes,
     left: Lanes,
     right: Lanes,
+    /// State to slope at the lane's place, and a kick there to speed: see [`Bank::step_bent`].
+    slope: Lanes,
+    kick: Lanes,
 }
 
 /// What the three microphones get, frame by frame.
@@ -152,6 +155,32 @@ impl Bank {
         (g.near[l], g.left[l], g.right[l]) = (m.near, m.left, m.right);
         self.len += 1;
         Some(k)
+    }
+
+    /// Lets mode `k` take part in [`Bank::step_bent`]: how steep the metal gets at its place per
+    /// unit of its movement (over the root of the mass).
+    pub fn bend(&mut self, k: usize, slope: f32) {
+        let (g, l) = (&mut self.groups[k / LANES], k % LANES);
+        g.slope[l] = slope * g.slow[l];
+        g.kick[l] = slope * self.dt as f32;
+    }
+
+    /// The hardest pull of [`Bank::step_bent`] that is still safe to work out frame by frame.
+    pub fn most_pull(&self, groups: Range<usize>) -> f32 {
+        let mut a = [1e-12f32; LANES];
+        for g in &self.groups[groups] {
+            for l in 0..LANES {
+                a[l] += g.slope[l] * g.kick[l];
+            }
+        }
+        0.2 / a.iter().fold(0.0f32, |m, v| m.max(*v))
+    }
+
+    /// Takes the struck point off these groups: they are not what the stick lands on.
+    pub fn deaf(&mut self, groups: Range<usize>) {
+        for g in &mut self.groups[groups] {
+            (g.at, g.dip) = ([0.0; LANES], [0.0; LANES]);
+        }
     }
 
     /// Multiplies everything the microphones get.
@@ -260,6 +289,57 @@ impl Bank {
         [sum(&n), sum(&a), sum(&b)]
     }
 
+    /// One frame of metal that is bent so far that it gets stretched. `slopes` is how steep it is at
+    /// eight places, each seen by one lane of modes; the stretch pulls every place back with the
+    /// slope there times the square of all of them, so that no energy is made or lost, only
+    /// handed on: from the slow modes a blow sets off to those three times as fast, and on.
+    #[inline]
+    pub fn step_bent(&mut self, groups: Range<usize>, push: f32, taps: &Lanes, slopes: &mut Lanes, stiff: f32, most: f32) -> [f32; 3] {
+        let square: f32 = slopes.iter().map(|v| v * v).sum();
+        let pull = -(stiff * square).min(most);
+        let pulls = slopes.map(|v| v * pull);
+        let (mut n, mut a, mut b, mut s) = ([0.0f32; LANES], [0.0f32; LANES], [0.0f32; LANES], [0.0f32; LANES]);
+        for g in &mut self.groups[groups] {
+            for l in 0..LANES {
+                let v = g.re[l] + g.at[l] * push + g.tap[l] * taps[l] + g.kick[l] * pulls[l];
+                let re = v * g.cr[l] - g.im[l] * g.ci[l];
+                let im = v * g.ci[l] + g.im[l] * g.cr[l];
+                g.re[l] = re;
+                g.im[l] = im;
+                n[l] += im * g.near[l];
+                a[l] += im * g.left[l];
+                b[l] += im * g.right[l];
+                s[l] += im * g.slope[l];
+            }
+        }
+        *slopes = s;
+        [sum(&n), sum(&a), sum(&b)]
+    }
+
+    /// Where the places of the second input will be a frame from now if nothing pushes them, each
+    /// by the modes of its lane.
+    #[inline]
+    pub fn taps_ahead(&self, groups: Range<usize>) -> Lanes {
+        let mut a = [0.0f32; LANES];
+        for g in &self.groups[groups] {
+            for l in 0..LANES {
+                a[l] += g.tap[l] * g.slow[l] * (g.re[l] * g.ci[l] + g.im[l] * g.cr[l]);
+            }
+        }
+        a
+    }
+
+    /// How far each of those places gives way within one frame, per newton.
+    pub fn taps_give(&self, groups: Range<usize>) -> Lanes {
+        let mut a = [0.0f32; LANES];
+        for g in &self.groups[groups] {
+            for l in 0..LANES {
+                a[l] += g.tap[l] * g.tap[l] * g.slow[l] * g.ci[l];
+            }
+        }
+        a.map(|v| v * self.dt as f32)
+    }
+
     /// Many frames at once, for modes nobody needs to look at in between; adds to `heard`.
     pub fn run(&mut self, groups: Range<usize>, taps: Option<&[Lanes; BLOCK]>, from: usize, to: usize, heard: &mut Heard) {
         if from >= to {
@@ -347,6 +427,21 @@ impl Bank {
             }
         }
         0.25 * sum(&a)
+    }
+
+    /// Like [`Bank::level`], from the movement alone: what is held bent, and still, is silent.
+    pub fn moving(&mut self) -> f32 {
+        let used = self.used();
+        let mut total = 0.0f32;
+        for g in &mut self.groups[..used] {
+            for l in 0..LANES {
+                if g.re[l] * g.re[l] + g.im[l] * g.im[l] < 1e-22 {
+                    (g.re[l], g.im[l]) = (0.0, 0.0);
+                }
+                total += g.re[l] * g.re[l] * (g.near[l] * g.near[l]).max(g.left[l] * g.left[l]).max(g.right[l] * g.right[l]);
+            }
+        }
+        if total.is_finite() { 4.2 * total.sqrt() } else { 0.0 }
     }
 
     /// About how loud the bank can still get. Modes that have died away are set to nothing, before

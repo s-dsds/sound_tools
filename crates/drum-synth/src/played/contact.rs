@@ -27,7 +27,7 @@ pub struct Contact {
     /// How far it has come since it first touched, and how fast it goes.
     z: f32,
     v: f32,
-    /// How deep the spring was squeezed a frame ago.
+    /// How deep the spring was squeezed a frame ago; negative if there was room.
     squeeze: f32,
     dt: f32,
     /// How far spring and drum give way in a frame per newton.
@@ -56,14 +56,9 @@ impl Contact {
         self.over
     }
 
-    /// Whether it is lying on the drum rather than just hitting it.
-    pub fn resting(&self) -> bool {
-        self.age > 0.03 && !self.over
-    }
-
     /// The force of the next frame, given where the drum will be at its end if left alone. The
-    /// squeeze is taken at the end of the frame, where the force has already acted, so however
-    /// hard the spring it cannot blow up.
+    /// squeeze is taken in the middle between the frame's start and its end, where the force has
+    /// already acted: so however hard the spring it cannot blow up, and it swallows nothing.
     #[inline]
     pub fn step(&mut self, drum: f32) -> f32 {
         if self.over {
@@ -75,22 +70,20 @@ impl Contact {
         // The foot that presses is heavy and soft: it does not let the thing jump about.
         let limp = FOOT * press * (self.age * 125.0).min(1.0);
         self.v = (self.v + press * self.dt / w.mass) / (1.0 + limp * self.dt / w.mass);
-        let next = self.z + self.v * self.dt;
-        let free = next - drum;
-        let force = if free > 0.0 {
+        let free = self.z + self.v * self.dt - drum;
+        let half = 0.5 * (self.squeeze + free);
+        let force = if half > 0.0 {
             let rate = (free - self.squeeze) / self.dt;
-            let d = (1.0 + w.loss * rate).clamp(0.1, 4.0) * self.give;
-            // free - e = give * force(e), force(e) = spring e + hardening e²: a quadratic in e.
+            let d = (1.0 + w.loss * rate).clamp(0.1, 4.0) * 0.5 * self.give;
+            // half - e = d (spring e + hardening e²): a quadratic in e.
             let (a, b) = (d * w.hardening, 1.0 + d * w.spring);
-            let e = if a > 1e-6 * b { 2.0 * free / (b + (b * b + 4.0 * a * free).sqrt()) } else { free / b };
-            self.squeeze = e;
-            self.away = 0.0;
-            ((free - e) / self.give).max(0.0)
+            let e = if a > 1e-6 * b { 2.0 * half / (b + (b * b + 4.0 * a * half).sqrt()) } else { half / b };
+            (half - e) / (0.5 * self.give)
         } else {
-            self.squeeze = 0.0;
-            self.away += self.dt;
             0.0
         };
+        self.squeeze = free - self.give * force;
+        self.away = if force > 0.0 { 0.0 } else { self.away + self.dt };
         self.v -= force * self.dt / w.mass;
         self.z += self.v * self.dt;
         self.age += self.dt;
@@ -141,7 +134,7 @@ mod tests {
     #[test]
     fn the_blow_is_the_same_at_any_sample_rate() {
         let (a, b) = (wall(WOOD, 44_100.0), wall(WOOD, 192_000.0));
-        assert!((a.1 / b.1 - 1.0).abs() < 0.05 && (a.2 / b.2 - 1.0).abs() < 0.1, "{a:?} {b:?}");
+        assert!((a.1 / b.1 - 1.0).abs() < 0.05 && (a.2 / b.2 - 1.0).abs() < 0.05, "{a:?} {b:?}");
     }
 
     #[test]
@@ -152,11 +145,14 @@ mod tests {
     }
 
     #[test]
-    fn pressed_on_it_stays_until_it_is_let_go() {
-        let mut c = Contact::new(Hitter { press: 20.0, hold: 0.05, ..WOOD }, 0.0, 1.0 / 48_000.0);
-        let forces: Vec<f32> = (0..2300).map(|_| c.step(0.0)).collect();
-        assert!(c.resting());
-        let late = &forces[1900..2300];
-        assert!((late.iter().sum::<f32>() / 400.0 - 20.0).abs() < 4.0, "{}", late.iter().sum::<f32>() / 400.0);
+    fn pressed_on_it_stays_and_is_let_go_little_by_little() {
+        let mut c = Contact::new(Hitter { press: 20.0, hold: 0.1, ..WOOD }, 0.0, 1.0 / 48_000.0);
+        let forces: Vec<f32> = (0..4800).map(|_| c.step(0.0)).collect();
+        let mean = |a: usize| forces[a..a + 200].iter().sum::<f32>() / 200.0;
+        assert!((mean(1100) - 20.0).abs() < 2.0, "{}", mean(1100));
+        assert!(mean(2400) < 0.8 * mean(1100) && mean(3600) < 0.5 * mean(2400), "{} {}", mean(2400), mean(3600));
+        // No jump that would be a second blow.
+        let jump = forces[1100..].windows(48).map(|w| (w[47] - w[0]).abs()).fold(0.0f32, f32::max);
+        assert!(jump < 1.5, "{jump} N within a millisecond");
     }
 }

@@ -1,6 +1,7 @@
 //! A drum being played: the blow, the heads, the wires, and the tension that rises with the swing.
 
 use super::bank::{Heard, Lanes, LANES};
+use super::brush::Brush;
 use super::contact::{Contact, Hitter};
 use super::heads::{self, Build, Parts, SHARED};
 use super::Rig;
@@ -13,6 +14,8 @@ pub struct Playing {
     pub rim: Option<(Hitter, f32)>,
     /// Strands (0 to 1), strainer (0 to 1), and the drum's pitch against its usual one.
     pub wires: Option<(f32, f32, f32)>,
+    /// The ends of a brush, if that is what plays.
+    pub brush: Option<Brush>,
     /// How much sharper the tension gets per joule of swing.
     pub stretch: f32,
     /// Gains of the close and the far microphones, from pascals.
@@ -27,6 +30,7 @@ pub struct Drum {
     blow: Option<Contact>,
     rim: Option<Contact>,
     rim_wait: u32,
+    brush: Option<Brush>,
     wires: bool,
     stretch: f32,
     swing: f32,
@@ -35,7 +39,7 @@ pub struct Drum {
     /// What the microphones get of a force the moment it acts: of the blow, of the hoop, of the wires
     /// at their eight places.
     now_blow: [f32; 3],
-    now_rim: [f32; 3],
+    now_rim: [Lanes; 3],
     now_wires: [Lanes; 3],
     drive: Drive,
 }
@@ -80,14 +84,14 @@ impl Drum {
         };
         let struck = parts.shared.start..parts.top.end;
         let now_blow = rig.bank.at_once(struck.clone());
-        let now_rim = rig.bank.taps_at_once(struck).map(|w| w.iter().sum());
+        let now_rim = rig.bank.taps_at_once(struck);
         let mut now_wires = rig.bank.places_at_once(parts.shared.clone(), &under);
         for (all, more) in now_wires.iter_mut().zip(rig.bank.taps_at_once(parts.bottom.clone())) {
             for (a, m) in all.iter_mut().zip(more) {
                 *a += m;
             }
         }
-        Self { now_blow, now_rim, now_wires, parts, under, blow, rim, rim_wait, wires, stretch: play.stretch, swing: 0.0, ratio: 1.0, dt, drive: Drive::new(play.drive) }
+        Self { now_blow, now_rim, now_wires, parts, under, blow, rim, rim_wait, brush: play.brush, wires, stretch: play.stretch, swing: 0.0, ratio: 1.0, dt, drive: Drive::new(play.drive) }
     }
 
     /// Once per control block: the tension follows the swing. Returns how loud it can still get.
@@ -105,10 +109,7 @@ impl Drum {
             }
         }
         let mut level = rig.bank.level();
-        if self.wires && rig.wires.busy() > 2e-3 * self.dt {
-            level = level.max(1e-3);
-        }
-        if self.blow.is_some() || self.rim.is_some() {
+        if self.blow.is_some() || self.rim.is_some() || self.brush.is_some() {
             level = level.max(1e-2);
         }
         let sounding = level * self.drive.pre * self.drive.post > crate::dsp::SILENCE;
@@ -125,7 +126,7 @@ impl Drum {
         let mut taps = [[0.0f32; LANES]; BLOCK];
         let (shared, top) = (self.parts.shared.clone(), self.parts.top.clone());
         let mut free_from = None;
-        let on_rim = self.rim.is_some();
+        let on_rim = self.rim.is_some() || self.brush.is_some();
         let mut hoop = [[0.0f32; LANES]; BLOCK];
         for i in 0..n {
             if let Some(rim) = &mut self.rim {
@@ -134,10 +135,18 @@ impl Drum {
                 } else {
                     let force = rim.step(0.0);
                     hoop[i] = [force * self.dt; LANES];
-                    heard.add(i, self.now_rim.map(|w| w * force));
+                    heard.add(i, self.now_rim.map(|w| w.iter().sum::<f32>() * force));
                     if rim.over() {
                         self.rim = None;
                     }
+                }
+            }
+            if let Some(brush) = &mut self.brush {
+                let forces = brush.step();
+                heard.add(i, self.now_rim.map(|w| w.iter().zip(&forces).map(|(w, f)| w * f).sum()));
+                hoop[i] = forces.map(|f| f * self.dt);
+                if brush.over() {
+                    self.brush = None;
                 }
             }
             let mut push = 0.0;
@@ -177,7 +186,6 @@ impl Drum {
             rig.bank.run(top, hoop, from, n, &mut heard);
         }
         if self.wires {
-            rig.wires.watch(&taps[..n]);
             rig.bank.run(self.parts.bottom.clone(), Some(&taps), 0, n, &mut heard);
         }
         rig.mics.mix(&heard, 0, n, left, right);

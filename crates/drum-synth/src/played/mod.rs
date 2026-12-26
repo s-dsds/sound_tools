@@ -11,15 +11,22 @@
 //! modes, the crack and the rattle is the drum's and not ours.
 
 mod bank;
+mod bronze;
+mod brush;
 mod contact;
+mod cymbal;
 mod drum;
 pub(crate) mod factory;
+mod hand;
+mod hat;
 mod heads;
 mod kick;
 mod mics;
 mod skin_table;
 mod snare;
 pub(crate) mod specs;
+mod stick;
+mod tom;
 mod wires;
 
 use crate::dsp::Rng;
@@ -38,6 +45,7 @@ impl Rig {
     pub fn new(sample_rate: f64) -> Self {
         // Built here so that no hit has to wait for it.
         skin_table::SkinTable::get();
+        bronze::prepare();
         Self {
             sample_rate,
             bank: bank::Bank::new(sample_rate),
@@ -50,34 +58,49 @@ impl Rig {
 /// A hit of a played model.
 pub(crate) enum Played {
     Drum(drum::Drum),
+    Hat(hat::Hat),
+    Cymbal(cymbal::Cymbal),
+    Knock(stick::Knock),
 }
 
 impl Played {
     pub fn start(rig: &mut Rig, model: Model, v: &[f32; SOUND_PARAMS], strike: &Strike) -> Self {
         rig.bank.clear();
         let mut rng = strike.rng;
-        Played::Drum(match model {
-            Model::PlayedKick => kick::start(rig, v, strike, &mut rng),
-            _ => snare::start(rig, v, strike, &mut rng),
-        })
+        let rng = &mut rng;
+        match model {
+            Model::PlayedKick => Played::Drum(kick::start(rig, v, strike, rng)),
+            Model::PlayedHat => Played::Hat(hat::start(rig, v, strike, rng)),
+            Model::PlayedCymbal => Played::Cymbal(cymbal::start(rig, v, strike, rng)),
+            Model::PlayedTom => Played::Drum(tom::start(rig, v, strike, rng)),
+            Model::HandDrum => Played::Drum(hand::start(rig, v, strike, rng)),
+            Model::Stick => Played::Knock(stick::start(rig, v, strike, rng)),
+            _ => Played::Drum(snare::start(rig, v, strike, rng)),
+        }
     }
 
     pub fn control(&mut self, rig: &mut Rig) -> f32 {
         match self {
             Played::Drum(d) => d.control(rig),
+            Played::Hat(d) => d.control(rig),
+            Played::Cymbal(d) => d.control(rig),
+            Played::Knock(d) => d.control(rig),
         }
     }
 
     pub fn run(&mut self, rig: &mut Rig, left: &mut [f32], right: &mut [f32]) {
         match self {
             Played::Drum(d) => d.run(rig, left, right),
+            Played::Hat(d) => d.run(rig, left, right),
+            Played::Cymbal(d) => d.run(rig, left, right),
+            Played::Knock(d) => d.run(rig, left, right),
         }
     }
 }
 
 /// How fast the stick lands: from a touch to `top` metres per second.
 fn speed(strike: &Strike, top: f32) -> f32 {
-    top * (0.015 + 0.985 * strike.velocity.powf(1.6)) * (1.0 + 0.1 * strike.var(Var::Brightness))
+    top * (0.03 + 0.97 * strike.velocity.powf(1.15)) * (1.0 + 0.1 * strike.var(Var::Brightness))
 }
 
 /// Where it lands: `place` (0 to 1) give or take a finger's width, and which way round.
@@ -116,4 +139,9 @@ mod look {
             println!("{hz:8.1} Hz {t:7.3} s  at {:8.2} tap {:8.2} near {:8.4} left {:8.4} right {:8.4}", w[0], w[1], w[2], w[3], w[4]);
         }
     }
+}
+
+// PROBE
+pub(crate) fn probe(name: &str, usual: f32) -> f32 {
+    std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(usual)
 }
