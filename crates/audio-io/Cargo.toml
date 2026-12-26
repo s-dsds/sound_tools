@@ -1,0 +1,13 @@
+[package]
+name = "audio-io"
+description = "Sound card output and MIDI input: a real-time output thread with a smoothed clock, and timed MIDI events for it."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+libc = "0.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libloading = "0.8"
