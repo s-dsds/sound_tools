@@ -111,11 +111,11 @@ pub fn track() -> Track {
             t.bars(22, 25, "o- o- o- o-"),
         ])
         .on(SNARE, &[
-            t.bars(0, 4, "o- x. o- x. | o- x. oo x."),
+            t.bars(0, 4, ".- o. .- o. | .- o. .o o."),
             t.bars(4, 8, "-- -- -- -o | -- -- -. --"),
             t.bars(8, 14, "-- -. -- -- | -o -- -- -. | -- -- -o --"),
             t.bars(15, 16, "x- -o xo xx"),
-            t.bars(16, 22, "o- o. o- o. | o- oo o- o."),
+            t.bars(16, 22, ".- o. .- o. | .- oo .- o."),
             t.bars(24, 25, "-- -- -- xx"),
         ])
         .on(LOW, &[t.bars(15, 16, "-- x- -- --")])

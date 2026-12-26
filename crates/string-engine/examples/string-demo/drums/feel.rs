@@ -184,3 +184,62 @@ fn wander(seed: u32, x: f64) -> f64 {
     let s = t * t * (3.0 - 2.0 * t);
     at(0.0) + (at(1.0) - at(0.0)) * s
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::{CLOSED, KICK, SNARE};
+    use super::*;
+
+    const T: Time = Time { steps: 4, swing: 0.0, accents: &[0.7, 0.2, 0.45, 0.2] };
+
+    /// Milliseconds after the grid of sixteenths, of every stroke on a pad.
+    fn offsets(strokes: &[Stroke], pad: usize, bpm: f64) -> Vec<f64> {
+        let step = 60.0 / bpm / 4.0;
+        strokes.iter().filter(|s| s.1 == pad).map(|s| 1000.0 * (s.0 - (s.0 / step).round() * step)).collect()
+    }
+    fn mean(x: &[f64]) -> f64 {
+        x.iter().sum::<f64>() / x.len() as f64
+    }
+
+    #[test]
+    fn the_backbeat_is_late_the_hat_early_and_no_two_strokes_are_alike_yet_always_the_same() {
+        let rows = [(SNARE, T.bars(0, 16, "---- X--- ---- X---")), (CLOSED, T.bars(0, 16, "h-h- h-h- h-h- h-h-"))];
+        let played = Feel::LAID_BACK.play(&rows, &[], 80.0, 7);
+        assert_eq!(played, Feel::LAID_BACK.play(&rows, &[], 80.0, 7));
+        let (snare, hat) = (offsets(&played, SNARE, 80.0), offsets(&played, CLOSED, 80.0));
+        assert!((mean(&snare) - 11.0).abs() < 2.5 && (mean(&hat) - 1.0).abs() < 2.0, "{} {}", mean(&snare), mean(&hat));
+        let spread = snare.iter().fold(0.0f64, |m, x| m.max((x - mean(&snare)).abs()));
+        assert!((0.5..6.0).contains(&spread), "{spread}");
+        assert!(snare.windows(2).all(|w| w[0] != w[1]));
+    }
+
+    #[test]
+    fn a_fill_leans_forward_and_grows() {
+        let rows = [(SNARE, T.bars(0, 8, "xxxx xxxx xxxx xxxx"))];
+        let ends = |fills: &[(f64, f64)]| {
+            let played = Feel::DRIVING.play(&rows, fills, 120.0, 3);
+            let last: Vec<&Stroke> = played.iter().filter(|s| (31.0..32.0).contains(&(s.0 * 2.0 + 0.05))).collect();
+            (last.iter().map(|s| s.0).sum::<f64>() / last.len() as f64, last.iter().map(|s| s.2).sum::<f32>())
+        };
+        let (plain, fill) = (ends(&[]), ends(&[(30.0, 32.0)]));
+        assert!((3.0..8.0).contains(&(1000.0 * (plain.0 - fill.0))), "{} s, {} s", plain.0, fill.0);
+        assert!(fill.1 > plain.1);
+    }
+
+    #[test]
+    fn flams_doubles_and_buzzes_are_more_strokes_the_loud_one_where_it_is_written() {
+        let of = |p: &str| Feel { loose: 0.0, ..Feel::POCKET }.play(&[(SNARE, T.bars(0, 1, p))], &[], 100.0, 1);
+        assert_eq!((of("X--- ---- ---- ----").len(), of("F--- ---- ---- ----").len(), of("D--- ---- ---- ----").len()), (1, 2, 2));
+        let flam = of("---- F--- ---- ----");
+        assert!(flam[0].2 < 0.5 * flam[1].2 && (0.02..0.035).contains(&(flam[1].0 - flam[0].0)));
+        let buzz = of("---- B--- ---- ----");
+        assert!(buzz.len() > 3 && buzz.windows(2).all(|w| w[1].2 < w[0].2));
+    }
+
+    #[test]
+    fn nobody_has_three_hands() {
+        let one = || T.bars(0, 1, "X--- ---- ---- ----");
+        assert!(super::super::two_hands(&[(KICK, one()), (SNARE, one()), (CLOSED, one())]).is_ok());
+        assert!(super::super::two_hands(&[(5, one()), (SNARE, one()), (CLOSED, one())]).is_err());
+    }
+}

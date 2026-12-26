@@ -73,8 +73,8 @@ pub fn track() -> Track {
 
     let t = Time { steps: 4, swing: 0.1, accents: &[0.72, 0.2, 0.46, 0.26] };
     let drop = "---- X--- ---- X---";
-    let kit = Drummer::new("One Drop", Feel::LAID_BACK, -17.5)
-        .on(KICK, &[t.bars(2, 10, drop), t.bars(12, 14, "X--- X--- X--- X---")])
+    let kit = Drummer::new("One Drop", Feel::LAID_BACK, -16.5)
+        .on(KICK, &[t.bars(2, 10, drop), t.bars(12, 14, "x--- x--- x--- x---")])
         .hits(KICK, &[(bar(2), 0.8), (bar(14), 1.0)])
         .on(
             STICK,

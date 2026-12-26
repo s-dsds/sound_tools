@@ -51,7 +51,7 @@ pub fn track() -> Track {
 
     // The hat and later the ride are loud where the skank is.
     let t = Time { steps: 4, swing: 0.0, accents: &[0.42, 0.15, 0.78, 0.18] };
-    let kit = Drummer::new("Two-Tone", Feel::DRIVING, -17.0)
+    let kit = Drummer::new("Two-Tone", Feel::DRIVING, -16.3)
         .on(
             KICK,
             &[
