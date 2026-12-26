@@ -38,6 +38,17 @@ pub struct Moment {
     pub hands: [f32; HANDS],
     /// Every cable that leads into an echo is open.
     pub throw: bool,
+    /// The dry sound is gone: see [`super::cut`].
+    pub drop: bool,
+    /// The echoes go round without fading and take in nothing.
+    pub hold: bool,
+}
+
+impl Moment {
+    /// Nobody touches anything.
+    pub fn at(now: Now) -> Self {
+        Self { now, hands: [0.0; HANDS], throw: false, drop: false, hold: false }
+    }
 }
 
 /// One cable at work.

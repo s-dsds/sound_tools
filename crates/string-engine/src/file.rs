@@ -119,7 +119,7 @@ impl Patch {
         let values = params::exposed(self.kind).iter().filter(|i| params::boxed(**i).is_none());
         let values: Map<String, Value> = values.map(|&i| (table[i].key.clone(), json!(self.values[i]))).collect();
         let grooves: Vec<Value> = self.grooves.iter().map(|g| groove_to_json(self.kind, g)).collect();
-        let value = json!({
+        let mut value = json!({
             "format": FORMAT,
             "version": VERSION,
             "kind": self.kind.key(),
@@ -127,8 +127,10 @@ impl Patch {
             "category": self.category,
             "values": values,
             "rig": rig::file::to_fields(&self.board()),
-            "grooves": grooves,
         });
+        if !self.kind.is_effect() {
+            value["grooves"] = json!(grooves);
+        }
         // Cannot fail: no maps with odd keys, no failing serializers.
         serde_json::to_string_pretty(&value).unwrap_or_default()
     }
@@ -170,7 +172,7 @@ mod tests {
 
     #[test]
     fn a_patch_survives_the_trip() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let mut patch = Patch::named(kind, "Tëst", "Dub").with("hand_place", 0.123).on(&["echo"]);
             let mut g = Groove::empty();
             g.set_name("One drop");
@@ -180,6 +182,16 @@ mod tests {
             patch = patch.groove(3, g);
             assert_eq!(Patch::from_json(kind, patch.to_json().as_bytes()), Ok(patch));
         }
+    }
+
+    #[test]
+    fn an_effect_is_saved_without_patterns() {
+        let kind = Kind::Dubwise;
+        let patch = Patch::named(kind, "T\u{eb}st", "Echo").with("desk_hand1", 0.3).with("desk_input", 5.0).with("throw", 1.0);
+        let text = patch.to_json();
+        assert!(!text.contains("grooves") && !text.contains("hand_place"));
+        assert_eq!(Patch::from_json(kind, text.as_bytes()), Ok(patch));
+        assert_eq!(Patch::from_json(Kind::Roots, text.as_bytes()), Err(PatchError::Kind("dubwise".into())));
     }
 
     #[test]

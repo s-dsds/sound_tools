@@ -42,7 +42,7 @@ fn busy(patch: &Patch, seed: u64, sizes: &[usize]) -> [Vec<f32>; 2] {
 #[test]
 fn the_size_of_the_blocks_changes_nothing_at_all() {
     std::thread::scope(|scope| {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             scope.spawn(move || {
                 for (patch, seed) in factory_patches(kind).iter().zip([7u64, 99]) {
                     let whole = busy(patch, seed, &[800]);
@@ -58,7 +58,7 @@ fn the_size_of_the_blocks_changes_nothing_at_all() {
 
 #[test]
 fn the_same_notes_sound_the_same_every_time() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let patch = &factory_patches(kind)[1];
         let play = |e: &mut string_engine::Engine| {
             e.transport(100.0, Some(0.0));
@@ -79,7 +79,7 @@ fn the_same_notes_sound_the_same_every_time() {
 #[test]
 fn after_the_last_key_it_falls_silent_and_asleep() {
     // The instruments as they are, to the point. That every preset ends is in `presets.rs`.
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let mut e = engine(&Patch::init(kind), SR);
         assert!(e.is_idle());
         e.transport(120.0, Some(0.0));
@@ -108,7 +108,7 @@ fn after_the_last_key_it_falls_silent_and_asleep() {
 #[test]
 fn whatever_is_done_to_it_it_neither_breaks_nor_hangs() {
     std::thread::scope(|scope| {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             scope.spawn(move || {
                 let mut rng = Rng(kind as u64 * 31 + 11);
                 let patch = &factory_patches(kind)[1];
@@ -155,7 +155,7 @@ fn whatever_is_done_to_it_it_neither_breaks_nor_hangs() {
 
 #[test]
 fn a_note_is_there_at_once() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let x = render(&dry(kind), SR, &notes(&keys(kind)[..1], 1.0, 1.0, 0.8), 120.0, 1.0);
         let m = mono(&x);
         assert_eq!(peak(part(&m, 0.0, 0.4999)), 0.0, "{kind:?} is silent before");
@@ -166,7 +166,7 @@ fn a_note_is_there_at_once() {
 
 #[test]
 fn the_four_are_as_loud_as_each_other_and_leave_room() {
-    let loud: Vec<f64> = Kind::ALL
+    let loud: Vec<f64> = Kind::INSTRUMENTS
         .map(|kind| {
             let p = Patch::init(kind).with("play_style", if kind.is_guitar() { 1.0 } else { 0.0 });
             let x = render(&p, SR, &notes(keys(kind), 1.0, 2.0, 1.0), 120.0, 1.6);
@@ -184,7 +184,7 @@ fn the_four_are_as_loud_as_each_other_and_leave_room() {
 
 #[test]
 fn at_the_usual_touch_the_four_are_level_too() {
-    let loud = Kind::ALL.map(|kind| {
+    let loud = Kind::INSTRUMENTS.map(|kind| {
         let p = Patch::init(kind).with("play_style", if kind.is_guitar() { 1.0 } else { 0.0 });
         loudness(&render(&p, SR, &notes(keys(kind), 1.0, 2.0, 0.78), 120.0, 1.6))
     });
@@ -194,7 +194,7 @@ fn at_the_usual_touch_the_four_are_level_too() {
 
 #[test]
 fn soft_is_far_softer_and_darker_than_hard() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let p = dry(kind).with("play_velocity", 1.0).with("play_touch", 0.0);
         let split = if kind.is_guitar() { 1500.0 } else { 400.0 };
         let of = |v: f32| {
@@ -223,7 +223,7 @@ fn basses_have_a_bottom() {
 #[test]
 fn every_style_is_heard_and_none_jumps_out() {
     std::thread::scope(|scope| {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             scope.spawn(move || {
                 for (_, name, _) in style_keys(kind) {
                     let x = render(&dry(kind), SR, &styled(kind, name, keys(kind), 0.8), 120.0, 1.2);
@@ -311,7 +311,7 @@ fn a_hammered_note_and_a_slide_sound_like_the_string_they_are_on() {
 
 #[test]
 fn a_legato_line_has_no_holes() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let mut p = dry(kind).pick("play_legato", "Hammer").with("play_style", if kind.is_guitar() { 1.0 } else { 0.0 });
         if kind.is_guitar() {
             p = p.pick("chord_keys", "Single notes");
@@ -328,7 +328,7 @@ fn a_legato_line_has_no_holes() {
 
 #[test]
 fn bend_and_tune_move_the_pitch() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let mut p = dry(kind).with("play_style", if kind.is_guitar() { 1.0 } else { 0.0 });
         if kind.is_guitar() {
             p = p.pick("chord_keys", "Single notes");
@@ -349,7 +349,7 @@ fn bend_and_tune_move_the_pitch() {
 
 #[test]
 fn it_sounds_the_same_at_every_sample_rate() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let of = |sr: f64| {
             let m = mono(&render(&dry(kind), sr, &notes(keys(kind), 1.0, 2.0, 0.8), 120.0, 1.0));
             let part = &m[(0.5 * sr) as usize..];
@@ -367,7 +367,7 @@ fn it_sounds_the_same_at_every_sample_rate() {
 
 #[test]
 fn all_off_is_silence_and_the_next_note_plays() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let mut e = engine(&factory_patches(kind)[1].clone().on(&["echo"]).with("echo_send", 1.0), SR);
         e.note_on(keys(kind)[0], 1.0);
         run(&mut e, 0.4);
@@ -382,7 +382,7 @@ fn all_off_is_silence_and_the_next_note_plays() {
 
 #[test]
 fn the_display_shows_what_happens() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let mut e = engine(&dry(kind).with("play_style", if kind.is_guitar() { 1.0 } else { 0.0 }), SR);
         let rest = e.telemetry();
         assert!(rest.strings.iter().all(|s| s.level == 0.0) && rest.peak == [0.0; 2], "{kind:?}");
@@ -402,7 +402,7 @@ fn the_display_shows_what_happens() {
 
 #[test]
 fn a_string_that_is_pointed_at_is_the_one_that_is_seen_to_swing_and_to_bend() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let single = if kind.is_guitar() { ("chord_keys", 3.0) } else { ("play_legato", 0.0) };
         let mut e = engine(&dry(kind).with("play_style", if kind.is_guitar() { 1.0 } else { 0.0 }).with(single.0, single.1), SR);
         // The same key on every string that has it, one after the other.

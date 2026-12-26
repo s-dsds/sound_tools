@@ -80,7 +80,7 @@ fn busy_patch(kind: Kind, rng: &mut Rng) -> Patch {
 #[test]
 fn playing_never_allocates() {
     let mut allocated = Vec::new();
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let mut rng = Rng(kind as u64 * 977 + 5);
         // The list of what an instrument shows is made on first use, by this test and not the player.
         assert!(!exposed(kind).is_empty());
@@ -145,7 +145,7 @@ fn changes(first: &Patch) -> Vec<RigChange> {
 #[test]
 fn the_engine_never_allocates_either() {
     let mut allocated = Vec::new();
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let mut rng = Rng(kind as u64 * 5 + 77);
         assert!(!exposed(kind).is_empty());
         let mut patch = busy_patch(kind, &mut rng);

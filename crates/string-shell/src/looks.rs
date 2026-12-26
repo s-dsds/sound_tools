@@ -1,4 +1,4 @@
-//! Four looks for one window: a dark stage each, and one colour that is lit.
+//! Five looks for one window: a dark stage each, and one colour that is lit.
 
 use string_engine::Kind;
 use ui_kit::{Color, Theme};
@@ -26,11 +26,13 @@ pub fn family(kind: Kind, index: usize) -> Family {
         Kind::Offbeat => [Short, Note, Dead, Short, Note, Note, Moving, Moving, Short, Special, Special, Special],
         Kind::Wacka => [Short, Note, Dead, Dead, Moving, Moving, Note, Moving, Moving, Moving, Special, Special],
         Kind::Roots => [Note, Note, Short, Note, Dead, Short, Moving, Moving, Moving, Special, Note, Special],
+        // Has no styles.
+        Kind::Dubwise => [Note; 12],
     };
     all.get(index).copied().unwrap_or(Note)
 }
 
-/// The colours of one instrument. The layout and everything else is the same in all four.
+/// The colours of one plugin. The layout and everything else is the same in all of them.
 pub struct Look {
     pub kind: Kind,
     /// Dark. `accent` is the one colour of the instrument: what is chosen, what sounds, what can be
@@ -119,6 +121,14 @@ pub static ROOTS: Look = look(
     "Slide along the keys for legato  \u{b7}  Harder toward the front of a key",
 );
 
+/// The lamp behind the needles of an old desk: between amber and green, on dark felt.
+pub static DUBWISE: Look = look(
+    Kind::Dubwise,
+    theme([0x0c0e09, 0x15180f, 0x2d3222], [0xf3f2e2, 0x949a80, 0x7c826b], [0xc4d84c, 0xf0a65c, 0xff5b45]),
+    0xdfe3b4,
+    "What goes in comes out, and what echoes and rings beside it is made here",
+);
+
 /// The look of `kind`.
 pub fn of(kind: Kind) -> &'static Look {
     match kind {
@@ -126,6 +136,7 @@ pub fn of(kind: Kind) -> &'static Look {
         Kind::Offbeat => &OFFBEAT,
         Kind::Wacka => &WACKA,
         Kind::Roots => &ROOTS,
+        Kind::Dubwise => &DUBWISE,
     }
 }
 
@@ -178,7 +189,7 @@ mod tests {
 
     #[test]
     fn families_have_colours_of_their_own() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let colors = of(kind).families;
             for (i, a) in colors.iter().enumerate() {
                 assert!(colors[..i].iter().all(|b| a != b));

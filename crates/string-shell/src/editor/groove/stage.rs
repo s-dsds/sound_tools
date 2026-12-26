@@ -393,7 +393,7 @@ mod tests {
 
     #[test]
     fn blocks_stay_on_the_stage_and_apart() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             for len in [1usize, 7, 16, 32] {
                 let (cells, g) = full(kind, len);
                 for i in 0..len {
@@ -441,7 +441,7 @@ mod tests {
 
     #[test]
     fn every_style_and_note_can_be_said() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             for style in 0..12 {
                 for degree in Degree::ALL {
                     assert!(said(kind, &Step { style, degree, shift: 1, ..Step::OFF }).len() > 3);

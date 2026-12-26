@@ -172,7 +172,7 @@ mod tests {
 
     #[test]
     fn whatever_is_in_order_fits_without_pulling() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let shop = string_engine::rigs::rigs().iter().map(|r| r.board);
             for board in string_engine::factory_patches(kind).iter().map(|p| p.board()).chain(shop) {
                 let mut rig = board.rig;

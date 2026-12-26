@@ -90,7 +90,7 @@ fn outline(b: &Board) -> Outline {
             .curve([(764.0, 0.0), (726.0, 6.0)], (736.0, 28.0))
             .curve([(744.0, 44.0), (782.0, 38.0)], (782.0, 58.0)),
         // Solid and long, its lower horn reaching far up the neck.
-        Kind::Roots => Outline::from(b, 746.0, 226.0)
+        Kind::Roots | Kind::Dubwise => Outline::from(b, 746.0, 226.0)
             .curve([(746.0, 246.0), (690.0, 232.0)], (642.0, 240.0))
             .curve([(582.0, 252.0), (610.0, 296.0)], (676.0, 292.0))
             .curve([(780.0, 284.0), (850.0, 270.0)], (930.0, 330.0))

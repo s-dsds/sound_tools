@@ -1,4 +1,4 @@
-//! The bar at the bottom, on every page: listen, the eight patterns and the one that runs, what one
+//! The bar at the bottom, on every page. An effect has only the hint line there. An instrument: listen, the eight patterns and the one that runs, what one
 //! key plays, the wheels, the keyboard ([`super::keys`]) and the hint line.
 
 use super::{widgets, Ctx, Editor, Tab};
@@ -6,6 +6,7 @@ use crate::params::{BEND, SLOT};
 use string_engine::params::{bass, chord, groove, play, BASS, CHORD, GROOVE, PLAY};
 use string_engine::patch::GROOVES;
 use string_engine::rig::{names, Handle};
+use string_engine::Kind;
 use ui_kit::{Align, MenuItem, MouseCursor, Pos, Rect, Text, Ui};
 
 const ON: usize = GROOVE.at(groove::ON);
@@ -28,7 +29,15 @@ const HOLD: Rect = Rect::new(872.0, 9.0, 152.0, 34.0);
 const BEND_BAR: Rect = Rect::new(1040.0, 9.0, 60.0, 34.0);
 const WHEEL_BAR: Rect = Rect::new(1116.0, 9.0, 104.0, 34.0);
 const KEYS: Rect = Rect::new(20.0, 46.0, 1200.0, 74.0);
-const HINT: Rect = Rect::new(20.0, 122.0, 1200.0, 15.0);
+/// The hint line, at both sides and from the bottom.
+const HINT_X: f32 = 20.0;
+const HINT_Y: f32 = 3.0;
+const HINT_H: f32 = 15.0;
+
+/// How high the bar is.
+pub(super) const fn height(kind: Kind) -> f32 {
+    if kind.is_effect() { 24.0 } else { 140.0 }
+}
 
 fn at(area: Rect, part: Rect) -> Rect {
     Rect { x: area.x + part.x, y: area.y + part.y, ..part }
@@ -104,6 +113,9 @@ fn held(ctx: &Ctx) -> String {
 impl Editor {
     pub(super) fn bottom_bar(&mut self, ui: &mut Ui, area: Rect) {
         ui.p.rect(area, ui.theme.panel);
+        if self.ctx.kind.is_effect() {
+            return;
+        }
         self.listen(ui, at(area, LISTEN));
         self.slots(ui, area);
         self.running(ui, at(area, PATTERN));
@@ -313,7 +325,7 @@ impl Editor {
     /// After everything that may have something to say.
     pub(super) fn hint_line(&self, ui: &mut Ui, area: Rect) {
         let t = ui.theme;
-        let mut rect = at(area, HINT);
+        let mut rect = area.inset_xy(HINT_X, HINT_Y).take_bottom(HINT_H);
         if let Some(notice) = &self.ctx.notice {
             let style = Text::new(11.0, if notice.error { t.danger } else { t.accent2 }).bold();
             let shown = widgets::fit(&ui.p, &notice.text, style, rect.w * 0.55);
@@ -322,10 +334,14 @@ impl Editor {
             rect.take_right(16.0);
         }
         if self.ctx.hint.is_empty() {
-            let idle = format!(
-                "{}  \u{b7}  Hold a key {} to change the style for a moment  \u{b7}  Ctrl+Z undoes", self.ctx.look.words,
-                if self.ctx.kind.is_guitar() { "from C1 to B1" } else { "from C0 to B0" },
-            );
+            let idle = if self.ctx.kind.is_effect() {
+                format!("{}  \u{b7}  Ctrl+Z undoes", self.ctx.look.words)
+            } else {
+                format!(
+                    "{}  \u{b7}  Hold a key {} to change the style for a moment  \u{b7}  Ctrl+Z undoes", self.ctx.look.words,
+                    if self.ctx.kind.is_guitar() { "from C1 to B1" } else { "from C0 to B0" },
+                )
+            };
             widgets::text_in(&mut ui.p, rect, &idle, Text::new(11.0, t.text_faint));
         } else {
             widgets::text_in(&mut ui.p, rect, &self.ctx.hint, Text::new(11.0, t.text_dim));
@@ -367,7 +383,6 @@ mod tests {
     use super::*;
     use crate::core::Core;
     use crate::looks;
-    use string_engine::Kind;
 
     #[test]
     fn nothing_in_the_bar_lies_on_anything_else() {
@@ -375,8 +390,8 @@ mod tests {
         for pair in row.windows(2) {
             assert!(pair[0].right() < pair[1].x, "{pair:?}");
         }
-        assert!(row.iter().all(|r| r.bottom() < KEYS.y) && KEYS.bottom() < HINT.y);
-        assert!(HINT.bottom() <= super::super::BOTTOM_H && row[5].right() <= super::super::WIDTH - 20.0);
+        assert!(row.iter().all(|r| r.bottom() < KEYS.y) && KEYS.bottom() < height(Kind::Roots) - HINT_Y - HINT_H);
+        assert!(row[5].right() <= super::super::WIDTH - 20.0);
     }
 
     #[test]

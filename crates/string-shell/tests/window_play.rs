@@ -85,7 +85,7 @@ const NECK: usize = PLAY.at(play::NECK);
 fn what_strikes_the_strings_is_dragged_along_them_for_the_place_and_across_for_what_it_is() {
     if !seen() { return }
     let _alone = one_window();
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let core = new(kind, &[(PLACE, 0.4), (HARD, 0.5)]);
         let at = spots::hand(kind, 0.4, 0.5);
         drags(&core, at, (70.0, 0.0), PLACE, true, &[HARD]);
@@ -99,7 +99,7 @@ fn what_strikes_the_strings_is_dragged_along_them_for_the_place_and_across_for_w
 fn the_palm_is_pulled_in_from_the_bridge() {
     if !seen() { return }
     let _alone = one_window();
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let core = new(kind, &[(MUTE, 0.0)]);
         drags(&core, spots::palm(kind, 0.0), (-150.0, 0.0), MUTE, true, &[]);
         core.shutdown();
@@ -110,7 +110,7 @@ fn the_palm_is_pulled_in_from_the_bridge() {
 fn the_frame_on_the_neck_goes_with_the_pointer_and_off_the_end_of_it_the_hand_is_free() {
     if !seen() { return }
     let _alone = one_window();
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let core = new(kind, &[(NECK, 5.0)]);
         drags(&core, spots::neck(kind, 5), (150.0, 0.0), NECK, true, &[]);
         act(&core, drag(spots::neck(kind, 5).center(), Pos::new(-420.0, 0.0)), nothing);
@@ -146,7 +146,7 @@ fn every_handle_in_the_pictures_moves_its_parameter() {
     let _alone = one_window();
     let [bright, sustain, growl] = [strings::BRIGHT, strings::SUSTAIN, strings::ACTION].map(|i| STRINGS.at(i));
     let [soft, hard] = [play::SOFT, play::HARD].map(|i| PLAY.at(i));
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let core = new(kind, &[(bright, 0.5), (sustain, 0.5), (growl, 0.5)]);
         let at = |i: usize| core.params.normalized(i) as f32;
         let fresh = spots::strings(0.5, 0.5);
@@ -222,7 +222,7 @@ fn held(kind: Kind, values: &[(usize, f64)], script: Vec<Act>) -> Vec<Vec<(usize
 fn the_string_that_is_clicked_is_the_one_that_is_held_wherever_else_the_key_could_be() {
     if !seen() { return }
     let _alone = one_window();
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let tuning = kind.tuning();
         for string in 0..2 {
             // The same key on two strings: at the fifth fret of the higher one and further up the lower one.
@@ -239,7 +239,7 @@ fn a_finger_that_slides_fast_stays_on_its_string_and_gets_there() {
     if !seen() { return }
     let _alone = one_window();
     // Without a legato as well, with which two keys of a guitar are a chord.
-    for (kind, legato) in Kind::ALL.into_iter().flat_map(|kind| [(kind, 0.0), (kind, 3.0)]) {
+    for (kind, legato) in Kind::INSTRUMENTS.into_iter().flat_map(|kind| [(kind, 0.0), (kind, 3.0)]) {
         let [from, to] = [6, 9].map(|fret| spots::fret(kind, 0, fret).center());
         let mut script = drag(from, to - from);
         let up = script.len() - 2;
@@ -300,7 +300,7 @@ fn across_the_strings_a_guitar_is_strummed_and_a_bass_goes_from_string_to_string
 fn every_style_is_drawn_whatever_the_parameters_say() {
     if !seen() { return }
     let _alone = one_window();
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let core = new(kind, &[]);
         // Each style with everything at one end, then at the other.
         let ends = move |core: &Core, act: usize| {

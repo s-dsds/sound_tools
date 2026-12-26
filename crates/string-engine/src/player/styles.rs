@@ -261,7 +261,7 @@ const ROOTS: [Manner; STYLES] = [
 ];
 
 /// The styles of an instrument, in the order of [`Kind::styles`].
-pub static MANNERS: [[Manner; STYLES]; Kind::ALL.len()] = [UPRIGHT, OFFBEAT, WACKA, ROOTS];
+pub static MANNERS: [[Manner; STYLES]; Kind::INSTRUMENTS.len()] = [UPRIGHT, OFFBEAT, WACKA, ROOTS];
 
 pub fn manner(kind: Kind, style: u8) -> &'static Manner {
     &MANNERS[kind as usize][(style as usize).min(STYLES - 1)]
@@ -271,7 +271,7 @@ pub fn manner(kind: Kind, style: u8) -> &'static Manner {
 pub const fn ghost(kind: Kind) -> u8 {
     match kind {
         Kind::Upright | Kind::Roots => 4,
-        Kind::Offbeat | Kind::Wacka => 2,
+        _ => 2,
     }
 }
 
@@ -348,7 +348,7 @@ const fn bass(styles: &[Manner; STYLES], slide: u8) -> [Option<RightKey>; RIGHT_
     ]
 }
 
-static RIGHT: [[Option<RightKey>; RIGHT_KEYS]; Kind::ALL.len()] = [
+static RIGHT: [[Option<RightKey>; RIGHT_KEYS]; Kind::INSTRUMENTS.len()] = [
     bass(&UPRIGHT, 7),
     guitar(&OFFBEAT, 7, OFFBEAT[10]),
     // Its own rake is a line; on a chord the pick falls through all of it.
@@ -366,7 +366,7 @@ mod tests {
     use super::*;
 
     fn all() -> impl Iterator<Item = (Kind, &'static str, &'static Manner)> {
-        Kind::ALL.into_iter().flat_map(|k| (0..STYLES).map(move |i| (k, k.styles()[i].key, manner(k, i as u8))))
+        Kind::INSTRUMENTS.into_iter().flat_map(|k| (0..STYLES).map(move |i| (k, k.styles()[i].key, manner(k, i as u8))))
     }
 
     #[test]
@@ -430,7 +430,7 @@ mod tests {
 
     #[test]
     fn right_hand_keys_are_as_designed() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let names: Vec<_> = (0..12).map(|i| right(kind, i).map(|r| r.name)).collect();
             assert!(names[..11].iter().all(Option::is_some) && names[11].is_none(), "the B stops the strings");
         }

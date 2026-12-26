@@ -6,7 +6,7 @@ const BASSES: [Kind; 2] = [Kind::Upright, Kind::Roots];
 
 #[test]
 fn every_style_sounds_when_a_key_goes_down_and_ends_after_it_comes_up() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         for i in 0..STYLES as u8 {
             for velocity in [0.05, 0.5, 1.0] {
                 let mut p = Stage::with(kind, &[("play_touch", 1.0)]);
@@ -25,7 +25,7 @@ fn every_style_sounds_when_a_key_goes_down_and_ends_after_it_comes_up() {
 
 #[test]
 fn a_note_begins_on_the_frame_its_key_goes_down_and_dies_when_it_comes_up() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let mut p = Stage::with(kind, &[("play_style", 1.0)]);
         let key = some_keys(kind)[0];
         p.until(1000).on(key, 0.78).until(30_000);
@@ -191,7 +191,7 @@ fn the_top_of_a_high_chord_is_no_right_hand_key() {
 
 #[test]
 fn a_key_can_be_asked_whether_it_is_a_note_before_it_goes_down() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let p = Stage::with(kind, &[]);
         let (low, high) = kind.range();
         let notes: Vec<u8> = (0..=127).filter(|key| p.p.is_note(*key)).collect();
@@ -253,7 +253,7 @@ fn right_hand_keys_strum_the_chord_that_is_held() {
 
 #[test]
 fn every_right_hand_key_ends_with_its_key_and_the_chord() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         for i in 0..RIGHT_KEYS as u8 {
             for right_first in [true, false] {
                 let mut p = Stage::exact(kind);
@@ -291,7 +291,7 @@ fn letting_go_of_part_of_a_chord_leaves_the_rest() {
 
 #[test]
 fn note_offs_come_in_any_order() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         for style in 0..STYLES as u8 {
             let several = [("play_style", f32::from(style)), ("bass_voices", f32::from(style % 2))];
             let mut p = Stage::with(kind, &several[..if kind.is_guitar() { 1 } else { 2 }]);
@@ -311,7 +311,7 @@ fn note_offs_come_in_any_order() {
 
 #[test]
 fn choking_and_stopping_are_immediate() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let mut p = Stage::with(kind, &[("play_style", 1.0)]);
         let keys = some_keys(kind);
         p.chord(keys).seconds(0.2);
@@ -364,7 +364,7 @@ fn the_display_is_told_what_is_played() {
 
 #[test]
 fn a_stroke_too_short_to_ring_is_shown_too() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let mut t = Telemetry::default();
         let mut shows = |p: &Stage| {
             p.p.show(&mut t);

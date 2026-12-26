@@ -107,6 +107,7 @@ fn sorts(kind: Kind) -> &'static [Sort] {
         Kind::Wacka => &WACKA,
         Kind::Upright => &UPRIGHT,
         Kind::Roots => &ROOTS,
+        Kind::Dubwise => &[],
     }
 }
 
@@ -150,7 +151,7 @@ mod tests {
 
     #[test]
     fn each_sort_finds_some_factory_patterns_but_never_most_of_them() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             assert!(names(kind).count() <= MOST);
             let all: Vec<u16> =
                 factory_patches(kind).iter().flat_map(|p| p.grooves.iter().filter(|g| !g.is_empty()).map(|g| of(p, g))).collect();

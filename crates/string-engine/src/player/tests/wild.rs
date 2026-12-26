@@ -203,7 +203,7 @@ fn seeds(usual: u64) -> std::ops::RangeInclusive<u64> {
 
 #[test]
 fn whatever_is_played_ends_when_all_keys_are_up() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         for seed in seeds(60) {
             let mut rng = Rng(seed * 7919);
             let patch = random_patch(kind, &mut rng);
@@ -227,7 +227,7 @@ fn whatever_is_played_ends_when_all_keys_are_up() {
 
 #[test]
 fn the_size_of_blocks_changes_nothing() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         for seed in seeds(12) {
             let mut rng = Rng(seed * 104_729);
             let patch = random_patch(kind, &mut rng).with("groove_on", (seed % 2) as f32);
@@ -298,7 +298,7 @@ fn rings_as_held(patch: &Patch, play: &[(u64, Doing)]) {
 
 #[test]
 fn a_line_ends_on_the_key_that_is_held() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         for seed in seeds(150) {
             let mut rng = Rng(seed * 15_485_863);
             let mut patch = Patch::init(kind).with("play_right_keys", 0.0);
@@ -338,7 +338,7 @@ fn the_same_playing_gives_the_same_movements_after_a_reset() {
 
 #[test]
 fn nonsense_from_outside_is_harmless() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         for rate in [0.0, f64::NAN, 1.0, 44_100.0, 1e12] {
             let mut p = Player::new(kind, rate);
             p.set_values(&[f32::NAN; crate::params::PARAMS]);

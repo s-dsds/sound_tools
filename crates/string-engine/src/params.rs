@@ -1,6 +1,6 @@
-//! Every parameter of the four instruments, as one flat table.
+//! Every parameter of the four instruments and of the effect, as one flat table.
 //!
-//! All four share one table, so the engine has one index for each thing; an instrument only shows
+//! All share one table, so the engine has one index for each thing; an instrument only shows
 //! the parameters that mean something on it ([`exposed`]), with its own defaults and lists
 //! ([`table`]). A parameter's index is `BLOCK.at(offset)`, for example `WAH.at(wah::PEDAL)`.
 //! Indices may change between versions; ids and keys may not. New parameters go at the END of
@@ -175,6 +175,20 @@ pub mod rig {
         [on("throw", "Throw", false, "While on, everything goes into the echoes. Flick it on the last hit of a bar.")];
 }
 
+/// The desk of the effect, which nobody plays with keys: what goes in, four pads and two hands.
+pub mod desk {
+    use super::*;
+    offsets!(INPUT, DROP, HOLD, KICK, HAND1, HAND2);
+    pub const SPECS: [Spec; COUNT] = [
+        lin("input", "Input", (-24.0, 12.0, 0.0), "dB", "How hot the sound goes in: tape, desk and valves are driven by it."),
+        on("drop", "Drop", false, "While on, the dry sound is gone. Echoes and springs ring on, and what is thrown still echoes."),
+        on("hold", "Hold", false, "While on, the echoes go round without fading and take in nothing new."),
+        on("kick", "Kick", false, "Each time it goes on: a boot against every spring tank."),
+        pct("hand1", "Hand 1", 0.0, "Moves what this sound put into the first hand: a knob or a cable of the rig."),
+        pct("hand2", "Hand 2", 0.0, "Moves what this sound put into the second hand."),
+    ];
+}
+
 /// One place of the rig. What the knobs do is up to the device that stands there, so here they are 0..=1:
 /// see `rig::names`.
 pub mod place {
@@ -285,6 +299,7 @@ blocks! {
     GROOVE groove "Groove" 1800;
     MASTER master "Master" 1900;
     RIG rig "Rig" 2000;
+    DESK desk "Desk" 3300;
     BOX1 place "Box 1" 2100 "box1";
     BOX2 place "Box 2" 2200 "box2";
     BOX3 place "Box 3" 2300 "box3";
@@ -346,12 +361,19 @@ pub type Values = [f32; PARAMS];
 /// Whether `kind` has a use for parameter `offset` of `block`.
 fn has(kind: Kind, block: &Block, offset: usize) -> bool {
     use Kind::*;
+    if kind.is_effect() {
+        return match block.key {
+            "master" => matches!(offset, master::VOLUME | master::WIDTH),
+            key => key == "rig" || key == "desk" || key.starts_with("box"),
+        };
+    }
     let guitar = kind.is_guitar();
     match block.key {
         "bass" => !guitar,
         "chord" => guitar,
         "body" => kind == Upright,
         "pickup" => kind != Upright,
+        "desk" => false,
         "strings" if offset == strings::FRETLESS => kind == Roots,
         // On guitars it would only be mud.
         "master" if offset == master::WEIGHT => !guitar,
@@ -397,6 +419,7 @@ fn starts(kind: Kind) -> &'static [(&'static str, f32)] {
             ("strings_bright", 0.35), ("strings_sustain", 0.3), ("strings_action", 0.15), ("strings_sympathy", 0.0), ("pickup_tone", 0.65),
             ("master_volume", -5.8), ("master_weight", 0.35), ("master_width", 0.3),
         ],
+        Kind::Dubwise => &[("master_volume", 0.0)],
     }
 }
 
@@ -418,7 +441,7 @@ fn build(kind: Kind) -> Vec<Param> {
                 spec.default = rig[place][knob];
             }
             // "Foot" of the block "Foot" is not "Foot Foot".
-            let name = if spec.name.starts_with(block.name) || matches!(block.key, "play" | "hand" | "master" | "rig") {
+            let name = if spec.name.starts_with(block.name) || matches!(block.key, "play" | "hand" | "master" | "rig" | "desk") {
                 spec.name.to_owned()
             } else {
                 format!("{} {}", block.name, spec.name)
@@ -479,8 +502,9 @@ mod tests {
                 assert!(exposed(kind).contains(&i), "{kind:?} changes {key} but does not show it");
             }
         }
-        for pair in BLOCKS.windows(2) {
-            assert!(pair[0].id + Block::IDS <= pair[1].id && pair[0].len() < Block::IDS as usize, "{}", pair[1].key);
+        for (i, a) in BLOCKS.iter().enumerate() {
+            assert!(a.len() < Block::IDS as usize && a.id % Block::IDS == 0, "{}", a.key);
+            assert!(BLOCKS[..i].iter().all(|b| b.id != a.id), "{} has ids of its own", a.key);
         }
     }
 
@@ -506,5 +530,17 @@ mod tests {
         assert!(shows(Kind::Wacka, "box12_k8") && shows(Kind::Upright, "throw"), "any instrument can have any rig");
         assert!(shows(Kind::Offbeat, "chord_strum") && !shows(Kind::Roots, "chord_strum"));
         assert!(shows(Kind::Roots, "strings_fretless") && !shows(Kind::Wacka, "strings_fretless"));
+        assert!(Kind::INSTRUMENTS.iter().all(|k| !shows(*k, "desk_drop")), "the desk is the effect's");
+    }
+
+    #[test]
+    fn the_effect_shows_its_desk_the_boxes_and_the_way_out() {
+        let kind = Kind::Dubwise;
+        let keys: Vec<&str> = exposed(kind).iter().map(|i| table(kind)[*i].key.as_str()).filter(|k| !k.starts_with("box")).collect();
+        let desk = ["desk_input", "desk_drop", "desk_hold", "desk_kick", "desk_hand1", "desk_hand2"];
+        assert_eq!(keys, [&["master_volume", "master_width", "throw"], &desk[..]].concat());
+        assert_eq!(exposed(kind).len(), keys.len() + BOXES * place::COUNT);
+        assert_eq!((table(kind)[MASTER.at(master::VOLUME)].spec.default, DESK.at(desk::DROP) < box_at(0, 0)), (0.0, true));
+        assert_eq!(table(kind)[DESK.at(desk::HAND2)].id, 3305);
     }
 }

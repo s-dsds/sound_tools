@@ -73,7 +73,7 @@ pub fn render_one(p: &Patch) -> Result<(Sound, f64, f32), String> {
 
 /// All of them, with their place in the list of their kind.
 pub fn list() -> Vec<(usize, &'static Patch)> {
-    Kind::ALL.iter().flat_map(|k| (1..).zip(factory_patches(*k))).collect()
+    Kind::INSTRUMENTS.iter().flat_map(|k| (1..).zip(factory_patches(*k))).collect()
 }
 
 /// A name for a file.

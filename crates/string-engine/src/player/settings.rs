@@ -189,7 +189,7 @@ impl Settings {
         let (far, near): (f32, f32) = match kind {
             Kind::Upright => (0.42, 0.09),
             Kind::Roots => (0.30, 0.045),
-            Kind::Offbeat | Kind::Wacka => (0.24, 0.03),
+            _ => (0.24, 0.03),
         };
         let place = far * (near / far).powf(place.clamp(0.0, 1.0));
         // High up the neck little is left to strike: never past the middle of it.
@@ -227,7 +227,7 @@ mod tests {
 
     #[test]
     fn nonsense_is_put_right() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             for nonsense in [f32::NAN, f32::INFINITY, -1e30, 1e30] {
                 let s = Settings::new(kind, &[nonsense; params::PARAMS]);
                 assert!(s.strum > 0.0 && s.chop > 0.0 && s.rock > 0.0 && s.release.is_finite() && s.feel.abs() <= 0.041);
@@ -238,7 +238,7 @@ mod tests {
 
     #[test]
     fn the_hand_strikes_the_part_that_swings() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let s = Settings::new(kind, &Patch::init(kind).values);
             for fret in -4..=i32::from(kind.frets()) {
                 let swings = kind.scale_length() as f32 * 2f32.powf(-fret as f32 / 12.0);

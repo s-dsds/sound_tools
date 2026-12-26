@@ -211,7 +211,7 @@ impl Page {
                 ui.p.rect(cell, t.panel.alpha(0.6));
             }
             for (at, hand) in marks {
-                canvas::tag(&mut ui.p, t, at, hand, grips::moves_rig(ctx, hand));
+                canvas::tag(&mut ui.p, t, at, grips::sign(ctx, hand), grips::moves_rig(ctx, hand));
             }
         }
     }

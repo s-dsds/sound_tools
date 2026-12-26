@@ -172,7 +172,7 @@ mod tests {
 
     #[test]
     fn every_key_of_every_instrument_has_a_place() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let (low, high) = kind.range();
             for neck in 0..=12 {
                 for key in low..=high {

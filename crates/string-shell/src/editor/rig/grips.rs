@@ -1,26 +1,44 @@
 //! What a player moves of the rig besides the strings: the wheel and the pressure on the keys, whose
 //! handles are dragged onto what they are to move, and the button that throws everything into the echoes.
 
-use super::canvas::{self, HANDS};
+use super::canvas;
 use super::hand::Hand;
 use super::Page;
 use crate::core::Nudge;
 use crate::editor::{widgets, Ctx};
 use string_engine::params::{box_at, play, rig, PLAY, RIG};
 use string_engine::rig::graph::LOUDEST;
-use string_engine::rig::{names, Category, End, Grip, Handle};
+use string_engine::rig::{names, Category, End, Grip, Handle, HANDS};
 use ui_kit::{Align, MouseCursor, Pos, Rect, Text, Ui};
 
 pub const THROW: usize = RIG.at(rig::THROW);
 const TARGETS: [usize; 2] = [PLAY.at(play::WHEEL), PLAY.at(play::PRESS)];
 /// What the wheel and the pressure move when they move the rig.
 const ON_RIG: f64 = (play::TARGETS.len() - 1) as f64;
-pub const NAMES: [&str; 2] = ["Wheel", "Pressure"];
-const LABELS: [&str; 2] = ["Wheel moves", "Pressure moves"];
+/// Name, what it does with the rig, and its sign. An effect has no wheels but two hands on its desk.
+const WHEELS: [[&str; 3]; 2] = [["Wheel", "Wheel moves", "W"], ["Pressure", "Pressure moves", "P"]];
+const ON_DESK: [[&str; 3]; 2] = [["Hand 1", "Hand 1 moves", "1"], ["Hand 2", "Hand 2 moves", "2"]];
+
+fn words(ctx: &Ctx, hand: usize) -> [&'static str; 3] {
+    (if ctx.kind.is_effect() { ON_DESK } else { WHEELS })[hand.min(1)]
+}
+
+pub fn name(ctx: &Ctx, hand: usize) -> &'static str {
+    words(ctx, hand)[0]
+}
+
+fn label(ctx: &Ctx, hand: usize) -> &'static str {
+    words(ctx, hand)[1]
+}
+
+/// A letter on a small disc.
+pub fn sign(ctx: &Ctx, hand: usize) -> &'static str {
+    words(ctx, hand)[2]
+}
 
 /// Whether this hand moves the rig, and not the vibrato or something else.
 pub fn moves_rig(ctx: &Ctx, hand: usize) -> bool {
-    ctx.value(TARGETS[hand.min(1)]) == ON_RIG
+    ctx.kind.is_effect() || ctx.value(TARGETS[hand.min(1)]) == ON_RIG
 }
 
 /// What it moves, in words.
@@ -55,7 +73,7 @@ fn share(grip: Grip) -> f32 {
 }
 
 pub fn set_far(ctx: &mut Ctx, hand: usize, share: f32) {
-    ctx.nudge_rig(Nudge::Hand(hand), LABELS[hand], |b| {
+    ctx.nudge_rig(Nudge::Hand(hand), label(ctx, hand), |b| {
         if let Some(grip) = &mut b.rig.hands[hand] {
             let most = if matches!(grip.on, Handle::Cable(_)) { LOUDEST } else { 1.0 };
             grip.to = share.clamp(0.0, 1.0) * most;
@@ -71,16 +89,18 @@ fn take(ctx: &mut Ctx, hand: usize, on: Handle) {
         Handle::Knob { place, knob } => if ctx.value(box_at(place.into(), usize::from(knob) + 1)) > 0.85 { 0.0 } else { 1.0 },
     };
     ctx.begin_gesture();
-    ctx.edit_rig(LABELS[hand], |b| b.rig.hands[hand] = Some(Grip { on, to }));
-    ctx.set(TARGETS[hand], ON_RIG);
+    ctx.edit_rig(label(ctx, hand), |b| b.rig.hands[hand] = Some(Grip { on, to }));
+    if !moves_rig(ctx, hand) {
+        ctx.set(TARGETS[hand], ON_RIG);
+    }
     ctx.end_gesture();
     if let Some(what) = moved(ctx, hand) {
-        ctx.notify(format!("{} {what}", LABELS[hand]), false);
+        ctx.notify(format!("{} {what}", label(ctx, hand)), false);
     }
 }
 
 pub fn let_go(ctx: &mut Ctx, hand: usize) {
-    ctx.edit_rig(LABELS[hand], |b| b.rig.hands[hand] = None);
+    ctx.edit_rig(label(ctx, hand), |b| b.rig.hands[hand] = None);
 }
 
 pub struct Parts {
@@ -127,13 +147,13 @@ impl Page {
             let held = self.hand == (Hand::Grip { hand });
             ui.p.rrect(chip, 7.0, if it.hovered || held { t.control_hover } else { t.control });
             let c = Pos::new(chip.x + 16.0, chip.center().y);
-            canvas::tag(&mut ui.p, t, c, hand, moves_rig(ctx, hand) && ctx.doc.rig.hands[hand].is_some());
-            ui.p.text_in(Rect::new(chip.x + 30.0, chip.y, chip.w - 34.0, chip.h), NAMES[hand], Text::new(11.5, t.text));
+            canvas::tag(&mut ui.p, t, c, sign(ctx, hand), moves_rig(ctx, hand) && ctx.doc.rig.hands[hand].is_some());
+            ui.p.text_in(Rect::new(chip.x + 30.0, chip.y, chip.w - 34.0, chip.h), name(ctx, hand), Text::new(11.5, t.text));
             if it.hovered {
                 ui.set_cursor(MouseCursor::Hand);
                 let now = moved(ctx, hand).filter(|_| moves_rig(ctx, hand));
                 let now = now.map_or("moves nothing in the rig".to_owned(), |what| format!("moves {what}"));
-                ctx.hover(ui, chip, &format!("{}: {now}  \u{b7}  Drag it onto a slider or onto a cable to have it move that", NAMES[hand]));
+                ctx.hover(ui, chip, &format!("{}: {now}  \u{b7}  Drag it onto a slider or onto a cable to have it move that", name(ctx, hand)));
             }
         }
     }
@@ -142,9 +162,9 @@ impl Page {
     pub(super) fn drop_grip(&mut self, ui: &Ui, ctx: &mut Ctx) {
         let Hand::Grip { hand } = self.hand else { return };
         match self.grip_on {
-            Some(on) => ctx.say(format!("Let go here: {} moves {}", NAMES[hand].to_lowercase(), self.words_for(ctx, on))),
+            Some(on) => ctx.say(format!("Let go here: {} moves {}", name(ctx, hand).to_lowercase(), self.words_for(ctx, on))),
             None => {
-                let name = NAMES[hand].to_lowercase();
+                let name = name(ctx, hand).to_lowercase();
                 ctx.say(format!("Drop it on a slider or on a cable, and the {name} moves that; over a box its sliders come up"));
             }
         }
@@ -167,7 +187,7 @@ impl Page {
     }
 
     /// The thread from a handle in the hand to the pointer.
-    pub(super) fn grip_line(&self, ui: &mut Ui, column: Rect) {
+    pub(super) fn grip_line(&self, ui: &mut Ui, column: Rect, ctx: &Ctx) {
         let Hand::Grip { hand } = self.hand else { return };
         let (t, chip) = (ui.theme, parts(column).chips[hand]);
         let (from, to) = (Pos::new(chip.x + 16.0, chip.center().y), ui.input.mouse);
@@ -184,14 +204,14 @@ impl Page {
         if self.grip_on.is_some() {
             widgets::glow(&mut ui.p, to, 26.0, t.accent2);
         }
-        canvas::tag(&mut ui.p, t, to, hand, true);
+        canvas::tag(&mut ui.p, t, to, sign(ctx, hand), true);
     }
 
     /// Where the hands take a slider: a sign on its bar, which can be moved. To be called before the
     /// slider itself.
     pub(super) fn marks(&mut self, ui: &mut Ui, ctx: &mut Ctx, index: usize, on: Handle, bar: Rect) -> Vec<(Pos, usize)> {
         let mut marks = Vec::new();
-        for hand in 0..HANDS.len() {
+        for hand in 0..HANDS {
             let Some(grip) = ctx.doc.rig.hands[hand].filter(|grip| grip.on == on) else { continue };
             let at = |to: f32| Pos::new(bar.x + to.clamp(0.0, 1.0) * bar.w, bar.center().y);
             let place = at(share(grip));
@@ -207,7 +227,7 @@ impl Page {
             if it.hovered || it.held {
                 ui.set_cursor(MouseCursor::EwResize);
                 let to = ctx.doc.rig.hands[hand].map_or(String::new(), |grip| far(ctx, grip));
-                ctx.say(format!("{}: takes {} to {to} when it is all the way up  \u{b7}  Double click: lets go of it", NAMES[hand], ctx.name(index)));
+                ctx.say(format!("{}: takes {} to {to} when it is all the way up  \u{b7}  Double click: lets go of it", name(ctx, hand), ctx.name(index)));
             }
             if let Some(grip) = ctx.doc.rig.hands[hand] {
                 marks.push((at(share(grip)), hand));
@@ -222,15 +242,15 @@ impl Page {
         ui.p.rrect(rect, 8.0, t.well);
         let mut room = rect.inset_xy(12.0, 8.0);
         let mut head = room.take_top(18.0);
-        let label = Text::new(11.5, t.text_dim);
-        let label_w = ui.p.text_width(LABELS[hand], label) + 8.0;
+        let (does, style) = (label(ctx, hand), Text::new(11.5, t.text_dim));
+        let does_w = ui.p.text_width(does, style) + 8.0;
         let Some((grip, what)) = ctx.doc.rig.hands[hand].zip(moved(ctx, hand)) else {
             // It may well move the wah or the vibrato: only of this rig it holds nothing.
             let now = if moves_rig(ctx, hand) { "nothing yet".to_owned() } else { ctx.value_text(TARGETS[hand]) };
-            ui.p.text_in(head.take_left(label_w), LABELS[hand], label);
+            ui.p.text_in(head.take_left(does_w), does, style);
             widgets::text_in(&mut ui.p, head, &now, Text::new(11.5, t.text).bold());
             room.take_top(4.0);
-            let words = format!("For something in this rig: drag the handle \u{201c}{}\u{201d} onto a slider or a cable.", NAMES[hand]);
+            let words = format!("For something in this rig: drag the handle \u{201c}{}\u{201d} onto a slider or a cable.", name(ctx, hand));
             widgets::text_in(&mut ui.p, room.take_top(16.0), &words, Text::new(11.0, t.text_dim));
             return;
         };
@@ -245,11 +265,11 @@ impl Page {
             if widgets::small_button(ui, Ui::id_n(Ui::id("rig-grip-on"), hand), button, "Switch on", false) {
                 ctx.set(TARGETS[hand], ON_RIG);
             }
-            let (name, now) = (NAMES[hand].to_lowercase(), ctx.value_text(TARGETS[hand]));
+            let (name, now) = (name(ctx, hand).to_lowercase(), ctx.value_text(TARGETS[hand]));
             ctx.hover(ui, button, &format!("The {name} moves something else now: {now}. This makes it move the rig."));
             head.take_right(8.0);
         }
-        ui.p.text_in(head.take_left(label_w), LABELS[hand], label);
+        ui.p.text_in(head.take_left(does_w), does, style);
         widgets::text_in(&mut ui.p, head, &what, Text::new(11.5, if live { t.text } else { t.text_dim }).bold());
         room.take_top(5.0);
         let at = Rect::new(room.x, room.y, room.w, widgets::SLIDER);
@@ -260,6 +280,7 @@ impl Page {
         if let Some(to) = slide.value {
             set_far(ctx, hand, to as f32);
         }
-        ctx.hover(ui, at, "Where it takes it when it is all the way up. With the wheel down it stands where its slider or its arrow is.");
+        let down = if ctx.kind.is_effect() { "With the hand down" } else { "With the wheel down" };
+        ctx.hover(ui, at, &format!("Where it takes it when it is all the way up. {down} it stands where its slider or its arrow is."));
     }
 }

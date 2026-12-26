@@ -1,7 +1,7 @@
 //! The host's view of an instrument's parameters: ids, keys and names, shown and typed exactly as
 //! the engine's table says.
 //!
-//! All four instruments share one table with room for everything; each shows only what it has. In
+//! All instruments and the effect share one table with room for everything; each shows only what it has. In
 //! here, in the core and in the editor a parameter is its index in that *whole* table (so that
 //! `HAND.at(hand::PLACE)` means the same everywhere). Only the host counts differently: its
 //! parameter number n is `exposed(kind)[n]`, and ids of parameters the instrument does not show do

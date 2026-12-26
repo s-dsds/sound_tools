@@ -37,7 +37,7 @@ fn blank_transport() -> TransportEvent {
     event
 }
 
-/// Loads the plugin, plays a note with it, and takes its state out and back in.
+/// Loads the plugin, plays a note with it or sends a sound through, and takes its state out and back in.
 pub fn check(entry: &'static EntryPoint, id: &str, kind: Kind) {
     // The user's own presets stay out of it.
     std::env::set_var("XDG_DATA_HOME", std::env::temp_dir().join("string-plugin-tests-no-presets"));
@@ -53,24 +53,32 @@ pub fn check(entry: &'static EntryPoint, id: &str, kind: Kind) {
     let shown = plugin.get_extension::<PluginParams>().unwrap().count(&plugin) as usize;
     assert_eq!(shown, params::exposed(kind).len());
     let state = plugin.get_extension::<PluginState>().unwrap();
-    let sound = Patch::named(kind, "A sound", "Test").with("hand_mute", 0.4).to_json();
+    let (key, value) = if kind.is_effect() { ("master_width", 0.4) } else { ("hand_mute", 0.4) };
+    let sound = Patch::named(kind, "A sound", "Test").with(key, value).to_json();
     state.load(&mut plugin, &mut sound.as_bytes()).unwrap();
     let mut saved = Vec::new();
     state.save(&mut plugin, &mut saved).unwrap();
-    assert_eq!(Patch::from_json(kind, &saved).unwrap().get("hand_mute"), Some(0.4));
+    assert_eq!(Patch::from_json(kind, &saved).unwrap().get(key), Some(value));
 
     let config = PluginAudioConfiguration { sample_rate: 48_000.0, min_frames_count: 1, max_frames_count: 1024 };
     let mut processor = instance.activate(|_, _| (), config).unwrap().start_processing().unwrap();
-    let mut ports = AudioPorts::with_capacity(2, 1);
+    let (mut ports, mut ways_in) = (AudioPorts::with_capacity(2, 1), AudioPorts::with_capacity(2, 1));
     let (mut events, mut said) = (EventBuffer::new(), EventBuffer::new());
-    events.push(&NoteOnEvent::new(0, Pckn::new(0u16, 0u16, u16::from(kind.range().0 + 12), 0u32), 0.9));
+    if !kind.is_effect() {
+        events.push(&NoteOnEvent::new(0, Pckn::new(0u16, 0u16, u16::from(kind.range().0 + 12), 0u32), 0.9));
+    }
     for _ in 0..20 {
         let (mut l, mut r) = ([9.0f32; 1024], [9.0f32; 1024]);
         let channels = AudioPortBufferType::f32_output_only([&mut l[..], &mut r[..]]);
         let mut outputs = ports.with_output_buffers([AudioPortBuffer { latency: 0, channels }]);
         let (input, mut output) = (InputEvents::from_buffer(&events), OutputEvents::from_buffer(&mut said));
-        processor.process(&InputAudioBuffers::empty(), &mut outputs, &input, &mut output, None, Some(&blank_transport())).unwrap();
+        let (mut in_l, mut in_r) = ([0.25f32; 1024], [0.25f32; 1024]);
+        let ways = [&mut in_l, &mut in_r].map(|c| InputChannel::from_buffer(&mut c[..], false));
+        let given = ways_in.with_input_buffers([AudioPortBuffer { latency: 0, channels: AudioPortBufferType::f32_input_only(ways) }]);
+        let given = if kind.is_effect() { given } else { InputAudioBuffers::empty() };
+        processor.process(&given, &mut outputs, &input, &mut output, None, Some(&blank_transport())).unwrap();
         assert!(l.iter().chain(&r).all(|v| v.is_finite() && v.abs() <= 1.0));
+        assert!(!kind.is_effect() || l[1000] == 0.25 && r[1000] == 0.25, "as it starts it lets everything through");
         events.clear();
     }
     instance.deactivate(processor.stop_processing());

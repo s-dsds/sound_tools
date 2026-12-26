@@ -266,7 +266,7 @@ mod tests {
 
     #[test]
     fn every_factory_note_has_a_row_and_stays_the_same_there() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             for step in factory_patches(kind).iter().flat_map(|p| p.grooves).flat_map(|g| g.steps).filter(|s| s.on) {
                 let place = place_of(kind, &step);
                 let mut again = step;
@@ -279,7 +279,7 @@ mod tests {
 
     #[test]
     fn a_note_is_what_the_row_says_wherever_it_is_put() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             for style in 0..12 {
                 for row in 0..rows(kind).len() {
                     let place = Place { row, degree: Degree::Fifth };
@@ -305,7 +305,7 @@ mod tests {
 
     #[test]
     fn rows_fill_the_height_and_those_in_use_are_the_largest() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let n = rows(kind).len();
             for groove in factory_patches(kind).iter().flat_map(|p| p.grooves) {
                 let shares = Shares::of(kind, &groove, None);

@@ -315,7 +315,7 @@ fn force_is_drawn_over_all_notes_at_once() {
 
 #[test]
 fn a_pattern_from_the_shelf_is_tried_by_a_click_and_kept_by_a_drag_onto_a_letter() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let Some(core) = with(kind, pattern(&[(0, note(Degree::Root, 0.9))])) else { return };
         let before = core.doc();
         let ours = |g: &Groove| factory_patches(kind).iter().any(|p| p.grooves.contains(g));

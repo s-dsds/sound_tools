@@ -265,6 +265,19 @@ name = "dsp-kit"
 version = "0.1.0"
 
 [[package]]
+name = "dubwise"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-host",
+ "clack-plugin",
+ "clap-sys",
+ "plugin-kit",
+ "string-engine",
+ "string-shell",
+]
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -1,4 +1,4 @@
-//! The editor window: one frame, three pages, four instruments.
+//! The editor window: one frame and its pages, for four instruments and an effect.
 //!
 //! The frame is always there: the bar at the top ([`top`]), the one at the bottom ([`bottom`], [`keys`])
 //! and, over the page when it is asked for, the presets ([`presets`]). Between the bars is one page.
@@ -36,13 +36,12 @@ use crate::core::Core;
 use crate::looks::Look;
 use std::sync::Arc;
 use string_engine::params::PARAMS;
-use string_engine::Telemetry;
+use string_engine::{Kind, Telemetry};
 use ui_kit::{App, Key, Rect, Shortcut, Ui};
 
 pub const WIDTH: f32 = 1240.0;
 pub const HEIGHT: f32 = 780.0;
 const TOP_H: f32 = 52.0;
-const BOTTOM_H: f32 = 140.0;
 /// Between the page and the bar under it.
 const GAP: f32 = 8.0;
 /// Free at both sides of what is no stage.
@@ -79,6 +78,11 @@ pub enum Tab {
 impl Tab {
     pub const ALL: [Self; 3] = [Self::Play, Self::Rig, Self::Groove];
 
+    /// The pages of a window. The first one is there when it opens.
+    pub const fn of(kind: Kind) -> &'static [Self] {
+        if kind.is_effect() { &[Self::Rig] } else { &Self::ALL }
+    }
+
     pub const fn name(self) -> &'static str {
         match self {
             Self::Play => "Play",
@@ -102,10 +106,10 @@ struct Areas {
     bottom: Rect,
 }
 
-fn areas(bounds: Rect) -> Areas {
+fn areas(bounds: Rect, kind: Kind) -> Areas {
     let mut page = bounds;
     let top = page.take_top(TOP_H);
-    let bottom = page.take_bottom(BOTTOM_H);
+    let bottom = page.take_bottom(bottom::height(kind));
     page.take_bottom(GAP);
     Areas { top, page, bottom }
 }
@@ -113,7 +117,8 @@ fn areas(bounds: Rect) -> Areas {
 pub struct Editor {
     ctx: Ctx,
     tab: Tab,
-    play: play::Page,
+    /// Not in an effect: it has no strings.
+    play: Option<play::Page>,
     rig: rig::Page,
     groove: groove::Page,
     browser: Option<Box<presets::Browser>>,
@@ -132,8 +137,8 @@ impl Editor {
     pub fn new(core: Arc<Core>, look: &'static Look) -> Self {
         let kind = core.kind();
         Self {
-            tab: Tab::Play,
-            play: play::Page::new(kind),
+            tab: Tab::of(kind)[0],
+            play: (!kind.is_effect()).then(|| play::Page::new(kind)),
             rig: rig::Page::default(),
             groove: groove::Page::default(),
             browser: None,
@@ -147,8 +152,11 @@ impl Editor {
         }
     }
 
+    /// Shows a page, if this window has it.
     pub fn show(&mut self, tab: Tab) {
-        self.tab = tab;
+        if Tab::of(self.ctx.kind).contains(&tab) {
+            self.tab = tab;
+        }
         self.browser = None;
     }
 
@@ -174,19 +182,32 @@ impl Editor {
         }
     }
 
-    fn pages(&mut self) -> ([&mut dyn Page; 3], &mut Ctx) {
-        ([&mut self.play, &mut self.rig, &mut self.groove], &mut self.ctx)
+    /// The page that is shown.
+    fn page(&mut self) -> (&mut dyn Page, &mut Ctx) {
+        let page: &mut dyn Page = match (self.tab, &mut self.play) {
+            (Tab::Play, Some(play)) => play,
+            (Tab::Groove, _) => &mut self.groove,
+            _ => &mut self.rig,
+        };
+        (page, &mut self.ctx)
+    }
+
+    /// All there are.
+    fn pages(&mut self) -> (impl Iterator<Item = &mut dyn Page>, &mut Ctx) {
+        let play = self.play.as_mut().map(|play| play as &mut dyn Page);
+        let others: [&mut dyn Page; 2] = [&mut self.rig, &mut self.groove];
+        (play.into_iter().chain(others), &mut self.ctx)
     }
 
     fn follow(&mut self) {
         let (pages, ctx) = self.pages();
-        pages.into_iter().for_each(|page| page.follow(ctx));
+        pages.for_each(|page| page.follow(ctx));
     }
 
     /// Everything in the hand was for a sound that is gone: puts it down where it is.
     fn drop_all(&mut self) {
         let (pages, ctx) = self.pages();
-        pages.into_iter().for_each(Page::drop_all);
+        pages.for_each(Page::drop_all);
         ctx.drop_all();
     }
 
@@ -223,13 +244,9 @@ impl Editor {
 
     /// Something moves by itself. `poll` then has a frame drawn 30 times a second, which looks
     /// smooth and costs a laptop half of what every refresh of the screen would.
-    fn animating(&self) -> bool {
-        let page: &dyn Page = match self.tab {
-            Tab::Play => &self.play,
-            Tab::Rig => &self.rig,
-            Tab::Groove => &self.groove,
-        };
-        !self.ctx.hold && (self.ctx.playing || self.level.shown > 0.0 || (self.browser.is_none() && page.is_moving()))
+    fn animating(&mut self) -> bool {
+        let moving = self.browser.is_none() && self.page().0.is_moving();
+        !self.ctx.hold && (self.ctx.playing || self.level.shown > 0.0 || moving)
     }
 }
 
@@ -251,11 +268,12 @@ impl App for Editor {
     }
 
     fn poll(&mut self) -> bool {
+        let moves = self.animating();
         let core = &self.ctx.core;
         let tel = core.telemetry.load();
         self.revision != Some(core.revision())
             || ((ctx::sounds(&tel) || ctx::sounds(&self.ctx.tel)) && tel != self.ctx.tel)
-            || self.animating()
+            || moves
             || self.drawn.iter().zip(0..).any(|(drawn, i)| core.params.get(i).to_bits() != *drawn)
             || self.ctx.notice.as_ref().is_some_and(|notice| notice.until < self.ctx.time + 0.05)
             || self.level.clipped.is_some()
@@ -266,20 +284,18 @@ impl App for Editor {
         ui.p.rect(ui.bounds, ui.theme.bg);
         self.refresh(ui);
         self.shortcuts(ui);
-        let at = areas(ui.bounds);
+        let at = areas(ui.bounds, self.ctx.kind);
         self.top_bar(ui, at.top);
         if self.browser.is_some() {
             self.presets(ui, at.page);
         } else {
-            let tab = self.tab;
-            let (pages, ctx) = self.pages();
-            pages[tab as usize].frame(ui, at.page, ctx);
+            let (page, ctx) = self.page();
+            page.frame(ui, at.page, ctx);
         }
         self.bottom_bar(ui, at.bottom);
         if self.browser.is_none() {
-            let tab = self.tab;
-            let (pages, ctx) = self.pages();
-            pages[tab as usize].on_top(ui, ctx);
+            let (page, ctx) = self.page();
+            page.on_top(ui, ctx);
         }
         self.hint_line(ui, at.bottom);
         if self.ctx.typing.as_ref().is_some_and(|typing| !typing.seen) {
@@ -303,14 +319,15 @@ mod tests {
     use crate::looks;
     use plugin_kit::Edit;
     use string_engine::params::{rig as throw, RIG};
-    use string_engine::Kind;
 
     #[test]
     fn the_bars_and_the_page_fill_the_window_without_overlapping() {
-        let a = areas(Rect::new(0.0, 0.0, WIDTH, HEIGHT));
-        assert_eq!((a.top.y, a.top.bottom(), a.bottom.bottom()), (0.0, a.page.y, HEIGHT));
-        assert_eq!(a.page.bottom() + GAP, a.bottom.y);
-        assert_eq!((a.page.w, a.page.h), (1240.0, 580.0));
+        for (kind, h) in [(Kind::Roots, 580.0), (Kind::Dubwise, 696.0)] {
+            let a = areas(Rect::new(0.0, 0.0, WIDTH, HEIGHT), kind);
+            assert_eq!((a.top.y, a.top.bottom(), a.bottom.bottom()), (0.0, a.page.y, HEIGHT));
+            assert_eq!(a.page.bottom() + GAP, a.bottom.y);
+            assert_eq!((a.page.w, a.page.h), (1240.0, h));
+        }
     }
 
     fn editor(kind: Kind) -> (Arc<Core>, Editor) {

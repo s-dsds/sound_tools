@@ -135,7 +135,7 @@ fn rebuild(core: &Core, round: usize) {
 
 #[test]
 fn the_audio_thread_neither_allocates_nor_frees_while_the_sound_is_edited() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let core = Core::with_folder(kind, None);
         let mut player = Player::new(&core, SR, 512);
         let (mut l, mut r) = (vec![0.0f32; 1024], vec![0.0f32; 1024]);
@@ -212,7 +212,7 @@ fn the_audio_thread_neither_allocates_nor_frees_while_the_sound_is_edited() {
 
 #[test]
 fn a_chord_rings_on_while_devices_come_and_go_and_none_is_made_or_freed_there() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let core = Core::with_folder(kind, None);
         let mut player = Player::new(&core, SR, 256);
         let low = kind.range().0 + 5;
@@ -277,7 +277,7 @@ fn a_chord_rings_on_while_devices_come_and_go_and_none_is_made_or_freed_there() 
 
 #[test]
 fn processing_neither_allocates_nor_frees_whatever_the_host_sends() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let mut rig = Rig::new(kind);
         let states: Vec<String> =
             std::iter::once(everything(kind)).chain(factory_patches(kind).iter().cloned()).map(|p| p.to_json()).collect();

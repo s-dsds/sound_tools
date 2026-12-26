@@ -141,7 +141,7 @@ fn a_stab_starts_with_its_highs_falls_and_loses_them_first() {
 
 #[test]
 fn a_pick_is_heard_on_the_string_and_more_of_a_hard_one() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let style = kind.styles()[if kind.is_guitar() { 1 } else { 0 }].key;
         let start = |values: &[(&str, f32)]| between(&band(&struck(kind, style, values), 1500.0, 9000.0), 0.0, 0.012);
         let without = start(&[("play_noise", 0.0)]);
@@ -197,7 +197,7 @@ fn dies(kind: Kind, key: u8, release: f32, (low, high): (f64, f64), by: f64) -> 
 
 #[test]
 fn reset_makes_it_new_whether_it_rang_or_slept() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         for asleep in [false, true] {
             let mut b = Bench::new(kind, &[]);
             b.on(40).seconds(0.3);
@@ -245,7 +245,7 @@ fn growl_fretless_and_brightness_do_what_they_say() {
             assert!(of(1.0) > of(0.0) + 5.0, "{:.1} dB with frets, {:.1} without", of(0.0), of(1.0));
         }
     }
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let left = |bright: f32| {
             let x = band(&alone(kind, kind.tuning()[1] + 3, 0.78, &[("strings_bright", bright)]), 1500.0, 9000.0);
             between(&x, 0.06, 0.1) - between(&x, 0.0, 0.02)

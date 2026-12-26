@@ -35,7 +35,7 @@ const SLOW: f64 = 60.0;
 
 /// Without the first of each, which is the instrument as it is.
 fn presets() -> Vec<&'static Patch> {
-    Kind::ALL.into_iter().flat_map(|k| &factory_patches(k)[1..]).collect()
+    Kind::INSTRUMENTS.into_iter().flat_map(|k| &factory_patches(k)[1..]).collect()
 }
 
 struct Tried {
@@ -121,7 +121,7 @@ fn presets_are_evenly_loud() {
         (!good.contains(&t.note)).then(|| format!("a note is at {:.1} LUFS, not within {good:?}", t.note))
     });
     // The instruments as they are, against each other: one changes them in the middle of a song.
-    let inits = Kind::ALL.map(|k| attempt(&factory_patches(k)[0]).note);
+    let inits = Kind::INSTRUMENTS.map(|k| attempt(&factory_patches(k)[0]).note);
     let (low, high) = inits.iter().fold((f64::MAX, f64::MIN), |(low, high), x| (low.min(*x), high.max(*x)));
     assert!(high - low < 1.0, "the four alone: {inits:.1?} LUFS");
 }
@@ -184,7 +184,7 @@ fn every_preset_has_patterns_and_all_of_them_are_heard() {
 
 #[test]
 fn presets_that_play_by_themselves_are_in_grooves() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let all = &factory_patches(kind)[1..];
         for p in all {
             assert_eq!(p.get("groove_on") == Some(1.0), p.category == "Grooves", "{kind:?} {}", p.name);
@@ -196,7 +196,7 @@ fn presets_that_play_by_themselves_are_in_grooves() {
 
 #[test]
 fn categories_are_in_one_piece() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let mut seen: Vec<&str> = Vec::new();
         for p in &factory_patches(kind)[1..] {
             if seen.last() != Some(&p.category.as_str()) {

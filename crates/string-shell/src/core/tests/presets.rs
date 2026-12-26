@@ -94,7 +94,7 @@ fn next_and_previous_go_round_every_preset() {
 
 #[test]
 fn presets_of_a_category_stay_together() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let presets = Core::with_folder(kind, None).presets();
         let mut seen: Vec<&str> = Vec::new();
         for p in presets.iter() {
@@ -202,8 +202,8 @@ fn files_that_are_not_presets_are_not_listed_and_change_nothing() {
 
 #[test]
 fn every_instrument_has_a_folder_of_its_own() {
-    let folders: Vec<_> = Kind::ALL.iter().filter_map(|k| user_folder(*k)).collect();
-    for (folder, kind) in folders.iter().zip(Kind::ALL) {
+    let folders: Vec<_> = Kind::INSTRUMENTS.iter().filter_map(|k| user_folder(*k)).collect();
+    for (folder, kind) in folders.iter().zip(Kind::INSTRUMENTS) {
         assert!(folder.ends_with(format!("dsds/{}", kind.key())), "{}", folder.display());
     }
     let dir = TempDir::new();

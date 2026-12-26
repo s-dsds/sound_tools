@@ -53,7 +53,7 @@ fn first(kind: Kind) -> Vec<Phrase> {
             Kind::Upright => 130.0,
             Kind::Offbeat => 76.0,
             Kind::Wacka => 104.0,
-            Kind::Roots => 72.0,
+            Kind::Roots | Kind::Dubwise => 72.0,
         };
         let mut line = notes(keys, 0.0, 7.9, 0.8);
         let up: Vec<u8> = keys.iter().map(|k| k + 5).collect();
@@ -71,7 +71,7 @@ fn main() {
     };
     std::fs::create_dir_all(dir).expect("make the directory");
     let only: Vec<&String> = args[1..].iter().filter(|a| !a.contains('=')).collect();
-    let phrases = Kind::ALL.into_iter().flat_map(first);
+    let phrases = Kind::INSTRUMENTS.into_iter().flat_map(first);
     let phrases = phrases.filter(|p| only.is_empty() || only.iter().any(|o| p.0.contains(o.as_str())));
     std::thread::scope(|scope| {
         for (name, mut patch, notes, bpm, seconds, top) in phrases {

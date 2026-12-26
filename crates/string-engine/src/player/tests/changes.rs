@@ -118,7 +118,7 @@ fn stopped_is_over_with_another_patch_or_when_the_keys_mean_something_else() {
 
 #[test]
 fn the_key_that_stops_the_strings_stops_nothing_else() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let mut p = Stage::with(kind, &[("play_style", if kind.is_guitar() { 1.0 } else { 0.0 })]);
         p.chord(some_keys(kind)).seconds(0.5).on(95, 0.8).seconds(0.05);
         assert!(p.sounding().is_empty(), "{kind:?}");

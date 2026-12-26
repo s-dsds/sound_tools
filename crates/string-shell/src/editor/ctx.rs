@@ -60,7 +60,7 @@ pub struct Ctx {
 
 /// Whether the engine's report is of something that sounds or moves.
 pub(super) fn sounds(tel: &Telemetry) -> bool {
-    tel.groove.is_some() || tel.strings.iter().any(|s| s.held || s.level > 1e-3) || tel.peak.iter().any(|p| *p > 1e-4)
+    tel.groove.is_some() || tel.strings.iter().any(|s| s.held || s.level > 1e-3) || tel.peak.iter().chain(&tel.input).any(|p| *p > 1e-4)
 }
 
 impl Ctx {
@@ -179,7 +179,7 @@ impl Ctx {
     pub fn end_name(&self, end: End) -> String {
         match end {
             End::Input(1) => if self.kind == Kind::Upright { "Mic" } else { "Direct" }.to_owned(),
-            End::Input(_) => "Strings".to_owned(),
+            End::Input(_) => if self.kind.is_effect() { "In" } else { "Strings" }.to_owned(),
             End::Box(place) => names::box_name(&self.doc.rig, place.into()).unwrap_or_default(),
             End::Output => "Out".to_owned(),
         }

@@ -528,7 +528,7 @@ pub struct Heard {
 }
 
 /// Swing of a string that is struck as hard as it takes, in metres.
-const WIDE: [f32; Kind::ALL.len()] = [0.0124, 0.0032, 0.0036, 0.0074];
+const WIDE: [f32; Kind::INSTRUMENTS.len()] = [0.0124, 0.0032, 0.0036, 0.0074];
 /// A string that swings less than this, against the one that swings most, is not heard beside it.
 const FAR: f32 = 0.05;
 /// How much of a hollow body is heard next to its pickup.

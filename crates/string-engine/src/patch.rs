@@ -247,7 +247,7 @@ impl Patch {
     /// The starting point of a new sound: the instrument as it leaves the workshop.
     pub fn init(kind: Kind) -> Self {
         let words = Words::new(kind);
-        let board = words.build();
+        let board = words::start(kind);
         Self {
             kind,
             name: "Init".into(),
@@ -255,7 +255,7 @@ impl Patch {
             values: params::defaults(kind),
             rig: board.rig,
             grooves: [Groove::empty(); GROOVES],
-            words: Some(Box::new((words, board))),
+            words: (!kind.is_effect()).then(|| Box::new((words, board))),
         }
     }
     /// An init patch with a name, for building presets.

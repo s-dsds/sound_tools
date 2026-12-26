@@ -99,7 +99,7 @@ fn groove(at: usize) -> Groove {
 
 #[test]
 fn a_new_core_holds_the_init_sound_unmodified() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let core = Core::with_folder(kind, None);
         assert_eq!((core.patch(), core.kind()), (Patch::init(kind), kind));
         assert!(!core.is_modified() && !core.can_undo() && !core.can_redo());

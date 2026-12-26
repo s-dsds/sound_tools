@@ -347,7 +347,7 @@ mod tests {
 
     #[test]
     fn every_arrow_of_every_rig_can_be_seen_and_taken_hold_of() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let shop = string_engine::rigs::rigs().iter().map(|r| r.board);
             for board in string_engine::factory_patches(kind).iter().map(|p| p.board()).chain(shop) {
                 let mut rig = board.rig;

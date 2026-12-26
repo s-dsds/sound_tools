@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 : "${CLAP_DIR:=$HOME/.clap}"
 
 cargo build --release -p scratch -p repeater -p glitch -p pads -p growl \
-    -p upright -p offbeat -p wacka -p roots
+    -p upright -p offbeat -p wacka -p roots -p dubwise
 mkdir -p "$CLAP_DIR"
 # On Linux a .clap is the shared library itself. Install via a temp file so a host that has the
 # old one open keeps a consistent file.
@@ -26,3 +26,4 @@ install_plugin upright Upright
 install_plugin offbeat Offbeat
 install_plugin wacka Wacka
 install_plugin roots Roots
+install_plugin dubwise Dubwise

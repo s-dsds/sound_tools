@@ -51,7 +51,7 @@ fn changes(patch: &Patch, bpm: f64, chords: [&[u8]; 2]) -> Vec<(f64, u8)> {
 #[test]
 fn a_chord_change_on_the_beat_is_one_downbeat_as_loud_as_any() {
     std::thread::scope(|scope| {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             scope.spawn(move || {
                 let chords: [&[u8]; 2] = if kind.is_guitar() { [&[57, 60, 64], &[55, 59, 62]] } else { [&[33], &[38]] };
                 let style = if kind.is_guitar() { "strum" } else { "finger" };
@@ -78,7 +78,7 @@ fn a_chord_change_on_the_beat_is_one_downbeat_as_loud_as_any() {
 #[test]
 fn a_phrase_after_a_pause_begins_with_its_key() {
     // Without a song. The engine sleeps in the pause, and must not think that no time went by.
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         for (held, pause) in [(1.8, 0.7), (0.65, 3.0), (1.1, 9.0)] {
             let style = if kind.is_guitar() { "stab" } else { "finger" };
             let mut e = engine(&on_the_one(kind, if kind == Kind::Offbeat { "chop" } else { style }, 0.0), SR);

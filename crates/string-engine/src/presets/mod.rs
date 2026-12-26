@@ -12,6 +12,7 @@
 //! --example instrument-render -- <directory> groove` plays the first patterns of each instrument,
 //! and `--example instrument-probe` measures.
 
+mod dubwise;
 mod offbeat;
 mod roots;
 mod upright;
@@ -31,11 +32,19 @@ pub fn factory_patches(kind: Kind) -> &'static [Patch] {
                 Kind::Offbeat => offbeat::all(),
                 Kind::Wacka => wacka::all(),
                 Kind::Roots => roots::all(),
+                Kind::Dubwise => dubwise::all(),
             };
             std::iter::once(Patch::init(kind)).chain(all).collect()
         })
     });
     &PATCHES[kind as usize]
+}
+
+/// A sentence about a factory sound, by its place in [`factory_patches`]; "" if there is none: so far only the
+/// sounds of the effect have one.
+pub fn about(kind: Kind, index: usize) -> &'static str {
+    let desk = index.checked_sub(1).filter(|_| kind.is_effect()).and_then(|i| crate::rigs::desks::desks().get(i));
+    desk.map_or("", |d| d.about)
 }
 
 /// Shorthand. All of it panics on names that do not exist: a test builds every patch.

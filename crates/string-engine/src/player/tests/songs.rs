@@ -30,7 +30,7 @@ fn classes(keys: &[u8]) -> u16 {
 
 #[test]
 fn a_chord_that_changes_on_the_beat_is_struck_once_however_early_the_pattern_runs() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         for (feel, human, bpm) in [(-15.0, 0.0, 97.3), (-25.0, 0.0, 120.0), (-25.0, 1.0, 174.0), (0.0, 1.0, 124.0), (0.0, 0.0, 124.0)] {
             // The old notes end before the new ones start, or after them, or are the same again.
             for (what, same, overlap) in [("another", false, false), ("another, over the old one", false, true), ("the same", true, false)] {

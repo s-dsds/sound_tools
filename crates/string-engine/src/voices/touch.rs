@@ -30,7 +30,7 @@ pub fn tip(kind: Kind, tool: Tool, hardness: f32) -> Tip {
 /// How much is heard of skin and pick on the windings, against what the model has for a tool: on a
 /// string that rings, and on a dead one, where it is half of the sound. A microphone in front of a
 /// double bass hears the finger; under an amp that brightens it, a pick needs little to be heard.
-const CONTACT: [(f64, f64); Kind::ALL.len()] = [(1.2, 1.0), (0.65, 0.4), (0.65, 0.48), (1.0, 1.0)];
+const CONTACT: [(f64, f64); Kind::INSTRUMENTS.len()] = [(1.2, 1.0), (0.65, 0.4), (0.65, 0.48), (1.0, 1.0)];
 /// Fingertips on the thin strings of a guitar.
 const FINGERTIPS: f64 = 0.4;
 /// How much longer it goes on rubbing on a dead string than the model has it.
@@ -73,7 +73,7 @@ mod tests {
 
     #[test]
     fn harder_is_narrower_and_quicker_with_every_tool() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             for tool in [Tool::Thumb, Tool::Finger, Tool::Pick, Tool::Felt] {
                 let all = [0.0, 0.5, 1.0].map(|h| tip(kind, tool, h));
                 assert!(all.windows(2).all(|w| w[1].width <= w[0].width && w[1].release <= w[0].release), "{kind:?} {tool:?}: {all:?}");

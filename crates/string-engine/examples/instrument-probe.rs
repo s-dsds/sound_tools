@@ -163,7 +163,7 @@ fn main() {
     let sets: Vec<(&str, f32)> = args.iter().filter_map(|a| a.split_once('=')).filter_map(|(k, v)| Some((k, v.parse().ok()?))).collect();
     let ladders = args.iter().any(|a| a == "ladder");
     let only: Vec<&String> = args.iter().filter(|a| !a.contains('=') && *a != "ladder" && *a != "hand").collect();
-    for kind in Kind::ALL.into_iter().filter(|k| only.is_empty() || only.iter().any(|o| *o == k.key())) {
+    for kind in Kind::INSTRUMENTS.into_iter().filter(|k| only.is_empty() || only.iter().any(|o| *o == k.key())) {
         let patch = sets.iter().fold(Patch::init(kind), |p, (k, v)| p.with(k, *v));
         let hum = if kind == Kind::Upright { patch.clone() } else { patch.clone().with("pickup_hum", 0.0) };
         let keys = keys(kind);

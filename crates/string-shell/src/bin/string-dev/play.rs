@@ -134,6 +134,7 @@ pub fn pretend(kind: Kind, chord: &str, t: f64, running: bool) -> Telemetry {
         Kind::Roots => &[Some(5.0), None, None, None],
         Kind::Offbeat => &[None, None, Some(7.0), Some(5.0), Some(5.0), Some(5.0)],
         Kind::Wacka => &[None, Some(7.0), Some(6.0), Some(7.0), Some(7.0), Some(7.0)],
+        Kind::Dubwise => &[],
     };
     let stroke = (t / 0.3) as u8;
     let since = t % 0.3;
@@ -155,6 +156,9 @@ pub fn pretend(kind: Kind, chord: &str, t: f64, running: bool) -> Telemetry {
     tel.squeeze = -4.0;
     let loud = (-2.0 * since).exp() as f32;
     tel.peak = [0.42 * loud, 0.38 * loud];
+    if kind.is_effect() {
+        tel.input = [0.5 * loud, 0.45 * loud];
+    }
     for (i, v) in tel.scope.iter_mut().enumerate() {
         let x = i as f32 / 256.0 * std::f32::consts::TAU;
         *v = loud * 0.6 * (x.sin() + 0.5 * (2.0 * x + 0.4).sin() + 0.25 * (5.0 * x + t as f32).sin());
@@ -224,6 +228,7 @@ pub fn groove(kind: Kind) -> Groove {
             g.steps[12].degree = Degree::LowFifth;
             g.set_name("One drop");
         }
+        Kind::Dubwise => {}
     }
     g
 }

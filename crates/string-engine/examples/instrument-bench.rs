@@ -53,7 +53,7 @@ fn takes(patch: &Patch, mut play: impl FnMut(&mut Engine, usize)) -> Vec<Take> {
 fn main() {
     let mut scenes: Vec<(String, Vec<Take>)> = Vec::new();
     let mut show = |what: &str, takes: Vec<Take>| scenes.push((what.to_owned(), takes));
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let init = Patch::init(kind);
         let name = |what: &str| format!("{} {what}", kind.name());
         let strum = if kind.is_guitar() { init.clone().with("play_style", 1.0) } else { init.clone() };

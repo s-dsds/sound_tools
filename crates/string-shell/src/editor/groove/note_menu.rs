@@ -310,7 +310,7 @@ mod tests {
     #[test]
     fn nothing_in_the_menu_lies_on_anything_else_and_it_fits_the_stage() {
         let lane = Rect::new(82.0, 142.0, 1138.0, 288.0);
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let block = |x: f32, y: f32| Rect::new(x, y, 60.0, 40.0);
             for at in [block(82.0, 142.0), block(700.0, 250.0), block(1160.0, 390.0)] {
                 let panel = beside(at, lane, height(kind));
@@ -331,7 +331,7 @@ mod tests {
 
     #[test]
     fn every_choice_makes_the_note_so() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             for (act, _) in cells(kind, Rect::new(0.0, 0.0, W, height(kind))) {
                 let mut note = Step { on: true, shift: 5, ..Step::OFF };
                 apply(act, &mut note);

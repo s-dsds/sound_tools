@@ -25,6 +25,7 @@ struct Bass;
 struct Skank;
 struct Funk;
 struct Dub;
+struct Desk;
 
 macro_rules! instrument {
     ($name:ident, $kind:ident, $look:ident, $id:literal) => {
@@ -42,11 +43,13 @@ instrument!(Bass, Upright, UPRIGHT, "test.upright");
 instrument!(Skank, Offbeat, OFFBEAT, "test.offbeat");
 instrument!(Funk, Wacka, WACKA, "test.wacka");
 instrument!(Dub, Roots, ROOTS, "test.roots");
+instrument!(Desk, Dubwise, DUBWISE, "test.dubwise");
 
 static UPRIGHT: clap_plugin_entry = clack_plugin::clack_entry!(SinglePluginEntry<StringPlugin<Bass>>);
 static OFFBEAT: clap_plugin_entry = clack_plugin::clack_entry!(SinglePluginEntry<StringPlugin<Skank>>);
 static WACKA: clap_plugin_entry = clack_plugin::clack_entry!(SinglePluginEntry<StringPlugin<Funk>>);
 static ROOTS: clap_plugin_entry = clack_plugin::clack_entry!(SinglePluginEntry<StringPlugin<Dub>>);
+static DUBWISE: clap_plugin_entry = clack_plugin::clack_entry!(SinglePluginEntry<StringPlugin<Desk>>);
 
 pub fn entry(kind: Kind) -> PluginEntry {
     // Instances look for the user's presets as they start: send them to a folder that does not
@@ -58,6 +61,7 @@ pub fn entry(kind: Kind) -> PluginEntry {
         Kind::Offbeat => &OFFBEAT,
         Kind::Wacka => &WACKA,
         Kind::Roots => &ROOTS,
+        Kind::Dubwise => &DUBWISE,
     };
     // SAFETY: the descriptor is a static entry point made by clack.
     unsafe { PluginEntry::load_from_raw(descriptor, c"/test/strings.clap") }.unwrap()

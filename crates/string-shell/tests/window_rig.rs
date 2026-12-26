@@ -498,7 +498,7 @@ fn no_rig_and_no_user_is_too_odd() {
     }
     let area = spots::canvas();
     for (nth, odd) in [heap, far, full, Board { rig: Rig::EMPTY, ..Board::EMPTY }].into_iter().enumerate() {
-        let core = Core::with_folder(Kind::ALL[nth], None);
+        let core = Core::with_folder(Kind::INSTRUMENTS[nth], None);
         core.edit_rig("Odd", |b| *b = odd);
         let mut dice = Dice(0x9e37_79b9 + nth as u64);
         let mut script = Vec::new();

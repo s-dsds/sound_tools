@@ -42,6 +42,14 @@ pub struct Hit {
     pub age: f32,
 }
 
+/// What is held down on the desk of the effect.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Pads {
+    pub drop: bool,
+    pub hold: bool,
+    pub throw: bool,
+}
+
 /// A snapshot. Take it at most about 100 times a second.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Telemetry {
@@ -68,6 +76,9 @@ pub struct Telemetry {
     pub squeeze: f32,
     /// What the boxes and cables do.
     pub rig: RigView,
+    /// Effects: peak of what goes into the rig, after Input, in the last 10 ms or so, left and right.
+    pub input: [f32; 2],
+    pub pads: Pads,
     /// Peak of the output since about the last 10 ms, left and right.
     pub peak: [f32; 2],
     /// About two cycles of the output (mono), starting at a cycle of the newest note.
@@ -96,6 +107,8 @@ impl Default for Telemetry {
             wah: 0.0,
             squeeze: 0.0,
             rig: RigView::default(),
+            input: [0.0; 2],
+            pads: Pads::default(),
             peak: [0.0; 2],
             scope: [0.0; SCOPE],
         }

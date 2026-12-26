@@ -18,7 +18,7 @@ struct Bench {
 impl Bench {
     fn new(board: &Board) -> Self {
         let mut rig = Runner::new(SR);
-        let now = Moment { now: Now { bpm: 120.0, beat: 0.0, pitch: 110.0 }, hands: [0.0; HANDS], throw: false };
+        let now = Moment::at(Now { bpm: 120.0, beat: 0.0, pitch: 110.0 });
         assert!(rig.change(&mut change(&Rig::EMPTY, board), true));
         Self { rig, now, t: 0, side: 0.0 }
     }
@@ -95,7 +95,7 @@ fn single(device: &str, values: &[(&str, f32)]) -> Board {
 
 #[test]
 fn silence_in_silence_out_and_every_tail_ends() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let mut b = Bench::of(&Patch::init(kind).on(&["echo", "comp", "spring"]).with("room_mix", 0.5));
         assert_eq!(peak(&b.run(200, None)), 0.0, "{kind:?}");
         assert!(b.rig.idle(), "{kind:?}");

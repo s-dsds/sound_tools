@@ -68,7 +68,7 @@ pub fn spec(kind: Kind, strings: usize, string: usize) -> StringSpec {
     match kind {
         Kind::Upright => StringSpec::for_upright(strings, string),
         Kind::Roots => StringSpec::for_bass(strings, string),
-        Kind::Offbeat | Kind::Wacka => {
+        _ => {
             // The same strings on a shorter neck, tuned to the same notes, are slacker. Off the test
             // bench, with a hand holding the neck, they do not ring for as long.
             let long = StringSpec::for_guitar(strings, string);
@@ -81,7 +81,7 @@ pub const fn support(kind: Kind) -> &'static Support {
     match kind {
         Kind::Upright => &Support::UPRIGHT,
         Kind::Roots => &Support::SOLID_BASS,
-        Kind::Offbeat | Kind::Wacka => &Support::SOLID_GUITAR,
+        _ => &Support::SOLID_GUITAR,
     }
 }
 
@@ -119,7 +119,7 @@ mod tests {
 
     #[test]
     fn every_pickup_in_the_list_is_somewhere_on_the_string() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             for i in 0..kind.pickup_names().len() {
                 let p = pickup(kind, i, 0.5, 0.5);
                 for c in p.coils.iter().filter(|c| c.gain != 0.0) {
@@ -131,7 +131,7 @@ mod tests {
 
     #[test]
     fn strings_are_tuned_as_the_player_thinks() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             for kinds in 0..kind.string_names().len() {
                 for (i, key) in kind.tuning().iter().enumerate() {
                     let hz = 440.0 * 2f64.powf((f64::from(*key) - 69.0) / 12.0);

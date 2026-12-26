@@ -44,7 +44,7 @@ fn each<T: Copy + Send>(all: &[T], check: impl Fn(T) + Sync) {
 
 #[test]
 fn every_key_sounds_and_about_as_loud_as_its_neighbours() {
-    each(&Kind::ALL, |kind| {
+    each(&Kind::INSTRUMENTS, |kind| {
         // One key and chords; those that reach over the end of the neck are of fewer keys.
         let ways: &[(&[u8], f32)] = if kind.is_guitar() {
             &[(&[0], 0.0), (&[0, 4, 7], 0.0), (&[0, 3, 7, 10], 0.0)]
@@ -63,7 +63,7 @@ fn every_key_sounds_and_about_as_loud_as_its_neighbours() {
 
 #[test]
 fn a_harder_touch_is_louder_and_brighter_and_never_something_else() {
-    each(&Kind::ALL, |kind| {
+    each(&Kind::INSTRUMENTS, |kind| {
         let patch = dry(kind);
         // How loud: the hands are asked, not a compressor, nor a wah that opens with the level.
         let bare = (kind == Kind::Wacka).then(|| dry(kind).with("comp_on", 0.0).with("wah_on", 0.0));
@@ -93,7 +93,7 @@ fn a_harder_touch_is_louder_and_brighter_and_never_something_else() {
 
 #[test]
 fn a_soft_slide_is_soft() {
-    each(&Kind::ALL, |kind| {
+    each(&Kind::INSTRUMENTS, |kind| {
         let heard = |style: &str, v: f32| loudness(&render(&dry(kind), SR, &styled(kind, style, keys(kind), v), 120.0, 1.6));
         let plain = kind.styles()[0].key;
         let (slid, struck) = (heard("slide", 0.8) - heard("slide", 0.35), heard(plain, 0.8) - heard(plain, 0.35));

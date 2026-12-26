@@ -33,7 +33,7 @@ pub(super) fn strokes(p: &Stage) -> Vec<u64> {
 
 #[test]
 fn every_style_falls_on_the_frame_of_its_step() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         for i in 0..STYLES as u8 {
             let name = kind.styles()[i as usize].key;
             if matches!(name, "tremolo" | "shake") {
@@ -84,7 +84,7 @@ fn feel_moves_everything_both_ways_and_swing_every_second_step() {
 
 #[test]
 fn a_key_a_little_late_still_gets_its_step_and_one_much_too_late_waits() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let name = if kind.is_guitar() { "strum" } else { "finger" };
         let g = pattern(kind, Grid::Sixteenth, &format!("{name} . . . . . . ."));
         for (late, plays) in [(1.0, true), (40.0, true), (90.0, false)] {

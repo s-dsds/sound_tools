@@ -63,7 +63,7 @@ fn options() -> Options {
     while let Some(arg) = args.next() {
         let slot = |a: &str| SLOTS.iter().position(|s| *s == a);
         match arg.as_str() {
-            "all" => o.kinds = Kind::ALL.to_vec(),
+            "all" => o.kinds = Kind::INSTRUMENTS.to_vec(),
             "--wav" => o.wav = Some(args.next().expect("--wav needs a directory").into()),
             "--styles" => o.styles = true,
             "--keys" => o.keys = true,
@@ -82,7 +82,7 @@ fn options() -> Options {
                 }
                 o.tab = Some(slots);
             }
-            _ => match (Kind::ALL.iter().find(|k| k.key() == arg), arg.split_once('=')) {
+            _ => match (Kind::INSTRUMENTS.iter().find(|k| k.key() == arg), arg.split_once('=')) {
                 (Some(kind), _) if o.kinds.contains(kind) => {}
                 (Some(kind), _) => o.kinds.push(*kind),
                 (_, Some((key, value))) => o.sets.push((key.into(), value.parse().expect("a number"))),
@@ -160,7 +160,7 @@ fn table(patches: &[Patch], o: &Options, held: &Held) {
 }
 
 fn styles(patches: &[Patch], held: &Held) {
-    for kind in Kind::ALL.into_iter().filter(|k| patches.iter().any(|p| p.kind == *k)) {
+    for kind in Kind::INSTRUMENTS.into_iter().filter(|k| patches.iter().any(|p| p.kind == *k)) {
         println!("{:22} loudness of each style, LUFS of 0.4 s{}", "", if kind.is_guitar() { " of a chord" } else { "" });
         println!("{:22}{}", "", kind.styles().iter().map(|s| format!("{:>9}", s.key)).collect::<String>());
         let of_kind: Vec<Patch> = patches.iter().filter(|p| p.kind == kind).cloned().collect();

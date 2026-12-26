@@ -60,7 +60,7 @@ fn peak(x: &Stereo) -> f32 {
 }
 
 /// Values from `from` to `to` over a step.
-fn line((from, to): (f32, f32)) -> impl Iterator<Item = f32> {
+pub(crate) fn line((from, to): (f32, f32)) -> impl Iterator<Item = f32> {
     let step = (to - from) / STEP as f32;
     (1..=STEP).map(move |i| from + step * i as f32)
 }
@@ -77,7 +77,7 @@ fn add(y: &mut Stereo, x: &Stereo, gain: (f32, f32)) {
 }
 
 /// `now` on its way to `to`, at most `most` further.
-fn near(now: f32, to: f32, most: f32) -> f32 {
+pub(crate) fn near(now: f32, to: f32, most: f32) -> f32 {
     now + (to - now).clamp(-most, most)
 }
 

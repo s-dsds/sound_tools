@@ -17,8 +17,6 @@ const DOTS: f32 = 24.0;
 /// Light on a cable: so long, and as much between two of them.
 const DASH: f32 = 14.0;
 const APART: f32 = 34.0;
-/// What stands for the wheel and for the pressure.
-pub const HANDS: [&str; 2] = ["W", "P"];
 
 /// What a box does, for its picture.
 pub fn scene<'a>(ctx: &Ctx, t: &'a Theme, alive: &'a Alive, place: usize, model: &'a Model) -> Scene<'a> {
@@ -154,7 +152,10 @@ fn loose(p: &mut Painter, t: &Theme, view: &View, cord: Cord, mouse: Pos, lit: &
 fn ends(p: &mut Painter, t: &Theme, view: &View, ctx: &Ctx, alive: &Alive) {
     let strings = &ctx.tel.strings[..ctx.kind.tuning().len()];
     if let Some(r) = view.seats.inputs[0] {
-        title(p, t, r, "Strings");
+        title(p, t, r, &ctx.end_name(End::Input(0)));
+        if ctx.kind.is_effect() {
+            levels(p, t, r, ctx.tel.input, ctx);
+        }
         let lines = strings.len().min(6);
         for (i, string) in strings.iter().enumerate().take(lines) {
             let y = r.y + 27.0 + 28.0 * i as f32 / (lines.max(2) - 1) as f32;
@@ -194,7 +195,12 @@ fn title(p: &mut Painter, t: &Theme, r: Rect, name: &str) {
 fn output(p: &mut Painter, t: &Theme, view: &View, ctx: &Ctx) {
     let r = view.seats.output;
     title(p, t, r, "Out");
-    for (i, peak) in ctx.tel.peak.into_iter().enumerate() {
+    levels(p, t, r, ctx.tel.peak, ctx);
+}
+
+/// How loud it is at an end, left over right.
+fn levels(p: &mut Painter, t: &Theme, r: Rect, peaks: [f32; 2], ctx: &Ctx) {
+    for (i, peak) in peaks.into_iter().enumerate() {
         let bar = Rect::new(r.x + 8.0, r.y + 30.0 + 12.0 * i as f32, r.w - 16.0, 5.0);
         p.rrect(bar, 2.5, t.control);
         let level = if ctx.playing { super::alive::lit(peak) } else { 0.0 };
@@ -314,16 +320,16 @@ fn arrow(p: &mut Painter, t: &Theme, view: &View, ctx: &Ctx, i: usize, wire: &Wi
     let side = |v: f32| if v > 1.0 { -9.0 } else { 9.0 };
     let off = Pos::new(side(wire.word.x - c.x), side(wire.word.y - c.y));
     for (nth, hand) in edit::held_by(&view.rig, Handle::Cable(i as u8)).enumerate() {
-        tag(p, t, Pos::new(c.x + off.x * (1.0 + 1.5 * nth as f32), c.y + off.y), hand, super::grips::moves_rig(ctx, hand));
+        tag(p, t, Pos::new(c.x + off.x * (1.0 + 1.5 * nth as f32), c.y + off.y), super::grips::sign(ctx, hand), super::grips::moves_rig(ctx, hand));
     }
 }
 
 /// The sign that the wheel or the pressure holds something. Pale if it moves something else just now.
-pub fn tag(p: &mut Painter, t: &Theme, at: Pos, hand: usize, live: bool) {
+pub fn tag(p: &mut Painter, t: &Theme, at: Pos, sign: &str, live: bool) {
     let color = if live { t.accent2 } else { t.text_faint };
     p.circle(at, 8.5, t.bg);
     p.circle(at, 7.5, color);
-    p.text(at, HANDS[hand.min(1)], Text::new(10.0, t.bg).bold().align(Align::Center));
+    p.text(at, sign, Text::new(10.0, t.bg).bold().align(Align::Center));
 }
 
 /// The cable that a box is about to be put into, over everything, and what is at its two ends.

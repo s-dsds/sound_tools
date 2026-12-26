@@ -165,7 +165,7 @@ mod tests {
 
     #[test]
     fn a_note_goes_as_it_goes_whatever_the_rig_and_the_pattern_do() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let mut look = string_engine::look::Look::new(kind);
             for patch in string_engine::factory_patches(kind).iter().step_by(9) {
                 assert_eq!(look.note(&patch.values), look.note(&played(|i| patch.values[i])), "{kind:?} {}", patch.name);
@@ -183,7 +183,7 @@ mod tests {
 
     #[test]
     fn every_parameter_has_a_place() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let page = Page::new(kind);
             let drawer = parts(AREA).drawer.inset_xy(18.0, 14.0);
             assert!(page.rest.len() <= 6, "{kind:?}: {} columns", page.rest.len());
@@ -201,7 +201,7 @@ mod tests {
 
     #[test]
     fn the_foot_shows_where_it_has_something_to_move() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let core = crate::core::Core::with_folder(kind, None);
             let wah = |on: bool| {
                 core.edit_rig("", |board| {

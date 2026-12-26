@@ -1,6 +1,6 @@
 [package]
 name = "string-shell"
-description = "The plugin and the window of Upright, Offbeat, Wacka and Roots."
+description = "The plugin and the window of Upright, Offbeat, Wacka, Roots and Dubwise."
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
@@ -21,7 +21,7 @@ string-engine = { path = "../string-engine" }
 dsp-kit = { path = "../dsp-kit" }
 plugin-kit = { path = "../plugin-kit", features = ["gui"] }
 clack-plugin = { workspace = true }
-clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "note-ports", "note-name", "gui"] }
+clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "note-ports", "note-name", "gui", "latency", "tail"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 

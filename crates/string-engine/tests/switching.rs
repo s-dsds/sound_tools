@@ -98,7 +98,7 @@ fn no_knob_and_no_switch_clicks() {
             }
         };
         // Once as it comes, once with every box on the floor and on the desk switched on.
-        let threads = Kind::ALL.map(|kind| [false, true].map(|full| scope.spawn(of(kind, full))));
+        let threads = Kind::INSTRUMENTS.map(|kind| [false, true].map(|full| scope.spawn(of(kind, full))));
         threads.into_iter().flatten().flat_map(|t| t.join().unwrap()).collect::<Vec<_>>()
     });
     assert!(loud.is_empty(), "{} clicks:\n{}", loud.len(), loud.join("\n"));
@@ -107,7 +107,7 @@ fn no_knob_and_no_switch_clicks() {
 #[test]
 fn no_box_that_comes_or_goes_clicks() {
     let mut loud = Vec::new();
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         for full in [false, true] {
             let mut patch = ringing(kind);
             if full {
@@ -129,7 +129,7 @@ fn no_box_that_comes_or_goes_clicks() {
 #[test]
 fn whole_rigs_come_in_without_a_click() {
     let mut loud = Vec::new();
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         for rig in rigs().iter().filter(|r| r.fits.kind(kind)) {
             let c = between(&ringing(kind), &ringing(kind).rigged(rig.name()));
             // As with whole patches: a fuzz may be bright for a moment.
@@ -143,7 +143,7 @@ fn whole_rigs_come_in_without_a_click() {
 
 #[test]
 fn another_patch_comes_in_without_a_click() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let patches = factory_patches(kind);
         let mut far = ringing(kind).on(&ALL);
         let rig = far.rig;
@@ -164,7 +164,7 @@ fn another_patch_comes_in_without_a_click() {
 
 #[test]
 fn new_strings_are_for_new_notes() {
-    for kind in Kind::ALL.into_iter().filter(|k| k.string_names().len() > 1) {
+    for kind in Kind::INSTRUMENTS.into_iter().filter(|k| k.string_names().len() > 1) {
         let p = ringing(kind);
         let mut e = engine(&p, SR);
         let key = keys(kind)[0];
@@ -185,7 +185,7 @@ fn new_strings_are_for_new_notes() {
 
 #[test]
 fn all_off_fades_and_does_not_crack() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let c = click(&ringing(kind), &|e, _| e.all_off());
         assert!(c < 6.0, "{kind:?}: {c:.0} dB");
     }

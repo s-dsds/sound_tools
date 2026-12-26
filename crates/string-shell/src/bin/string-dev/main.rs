@@ -1,6 +1,6 @@
 //! The editors in a standalone window, without a host. For development and screenshots.
 //!
-//! string-dev --kind upright|offbeat|wacka|roots [--snapshot OUT.png] [--preset NAME]
+//! string-dev --kind upright|offbeat|wacka|roots|dubwise [--snapshot OUT.png] [--preset NAME]
 //!   [--file PRESET] [--presets DIR] [--list] [--set PARAM=VALUE]... [--play NOTES] [--bpm BPM]
 //!   [--at SECONDS] [--wheel BEND] [--pretend CHORD] [--groove] [--page play|rig|groove]
 //!   [--open presets] [--do ACTS] [--live] [--cost] [--tell]
@@ -17,7 +17,7 @@
 //! User presets are looked for in `--presets`, by default a folder under the system's temporary
 //! folder, so trying things out never touches the real ones.
 //!
-//! `--page` picks the page to begin with (play). `--do` plays a pretend user before the snapshot, one
+//! `--page` picks the page to begin with (the first). `--do` plays a pretend user before the snapshot, one
 //! thing a frame, separated by spaces: `400,300` moves the pointer there, `press`, `release`, `double`, `right`, `click` (press and
 //! release), `wheel:1`, `shift:1`, `ctrl:1`, `middle:1`, `type:text`, `key:c`, `enter`, `escape`,
 //! `delete`, `left`, `right-key`, `up`, `down`, `wait`. `--live` runs the engine in
@@ -81,7 +81,7 @@ fn main() {
     let (mut at, mut bpm, mut wheel, mut tell, mut timed) = (0.3, 100.0, 0.0, false, false);
     let (
         mut page, mut opened, mut script, mut alive, mut chord, mut pattern,
-    ) = (Tab::Play, String::new(), Vec::new(), false, None::<String>, false);
+    ) = (None, String::new(), Vec::new(), false, None::<String>, false);
     while let Some(arg) = args.next() {
         let mut value = |what: &str| args.next().unwrap_or_else(|| panic!("{arg} needs {what}"));
         match arg.as_str() {
@@ -104,7 +104,7 @@ fn main() {
             "--groove" => pattern = true,
             "--page" => {
                 let name = value("a page").to_lowercase();
-                page = *Tab::ALL.iter().find(|t| t.name().to_lowercase() == name).unwrap_or_else(|| panic!("no page {name}"));
+                page = Some(*Tab::ALL.iter().find(|t| t.name().to_lowercase() == name).unwrap_or_else(|| panic!("no page {name}")));
             }
             "--open" => opened = value("presets"),
             "--do" => script = acts(&value("what to do")),
@@ -187,7 +187,9 @@ fn main() {
         move |waker| {
             core.set_waker(Some(Box::new(move || waker.wake())));
             let mut editor = Editor::new(core, looks::of(kind));
-            editor.show(page);
+            if let Some(page) = page {
+                editor.show(page);
+            }
             editor.show_presets(opened == "presets");
             if !alive {
                 editor.rehearse(&told, 1.0 / play::REPORTS as f32);

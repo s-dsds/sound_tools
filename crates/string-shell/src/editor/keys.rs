@@ -177,7 +177,7 @@ mod tests {
 
     #[test]
     fn every_key_can_be_hit_where_it_is_drawn() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let area = Rect::new(10.0, 0.0, 690.0, 40.0);
             let board = Keys::new(area, kind);
             for key in kind.style_key()..=LAST {
@@ -196,7 +196,7 @@ mod tests {
 
     #[test]
     fn every_key_says_what_it_does() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             for set in [names::RightKeys::Off, names::RightKeys::Strokes, names::RightKeys::Patterns] {
                 assert!((kind.style_key()..=LAST).all(|key| key_words(kind, set, key).starts_with(&note_name(key))));
             }

@@ -6,6 +6,8 @@
 //! number belongs to the cable that leads there. Knobs are in the units of the device's table, choices go by
 //! their label with `_` for a space.
 
+pub mod desks;
+
 use crate::kind::Kind;
 use crate::rig::{tidy::tidy, Board, End, Grip, Handle, Name};
 use dsp_kit::spec::Shape;
@@ -567,7 +569,7 @@ mod tests {
         assert_eq!(names.len(), RECIPES.len(), "no name twice, none too long");
         assert!(RECIPES.iter().all(|r| names.contains(r.name)), "and none cut short");
         for group in Group::ALL {
-            for kind in Kind::ALL {
+            for kind in Kind::INSTRUMENTS {
                 assert!(rigs().iter().any(|r| r.group == group && r.fits.kind(kind)), "{group:?} for {kind:?}");
             }
         }

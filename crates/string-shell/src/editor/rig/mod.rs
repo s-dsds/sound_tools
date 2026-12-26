@@ -140,7 +140,7 @@ impl super::Page for Page {
         canvas::draw(ui, &view, ctx, &self.alive, self.over, &hand, &lit);
         self.large(ui, at.large, ctx);
         self.drop_grip(ui, ctx);
-        self.grip_line(ui, large::parts(at.large).side);
+        self.grip_line(ui, large::parts(at.large).side, ctx);
         let carried = match self.hand {
             Hand::New { device } => model(device),
             Hand::Boxes { .. } if lit.gone => self.main.and_then(|place| ctx.doc.rig.device(place.into())),

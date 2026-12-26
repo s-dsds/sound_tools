@@ -99,6 +99,9 @@ pub fn right_key_at(set: RightKeys, key: u8) -> Option<usize> {
 
 /// Key and name number `n` of those the host is told.
 pub fn named_key(kind: Kind, set: RightKeys, n: usize) -> Option<(u8, &'static str)> {
+    if kind.is_effect() {
+        return None;
+    }
     let styles = kind.styles().iter().enumerate().map(|(i, s)| (kind.style_key() + i as u8, s.name));
     let right = (0..RIGHT_KEYS).filter_map(|i| Some((RIGHT_KEY + i as u8, right_key(kind, set, i)?.name)));
     styles.chain(right).nth(n)
@@ -106,6 +109,9 @@ pub fn named_key(kind: Kind, set: RightKeys, n: usize) -> Option<(u8, &'static s
 
 /// How many keys have names.
 pub fn named_keys(kind: Kind, set: RightKeys) -> usize {
+    if kind.is_effect() {
+        return 0;
+    }
     STYLES + (0..RIGHT_KEYS).filter(|i| right_key(kind, set, *i).is_some()).count()
 }
 
@@ -115,7 +121,7 @@ mod tests {
 
     #[test]
     fn every_named_key_has_one_name_and_they_go_up() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             for (set, count) in [(RightKeys::Off, 12), (RightKeys::Strokes, 24), (RightKeys::Patterns, 21)] {
                 assert_eq!(named_keys(kind, set), count);
                 let keys: Vec<_> = (0..count).map(|n| named_key(kind, set, n).unwrap()).collect();
@@ -124,6 +130,7 @@ mod tests {
                 assert_eq!(named_key(kind, set, count), None);
             }
         }
+        assert_eq!((named_keys(Kind::Dubwise, RightKeys::Strokes), named_key(Kind::Dubwise, RightKeys::Strokes, 0)), (0, None));
         assert_eq!(named_key(Kind::Upright, RightKeys::Strokes, 0), Some((12, "Finger")));
         assert_eq!(named_key(Kind::Offbeat, RightKeys::Strokes, 14), Some((86, "Up stroke")));
         assert_eq!(named_key(Kind::Roots, RightKeys::Strokes, 14), Some((86, "Fifth")));

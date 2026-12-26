@@ -310,7 +310,7 @@ mod tests {
     #[test]
     fn a_new_page_knows_no_row_yet() {
         let page = Page::default();
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let place = rows::fitting(kind, 0, Place { row: rows::rows(kind).len() - 1, ..page.home }, page.home);
             assert!(place.row < rows::rows(kind).len() - 1, "{kind:?}");
         }

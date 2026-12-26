@@ -7,13 +7,14 @@ use string_engine::patch::{Groove, Step};
 use string_engine::Kind;
 use ui_kit::{Pos, Rect};
 
+/// In the window of an instrument: they are all the same.
 fn at() -> Areas {
-    areas(Rect::new(0.0, 0.0, WIDTH, HEIGHT))
+    areas(Rect::new(0.0, 0.0, WIDTH, HEIGHT), Kind::Roots)
 }
 
 /// The button of a page.
 pub fn tab(tab: Tab) -> Rect {
-    top::tab(at().top, tab)
+    top::tab(at().top, Kind::Roots, tab)
 }
 
 /// Undo, or redo.

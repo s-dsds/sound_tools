@@ -16,7 +16,7 @@ fn level(kind: Kind, style: &str, keys: &[u8]) -> f64 {
 #[test]
 #[ignore = "prints"]
 fn print_all_levels() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let plain = level(kind, kind.styles()[if kind.is_guitar() { 1 } else { 0 }].key, keys(kind));
         let all: String = kind.styles().iter().map(|s| format!(" {} {:+.1}", s.key, level(kind, s.key, keys(kind)) - plain)).collect();
         println!("S {kind:?} {plain:.1}:{all}");

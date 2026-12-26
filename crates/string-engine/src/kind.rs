@@ -1,6 +1,7 @@
-//! The four instruments: what they are made of and the styles they are played in.
+//! The four instruments: what they are made of and the styles they are played in. And the effect, which is
+//! only the rig: it has no strings, no keys and no styles.
 
-/// Which instrument.
+/// Which instrument, or the effect.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
     /// Double bass.
@@ -11,6 +12,8 @@ pub enum Kind {
     Wacka,
     /// Roots and dub bass guitar.
     Roots,
+    /// The rig by itself: an effect on whatever the host sends.
+    Dubwise,
 }
 
 /// Styles an instrument has, one for each key of an octave.
@@ -90,6 +93,9 @@ const ROOTS: [Style; STYLES] = [
     style("drop", "Drop", "Dives into the floor and goes into the echo."),
 ];
 
+/// An effect has none, and tables are as long as everywhere.
+const NONE: [Style; STYLES] = [style("none", "None", "An effect is not played."); STYLES];
+
 /// The lowest key of the right hand keys (C6); there are twelve.
 pub const RIGHT_KEY: u8 = 84;
 /// What the right hand keys strike, from [`RIGHT_KEY`] up, when they play strokes: a style and a
@@ -97,7 +103,10 @@ pub const RIGHT_KEY: u8 = 84;
 pub const RIGHT_KEYS: usize = 12;
 
 impl Kind {
-    pub const ALL: [Kind; 4] = [Kind::Upright, Kind::Offbeat, Kind::Wacka, Kind::Roots];
+    /// Everything there is: what has parameters, sounds and a window.
+    pub const ALL: [Kind; 5] = [Kind::Upright, Kind::Offbeat, Kind::Wacka, Kind::Roots, Kind::Dubwise];
+    /// What has strings and is played. They come first in [`Kind::ALL`], so tables about strings and hands have only them.
+    pub const INSTRUMENTS: [Kind; 4] = [Kind::Upright, Kind::Offbeat, Kind::Wacka, Kind::Roots];
 
     pub const fn name(self) -> &'static str {
         match self {
@@ -105,6 +114,7 @@ impl Kind {
             Kind::Offbeat => "Offbeat",
             Kind::Wacka => "Wacka",
             Kind::Roots => "Roots",
+            Kind::Dubwise => "Dubwise",
         }
     }
     /// Stable name: plugin id, file extension, folder.
@@ -114,10 +124,15 @@ impl Kind {
             Kind::Offbeat => "offbeat",
             Kind::Wacka => "wacka",
             Kind::Roots => "roots",
+            Kind::Dubwise => "dubwise",
         }
     }
     pub const fn is_guitar(self) -> bool {
         matches!(self, Kind::Offbeat | Kind::Wacka)
+    }
+    /// Sound goes in instead of notes. Nothing below means anything then: all of it is empty or 0.
+    pub const fn is_effect(self) -> bool {
+        matches!(self, Kind::Dubwise)
     }
 
     pub const fn styles(self) -> &'static [Style; STYLES] {
@@ -126,6 +141,7 @@ impl Kind {
             Kind::Offbeat => &OFFBEAT,
             Kind::Wacka => &WACKA,
             Kind::Roots => &ROOTS,
+            Kind::Dubwise => &NONE,
         }
     }
     pub fn style_named(self, key: &str) -> Option<usize> {
@@ -141,7 +157,8 @@ impl Kind {
             }
             out
         }
-        const NAMES: [[&str; STYLES]; 4] = [names(&UPRIGHT), names(&OFFBEAT), names(&WACKA), names(&ROOTS)];
+        const NAMES: [[&str; STYLES]; Kind::ALL.len()] =
+            [names(&UPRIGHT), names(&OFFBEAT), names(&WACKA), names(&ROOTS), names(&NONE)];
         &NAMES[self as usize]
     }
 
@@ -151,6 +168,7 @@ impl Kind {
             Kind::Upright => &["Steel", "Gut", "Nylon"],
             Kind::Offbeat | Kind::Wacka => &["Nickel", "Flatwound", "Steel"],
             Kind::Roots => &["Flatwound", "Nickel", "Tapewound", "Steel"],
+            Kind::Dubwise => &["None"],
         }
     }
     pub const fn pickup_names(self) -> &'static [&'static str] {
@@ -158,6 +176,7 @@ impl Kind {
             Kind::Upright => &["Bridge"],
             Kind::Offbeat | Kind::Wacka => &["Neck", "Neck + Middle", "Middle", "Middle + Bridge", "Bridge", "Humbucker"],
             Kind::Roots => &["Split", "Neck", "Neck + Bridge", "Bridge", "Hollow body"],
+            Kind::Dubwise => &["None"],
         }
     }
 
@@ -166,6 +185,7 @@ impl Kind {
         match self {
             Kind::Upright | Kind::Roots => &[28, 33, 38, 43],
             Kind::Offbeat | Kind::Wacka => &[40, 45, 50, 55, 59, 64],
+            Kind::Dubwise => &[],
         }
     }
     /// Lowest and highest key it plays. The basses go below their open E: the string is let down,
@@ -176,6 +196,7 @@ impl Kind {
             // Up to the last of its 20 frets.
             Kind::Roots => (24, 63),
             Kind::Offbeat | Kind::Wacka => (36, 83),
+            Kind::Dubwise => (0, 0),
         }
     }
     /// The key of the first style; the twelve follow it. An octave just under the instrument.
@@ -183,6 +204,7 @@ impl Kind {
         match self {
             Kind::Upright | Kind::Roots => 12,
             Kind::Offbeat | Kind::Wacka => 24,
+            Kind::Dubwise => 0,
         }
     }
     /// Length of the open strings in metres.
@@ -192,6 +214,7 @@ impl Kind {
             Kind::Offbeat => 0.628,
             Kind::Wacka => 0.648,
             Kind::Roots => 0.864,
+            Kind::Dubwise => 0.0,
         }
     }
     pub const fn frets(self) -> u8 {
@@ -200,6 +223,7 @@ impl Kind {
             Kind::Upright => 31,
             Kind::Offbeat | Kind::Wacka => 21,
             Kind::Roots => 20,
+            Kind::Dubwise => 0,
         }
     }
 }
@@ -211,7 +235,7 @@ mod tests {
 
     #[test]
     fn keys_do_not_get_in_each_others_way() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let (low, high) = kind.range();
             assert!(kind.style_key() as usize + STYLES <= low as usize, "{kind:?}: styles are under the instrument");
             assert!(high < RIGHT_KEY, "{kind:?}: the right hand is above it");
@@ -222,12 +246,21 @@ mod tests {
 
     #[test]
     fn styles_can_be_told_apart() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let keys: HashSet<_> = kind.styles().iter().map(|s| s.key).collect();
             assert_eq!(keys.len(), STYLES);
             for (i, s) in kind.styles().iter().enumerate() {
                 assert_eq!((kind.style_named(s.key), kind.style_names()[i]), (Some(i), s.name));
             }
         }
+    }
+
+    #[test]
+    fn the_effect_comes_last_and_has_no_strings() {
+        assert_eq!(Kind::ALL[..4], Kind::INSTRUMENTS);
+        for (i, kind) in Kind::ALL.into_iter().enumerate() {
+            assert_eq!((kind as usize, kind.is_effect()), (i, i == 4));
+        }
+        assert!(Kind::Dubwise.tuning().is_empty() && !Kind::Dubwise.is_guitar());
     }
 }

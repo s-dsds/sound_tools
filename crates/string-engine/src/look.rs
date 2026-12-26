@@ -47,7 +47,7 @@ pub struct TouchView {
 /// Pull and brightness together: so much more is heard than is pulled, in dB per dB.
 const HEARD: f32 = 1.1;
 /// About how much quieter than a note of the same pull a dead one is, in dB.
-const DEAD: [f32; Kind::ALL.len()] = [-8.5, -5.5, -9.0, -18.0];
+const DEAD: [f32; Kind::INSTRUMENTS.len()] = [-8.5, -5.5, -9.0, -18.0];
 
 /// How loud a key of this velocity is, and in which style it is played.
 pub fn touch(kind: Kind, values: &Values, velocity: f32) -> TouchView {
@@ -233,7 +233,7 @@ mod tests {
 
     #[test]
     fn a_picture_is_the_same_every_time_whatever_was_drawn_before() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let mut look = Look::new(kind);
             // A usual note, a dead one, and one that slides or hammers.
             for style in [0, styles::ghost(kind) as usize, 8].map(|i| &kind.styles()[i]) {
@@ -273,7 +273,7 @@ mod tests {
 
     #[test]
     fn a_harder_touch_is_louder_and_changes_style_at_the_borders() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let values = Patch::init(kind).with("play_soft", 0.3).values;
             let ghost = styles::ghost(kind);
             let views: Vec<_> = (0..=100).map(|v| touch(kind, &values, v as f32 / 100.0)).collect();
@@ -286,7 +286,7 @@ mod tests {
 
     #[test]
     fn every_pickup_of_the_list_has_its_coils_and_nothing_else_has_any() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             for select in 0..kind.pickup_names().len() {
                 let coils = coils(kind, select);
                 assert_eq!(coils[0].is_some(), kind != Kind::Upright, "{kind:?} {select}");
@@ -307,7 +307,7 @@ mod tests {
     #[test]
     #[ignore = "measures; run it in release"]
     fn what_a_picture_costs() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let start = std::time::Instant::now();
             let mut look = Look::new(kind);
             let new = start.elapsed();

@@ -34,8 +34,8 @@ pub struct Entry {
 
 /// All patterns of the presets of an instrument.
 pub fn all(kind: Kind) -> &'static [Entry] {
-    static ALL: [OnceLock<Vec<Entry>>; 4] = [const { OnceLock::new() }; 4];
-    ALL[Kind::ALL.iter().position(|k| *k == kind).unwrap_or(0)].get_or_init(|| {
+    static ALL: [OnceLock<Vec<Entry>>; Kind::ALL.len()] = [const { OnceLock::new() }; Kind::ALL.len()];
+    ALL[kind as usize].get_or_init(|| {
         let mut out = Vec::new();
         for (patch, p) in factory_patches(kind).iter().enumerate() {
             for (slot, g) in p.grooves.iter().enumerate().filter(|(_, g)| !g.is_empty()) {
@@ -251,7 +251,7 @@ impl Page {
         let (t, mouse) = (ui.theme, ui.input.mouse);
         let began = *carry.began.get_or_insert(mouse);
         carry.moved |= began.distance(mouse) > PULLED;
-        let bar = areas(ui.bounds).bottom;
+        let bar = areas(ui.bounds, ctx.kind).bottom;
         let over = (0..GROOVES).find(|i| carry.moved && bottom::slot(bar, *i).inset(-2.0).contains(mouse));
         let over = over.filter(|i| carry.from != Some(*i));
         if !ui.input.down {
@@ -346,7 +346,7 @@ mod tests {
 
     #[test]
     fn every_factory_pattern_is_on_the_shelf_once() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let there: usize = factory_patches(kind).iter().map(|p| p.grooves.iter().filter(|g| !g.is_empty()).count()).sum();
             assert_eq!(all(kind).len(), there);
             assert!(there > 60 && all(kind).iter().all(|e| !e.name.is_empty()), "{kind:?}: {there}");
@@ -356,7 +356,7 @@ mod tests {
 
     #[test]
     fn typed_words_find_name_sound_and_category() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let entries = all(kind);
             for e in entries.iter().step_by(7) {
                 let sound = &factory_patches(kind)[e.patch].name;
@@ -369,7 +369,7 @@ mod tests {
 
     #[test]
     fn patterns_tried_one_after_the_other_are_one_step_to_undo() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let core = Core::with_folder(kind, None);
             let mut ctx = Ctx::new(core.clone(), looks::of(kind));
             let mut page = Page { slot: 2, ..Page::default() };

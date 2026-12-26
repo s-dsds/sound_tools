@@ -175,7 +175,7 @@ mod tests {
 
     #[test]
     fn the_frame_goes_where_it_is_dragged() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let b = Board::new(kind, Rect::new(0.0, 52.0, 1240.0, 300.0));
             for fret in 1..=12 {
                 let at = frame(&b, f32::from(fret));

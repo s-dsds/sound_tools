@@ -241,7 +241,7 @@ mod tests {
 
     #[test]
     fn the_lever_stands_where_the_engine_says_the_line_is() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             for much in [0.0, 0.5, 1.0] {
                 let mut values = defaults(kind);
                 (values[TOUCH], values[VELOCITY]) = (0.0, much);

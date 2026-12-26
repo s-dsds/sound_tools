@@ -37,7 +37,7 @@ const BASS_PAIRS: [(usize, [usize; 2]); 1] = [(2, [1, 3])];
 
 fn coils(kind: Kind) -> &'static [Coil] {
     match kind {
-        Kind::Upright => &[],
+        Kind::Upright | Kind::Dubwise => &[],
         Kind::Roots => &BASS,
         Kind::Offbeat | Kind::Wacka => &GUITAR,
     }
@@ -45,7 +45,7 @@ fn coils(kind: Kind) -> &'static [Coil] {
 
 fn pairs(kind: Kind) -> &'static [(usize, [usize; 2])] {
     match kind {
-        Kind::Upright => &[],
+        Kind::Upright | Kind::Dubwise => &[],
         Kind::Roots => &BASS_PAIRS,
         Kind::Offbeat | Kind::Wacka => &GUITAR_PAIRS,
     }

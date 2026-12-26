@@ -21,7 +21,7 @@ fn at(p: &mut Stage, key: u8, string: u8) -> &mut Stage {
 
 #[test]
 fn a_note_is_on_the_string_that_is_pointed_at_wherever_it_can_be() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let (low, high) = kind.range();
         let mut free = 0;
         for key in low..=high {

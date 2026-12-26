@@ -1,4 +1,5 @@
-//! Four plucked instruments without the plugin: Upright, Offbeat, Wacka and Roots. No samples.
+//! Four plucked instruments without the plugin: Upright, Offbeat, Wacka and Roots. No samples. And Dubwise, their
+//! rig as an effect of its own.
 //!
 //! * [`kind`]: the instruments: strings, ranges, key zones, playing styles.
 //! * [`params`]: every parameter, its range, id and saved-state key.
@@ -8,12 +9,14 @@
 //! * [`voices`]: what the hands do, played on modelled strings.
 //! * [`rig`]: pedals, amps, echoes and all else after the strings, plugged together in any way.
 //!   [`rigs`]: whole ones to start from. [`master`]: what comes after the rig.
+//! * [`effect`]: what an effect has instead of player, voices and master.
 //! * [`engine`]: notes in, sound out. [`mod@render`]: the same offline.
 //! * [`presets`]: the factory sounds.
 //! * [`telemetry`]: what the editor shows of it. [`look`]: what it draws of a sound nobody plays yet.
 //!
 //! See docs/design/strings.md.
 
+pub mod effect;
 pub mod engine;
 pub mod file;
 pub mod kind;

@@ -13,6 +13,7 @@ use clack_plugin::events::event_types::NoteExpressionType;
 use clack_plugin::events::spaces::CoreEventSpace;
 use clack_plugin::events::Match;
 use clack_plugin::prelude::*;
+use clack_extensions::tail::{PluginTailImpl, TailLength};
 use clack_plugin::process::audio::SampleType;
 use plugin_kit::transport::HostTransport;
 use plugin_kit::DenormalGuard;
@@ -508,6 +509,18 @@ impl Processor<'_> {
         }
     }
 
+    /// The block of an effect: what is in the buffers is worked on where it is.
+    fn effect(&mut self, audio: &mut Audio, events: Events) -> Result<ProcessStatus, PluginError> {
+        let mut spare = std::mem::take(&mut self.spare);
+        let result = plugin_kit::audio::stereo_in_place(audio, &mut spare).map(|[left, right]| {
+            self.play(left, right, events.input);
+            ProcessStatus::Continue
+        });
+        self.spare = spare;
+        self.core.edits.drain_into(&self.core.params, events.output, 0);
+        result
+    }
+
     /// Renders the block with the host's events at their frames.
     fn play(&mut self, left: &mut [f32], right: &mut [f32], input: &InputEvents) {
         let frames = left.len().min(right.len());
@@ -553,6 +566,9 @@ impl<'a> PluginAudioProcessor<'a, Shared<'a>, MainThread<'a>> for Processor<'a> 
             Some(transport) => self.player.transport.read(transport, 0),
             None => self.player.transport.forget(),
         }
+        if self.core.kind().is_effect() {
+            return self.effect(&mut audio, events);
+        }
         let frames = audio.frames_count() as usize;
         let (left, right) = output(&mut audio)?;
         let mono = right.is_none();
@@ -577,6 +593,12 @@ impl<'a> PluginAudioProcessor<'a, Shared<'a>, MainThread<'a>> for Processor<'a> 
 
     fn reset(&mut self) {
         self.player.reset(self.core);
+    }
+}
+
+impl PluginTailImpl for Processor<'_> {
+    fn get(&self) -> TailLength {
+        TailLength::Infinite
     }
 }
 

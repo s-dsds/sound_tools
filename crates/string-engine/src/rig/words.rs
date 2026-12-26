@@ -160,6 +160,7 @@ fn starts(kind: Kind) -> &'static [(&'static str, f32)] {
             ("comp_on", 1.0), ("comp_amount", 0.1), ("comp_speed", 0.25), ("room_mix", 0.0), ("echo_tone", 0.35),
             ("tape_on", 1.0), ("tape_drive", 0.4), ("tape_bump", 0.45), ("tape_age", 0.4), ("tape_wow", 0.08), ("tape_level", -2.0),
         ],
+        Kind::Dubwise => &[],
     }
 }
 
@@ -212,7 +213,7 @@ pub struct Words {
 
 /// The rig an instrument leaves the workshop with.
 pub fn start(kind: Kind) -> Board {
-    Words::new(kind).build()
+    if kind.is_effect() { crate::rigs::desks::start() } else { Words::new(kind).build() }
 }
 
 impl Words {

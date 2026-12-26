@@ -6,19 +6,19 @@ use crate::player::{Landing, Strike, Tool};
 use string_model::{Pluck, StringVoice, Tip, Touch};
 
 /// How hard the fingers of the left hand come down.
-const LANDS: [f32; Kind::ALL.len()] = [0.6, 1.0, 1.0, 0.4];
+const LANDS: [f32; Kind::INSTRUMENTS.len()] = [0.6, 1.0, 1.0, 0.4];
 /// How much of its foam lies on a string of Roots while it slides from fret to fret.
 const SLIDES: f64 = 0.2;
 /// Slower slides than this, falls and dives, are to ring.
 const QUICK: f32 = 0.25;
 /// How hard the right hand plucks along, softly, when the left hammers, pulls or slides a string that
 /// has died down, against 0.5 for a usual note. Players do so too when a line is not to have holes.
-const HELP: [f32; Kind::ALL.len()] = [0.5, 0.3, 0.32, 0.36];
+const HELP: [f32; Kind::INSTRUMENTS.len()] = [0.5, 0.3, 0.32, 0.36];
 /// Loudness of the noises of fingers: on the bridge of the double bass in newtons, on the others in
 /// what a pickup gives.
-const HANDS: [f32; Kind::ALL.len()] = [1.5, 0.02, 0.02, 0.02];
+const HANDS: [f32; Kind::INSTRUMENTS.len()] = [1.5, 0.02, 0.02, 0.02];
 /// How much more a string is pulled for every fret up the neck.
-const UP: [f32; Kind::ALL.len()] = [0.05, 0.0, 0.0, 0.02];
+const UP: [f32; Kind::INSTRUMENTS.len()] = [0.05, 0.0, 0.0, 0.02];
 /// How firmly fingers lie on a dead string.
 const LIE: f64 = 0.88;
 /// Seconds of dying at which a hand that ends a note lies on it with all its weight; half of that if the

@@ -1,10 +1,10 @@
 //! The plugin around the four plucked instruments: Upright, Offbeat, Wacka and Roots are this
-//! crate with another [`Instrument`] each.
+//! crate with another [`Instrument`] each. So is Dubwise, which has sound going in instead of notes.
 //!
 //! * [`params`]: the engine's parameters as the host sees them; [`names`]: its key names.
 //! * [`core`]: state shared between host, audio thread and editor; undo; presets.
 //! * [`processor`]: the audio thread, on top of a [`sound`].
-//! * [`editor`]: the window; [`looks`]: what makes it four different windows.
+//! * [`editor`]: the window; [`looks`]: what makes it five different windows.
 //!
 //! This file is the CLAP face: descriptor, ports, parameters, key names and state. The sound
 //! itself is made in `crates/string-engine`; see docs/design/strings.md.
@@ -26,15 +26,17 @@ use clack_extensions::audio_ports::{
     AudioPortFlags, AudioPortInfo, AudioPortInfoWriter, AudioPortType, PluginAudioPorts, PluginAudioPortsImpl,
 };
 use clack_extensions::gui::PluginGui;
+use clack_extensions::latency::{PluginLatency, PluginLatencyImpl};
 use clack_extensions::note_name::{HostNoteName, NoteName, NoteNameWriter, PluginNoteName, PluginNoteNameImpl};
 use clack_extensions::note_ports::{
     NoteDialect, NoteDialects, NotePortInfo, NotePortInfoWriter, PluginNotePorts, PluginNotePortsImpl,
 };
 use clack_extensions::params::{HostParams, ParamDisplayWriter, ParamInfoWriter, ParamRescanFlags, PluginMainThreadParams, PluginParams};
 use clack_extensions::state::{HostState, PluginState, PluginStateImpl};
+use clack_extensions::tail::PluginTail;
 use clack_plugin::events::spaces::CoreEventSpace;
 use clack_plugin::events::Match;
-use clack_plugin::plugin::features::{INSTRUMENT, STEREO, SYNTHESIZER};
+use clack_plugin::plugin::features::{AUDIO_EFFECT, DELAY, INSTRUMENT, REVERB, STEREO, SYNTHESIZER};
 use clack_plugin::prelude::*;
 use clack_plugin::stream::{InputStream, OutputStream};
 use plugin_kit::gui::Gui;
@@ -44,7 +46,7 @@ use std::io::{Read, Write};
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-/// One of the four, as a plugin of its own:
+/// One of them, as a plugin of its own:
 ///
 /// ```ignore
 /// pub struct Roots;
@@ -70,23 +72,27 @@ impl<I: Instrument> Plugin for StringPlugin<I> {
     type MainThread<'a> = MainThread<'a>;
 
     fn declare_extensions(builder: &mut PluginExtensions<Self>, _shared: Option<&Shared<'_>>) {
-        builder
-            .register::<PluginAudioPorts>()
-            .register::<PluginNotePorts>()
-            .register::<PluginNoteName>()
-            .register::<PluginParams>()
-            .register::<PluginState>()
-            .register::<PluginGui>();
+        builder.register::<PluginAudioPorts>().register::<PluginParams>().register::<PluginState>().register::<PluginGui>();
+        // Hosts take whatever has a port for notes for an instrument.
+        if I::KIND.is_effect() {
+            builder.register::<PluginLatency>().register::<PluginTail>();
+        } else {
+            builder.register::<PluginNotePorts>().register::<PluginNoteName>();
+        }
     }
 }
 
 impl<I: Instrument> DefaultPluginFactory for StringPlugin<I> {
     fn get_descriptor() -> PluginDescriptor {
-        PluginDescriptor::new(I::ID, I::KIND.name())
+        let all = PluginDescriptor::new(I::ID, I::KIND.name())
             .with_vendor("dsds")
             .with_version(env!("CARGO_PKG_VERSION"))
-            .with_description(I::DESCRIPTION)
-            .with_features([INSTRUMENT, SYNTHESIZER, STEREO])
+            .with_description(I::DESCRIPTION);
+        if I::KIND.is_effect() {
+            all.with_features([AUDIO_EFFECT, DELAY, REVERB, STEREO])
+        } else {
+            all.with_features([INSTRUMENT, SYNTHESIZER, STEREO])
+        }
     }
 
     fn new_shared(host: HostSharedHandle<'_>) -> Result<Shared<'_>, PluginError> {
@@ -190,22 +196,33 @@ plugin_kit::impl_plugin_gui!(MainThread<'_>, |this| {
     },
 });
 
+/// The one way out, and the one way in of an effect.
+const MAIN_PORT: u32 = 1;
+/// Frames an effect is late: it works in steps on a grid of its own, however the host cuts its blocks.
+pub const LATENCY: u32 = string_engine::rig::STEP as u32;
+
 impl PluginAudioPortsImpl for MainThread<'_> {
     fn count(&self, is_input: bool) -> u32 {
-        u32::from(!is_input)
+        u32::from(!is_input || self.shared.core.kind().is_effect())
     }
 
     fn get(&self, index: u32, is_input: bool, writer: &mut AudioPortInfoWriter) {
-        if !is_input && index == 0 {
+        if index < PluginAudioPortsImpl::count(self, is_input) {
             writer.set(&AudioPortInfo {
-                id: ClapId::new(1),
+                id: ClapId::new(MAIN_PORT),
                 name: b"Main",
                 channel_count: 2,
                 flags: AudioPortFlags::IS_MAIN,
                 port_type: Some(AudioPortType::STEREO),
-                in_place_pair: None,
+                in_place_pair: self.shared.core.kind().is_effect().then(|| ClapId::new(MAIN_PORT)),
             });
         }
+    }
+}
+
+impl PluginLatencyImpl for MainThread<'_> {
+    fn get(&self) -> u32 {
+        LATENCY
     }
 }
 

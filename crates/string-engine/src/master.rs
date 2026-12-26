@@ -22,6 +22,8 @@ pub const fn trim(kind: Kind) -> Trim {
         Kind::Offbeat => Trim { cable: 0.86, out: 1.25 },
         Kind::Wacka => Trim { cable: 0.67, out: 2.75 },
         Kind::Roots => Trim { cable: 1.6, out: 1.05 },
+        // Has no master.
+        Kind::Dubwise => Trim { cable: 1.0, out: 1.0 },
     }
 }
 
@@ -103,7 +105,7 @@ mod tests {
 
     #[test]
     fn nonsense_becomes_settings() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             for v in [f32::NAN, f32::INFINITY, -1e30] {
                 let s = Settings::new(kind, &[v; params::PARAMS]);
                 assert!(s.output.volume.is_finite() && s.weight.is_finite() && s.hum.is_finite());

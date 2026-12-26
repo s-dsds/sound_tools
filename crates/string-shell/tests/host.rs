@@ -27,7 +27,7 @@ fn middle(kind: Kind) -> u8 {
 
 #[test]
 fn each_describes_itself_as_a_stereo_instrument() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let entry = entry(kind);
         let factory = entry.get_plugin_factory().unwrap();
         let descriptors: Vec<_> = factory.plugin_descriptors().collect();
@@ -54,7 +54,7 @@ fn each_describes_itself_as_a_stereo_instrument() {
 
 #[test]
 fn a_host_sees_the_parameters_the_instrument_has_and_no_others() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let mut instance = new_instance(kind);
         let plugin = instance.plugin_handle();
         let params = plugin.get_extension::<PluginParams>().unwrap();
@@ -123,7 +123,7 @@ fn style_and_right_hand_keys_have_names_that_follow_their_switch() {
 
 #[test]
 fn whatever_a_host_sends_comes_out_finite_in_every_block_size() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let k = middle(kind);
         let events = [
             (0, Ev::On(k, 0.9)),
@@ -154,7 +154,7 @@ fn whatever_a_host_sends_comes_out_finite_in_every_block_size() {
 
 #[test]
 fn a_note_sounds_until_it_is_let_go_in_every_dialect() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let k = middle(kind);
         for (on, off) in [
             (Ev::On(k, 0.8), Ev::Off(k)), (Ev::Midi([0x93, k, 100]), Ev::Midi([0x83, k, 0])), (Ev::On(k, 0.8), Ev::OffAll),
@@ -170,7 +170,7 @@ fn a_note_sounds_until_it_is_let_go_in_every_dialect() {
 
 #[test]
 fn a_pattern_plays_over_a_held_key_and_follows_the_song() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let mut groove = Groove::empty();
         for step in [0, 4, 8, 12] {
             groove.steps[step] = Step { on: true, velocity: 0.9, length: 1.0, ..Step::OFF };
@@ -190,7 +190,7 @@ fn a_pattern_plays_over_a_held_key_and_follows_the_song() {
 
 #[test]
 fn a_mono_output_gets_the_middle() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let mut events = EventBuffer::new();
         Ev::On(middle(kind), 1.0).push(&mut events, 0);
         let stereo = Rig::new(kind).block(MAX_FRAMES, 2, &events);
@@ -321,7 +321,7 @@ fn a_box_is_automated_shown_and_typed_in_the_words_of_its_device() {
 
 #[test]
 fn state_round_trips_between_instances_grooves_and_all() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let mut groove = Groove::empty();
         groove.set_name("Mine");
         groove.steps[3] = Step { on: true, style: 5, velocity: 0.4, wah: 0.8, ..Step::OFF };
@@ -344,14 +344,14 @@ fn state_round_trips_between_instances_grooves_and_all() {
 
 #[test]
 fn damaged_states_and_those_of_the_other_instruments_are_refused_and_change_nothing() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let mut instance = new_instance(kind);
         assert!(load(&mut instance, Patch::init(kind).with("hand_mute", 0.4).to_json().as_bytes()));
         let saved = save(&mut instance);
         for bad in [&b"garbage"[..], b"", b"{\"format\":\"dsds.pads\"}", &saved[..saved.len() / 2]] {
             assert!(!load(&mut instance, bad));
         }
-        for other in Kind::ALL.into_iter().filter(|k| *k != kind) {
+        for other in Kind::INSTRUMENTS.into_iter().filter(|k| *k != kind) {
             assert!(!load(&mut instance, Patch::init(other).to_json().as_bytes()), "{} in {}", other.name(), kind.name());
         }
         assert_eq!(save(&mut instance), saved);
@@ -384,7 +384,7 @@ fn every_window_opens_and_closes_twice() {
         return;
     }
     let floating = GuiConfiguration { api_type: GuiApiType::X11, is_floating: true };
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let mut instance = new_instance(kind);
         let gui = instance.plugin_handle().get_extension::<PluginGui>().unwrap();
         for _ in 0..2 {

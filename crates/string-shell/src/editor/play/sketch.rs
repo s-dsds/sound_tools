@@ -141,7 +141,7 @@ mod tests {
 
     #[test]
     fn the_box_of_a_bass_comes_with_the_note_if_it_is_heard() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let mut sketch = Sketch::new(kind);
             let mut values = defaults(kind);
             for (size, select) in [(0.5, 0.0), (0.9, 0.0), (0.9, 4.0)] {

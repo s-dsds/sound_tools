@@ -134,7 +134,7 @@ mod tests {
 
     #[test]
     fn the_hand_is_drawn_where_it_strikes() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let b = Board::new(kind, STAGE);
             let s = Settings::new(kind, &defaults(kind));
             for place in [0.0, 0.2, 0.5, 0.8, 1.0f32] {
@@ -149,7 +149,7 @@ mod tests {
 
     #[test]
     fn a_finger_stops_the_fret_it_is_shown_at() {
-        for (kind, frets) in Kind::ALL.into_iter().flat_map(|k| [(k, true), (k, false)]) {
+        for (kind, frets) in Kind::INSTRUMENTS.into_iter().flat_map(|k| [(k, true), (k, false)]) {
             let b = Board::new(kind, STAGE);
             for fret in 0..kind.frets() {
                 assert_eq!(b.fret(b.finger(f32::from(fret), frets), frets), Some(fret), "{kind:?} {frets}");
@@ -161,7 +161,7 @@ mod tests {
 
     #[test]
     fn every_string_is_found_where_it_is() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let b = Board::new(kind, STAGE);
             for i in 0..b.count {
                 for x in [20.0, 300.0, 1100.0] {

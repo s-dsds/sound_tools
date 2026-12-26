@@ -205,7 +205,7 @@ mod tests {
 
     #[test]
     fn bent_strings_stay_on_the_neck_and_do_not_meet() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let b = Board::new(kind, Rect::new(0.0, 52.0, 1240.0, 300.0));
             for (leads, bend) in (0..MAX_STRINGS).flat_map(|i| [-24.0, -1.0, -0.2, 0.2, 2.0, 24.0].map(|bend| (i, bend))) {
                 let at = |i: usize| on(&b, i, &bent(leads, bend, true), b.x(7.0));

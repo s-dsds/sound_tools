@@ -7,6 +7,7 @@ use super::{edit, Page};
 use crate::core::OwnRig;
 use crate::editor::{widgets, Ctx};
 use string_engine::rig::{model, models, row, Board, Category, End, Model};
+use string_engine::rigs::desks::{self, Desk};
 use string_engine::rigs::{rigs, Group, RigPreset};
 use ui_kit::{Align, Key, MouseCursor, Pos, Rect, Text, Ui};
 
@@ -35,8 +36,32 @@ impl Default for Shelf {
 /// A line of the list of rigs.
 enum Line<'a> {
     Group(&'static str),
-    Shop(&'a RigPreset),
+    Shop(Whole),
     Own(&'a OwnRig),
+}
+
+/// A rig of the factory.
+#[derive(Clone, Copy)]
+struct Whole {
+    name: &'static str,
+    about: &'static str,
+    board: &'static Board,
+}
+
+impl Whole {
+    fn rig(r: &'static RigPreset) -> Self {
+        Self { name: r.name(), about: r.about, board: &r.board }
+    }
+
+    fn desk(d: &'static Desk) -> Self {
+        Self { name: d.name(), about: d.about, board: &d.board }
+    }
+
+    /// The one of that name: those of the effect first if it is one.
+    fn named(kind: string_engine::Kind, name: &str) -> Option<Self> {
+        let desk = desks::named(name).filter(|_| kind.is_effect()).map(Self::desk);
+        desk.or_else(|| string_engine::rigs::named(name).map(Self::rig))
+    }
 }
 
 pub struct Parts {
@@ -94,10 +119,20 @@ fn lines<'a>(own: &'a [OwnRig], kind: string_engine::Kind, search: &str) -> Vec<
         lines.push(Line::Group("Your own"));
         lines.extend(mine.into_iter().map(Line::Own));
     }
+    if kind.is_effect() {
+        for group in desks::Group::ALL {
+            let here = |d: &&Desk| d.group == group && has(format!("{} {} {}", d.name(), group.name(), d.about));
+            let mut these = desks::desks().iter().filter(here).peekable();
+            if these.peek().is_some() {
+                lines.push(Line::Group(group.name()));
+                lines.extend(these.map(|d| Line::Shop(Whole::desk(d))));
+            }
+        }
+    }
     for fits in [true, false] {
         for group in Group::ALL {
             let here = |r: &&RigPreset| {
-                r.group == group && r.fits.kind(kind) == fits && has(format!("{} {} {}", r.name(), group.name(), r.about))
+                r.group == group && (r.fits.kind(kind) && !kind.is_effect()) == fits && has(format!("{} {} {}", r.name(), group.name(), r.about))
             };
             let mut these = rigs().iter().filter(here).peekable();
             // What is made for other instruments is only shown when it is looked for.
@@ -109,7 +144,7 @@ fn lines<'a>(own: &'a [OwnRig], kind: string_engine::Kind, search: &str) -> Vec<
             } else if !lines.iter().any(|line| matches!(line, Line::Group("Made for others"))) {
                 lines.push(Line::Group("Made for others"));
             }
-            lines.extend(these.map(Line::Shop));
+            lines.extend(these.map(|r| Line::Shop(Whole::rig(r))));
         }
     }
     lines
@@ -144,7 +179,7 @@ impl Page {
             self.shelf.replace = None;
             ui.set_focus(Ui::id(NAME));
         }
-        ctx.hover(ui, at.save, "Saves this rig with all its knobs as one of your own, for all four instruments.");
+        ctx.hover(ui, at.save, "Saves this rig with all its knobs as one of your own, for the instruments and for Dubwise.");
         let own = ctx.core.own_rigs();
         let lines = lines(&own, ctx.kind, &self.shelf.search);
         let id = Ui::id("rig-list");
@@ -161,7 +196,7 @@ impl Page {
                     ui.p.clipped(at.rigs, |p| p.text_in(rect.inset_xy(4.0, 0.0), name, Text::new(10.5, t.text_faint)));
                     continue;
                 }
-                Line::Shop(rig) => rig.name(),
+                Line::Shop(rig) => rig.name,
                 Line::Own(rig) => &rig.name,
             };
             // The cross of one's own rigs lies in the row: it is asked first.
@@ -203,7 +238,7 @@ impl Page {
             if it.clicked {
                 self.shelf.delete = None;
                 wanted = match own.map(|rig| ctx.core.read_rig(&rig.path)) {
-                    None => if let Line::Shop(rig) = entry { Some(rig.board) } else { None },
+                    None => if let Line::Shop(rig) = entry { Some(*rig.board) } else { None },
                     Some(Ok(board)) => Some(board),
                     Some(Err(e)) => {
                         ctx.notify(format!("Cannot read {name}: {e}"), true);
@@ -235,7 +270,7 @@ impl Page {
         let save = widgets::small_button(ui, Ui::id("rig-save-now"), buttons.column(0, 2, 8.0), if asked { "Replace" } else { "Save" }, true);
         let leave = widgets::small_button(ui, Ui::id("rig-save-not"), buttons.column(1, 2, 8.0), "Leave it", false);
         room.take_top(8.0);
-        let words = if asked { "There is one of that name already." } else { "Boxes, cables and knobs, for all four instruments." };
+        let words = if asked { "There is one of that name already." } else { "Boxes, cables and knobs, for the instruments and for Dubwise." };
         for (i, line) in wrapped(ui, words, room.w).into_iter().enumerate() {
             let style = Text::new(11.0, if asked { t.danger } else { t.text_dim });
             ui.p.text_in(Rect::new(room.x, room.y + 15.0 * i as f32, room.w, 15.0), &line, style);
@@ -373,7 +408,7 @@ fn wrapped(ui: &Ui, text: &str, width: f32) -> Vec<String> {
 /// What the rig in the sound is, in a line: the shop's words about it, or what is in it.
 pub fn about(ctx: &Ctx) -> String {
     let rig = &ctx.doc.rig;
-    if let Some(known) = string_engine::rigs::named(rig.name.as_str()) {
+    if let Some(known) = Whole::named(ctx.kind, rig.name.as_str()) {
         return known.about.to_owned();
     }
     let (boxes, cables) = (rig.boxes.iter().flatten().count(), rig.cables.iter().flatten().count());
@@ -393,7 +428,7 @@ mod tests {
     fn names(lines: &[Line]) -> Vec<String> {
         lines.iter().map(|line| match line {
             Line::Group(name) => format!("# {name}"),
-            Line::Shop(rig) => rig.name().to_owned(),
+            Line::Shop(rig) => rig.name.to_owned(),
             Line::Own(rig) => rig.name.clone(),
         }).collect()
     }
@@ -401,7 +436,7 @@ mod tests {
     #[test]
     fn rigs_that_fit_are_listed_by_group_and_others_when_looked_for() {
         let own = [OwnRig { path: "a.rig".into(), name: "Mine".into() }];
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let all = names(&lines(&own, kind, ""));
             assert_eq!(all[..2], ["# Your own".to_owned(), "Mine".to_owned()]);
             let shown = rigs().iter().filter(|r| r.fits.kind(kind));

@@ -3,6 +3,7 @@
 use super::{widgets, Editor, Tab};
 use crate::params::VOLUME;
 use string_engine::telemetry::SCOPE;
+use string_engine::Kind;
 use ui_kit::{Align, MouseCursor, Pos, Rect, Text, Ui};
 
 /// The lowest level on the meter, in dB.
@@ -19,6 +20,7 @@ const PRESET: Rect = Rect::new(130.0, 11.0, 300.0, 30.0);
 const UNDO: Rect = Rect::new(446.0, 13.0, 28.0, 26.0);
 const REDO: Rect = Rect::new(474.0, 13.0, 28.0, 26.0);
 const TABS: Rect = Rect::new(530.0, 11.0, 272.0, 30.0);
+const MOST_TABS: usize = 3;
 const CHORD: Rect = Rect::new(815.0, 8.0, 140.0, 36.0);
 const METER: Rect = Rect::new(970.0, 12.0, 138.0, 28.0);
 const VOLUME_BAR: Rect = Rect::new(1130.0, 12.0, 90.0, 28.0);
@@ -27,9 +29,9 @@ fn at(area: Rect, part: Rect) -> Rect {
     Rect { x: area.x + part.x, y: area.y + part.y, ..part }
 }
 
-/// The button of a page.
-pub(super) fn tab(area: Rect, tab: Tab) -> Rect {
-    at(area, TABS).column(tab as usize, Tab::ALL.len(), 4.0)
+/// The button of a page. They are as wide in every window.
+pub(super) fn tab(area: Rect, kind: Kind, tab: Tab) -> Rect {
+    at(area, TABS).column(Tab::of(kind).iter().position(|t| *t == tab).unwrap_or(0), MOST_TABS, 4.0)
 }
 
 pub(super) fn undo(area: Rect, back: bool) -> Rect {
@@ -79,10 +81,12 @@ impl Editor {
         for back in [true, false] {
             self.undo_button(ui, undo(area, back), back);
         }
-        for page in Tab::ALL {
-            self.tab_button(ui, tab(area, page), page);
+        for &page in Tab::of(self.ctx.kind) {
+            self.tab_button(ui, tab(area, self.ctx.kind, page), page);
         }
-        self.chord(ui, at(area, CHORD));
+        if !self.ctx.kind.is_effect() {
+            self.chord(ui, at(area, CHORD));
+        }
         self.meter(ui, at(area, METER));
         self.volume(ui, volume(area));
     }
