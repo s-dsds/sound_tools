@@ -52,7 +52,7 @@ pub fn bpm(p: &Patch) -> f64 {
         Kind::Upright => 104.0,
         Kind::Offbeat => 76.0,
         Kind::Wacka => 104.0,
-        Kind::Roots => 74.0,
+        Kind::Roots | Kind::Dubwise => 74.0,
     };
     table.iter().find(|(word, _)| about.contains(word)).map_or(usual, |t| t.1)
 }

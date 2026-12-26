@@ -33,7 +33,7 @@ fn bare(patch: &Patch) -> Patch {
     let mut raw = patch.clone().with("amp_on", 0.0).with("comp_on", 0.0).with("room_mix", 0.0).with("master_clip", 0.0);
     raw = raw.pick("amp_cab", "Off").with("amp_direct", 0.0);
     match patch.kind {
-        Kind::Upright => {}
+        Kind::Upright | Kind::Dubwise => {}
         Kind::Roots => _ = raw.set("master_weight", 0.0).set("pickup_hum", 0.0),
         Kind::Wacka => _ = raw.set("wah_on", 0.0).set("pickup_hum", 0.0),
         Kind::Offbeat => _ = raw.set("spring_on", 0.0).set("pickup_hum", 0.0),
@@ -73,7 +73,7 @@ fn hardest(kind: Kind) -> &'static str {
         Kind::Upright => "slap",
         Kind::Offbeat => "splash",
         Kind::Wacka => "chuck",
-        Kind::Roots => "drop",
+        Kind::Roots | Kind::Dubwise => "drop",
     }
 }
 

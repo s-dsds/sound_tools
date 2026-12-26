@@ -96,7 +96,7 @@ impl Rig {
     }
 
     fn tail(&mut self) -> TailLength {
-        let mut processor = self.processor.as_mut().unwrap().plugin_handle();
+        let processor = self.processor.as_mut().unwrap().plugin_handle();
         let tail = processor.get_extension::<PluginTail>().unwrap();
         tail.get(&processor)
     }
