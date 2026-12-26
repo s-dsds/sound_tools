@@ -26,6 +26,8 @@ struct Row {
     light: V,
     /// The wire's own spring over its mass.
     own: V,
+    /// The push on the head while nothing moves.
+    rest: V,
 }
 
 pub struct Wires {
@@ -62,7 +64,8 @@ impl Wires {
                 row.drag.0[l] = 2.0 * 0.022 * m * w;
                 row.own.0[l] = own * own;
                 row.pull.0[l] = m * pull * vary(rng, 0.9);
-                row.y.0[l] = -row.pull.0[l] / row.spring.0[l];
+                row.y.0[l] = -row.pull.0[l] / (row.spring.0[l] + own * own * m);
+                row.rest.0[l] = -row.spring.0[l] * row.y.0[l];
                 row.v.0[l] = 0.0;
             }
         }
@@ -86,10 +89,9 @@ impl Wires {
             let deep = place - r.y;
             // Nothing where they do not touch, and never a pull.
             let push = (r.spring * deep + r.drag * (speed - r.v)).min(deep * many).max(V::ZERO);
-            let net = push - r.pull;
-            r.v = r.v + dt * (net * r.light - r.own * r.y - air * r.v);
+            r.v = r.v + dt * ((push - r.pull) * r.light - r.own * r.y - air * r.v);
             r.y = r.y + dt * r.v;
-            out = out - net;
+            out = out - (push - r.rest);
         }
         out.0
     }

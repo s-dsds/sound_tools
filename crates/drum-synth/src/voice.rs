@@ -127,7 +127,7 @@ impl Limiter {
     }
 }
 
-/// Output level of each model, dB: a full-velocity hit of the default sound peaks around −6 dBFS
+/// Output level of each synthetic model, dB: a full-velocity hit of the default sound peaks around −6 dBFS
 /// (hats and cymbals a little lower, where they sit in a kit).
 fn trim(model: Model) -> f32 {
     match model {
@@ -197,8 +197,9 @@ impl Voice {
         let mut draw = || draws.noise() * vary;
         let cents = draw() * VARY_CENTS;
         let level = draw() * VARY_DB;
-        // A played drum is never out of tune with itself, and its hits differ in force, not in gain.
-        let (cents, level) = if model.family() == Family::Played { (0.25 * cents, 0.0) } else { (cents, level) };
+        // A played drum is never out of tune with itself, and its hits differ in force, not in gain. Its
+        // Level control, always the last, acts here, behind the saturation.
+        let (cents, level) = if model.family() == Family::Played { (0.25 * cents, sound.values[model.specs().len() - 1]) } else { (cents, level) };
         let vars = [draw(), draw(), draw(), draw()];
         let semitones = f64::from(sound.values[0] + tune) + f64::from(cents) / 100.0;
         let strike = Strike {

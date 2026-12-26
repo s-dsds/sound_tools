@@ -45,7 +45,7 @@ const THINGS: [Thing; 6] = [
         ],
         hollow: &[(196.0, 0.09, 2.6, 0.5), (318.0, 0.075, 3.0, 0.9), (436.0, 0.065, 3.2, 1.0), (640.0, 0.05, 3.0, 0.8), (870.0, 0.04, 2.6, 0.6)],
         mass: 0.026,
-        spring: 3.5e6,
+        spring: 2.4e6,
         speed: 2.6,
         trim: 28.0,
     },
@@ -165,12 +165,12 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
             let mine = (palm as f32 * 0.618).fract() - 0.5;
             let hollow = mix(1.5, 0.75, v[HOLLOW]) * pitch;
             let (hz, seconds, loud) = match l / LANES {
-                0 => (760.0 * (1.0 + 0.5 * mine) * hollow, 0.0085, 1.0),
-                1 => (1240.0 * (1.0 - 0.45 * mine) * hollow, 0.007, 0.9),
-                2 => (1950.0 * (1.0 + 0.4 * mine), 0.005, 0.55),
-                3 => (3050.0 * (1.0 - 0.4 * mine), 0.004, 0.45),
-                4 => (4900.0 * (1.0 + 0.35 * mine), 0.003, 0.35),
-                _ => (7600.0 * (1.0 - 0.3 * mine), 0.0025, 0.25),
+                0 => (760.0 * (1.0 + 0.5 * mine) * hollow, 0.016, 1.0),
+                1 => (1240.0 * (1.0 - 0.45 * mine) * hollow, 0.013, 0.9),
+                2 => (1950.0 * (1.0 + 0.4 * mine), 0.0095, 0.55),
+                3 => (3050.0 * (1.0 - 0.4 * mine), 0.007, 0.45),
+                4 => (4900.0 * (1.0 + 0.35 * mine), 0.005, 0.35),
+                _ => (7600.0 * (1.0 - 0.3 * mine), 0.004, 0.25),
             };
             let hz = hz * (1.0 + 0.06 * rng.noise());
             // Everybody stands somewhere else.
@@ -188,9 +188,9 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         }
         for (i, p) in palms.iter_mut().enumerate() {
             let what = Hitter {
-                mass: 0.09 * (0.3 * rng.noise()).exp(),
-                spring: 9.0e4 * hard * (0.4 * rng.noise()).exp(),
-                hardening: 3.0e9 * hard,
+                mass: 0.035 * (0.3 * rng.noise()).exp(),
+                spring: 1.0e6 * hard * (0.4 * rng.noise()).exp(),
+                hardening: 6.0e10 * hard,
                 loss: 0.2,
                 speed: speed(strike, 1.6) * (0.35 * rng.noise()).exp(),
                 press: 0.0,
@@ -202,7 +202,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         }
     }
     let all = first..rig.bank.cut();
-    let (near, far) = gains(v[LEVEL], THINGS.get(kind).map_or(38.0, |t| t.trim));
+    let (near, far) = gains(THINGS.get(kind).map_or(38.0, |t| t.trim));
     rig.bank.scale_heard(near, far);
     rig.mics.start(v[MIC]);
     Knock { now: rig.bank.at_once(all.clone()), now_palms: rig.bank.taps_at_once(all.clone()), all, blow, palms, dt, drive: Drive::new(v[DRIVE]) }
@@ -210,7 +210,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
 
 fn note(rig: &mut Rig, hz: f32, seconds: f32, at: f32, loud: f32, rng: &mut Rng) {
     // Small things send low notes badly.
-    let n = 1.3e-2 * hz * (hz / 1000.0).sqrt() * loud;
+    let n = 1.3e-2 * hz * (hz / 1000.0).powf(0.3) * loud;
     let way = if crate::dsp::hash(hz as u32 / 40) & 1 == 0 { 1.0 } else { -1.0 };
     let wide = 0.25 * rng.noise();
     rig.bank.add(&Mode {

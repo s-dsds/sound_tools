@@ -110,10 +110,10 @@ fn aim(strike: &Strike, place: f32, rng: &mut Rng) -> (f32, f32) {
     (out, 0.5 * strike.vary * rng.noise())
 }
 
-/// Gains of the close and the far microphones, which hear pascals: the Level control, and `trim` dB
-/// that make a hard hit of the model peak around -6 dBFS.
-fn gains(level: f32, trim: f32) -> (f32, f32) {
-    let g = crate::dsp::db(level + trim);
+/// Gains of the close and the far microphones, which hear pascals: `trim` dB make a hard hit of the
+/// model peak around -6 dBFS. The Level control comes last, in the voice.
+fn gains(trim: f32) -> (f32, f32) {
+    let g = crate::dsp::db(trim);
     (g * 0.004, g * 0.05)
 }
 

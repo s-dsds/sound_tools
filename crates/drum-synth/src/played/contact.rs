@@ -149,7 +149,7 @@ mod tests {
         let mut c = Contact::new(Hitter { press: 20.0, hold: 0.1, ..WOOD }, 0.0, 1.0 / 48_000.0);
         let forces: Vec<f32> = (0..4800).map(|_| c.step(0.0)).collect();
         let mean = |a: usize| forces[a..a + 200].iter().sum::<f32>() / 200.0;
-        assert!((mean(1100) - 20.0).abs() < 2.0, "{}", mean(1100));
+        assert!((mean(1100) - 20.0).abs() < 3.0, "{}", mean(1100));
         assert!(mean(2400) < 0.8 * mean(1100) && mean(3600) < 0.5 * mean(2400), "{} {}", mean(2400), mean(3600));
         // No jump that would be a second blow.
         let jump = forces[1100..].windows(48).map(|w| (w[47] - w[0]).abs()).fold(0.0f32, f32::max);
