@@ -129,7 +129,7 @@ pub fn all(take: usize) -> Vec<Patch> {
                  finger:root*90=3.6 . . . . . finger:root*74=0.8 ghost*50",
             ),
         // Straight eighths with a wink, for organ trios. Around 112 bpm.
-        upright("Boogaloo", "Grooves", [-4.8, -9.1, -0.7])
+        upright("Boogaloo", "Grooves", [-4.8, -9.9, -0.7])
             .on(&["groove"])
             .pick("bass_chord", "7")
             .pick("strings_kind", "Nylon")
@@ -175,7 +175,7 @@ pub fn all(take: usize) -> Vec<Patch> {
                 "finger:root*86=5.4 . . . . . finger:root*70=0.9 . finger:fifth*82=4.4 . . . . . . .",
             ),
         // As many notes that are not there as those that are. 90 to 108 bpm.
-        upright("Dead Thumbs", "Grooves", [-4.9, -10.9, -3.5])
+        upright("Dead Thumbs", "Grooves", [-4.9, -11.8, -3.5])
             .on(&["groove"])
             .all(&[("groove_swing", 0.22), ("groove_feel", 5.0), ("groove_vary", 0.2), ("groove_ghosts", 0.85)])
             .all(&[("hand_place", 0.62), ("hand_hard", 0.6), ("hand_dig", 0.7), ("hand_mute", 0.12), ("hand_release", 45.0)])
@@ -221,7 +221,7 @@ pub fn all(take: usize) -> Vec<Patch> {
                 "dig:root*90=1.2 . . . ghost*65 . . . . . finger:root*80=0.7 . ghost*65 . . ghost*45",
             ),
         // Two bars off a worn record that never go anywhere, thank God. 74 to 92 bpm.
-        upright("Dusty Loop", "Grooves", [-13.0, -6.1, -8.8])
+        upright("Dusty Loop", "Grooves", [-13.0, -6.7, -8.8])
             .on(&["groove"])
             .pick("strings_kind", "Gut")
             .all(&[("groove_swing", 0.38), ("groove_feel", 11.0), ("groove_vary", 0.05), ("groove_ghosts", 0.55)])
@@ -269,7 +269,7 @@ pub fn all(take: usize) -> Vec<Patch> {
                 "finger:root*86=6 . . . . . . . . . . . . . . . | . . . . . . . . finger:low_seventh*80=4 . . . . . . .",
             ),
         // The hand hits the board between the notes. 150 to 220 bpm; swings by itself.
-        upright("Slap Shuffle", "Grooves", [-5.0, -10.8, -0.9])
+        upright("Slap Shuffle", "Grooves", [-5.0, -11.7, -0.9])
             .on(&["groove"])
             .pick("strings_kind", "Gut")
             .pick("bass_chord", "6")

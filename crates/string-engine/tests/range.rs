@@ -83,10 +83,10 @@ fn a_harder_touch_is_louder_and_brighter_and_never_something_else() {
             assert!(louder, "{kind:?} {take} {}: {ladder:.2?}", style.key);
             // A knock is as bright as the place it is on, slides and hammers have the finger's noise in it.
             // All six strings of a splash and a bass that dives get as much more of the lows, and the foot
-            // opens a quack the same way whatever the touch: about even. Harmonics, a choked chord and a line
-            // under the palm drive the amp, which holds its highs back (0.2 to 0.6 dB), and a slapped string has
-            // all its highs at any force.
-            let even = if ["splash", "drop", "quack", "choke", "harmonic", "line", "slap"].contains(&style.key) { 1.0 } else { 0.0 };
+            // opens a quack the same way whatever the touch: about even. Harmonics, a chuck, a choked chord and a
+            // line under the palm drive the amp, which holds its highs back (0.04 to 0.6 dB), and a slapped string
+            // has all its highs at any force.
+            let even = if ["splash", "drop", "quack", "choke", "chuck", "harmonic", "line", "slap"].contains(&style.key) { 1.0 } else { 0.0 };
             let brighter = ladder[4].2 > ladder[1].2 - even || ["bow", "knock", "slide", "hammer"].contains(&style.key);
             assert!(brighter, "{kind:?} {take} {}: {ladder:.2?}", style.key);
         }

@@ -58,7 +58,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("strings_sustain", 0.75)])
             .unit("comp", &[("amount", 0.8), ("speed", 0.5)])
             .all(&[("amp_drive", 0.78), ("hand_release", 120.0), ("groove_feel", 6.0)])
-            .loud([-4.4, -4.0])
+            .loud([-5.6, -4.0])
             .plays(
                 0,
                 "Conversation",
@@ -135,7 +135,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("hand_place", 0.9), ("hand_hard", 1.0), ("hand_release", 22.0), ("hand_mute", 0.03), ("chord_strum", 0.5)])
             .all(&[("pickup_tone", 0.95), ("pickup_height", 0.7), ("amp_drive", 0.3), ("play_human", 0.12)])
             .all(&[("groove_ghosts", 0.3), ("master_clip", 0.25)])
-            .loud([-12.3, -10.2])
+            .loud([-14.2, -10.2])
             .plays(
                 0,
                 "Left and right",
@@ -175,7 +175,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .unit("fuzz", &[("gain", 0.35), ("tone", 0.5), ("starve", 0.15), ("level", -2.0)])
             .unit("phaser", &[("rate", 0.09), ("depth", 0.9), ("feedback", 0.45), ("mix", 0.38)])
             .all(&[("amp_drive", 0.45), ("groove_feel", 8.0), ("groove_ghosts", 0.4), ("wah_heel", 350.0), ("wah_toe", 2600.0)])
-            .loud([-4.7, -4.7])
+            .loud([-5.2, -4.7])
             .plays(
                 0,
                 "Corridor",
@@ -206,7 +206,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("wah_toe", 3200.0)])
             .unit("fuzz", &[("gain", 0.95), ("tone", 0.7)])
             .all(&[("strings_sustain", 1.0), ("hand_release", 180.0), ("amp_drive", 0.5)])
-            .loud([-12.7, -11.7])
+            .loud([-13.5, -11.7])
             .plays(0, "Round and round", Grid::Eighth, "strum>*92=8 . . . | . . . . | strum-2>*90=8 . . . | . . . .")
             .plays(
                 1,
@@ -232,7 +232,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .unit("fuzz", &[("gain", 0.6), ("tone", 0.7), ("starve", 0.5)])
             .unit("trem", &[("sync", 1.0), ("depth", 0.7), ("shape", 1.0)])
             .all(&[("play_human", 0.0), ("amp_drive", 0.35), ("groove_vary", 0.0)])
-            .loud([-11.2, -7.9])
+            .loud([-14.1, -7.9])
             .plays(
                 0,
                 "Lunch",
@@ -261,7 +261,8 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("hand_release", 1200.0), ("play_neck", 5.0)])
             .unit("comp", &[("amount", 0.8), ("speed", 0.6)])
             .all(&[("strings_sustain", 0.9), ("strings_bright", 0.7), ("amp_drive", 0.15)])
-            .loud([-12.5, -12.1])
+            .only("bright", |p| p.with("strings_bright", 1.0))
+            .loud([-14.2, -12.1])
             .plays(
                 0,
                 "Garden",

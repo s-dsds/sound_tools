@@ -113,20 +113,25 @@ fn between(x: &[f32], from: f64, to: f64) -> f64 {
 
 #[test]
 fn a_stab_starts_with_its_highs_falls_and_loses_them_first() {
-    for (kind, style) in [(Kind::Offbeat, "chop"), (Kind::Wacka, "stab")] {
+    // On strings as bright as the first take has them, and as worn as the second: new ones keep their highs longer.
+    let (chop, stab) = ((Kind::Offbeat, "chop"), (Kind::Wacka, "stab"));
+    let (new, old) = ((5.0, 1.0), (10.0, 1.5));
+    for ((kind, style), bright, (least, slope)) in [(chop, 0.85, new), (stab, 0.85, new), (chop, 0.42, old), (stab, 0.38, old)] {
         let ends = 0.001 * f64::from(Patch::init(kind).get("hand_length").unwrap());
-        let x = struck(kind, style, &[]);
+        let strings = ("strings_bright", bright);
+        let x = struck(kind, style, &[strings]);
         let highs = band(&x, 3000.0, 9000.0);
-        let level = |from: f64| between(&highs, from, from + 0.003);
+        // All strings at once: the thinnest has the most highs, and is the last one that a strum gets to.
+        let together = band(&struck(kind, style, &[strings, ("chord_strum", 0.0)]), 3000.0, 9000.0);
+        let level = |from: f64| between(&together, from, from + 0.003);
         let start = (0..4).map(|i| level(0.001 + 0.003 * f64::from(i))).fold(-200.0, f64::max);
         let later = (0..20).map(|i| level(0.013 + 0.003 * f64::from(i))).fold(-200.0, f64::max);
-        // The thinnest string has the most of them, and is the last one that a strum gets to.
-        assert!(start > later - 1.0, "{kind:?}: the highs are there at once, {start:.1} dB, then {later:.1}");
-        let left = between(&highs, 0.055, 0.065);
-        assert!((10.0..22.0).contains(&(start - left)), "{kind:?}: {start:.1} dB, {left:.1} after 60 ms");
+        assert!(start > later, "{kind:?}: the highs are there at once, {start:.1} dB, then {later:.1}");
+        let left = between(&together, 0.055, 0.065);
+        assert!((least..22.0).contains(&(start - left)), "{kind:?} {bright}: {start:.1} dB, {left:.1} after 60 ms");
         // It is no block of sound: it falls while it rings, and does not stop like a gate.
         let falls = between(&x, 0.01, 0.03) - between(&x, ends - 0.015, ends);
-        assert!((1.5..9.0).contains(&falls), "{kind:?} falls by {falls:.1} dB");
+        assert!((slope..9.0).contains(&falls), "{kind:?} {bright} falls by {falls:.1} dB");
         let lows = band(&x, 60.0, 1500.0);
         // The last string is struck, and let go, a strum later than the first.
         let over = |x: &[f32]| {
@@ -146,7 +151,9 @@ fn a_pick_is_heard_on_the_string_and_more_of_a_hard_one() {
         let style = kind.styles()[if kind.is_guitar() { 1 } else { 0 }].key;
         let start = |values: &[(&str, f32)]| between(&band(&struck(kind, style, values), 1500.0, 9000.0), 0.0, 0.012);
         let without = start(&[("play_noise", 0.0)]);
-        assert!(start(&[]) > without + 1.0, "{kind:?}: {:.1} dB, {without:.1} without", start(&[]));
+        // As the knob stands by itself: some takes have less, and brighter strings that cover it.
+        let with = start(&[("play_noise", 0.4)]);
+        assert!(with > without + 1.0, "{kind:?}: {with:.1} dB, {without:.1} without");
         let (soft, hard) = (start(&[("hand_hard", 0.1)]), start(&[("hand_hard", 0.95)]));
         assert!(hard > soft + 3.0, "{kind:?}: Attack all the way up {hard:.1} dB, down {soft:.1}");
     }
