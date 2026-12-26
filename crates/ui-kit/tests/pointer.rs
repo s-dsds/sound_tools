@@ -3,13 +3,13 @@
 //! Needs an X11 display; skipped where there is none (CI).
 #![cfg(target_os = "linux")]
 
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
-use ui_kit::{open, App, KnobStyle, Rect, Ui, Waker, WindowOptions};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+use ui_kit::{open, App, KnobStyle, Pos, Rect, Ui, Waker, WindowOptions};
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::{
-    AtomEnum, ButtonPressEvent, ConnectionExt, EventMask, FocusOutEvent, KeyButMask, MotionNotifyEvent, NotifyDetail,
-    NotifyMode, Window, BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT, FOCUS_OUT_EVENT, MOTION_NOTIFY_EVENT,
+    AtomEnum, ButtonPressEvent, ConnectionExt, EventMask, FocusOutEvent, KeyButMask, MapState, MotionNotifyEvent,
+    NotifyDetail, NotifyMode, Window, BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT, FOCUS_OUT_EVENT, MOTION_NOTIFY_EVENT,
 };
 use x11rb::rust_connection::RustConnection;
 
@@ -26,6 +26,13 @@ struct Seen {
     clicks: u32,
     waker: Option<Waker>,
     frames: u64,
+    /// What the frames knew of the pointer: where it is, whether the button is down, and how often it went
+    /// down, came up and was taken out of the hand.
+    mouse: Pos,
+    down: bool,
+    presses: u32,
+    releases: u32,
+    let_gos: u32,
     /// One line per frame that carried pointer activity, for failure messages.
     trace: Vec<String>,
 }
@@ -37,13 +44,17 @@ impl App for Probe {
         let mut seen = self.0.lock().unwrap();
         seen.frames += 1;
         let i = ui.input;
-        if i.pressed || i.released || i.down || i.mouse_delta != ui_kit::Pos::default() {
+        if i.pressed || i.released || i.down || i.mouse_delta != Pos::default() {
             let line = format!(
                 "frame {} t={:.3} at ({:.0},{:.0}) in={} down={} pressed={} released={}",
                 seen.frames, i.time, i.mouse.x, i.mouse.y, i.mouse_in, i.down, i.pressed, i.released
             );
             seen.trace.push(line);
         }
+        (seen.mouse, seen.down) = (i.mouse, i.down);
+        seen.presses += u32::from(i.pressed);
+        seen.releases += u32::from(i.released);
+        seen.let_gos += u32::from(i.let_go);
         let style = KnobStyle { label: "Knob", value_text: "", bipolar: false, color: ui.theme.accent };
         let slide = ui.knob(Ui::id("knob"), KNOB, seen.knob, 0.5, style);
         if let Some(v) = slide.value {
@@ -73,6 +84,10 @@ fn find_window(conn: &RustConnection, parent: Window, title: &[u8], depth: u32) 
 }
 
 /// A window with a knob and a slider, plus an X connection to feed it events.
+///
+/// There is one at a time. The real pointer may rest where the windows are, and the server tells a window
+/// where it is whenever that window comes up under it, or another one that was over it goes. That is right,
+/// but it is not what the test says of the pointer.
 struct Rig {
     window: ui_kit::baseview::Window,
     conn: RustConnection,
@@ -81,6 +96,8 @@ struct Rig {
     seen: Arc<Mutex<Seen>>,
     /// Physical pixels per logical pixel.
     scale: f32,
+    /// Given back when the window is gone.
+    _turn: MutexGuard<'static, ()>,
 }
 
 impl Rig {
@@ -88,6 +105,8 @@ impl Rig {
         if std::env::var_os("DISPLAY").is_none_or(|d| d.is_empty()) {
             return None;
         }
+        static TURN: Mutex<()> = Mutex::new(());
+        let turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
         let seen = Arc::new(Mutex::new(Seen { knob: 0.5, slider: 0.5, ..Seen::default() }));
         let options = WindowOptions { title: title.to_owned(), width: 400.0, height: 200.0, ..WindowOptions::default() };
         let window = open(options, None, {
@@ -116,21 +135,21 @@ impl Rig {
         }
         let id = id.expect("the window should appear").1;
         let geometry = conn.get_geometry(id).unwrap().reply().unwrap();
-        Some(Self { window, conn, root, id, seen, scale: f32::from(geometry.width) / 400.0 })
+        Some(Self { window, conn, root, id, seen, scale: f32::from(geometry.width) / 400.0, _turn: turn })
     }
 
-    /// Sends one event and gives the window time to draw a frame with it, which may be long on a busy
-    /// machine.
     fn send(&self, event: impl Into<[u8; 32]>) {
-        let drawn = self.seen().frames;
         self.conn.send_event(false, self.id, EventMask::NO_EVENT, event).unwrap();
         self.conn.flush().unwrap();
-        std::thread::sleep(Duration::from_millis(40));
-        for _ in 0..200 {
-            if self.seen().frames > drawn {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(10));
+    }
+
+    /// Waits until a frame has seen it, however long a busy machine takes for that.
+    #[track_caller]
+    fn until(&self, what: &str, so: impl Fn(&Seen) -> bool) {
+        let begun = Instant::now();
+        while !so(&self.seen()) {
+            assert!(begun.elapsed() < Duration::from_secs(20), "never {what}\n{}", self.seen().trace.join("\n"));
+            std::thread::sleep(Duration::from_millis(2));
         }
     }
 
@@ -152,6 +171,7 @@ impl Rig {
         }
     }
 
+    #[track_caller]
     fn move_to(&self, x: f32, y: f32, held: bool) {
         let e = self.pointer(MOTION_NOTIFY_EVENT, x, y, 0, held);
         self.send(MotionNotifyEvent {
@@ -169,14 +189,31 @@ impl Rig {
             state: e.state,
             same_screen: true,
         });
+        // Whole pixels of the screen.
+        self.until("moved", |seen| seen.mouse.distance(Pos::new(x, y)) < 1.5);
     }
 
+    /// Where the pointer is: the window hears of a place only when it moves.
+    #[track_caller]
     fn press(&self, x: f32, y: f32) {
+        let before = self.seen().presses;
         self.send(self.pointer(BUTTON_PRESS_EVENT, x, y, 1, false));
+        self.until("pressed", |seen| seen.presses > before);
     }
 
+    #[track_caller]
     fn release(&self, x: f32, y: f32) {
+        let (before, held) = {
+            let seen = self.seen();
+            (seen.releases, seen.down)
+        };
         self.send(self.pointer(BUTTON_RELEASE_EVENT, x, y, 1, true));
+        if held {
+            self.until("released", |seen| seen.releases > before);
+        } else {
+            // No frame shows a release of nothing. It was heard once the window knows what came after it.
+            self.move_to(x + 4.0, y, false);
+        }
     }
 
     /// The window is told it lost keyboard focus (another window was activated, a grab, ...).
@@ -190,16 +227,32 @@ impl Rig {
         });
     }
 
-    /// Hidden and shown again; the button may come up meanwhile, which the window never hears.
+    /// Hidden and shown again with the button down; it may come up meanwhile, which the window never hears.
+    /// The pointer is anywhere after that.
+    #[track_caller]
     fn hide_and_show(&self) {
+        let before = self.seen().let_gos;
         self.window.hide().unwrap();
+        self.shown(false);
         self.seen().waker.as_ref().unwrap().let_go();
-        std::thread::sleep(Duration::from_millis(200));
         self.window.show().unwrap();
-        std::thread::sleep(Duration::from_millis(400));
+        // What the server says to a window that comes up is on its way by then, before all that is sent later.
+        self.shown(true);
+        self.until("let go", |seen| seen.let_gos > before);
     }
 
-    fn seen(&self) -> std::sync::MutexGuard<'_, Seen> {
+    /// Waits until the window is on the screen, or off it.
+    #[track_caller]
+    fn shown(&self, on: bool) {
+        let begun = Instant::now();
+        let is = || self.conn.get_window_attributes(self.id).unwrap().reply().unwrap().map_state == MapState::VIEWABLE;
+        while is() != on {
+            assert!(begun.elapsed() < Duration::from_secs(20), "never {}", if on { "shown" } else { "hidden" });
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    fn seen(&self) -> MutexGuard<'_, Seen> {
         self.seen.lock().unwrap()
     }
 }
@@ -284,8 +337,10 @@ fn a_window_that_was_hidden_holds_nothing_until_the_next_press() {
     rig.move_to(b.x, b.y, false);
     rig.press(b.x, b.y);
     rig.hide_and_show();
+    rig.move_to(b.x, b.y, false);
     rig.release(b.x, b.y);
     assert_eq!(rig.seen().clicks, 0, "a press that was let go of is no click");
+    rig.move_to(b.x, b.y, false);
     rig.press(b.x, b.y);
     rig.release(b.x, b.y);
     assert_eq!(rig.seen().clicks, 1);

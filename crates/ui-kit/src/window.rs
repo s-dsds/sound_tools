@@ -96,6 +96,9 @@ pub enum Act {
     Wheel(f32),
     Shift(bool),
     Alt(bool),
+    Ctrl(bool),
+    /// The middle button, down or up.
+    Middle(bool),
     Type(String),
     Key(Key),
     /// Does nothing for a frame.
@@ -124,6 +127,8 @@ impl Act {
             Act::Wheel(y) => input.wheel.y += y,
             Act::Shift(on) => input.shift = *on,
             Act::Alt(on) => input.alt = *on,
+            Act::Ctrl(on) => input.ctrl = *on,
+            Act::Middle(on) => input.middle_down = *on,
             Act::Type(text) => input.text.push_str(text),
             Act::Key(key) => input.keys.push(*key),
             Act::Wait => {}
