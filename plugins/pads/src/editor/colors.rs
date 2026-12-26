@@ -52,6 +52,14 @@ pub fn model_color(model: Model) -> Color {
         Model::Cymbal => 0x8fd95b,
         Model::Clap => 0xff6fa8,
         Model::Perc => 0xe0a26a,
+        // The played drums wear the same colours, a little warmer.
+        Model::PlayedKick => 0xff6a33,
+        Model::PlayedSnare => 0xffbe3a,
+        Model::PlayedTom => 0xba78ff,
+        Model::PlayedHat => 0x3ad0b0,
+        Model::PlayedCymbal => 0xa2d650,
+        Model::Stick => 0xe89a58,
+        Model::HandDrum => 0xd98a5a,
     })
 }
 

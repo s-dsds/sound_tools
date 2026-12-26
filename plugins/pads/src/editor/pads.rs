@@ -6,11 +6,12 @@
 //! button opens the pad's menu.
 
 use super::browser_panel::Purpose;
-use super::colors::{layer_color, pad_color, wants_ink, INK, PALETTE};
-use super::controls::{fit, kind_glyph, spinner, wrap_with};
+use super::colors::{layer_color, model_color, pad_color, wants_ink, INK, PALETTE};
+use super::controls::{fit, spinner, wrap_with};
+use super::glyphs::{sample_glyph, source_glyph};
 use super::{pad_code, Editor, BANK_NAMES};
 use crate::doc::{bank_of, DropAs, PadDoc};
-use drum_synth::{Model, Sound};
+use drum_synth::{Family, Model, Sound};
 use pads_engine::{BANKS, BANK_PADS};
 use std::sync::Arc;
 use ui_kit::{Align, Color, MenuItem, MouseCursor, Pos, Rect, Text, Ui};
@@ -59,20 +60,33 @@ pub fn is_drag(from_press: Pos) -> bool {
     from_press.x.hypot(from_press.y) >= DRAG_START
 }
 
+/// The rows of a menu of drum models: the played ones, then the synthesized ones, each under a
+/// heading (None).
+pub fn model_rows() -> impl Iterator<Item = (Family, Option<Model>)> {
+    Family::ALL.into_iter().flat_map(|f| std::iter::once((f, None)).chain(Model::of(f).map(move |m| (f, Some(m)))))
+}
+
+/// A row of such a menu, without what it opens.
+pub fn model_item(family: Family, model: Option<Model>) -> MenuItem {
+    match model {
+        None => MenuItem::new(family.name().to_uppercase()).with_disabled(true),
+        Some(m) => MenuItem::new(m.name()).with_swatch(model_color(m)),
+    }
+}
+
 /// The factory drums as a menu: one submenu per model, its sounds in it.
 pub fn drum_items(sounds: &[(&'static str, Sound)]) -> Vec<MenuItem> {
-    Model::ALL
-        .iter()
-        .map(|model| {
-            let children = sounds.iter().filter(|(_, s)| s.model == *model).map(|(name, _)| MenuItem::new(*name)).collect();
-            MenuItem::submenu(model.name(), children)
+    model_rows()
+        .map(|(family, model)| {
+            let children = sounds.iter().filter(|(_, s)| Some(s.model) == model).map(|(name, _)| MenuItem::new(*name)).collect();
+            MenuItem { children, ..model_item(family, model) }
         })
         .collect()
 }
 
-/// The sound at row `row` of submenu `model` of [`drum_items`].
+/// The sound at row `row` of the submenu at row `model` of [`drum_items`].
 pub fn drum_at(sounds: &[(&'static str, Sound)], model: usize, row: usize) -> Option<(&'static str, Sound)> {
-    let model = *Model::ALL.get(model)?;
+    let model = model_rows().nth(model)?.1?;
     sounds.iter().filter(|(_, s)| s.model == model).nth(row).copied()
 }
 
@@ -288,11 +302,11 @@ impl Editor {
             let c = Pos::new(gx, gy);
             match status {
                 Some(None | Some(crate::pool::SampleStatus::Loading)) => spinner(&mut ui.p, c, 3.5, self.time, if lit { INK } else { t.text_dim }),
-                Some(Some(crate::pool::SampleStatus::Failed(_))) => kind_glyph(&mut ui.p, c, 9.0, false, t.danger),
+                Some(Some(crate::pool::SampleStatus::Failed(_))) => sample_glyph(&mut ui.p, c, 9.0, t.danger),
                 _ => {
                     let color = if lit { INK } else { layer_color(layer) };
                     let color = if layer.mute { color.alpha(0.3) } else { color };
-                    kind_glyph(&mut ui.p, c, 9.0, layer.source.is_synth(), color);
+                    source_glyph(&mut ui.p, c, 10.0, &layer.source, color);
                 }
             }
             gx += 12.0;
@@ -453,17 +467,22 @@ mod tests {
     fn the_drum_menu_groups_the_factory_sounds_by_model() {
         let sounds = drum_synth::factory_sounds();
         let items = drum_items(&sounds);
-        assert_eq!(items.len(), Model::ALL.len());
+        assert_eq!(items.len(), Model::ALL.len() + Family::ALL.len());
         assert_eq!(items.iter().map(|i| i.children.len()).sum::<usize>(), sounds.len());
-        for (m, item) in items.iter().enumerate() {
-            assert_eq!(item.label, Model::ALL[m].name());
+        for (m, (item, (family, model))) in items.iter().zip(model_rows()).enumerate() {
+            let Some(model) = model else {
+                assert!(item.disabled && item.children.is_empty() && item.label == family.name().to_uppercase());
+                assert_eq!(drum_at(&sounds, m, 0), None);
+                continue;
+            };
+            assert_eq!((item.label.as_str(), model.family()), (model.name(), family));
             for (row, child) in item.children.iter().enumerate() {
                 let (name, sound) = drum_at(&sounds, m, row).unwrap();
-                assert_eq!((child.label.as_str(), sound.model), (name, Model::ALL[m]));
+                assert_eq!((child.label.as_str(), sound.model), (name, model));
             }
         }
-        assert_eq!(drum_at(&sounds, 0, 0).unwrap().0, "Kick");
-        assert_eq!(drum_at(&sounds, 0, 99), None);
+        assert_eq!(drum_at(&sounds, 1, 0).unwrap().1.model, Model::PlayedKick, "the played ones come first");
+        assert_eq!(drum_at(&sounds, 1, 99), None);
         assert_eq!(drum_at(&sounds, 99, 0), None);
     }
 

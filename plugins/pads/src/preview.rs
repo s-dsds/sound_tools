@@ -1,14 +1,15 @@
 //! Pictures of a synthesized drum for the editor: its waveform, and how its spectrum moves over
 //! time, from one hit rendered offline.
 //!
-//! The hit is rendered at a low sample rate (the picture needs nothing above 10 kHz) and drawn
-//! over a fixed span picked from a few round lengths, so making a sound shorter or longer shows
-//! as such instead of the picture stretching to fit.
+//! The hit is rendered at the lowest rate a host plays at: the drums are made for that and up, so
+//! the picture shows what is heard, although it needs nothing above 10 kHz. It is drawn over a
+//! fixed span picked from a few round lengths, so making a sound shorter or longer shows as such
+//! instead of the picture stretching to fit.
 
 use drum_synth::{render, Hit, Sound};
 
 /// Sample rate of the rendered hit.
-pub const RATE: f64 = 22_050.0;
+pub const RATE: f64 = 44_100.0;
 /// Longest hit rendered, in seconds.
 pub const MAX_SECONDS: f64 = 2.0;
 /// Columns of the waveform.
@@ -22,7 +23,7 @@ pub const HIGH_HZ: f64 = 10_000.0;
 /// Levels this far below the loudest point of the spectrum are drawn as nothing.
 pub const RANGE_DB: f32 = 60.0;
 /// Analysis window of the spectrum, in samples.
-const WINDOW: usize = 512;
+const WINDOW: usize = 1024;
 /// The spans a picture can have, in seconds.
 const SPANS: [f32; 5] = [0.25, 0.5, 1.0, 1.5, 2.0];
 
@@ -176,7 +177,7 @@ mod tests {
     #[test]
     fn a_sine_lights_the_band_holding_its_frequency() {
         let hz = 1000.0;
-        let mono: Vec<f32> = (0..22_050).map(|i| (std::f64::consts::TAU * hz * i as f64 / RATE).sin() as f32).collect();
+        let mono: Vec<f32> = (0..RATE as usize).map(|i| (std::f64::consts::TAU * hz * i as f64 / RATE).sin() as f32).collect();
         let picture = spectrum(&mono, mono.len());
         let loudest = (0..BANDS).max_by(|&a, &b| picture[STEPS / 2][a].total_cmp(&picture[STEPS / 2][b])).unwrap();
         let ratio = (HIGH_HZ / LOW_HZ).powf(1.0 / BANDS as f64);
@@ -187,8 +188,8 @@ mod tests {
 
     #[test]
     fn a_kick_sits_low_and_a_closed_hat_high() {
-        let kick = make(&sound("Kick"));
-        let hat = make(&sound("Closed hat"));
+        let kick = make(&sound("Synth kick"));
+        let hat = make(&sound("Synth closed hat"));
         assert!(centre_band(&kick) + 10.0 < centre_band(&hat), "{} vs {}", centre_band(&kick), centre_band(&hat));
         assert_eq!((kick.wave.len(), kick.spectrum.len()), (COLUMNS, STEPS));
         assert!(kick.wave.iter().any(|[lo, hi]| hi - lo > 0.1), "the kick is drawn");
@@ -200,11 +201,23 @@ mod tests {
         assert_eq!(span_for(0.25), 0.25);
         assert_eq!(span_for(0.6), 1.0);
         assert_eq!(span_for(9.0), 2.0);
-        let hat = make(&sound("Closed hat"));
+        let hat = make(&sound("Synth closed hat"));
         assert!(hat.seconds < hat.span && hat.span == 0.25, "{} in {}", hat.seconds, hat.span);
         let crash = make(&Sound::new(Model::Cymbal));
         assert_eq!(crash.span, 2.0);
         assert!(crash.seconds <= MAX_SECONDS as f32 + 0.02);
+    }
+
+    #[test]
+    fn every_drum_of_every_kit_dies_away_in_its_picture() {
+        for kit in drum_synth::kits() {
+            for (name, sound) in kit.sounds {
+                let p = make(&sound);
+                let height = |part: &[[f32; 2]]| part.iter().fold(0.0f32, |m, [lo, hi]| m.max(hi - lo));
+                let (whole, end) = (height(&p.wave), height(&p.wave[COLUMNS * 19 / 20..]));
+                assert!(end < 0.25 * whole, "{} {name}: {end} at the end of {whole}", kit.name);
+            }
+        }
     }
 
     #[test]

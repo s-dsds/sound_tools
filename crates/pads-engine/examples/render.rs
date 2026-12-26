@@ -291,8 +291,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     engine.controls.room_decay = 0.7;
     engine.controls.room_damp = 0.55;
     engine.controls.glue = 0.3;
-    // Some headroom: at full volume, stacked full-velocity hits come within 1 dB of full scale.
-    engine.controls.volume = 0.8;
+    // The -3 dB the plugin starts with: at full volume, stacked full-velocity hits go 2 dB over.
+    engine.controls.volume = 0.7079;
     engine.controls.humanize = 0.3;
     let mut player = Player::new(engine);
 

@@ -2,6 +2,8 @@
 
 use super::{lock, Core};
 use crate::doc::{self, Document, View};
+use crate::params;
+use pads_engine::ReadyKit;
 use std::collections::VecDeque;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -9,11 +11,21 @@ use std::sync::Arc;
 /// Undo steps kept.
 pub const HISTORY: usize = 64;
 
+/// Values of the parameters in [`params::BUS`].
+type Bus = [f64; params::BUS.len()];
+
+/// A document undo or redo goes back to.
+pub(super) struct Step {
+    pub(super) doc: Arc<Document>,
+    /// What the main bus was set to with it, where the change was a ready-made kit, which sets that too.
+    bus: Option<Bus>,
+}
+
 /// The document and its undo history.
 pub(super) struct History {
     pub(super) doc: Arc<Document>,
-    pub(super) undo: VecDeque<Arc<Document>>,
-    pub(super) redo: Vec<Arc<Document>>,
+    pub(super) undo: VecDeque<Step>,
+    pub(super) redo: Vec<Step>,
     /// While a gesture is open: whether it has pushed its undo step yet.
     pub(super) gesture: Option<bool>,
 }
@@ -48,7 +60,7 @@ impl History {
         };
         let mut trimmed = false;
         if push {
-            self.undo.push_back(previous);
+            self.undo.push_back(Step { doc: previous, bus: None });
             if self.undo.len() > HISTORY {
                 self.undo.pop_front();
                 trimmed = true;
@@ -61,7 +73,7 @@ impl History {
 
     /// Every document kept: the current one and those undo and redo go back to.
     pub(super) fn all(&self) -> impl Iterator<Item = &Arc<Document>> {
-        std::iter::once(&self.doc).chain(&self.undo).chain(&self.redo)
+        std::iter::once(&self.doc).chain(self.undo.iter().chain(&self.redo).map(|s| &s.doc))
     }
 }
 
@@ -143,24 +155,60 @@ impl Core {
     }
 
     fn step(&self, back: bool) -> bool {
-        {
+        let bus = {
             let mut history = lock(&self.history);
             history.gesture = None;
             let target = if back { history.undo.pop_back() } else { history.redo.pop() };
             let Some(target) = target else { return false };
             let view = history.doc.view.clone();
-            let current = std::mem::replace(&mut history.doc, with_view(&target, view));
+            let current = std::mem::replace(&mut history.doc, with_view(&target.doc, view));
+            let current = Step { doc: current, bus: target.bus.map(|_| self.bus()) };
             if back {
                 history.redo.push(current);
             } else {
                 history.undo.push_back(current);
             }
-        }
+            target.bus
+        };
         // Undo and redo only move documents between the stacks: every sample they use is still
         // in use.
         self.document_changed(false);
         self.mark_dirty();
+        if let Some(bus) = bus {
+            self.set_bus(bus);
+        }
         true
+    }
+
+    /// Replaces the kit with a ready-made one, its room and bus settings too, or with an empty one,
+    /// as one undo step that brings all of it back. The keys, the view, the volume and the trims stay.
+    pub fn take_ready_kit(&self, ready: Option<&ReadyKit>) {
+        let before = self.bus();
+        self.end_gesture();
+        let was = self.doc();
+        // An empty kit wants nothing: it stands where the last one stood.
+        let kit = ready.map_or_else(|| Document { room: was.room, ..Document::empty() }, Document::from_ready);
+        self.edit(|doc| doc.take_kit(kit));
+        let Some(ready) = ready else { return };
+        if !Arc::ptr_eq(&was, &self.doc()) {
+            if let Some(step) = lock(&self.history).undo.back_mut().filter(|s| Arc::ptr_eq(&s.doc, &was)) {
+                step.bus = Some(before);
+            }
+        }
+        self.set_bus(params::bus_values(&ready.bus));
+    }
+
+    fn bus(&self) -> Bus {
+        params::BUS.map(|i| self.params.get(i))
+    }
+
+    /// Sets the parameters of the main bus from the editor, those that change.
+    fn set_bus(&self, values: Bus) {
+        for (i, v) in params::BUS.into_iter().zip(values) {
+            if self.params.get(i) != v {
+                self.param_set(i, v);
+            }
+        }
     }
 
     /// Forgets every undo and redo step.

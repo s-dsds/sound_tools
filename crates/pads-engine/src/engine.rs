@@ -5,7 +5,7 @@
 //!
 //! voices of a pad ─ sum ─ drive ─ tilt ─ level · pan · trims ─┬─▶ its output bus
 //!                                                             └─ × send ─▶ room
-//! main bus = pads on output 1 + room · Controls::room ─ glue ─ clip ─ (+ audition) ─ × volume
+//! main bus = pads on output 1 + room · Controls::room ─ glue ─ grit ─ clip ─ (+ audition) ─ × volume
 //! ```
 //!
 //! Other buses carry their pads' sums untouched. Pads without sounding voices cost nothing, and
@@ -18,12 +18,16 @@
 //! frees memory.
 
 use crate::glue::Glue;
-use crate::kit::{factory_kit, lp, pp, Kit, Layer, BANK_PADS, LAYERS, LAYER_SPECS, OUTPUTS, PADS, PAD_PARAMS, PAD_SPECS};
-use crate::room::{Room, RoomParams};
+use crate::grit::Grit;
+use crate::kits::factory_kit;
+use crate::kit::{lp, pp, Kit, Layer, Source, BANK_PADS, LAYERS, LAYER_SPECS, OUTPUTS, PADS, PAD_PARAMS, PAD_SPECS};
+use crate::room::RoomParams;
+use crate::rooms::Rooms;
 use crate::tools::{db, finite_or_zero, pan_gains, Clip, Clipper, Drive, Rng, Saturator};
 use crate::voice::{Start, Trim, Variation, Voice};
 use dsp_kit::filter::{one_pole_coef, OnePole};
 use crate::interp::Interp;
+use drum_synth::Family;
 use sample_kit::SampleData;
 use std::sync::Arc;
 
@@ -37,6 +41,11 @@ const CHOKE_TIME: f64 = 0.008;
 const MONO_TIME: f64 = 0.005;
 const STEAL_TIME: f64 = 0.003;
 const ALL_OFF_TIME: f64 = 0.010;
+/// Hits of one played drum that ring over each other. A model of a cymbal is dear, and what a ride
+/// still says of the seventh hit back is lost in the six after it; it leaves slowly all the same.
+/// The synthesized ones cost next to nothing and are not counted.
+const PLAYED_RINGING: usize = 6;
+const PLAYED_FADE: f64 = 0.25;
 /// Humanize at 1: level and pitch spread of a hit, and how late it can come.
 const HUMANIZE_DB: f32 = 1.5;
 const HUMANIZE_SEMITONES: f32 = 0.1;
@@ -111,6 +120,9 @@ pub struct Controls {
     pub room_damp: f32,
     /// 0..=1: bus compression on the main output.
     pub glue: f32,
+    /// 0..=1: how hot the main output goes onto tape: a hump in the lows, rounder peaks, less top.
+    /// At 0 there is no tape.
+    pub grit: f32,
     /// 0..=1: soft-clip drive on the main output.
     pub clip: f32,
     /// 0..=1: how much each hit varies: every layer comes 0..3 ms late, synth layers vary as
@@ -129,6 +141,7 @@ impl Default for Controls {
             room_decay: 0.8,
             room_damp: 0.5,
             glue: 0.0,
+            grit: 0.0,
             clip: 0.0,
             humanize: 0.0,
             trims: [PadTrim::default(); BANK_PADS],
@@ -147,6 +160,7 @@ impl Controls {
             room_decay: fit(self.room_decay, 0.1, 4.0, d.room_decay),
             room_damp: fit(self.room_damp, 0.0, 1.0, d.room_damp),
             glue: fit(self.glue, 0.0, 1.0, d.glue),
+            grit: fit(self.grit, 0.0, 1.0, d.grit),
             clip: fit(self.clip, 0.0, 1.0, d.clip),
             humanize: fit(self.humanize, 0.0, 1.0, d.humanize),
             trims: self.trims.map(|t| t.clamped()),
@@ -284,9 +298,10 @@ pub struct Engine {
     pad_sum: [Vec<f32>; 2],
     send: [Vec<f32>; 2],
     wet: [Vec<f32>; 2],
-    room: Room,
+    room: Rooms,
     room_gain: f32,
     glue: Glue,
+    grit: Grit,
     clipper: Clipper,
     volume: f32,
     audition: Option<Audition>,
@@ -327,9 +342,10 @@ impl Engine {
             pad_sum: buffer(),
             send: buffer(),
             wet: buffer(),
-            room: Room::new(sr),
+            room: Rooms::new(sr, max_block),
             room_gain: 0.0,
             glue: Glue::new(sr),
+            grit: Grit::new(sr),
             clipper: Clipper::default(),
             volume: 1.0,
             audition: None,
@@ -406,6 +422,7 @@ impl Engine {
     }
 
     fn load_pad_values(&mut self) {
+        self.room.choose(self.kit.room);
         for (state, pad) in self.pads.iter_mut().zip(&self.kit.pads) {
             state.values = std::array::from_fn(|i| PAD_SPECS[i].sanitize(pad.values[i]));
         }
@@ -517,6 +534,7 @@ impl Engine {
         self.room.clear();
         self.room_gain = 0.0;
         self.glue.reset();
+        self.grit.reset();
         self.clipper.reset();
         self.volume = self.controls.clamped().volume;
         self.audition = None;
@@ -615,6 +633,9 @@ impl Engine {
             if !layer.source.is_synth() && layer.source.frames().is_none() {
                 continue;
             }
+            if matches!(&layer.source, Source::Synth(s) if s.model.family() == Family::Played) {
+                self.thin_out(pad, i);
+            }
             let values = layer_values(layer);
             let delay_ms = values[lp::DELAY] + offset_ms;
             let wait = (f64::from(delay_ms) * 1e-3 * self.sample_rate).round() as u32;
@@ -643,6 +664,16 @@ impl Engine {
     fn trim(&self, pad: usize) -> Trim {
         let t = if pad < BANK_PADS { self.controls.trims[pad].clamped() } else { PadTrim::default() };
         Trim { tune: t.tune, decay: t.decay }
+    }
+
+    /// Lets the oldest hit of a played drum go when [`PLAYED_RINGING`] of them sound.
+    fn thin_out(&mut self, pad: usize, layer: usize) {
+        let ringing = |v: &&mut Voice| v.active && !v.fading && v.pad == pad && v.layer == layer;
+        if self.voices.iter_mut().filter(ringing).count() >= PLAYED_RINGING {
+            if let Some(v) = self.voices.iter_mut().filter(ringing).min_by_key(|v| v.stamp) {
+                v.fade(PLAYED_FADE);
+            }
+        }
     }
 
     /// A slot for a new voice: a free one while fewer than [`VOICES`] play, after stealing one
@@ -922,17 +953,18 @@ impl Engine {
         self.dirty[0] = n;
     }
 
-    /// Glue, clip, audition and volume on the main bus.
+    /// Glue, grit, clip, audition and volume on the main bus.
     ///
-    /// The glue, the clipper and the volume glide carry state from frame to frame; when nothing
+    /// The glue, the tape, the clipper and the volume glide carry state from frame to frame; when nothing
     /// was written they still go through the silent frames (or are already where silence would
     /// leave them), so the output does not depend on the block size.
     fn render_main(&mut self, n: usize, c: &Controls) {
         let clip = Clip::new(c.clip);
         if clip.is_none() {
             self.clipper.reset();
-        } else if !self.written[0] && !self.clipper.at_rest() {
-            // Its first silent frame still sounds: the bus is silent up to here, so clip it.
+        }
+        if !self.written[0] && (self.grit.rings() || (clip.is_some() && !self.clipper.at_rest())) {
+            // What comes last still sounds: the bus is silent up to here, so pass that through.
             self.written[0] = true;
             self.dirty[0] = n;
         }
@@ -940,6 +972,11 @@ impl Engine {
         let (main_l, main_r) = (&mut main_l[..n], &mut main_r[..n]);
         if self.written[0] {
             self.glue.process(main_l, main_r, c.glue);
+            self.grit.process(main_l, main_r, c.grit);
+            if self.grit.rings() {
+                // The tape goes on where the last pad ended within the block.
+                self.dirty[0] = n;
+            }
             if let Some(clip) = clip {
                 for (l, r) in main_l.iter_mut().zip(main_r.iter_mut()) {
                     *l = self.clipper.tick(0, *l, &clip);
@@ -948,6 +985,7 @@ impl Engine {
             }
         } else {
             self.glue.rest(n, c.glue);
+            self.grit.rest();
         }
 
         if self.audition.is_some() || self.audition_tail_pos < self.audition_tail_len {

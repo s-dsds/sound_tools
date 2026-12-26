@@ -28,3 +28,7 @@ path = "examples/demo.rs"
 [[example]]
 name = "drum-bench"
 path = "examples/bench.rs"
+
+[[example]]
+name = "drum-render"
+path = "examples/render.rs"

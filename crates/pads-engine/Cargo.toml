@@ -7,6 +7,7 @@ authors.workspace = true
 license.workspace = true
 
 [dependencies]
+amp-kit = { path = "../amp-kit" }
 dsp-kit = { path = "../dsp-kit" }
 drum-synth = { path = "../drum-synth" }
 sample-kit = { path = "../sample-kit" }

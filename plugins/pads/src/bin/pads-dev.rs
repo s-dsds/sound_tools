@@ -3,7 +3,7 @@
 //! pads-dev [--snapshot OUT.png] [--empty] [--sample N=FILE]... [--select N] [--hit N[,N...]]
 //!   [--set PARAM=VALUE]... [--rename N=NAME]... [--add-sample N=FILE]... [--add-drum N=SOUND]...
 //!   [--layer-set N/L/KEY=VALUE]... [--mute N/L]... [--layer L] [--grid PARTS] [--zoom FROM:TO]
-//!   [--browser [DIR]] [--kit-save] [--settings] [--menu N]
+//!   [--browser [DIR]] [--kit-save] [--settings] [--kits] [--menu N]
 //!
 //! Pads are numbered 1 to 64 (bank A is 1 to 16), layers 1 to 8. `--empty` starts from an empty
 //! kit instead of the factory one, `--sample 5=/path/kick.wav` puts a file on pad 5 (as if
@@ -15,7 +15,7 @@
 //! sound by name), `--layer-set 1/2/vel_lo=64` sets a layer parameter, `--mute 1/2` mutes one,
 //! `--layer 2` shows the selected pad's second layer, `--grid 16` slices on a grid instead of
 //! at transients, `--zoom 0:96000` shows those frames of the sample, `--browser` opens the
-//! browser (in DIR), `--kit-save` the browser to save the kit, `--settings` the settings,
+//! browser (in DIR), `--kit-save` the browser to save the kit, `--settings` the settings, `--kits` the ready-made kits,
 //! `--menu 3` pad 3's menu.
 //!
 //! With `--snapshot` the window saves its fourth frame as a PNG and closes; before it opens, the
@@ -56,6 +56,7 @@ struct Show {
     browser: bool,
     kit_save: bool,
     settings: bool,
+    kits: bool,
     menu: Option<usize>,
 }
 
@@ -124,6 +125,7 @@ fn main() {
                 show.zoom = Some((from.parse().expect("--zoom needs frames"), to.parse().expect("--zoom needs frames")));
             }
             "--settings" => show.settings = true,
+            "--kits" => show.kits = true,
             "--kit-save" => show.kit_save = true,
             "--menu" => show.menu = Some(pad_index(&value("a pad number"))),
             other => panic!("unknown argument {other}"),
@@ -222,6 +224,9 @@ fn main() {
             }
             if show.kit_save {
                 editor.show_kit_save();
+            }
+            if show.kits {
+                editor.show_kits();
             }
             if show.settings {
                 editor.show_settings();

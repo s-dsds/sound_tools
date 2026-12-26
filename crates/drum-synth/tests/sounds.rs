@@ -35,7 +35,9 @@ fn every_factory_sound_peaks_between_minus_12_and_0_dbfs_at_full_velocity() {
         let x = play(&s, Hit::default(), 12.0);
         assert!(x.iter().all(|v| v.is_finite()), "{name} is not finite");
         let p = to_db(peak(&x));
-        assert!(p > -12.0 && p < 0.0, "{name} peaks at {p:.1} dBFS");
+        // A brush drawn over the head is a soft sound whoever plays it.
+        let least = if name == "Brush sweep" { -20.0 } else { -12.0 };
+        assert!(p > least && p < 0.0, "{name} peaks at {p:.1} dBFS");
     }
 }
 
@@ -71,6 +73,9 @@ fn a_choke_fades_every_factory_sound_out_cleanly_in_its_time() {
         // The choke only ever turns the hit down, and smoothly: 60 dB down by the end of the fade.
         for (i, (c, f)) in out.iter().zip(&free).enumerate().skip(2400) {
             assert!(c.abs() <= f.abs() + 1e-6, "{name} is louder choked at frame {i}");
+        }
+        if free.len() < 3360 {
+            continue; // gone by itself in that time
         }
         let before = peak(&free[2400..3360]);
         let late = peak(&out[3360.min(out.len())..]);
@@ -109,23 +114,45 @@ fn the_factory_sounds_start_each_model_with_its_default_and_have_unique_names() 
     assert_eq!(models, Model::ALL.to_vec());
 }
 
+/// Every kit, the synthetic one included, has the same drums on the same pads.
 #[test]
-fn the_default_kit_follows_the_general_midi_layout() {
+fn every_kit_follows_the_general_midi_layout() {
     use Model::*;
-    let kit = factory_kit();
-    let want = [Kick, Perc, Snare, Clap, Snare, Tom, Hat, Tom, Hat, Tom, Hat, Tom, Tom, Cymbal, Tom, Cymbal];
-    for ((name, s), model) in kit.iter().zip(want) {
-        assert_eq!(s.model, model, "{name}");
-        assert_eq!(*s, s.sanitized(), "{name} has values out of range");
+    let names = factory_kit().map(|(n, _)| n);
+    let synthetic = kits().last().unwrap();
+    assert_eq!(synthetic.name, "Synthetic");
+    for kit in kits() {
+        let old = kit.name == "Synthetic";
+        let want = if old {
+            [Kick, Perc, Snare, Clap, Snare, Tom, Hat, Tom, Hat, Tom, Hat, Tom, Tom, Cymbal, Tom, Cymbal]
+        } else {
+            let (k, s, t, h, c) = (PlayedKick, PlayedSnare, PlayedTom, PlayedHat, PlayedCymbal);
+            [k, Stick, s, Stick, s, t, h, t, h, t, h, t, t, c, t, c]
+        };
+        for (i, ((name, s), model)) in kit.sounds.iter().zip(want).enumerate() {
+            // The second snare of the reggae kit is a timbale.
+            let model = if kit.name == "One Drop" && i == 4 { PlayedTom } else { model };
+            assert_eq!((*name, s.model), (names[i], model), "{}", kit.name);
+            assert_eq!(*s, s.sanitized(), "{} {name} has values out of range", kit.name);
+        }
+        // Closed, pedal and open hat are the same pair of cymbals.
+        let hats = [6, 8, 10].map(|k| kit.sounds[k].1);
+        for key in if old { ["tune", "tone", "character"] } else { ["tune", "tone", "weight"] } {
+            assert!(hats.iter().all(|h| h.get(key) == hats[0].get(key)), "{}: hats differ in {key}", kit.name);
+        }
+        assert!(!kit.about.is_empty() && kit.about.chars().count() <= 130, "{}", kit.name);
     }
-    // Toms from the floor up.
-    let toms: Vec<f32> = [5, 7, 9, 11, 12, 14].iter().map(|&k| kit[k].1.get("tune")).collect();
-    assert!(toms.windows(2).all(|w| w[0] < w[1]), "{toms:?}");
-    // Closed, pedal and open hat are the same pair of cymbals.
-    let (closed, pedal, open) = (kit[6].1, kit[8].1, kit[10].1);
-    for key in ["tune", "tone", "character"] {
-        assert!(closed.get(key) == pedal.get(key) && closed.get(key) == open.get(key), "hats differ in {key}");
+    assert_eq!(kits()[0].sounds, factory_kit());
+}
+
+#[test]
+fn the_models_know_their_family_and_have_their_own_names_and_keys() {
+    for (i, m) in Model::ALL.iter().enumerate() {
+        assert!(Model::ALL[..i].iter().all(|o| o.key() != m.key() && o.name() != m.name()), "{m:?}");
+        assert_eq!(m.family() == Family::Synth, m.name().starts_with("Synth "), "{m:?}");
     }
+    let both: Vec<Model> = Family::ALL.iter().flat_map(|f| Model::of(*f)).collect();
+    assert_eq!(both.len(), Model::ALL.len());
 }
 
 #[test]
@@ -133,7 +160,11 @@ fn softer_hits_are_quieter_and_duller() {
     for (name, s) in factory_sounds() {
         // Soft snare hits are mostly wires, which is right and makes a whole ghost note bright;
         // the head under them must still be struck duller.
-        let s = if s.model == Model::Snare { s.with("snares", 0.0) } else { s };
+        let s = match s.model {
+            Model::Snare => s.with("snares", 0.0),
+            Model::PlayedSnare => s.with("wires", 0.0),
+            _ => s,
+        };
         let hits: Vec<Vec<f32>> = [0.3, 0.6, 1.0].iter().map(|&v| play(&s, at(v), 1.0)).collect();
         let loud: Vec<f32> = hits.iter().map(|x| loudness(x, SR)).collect();
         assert!(loud[0] < loud[1] - 3.0 && loud[1] < loud[2] - 2.0, "{name}: loudness {loud:?}");
@@ -163,7 +194,7 @@ fn without_vary_a_hit_repeats_exactly_and_with_it_hits_differ_by_a_little() {
 
 #[test]
 fn tune_moves_the_pitch_by_the_interval_asked() {
-    for (name, low, high) in [("Tom", 60.0, 400.0), ("Snare", 120.0, 500.0), ("Conga", 150.0, 700.0), ("Cowbell", 300.0, 1200.0)] {
+    for (name, low, high) in [("Synth tom", 60.0, 400.0), ("Synth snare", 120.0, 500.0), ("Synth conga", 150.0, 700.0), ("Synth cowbell", 300.0, 1200.0)] {
         let s = sound(name);
         let base = fundamental(&play(&s, Hit::default(), 0.5), SR, low, high).unwrap();
         for semitones in [-5.0, 7.0] {
@@ -215,7 +246,7 @@ fn a_larger_decay_scale_rings_longer_for_every_model() {
 
 #[test]
 fn the_kick_drops_in_pitch_onto_a_deep_note() {
-    for name in ["Kick", "Punchy kick", "Long sub kick"] {
+    for name in ["Synth kick", "Punchy kick", "Long sub kick"] {
         let x = play(&sound(name), Hit::default(), 1.0);
         let note = fundamental(&x, SR, 30.0, 120.0).unwrap();
         assert!((40.0..70.0).contains(&note), "{name} settles at {note:.1} Hz");
@@ -229,7 +260,7 @@ fn the_kick_drops_in_pitch_onto_a_deep_note() {
 
 #[test]
 fn the_snare_has_a_tonal_body_and_wires_that_outlast_the_crack() {
-    for name in ["Snare", "Tight snare", "Deep snare"] {
+    for name in ["Synth snare", "Tight snare", "Deep snare"] {
         let x = play(&sound(name), Hit::default(), 2.0);
         let note = fundamental(&x, SR, 120.0, 400.0).unwrap();
         assert!((140.0..300.0).contains(&note), "{name} body at {note:.1} Hz");
@@ -239,7 +270,7 @@ fn the_snare_has_a_tonal_body_and_wires_that_outlast_the_crack() {
         assert!(share_above(&x, 3000.0, 2.0) > 0.1, "{name} has too little wire");
     }
     // Ghost notes: soft hits are mostly wires.
-    let s = sound("Snare");
+    let s = sound("Synth snare");
     let ghost = share_above(&play(&s, at(0.25), 1.0), 1000.0, 1.0);
     let full = share_above(&play(&s, Hit::default(), 1.0), 1000.0, 1.0);
     assert!(ghost > 0.25, "a ghost note has {ghost:.2} above 1 kHz (full: {full:.2})");
@@ -247,7 +278,7 @@ fn the_snare_has_a_tonal_body_and_wires_that_outlast_the_crack() {
 
 #[test]
 fn toms_ring_low_and_long_from_the_floor_up() {
-    let kit = factory_kit();
+    let kit = kits().last().unwrap().sounds;
     let mut last = 0.0;
     for k in [5, 7, 9, 11, 12, 14] {
         let (name, s) = kit[k];
@@ -262,21 +293,21 @@ fn toms_ring_low_and_long_from_the_floor_up() {
 
 #[test]
 fn the_closed_hat_is_much_shorter_than_the_open_hat_and_both_are_bright() {
-    let closed = play(&sound("Closed hat"), Hit::default(), 4.0);
-    let open = play(&sound("Open hat"), Hit::default(), 4.0);
+    let closed = play(&sound("Synth closed hat"), Hit::default(), 4.0);
+    let open = play(&sound("Synth open hat"), Hit::default(), 4.0);
     let (c, o) = (time_to_drop(&closed, SR, 40.0).unwrap(), time_to_drop(&open, SR, 40.0).unwrap());
     assert!(c < 0.12 && o > 0.5 && o > 5.0 * c, "closed {c:.2} s, open {o:.2} s");
     for (name, x) in [("closed", &closed), ("open", &open)] {
         let bright = share_above(x, 3000.0, 4.0);
         assert!(bright > 0.6, "{name} hat has {bright:.2} above 3 kHz");
     }
-    let pedal = play(&sound("Pedal hat"), Hit::default(), 4.0);
+    let pedal = play(&sound("Synth pedal hat"), Hit::default(), 4.0);
     assert!(share_above(&pedal, 3000.0, 4.0) < share_above(&closed, 3000.0, 4.0), "the pedal hat is not duller");
 }
 
 #[test]
 fn the_crash_blooms_then_darkens() {
-    let x = play(&sound("Crash"), Hit::default(), 6.0);
+    let x = play(&sound("Synth crash"), Hit::default(), 6.0);
     let (start, bloom, late) = (centroid_at(&x, 0.0), centroid_at(&x, 0.2), centroid_at(&x, 2.5));
     assert!(bloom > start * 1.3, "centroid {start:.0} Hz at the hit, {bloom:.0} Hz at 200 ms");
     assert!(late < bloom * 0.9, "centroid {bloom:.0} Hz at 200 ms, {late:.0} Hz at 2.5 s");
@@ -286,7 +317,7 @@ fn the_crash_blooms_then_darkens() {
 
 #[test]
 fn a_clap_is_several_claps_then_a_room() {
-    for name in ["Clap", "Room clap"] {
+    for name in ["Synth clap", "Room clap"] {
         let x = play(&sound(name), Hit::default(), 2.0);
         let claps = onsets(&x, SR, 6.0, 0.002);
         let early = claps.iter().filter(|&&t| t < 0.05).count();
@@ -306,12 +337,11 @@ fn rendering_in_blocks_of_1_17_or_256_frames_gives_the_same_samples() {
             voice.start(&s, hit);
             let mut out = vec![];
             let (mut l, mut r) = (vec![0.0f32; block], vec![0.0f32; block]);
-            while out.len() < 24_000 {
+            while out.len() < 48_000 {
                 voice.render(&mut l, &mut r);
-                assert_eq!(l, r);
-                out.extend_from_slice(&l);
+                out.extend(l.iter().zip(&r).flat_map(|(l, r)| [*l, *r]));
             }
-            out.truncate(24_000);
+            out.truncate(48_000);
             outputs.push(out);
         }
         assert!(outputs[0] == outputs[1] && outputs[1] == outputs[2], "{name} depends on the block size");
@@ -320,7 +350,11 @@ fn rendering_in_blocks_of_1_17_or_256_frames_gives_the_same_samples() {
 
 #[test]
 fn a_hit_sounds_the_same_at_44_1_and_96_khz() {
+    let mut wrong = vec![];
     for (name, s) in factory_sounds() {
+        // Hard things hitting hard things are over within a few frames: a coarser rate tells a
+        // little less of them.
+        let played = s.model.family() == Family::Played;
         let a = render(&s, Hit::default(), 44_100.0, 6.0).0;
         let b = render(&s, Hit::default(), 96_000.0, 6.0).0;
         // Noise feeding long-ringing modes makes the loudness of one hit wander by half a
@@ -329,11 +363,15 @@ fn a_hit_sounds_the_same_at_44_1_and_96_khz() {
             (1..=4).map(|seed| loudness(&render(&s, Hit { vary: 0.001, seed, ..Hit::default() }, rate, 6.0).0, rate)).sum::<f32>() / 4.0
         };
         let (la, lb) = (mean_loudness(44_100.0), mean_loudness(96_000.0));
-        assert!((la - lb).abs() < 1.0, "{name}: {la:.1} LUFS at 44.1 kHz, {lb:.1} at 96 kHz");
+        if (la - lb).abs() >= if played { 1.6 } else { 1.0 } {
+            wrong.push(format!("{name}: {la:.1} LUFS at 44.1 kHz, {lb:.1} at 96 kHz"));
+        }
         let ta = time_to_drop(&a, 44_100.0, 40.0).unwrap_or(6.0);
         let tb = time_to_drop(&b, 96_000.0, 40.0).unwrap_or(6.0);
         // Within 10 %, or a frame of the 5 ms envelope for the shortest sounds.
-        assert!((ta - tb).abs() <= 0.1 * tb + 0.005, "{name}: rings {ta:.3} s at 44.1 kHz, {tb:.3} s at 96 kHz");
+        if (ta - tb).abs() > 0.1 * tb + 0.005 {
+            wrong.push(format!("{name}: rings {ta:.3} s at 44.1 kHz, {tb:.3} s at 96 kHz"));
+        }
         // The noise in a hit is drawn sample by sample, so it differs between rates as it does
         // between seeds: compare a few hits' share of energy above a few frequencies in their
         // first 300 ms.
@@ -356,10 +394,11 @@ fn a_hit_sounds_the_same_at_44_1_and_96_khz() {
                 .collect()
         };
         let (sa, sb) = (shares(44_100.0), shares(96_000.0));
-        for (a, b) in sa.iter().zip(&sb) {
-            assert!((a - b).abs() < 0.07, "{name}: shares above 0.5/2/6 kHz {sa:?} at 44.1 kHz, {sb:?} at 96 kHz");
+        if sa.iter().zip(&sb).any(|(a, b)| (a - b).abs() >= if played { 0.11 } else { 0.07 }) {
+            wrong.push(format!("{name}: shares above 0.5/2/6 kHz {sa:.3?} at 44.1 kHz, {sb:.3?} at 96 kHz"));
         }
     }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 #[test]

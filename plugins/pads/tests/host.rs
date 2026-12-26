@@ -397,14 +397,17 @@ fn exposes_the_master_controls_and_four_trims_for_each_pad_of_bank_a() {
     let mut instance = new_instance();
     let plugin = instance.plugin_handle();
     let params = plugin.get_extension::<PluginParams>().unwrap();
-    assert_eq!(params.count(&plugin), 72);
+    assert_eq!(params.count(&plugin), 73);
+    // A new instance has the bus of the kit it starts with; "reset" on a knob goes to its default.
+    let kit = pads::params::bus_values(&pads_engine::kits::kits()[0].bus);
+    let starts_at = |i: u32, default: f64| pads::params::BUS.iter().position(|b| *b == i as usize).map_or(default, |n| kit[n]);
     let mut infos = Vec::new();
     for i in 0..params.count(&plugin) {
         let mut buffer = ParamInfoBuffer::new();
         let info = params.get_info(&plugin, i, &mut buffer).unwrap();
         assert!(info.flags.contains(ParamInfoFlags::IS_AUTOMATABLE));
         assert!(!info.flags.contains(ParamInfoFlags::IS_STEPPED));
-        assert_eq!(params.get_value(&plugin, info.id), Some(info.default_value));
+        assert_eq!(params.get_value(&plugin, info.id), Some(starts_at(i, info.default_value)));
         infos.push((info.id.get(), String::from_utf8_lossy(info.name).into_owned(), info.min_value, info.max_value, info.default_value));
     }
     let master: Vec<(u32, &str)> = infos[..8].iter().map(|i| (i.0, i.1.as_str())).collect();
@@ -418,6 +421,7 @@ fn exposes_the_master_controls_and_four_trims_for_each_pad_of_bank_a() {
     assert_eq!(infos[10], (102, "Pad 1 Tune".to_owned(), -24.0, 24.0, 0.0));
     assert_eq!(infos[11], (103, "Pad 1 Decay".to_owned(), 0.1, 4.0, 1.0));
     assert_eq!((infos[71].0, infos[71].1.as_str()), (253, "Pad 16 Decay"));
+    assert_eq!(infos[72], (9, "Grit".to_owned(), 0.0, 1.0, 0.0));
 
     let text = |id: u32, value: f64| {
         let mut buffer = [0u8; 64];
@@ -744,7 +748,7 @@ fn state_round_trips_between_instances_and_sounds_the_same() {
     assert_eq!(json["doc"]["base_key"], 48);
 
     let mut b = Rig::new();
-    assert_eq!(b.param(6), 0.0);
+    assert_ne!(b.param(6), 0.5);
     assert!(b.load(&saved));
     assert_eq!((b.param(1), b.param(6), b.param(112)), (-8.0, 0.5, 3.0));
     assert_eq!(b.save(), saved);

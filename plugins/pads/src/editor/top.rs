@@ -5,7 +5,7 @@ use super::browser_panel::{KitAction, Purpose};
 use super::colors::{model_color, SAMPLE};
 use super::controls::{chevron, fit, undo_icon};
 use super::{Editor, Overlay};
-use crate::doc::{Document, MAX_NAME};
+use crate::doc::MAX_NAME;
 use crate::params::{self, DEFS};
 use drum_synth::Model;
 use ui_kit::{Align, KnobStyle, MenuItem, MouseCursor, Rect, Text, Ui};
@@ -17,8 +17,9 @@ const BUTTON_W: f32 = 80.0;
 const KIT_FIELD: &str = "kit-name";
 const KIT_MENU: &str = "kit-menu";
 
-/// Short names of the master controls, for the narrow knobs of the top bar.
-const MASTER_LABELS: [&str; params::MASTER] = ["Volume", "Room", "Size", "Decay", "Damp", "Glue", "Clip", "Humanize"];
+/// Short names of the master controls, in the order of [`params::CONTROLS`], for the narrow knobs of
+/// the top bar.
+const MASTER_LABELS: [&str; params::CONTROLS.len()] = ["Volume", "Room", "Size", "Decay", "Damp", "Glue", "Grit", "Clip", "Humanize"];
 
 /// One plain sentence about each master parameter, for the hint line.
 fn param_hint(index: usize) -> &'static str {
@@ -29,6 +30,7 @@ fn param_hint(index: usize) -> &'static str {
         params::ROOM_DECAY => "Room decay: how long the room rings.",
         params::ROOM_DAMP => "Room damping: how much faster the top of the room's tail dies away.",
         params::GLUE => "Glue: bus compression on the main output; the kit holds together and gets denser.",
+        params::GRIT => "Grit: the kit printed hot to tape; rounder peaks, a low hump and a kick with more tone in it. Off at 0.",
         params::CLIP => "Clip: soft clipping on the main output; louder and rounder, never over full scale.",
         params::HUMANIZE => "Humanize: how much each hit varies in level, pitch and timing.",
         _ => "",
@@ -50,7 +52,7 @@ impl Editor {
         // The name: four pads, lit in the colours of what they play.
         let mut title = rect.take_left(96.0);
         let logo = title.take_left(22.0).centered(20.0, 20.0);
-        let colors = [model_color(Model::Snare), model_color(Model::Hat), model_color(Model::Kick), SAMPLE];
+        let colors = [model_color(Model::PlayedSnare), model_color(Model::PlayedHat), model_color(Model::PlayedKick), SAMPLE];
         for (i, color) in colors.into_iter().enumerate() {
             let (col, row) = ((i % 2) as f32, (i / 2) as f32);
             ui.p.rrect(Rect::new(logo.x + col * 11.0, logo.y + row * 11.0, 9.0, 9.0), 2.5, color);
@@ -102,14 +104,14 @@ impl Editor {
         rect.take_right(12.0);
 
         // The master controls fill the middle.
-        let cell_w = rect.w / params::MASTER as f32;
-        for index in 0..params::MASTER {
-            let cell = Rect::new(rect.x + index as f32 * cell_w, rect.y, cell_w, rect.h);
+        let cell_w = rect.w / params::CONTROLS.len() as f32;
+        for (n, index) in params::CONTROLS.into_iter().enumerate() {
+            let cell = Rect::new(rect.x + n as f32 * cell_w, rect.y, cell_w, rect.h);
             let def = &DEFS[index];
             let value = self.core.params.get(index);
             let text = def.text(value);
             let color = if (params::ROOM..=params::ROOM_DAMP).contains(&index) { t.accent2 } else { t.accent };
-            let style = KnobStyle { label: MASTER_LABELS[index], value_text: &text, bipolar: false, color };
+            let style = KnobStyle { label: MASTER_LABELS[n], value_text: &text, bipolar: false, color };
             let slide = ui.knob(Ui::id_n(Ui::id("param"), index), cell, def.to_normalized(value), def.to_normalized(def.default), style);
             self.param_slide(index, slide);
             self.hover(ui, cell, param_hint(index));
@@ -159,7 +161,7 @@ impl Editor {
         if it.clicked {
             let items = vec![
                 MenuItem::new("Rename"),
-                MenuItem::submenu("New kit", vec![MenuItem::new("The factory kit"), MenuItem::new("An empty kit")]),
+                MenuItem::new("New kit\u{2026}"),
                 MenuItem::new("Load kit\u{2026}"),
                 MenuItem::new("Save kit\u{2026}"),
             ];
@@ -167,20 +169,16 @@ impl Editor {
         }
         match ui.menu_tree_result(Ui::id(KIT_MENU)).as_deref() {
             Some([0]) => self.start_kit_rename(ui),
-            Some([1, which]) => {
-                let fresh = if *which == 0 { Document::factory() } else { Document::empty() };
-                self.core.edit(move |doc| {
-                    doc.kit_name = fresh.kit_name;
-                    doc.pads = fresh.pads;
-                });
-                self.notify(if *which == 0 { "The factory kit (Undo brings back the one before)" } else { "An empty kit (Undo brings back the one before)" }, false);
+            Some([1]) => {
+                self.close_browser();
+                self.overlay = Overlay::Kits;
             }
             Some([2]) => self.open_browser(Purpose::Kit(KitAction::Load)),
             Some([3]) => self.open_browser(Purpose::Kit(KitAction::Save)),
             _ => {}
         }
         self.hover(ui, name_rect, "The kit's name: click to rename it. It names the kit file when you save the kit.");
-        self.hover(ui, menu, "The kit menu: rename, start a new kit, load or save a kit file.");
+        self.hover(ui, menu, "The kit menu: rename, take a ready-made kit or an empty one, choose its room, load or save a kit file.");
     }
 
     fn start_kit_rename(&mut self, ui: &mut Ui) {
@@ -255,10 +253,10 @@ mod tests {
         assert!((meter_fill(0.1) - 2.0 / 3.0).abs() < 1e-4, "-20 dB");
         assert_eq!(meter_fill(1e-4), 0.0, "-80 dB");
         assert_eq!(meter_fill(2.0), 1.0);
-        for index in 0..params::MASTER {
+        for (label, index) in MASTER_LABELS.into_iter().zip(params::CONTROLS) {
             let hint = param_hint(index);
             assert!(!hint.is_empty() && hint.chars().count() <= 120, "{}", DEFS[index].name);
-            assert!(DEFS[index].name.ends_with(MASTER_LABELS[index]), "{} is {}", DEFS[index].name, MASTER_LABELS[index]);
+            assert!(DEFS[index].name.ends_with(label), "{} is {label}", DEFS[index].name);
         }
     }
 }

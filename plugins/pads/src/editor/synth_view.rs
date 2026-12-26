@@ -7,10 +7,11 @@
 
 use super::colors::{layer_color, model_color};
 use super::controls::{select_box, spinner, Look, CELL_H};
+use super::pads::{model_item, model_rows};
 use super::Editor;
 use crate::doc::SourceDoc;
 use crate::preview::{SynthPreview, BANDS, COLUMNS, STEPS};
-use drum_synth::{Model, Sound};
+use drum_synth::Sound;
 use std::sync::Arc;
 use ui_kit::{Align, Color, Pos, Rect, Text, Ui};
 
@@ -95,15 +96,17 @@ impl Editor {
         let model_rect = row.take_left(124.0);
         row.take_left(8.0);
         let preset_rect = row.take_left(190.0);
-        let names: Vec<&str> = Model::ALL.iter().map(|m| m.name()).collect();
-        if let Some(choice) = ui.dropdown(Ui::id("synth-model"), model_rect, &names, sound.model.index()) {
-            let model = Model::ALL[choice.min(Model::ALL.len() - 1)];
+        let id = Ui::id("synth-model");
+        if select_box(ui, id, model_rect, sound.model.name(), model_color(sound.model), false) {
+            ui.open_menu_tree(id, model_rect, model_rows().map(|(family, model)| model_item(family, model)).collect());
+        }
+        if let Some(model) = ui.menu_tree_result(id).as_deref().and_then(|path| model_rows().nth(*path.first()?)?.1) {
             if model != sound.model {
                 let fresh = self.sounds.iter().find(|(_, s)| s.model == model).map_or(Sound::new(model), |(_, s)| *s);
                 self.set_sound(pad, slot, sound, fresh);
             }
         }
-        self.hover(ui, model_rect, "The kind of drum. Changing it loads that drum's default sound; the layer's own settings below stay.");
+        self.hover(ui, model_rect, "The kind of drum: played ones are models of the drum and of what hits it. Changing it loads that drum's default sound; the layer's own settings below stay.");
         let presets: Vec<(&'static str, Sound)> = self.sounds.iter().filter(|(_, s)| s.model == sound.model).copied().collect();
         let current = presets.iter().position(|(_, s)| *s == sound);
         let text = current.map_or("Edited", |i| presets[i].0);

@@ -159,22 +159,6 @@ pub fn caption(ui: &mut Ui, rect: Rect, text: &str) {
     }
 }
 
-/// What a layer plays, as a tiny picture centred on `c`: a drum head for a synthesized drum, a
-/// few bars of waveform for a sample.
-pub fn kind_glyph(p: &mut Painter, c: Pos, size: f32, synth: bool, color: Color) {
-    if synth {
-        p.circle_stroke(c, size * 0.42, 1.4, color);
-        p.circle(c, size * 0.16, color);
-    } else {
-        let w = (size / 6.0).max(1.4);
-        for (k, h) in [0.45f32, 1.0, 0.7, 0.35].iter().enumerate() {
-            let x = c.x - size * 0.42 + k as f32 * size * 0.28;
-            let bar = h * size * 0.9;
-            p.rrect(Rect::new(x - w * 0.5, c.y - bar * 0.5, w, bar), w * 0.5, color);
-        }
-    }
-}
-
 /// A spinning arc centred on `c`, for things being loaded.
 pub fn spinner(p: &mut Painter, c: Pos, radius: f32, time: f64, color: Color) {
     let a0 = (time * 6.0 % std::f64::consts::TAU) as f32;

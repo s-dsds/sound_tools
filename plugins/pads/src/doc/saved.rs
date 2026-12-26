@@ -6,7 +6,7 @@
 
 use super::{clean_name, Document, LayerDoc, PadDoc, SourceDoc, View};
 use drum_synth::{Model, Sound};
-use pads_engine::{LAYERS, LAYER_SPECS, PADS, PAD_SPECS};
+use pads_engine::{RoomKind, LAYERS, LAYER_SPECS, PADS, PAD_SPECS};
 use plugin_kit::Params;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -168,8 +168,9 @@ struct SavedView {
     sample_dir: Option<String>,
 }
 
-/// The saved form of [`Document`]. A missing `pads` list means the factory kit; in a list,
-/// missing pads are empty.
+/// The saved form of [`Document`]. In the `pads` list, missing pads are empty. Every version writes
+/// the list; where there is none it was left out by hand, or damaged, when the one kit there was to
+/// mean was the drum machine, so that is what it still means. A missing `room` is the first one.
 #[derive(Serialize, Deserialize, Default)]
 #[serde(default)]
 struct SavedDoc {
@@ -181,6 +182,9 @@ struct SavedDoc {
     view: Option<SavedView>,
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "lenient::opt_list")]
     pads: Option<Vec<SavedPad>>,
+    /// [`RoomKind::key`].
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "lenient::opt_string")]
+    room: Option<String>,
 }
 
 /// Paths are saved as text; a path that is not valid Unicode is saved with its odd characters
@@ -272,6 +276,7 @@ impl From<&Document> for SavedDoc {
                 sample_dir: doc.view.sample_dir.as_deref().map(path_text),
             }),
             pads: Some(doc.pads.iter().enumerate().filter(|(_, p)| !p.is_blank()).map(|(i, p)| SavedPad::from(i, p)).collect()),
+            room: Some(doc.room.key().to_owned()),
         }
     }
 }
@@ -279,7 +284,7 @@ impl From<&Document> for SavedDoc {
 impl From<SavedDoc> for Document {
     fn from(saved: SavedDoc) -> Self {
         let mut doc = match saved.pads {
-            None => Document::factory(),
+            None => Document::synthetic(),
             Some(pads) => {
                 let mut doc = Document::empty();
                 for pad in pads {
@@ -290,6 +295,7 @@ impl From<SavedDoc> for Document {
                 doc
             }
         };
+        doc.room = saved.room.as_deref().and_then(RoomKind::from_key).unwrap_or_default();
         if let Some(name) = saved.kit_name {
             doc.kit_name = name;
         }

@@ -7,6 +7,7 @@
 //!
 //! A [`Kit`] is built off the audio thread and handed to the engine as an `Arc<Kit>`.
 
+use crate::rooms::RoomKind;
 use drum_synth::Sound;
 pub use dsp_kit::spec::{Shape, Spec};
 use sample_kit::SampleData;
@@ -375,12 +376,14 @@ impl Default for Pad {
 pub struct Kit {
     /// Bank A is pads 0..16, bank B 16..32, and so on.
     pub pads: [Pad; PADS],
+    /// What the room it stands in is made of.
+    pub room: RoomKind,
 }
 
 impl Kit {
     /// Every pad empty.
     pub fn new() -> Self {
-        Self { pads: std::array::from_fn(|_| Pad::new()) }
+        Self { pads: std::array::from_fn(|_| Pad::new()), room: RoomKind::default() }
     }
 
     /// The same kit with `pad` at `index`; out-of-range indices are ignored.
@@ -393,7 +396,7 @@ impl Kit {
 
     /// The same kit with every value in range.
     pub fn sanitized(&self) -> Self {
-        Self { pads: std::array::from_fn(|i| self.pads[i].sanitized()) }
+        Self { pads: std::array::from_fn(|i| self.pads[i].sanitized()), room: self.room }
     }
 }
 
@@ -401,60 +404,6 @@ impl Default for Kit {
     fn default() -> Self {
         Self::new()
     }
-}
-
-// ---- factory ------------------------------------------------------------------------------
-
-/// Pads of the factory kit in bank A, in [`drum_synth::factory_kit`] order.
-pub(crate) mod factory_pads {
-    pub const CLOSED_HAT: usize = 6;
-    pub const PEDAL_HAT: usize = 8;
-    pub const OPEN_HAT: usize = 10;
-}
-
-/// Names of the factory kit's pads in bank A.
-pub fn factory_pad_names() -> [&'static str; BANK_PADS] {
-    drum_synth::factory_kit().map(|(name, _)| name)
-}
-
-/// The sixteen synthesized drums of [`drum_synth::factory_kit`] on bank A, one layer each,
-/// balanced, panned as seen from the drum stool and sent to the room by taste; the hats share a
-/// choke group. The other banks are empty.
-pub fn factory_kit() -> Kit {
-    use factory_pads::*;
-    // Per pad, in drum_synth::factory_kit order: level (dB), pan, room send. Each model peaks
-    // near -6 dBFS at full velocity; hats and cymbals sit under the kick and snare, and panned
-    // toms lose what the pan law adds.
-    const MIX: [(f32, f32, f32); BANK_PADS] = [
-        (0.0, 0.0, 0.25),    // kick
-        (-3.0, 0.0, 0.5),    // side stick
-        (0.0, 0.0, 0.6),     // snare
-        (-2.0, 0.05, 0.55),  // clap
-        (-1.0, 0.0, 0.6),    // snare 2
-        (-2.0, 0.4, 0.55),   // floor tom
-        (-7.0, -0.3, 0.3),   // closed hat
-        (-2.0, 0.3, 0.55),   // floor tom 2
-        (-8.0, -0.3, 0.3),   // pedal hat
-        (-1.5, 0.15, 0.55),  // low tom
-        (-6.0, -0.3, 0.35),  // open hat
-        (-1.0, 0.0, 0.55),   // mid tom
-        (-1.5, -0.15, 0.55), // high-mid tom
-        (-6.0, -0.4, 0.45),  // crash
-        (-2.0, -0.3, 0.55),  // high tom
-        (-7.0, 0.4, 0.4),    // ride
-    ];
-    let mut kit = Kit::new();
-    for (i, (_, sound)) in drum_synth::factory_kit().into_iter().enumerate() {
-        // The model's own velocity response sets loudness and brightness.
-        let layer = Layer::synth(sound).with("vel_level", 1.0);
-        let (level, pan, send) = MIX[i];
-        let mut pad = Pad::new().with_layer(layer).with("level", level).with("pan", pan).with("send", send);
-        if matches!(i, CLOSED_HAT | PEDAL_HAT | OPEN_HAT) {
-            pad = pad.with("cut", 1.0).with("cut_by", 1.0);
-        }
-        kit.pads[i] = pad;
-    }
-    kit
 }
 
 #[cfg(test)]
@@ -594,30 +543,5 @@ mod tests {
         assert_ne!(Source::file(Some(data.clone())), Source::file(Some(copy)));
         assert_ne!(Source::file(Some(data)), Source::file(None));
         assert_eq!(Layer::default().source, Source::file(None));
-    }
-
-    #[test]
-    fn the_factory_kit_has_sixteen_named_synth_pads_on_bank_a_and_the_hats_choke() {
-        let kit = factory_kit();
-        let names = factory_pad_names();
-        for (i, name) in names.iter().enumerate() {
-            assert!(!name.is_empty() && !names[..i].contains(name), "{name}");
-            let pad = &kit.pads[i];
-            assert!(matches!(&pad.layers[0], Some(l) if l.source.is_synth() && !l.mute), "{name}");
-            assert!(pad.layers[1..].iter().all(Option::is_none), "{name}");
-            assert_eq!(*pad, pad.sanitized(), "{name}");
-        }
-        assert!(kit.pads[BANK_PADS..].iter().all(Pad::is_empty));
-        let pad = |name: &str| &kit.pads[names.iter().position(|n| *n == name).unwrap()];
-        let open = pad("Open hat");
-        assert_ne!(open.get("cut_by"), 0.0);
-        for name in ["Closed hat", "Pedal hat"] {
-            assert_eq!(pad(name).get("cut"), open.get("cut_by"), "{name} cuts the open hat");
-        }
-        for (i, p) in kit.pads[..BANK_PADS].iter().enumerate() {
-            if !names[i].ends_with("hat") {
-                assert_eq!((p.get("cut"), p.get("cut_by")), (0.0, 0.0), "{}", names[i]);
-            }
-        }
     }
 }

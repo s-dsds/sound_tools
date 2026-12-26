@@ -1,9 +1,10 @@
-//! The automatable parameters: the master controls, then four trims for each pad of bank A.
+//! The automatable parameters: the master controls, then four trims for each pad of bank A, then the
+//! master controls that came later.
 //!
-//! Ids are permanent: the master controls are 1 to 8, and pad `n` (1 to 16) has its Level, Pan,
-//! Tune and Decay at `100 + 10·(n − 1)` and the three ids after it.
+//! Ids are permanent: the master controls are 1 to 9, and pad `n` (1 to 16) has its Level, Pan,
+//! Tune and Decay at `100 + 10·(n − 1)` and the three ids after it. The list grows only at its end.
 
-use pads_engine::{Controls, PadTrim, BANK_PADS};
+use pads_engine::{BusSettings, Controls, PadTrim, BANK_PADS};
 use plugin_kit::{ParamDef, Params, Scale, Unit};
 
 pub const VOLUME: usize = 0;
@@ -14,7 +15,7 @@ pub const ROOM_DAMP: usize = 4;
 pub const GLUE: usize = 5;
 pub const CLIP: usize = 6;
 pub const HUMANIZE: usize = 7;
-/// How many master parameters come before the pad trims.
+/// How many master parameters come before the pad trims; [`GRIT`] is after them.
 pub const MASTER: usize = 8;
 /// Trims per pad, in this order.
 pub const TRIMS: usize = 4;
@@ -22,8 +23,19 @@ pub const TRIM_LEVEL: usize = 0;
 pub const TRIM_PAN: usize = 1;
 pub const TRIM_TUNE: usize = 2;
 pub const TRIM_DECAY: usize = 3;
+pub const GRIT: usize = MASTER + TRIMS * BANK_PADS;
 /// Every parameter.
-pub const COUNT: usize = MASTER + TRIMS * BANK_PADS;
+pub const COUNT: usize = GRIT + 1;
+/// The master controls in the order the sound passes them.
+pub const CONTROLS: [usize; 9] = [VOLUME, ROOM, ROOM_SIZE, ROOM_DECAY, ROOM_DAMP, GLUE, GRIT, CLIP, HUMANIZE];
+/// Those a ready-made kit sets, in the order of [`bus_values`].
+pub const BUS: [usize; 8] = [ROOM, ROOM_SIZE, ROOM_DECAY, ROOM_DAMP, GLUE, GRIT, CLIP, HUMANIZE];
+
+/// What a kit wants of the room and the main bus, as values of the [`BUS`] parameters.
+pub fn bus_values(b: &BusSettings) -> [f64; BUS.len()] {
+    // By way of their text: 0.3 as an f32 is no round number as an f64.
+    [b.room, b.room_size, b.room_decay, b.room_damp, b.glue, b.grit, b.clip, b.humanize].map(|v| (f64::from(v) * 1e4).round() / 1e4)
+}
 
 /// Index of trim `trim` (one of the `TRIM_*`) of pad `pad` (0..16).
 pub const fn trim_index(pad: usize, trim: usize) -> usize {
@@ -62,6 +74,7 @@ macro_rules! table {
                     ..def(trim_id($n - 1, TRIM_DECAY), concat!("pad", $n, "_decay"), concat!("Pad ", $n, " Decay"), 0.1, 4.0, 1.0, Unit::Percent)
                 },
             )*
+            def(9, "grit", "Grit", 0.0, 1.0, 0.0, Unit::Percent),
         ];
     };
 }
@@ -86,6 +99,7 @@ pub fn controls(p: &Params) -> Controls {
         room_decay: p.get(ROOM_DECAY) as f32,
         room_damp: p.get(ROOM_DAMP) as f32,
         glue: p.get(GLUE) as f32,
+        grit: p.get(GRIT) as f32,
         clip: p.get(CLIP) as f32,
         humanize: p.get(HUMANIZE) as f32,
         trims: std::array::from_fn(|pad| PadTrim {
@@ -120,6 +134,20 @@ mod tests {
             for trim in 0..TRIMS {
                 assert_eq!(DEFS[trim_index(pad, trim)].id, trim_id(pad, trim));
             }
+        }
+        assert_eq!((DEFS[GRIT].id, DEFS[GRIT].key, DEFS[GRIT].default), (9, "grit", 0.0));
+        assert!((0..MASTER).chain([GRIT]).all(|i| CONTROLS.contains(&i)));
+    }
+
+    #[test]
+    fn a_kits_wishes_for_the_bus_arrive_in_the_engine() {
+        let p = Params::new(&DEFS);
+        for kit in pads_engine::kits::kits() {
+            for (i, v) in BUS.into_iter().zip(bus_values(&kit.bus)) {
+                p.set(i, v);
+            }
+            let volume = Controls { volume: controls(&p).volume, ..Controls::default() };
+            assert_eq!(controls(&p), kit.bus.on(volume), "{}", kit.name);
         }
     }
 

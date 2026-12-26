@@ -1,9 +1,9 @@
 //! 104 bpm, E9: the wah comes first, alone, then a double bass made of ghosts, then a second guitar
 //! that plays one note at a time through an envelope filter. A bridge on A9 with a clean third one.
 
-use super::{Track, RIDE};
+use super::Track;
 use crate::band::Part;
-use crate::drums::{Kit, Time};
+use crate::drums::{Drummer, Feel, Time, CLOSED, CRASH, KICK, OPEN, RIDE, SNARE};
 use string_engine::Kind;
 
 const BPM: f64 = 104.0;
@@ -59,30 +59,22 @@ pub fn track() -> Track {
         .pattern(0.0, "The one")
         .holds(bar(10), "A3:11.9");
 
-    let t = Time { steps: 4, swing: 0.2 };
+    let t = Time { steps: 4, swing: 0.2, accents: &[0.7, 0.19, 0.42, 0.19] };
     let kick = "X--x --x- -x-- ---- | X--- --x- -xx- ----";
     let snare = "---- X--. -.-- X--. | ---- X--. -.-. X-.-";
-    let kit = Kit::new(-20.5)
-        .room(0.15, 0.35, 0.14)
-        .crunch(0.2)
-        .pad(
-            "Kick",
-            0.8,
-            0.0,
-            &[("tune", 4.0), ("decay", 0.17), ("punch", 0.6)],
+    let kit = Drummer::new("Dry Seventies", Feel::POCKET, -17.5)
+        .on(
+            KICK,
             &[
                 t.bars(2, 13, kick),
                 t.bars(13, 14, "X--- --x- x--- x---"),
                 t.bars(14, 16, "X--- ---- -x-- ----"),
                 t.bars(16, 20, kick),
-                vec![(bar(20), 1.0)],
             ],
         )
-        .pad(
-            "Tight snare",
-            0.6,
-            0.03,
-            &[],
+        .hits(KICK, &[(bar(20), 1.0)])
+        .on(
+            SNARE,
             &[
                 t.bars(1, 2, "---- ---- ---- .oxX"),
                 t.bars(2, 9, snare),
@@ -92,21 +84,24 @@ pub fn track() -> Track {
                 t.bars(14, 16, "---- X--- ---- X---"),
                 t.bars(16, 19, snare),
                 t.bars(19, 20, "---- X--. x-.x XxXX"),
-                vec![(bar(20), 1.0)],
             ],
         )
-        .pad("Closed hat", 0.24, -0.2, &[], &[t.bars(1, 10, "x.o. x.o. x.o. x.o."), t.bars(14, 20, "x.o. x.o. x.o. x.o.")])
-        .pad("Ride", 0.22, 0.25, RIDE, &[t.bars(10, 14, "x-o- x-o- x-o- x-o-")])
-        .choked(0.95)
-        .pad(
-            "Open hat",
-            0.18,
-            -0.2,
-            &[("decay", 0.05)],
-            &[t.bars(3, 10, "---- ---- ---- ---- | ---- ---- ---- --x-"), t.bars(16, 19, "---- ---- ---- --x-")],
+        .hits(SNARE, &[(bar(20), 1.0)])
+        .fills(&[(bar(1) + 3.0, bar(2)), (bar(13) + 3.0, bar(14)), (bar(19) + 3.0, bar(20))])
+        .on(
+            CLOSED,
+            &[
+                t.bars(1, 3, "hhhh hhhh hhhh hhhh"),
+                t.bars(3, 9, "hhhh hhhh hhhh hhhh | hhhh hhhh hhhh hh-h"),
+                t.bars(9, 10, "hhhh hhhh hhhh hhhh"),
+                t.bars(14, 16, "hhhh hhhh hhhh hhhh"),
+                t.bars(16, 19, "hhhh hhhh hhhh hh-h"),
+                t.bars(19, 20, "hhhh hhhh hhhh hhhh"),
+            ],
         )
-        .choked(0.45)
-        .pad("Crash", 0.26, 0.15, &[], &[vec![(bar(2), 0.7), (bar(10), 0.7), (bar(16), 0.8), (bar(20), 0.9)]]);
+        .on(OPEN, &[t.bars(3, 9, "---- ---- ---- ---- | ---- ---- ---- --x-"), t.bars(16, 19, "---- ---- ---- --x-")])
+        .on(RIDE, &[t.bars(10, 14, "x-o- x-o- x-o- x-o-")])
+        .hits(CRASH, &[(bar(2), 0.65), (bar(10), 0.65), (bar(16), 0.75), (bar(20), 0.85)]);
 
     Track {
         name: "funk",

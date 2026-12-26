@@ -5,12 +5,13 @@
 
 use super::browser_panel::Purpose;
 use super::colors::{layer_color, model_color};
-use super::controls::{caption, fit, kind_glyph, select_box, spinner};
+use super::controls::{caption, fit, select_box, spinner};
+use super::glyphs::{drum_glyph, sample_glyph, source_glyph};
 use super::pads::{drum_at, drum_items, is_drag};
 use super::{pad_code, Editor};
 use crate::doc::{DropAs, LayerDoc, SourceDoc};
 use crate::pool::SampleStatus;
-use drum_synth::{Model, Sound};
+use drum_synth::{Family, Model, Sound};
 use pads_engine::{layer_index, LAYERS, LAYER_MODES, LAYER_SPECS};
 use std::sync::Arc;
 use ui_kit::{Align, Color, MouseCursor, Pos, Rect, Text, Ui};
@@ -267,8 +268,8 @@ impl Editor {
         let dim = |c: Color| if layer.mute { c.alpha(0.35) } else { c };
         match &status {
             Some(None | Some(SampleStatus::Loading)) => spinner(&mut ui.p, c, 5.0, self.time, t.text_dim),
-            Some(Some(SampleStatus::Failed(_))) => kind_glyph(&mut ui.p, c, 13.0, false, t.danger),
-            _ => kind_glyph(&mut ui.p, c, 13.0, layer.source.is_synth(), dim(color)),
+            Some(Some(SampleStatus::Failed(_))) => sample_glyph(&mut ui.p, c, 13.0, t.danger),
+            _ => source_glyph(&mut ui.p, c, 15.0, &layer.source, dim(color)),
         }
         let failed = matches!(status, Some(Some(SampleStatus::Failed(_))));
         let name_style = Text::new(t.font, dim(if failed { t.danger } else if selected { t.text } else { t.text.mix(t.text_dim, 0.4) }));
@@ -368,7 +369,7 @@ impl Editor {
             ui.p.rrect(area, t.radius, if hovered { t.accent2.alpha(0.08) } else { t.well.alpha(0.5) });
             ui.p.rrect_stroke(area, t.radius, 1.0, if hovered { t.accent2 } else { t.border.alpha(0.6) });
             let c = area.center();
-            kind_glyph(&mut ui.p, Pos::new(c.x, c.y - 22.0), 22.0, false, if hovered { t.accent2 } else { t.text_faint });
+            sample_glyph(&mut ui.p, Pos::new(c.x, c.y - 22.0), 22.0, if hovered { t.accent2 } else { t.text_faint });
             ui.p.text(Pos::new(c.x, c.y + 6.0), "Drop samples here to layer them", Text::new(t.font, t.text_dim).align(Align::Center));
             ui.p.text(Pos::new(c.x, c.y + 24.0), "one layer per file, up to eight", Text::new(t.font_small, t.text_faint).align(Align::Center));
         }
@@ -388,7 +389,7 @@ impl Editor {
         if ui.button(Ui::id("add-sample"), sample, "+ Sample\u{2026}") {
             self.open_browser(Purpose::Layers(pad));
         }
-        self.hover(ui, drum, "Adds a synthesized drum as a new layer: pick one of the factory sounds, then shape it.");
+        self.hover(ui, drum, "Adds a drum as a new layer: pick one of the factory sounds, played or synthesized, then shape it.");
         self.hover(ui, sample, "Opens the browser to add a sample as a new layer (several files: one layer each).");
     }
 
@@ -420,7 +421,7 @@ impl Editor {
         ui.p.rrect(zone, 12.0, if drop.hovered { t.accent2.alpha(0.08) } else { t.well.alpha(0.45) });
         ui.p.rrect_stroke(zone, 12.0, if drop.hovered { 2.0 } else { 1.0 }, if drop.hovered { t.accent2 } else { t.border });
         let c = zone.center();
-        kind_glyph(&mut ui.p, Pos::new(c.x, c.y - 130.0), 40.0, false, if drop.hovered { t.accent2 } else { t.text_faint });
+        sample_glyph(&mut ui.p, Pos::new(c.x, c.y - 130.0), 40.0, if drop.hovered { t.accent2 } else { t.text_faint });
         let title = format!("{} is empty", pad_code(pad));
         ui.p.text(Pos::new(c.x, c.y - 82.0), &title, Text::new(t.font_large + 4.0, t.text).bold().align(Align::Center));
         ui.p.text(Pos::new(c.x, c.y - 56.0), "Drop a sample here, or add a drum", Text::new(t.font + 1.0, t.text_dim).align(Align::Center));
@@ -431,16 +432,35 @@ impl Editor {
         self.add_buttons(ui, pad, drum, sample);
 
         // One click for each kind of drum.
-        let quick = Rect::new(c.x - 245.0, c.y + 64.0, 490.0, 64.0);
-        ui.p.text_in(Rect::new(quick.x, quick.y - 22.0, quick.w, 16.0), "or start from", Text::new(t.font_small, t.text_faint).align(Align::Center));
-        let w = (quick.w - 6.0 * 6.0) / Model::ALL.len() as f32;
-        for (i, model) in Model::ALL.into_iter().enumerate() {
-            let cell = Rect::new(quick.x + i as f32 * (w + 6.0), quick.y, w, quick.h);
-            let it = ui.interact(Ui::id_n(Ui::id("quick-drum"), i), cell);
+        let mut quick = Rect::new(c.x - 245.0, c.y + 48.0, 490.0, 178.0);
+        for (family, played) in [(Family::Played, "or start from a played drum"), (Family::Synth, "or a synthesized one")] {
+            let title = quick.take_top(20.0);
+            ui.p.text_in(title, played, Text::new(t.font_small, t.text_faint).align(Align::Center));
+            let row = quick.take_top(60.0);
+            quick.take_top(10.0);
+            self.quick_drums(ui, row, pad, family);
+        }
+        if self.hint.is_empty() {
+            self.hint = "This pad plays nothing yet: drop audio files here or on the pad, or add a drum.".to_owned();
+        }
+    }
+
+    /// A button for each model of a family, for pad `pad`.
+    fn quick_drums(&mut self, ui: &mut Ui, area: Rect, pad: usize, family: Family) {
+        let t = ui.theme;
+        let count = Model::of(family).count().max(1);
+        let w = (area.w - 6.0 * (count - 1) as f32) / count as f32;
+        for (i, model) in Model::of(family).enumerate() {
+            let cell = Rect::new(area.x + i as f32 * (w + 6.0), area.y, w, area.h);
+            let it = ui.interact(Ui::id_n(Ui::id("quick-drum"), model.index()), cell);
             let color = model_color(model);
             ui.p.rrect(cell, t.radius, if it.hovered || it.held { t.control_hover.mix(color, 0.15) } else { t.control });
-            kind_glyph(&mut ui.p, Pos::new(cell.center().x, cell.y + 22.0), 18.0, true, color);
-            ui.p.text_in(Rect::new(cell.x, cell.y + 38.0, cell.w, 18.0), model.name(), Text::new(t.font_small, if it.hovered { t.text } else { t.text_dim }).align(Align::Center));
+            drum_glyph(&mut ui.p, Pos::new(cell.center().x, cell.y + 21.0), 20.0, model, color);
+            // The heading already says that it is a synthesized one.
+            let name = model.name().strip_prefix("Synth ").unwrap_or(model.name());
+            let name = name[..1].to_uppercase() + &name[1..];
+            let style = Text::new(t.font_small, if it.hovered { t.text } else { t.text_dim }).align(Align::Center);
+            ui.p.text_in(Rect::new(cell.x, cell.y + 37.0, cell.w, 18.0), &name, style);
             if it.hovered {
                 ui.set_cursor(MouseCursor::Hand);
             }
@@ -453,9 +473,6 @@ impl Editor {
                 self.hint = format!("Starts this pad from the default {} sound; shape it to taste.", model.name().to_lowercase());
             }
         }
-        if self.hint.is_empty() {
-            self.hint = "This pad plays nothing yet: drop audio files here or on the pad, or add a drum.".to_owned();
-        }
     }
 
     /// The layer editor's heading: what the layer is, and duplicating it.
@@ -465,7 +482,7 @@ impl Editor {
         let duplicate = row.take_right(84.0);
         row.take_right(8.0);
         let color = layer_color(layer);
-        kind_glyph(&mut ui.p, Pos::new(row.x + 8.0, row.center().y), 14.0, layer.source.is_synth(), color);
+        source_glyph(&mut ui.p, Pos::new(row.x + 8.0, row.center().y), 16.0, &layer.source, color);
         row.take_left(22.0);
         let n = self.doc.pads[pad].layers[..=slot].iter().flatten().count();
         let kind = if layer.source.is_synth() { "DRUM" } else { "SAMPLE" };

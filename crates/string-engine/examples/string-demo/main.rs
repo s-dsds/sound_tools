@@ -3,12 +3,14 @@
 //!
 //! ```text
 //! cargo run --release -p string-engine --example string-demo -- [tracks] [tours] [--presets]
-//!     [--only TEXT] [--take KEY] [--out FOLDER] [--stems] [--check] [--tab] [key=value ...]
+//!     [drums FOLDER] [--only TEXT] [--take KEY] [--out FOLDER] [--stems] [--check] [--tab] [key=value ...]
 //! ```
 //!
 //! Without words: tracks and tours, to target/demo/strings/. `--check` measures the tracks (balance,
 //! bass against drums, notes against chords), `--tab` prints what the hands do; neither writes files.
-//! `--only` takes several parts of names with a comma between them, `--take` leaves only one take of the presets, and `key=value` turns something in them first.
+//! `--only` takes several parts of names with a comma between them, `--take` leaves only one take of the presets,
+//! and `key=value` turns something in them first. `drums` is the drummer alone: every track's drums, and every
+//! ready-made kit of Pads, its sounds and then four bars, all without a limiter.
 
 mod band;
 mod check;
@@ -53,6 +55,8 @@ struct Options {
     tracks: bool,
     tours: bool,
     presets: bool,
+    /// Where the drums alone go.
+    drums: Option<PathBuf>,
     only: String,
     take: Option<String>,
     sets: Vec<(String, f32)>,
@@ -65,7 +69,7 @@ struct Options {
 fn options() -> Result<Options, String> {
     let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/demo/strings");
     let (tracks, tours, presets, stems, check, tab) = (false, false, false, false, false, false);
-    let mut o = Options { tracks, tours, presets, only: String::new(), take: None, sets: Vec::new(), out, stems, check, tab };
+    let mut o = Options { tracks, tours, presets, drums: None, only: String::new(), take: None, sets: Vec::new(), out, stems, check, tab };
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or(format!("{arg} needs something after it"));
@@ -73,6 +77,7 @@ fn options() -> Result<Options, String> {
             "tracks" => o.tracks = true,
             "tours" => o.tours = true,
             "presets" => o.presets = true,
+            "drums" => o.drums = Some(value()?.into()),
             "only" => o.only = value()?.to_lowercase(),
             "take" => o.take = Some(value()?),
             "out" => o.out = value()?.into(),
@@ -86,7 +91,7 @@ fn options() -> Result<Options, String> {
             _ => return Err(format!("{arg:?} means nothing here: see the top of the example")),
         }
     }
-    if !(o.tracks || o.tours || o.presets) {
+    if !(o.tracks || o.tours || o.presets || o.drums.is_some()) {
         (o.tracks, o.tours) = (true, true);
     }
     Ok(o)
@@ -112,6 +117,15 @@ fn run(o: &Options) -> Result<(), String> {
             all.iter().for_each(check::print_tab);
         } else {
             make_tracks(o, &all)?;
+        }
+    }
+    if let Some(folder) = &o.drums {
+        println!("\ndrums alone; the crest is of the loudest side, over the whole file");
+        for (name, sound) in drums::tour::all(&Track::all()?, wanted)? {
+            let rms = |x: &[f32]| (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt();
+            let crest = db(peak(&sound)) - db(rms(&sound[0]).max(rms(&sound[1])));
+            write_wav(&folder.join(format!("{name}.wav")), &sound)?;
+            println!("{}  crest {crest:4.1} dB", report(&format!("{name}.wav"), &sound));
         }
     }
     if o.tours {
