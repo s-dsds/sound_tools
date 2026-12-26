@@ -33,8 +33,9 @@ impl View {
     fn new(rect: Rect) -> Self {
         let floor = rect.bottom() - 20.0;
         let r = (0.5 * (floor - rect.y) - 8.0).max(4.0).min(0.46 * rect.w.max(10.0));
-        let x0 = rect.x + 8.0;
-        Self { x0, w: (rect.w - 8.0).max(10.0), axis: 0.5 * (rect.y + floor), r, floor }
+        // The rings at both ends are to be on the stage as well.
+        let (x0, end) = (rect.x + 8.0 + 0.4 * LEAN * r, rect.right() - 0.75 * LEAN * r);
+        Self { x0, w: (end - x0).max(10.0), axis: 0.5 * (rect.y + floor), r, floor }
     }
 
     fn x(&self, beats: f32) -> f32 {
@@ -166,7 +167,8 @@ fn tunnel(p: &mut Painter, rect: Rect, act: &Act, v: &View, seen: f32) {
         p.line(Pos::new(x, v.axis), Pos::new(x, top(v, RUNS)), 1.0, s.ink(t.text_faint).alpha(0.7 * seen));
         p.line(Pos::new(x, top(v, RUNS)), Pos::new(x, top(v, 1.0)), 3.0, s.ink(t.danger).alpha((0.55 + 0.45 * hot) * seen));
         if hot > 0.0 {
-            caption(p, Pos::new(x + 9.0, top(v, 0.97)), "feeds itself", Align::Left, t.danger.alpha(hot * seen));
+            let (at, align) = if x + 90.0 < rect.right() { (x + 15.0, Align::Left) } else { (x - 15.0, Align::Right) };
+            caption(p, Pos::new(at, top(v, 0.97)), "feeds itself", align, t.danger.alpha(hot * seen));
         }
     }
 }
@@ -209,7 +211,7 @@ pub fn dots(rect: Rect, act: &Act) -> Vec<Dot> {
         return Vec::new();
     }
     let (v, s) = (View::new(rect), act.at_rest());
-    let x = v.x(seconds(&s) / beat(&s)).clamp(rect.x + 1.0, rect.right() - 1.0);
+    let x = v.x(seconds(&s) / beat(&s)).min(rect.right() - 1.0).max(rect.x);
     let y = v.axis - v.r * s.get("feedback").clamp(0.0, 1.0);
     vec![Dot { at: Pos::new(x, y), hint: "sideways: time  \u{b7}  up: how often it comes back" }]
 }

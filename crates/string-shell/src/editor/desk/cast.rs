@@ -184,7 +184,7 @@ impl Cast {
     }
 
     /// Whether a cable stays inside one disc.
-    fn is_inside(&self, from: End, to: End) -> bool {
+    pub fn is_inside(&self, from: End, to: End) -> bool {
         let disc = |end: End| match end {
             End::Box(b) => self.seats[usize::from(b)].filter(|seat| matches!(seat, Seat::Disc(_))),
             _ => None,

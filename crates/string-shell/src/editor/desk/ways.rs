@@ -1,7 +1,7 @@
 //! The ways of the sound as beams of light: as wide as they are open, as bright as what goes through them, and
 //! the light takes its time. The end of one that leads into an echo or a room is pulled up and down.
 
-use super::cast::{Cast, Route, Seat, Sort, DISC};
+use super::cast::{Cast, Route, Seat, DISC};
 use super::past::{Of, Past};
 use super::{Desk, Mood};
 use crate::core::Nudge;
@@ -74,26 +74,6 @@ fn is_sent(rig: &Rig, end: End) -> bool {
     matches!(end, End::Box(b) if rig.device(b.into()).is_some_and(|m| super::cast::sort(&m).is_sent()))
 }
 
-/// The cables that Drop closes: where the dry sound leaves for the way out, past echoes and rooms. Without
-/// any of those it is what comes in.
-pub fn dry(rig: &Rig) -> [bool; CABLES] {
-    let cables = || rig.cables.iter().flatten();
-    // Whatever an echo or a room has been in.
-    let mut wet: [bool; BOXES] = std::array::from_fn(|i| is_sent(rig, End::Box(i as u8)));
-    if !wet.contains(&true) {
-        return rig.cables.map(|c| c.is_some_and(|c| matches!(c.from, End::Input(_))));
-    }
-    for _ in 0..BOXES {
-        for c in cables() {
-            if let (End::Box(a), End::Box(b)) = (c.from, c.to) {
-                wet[usize::from(b)] |= wet[usize::from(a)];
-            }
-        }
-    }
-    let is_wet = |end: End| matches!(end, End::Box(b) if wet[usize::from(b)]);
-    rig.cables.map(|c| c.is_some_and(|c| !is_wet(c.from) && !is_sent(rig, c.to) && (c.to == End::Output || is_wet(c.to))))
-}
-
 /// Points of a curve with two pulls, without the first.
 fn bend(path: &mut Vec<Pos>, [b, c, d]: [Pos; 3]) {
     let Some(a) = path.last().copied() else { return };
@@ -155,9 +135,8 @@ fn route(cast: &Cast, way: Route, a: Pos, b: Pos, lane: usize) -> Vec<Pos> {
     path
 }
 
-/// All beams of a rig, as open as `open` says.
-pub fn ways(rig: &Rig, cast: &Cast, open: &[f32; CABLES]) -> Vec<Way> {
-    let dry = dry(rig);
+/// All beams of a rig, as open as `open` says. `dry`: those that Drop closes.
+pub fn ways(rig: &Rig, cast: &Cast, open: &[f32; CABLES], dry: &[bool; CABLES]) -> Vec<Way> {
     let mut lanes = [0usize; 2];
     let mut arrived = [0usize; BOXES];
     let mut all = Vec::new();
@@ -209,9 +188,8 @@ fn width(open: f32) -> f32 {
 }
 
 /// One beam, with the light that is on its way through it.
-fn draw(p: &mut Painter, t: &Theme, way: &Way, past: &Past, mood: &Mood, hot: bool) {
+fn draw(p: &mut Painter, t: &Theme, way: &Way, past: &Past, gone: f32, hot: bool) {
     let color = if way.dry { t.text } else { t.accent };
-    let gone = if way.dry { mood.drop } else { 0.0 };
     let wide = width(way.open * (1.0 - gone));
     let rest = if way.open <= 0.001 { 0.14 } else { 0.26 } * (1.0 - 0.7 * gone) + if hot { 0.14 } else { 0.0 };
     if way.open <= 0.001 {
@@ -263,11 +241,14 @@ fn strip(p: &mut Painter, line: &[Pos], wide: f32, from: Color, to: Color) {
     p.polygon_shaded(&shape, if from == to { Shade::Flat(from) } else { Shade::Along(a, b, from, to) });
 }
 
-pub fn draw_all(p: &mut Painter, t: &Theme, ways: &[Way], past: &Past, mood: &Mood, hot: Option<usize>) {
+pub fn draw_all(p: &mut Painter, t: &Theme, ways: &[Way], past: &Past, (mood, throws): (&Mood, bool), hot: Option<usize>) {
+    // Where Drop takes the way in, a throw has to get through all the same.
+    let shut = ways.iter().any(|way| way.dry) && ways.iter().all(|way| way.dry == matches!(way.from, End::Input(_)));
+    let gone = mood.drop * if shut && throws { 1.0 - mood.throw } else { 1.0 };
     // The dry way lies over the others: it is what one hears first.
     for dry in [false, true] {
         for way in ways.iter().filter(|way| way.dry == dry) {
-            draw(p, t, way, past, mood, hot == Some(way.cable));
+            draw(p, t, way, past, if way.dry { gone } else { 0.0 }, hot == Some(way.cable));
         }
     }
 }
@@ -381,16 +362,6 @@ pub fn name(ctx: &Ctx, cable: usize) -> String {
     }
 }
 
-/// Whether Throw opens this cable: one that leads into an echo, not its own way back.
-pub fn has_thrown(rig: &Rig, cable: usize) -> bool {
-    let echo = |end: End| matches!(end, End::Box(b) if rig.device(b.into()).is_some_and(|m| super::cast::sort(&m) == Sort::Echo));
-    rig.cables.get(cable).copied().flatten().is_some_and(|c| echo(c.to)) && !rig.plan().late[cable]
-}
-
-pub fn has_echo(rig: &Rig) -> bool {
-    (0..CABLES).any(|cable| has_thrown(rig, cable))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -407,41 +378,15 @@ mod tests {
     }
 
     #[test]
-    fn drop_closes_the_dry_way_out_and_not_the_ways_into_echoes() {
-        let rig = desks::named("Dub Station").unwrap().board.rig;
-        let dry = dry(&rig);
-        let closed: Vec<(End, End)> = rig.cables.iter().zip(dry).filter(|(_, dry)| *dry).filter_map(|(c, _)| c.map(|c| (c.from, c.to))).collect();
-        assert_eq!(closed, [(End::Input(0), End::Output)]);
-        // Without an echo or a room it is what comes in.
-        let mut rig = Rig::EMPTY;
-        let b = End::Box(rig.add("phaser", 0.0, 0.0).unwrap());
-        let into = rig.connect(End::Input(0), b, 1.0).unwrap();
-        rig.connect(b, End::Output, 1.0);
-        assert_eq!(super::dry(&rig).iter().position(|d| *d), Some(into));
-        assert_eq!(super::dry(&rig).iter().filter(|d| **d).count(), 1);
-    }
-
-    #[test]
-    fn a_tape_that_both_ways_run_into_goes_on_playing_the_echoes() {
-        let mut rig = Rig::EMPTY;
-        let [echo, tape] = ["tape_echo", "tape"].map(|key| End::Box(rig.add(key, 0.0, 0.0).unwrap()));
-        let straight = rig.connect(End::Input(0), tape, 1.0).unwrap();
-        for (a, b) in [(End::Input(0), echo), (echo, tape), (tape, End::Output)] {
-            rig.connect(a, b, 1.0).unwrap();
-        }
-        let closed: Vec<usize> = (0..CABLES).filter(|i| super::dry(&rig)[*i]).collect();
-        assert_eq!(closed, [straight]);
-    }
-
-    #[test]
     fn beams_leave_and_arrive_where_things_stand() {
         let stage = Rect::new(0.0, 52.0, 1240.0, 480.0);
         for desk in desks::desks() {
             let rig = &desk.board.rig;
             let cast = Cast::of(rig, stage);
             let open = std::array::from_fn(|i| rig.cables[i].map_or(0.0, |c| c.gain));
-            let ways = ways(rig, &cast, &open);
-            assert_eq!(ways.len(), rig.cables.iter().flatten().count(), "{}", desk.name());
+            let ways = ways(rig, &cast, &open, &[false; CABLES]);
+            let inside = rig.cables.iter().flatten().filter(|c| cast.is_inside(c.from, c.to)).count();
+            assert_eq!(ways.len(), rig.cables.iter().flatten().count() - inside, "{}", desk.name());
             for way in ways {
                 assert!(way.path.len() >= 2 && way.path.iter().all(|at| at.x.is_finite() && stage.contains(*at)), "{}", desk.name());
                 let (first, last) = (way.path[0], way.path[way.path.len() - 1]);

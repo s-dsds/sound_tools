@@ -2,12 +2,12 @@
 //! are held; a right click or the lock in the corner keeps them on. Each glows with what it does.
 
 use super::cast::{sort, Cast, Sort};
-use super::ways;
 use super::{Desk, DROP, HOLD, KICK, THROW};
 use crate::editor::control::param_id;
 use crate::editor::rig::alive::lit;
 use crate::editor::{widgets, Ctx};
 use std::f32::consts::{PI, TAU};
+use string_engine::params::box_at;
 use string_engine::rig::Gesture;
 use ui_kit::{Align, Color, MouseCursor, Painter, Pos, Rect, Text, Ui};
 
@@ -32,11 +32,11 @@ pub fn has_springs(ctx: &Ctx, place: usize) -> bool {
 }
 
 /// Why a pad has nothing to do here.
-fn idle(ctx: &Ctx, cast: &Cast, pad: usize) -> Option<&'static str> {
+fn idle(ctx: &Ctx, cast: &Cast, throws: bool, pad: usize) -> Option<&'static str> {
     let rig = &ctx.doc.rig;
-    let any = |is: &dyn Fn(usize) -> bool| cast.order.iter().any(|place| ctx.is_on(string_engine::params::box_at(*place, 0)) && is(*place));
+    let any = |is: &dyn Fn(usize) -> bool| cast.order.iter().any(|place| ctx.is_on(box_at(*place, 0)) && is(*place));
     match pad {
-        0 if !ways::has_echo(rig) => Some("no echo in this rig"),
+        0 if !throws => Some("no echo in this rig"),
         1 if !rig.cables.iter().flatten().any(|c| matches!(c.from, string_engine::rig::End::Input(0))) => Some("nothing comes in"),
         2 if !any(&|place| rig.device(place).is_some_and(|m| sort(&m) == Sort::Echo)) => Some("no echo in this rig"),
         3 if !any(&|place| has_springs(ctx, place)) => Some("no springs in this rig"),
@@ -47,17 +47,21 @@ fn idle(ctx: &Ctx, cast: &Cast, pad: usize) -> Option<&'static str> {
 impl Desk {
     /// How bright a pad glows with what it does, 0..=1.
     fn glows(&self, ctx: &Ctx, pad: usize) -> f32 {
-        let rig = &ctx.doc.rig;
         let most = |all: &mut dyn Iterator<Item = f32>| all.fold(0.0f32, f32::max);
         if !ctx.playing && pad != 3 {
             return 0.0;
         }
         match pad {
-            0 => lit(most(&mut (0..rig.cables.len()).filter(|i| ways::has_thrown(rig, *i)).map(|i| ctx.tel.rig.cables[i]))),
+            0 => lit(most(&mut (0..self.thrown.len()).filter(|i| self.thrown[*i]).map(|i| ctx.tel.rig.cables[i]))),
             1 => lit(most(&mut ctx.tel.input.into_iter())) * (1.0 - self.mood.drop),
             2 => lit(most(&mut (0..self.rounds.len()).filter(|i| self.is_echo(ctx, *i)).map(|i| ctx.tel.rig.boxes[i].output))),
             _ => most(&mut (0..self.rounds.len()).filter(|i| has_springs(ctx, *i)).map(|i| self.alive.boxes[i].shake)),
         }
+    }
+
+    /// Whether anything echoes or rings here.
+    fn is_wet(&self, ctx: &Ctx) -> bool {
+        (0..self.rounds.len()).any(|i| ctx.is_on(box_at(i, 0)) && ctx.doc.rig.device(i).is_some_and(|m| sort(&m).is_sent()))
     }
 
     fn is_echo(&self, ctx: &Ctx, place: usize) -> bool {
@@ -67,7 +71,7 @@ impl Desk {
     pub(super) fn pads(&mut self, ui: &mut Ui, ctx: &mut Ctx, pads: &[Rect; 4], cast: &Cast) {
         for (pad, rect) in pads.iter().copied().enumerate() {
             let index = PADS[pad];
-            let idle = idle(ctx, cast, pad);
+            let idle = idle(ctx, cast, self.throws(), pad);
             let locks = index != KICK;
             // The lock lies on the pad: it is asked first.
             let small = lock(rect);
@@ -97,7 +101,9 @@ impl Desk {
             }
             let on = ctx.is_on(index);
             let kept = on && ctx.momentary != Some(index);
-            let look = Look { on, kept, idle, light: self.glows(ctx, pad), hot: it.hovered, turn: self.turn(ctx) };
+            // Without an echo or a room behind it there is nothing left to hear.
+            let does = if index == DROP && !self.is_wet(ctx) { "nothing gets in" } else { DOES[pad] };
+            let look = Look { on, kept, idle, does, light: self.glows(ctx, pad), hot: it.hovered, turn: self.turn(ctx) };
             face(ui, rect, pad, &look);
             if locks && (kept || idle.is_none()) {
                 lock_sign(ui, small, kept, on && index != DROP, latch.hovered);
@@ -116,6 +122,7 @@ struct Look {
     on: bool,
     kept: bool,
     idle: Option<&'static str>,
+    does: &'static str,
     light: f32,
     hot: bool,
     turn: f32,
@@ -158,7 +165,7 @@ fn face(ui: &mut Ui, rect: Rect, pad: usize, look: &Look) {
     [throw_sign, drop_sign, hold_sign, kick_sign][pad](&mut ui.p, c, sign, look);
     let mut words = Rect::new(rect.x + 10.0, rect.bottom() - 50.0, rect.w - 20.0, 40.0);
     ui.p.text_in(words.take_top(22.0), NAMES[pad], Text::new(18.0, ink).bold().align(Align::Center));
-    let small = look.idle.unwrap_or(if look.kept { "stays on: press to let go" } else { DOES[pad] });
+    let small = look.idle.unwrap_or(if look.kept { "stays on: press to let go" } else { look.does });
     widgets::text_in(&mut ui.p, words, small, Text::new(11.0, soft).align(Align::Center));
 }
 

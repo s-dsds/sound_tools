@@ -25,7 +25,7 @@ use past::{Past, Round};
 use pictures::Act;
 use string_engine::params::{box_at, desk, rig as throw, DESK, RIG};
 use string_engine::rig::graph::LOUDEST;
-use string_engine::rig::{names, Handle, Model, BOXES, CABLES, HANDS};
+use string_engine::rig::{names, Dropped, Handle, Model, BOXES, CABLES, HANDS};
 use ui_kit::{Align, MouseCursor, Pos, Rect, Shade, Text, Theme, Ui};
 
 pub const THROW: usize = RIG.at(throw::THROW);
@@ -55,6 +55,10 @@ pub struct Desk {
     mood: Mood,
     /// How open each cable is, on its way to where it is to be.
     open: [f32; CABLES],
+    /// What Drop closes, whose dry part it takes, and what Throw opens.
+    dry: [bool; CABLES],
+    alone: [bool; BOXES],
+    thrown: [bool; CABLES],
     /// The tapes of the echoes while they go round.
     rounds: [Option<Round>; BOXES],
     /// The end of a beam in the hand, and how open it is there without its steps.
@@ -104,18 +108,19 @@ impl super::Page for Desk {
         let at = parts(area);
         ui.p.still("desk", area, 0, |p| ground(p, at.stage, area, &ctx.look.theme));
         let cast = Cast::of(&ctx.doc.rig, at.stage);
+        self.look_up(ctx);
         self.settle(ctx);
-        let ways = ways::ways(&ctx.doc.rig, &cast, &self.open);
+        let ways = ways::ways(&ctx.doc.rig, &cast, &self.open, &self.dry);
         let hot = self.pull_ways(ui, ctx, &ways);
         // What is pulled is drawn where it has been pulled to.
         let ways = if hot.is_some() && self.pulled.is_some() {
             self.settle(ctx);
-            ways::ways(&ctx.doc.rig, &cast, &self.open)
+            ways::ways(&ctx.doc.rig, &cast, &self.open, &self.dry)
         } else {
             ways
         };
         self.shine(ui, &cast);
-        ways::draw_all(&mut ui.p, ui.theme, &ways, &self.past, &self.mood, hot);
+        ways::draw_all(&mut ui.p, ui.theme, &ways, &self.past, (&self.mood, self.throws()), hot);
         for place in cast.order.iter().copied() {
             let Some(model) = ctx.doc.rig.device(place) else { continue };
             match cast.seats[place] {
@@ -143,6 +148,7 @@ impl super::Page for Desk {
     fn follow(&mut self, ctx: &Ctx) {
         self.alive.follow(ctx);
         self.past.follow(ctx);
+        self.look_up(ctx);
         if ctx.is_on(KICK) && !std::mem::replace(&mut self.boot, ctx.is_on(KICK)) {
             (0..BOXES).filter(|place| pads::has_springs(ctx, *place)).for_each(|place| self.alive.kick(place));
             self.kicked = true;
@@ -174,7 +180,7 @@ impl super::Page for Desk {
                 eases |= moves;
             }
             for (cable, open) in self.open.iter_mut().enumerate() {
-                let (next, moves) = ease(*open, wanted(ctx, cable), ctx.dt);
+                let (next, moves) = ease(*open, wanted(ctx, &self.thrown, cable), ctx.dt);
                 *open = next;
                 eases |= moves;
             }
@@ -194,23 +200,33 @@ impl super::Page for Desk {
 }
 
 /// How open a cable is to be, with the hands and Throw.
-fn wanted(ctx: &Ctx, cable: usize) -> f32 {
-    let rig = &ctx.doc.rig;
-    let Some(c) = rig.cables[cable] else { return 0.0 };
+fn wanted(ctx: &Ctx, thrown: &[bool; CABLES], cable: usize) -> f32 {
+    let Some(c) = ctx.doc.rig.cables[cable] else { return 0.0 };
     let gain = taken(ctx, c.gain, Handle::Cable(cable as u8)).clamp(0.0, LOUDEST);
-    if ctx.is_on(THROW) && ways::has_thrown(rig, cable) { gain.max(1.0) } else { gain }
+    if ctx.is_on(THROW) && thrown[cable] { gain.max(1.0) } else { gain }
 }
 
 impl Desk {
+    /// What the pads do to this rig as it is set, by the engine's own account.
+    fn look_up(&mut self, ctx: &Ctx) {
+        Dropped { cables: self.dry, boxes: self.alone } = ctx.doc.rig.dropped(&ctx.board().knobs);
+        self.thrown = ctx.doc.rig.thrown();
+    }
+
+    /// Whether there is an echo to throw something into.
+    fn throws(&self) -> bool {
+        self.thrown.contains(&true)
+    }
+
     /// Without a frame before this one, and in the hand, everything is where it is to be.
     fn settle(&mut self, ctx: &Ctx) {
         if let Some((cable, _)) = self.pulled {
-            self.open[cable] = wanted(ctx, cable);
+            self.open[cable] = wanted(ctx, &self.thrown, cable);
         }
         if std::mem::replace(&mut self.begun, true) {
             return;
         }
-        self.open = std::array::from_fn(|cable| wanted(ctx, cable));
+        self.open = std::array::from_fn(|cable| wanted(ctx, &self.thrown, cable));
         let now = |index: usize| f32::from(u8::from(ctx.is_on(index)));
         self.mood = Mood { drop: now(DROP), hold: now(HOLD), throw: now(THROW) };
     }

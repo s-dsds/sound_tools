@@ -64,27 +64,33 @@ macro_rules! of_sort {
 
 /// Whether there is room for more than a sign of what it is.
 fn is_large(rect: Rect) -> bool {
-    rect.w >= 160.0 && rect.h >= 90.0
+    rect.w >= 130.0 && rect.h >= 90.0
 }
 
-/// The room of one of the other pictures: as large as they can be without looking stretched.
-fn others(rect: Rect) -> Rect {
-    rect.centered(rect.w, rect.h.min(0.75 * rect.w).max(60.0).min(rect.h))
+/// What a picture takes of the room there is: some look stretched if they are higher than wide.
+pub fn room(rect: Rect, model: &Model) -> Rect {
+    match sort(model) {
+        Sort::Sweep | Sort::Other if is_large(rect) => rect.centered(rect.w, rect.h.min(0.85 * rect.w)),
+        Sort::Sweep | Sort::Other => {
+            let w = rect.w.min(2.3 * rect.h);
+            rect.centered(w, (w / 2.3).max(20.0).min(rect.h))
+        }
+        _ => rect,
+    }
 }
 
 pub fn draw(p: &mut Painter, rect: Rect, act: &Act) {
     of_sort!(act, draw(p, rect, act), {
         if is_large(rect) {
-            rig::large(p, others(rect), &act.s);
+            rig::large(p, rect, &act.s);
         } else {
-            let w = rect.w.min(2.3 * rect.h) - 8.0;
-            rig::small(p, rect.centered(w, (w / 2.3).max(20.0)), &act.s);
+            rig::small(p, rect, &act.s);
         }
     });
 }
 
 pub fn dots(rect: Rect, act: &Act) -> Vec<Dot> {
-    of_sort!(act, dots(rect, act), if is_large(rect) { rig::dots(others(rect), &act.at_rest()) } else { Vec::new() })
+    of_sort!(act, dots(rect, act), if is_large(rect) { rig::dots(rect, &act.at_rest()) } else { Vec::new() })
 }
 
 /// What the knobs are to be when dot `which` is pulled to a place.
@@ -92,7 +98,7 @@ pub fn pull(rect: Rect, act: &Act, which: usize, to: Pos) -> Turned {
     if !(to.x.is_finite() && to.y.is_finite()) {
         return Vec::new();
     }
-    let turned = of_sort!(act, pull(rect, act, which, to), rig::pull(others(rect), &act.at_rest(), which, to));
+    let turned = of_sort!(act, pull(rect, act, which, to), rig::pull(rect, &act.at_rest(), which, to));
     let fits = |(knob, v): &(usize, f32)| v.is_finite() && act.s.model.knobs.get(*knob).is_some();
     turned.into_iter().filter(fits).collect()
 }

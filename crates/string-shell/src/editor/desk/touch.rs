@@ -32,10 +32,16 @@ pub struct Parts {
     pub mix: Option<Rect>,
 }
 
-pub fn parts(rect: Rect, mixes: bool) -> Parts {
+pub fn parts(rect: Rect, model: &Model, mixes: bool) -> Parts {
     let mut view = rect;
     let mut name = view.take_top(HEAD.min(0.3 * rect.h));
+    // A picture that does not fill its place has its name over itself.
+    let used = pictures::room(view, model);
+    name.y += used.y - view.y;
+    view = used;
     let lamp = name.take_left(18.0);
+    // Between the pictures there is room for the rest of a long name.
+    name.w += 30.0;
     let mix = mixes.then(|| {
         let mut line = view.take_right(MIX);
         line.take_bottom(24.0);
@@ -55,9 +61,9 @@ pub fn mix_of(ctx: &Ctx, place: usize, model: &Model) -> Option<usize> {
 impl Desk {
     pub(super) fn picture(&mut self, ui: &mut Ui, ctx: &mut Ctx, rect: Rect, place: usize, model: &Model) {
         let mix = mix_of(ctx, place, model);
-        let at = parts(rect, mix.is_some());
+        let at = parts(rect, model, mix.is_some());
         if let (Some(index), Some(line)) = (mix, at.mix) {
-            mix_line(ui, ctx, index, line);
+            mix_line(ui, ctx, index, line, if self.alone[place] { self.mood.drop } else { 0.0 });
         }
         let bare = pictures::bare(ui.theme);
         let mouse = ui.input.mouse;
@@ -185,8 +191,9 @@ impl Desk {
     }
 }
 
-/// How much of a box is what it makes, where the dry sound goes through it too.
-fn mix_line(ui: &mut Ui, ctx: &mut Ctx, index: usize, line: Rect) {
+/// How much of a box is what it makes, where the dry sound goes through it too: that is the rest of the line,
+/// in the colour of the dry way, and dark as far as it is dropped.
+fn mix_line(ui: &mut Ui, ctx: &mut Ctx, index: usize, line: Rect, dropped: f32) {
     let t = ui.theme;
     if ctx.typed_over(ui, index, line) {
         return;
@@ -195,7 +202,7 @@ fn mix_line(ui: &mut Ui, ctx: &mut Ctx, index: usize, line: Rect) {
     ctx.pull(ui, index, it, Pos::new(0.0, -line.h));
     let hot = it.hovered || it.held;
     let (x, y) = (line.center().x, line.bottom() - ctx.position(index) as f32 * line.h);
-    ui.p.rrect(Rect::new(x - 1.5, line.y, 3.0, line.h), 1.5, t.control);
+    ui.p.rrect(Rect::new(x - 1.5, line.y, 3.0, line.h), 1.5, t.control.mix(t.text, 0.40 * (1.0 - dropped)));
     ui.p.rrect(Rect::new(x - 1.5, y, 3.0, line.bottom() - y), 1.5, t.accent.alpha(0.8));
     widgets::handle(ui, Pos::new(x, y), 6.0, hot);
     ui.p.text(Pos::new(x, line.bottom() + 13.0), "Mix", Text::new(10.0, if hot { t.text } else { t.text_dim }).align(Align::Center));

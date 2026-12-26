@@ -27,7 +27,8 @@ fn springs(rect: Rect) -> [Spring; 3] {
     let (room, _) = parts(rect);
     let r = (0.115 * room.h).min(0.11 * room.w).max(1.0);
     std::array::from_fn(|i| {
-        let turns = [15.0, 18.0, 13.0][i] * (room.w / (11.0 * 1.9 * r)).clamp(0.8, 3.2);
+        // As close as in a tank.
+        let turns = [1.0, 1.2, 0.88][i] * (room.w / (0.72 * r)).clamp(9.0, 40.0);
         Spring { x0: room.x + 6.0, x1: room.right() - 6.0, y: room.y + room.h * [0.2, 0.5, 0.8][i], r: r * [1.0, 0.82, 1.12][i], turns: turns as usize }
     })
 }
