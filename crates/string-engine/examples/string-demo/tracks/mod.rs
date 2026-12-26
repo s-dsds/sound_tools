@@ -36,7 +36,6 @@ pub struct Track {
 
 /// Dubwise for more than one player.
 pub enum Shared {
-    Nothing,
     /// On a send, with its Drop held down: only what it adds comes back.
     Send(Effect),
     /// Behind the whole mix.
@@ -58,7 +57,7 @@ impl Track {
         for t in &tracks {
             t.kit.check().map_err(|e| format!("{}: {e}", t.name))?;
             t.parts.iter().try_for_each(|p| p.check()).map_err(|e| format!("{}: {e}", t.name))?;
-            t.shared().map_or(Ok(()), |e| e.check()).map_err(|e| format!("{}: {e}", t.name))?;
+            t.shared().check().map_err(|e| format!("{}: {e}", t.name))?;
             let sent = t.kit.channel.is_sent() || t.parts.iter().any(|p| p.channel.is_sent());
             if sent != matches!(t.shared, Shared::Send(_)) {
                 return Err(format!("{}: a send and an effect on it belong together", t.name));
@@ -81,10 +80,9 @@ impl Track {
         self.chords.iter().rev().find(|c| c.0 <= beat + 0.01).map_or("", |c| c.1)
     }
 
-    pub fn shared(&self) -> Option<&Effect> {
+    pub fn shared(&self) -> &Effect {
         match &self.shared {
-            Shared::Nothing => None,
-            Shared::Send(e) | Shared::Mix(e) => Some(e),
+            Shared::Send(e) | Shared::Mix(e) => e,
         }
     }
 

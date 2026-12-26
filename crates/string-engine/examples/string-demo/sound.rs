@@ -64,9 +64,9 @@ pub fn add(mix: &mut Sound, sound: &Sound, gain_db: f32, pan: f32) {
     }
 }
 
-/// Highest sample of a finished file. What lies between samples goes a little higher, so there is
-/// half a decibel more to the one that has to stay free.
-const CEILING: f32 = 0.82;
+/// Highest sample of a finished file. What lies between samples goes higher, and what an MP3 makes of it
+/// higher still: this leaves a good decibel for both under -1 dBFS.
+const CEILING: f32 = 0.78;
 
 /// What the limiter had to do.
 #[derive(Clone, Copy, Default)]

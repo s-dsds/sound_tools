@@ -14,7 +14,7 @@ fn bar(n: usize) -> f64 {
 }
 
 pub fn track() -> Track {
-    let wah = Part::new("wacka: Wacka Chicka", Kind::Wacka, "Wacka Chicka", BPM)
+    let wah = Part::new("wacka: Wacka Chicka", Kind::Wacka, "Wacka Chicka", BPM).take("bright")
         .mix(-19.5, -0.3)
         // Alone it may be nearer.
         .fade(&[(bar(2) - 0.2, 4.0), (bar(2), 0.0)])
@@ -33,7 +33,7 @@ pub fn track() -> Track {
         .plays(bar(20), "E3*90=1")
         .sends(-9.0);
 
-    let bass = Part::new("upright: Dead Thumbs", Kind::Upright, "Dead Thumbs", BPM)
+    let bass = Part::new("upright: Dead Thumbs", Kind::Upright, "Dead Thumbs", BPM).take("deep")
         .mix(-18.0, 0.0)
         .set("bass_chord", 2.0)
         // Two notes to say that it is there, and in.
@@ -49,7 +49,7 @@ pub fn track() -> Track {
         .pattern(bar(20) - 0.05, "")
         .plays(bar(20), "dig:E1*92=4");
 
-    let duck = Part::new("wacka: Duck Line", Kind::Wacka, "Duck Line", BPM)
+    let duck = Part::new("wacka: Duck Line", Kind::Wacka, "Duck Line", BPM).take("worn")
         .mix(-20.0, 0.3)
         .pattern(0.0, "Pond")
         .pattern(bar(16), "Waddle")
@@ -57,7 +57,7 @@ pub fn track() -> Track {
         .holds(bar(16), "E2:15.9")
         .sends(-4.0);
 
-    let clean = Part::new("wacka: Hit on One", Kind::Wacka, "Hit on One", BPM)
+    let clean = Part::new("wacka: Hit on One", Kind::Wacka, "Hit on One", BPM).take("bright")
         .mix(-21.5, 0.35)
         .pattern(0.0, "The one")
         .holds(bar(10), "A3:11.9")

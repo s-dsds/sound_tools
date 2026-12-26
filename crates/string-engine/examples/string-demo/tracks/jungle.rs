@@ -15,7 +15,7 @@ fn bar(n: usize) -> f64 {
 
 pub fn track() -> Track {
     // Four bars that sing. The line of the preset, then one by hand into the drop.
-    let intro = Part::new("upright: Silk Roller", Kind::Upright, "Silk Roller", BPM)
+    let intro = Part::new("upright: Silk Roller", Kind::Upright, "Silk Roller", BPM).take("deep")
         .mix(-17.5, 0.0)
         .pattern(0.0, "Silk")
         .holds(0.0, "A1:7.9")
@@ -24,12 +24,12 @@ pub fn track() -> Track {
         .plays(bar(3), ". . slide:G2*84=3.6 . . . E2*78=1.8 . D2*78=1.8 . C2*76=1.8 . B1*78=1.8 . G#1*82=1.8 .");
 
     // The drop: long and low first, so that there is somewhere to go.
-    let cellar = Part::new("upright: Basement Jungle", Kind::Upright, "Basement Jungle", BPM)
+    let cellar = Part::new("upright: Basement Jungle", Kind::Upright, "Basement Jungle", BPM).take("deep")
         .mix(-16.5, 0.0)
         .pattern(0.0, "Cellar door")
         .holds(bar(4), "A1:15.9");
 
-    let bass = Part::new("upright: Break Runner", Kind::Upright, "Break Runner", BPM)
+    let bass = Part::new("upright: Break Runner", Kind::Upright, "Break Runner", BPM).take("deep")
         .mix(-16.5, 0.0)
         .pattern(0.0, "Runner")
         .pattern(bar(10), "Answer")
@@ -52,7 +52,7 @@ pub fn track() -> Track {
         .plays(bar(28), "fall:A1*92=5");
 
     // Half the tempo, twice the weight.
-    let crawl = Part::new("upright: Half-Time Crawl", Kind::Upright, "Half-Time Crawl", BPM)
+    let crawl = Part::new("upright: Half-Time Crawl", Kind::Upright, "Half-Time Crawl", BPM).take("deep")
         .mix(-16.5, 0.0)
         .pattern(0.0, "Crawl")
         .pattern(bar(16), "Undertow")
@@ -60,7 +60,7 @@ pub fn track() -> Track {
         .holds(bar(12), "F1+A1+C2+E2:8 A1:8 F1+A1+C2+E2:8 E1:7.4");
 
     // One stab, and the tape does the rest.
-    let stab = Part::new("wacka: Stakeout", Kind::Wacka, "Stakeout", BPM)
+    let stab = Part::new("wacka: Stakeout", Kind::Wacka, "Stakeout", BPM).take("bright")
         .mix(-25.0, 0.35)
         .pattern(0.0, "")
         .plays(bar(6), ". . . . . . A3*84=1 . . . . . . . . . | . . . . . . . . . . A3*78=1 . . . . .")

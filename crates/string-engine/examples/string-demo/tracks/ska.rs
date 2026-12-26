@@ -14,7 +14,7 @@ fn bar(n: usize) -> f64 {
 }
 
 pub fn track() -> Track {
-    let bass = Part::new("upright: Walking Home", Kind::Upright, "Walking Home", BPM)
+    let bass = Part::new("upright: Walking Home", Kind::Upright, "Walking Home", BPM).take("deep")
         .mix(-17.5, 0.0)
         // All chords of the song are major ones with a seventh.
         .set("bass_chord", 2.0)
@@ -24,7 +24,7 @@ pub fn track() -> Track {
         .pattern(bar(18), "")
         .plays_in(bar(18), 0.5, 0.0, "dig:Bb1*90=2");
 
-    let skank = Part::new("offbeat: Two-Tone Runner", Kind::Offbeat, "Two-Tone Runner", BPM)
+    let skank = Part::new("offbeat: Two-Tone Runner", Kind::Offbeat, "Two-Tone Runner", BPM).take("bright")
         .mix(-19.5, -0.25)
         .pattern(0.0, "Runner")
         .pattern(bar(8), "Up the stairs")
@@ -37,7 +37,7 @@ pub fn track() -> Track {
         .plays_in(bar(18), 0.5, 0.0, "Bb3*90=0.8")
         .sends(-2.0);
 
-    let tune = Part::new("offbeat: Treasure Picker", Kind::Offbeat, "Treasure Picker", BPM)
+    let tune = Part::new("offbeat: Treasure Picker", Kind::Offbeat, "Treasure Picker", BPM).take("bright")
         .mix(-19.0, 0.25)
         .plays_in(
             bar(9),

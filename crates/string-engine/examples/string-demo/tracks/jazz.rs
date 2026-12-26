@@ -38,7 +38,7 @@ pub fn track() -> Track {
     const D7: &str = "F#3+C4+Eb4";
 
     let changes = "C2+E2+G2+Bb2:4 F1+A1+C2+E2:4 D2+F#2+A2+C3:4 G1+Bb1+D2+F2:4";
-    let bass = Part::new("upright: Walking Home", Kind::Upright, "Walking Home", BPM)
+    let bass = Part::new("upright: Walking Home", Kind::Upright, "Walking Home", BPM).take("deep")
         .mix(-17.0, 0.0)
         .pattern(0.0, "In two")
         .pattern(bar(4), "Four on the floor")
@@ -74,7 +74,7 @@ pub fn track() -> Track {
         .turn("wheel", &[(bar(26) + 1.0, 0.0), (bar(27), 0.35), (bar(28), 0.45), (bar(28) + 1.5, 0.2)])
         .sends(-4.0);
 
-    let mut guitar = Part::new("offbeat: Sixty-Four", Kind::Offbeat, "Sixty-Four", BPM)
+    let mut guitar = Part::new("offbeat: Sixty-Four", Kind::Offbeat, "Sixty-Four", BPM).take("bright")
         .mix(-24.5, -0.3)
         // It steps back when the bass has something to say.
         .fade(&[(bar(15), 0.0), (bar(16), -2.0), (bar(24), -2.0), (bar(25), 0.0)]);

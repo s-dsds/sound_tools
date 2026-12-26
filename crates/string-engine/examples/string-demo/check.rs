@@ -70,7 +70,7 @@ fn balance(track: &Track, m: &Mixed) {
 fn echoes(track: &Track, m: &Mixed) {
     let channels = track.parts.iter().map(|p| &p.channel).chain([&track.kit.channel]);
     let behind = channels.zip(&m.strips).filter_map(|(c, s)| c.through.as_deref().map(|e| (s.label, e, s.strokes().clone(), s.turned)));
-    let shared = track.shared().map(|e| ("all", e, if m.back.is_some() { track.sent(&m.strips) } else { m.mix.clone() }, 0.0));
+    let shared = m.back.is_some().then(|| ("all", track.shared(), track.sent(&m.strips), 0.0));
     let mut all: Vec<_> = behind.chain(shared).collect();
     if all.is_empty() {
         return;
@@ -79,10 +79,6 @@ fn echoes(track: &Track, m: &Mixed) {
     for (label, effect, sound, turned) in all.drain(..) {
         let mut added = effect.added(sound, track.from);
         added.iter_mut().flatten().for_each(|x| *x *= gain(turned));
-        // A desk or a tape adds nothing of its own.
-        if loudness(&added) < -60.0 {
-            continue;
-        }
         print!("  {:<32}", format!("{}, {}", label.split(':').next().unwrap_or(label), effect.name()));
         for (_, from, to) in sections(track) {
             let l = loudness(&piece(&added, from, to));

@@ -37,7 +37,7 @@ fn out(from: f64, to: f64) -> [(f64, f32); 4] {
 
 pub fn track() -> Track {
     // The song starts at bar 2; before that there are two beats of the drummer.
-    let bass = Part::new("roots: Hold the One", Kind::Roots, "Hold the One", BPM)
+    let bass = Part::new("roots: Hold the One", Kind::Roots, "Hold the One", BPM).take("round")
         .mix(-16.0, 0.0)
         .pattern(0.0, "On the three")
         .pattern(bar(6), "Up the hill and wait")
@@ -68,7 +68,7 @@ pub fn track() -> Track {
         .drop(&[(at(10, 1.0) - 0.1, bar(12)), (at(18, 1.0) - 0.1, bar(19) - 0.1)])
         .hand(1, &[(at(9, 4.8), 0.0), (at(10, 2.0), 0.9), (at(11, 4.0), 0.9), (at(12, 4.0), 0.0), (at(17, 4.8), 0.0), (at(18, 1.0), 0.9), (bar(19), 0.0)])
         .hand(2, &[(at(9, 4.8), 0.0), (at(10, 2.0), 0.55), (at(11, 4.0), 0.55), (at(12, 2.0), 0.0), (at(17, 4.8), 0.0), (at(18, 1.0), 0.5), (bar(19), 0.0)]);
-    let skank = in_g_minor(Part::new("offbeat: Roots Skank", Kind::Offbeat, "Roots Skank", BPM))
+    let skank = in_g_minor(Part::new("offbeat: Roots Skank", Kind::Offbeat, "Roots Skank", BPM).take("bright"))
         .mix(-21.0, -0.3)
         .pattern(0.0, "Skank")
         .pattern(bar(4), "Restless hand")
@@ -79,7 +79,7 @@ pub fn track() -> Track {
         .through(desk);
 
     // The other guitar: the bass line an octave up, under the palm.
-    let under = Part::new("offbeat: Under the Bass", Kind::Offbeat, "Under the Bass", BPM)
+    let under = Part::new("offbeat: Under the Bass", Kind::Offbeat, "Under the Bass", BPM).take("worn")
         .mix(-25.0, 0.35)
         .plays(
             bar(4),
@@ -92,7 +92,7 @@ pub fn track() -> Track {
         );
 
     // The version has a guitar of its own: a chord now and then, and what the desk does with it.
-    let station = in_g_minor(Part::new("offbeat: Dub Station", Kind::Offbeat, "Dub Station", BPM))
+    let station = in_g_minor(Part::new("offbeat: Dub Station", Kind::Offbeat, "Dub Station", BPM).take("bright"))
         .mix(-21.5, 0.2)
         .pattern(0.0, "")
         .plays(at(12, 1.0), ". . . . . . chop:G3*86=0.9 . . . . . . . . .")

@@ -50,8 +50,8 @@ fn by_hand(kind: Kind) -> &'static str {
     }
 }
 
-/// The sound, seconds of music, its tempo, and how far from the usual loudness the preset is.
-pub fn render_one(p: &Patch) -> Result<(Sound, f64, f32), String> {
+/// Eight to ten seconds of it as loud as it is, and its tempo.
+pub fn play_one(p: &Patch) -> Result<(Sound, f64), String> {
     let bpm = bpm(p);
     // Whole bars, as near to four seconds a chord as they come.
     let half = 4.0 * (4.2 * bpm / 60.0 / 4.0).round().max(1.0);
@@ -66,6 +66,12 @@ pub fn render_one(p: &Patch) -> Result<(Sound, f64, f32), String> {
     let [l, r] = render(&patch, RATE, &notes, bpm, seconds);
     let mut sound = [l, r];
     sound.iter_mut().for_each(|s| s.truncate(frames(seconds)));
+    Ok((sound, bpm))
+}
+
+/// The same as a file: the sound, its tempo, and how loud the preset was by itself.
+pub fn render_one(p: &Patch) -> Result<(Sound, f64, f32), String> {
+    let (mut sound, bpm) = play_one(p)?;
     let own = loudness(&sound);
     master(&mut sound, -17.0);
     fade(&mut sound, 0.0, 0.8);

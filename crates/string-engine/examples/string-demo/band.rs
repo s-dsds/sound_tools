@@ -1,6 +1,6 @@
 //! Who plays in a track: a factory preset, what its hands and its knobs do, and its channel in the mix.
 
-use crate::desk::{Channel, Effect, Spans, Strip};
+use crate::desk::{Channel, Effect, Strip};
 use crate::score::{chords, line, Manner};
 use crate::sound::{silence, Sound, RATE};
 use string_engine::kind::Kind;
@@ -92,13 +92,9 @@ impl Part {
         self.channel.through = Some(Box::new(effect));
         self
     }
-    /// dB to the effect of the track: always, or in some spans.
+    /// dB to the effect of the track.
     pub fn sends(mut self, db: f32) -> Self {
         self.channel.sends(db);
-        self
-    }
-    pub fn throws(mut self, spans: Spans, db: f32) -> Self {
-        self.channel.throws(spans, db);
         self
     }
     pub fn check(&self) -> Result<(), String> {

@@ -293,6 +293,8 @@ cargo run --release -p drum-synth --example drum-demo -- target/demo/drum-synth
 cargo run --release -p pads-engine --example pads-render -- out.wav [bpm] [--loop FILE]
 # The ready-made kits, their sixteen sounds and four bars each, and the drums of the string demo alone:
 cargo run --release -p string-engine --example string-demo -- drums target/demo/drums
+# Six tracks with dry instruments and Dubwise outside of them, and comparisons in short clips (WAV, and MP3 with ffmpeg):
+cargo run --release -p string-engine --example string-demo -- tracks --out target/demo/tracks clips target/demo/clips --before ROUND_ONE --mp3
 cargo run --release -p bass-engine --example growl-demo      # three mini tracks and a clip of every Growl preset
 cargo run --release -p string-engine --example instrument-render -- target/demo/strings groove  # the four string instruments
 ```

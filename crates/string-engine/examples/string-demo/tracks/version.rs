@@ -20,7 +20,7 @@ fn one(n: usize, beat: f64) -> (f64, f64) {
 
 pub fn track() -> Track {
     // One hand holds the chords; all the lines are the preset's own.
-    let bass = Part::new("roots: Thumb and Tape", Kind::Roots, "Thumb and Tape", BPM)
+    let bass = Part::new("roots: Thumb and Tape", Kind::Roots, "Thumb and Tape", BPM).take("round")
         .mix(-15.5, 0.0)
         .pattern(0.0, "Answers itself")
         .pattern(bar(6), "Hole on the one")
@@ -32,7 +32,7 @@ pub fn track() -> Track {
         .pattern(bar(18) - 0.05, "")
         .plays(bar(18), "thumb:A1*92=14");
 
-    let skank = Part::new("offbeat: Chk-a Rockers", Kind::Offbeat, "Chk-a Rockers", BPM)
+    let skank = Part::new("offbeat: Chk-a Rockers", Kind::Offbeat, "Chk-a Rockers", BPM).take("bright")
         .mix(-22.0, -0.25)
         .pattern(0.0, "Rockers")
         .pattern(bar(10), "Two and four")

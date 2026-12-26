@@ -1,5 +1,6 @@
 //! Comparisons for the ear: the same music in other sounds, one after the other with a short silence
-//! between them and all equally loud. The order is in the name of the file. No limiter touches them.
+//! between them and all equally loud. The order is in the name of the file. No limiter
+//! touches them here; the files of the first round are taken as they are.
 
 #[path = "../common/wav.rs"]
 mod wav;
@@ -7,7 +8,7 @@ mod wav;
 use crate::band::Part;
 use crate::desk::Effect;
 use crate::drums::{Drummer, Feel, Time, CLOSED, CRASH, FLOOR, HIGH, KICK, OPEN, PEDAL, RIDE, SNARE, SNARE_2, STICK};
-use crate::presets::{render_one, slug};
+use crate::presets::{play_one, slug};
 use crate::sound::{fade, frames, gain, loudness, peak, Sound, RATE};
 use std::path::Path;
 use string_engine::{factory_patches, factory_take, Kind};
@@ -39,7 +40,7 @@ impl Job<'_> {
         let pieces = (self.make)().map_err(|e| format!("{}: {e}", self.name))?;
         let own: Vec<f32> = pieces.iter().map(|p| loudness(&p.1)).collect();
         // The one with the highest peaks for its loudness says how loud all of them can be.
-        let most = pieces.iter().zip(&own).map(|(p, l)| 20.0 * (0.9 / peak(&p.1).max(1e-6)).log10() + l).fold(LOUD, f32::min);
+        let most = pieces.iter().zip(&own).map(|(p, l)| 20.0 * (0.82 / peak(&p.1).max(1e-6)).log10() + l).fold(LOUD, f32::min);
         let (mut sound, mut list): (Sound, Vec<_>) = Default::default();
         for ((name, piece), own) in pieces.iter().zip(own) {
             if !sound[0].is_empty() {
@@ -106,7 +107,9 @@ fn takes(kind: Kind, name: &str, keys: &[&str]) -> Result<Vec<Piece>, String> {
     let index = factory_patches(kind).iter().position(|p| p.name == name).ok_or_else(|| format!("no preset {name:?}"))?;
     let one = |key: &&str| {
         let take = kind.take_named(key).ok_or_else(|| format!("no take {key:?}"))?;
-        Ok((kind.takes()[take].name.to_string(), render_one(factory_take(kind, index, take))?.0))
+        let mut sound = play_one(factory_take(kind, index, take))?.0;
+        fade(&mut sound, 0.0, 0.8);
+        Ok((kind.takes()[take].name.to_string(), sound))
     };
     keys.iter().map(one).collect()
 }
