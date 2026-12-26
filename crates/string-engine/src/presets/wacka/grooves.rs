@@ -15,7 +15,7 @@ pub fn all() -> Vec<Patch> {
             .pick("wah_motion", "Groove")
             .all(&[("wah_pedal", 0.8), ("wah_depth", 0.9), ("wah_foot", 45.0), ("wah_reso", 0.6), ("wah_toe", 2900.0)])
             .all(&[("groove_ghosts", 0.5), ("groove_vary", 0.08), ("groove_feel", 2.0), ("amp_treble", 0.68)])
-            .all(&[("amp_drive", 0.42), ("master_clip", 0.2), ("master_volume", -5.9)])
+            .all(&[("amp_drive", 0.42), ("master_clip", 0.2), ("master_volume", -3.2)])
             .plays(
                 0,
                 "Wacka chicka",
@@ -68,7 +68,7 @@ pub fn all() -> Vec<Patch> {
         // Night, a long coat, a hi-hat that turns out to be a guitar. About 116 bpm.
         preset("Stakeout", "m9")
             .pick("chord_strings", "Top 3")
-            .pick("wah_model", "Shaft")
+            .pick("wah_model", "Prowler")
             .pick("wah_motion", "Groove")
             .pick("pickup_select", "Neck + Middle")
             .pick("echo_time", "1/8.")
@@ -77,7 +77,7 @@ pub fn all() -> Vec<Patch> {
             .all(&[("hand_length", 80.0), ("hand_hard", 0.9)])
             .unit("echo", &[("send", 0.1), ("feedback", 0.3), ("width", 0.8)])
             .all(&[("amp_treble", 0.72), ("amp_drive", 0.44), ("room_mix", 0.2), ("room_size", 0.45), ("master_clip", 0.28)])
-            .all(&[("master_volume", -8.3)])
+            .all(&[("master_volume", -5.8)])
             .plays(
                 0,
                 "Following",
@@ -195,7 +195,7 @@ pub fn all() -> Vec<Patch> {
             .all(&[("wah_on", 0.0), ("comp_on", 0.0), ("hand_length", 75.0), ("hand_mute", 0.05), ("chord_strum", 7.0)])
             .all(&[("pickup_tone", 1.0), ("amp_drive", 0.55), ("amp_mid", 0.6), ("amp_treble", 0.72), ("room_mix", 0.26)])
             .all(&[("room_size", 0.28), ("groove_swing", 0.3), ("groove_ghosts", 0.36), ("groove_vary", 0.1)])
-            .all(&[("master_volume", -4.0)])
+            .all(&[("master_volume", -5.6)])
             .plays(
                 0,
                 "Hips",
@@ -220,7 +220,8 @@ pub fn all() -> Vec<Patch> {
             .plays(3, "Clave", Grid::Sixteenth, "stab>*92 . . stab<*84 | . . stab>*86 . | . . stab>*86 . | stab>*88 . . ."),
         // Candles. A slide, a shake, and a foot in no hurry. About 72 bpm.
         preset("Slow Jam", "m9")
-            .pick("wah_model", "Clyde")
+            .with("master_clip", 0.75)
+            .pick("wah_model", "Velvet")
             .pick("wah_motion", "Groove")
             .pick("pickup_select", "Neck")
             .pick("echo_time", "1/8.")
@@ -230,7 +231,7 @@ pub fn all() -> Vec<Patch> {
             .unit("phaser", &[("rate", 0.14), ("depth", 0.6), ("feedback", 0.15), ("mix", 0.4)])
             .unit("echo", &[("send", 0.2), ("feedback", 0.38), ("tone", 0.3), ("width", 0.7)])
             .all(&[("amp_drive", 0.26), ("room_mix", 0.22), ("room_size", 0.5), ("groove_swing", 0.25), ("groove_feel", 10.0)])
-            .all(&[("groove_ghosts", 0.4), ("groove_vary", 0.08), ("master_volume", -1.7)])
+            .all(&[("groove_ghosts", 0.4), ("groove_vary", 0.08), ("master_volume", -6.3)])
             .plays(
                 0,
                 "Closer",
@@ -271,7 +272,7 @@ pub fn all() -> Vec<Patch> {
             .unit("trem", &[("hz", 0.7), ("depth", 0.12)])
             .all(&[("strings_drift", 0.6), ("amp_drive", 0.5), ("dub_lowpass", 3400.0), ("room_mix", 0.34), ("room_size", 0.3)])
             .all(&[("master_width", 0.1), ("master_clip", 0.35), ("groove_swing", 0.32), ("groove_feel", 9.0)])
-            .all(&[("groove_vary", 0.0), ("master_volume", -6.9)])
+            .all(&[("groove_vary", 0.0), ("master_volume", -8.3)])
             .plays(
                 0,
                 "Side two, track three",
@@ -304,7 +305,7 @@ pub fn all() -> Vec<Patch> {
             .unit("fuzz", &[("gain", 0.42), ("tone", 0.6), ("level", -2.0)])
             .unit("echo", &[("send", 0.16), ("feedback", 0.35), ("width", 0.9)])
             .all(&[("chord_strum", 5.0), ("amp_drive", 0.5), ("room_mix", 0.2), ("groove_ghosts", 0.4), ("groove_vary", 0.06)])
-            .all(&[("groove_feel", -4.0), ("master_volume", -0.9)])
+            .all(&[("groove_feel", -4.0), ("master_volume", -1.8)])
             .plays(
                 0,
                 "Stairs",

@@ -72,11 +72,14 @@ fn a_string_rings_as_long_as_it_is_told_and_its_highs_shorter() {
             spec.mass = 1e-4;
             spec.pull = 0.15 * spec.mass * (open * spec.length).powi(2);
             let (x, _) = play(&spec, &Support::SOLID_BASS, rate, 0.0, &Pluck { angle, tip: Tip { roll: 0.0, ..SOFT.tip }, ..SOFT }, 2.0);
-            // The two directions of motion ring 1.25 and 0.62 times as long; as heard from 0.1 s on.
-            let own = seconds * if angle < 1.0 { 1.25 } else { 0.62 };
+            // As heard from 0.1 s on.
+            let own = seconds * spec.sides[usize::from(angle < 1.0)];
             for n in [1.0, 4.0, 10.0] {
                 let hz = open * n * ((1.0 + spec.stiffness * n * n) / (1.0 + spec.stiffness)).sqrt();
-                let want = 1.0 / (1.0 / own + (hz / spec.highs).powi(2));
+                // What friction takes is part of `sustain` for the lowest partials, and grows evenly from the fourth.
+                let share: f64 = hz / (12.0 * open).max(700.0);
+                let rubs = hz * spec.friction / 2.2 * 2.0 * share / (1.0 + share * share);
+                let want = 1.0 / (1.0 / own + (hz / spec.highs).powi(2) + rubs);
                 let got = t60(&x, rate, hz, 0.1, 0.1 + want.min(1.4), 6.0 / open);
                 println!("asked {open} Hz, angle {angle}, partial {n}: {got:.2} s, asked for {want:.2}");
                 assert!((got / want - 1.0).abs() < 0.15, "{open} Hz, angle {angle}, partial {n}: {got:.2} s, not {want:.2}");

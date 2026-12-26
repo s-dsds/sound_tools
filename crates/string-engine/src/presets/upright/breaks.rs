@@ -6,15 +6,16 @@ use crate::patch::{Grid, Patch};
 pub fn all() -> Vec<Patch> {
     vec![
         // Close, squeezed, and heavier than wood should be; gone when the finger is. 160 to 172 bpm.
-        upright("Basement Jungle", "Drum & Bass", -10.0)
+        upright("Basement Jungle", "Drum & Bass", -6.9)
+            .all(&[("amp_direct", 0.5)])
             .pick("play_wheel", "Tone")
-            .all(&[("hand_place", 0.28), ("hand_hard", 0.4), ("hand_dig", 0.7), ("hand_release", 35.0), ("strings_action", 0.6)])
-            .all(&[("strings_sustain", 0.55), ("strings_sympathy", 0.0), ("strings_bright", 0.55)])
+            .all(&[("hand_place", 0.28), ("hand_hard", 0.4), ("hand_dig", 0.7), ("hand_release", 35.0), ("strings_action", 0.42)])
+            .all(&[("strings_sustain", 0.55), ("strings_sympathy", 0.0), ("strings_bright", 0.4)])
             .all(&[("play_slide", 70.0), ("play_human", 0.2)])
-            .all(&[("body_blend", 0.3), ("body_distance", 0.0), ("body_size", 0.9)])
+            .all(&[("body_blend", 0.8), ("body_distance", 0.0), ("body_size", 0.9)])
             .all(&[("body_wood", 0.2), ("room_mix", 0.0), ("room_size", 0.0)])
-            .unit("comp", &[("amount", 0.85), ("speed", 0.75)])
-            .all(&[("master_weight", 1.0), ("master_clip", 0.5), ("master_width", 0.1), ("dub_lowpass", 2600.0)])
+            .unit("comp", &[("amount", 0.45), ("speed", 0.75)])
+            .all(&[("master_weight", 1.0), ("master_clip", 0.3), ("master_width", 0.1), ("dub_lowpass", 2600.0)])
             .all(&[("groove_vary", 0.05), ("groove_ghosts", 0.55)])
             .plays(
                 0,
@@ -48,17 +49,19 @@ pub fn all() -> Vec<Patch> {
                  . . . . . . finger:root*86=3.6 . . . . . finger:low_seventh*84=3.4 . . .",
             ),
         // Long notes that sing over a rolling break; pressure rocks the hand. 170 to 176 bpm.
-        upright("Silk Roller", "Drum & Bass", -7.1)
+        upright("Silk Roller", "Drum & Bass", -6.9)
+            .all(&[("amp_direct", 0.6)])
+            .with("master_clip", 0.3)
             .pick("bass_chord", "m9")
             .all(&[("hand_place", 0.36), ("hand_hard", 0.55), ("hand_dig", 0.6)])
             .all(&[("hand_release", 160.0), ("strings_sustain", 0.95)])
-            .all(&[("strings_bright", 0.8), ("play_slide", 120.0), ("play_neck", 2.0), ("strings_action", 0.35)])
-            .all(&[("body_blend", 0.5), ("body_air", 0.7), ("body_distance", 0.1)])
-            .all(&[("room_mix", 0.34), ("room_size", 0.85), ("master_width", 0.75)])
-            .unit("comp", &[("amount", 0.55), ("speed", 0.55)])
+            .all(&[("strings_bright", 0.5), ("play_slide", 120.0), ("play_neck", 2.0), ("strings_action", 0.35)])
+            .all(&[("body_blend", 0.7), ("body_air", 0.7), ("body_distance", 0.1)])
+            .all(&[("room_mix", 0.15), ("room_size", 0.85), ("master_width", 0.75)])
+            .unit("comp", &[("amount", 0.35), ("speed", 0.55)])
             .unit("echo", &[("send", 0.16), ("feedback", 0.35), ("tone", 0.55), ("width", 0.9), ("duck", 0.5)])
             .pick("echo_time", "1/8.")
-            .all(&[("master_weight", 0.45), ("dub_highpass", 3.0), ("dub_sends_only", 1.0)])
+            .all(&[("master_weight", 0.45), ("dub_highpass", 4.0), ("dub_sends_only", 1.0)])
             .all(&[("groove_vary", 0.1), ("groove_ghosts", 0.4)])
             .plays(
                 0,
@@ -90,7 +93,9 @@ pub fn all() -> Vec<Patch> {
                  finger:low_seventh*82=11 . . . . . . . . . . . finger:low_fifth*78=3.6 . . .",
             ),
         // Slides in the dark, an amplifier at its limit. For half-time, 165 to 176 bpm.
-        upright("Night Bus Roller", "Drum & Bass", -8.3)
+        upright("Night Bus Roller", "Drum & Bass", -7.4)
+            .all(&[("amp_mid", 0.5)])
+            .all(&[("comp_last", 0.0)])
             .pick("play_style", "Slide")
             .pick("play_wheel", "Tone")
             .pick("play_press", "Dig")
@@ -127,11 +132,12 @@ pub fn all() -> Vec<Patch> {
                 "fall:root*92=12 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .",
             ),
         // Four burning loudspeakers and the wood still in there. Play it short, play it hard.
-        upright("Splinter", "Drum & Bass", -5.2)
+        upright("Splinter", "Drum & Bass", -4.2)
+            .all(&[("comp_last", 0.0)])
             .pick("play_wheel", "Dig")
             .pick("play_press", "Mute")
             .all(&[("hand_place", 0.6), ("hand_hard", 0.7), ("hand_dig", 0.75)])
-            .all(&[("hand_release", 30.0), ("strings_action", 0.85), ("strings_bright", 0.8)])
+            .all(&[("hand_release", 30.0), ("strings_action", 0.5), ("strings_bright", 0.6)])
             .all(&[("body_blend", 0.8), ("body_size", 0.4), ("room_mix", 0.0), ("strings_sympathy", 0.0), ("play_human", 0.2)])
             .unit("comp", &[("amount", 0.5), ("speed", 1.0)])
             .unit("amp", &[("model", 2.0), ("cab", 4.0), ("drive", 1.0), ("mid", 0.8)])
@@ -162,13 +168,15 @@ pub fn all() -> Vec<Patch> {
             )
             .plays(3, "Punch", Grid::Sixteenth, "dig:root*92=1.6 . . . . . . . . . dig:root*86=0.7 . . . . ."),
         // Bought for the sleeve. No highs, no width, a motor that is tired.
-        upright("Dusty Crate", "Downtempo", -11.6)
+        upright("Dusty Crate", "Downtempo", -11.9)
+            .all(&[("amp_direct", 0.6)])
+            .unit("tape", &[("drive", 0.6), ("bump", 0.4), ("age", 0.75), ("wow", 0.35)])
             .pick("strings_kind", "Gut")
             .pick("play_wheel", "Tone")
             .all(&[("hand_place", 0.55), ("hand_hard", 0.5), ("hand_dig", 0.7)])
             .all(&[("hand_release", 60.0), ("strings_drift", 1.0), ("strings_sustain", 0.4), ("strings_sympathy", 0.0)])
-            .all(&[("body_blend", 0.2), ("body_distance", 0.6), ("body_size", 0.25)])
-            .all(&[("body_wood", 0.9), ("room_mix", 0.3), ("room_size", 0.05)])
+            .all(&[("body_blend", 0.6), ("body_distance", 0.6), ("body_size", 0.25)])
+            .all(&[("body_wood", 0.9), ("room_mix", 0.14), ("room_size", 0.05)])
             .unit("comp", &[("amount", 1.0), ("speed", 1.0)])
             .unit("echo", &[("sync", 0.0), ("ms", 20.0), ("send", 0.75), ("feedback", 0.0)])
             .unit("echo", &[("wear", 1.0), ("tone", 0.2), ("duck", 0.0), ("width", 0.0)])
@@ -199,14 +207,15 @@ pub fn all() -> Vec<Patch> {
             )
             .plays(3, "Run-out groove", Grid::Sixteenth, "finger:root*86=3.4 . . . . . . . . . . . ghost*52 . . ."),
         // The box in a sound system: springy wood dry in the middle, the tape going round it.
-        upright("Dub Cellar", "Downtempo", -11.6)
+        upright("Dub Cellar", "Downtempo", -6.4)
+            .all(&[("amp_direct", 0.55)])
             .pick("play_wheel", "Echo")
             .pick("bass_chord", "Minor")
             .all(&[("hand_place", 0.22), ("hand_hard", 0.3), ("hand_dig", 0.72)])
             .all(&[("hand_release", 90.0), ("strings_sustain", 0.45), ("strings_bright", 0.45)])
-            .all(&[("body_blend", 0.4), ("body_air", 0.85), ("body_distance", 0.05)])
-            .all(&[("room_mix", 0.0), ("master_clip", 0.6)])
-            .unit("comp", &[("amount", 0.5), ("speed", 0.75)])
+            .all(&[("body_blend", 0.7), ("body_air", 0.85), ("body_distance", 0.05)])
+            .all(&[("room_mix", 0.0), ("master_clip", 0.3)])
+            .unit("comp", &[("amount", 0.35), ("speed", 0.75)])
             .unit("echo", &[("send", 0.42), ("feedback", 0.62), ("tone", 0.3), ("wear", 0.6), ("duck", 0.35), ("width", 0.7)])
             .pick("echo_time", "1/8.")
             .all(&[("dub_highpass", 5.0), ("dub_lowpass", 3200.0), ("dub_sends_only", 1.0), ("master_weight", 0.65)])
@@ -239,14 +248,16 @@ pub fn all() -> Vec<Patch> {
                 "finger:root*88=3 . . . . . . . . . . . . . . . | . . . . . . . . . . finger:low_fifth*82=1.5 . . . . .",
             ),
         // A tall man with a small amplifier, too loud for the room. Soft is warm, hard spits.
-        upright("Valve Upright", "Downtempo", -0.6)
+        upright("Valve Upright", "Downtempo", 2.7)
+            .with("master_clip", 0.35)
             .pick("strings_kind", "Nylon")
             .pick("play_wheel", "Dig")
             .all(&[("hand_place", 0.48), ("hand_hard", 0.5), ("hand_dig", 0.6)])
             .all(&[("strings_sustain", 0.7), ("strings_sympathy", 0.0), ("play_velocity", 1.0), ("body_blend", 0.9)])
-            .all(&[("body_size", 0.55), ("room_mix", 0.34), ("room_size", 0.18)])
+            .all(&[("body_size", 0.55), ("room_mix", 0.15), ("room_size", 0.18)])
             .unit("amp", &[("model", 1.0), ("cab", 1.0), ("drive", 0.74), ("bass", 0.8), ("mid", 0.6)])
             .unit("amp", &[("treble", 0.55), ("sag", 0.8), ("direct", 0.15), ("mic", 0.2)])
+            .unit("tape", &[("drive", 0.4), ("age", 0.2), ("bump", 0.4), ("wow", 0.05)])
             .all(&[("master_weight", 0.3), ("groove_swing", 0.45), ("groove_feel", 8.0)])
             .all(&[("groove_vary", 0.15), ("groove_ghosts", 0.6)])
             .plays(

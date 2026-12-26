@@ -62,7 +62,7 @@ mod tests {
         let mut wire = Wire::default();
         wire.follow(3, &stop(5.0, Landing::Set));
         wire.follow(3, &Action::Strike { string: 1, strike: Strike::default() });
-        for (frame, action) in [(20, stop(7.0, Landing::Hammer(0.5))), (40, Action::Damp { string: 1, seconds: 0.1, noise: 0.0 })] {
+        for (frame, action) in [(20, stop(7.0, Landing::Hammer(0.5))), (40, Action::Damp { string: 1, seconds: 0.1 })] {
             assert!(queue.push(frame, Event::Do(action)));
         }
         assert_eq!(wire.after(&queue, 1, 20), wire, "not yet");

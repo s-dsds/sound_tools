@@ -7,6 +7,7 @@
 //! their block (each block has [`Block::IDS`] ids to grow into); lists only grow at their end.
 
 use crate::kind::Kind;
+use crate::rig::{Knobs, BOXES};
 use dsp_kit::rates::{RATE_1_16, RATE_1_4, RATE_1_8, RATE_LABELS};
 use dsp_kit::spec::{Shape, Spec};
 use std::sync::LazyLock;
@@ -40,10 +41,10 @@ macro_rules! offsets {
 /// How the player plays.
 pub mod play {
     use super::*;
-    offsets!(STYLE, LATCH, TOUCH, VELOCITY, LEGATO, SLIDE, VIBRATO, VIB_RATE, WHEEL, PRESS, BEND, HUMAN, NOISE, NECK, TUNE, RIGHT_KEYS);
+    offsets!(STYLE, LATCH, TOUCH, VELOCITY, LEGATO, SLIDE, VIBRATO, VIB_RATE, WHEEL, PRESS, BEND, HUMAN, NOISE, NECK, TUNE, RIGHT_KEYS, SOFT, HARD);
     pub const LEGATOS: [&str; 4] = ["Off", "Hammer", "Slide", "By interval"];
-    /// What the mod wheel and key pressure do.
-    pub const TARGETS: [&str; 8] = ["Nothing", "Vibrato", "Wah", "Mute", "Tone", "Dig", "Echo", "Tremolo"];
+    /// What the mod wheel and key pressure do. The last one moves what the rig says: see `rig::Grip`.
+    pub const TARGETS: [&str; 7] = ["Nothing", "Vibrato", "Wah", "Mute", "Tone", "Dig", "Rig"];
     pub const RIGHT: [&str; 3] = ["Off", "Strokes", "Patterns"];
     pub const SPECS: [Spec; COUNT] = [
         pick("style", "Style", &["Finger"], 0, "How notes are played when no style key is held."),
@@ -62,6 +63,8 @@ pub mod play {
         steps("neck", "Neck Position", 0.0, 12.0, 0.0, "Where on the neck the hand likes to be: low frets ring open and bright, high ones are fat and dark."),
         lin("tune", "Tune", (415.0, 466.0, 440.0), "Hz", "Tuning of A4."),
         pick("right_keys", "Right Hand Keys", &RIGHT, 1, "The keys from C6 up. Strokes: they strike what the left hand holds. Patterns: they pick the groove."),
+        pct("soft", "Ghosts Under", 0.225, "Keys touched softer than this are ghosts."),
+        pct("hard", "Accents Over", 0.94, "Keys struck harder than this dig in, if the style can."),
     ];
 }
 
@@ -151,146 +154,43 @@ pub mod pickup {
     ];
 }
 
-pub mod comp {
+/// The foot on the wah pedals of the rig. Where it rests is a knob of the pedal.
+pub mod foot {
     use super::*;
-    offsets!(ON, AMOUNT, SPEED, LEVEL);
-    pub const SPECS: [Spec; COUNT] = [
-        on("on", "On", false, "Turns it on."),
-        pct("amount", "Squeeze", 0.4, "How much it evens out."),
-        pct("speed", "Speed", 0.5, "Slow lets the attack through; fast clamps it."),
-        lin("level", "Level", (-12.0, 12.0, 0.0), "dB", "Loudness after it."),
-    ];
-}
-
-pub mod wah {
-    use super::*;
-    offsets!(ON, MODEL, MOTION, PEDAL, HEEL, TOE, RESO, DEPTH, RATE, FOOT, AFTER_FUZZ, MIX);
-    pub const MODELS: [&str; 4] = ["Weeper", "Shaft", "Clyde", "Auto Mu"];
+    offsets!(MOTION, DEPTH, RATE, SPEED);
     pub const MOTIONS: [&str; 5] = ["Pedal", "Touch", "Beat", "Strokes", "Groove"];
     pub const SPECS: [Spec; COUNT] = [
-        on("on", "On", false, "Turns it on."),
-        pick("model", "Model", &MODELS, 0, "The pedal."),
-        pick("motion", "Foot", &MOTIONS, 3, "What moves it. Pedal: you. Touch: how hard you play. Beat: in time. Strokes: down closes, up opens. Groove: what is drawn in the groove."),
-        pct("pedal", "Pedal", 0.4, "Where the pedal is; the other motions start from here."),
-        log("heel", "Heel", (150.0, 1200.0, 420.0), 0, "Hz", "The low end of its travel."),
-        log("toe", "Toe", (800.0, 5000.0, 2200.0), 0, "Hz", "The high end of its travel."),
-        pct("reso", "Quack", 0.55, "How sharp the peak is."),
-        pct("depth", "Depth", 0.7, "How far the foot moves."),
+        pick("motion", "Foot", &MOTIONS, 3, "What moves the wah. Pedal: you. Touch: how hard you play. Beat: in time. Strokes: down closes, up opens. Groove: what is drawn in the groove."),
+        pct("depth", "Way", 0.7, "How far the foot moves, from where the pedal rests."),
         pick("rate", "Rate", &RATE_LABELS, RATE_1_8, "Length of one rock of the pedal, for Beat."),
-        log("foot", "Foot Speed", (5.0, 400.0, 60.0), 0, "ms", "How lazily the foot follows."),
-        on("after_fuzz", "After Fuzz", false, "Off: wah into fuzz, a voice. On: fuzz into wah, a siren."),
-        pct("mix", "Mix", 1.0, "Pedal against bypass."),
+        log("speed", "Speed", (5.0, 400.0, 60.0), 0, "ms", "How lazily the foot follows."),
     ];
 }
 
-pub mod fuzz {
+/// What is said to the rig as a whole. Its boxes come after everything else.
+pub mod rig {
     use super::*;
-    offsets!(ON, GAIN, TONE, STARVE, LEVEL);
-    pub const SPECS: [Spec; COUNT] = [
-        on("on", "On", false, "Turns it on."),
-        pct("gain", "Fuzz", 0.6, "How much."),
-        pct("tone", "Tone", 0.5, "Dark and woolly to thin and buzzing."),
-        pct("starve", "Starve", 0.0, "A dying battery: it splutters and gates."),
-        lin("level", "Level", (-24.0, 12.0, 0.0), "dB", "Loudness after it."),
-    ];
+    offsets!(THROW);
+    pub const SPECS: [Spec; COUNT] =
+        [on("throw", "Throw", false, "While on, everything goes into the echoes. Flick it on the last hit of a bar.")];
 }
 
-pub mod phaser {
+/// One place of the rig. What the knobs do is up to the device that stands there, so here they are 0..=1:
+/// see `rig::names`.
+pub mod place {
     use super::*;
-    offsets!(ON, RATE, DEPTH, FEEDBACK, MIX);
+    const HINT: &str = "A knob of whatever stands at this place of the rig.";
+    offsets!(ON, K1, K2, K3, K4, K5, K6, K7, K8);
     pub const SPECS: [Spec; COUNT] = [
-        on("on", "On", false, "Turns it on."),
-        log("rate", "Rate", (0.03, 8.0, 0.4), 2, "Hz", "Speed of the sweep."),
-        pct("depth", "Depth", 0.7, "How far it sweeps."),
-        pct("feedback", "Feedback", 0.2, "How sharp the notches are."),
-        pct("mix", "Mix", 0.5, "Phased against dry."),
-    ];
-}
-
-pub mod amp {
-    use super::*;
-    offsets!(ON, MODEL, DRIVE, BASS, MID, TREBLE, SAG, CAB, MIC, DIRECT, LEVEL);
-    pub const MODELS: [&str; 5] = ["Black panel", "Tweed", "British", "Flip-top", "Solid state"];
-    pub const CABS: [&str; 8] = ["Off", "1x12 open", "2x12 open", "4x10 open", "4x12 closed", "1x15 bass", "8x10 bass", "2x18 scoop"];
-    pub const SPECS: [Spec; COUNT] = [
-        on("on", "On", true, "Turns the amp on. The cabinet stays."),
-        pick("model", "Amp", &MODELS, 0, "The amp."),
-        pct("drive", "Drive", 0.3, "Clean, warm, breaking up, cooked."),
-        pct("bass", "Bass", 0.5, "Tone control."),
-        pct("mid", "Mid", 0.5, "Tone control."),
-        pct("treble", "Treble", 0.5, "Tone control."),
-        pct("sag", "Sag", 0.3, "How much hard notes make the power supply give way and swell back."),
-        pick("cab", "Cabinet", &CABS, 2, "The speakers."),
-        pct("mic", "Mic Place", 0.35, "In front of the middle of the cone is bright, its edge is dark."),
-        pct("direct", "Direct", 0.0, "Mixes in the instrument straight from the cable."),
-        lin("level", "Level", (-24.0, 24.0, 0.0), "dB", "Loudness after it."),
-    ];
-}
-
-pub mod trem {
-    use super::*;
-    offsets!(ON, SYNC, RATE, HZ, DEPTH, SHAPE);
-    pub const SPECS: [Spec; COUNT] = [
-        on("on", "On", false, "Turns it on."),
-        on("sync", "Sync", false, "Rate in note lengths or in Hz."),
-        pick("rate", "Rate", &RATE_LABELS, RATE_1_8, "Length of one pulse."),
-        log("hz", "Speed", (0.5, 16.0, 5.5), 1, "Hz", "Pulses per second when not synced."),
-        pct("depth", "Depth", 0.5, "How deep it goes."),
-        pct("shape", "Shape", 0.0, "Smooth to chopped."),
-    ];
-}
-
-/// The tape echo of the dub desk.
-pub mod echo {
-    use super::*;
-    offsets!(ON, SYNC, TIME, MS, FEEDBACK, TONE, WEAR, SEND, THROW, DUCK, WIDTH);
-    pub const SPECS: [Spec; COUNT] = [
-        on("on", "On", false, "Turns it on."),
-        on("sync", "Sync", true, "Time in note lengths or in milliseconds."),
-        pick("time", "Time", &RATE_LABELS, 10, "Length of an echo."),
-        log("ms", "Tape Time", (20.0, 2000.0, 380.0), 0, "ms", "Length of an echo when not synced. Turn it while it sounds: the tape bends."),
-        pct("feedback", "Feedback", 0.45, "How many echoes. Past 90 % it feeds itself and builds up."),
-        pct("tone", "Tone", 0.4, "Each echo gets darker, or thinner."),
-        pct("wear", "Wear", 0.35, "Wow, flutter and a tired tape."),
-        pct("send", "Send", 0.3, "How much goes into the echo."),
-        on("throw", "Throw", false, "While on, everything goes into the echo. Flick it on the last hit of a bar."),
-        pct("duck", "Duck", 0.2, "Echoes step back while you play."),
-        pct("width", "Width", 0.4, "Echoes in the middle, or from side to side."),
-    ];
-}
-
-pub mod spring {
-    use super::*;
-    offsets!(ON, DECAY, DRIP, TONE, MIX);
-    pub const SPECS: [Spec; COUNT] = [
-        on("on", "On", false, "Turns it on."),
-        log("decay", "Decay", (0.3, 8.0, 2.2), 1, "s", "Time to die away."),
-        pct("drip", "Drip", 0.5, "Tight little splashes to long wet boings."),
-        pct("tone", "Tone", 0.5, "Dark to bright."),
-        pct("mix", "Mix", 0.25, "Loudness of the springs."),
-    ];
-}
-
-/// The filters of the dub desk, after everything but the room.
-pub mod dub {
-    use super::*;
-    offsets!(HIGHPASS, LOWPASS, SENDS_ONLY);
-    /// The steps of the big knob. Off first.
-    pub const HIGHPASS_LABELS: [&str; 11] = ["Off", "70 Hz", "100 Hz", "150 Hz", "250 Hz", "500 Hz", "1 kHz", "2 kHz", "3 kHz", "5 kHz", "7.5 kHz"];
-    pub const HIGHPASS_HZ: [f32; 11] = [0.0, 70.0, 100.0, 150.0, 250.0, 500.0, 1000.0, 2000.0, 3000.0, 5000.0, 7500.0];
-    pub const SPECS: [Spec; COUNT] = [
-        pick("highpass", "Big Knob", &HIGHPASS_LABELS, 0, "The stepped high-pass filter of a dub desk. Click it round in time."),
-        log("lowpass", "Low Pass", (60.0, 20000.0, 20000.0), 0, "Hz", "Takes the top off."),
-        on("sends_only", "Echoes Only", false, "The filters only touch the echo and the springs."),
-    ];
-}
-
-pub mod room {
-    use super::*;
-    offsets!(MIX, SIZE);
-    pub const SPECS: [Spec; COUNT] = [
-        pct("mix", "Room", 0.12, "How much of the room you hear."),
-        pct("size", "Room Size", 0.35, "A dead booth, a studio, a club, a hall."),
+        on("on", "On", true, "Turns the box on. Off: the sound goes past it; an echo rings out."),
+        pct("k1", "Knob 1", 0.0, HINT),
+        pct("k2", "Knob 2", 0.0, HINT),
+        pct("k3", "Knob 3", 0.0, HINT),
+        pct("k4", "Knob 4", 0.0, HINT),
+        pct("k5", "Knob 5", 0.0, HINT),
+        pct("k6", "Knob 6", 0.0, HINT),
+        pct("k7", "Knob 7", 0.0, HINT),
+        pct("k8", "Knob 8", 0.0, HINT),
     ];
 }
 
@@ -362,8 +262,12 @@ macro_rules! blocks {
         pub static $konst: Block = Block { key: stringify!($module), name: $name, specs: &$module::SPECS, first: $first, id: $id };
         blocks!(@ $first + $module::COUNT; $($rest)*);
     };
-    ($($konst:ident $module:ident $name:literal $id:literal;)+) => {
-        blocks!(@ 0; $($konst $module $name $id;)+);
+    (@ $first:expr; $konst:ident $module:ident $name:literal $id:literal $key:literal; $($rest:tt)*) => {
+        pub static $konst: Block = Block { key: $key, name: $name, specs: &$module::SPECS, first: $first, id: $id };
+        blocks!(@ $first + $module::COUNT; $($rest)*);
+    };
+    ($($konst:ident $module:ident $name:literal $id:literal $($key:literal)?;)+) => {
+        blocks!(@ 0; $($konst $module $name $id $($key)?;)+);
         /// Every block, in table order.
         pub static BLOCKS: [&Block; [$($id),+].len()] = [$(&$konst),+];
     };
@@ -377,18 +281,47 @@ blocks! {
     STRINGS strings "Strings" 1400;
     BODY body "Body" 1500;
     PICKUP pickup "Pickup" 1600;
-    COMP comp "Compressor" 1700;
-    WAH wah "Wah" 1800;
-    FUZZ fuzz "Fuzz" 1900;
-    PHASER phaser "Phaser" 2000;
-    AMP amp "Amp" 2100;
-    TREM trem "Tremolo" 2200;
-    ECHO echo "Echo" 2300;
-    SPRING spring "Spring" 2400;
-    DUB dub "Desk" 2500;
-    ROOM room "Room" 2600;
-    GROOVE groove "Groove" 2700;
-    MASTER master "Master" 2800;
+    FOOT foot "Foot" 1700;
+    GROOVE groove "Groove" 1800;
+    MASTER master "Master" 1900;
+    RIG rig "Rig" 2000;
+    BOX1 place "Box 1" 2100 "box1";
+    BOX2 place "Box 2" 2200 "box2";
+    BOX3 place "Box 3" 2300 "box3";
+    BOX4 place "Box 4" 2400 "box4";
+    BOX5 place "Box 5" 2500 "box5";
+    BOX6 place "Box 6" 2600 "box6";
+    BOX7 place "Box 7" 2700 "box7";
+    BOX8 place "Box 8" 2800 "box8";
+    BOX9 place "Box 9" 2900 "box9";
+    BOX10 place "Box 10" 3000 "box10";
+    BOX11 place "Box 11" 3100 "box11";
+    BOX12 place "Box 12" 3200 "box12";
+}
+
+/// Index of the switch (0) or a knob (1..) of a place of the rig, 0..12.
+pub const fn box_at(place: usize, offset: usize) -> usize {
+    PARAMS - (BOXES - place) * place::COUNT + offset
+}
+
+/// Which place of the rig a parameter belongs to, and which of its knobs it is; 0 is the switch.
+pub const fn boxed(index: usize) -> Option<(usize, usize)> {
+    const FIRST: usize = box_at(0, 0);
+    if index < FIRST || index >= PARAMS {
+        return None;
+    }
+    Some(((index - FIRST) / place::COUNT, (index - FIRST) % place::COUNT))
+}
+
+/// Switches and knobs of all places, as the rig wants them.
+pub fn knobs(values: &Values) -> Knobs {
+    std::array::from_fn(|i| std::array::from_fn(|k| values[box_at(i, k)]))
+}
+
+pub fn set_knobs(values: &mut Values, knobs: &Knobs) {
+    for (i, v) in knobs.iter().flatten().enumerate() {
+        values[box_at(0, 0) + i] = *v;
+    }
 }
 
 /// One row of an instrument's table.
@@ -419,8 +352,6 @@ fn has(kind: Kind, block: &Block, offset: usize) -> bool {
         "chord" => guitar,
         "body" => kind == Upright,
         "pickup" => kind != Upright,
-        "wah" | "fuzz" => matches!(kind, Wacka | Roots),
-        "phaser" | "trem" | "spring" => kind != Upright,
         "strings" if offset == strings::FRETLESS => kind == Roots,
         // On guitars it would only be mud.
         "master" if offset == master::WEIGHT => !guitar,
@@ -442,36 +373,35 @@ fn labels(kind: Kind, block: &Block, offset: usize) -> Option<&'static [&'static
 fn starts(kind: Kind) -> &'static [(&'static str, f32)] {
     match kind {
         Kind::Upright => &[
-            ("hand_place", 0.45), ("hand_hard", 0.42), ("hand_dig", 0.45), ("hand_release", 110.0),
-            ("strings_action", 0.55), ("strings_sustain", 0.3), ("play_noise", 0.45), ("bass_chord", 3.0),
-            ("body_blend", 0.35), ("amp_on", 0.0), ("amp_cab", 0.0), ("room_mix", 0.18), ("master_width", 0.45),
+            // Wood and fingers between 250 Hz and 3 kHz are what makes one real. A little more of the growl, and every
+            // note slaps; a little less, and none does.
+            ("hand_place", 0.4), ("hand_hard", 0.4), ("hand_dig", 0.45), ("hand_release", 110.0), ("strings_bright", 0.48),
+            ("strings_action", 0.46), ("strings_sustain", 0.3), ("play_noise", 0.55), ("bass_chord", 3.0),
+            ("body_air", 0.42), ("body_blend", 0.6), ("master_width", 0.45), ("master_volume", -4.3),
         ],
         Kind::Offbeat => &[
             ("play_legato", 0.0), ("play_neck", 5.0), ("play_wheel", 6.0), ("chord_strum", 9.0),
-            ("hand_place", 0.62), ("hand_hard", 0.8), ("hand_length", 85.0), ("strings_action", 0.2),
-            ("strings_sympathy", 0.0), ("pickup_select", 2.0), ("pickup_tone", 0.85), ("spring_on", 1.0),
-            ("spring_mix", 0.18), ("spring_decay", 1.8), ("amp_bass", 0.25), ("amp_treble", 0.7), ("amp_drive", 0.22),
-            ("amp_mic", 0.25),
+            ("hand_place", 0.58), ("hand_hard", 0.62), ("hand_length", 85.0), ("strings_action", 0.2), ("strings_bright", 0.42),
+            ("strings_sympathy", 0.0), ("pickup_select", 2.0), ("pickup_tone", 0.8), ("master_volume", -4.2),
         ],
         Kind::Wacka => &[
+            ("foot_motion", 1.0), ("foot_depth", 0.6),
             ("play_legato", 1.0), ("play_neck", 7.0), ("play_wheel", 2.0), ("play_press", 2.0),
-            ("chord_quality", 5.0), ("chord_strum", 8.0), ("hand_place", 0.55), ("hand_hard", 0.75),
-            ("hand_length", 110.0), ("strings_action", 0.25), ("strings_sympathy", 0.0), ("strings_bright", 0.65),
-            ("pickup_tone", 1.0), ("pickup_select", 1.0), ("wah_on", 1.0), ("wah_motion", 1.0), ("wah_pedal", 0.5),
-            ("wah_depth", 0.6), ("wah_heel", 450.0), ("wah_toe", 2600.0), ("comp_on", 1.0), ("amp_drive", 0.3),
-            ("amp_treble", 0.6), ("amp_mic", 0.25),
+            ("chord_quality", 5.0), ("chord_strum", 8.0), ("hand_place", 0.5), ("hand_hard", 0.6),
+            ("hand_length", 110.0), ("strings_action", 0.25), ("strings_sympathy", 0.0), ("strings_bright", 0.38),
+            ("pickup_tone", 0.85), ("pickup_select", 1.0), ("master_volume", -5.3),
         ],
         Kind::Roots => &[
-            ("hand_place", 0.2), ("hand_hard", 0.2), ("hand_dig", 0.4), ("hand_mute", 0.15), ("strings_bright", 0.4),
-            ("strings_sustain", 0.3), ("strings_action", 0.15), ("strings_sympathy", 0.0), ("pickup_tone", 0.35),
-            ("amp_model", 3.0), ("amp_cab", 5.0), ("amp_direct", 0.35), ("comp_on", 1.0), ("comp_amount", 0.2),
-            ("comp_speed", 0.25), ("room_mix", 0.0), ("echo_tone", 0.35), ("master_volume", -7.5), ("master_weight", 0.35),
-            ("master_width", 0.3),
+            // Deep, but with wood in it: the finger away from the neck, flat strings that are not quite dead.
+            ("pickup_select", 0.0), ("hand_place", 0.45), ("hand_hard", 0.6), ("hand_dig", 0.4), ("hand_mute", 0.05),
+            ("strings_bright", 0.35), ("strings_sustain", 0.3), ("strings_action", 0.15), ("strings_sympathy", 0.0), ("pickup_tone", 0.65),
+            ("master_volume", -5.8), ("master_weight", 0.35), ("master_width", 0.3),
         ],
     }
 }
 
 fn build(kind: Kind) -> Vec<Param> {
+    let rig = crate::rig::words::start(kind).knobs;
     let mut out = Vec::with_capacity(PARAMS);
     for block in BLOCKS {
         for (offset, spec) in block.specs.iter().enumerate() {
@@ -480,12 +410,15 @@ fn build(kind: Kind) -> Vec<Param> {
                 spec.shape = Shape::Choice(labels);
                 spec.max = (labels.len() - 1) as f32;
             }
-            let key = format!("{}_{}", block.key, spec.key);
+            let key = if block.key == "rig" { spec.key.to_owned() } else { format!("{}_{}", block.key, spec.key) };
             if let Some((_, start)) = starts(kind).iter().find(|(k, _)| *k == key) {
                 spec.default = *start;
             }
-            // "Room" of the block "Room" is not "Room Room".
-            let name = if spec.name.starts_with(block.name) || matches!(block.key, "play" | "hand" | "master") {
+            if let Some((place, knob)) = boxed(out.len()) {
+                spec.default = rig[place][knob];
+            }
+            // "Foot" of the block "Foot" is not "Foot Foot".
+            let name = if spec.name.starts_with(block.name) || matches!(block.key, "play" | "hand" | "master" | "rig") {
                 spec.name.to_owned()
             } else {
                 format!("{} {}", block.name, spec.name)
@@ -552,10 +485,25 @@ mod tests {
     }
 
     #[test]
+    fn places_of_the_rig_are_found_by_index() {
+        for (i, block) in [&BOX1, &BOX2, &BOX3, &BOX4, &BOX5, &BOX6, &BOX7, &BOX8, &BOX9, &BOX10, &BOX11, &BOX12].iter().enumerate() {
+            for knob in 0..place::COUNT {
+                assert_eq!((block.at(knob), boxed(block.at(knob))), (box_at(i, knob), Some((i, knob))));
+            }
+        }
+        assert_eq!((boxed(RIG.at(rig::THROW)), boxed(PARAMS)), (None, None));
+        let mut values = defaults(Kind::Roots);
+        let mut all = knobs(&values);
+        all[11][8] = 0.25;
+        set_knobs(&mut values, &all);
+        assert_eq!((values[PARAMS - 1], knobs(&values)), (0.25, all));
+    }
+
+    #[test]
     fn instruments_show_what_they_have() {
         let shows = |kind, key: &str| exposed(kind).contains(&index_of(key).unwrap());
         assert!(shows(Kind::Upright, "body_air") && !shows(Kind::Roots, "body_air"));
-        assert!(shows(Kind::Wacka, "wah_pedal") && !shows(Kind::Upright, "wah_pedal"));
+        assert!(shows(Kind::Wacka, "box12_k8") && shows(Kind::Upright, "throw"), "any instrument can have any rig");
         assert!(shows(Kind::Offbeat, "chord_strum") && !shows(Kind::Roots, "chord_strum"));
         assert!(shows(Kind::Roots, "strings_fretless") && !shows(Kind::Wacka, "strings_fretless"));
     }

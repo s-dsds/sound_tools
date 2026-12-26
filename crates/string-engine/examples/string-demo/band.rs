@@ -3,10 +3,11 @@
 use crate::score::{chords, line, Manner};
 use crate::sound::{silence, Sound, RATE};
 use string_engine::kind::Kind;
-use string_engine::params::{index_of, Values};
+use string_engine::params::{index_of, knobs, set_knobs, Values};
 use string_engine::player::{Action, Player};
 use string_engine::render::engine;
-use string_engine::{factory_patches, Engine, Patch, RenderNote};
+use string_engine::rig::{wah, words};
+use string_engine::{factory_patches, Engine, Patch, RenderNote, Rig, RigChange};
 
 /// The factory preset of that name.
 pub fn preset(kind: Kind, name: &str) -> Result<Patch, String> {
@@ -18,9 +19,11 @@ pub fn preset(kind: Kind, name: &str) -> Result<Patch, String> {
 }
 
 /// What a hand or a mouse moves during the song.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Knob {
     Param(usize),
+    /// What is said to the rig: see `string_engine::rig::words`.
+    Word(&'static str),
     Wheel,
     Pressure,
 }
@@ -148,18 +151,21 @@ impl Part {
         let knob = match key {
             "wheel" => Some(Knob::Wheel),
             "pressure" => Some(Knob::Pressure),
-            _ => index_of(key).map(Knob::Param),
+            _ => {
+                let word = words::spec(key).map(|w| Knob::Word(w.key));
+                word.or(index_of(words::parameter(key)).map(Knob::Param))
+            }
         };
         match knob {
-            Some(Knob::Param(new)) if !glides => {
+            Some(new @ (Knob::Param(_) | Knob::Word(_))) if !glides => {
                 // One switch, however many calls it is written in.
-                let same = self.turns.iter_mut().find(|t| !t.glides && matches!(t.knob, Knob::Param(old) if old == new));
+                let same = self.turns.iter_mut().find(|t| !t.glides && t.knob == new);
                 match same {
                     Some(turn) => {
                         turn.points.extend(points);
                         turn.points.sort_by(|a, b| a.0.total_cmp(&b.0));
                     }
-                    None => self.turns.push(Turn { knob: Knob::Param(new), points: points.to_vec(), glides }),
+                    None => self.turns.push(Turn { knob: new, points: points.to_vec(), glides }),
                 }
             }
             Some(knob) => self.turns.push(Turn { knob, points: points.to_vec(), glides }),
@@ -179,15 +185,25 @@ impl Part {
             events.push((frame_of(n.beat + n.beats).max(on + 1), false, n.key, 0.0));
         }
         events.sort_by_key(|e| (e.0, e.1));
+        // The rig as it gets by and by, and the rest of the knobs.
+        let mut patch = self.patch.clone();
         let mut values = self.patch.values;
         let (mut at, mut next) = (0, 0);
         while at < frames {
             for turn in &self.turns {
                 match (turn.knob, turn.at(beat_of(at))) {
                     (Knob::Param(i), Some(v)) => values[i] = v,
+                    (Knob::Word(word), Some(v)) if patch.get(word) != Some(v) => {
+                        let before = patch.rig;
+                        patch.set(word, v);
+                        set_knobs(&mut values, &knobs(&patch.values));
+                        if patch.rig != before {
+                            act(Do::Rig(&patch.rig, &values));
+                        }
+                    }
                     (Knob::Wheel, v) => act(Do::Wheel(v.unwrap_or(0.0))),
                     (Knob::Pressure, v) => act(Do::Pressure(v.unwrap_or(0.0))),
-                    (_, None) => {}
+                    _ => {}
                 }
             }
             act(Do::Values(&values));
@@ -204,9 +220,20 @@ impl Part {
 
     pub fn render(&self, from: f64, frames: usize) -> Sound {
         let mut e: Engine = engine(&self.patch, RATE);
+        let mut next: Option<RigChange> = None;
         let mut out = silence(frames);
         self.perform(from, frames, |what| match what {
-            Do::Values(v) => e.set_values(v),
+            Do::Rig(rig, values) => next = Some(RigChange::new(e.rig(), rig, values, RATE)),
+            Do::Values(v) => match &mut next {
+                // The last one may still be coming in.
+                Some(change) => {
+                    change.values = *v;
+                    if e.set_rig(change) {
+                        next = None;
+                    }
+                }
+                None => e.set_values(v),
+            },
             Do::Place(bpm, beat) => e.transport(bpm, Some(beat)),
             Do::Wheel(v) => e.mod_wheel(v),
             Do::Pressure(v) => e.pressure(v),
@@ -225,11 +252,17 @@ impl Part {
         let mut p = Player::new(self.patch.kind, RATE);
         p.set_grooves(&self.patch.grooves);
         p.set_values(&self.patch.values);
+        let mut rig = self.patch.rig;
+        p.stand_on(wah(&rig, &knobs(&self.patch.values)));
         // As the engine has it: keys are heard so much later.
         p.lag(32);
         let mut out = Vec::new();
         self.perform(from, frames, |what| match what {
-            Do::Values(v) => p.set_values(v),
+            Do::Rig(new, _) => rig = *new,
+            Do::Values(v) => {
+                p.set_values(v);
+                p.stand_on(wah(&rig, &knobs(v)));
+            }
             Do::Place(bpm, beat) => p.transport(bpm, Some(beat)),
             Do::Wheel(v) => p.mod_wheel(v),
             Do::Pressure(v) => p.pressure(v),
@@ -242,6 +275,8 @@ impl Part {
 }
 
 enum Do<'a> {
+    /// Another rig, with the values that go with it.
+    Rig(&'a Rig, &'a Values),
     Values(&'a Values),
     /// Tempo, and the beat this is.
     Place(f64, f64),

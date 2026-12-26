@@ -1,11 +1,13 @@
-//! A complete sound: parameter values plus the patterns the player knows.
+//! A complete sound: parameter values, the rig, and the patterns the player knows.
 //!
 //! A [`Patch`] is what presets, saved projects, undo and the editor work with. The audio thread
-//! gets the parameter values and the patterns separately; [`Grooves`] is plain data of fixed size,
-//! so it can be copied to the audio thread without allocating.
+//! gets the parameter values, the rig and the patterns separately; [`Grooves`] and [`Rig`] are plain
+//! data of fixed size, so they can be copied to the audio thread without allocating.
 
 use crate::kind::{Kind, STYLES};
-use crate::params::{self, Values};
+use crate::params::{self, Values, PLAY};
+use crate::rig::words::{self, Hold, Words};
+use crate::rig::{Board, Rig};
 
 /// Patterns in a patch.
 pub const GROOVES: usize = params::groove::SLOTS.len();
@@ -216,30 +218,99 @@ impl Groove {
 /// All patterns of a patch.
 pub type Grooves = [Groove; GROOVES];
 
-#[derive(Clone, Debug, PartialEq)]
+/// Place in `params::play::TARGETS` of what the rig says.
+const RIG: f32 = (params::play::TARGETS.len() - 1) as f32;
+
+#[derive(Clone, Debug)]
 pub struct Patch {
     pub kind: Kind,
     pub name: String,
     pub category: String,
+    /// Also the switches and knobs of the boxes in the rig.
     pub values: Values,
+    pub rig: Rig,
     pub grooves: Grooves,
+    /// What has been said to its rig so far, and the rig that came of it: see [`Patch::set`].
+    words: Option<Box<(Words, Board)>>,
+}
+
+impl PartialEq for Patch {
+    /// How it was made does not matter.
+    fn eq(&self, other: &Self) -> bool {
+        (self.kind, &self.name, &self.category, &self.rig) == (other.kind, &other.name, &other.category, &other.rig)
+            && self.values == other.values
+            && self.grooves == other.grooves
+    }
 }
 
 impl Patch {
     /// The starting point of a new sound: the instrument as it leaves the workshop.
     pub fn init(kind: Kind) -> Self {
-        Self { kind, name: "Init".into(), category: "Init".into(), values: params::defaults(kind), grooves: [Groove::empty(); GROOVES] }
+        let words = Words::new(kind);
+        let board = words.build();
+        Self {
+            kind,
+            name: "Init".into(),
+            category: "Init".into(),
+            values: params::defaults(kind),
+            rig: board.rig,
+            grooves: [Groove::empty(); GROOVES],
+            words: Some(Box::new((words, board))),
+        }
     }
     /// An init patch with a name, for building presets.
     pub fn named(kind: Kind, name: &str, category: &str) -> Self {
         Self { name: name.into(), category: category.into(), ..Self::init(kind) }
     }
 
-    /// Sets a parameter by key ("wah_pedal") to a plain value; it is brought in range.
+    /// The rig with its knobs.
+    pub fn board(&self) -> Board {
+        Board { rig: self.rig, knobs: params::knobs(&self.values) }
+    }
+
+    /// Another rig, with its knobs. All else stays.
+    pub fn set_board(&mut self, board: &Board) {
+        let board = board.sanitized();
+        self.rig = board.rig;
+        params::set_knobs(&mut self.values, &board.knobs);
+        self.words = None;
+    }
+
+    /// [`Patch::set_board`] with a rig out of [`crate::rigs`].
     ///
     /// # Panics
-    /// If the instrument does not show such a parameter: only for keys known to be right.
+    /// If there is none of this name.
+    pub fn rigged(mut self, name: &str) -> Self {
+        let preset = crate::rigs::named(name).unwrap_or_else(|| panic!("no rig {name:?}"));
+        self.set_board(&preset.board);
+        self
+    }
+
+    /// Sets a parameter by key ("hand_place") to a plain value; it is brought in range.
+    ///
+    /// Or it says a word to the rig ("amp_drive"): see [`words`]. As long as nothing else has been done to
+    /// it, that is the rig of the instrument with all that has been said so far. In any other rig the word
+    /// finds a box of its family.
+    ///
+    /// # Panics
+    /// If the instrument does not show such a parameter, or its rig has no such box: only for keys known
+    /// to be right.
     pub fn set(&mut self, key: &str, value: f32) -> &mut Self {
+        let key = words::parameter(key);
+        if words::spec(key).is_some() {
+            self.say(key, value);
+            // The knobs of a wah are also what a foot goes by.
+            match key {
+                "wah_depth" => return self.set("foot_depth", value),
+                "wah_foot" => return self.set("foot_speed", value),
+                _ => return self,
+            }
+        }
+        for (hand, wheel) in [params::play::WHEEL, params::play::PRESS].into_iter().enumerate() {
+            if params::index_of(key) == Some(PLAY.at(wheel)) && value != RIG {
+                self.hold(hand, Hold::Nothing);
+            }
+        }
         let i = params::index_of(key).filter(|i| params::exposed(self.kind).contains(i));
         let i = i.unwrap_or_else(|| panic!("{:?} has no parameter {key:?}", self.kind));
         self.values[i] = params::table(self.kind)[i].spec.sanitize(value);
@@ -250,13 +321,49 @@ impl Patch {
         self.set(key, value);
         self
     }
+    fn say(&mut self, word: &str, value: f32) {
+        let mut board = self.board();
+        if let Some((words, built)) = self.words.as_deref_mut().filter(|(_, built)| *built == board) {
+            words.say(word, value);
+            *built = words.build();
+            board = *built;
+        } else {
+            self.words = None;
+            assert!(words::say(&mut board, word, value), "the rig {:?} of {:?} has no box for {word:?}", board.rig.name, self.name);
+        }
+        self.rig = board.rig;
+        params::set_knobs(&mut self.values, &board.knobs);
+    }
+
+    /// What the wheel (0) or the pressure (1) moves in the rig, as the presets say it.
+    fn hold(&mut self, hand: usize, hold: Hold) {
+        let mut board = self.board();
+        if let Some((words, built)) = self.words.as_deref_mut().filter(|(_, built)| *built == board) {
+            words.hands[hand] = hold;
+            *built = words.build();
+            board = *built;
+        } else {
+            self.words = None;
+            board.rig.hands[hand] = words::grip(&board, hold);
+        }
+        self.rig = board.rig;
+        params::set_knobs(&mut self.values, &board.knobs);
+    }
+
     /// Picks a list entry by its label ("Flip-top"), ignoring case.
     ///
     /// # Panics
     /// If the parameter or the label does not exist.
-    pub fn pick(self, key: &str, label: &str) -> Self {
-        let i = params::index_of(key).unwrap_or_else(|| panic!("no parameter {key:?}"));
-        let at = match params::table(self.kind)[i].spec.shape {
+    pub fn pick(mut self, key: &str, label: &str) -> Self {
+        let hand = ["play_wheel", "play_press"].iter().position(|k| *k == key);
+        if let (Some(hand), Some(hold)) = (hand, Hold::named(label)) {
+            self.hold(hand, hold);
+            return self.with(key, RIG);
+        }
+        let own = words::spec(key).copied();
+        let table = || params::index_of(words::parameter(key)).map(|i| params::table(self.kind)[i].spec);
+        let spec = own.or_else(table).unwrap_or_else(|| panic!("no parameter {key:?}"));
+        let at = match spec.shape {
             dsp_kit::spec::Shape::Choice(labels) => labels.iter().position(|l| l.eq_ignore_ascii_case(label)),
             _ => None,
         };
@@ -270,7 +377,16 @@ impl Patch {
         }
         self
     }
+    /// The value of a parameter, or how the rig stands to a word.
     pub fn get(&self, key: &str) -> Option<f32> {
+        let key = words::parameter(key);
+        if words::spec(key).is_some() {
+            let board = self.board();
+            return match self.words.as_deref().filter(|(_, built)| *built == board) {
+                Some((words, _)) => Some(words.get(key)),
+                None => words::read(&board, key),
+            };
+        }
         params::index_of(key).map(|i| self.values[i])
     }
     pub fn groove(mut self, slot: usize, groove: Groove) -> Self {
@@ -302,7 +418,7 @@ mod tests {
     fn patches_start_with_the_instruments_own_defaults() {
         let p = Patch::init(Kind::Roots).pick("amp_model", "Tweed").on(&["echo"]);
         assert_eq!((p.get("amp_model"), p.get("echo_on")), (Some(1.0), Some(1.0)));
-        assert_eq!(p.get("amp_cab"), Some(params::table(Kind::Roots)[params::index_of("amp_cab").unwrap()].spec.default));
+        assert_eq!(p.get("amp_cab"), Patch::init(Kind::Roots).get("amp_cab"));
         assert_ne!(p.get("amp_cab"), Patch::init(Kind::Wacka).get("amp_cab"), "a bass has its own speakers");
     }
 }

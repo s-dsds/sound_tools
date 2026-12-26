@@ -6,22 +6,26 @@
 //! * [`file`]: patches as JSON.
 //! * [`player`]: keys and patterns in, movements of two hands out.
 //! * [`voices`]: what the hands do, played on modelled strings.
-//! * [`rack`]: pedals, amp, echo, springs and all else after the strings.
+//! * [`rig`]: pedals, amps, echoes and all else after the strings, plugged together in any way.
+//!   [`rigs`]: whole ones to start from. [`master`]: what comes after the rig.
 //! * [`engine`]: notes in, sound out. [`mod@render`]: the same offline.
 //! * [`presets`]: the factory sounds.
-//! * [`telemetry`]: what the editor shows of it.
+//! * [`telemetry`]: what the editor shows of it. [`look`]: what it draws of a sound nobody plays yet.
 //!
 //! See docs/design/strings.md.
 
 pub mod engine;
 pub mod file;
 pub mod kind;
+pub mod look;
+pub mod master;
 pub mod params;
 pub mod patch;
 pub mod player;
 pub mod presets;
-pub mod rack;
 pub mod render;
+pub mod rig;
+pub mod rigs;
 mod scope;
 pub mod telemetry;
 pub mod voices;
@@ -32,4 +36,5 @@ pub use kind::Kind;
 pub use patch::{Grooves, Patch};
 pub use presets::factory_patches;
 pub use render::{render, RenderNote};
+pub use rig::{Board, Rig, RigChange};
 pub use telemetry::Telemetry;

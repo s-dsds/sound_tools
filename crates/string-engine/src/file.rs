@@ -1,14 +1,15 @@
 //! Patches as JSON files, one extension for each instrument (`.upright`, `.roots`...).
 //!
 //! `{"format": "dsds.strings", "version": 1, "kind": "roots", "name": ..., "values":
-//! {"hand_place": 0.5, ...}, "grooves": [{"name": ..., "grid": "1/16",
-//! "length": 16, "steps": [...]}, ...]}`.
+//! {"hand_place": 0.5, ...}, "rig": {"boxes": [...], "cables": [...]}, "grooves": [{"name": ..., "grid": "1/16",
+//! "length": 16, "steps": [...]}, ...]}`. What a rig looks like is said at [`crate::rig::file`].
 //! Reading is lenient: whatever is missing or broken takes its default, unknown fields are
 //! ignored. Something that is not a patch at all, or a patch of another instrument, is an error.
 
 use crate::kind::Kind;
 use crate::params;
 use crate::patch::{Degree, Grid, Groove, Part, Patch, Step, Stroke, STEPS};
+use crate::rig;
 use serde_json::{json, Map, Value};
 
 pub const FORMAT: &str = "dsds.strings";
@@ -114,8 +115,9 @@ fn groove_from_json(kind: Kind, v: &Value) -> Groove {
 impl Patch {
     pub fn to_json(&self) -> String {
         let table = params::table(self.kind);
-        let values: Map<String, Value> =
-            params::exposed(self.kind).iter().map(|&i| (table[i].key.clone(), json!(self.values[i]))).collect();
+        // The knobs of the rig are saved with their boxes, by name.
+        let values = params::exposed(self.kind).iter().filter(|i| params::boxed(**i).is_none());
+        let values: Map<String, Value> = values.map(|&i| (table[i].key.clone(), json!(self.values[i]))).collect();
         let grooves: Vec<Value> = self.grooves.iter().map(|g| groove_to_json(self.kind, g)).collect();
         let value = json!({
             "format": FORMAT,
@@ -124,6 +126,7 @@ impl Patch {
             "name": self.name,
             "category": self.category,
             "values": values,
+            "rig": rig::file::to_fields(&self.board()),
             "grooves": grooves,
         });
         // Cannot fail: no maps with odd keys, no failing serializers.
@@ -144,10 +147,13 @@ impl Patch {
         let text = |field: &str, or: &str| value.get(field).and_then(Value::as_str).unwrap_or(or).to_owned();
         let mut patch = Patch::named(kind, &text("name", "Untitled"), &text("category", ""));
         let table = params::table(kind);
-        for &i in params::exposed(kind) {
+        for &i in params::exposed(kind).iter().filter(|i| params::boxed(**i).is_none()) {
             if let Some(v) = value.get("values").and_then(|v| v.get(&table[i].key)).and_then(Value::as_f64) {
                 patch.values[i] = table[i].spec.sanitize(v as f32);
             }
+        }
+        if let Some(board) = value.get("rig").and_then(rig::file::from_fields) {
+            patch.set_board(&board);
         }
         if let Some(grooves) = value.get("grooves").and_then(Value::as_array) {
             for (to, from) in patch.grooves.iter_mut().zip(grooves) {

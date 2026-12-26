@@ -15,6 +15,10 @@ const STAGES: usize = 3;
 /// not better below, and their delay is string nobody can touch.
 const SECTIONS: usize = 4;
 
+/// Share of what a hand is to take that it takes from the lows, here and once more at the bridge. Fingers
+/// that go soft have the highs first: the lows take up to twice as long as is said, the highs a half.
+const HAND: f64 = 0.3;
+
 /// How a string loses its sound on one round trip.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Loss {
@@ -23,24 +27,32 @@ pub(crate) struct Loss {
     /// Frequency whose partials would fall 60 dB in one second by the loss of the highs alone,
     /// which grows with the square of the frequency.
     pub highs: f64,
+    /// Part of its energy that friction takes in one radian of every partial, high or low: windings
+    /// that rub, dirt between them, flesh. It is one over the quality of the partials.
+    pub friction: f64,
     /// Lost at the stop itself, in nepers at each reflection: flesh takes more than a fret.
-    pub stop: f64,
+    pub stop: Pair,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Coefs {
     /// Speed of the loss low-passes.
     follow: f64,
+    /// Speed of the follower under the highs, and what friction leaves of them.
+    rub: f64,
+    rubbed: f64,
     /// Speed of the slow follower under the fundamental, and what is left of everything above it.
     slow: f64,
     keep: Pair,
     /// Allpass coefficient.
     bend: f64,
+    /// What a hand takes at the bridge at the same time.
+    pub hush: f64,
 }
 
 impl Default for Coefs {
     fn default() -> Self {
-        Self { follow: 1.0, slow: 0.01, keep: Pair::both(1.0), bend: 0.0 }
+        Self { follow: 1.0, rub: 1.0, rubbed: 1.0, slow: 0.01, keep: Pair::both(1.0), bend: 0.0, hush: 0.0 }
     }
 }
 
@@ -50,17 +62,23 @@ impl Coefs {
         let x = 1.0 / steps as f64;
         Coefs {
             follow: (to.follow - self.follow) * x,
+            rub: (to.rub - self.rub) * x,
+            rubbed: (to.rubbed - self.rubbed) * x,
             slow: (to.slow - self.slow) * x,
             keep: (to.keep - self.keep) * x,
             bend: (to.bend - self.bend) * x,
+            hush: (to.hush - self.hush) * x,
         }
     }
     #[inline(always)]
     pub fn add(&mut self, step: &Coefs) {
         self.follow += step.follow;
+        self.rub += step.rub;
+        self.rubbed += step.rubbed;
         self.slow += step.slow;
         self.keep += step.keep;
         self.bend += step.bend;
+        self.hush += step.hush;
     }
 }
 
@@ -77,17 +95,24 @@ impl Coefs {
         let trip = period / rate;
         // exp(-highs f^2) from a few one-poles. They fall short of it far up, where the exact
         // shape is of no use to anybody; a little extra puts the middle right.
-        let per_w2 = 3.0 * LN_10 * trip * (rate / (TAU * loss.highs)).powi(2);
+        let mut per_w2 = 3.0 * LN_10 * trip * (rate / (TAU * loss.highs)).powi(2);
+        // Friction grows evenly with the frequency. A shelf does that well enough from a third of its
+        // corner to twice as far, and what it lacks above that the low-passes may add.
+        let corner = (12.0 / trip).clamp(700.0, 2400.0) * TAU / rate;
+        let by_corner = 0.5 * loss.friction * corner * period;
+        per_w2 += 0.13 * by_corner / (corner * corner);
+        let rub = 1.0 - (-corner).exp();
+        let rubbed = (-2.0 * by_corner).exp();
         let r = (2.0 * per_w2 / STAGES as f64 * 1.03).min(4000.0);
         let pole = 2.0 * r / ((2.0 * r + 1.0) + (4.0 * r + 1.0).sqrt());
         // The even loss leaves standing still alone (a string held aside stays there), so it is a
         // shelf from two octaves under the first partial.
         let slow = 1.0 - (-w1 / 4.0).exp();
-        let left = |t60: f64| {
-            let gone = 1.0 - (-(3.0 * LN_10 * trip / t60) - loss.stop).exp();
+        let left = |d: usize| {
+            let gone = 1.0 - (-(3.0 * LN_10 * trip / loss.t60.0[d]) - loss.stop.0[d]).exp();
             (1.0 - gone * 17.0 / 16.0).max(0.0)
         };
-        let mut c = Self { follow: 1.0 - pole, slow, keep: Pair([left(loss.t60.0[0]), left(loss.t60.0[1])]), bend: 0.0 };
+        let mut c = Self { follow: 1.0 - pole, rub, rubbed, slow, keep: Pair([left(0), left(1)]), bend: 0.0, hush: 0.0 };
         // Stiffness: match the delay exactly at the first partial and at one near the twelfth. That
         // keeps those between within a few cents; higher ones fall behind, and die first.
         let mut n = (13.0 - 2500.0 * stiffness).clamp(9.0, 13.0).round();
@@ -111,14 +136,9 @@ impl Coefs {
     pub fn phase(&self, w: f64, direction: usize) -> f64 {
         let (sin, cos) = w.sin_cos();
         let pole = 1.0 - self.follow;
-        let lows = STAGES as f64 * (pole * sin).atan2(1.0 - pole * cos);
-        // keep + (1 - keep) * slow / (1 - (1 - slow) z^-1)
-        let keep = self.keep.0[direction];
-        let q = 1.0 - self.slow;
-        let (re, im) = (1.0 - q * cos, q * sin);
-        let k = (1.0 - keep) * self.slow / (re * re + im * im);
-        let shelf = (k * im).atan2(keep + k * re);
-        lows + shelf + SECTIONS as f64 * (2.0 * w + w * bend_delay(self.bend, (sin, cos), w))
+        let lows = STAGES as f64 * (pole * sin).atan2(1.0 - pole * cos) + shelf(self.rubbed, self.rub, (sin, cos)).1;
+        let slow = shelf(self.keep.0[direction], self.slow, (sin, cos)).1;
+        lows + slow + SECTIONS as f64 * (2.0 * w + w * bend_delay(self.bend, (sin, cos), w))
     }
 
     /// What is left of a sine after one trip.
@@ -127,11 +147,8 @@ impl Coefs {
         let (sin, cos) = w.sin_cos();
         let pole = 1.0 - self.follow;
         let low = self.follow / (1.0 - 2.0 * pole * cos + pole * pole).sqrt();
-        let keep = self.keep.0[direction];
-        let q = 1.0 - self.slow;
-        let (re, im) = (1.0 - q * cos, q * sin);
-        let k = (1.0 - keep) * self.slow / (re * re + im * im);
-        low.powi(STAGES as i32) * ((keep + k * re).powi(2) + (k * im).powi(2)).sqrt()
+        let slow = shelf(self.keep.0[direction], self.slow, (sin, cos)).0;
+        low.powi(STAGES as i32) * slow * shelf(self.rubbed, self.rub, (sin, cos)).0
     }
 
     pub fn slow(&self) -> f64 {
@@ -141,20 +158,35 @@ impl Coefs {
     /// Delay in samples of something that hardly moves.
     pub fn still_delay(&self) -> Pair {
         let each = 2.0 / (1.0 - self.bend);
-        let fixed = STAGES as f64 * (1.0 - self.follow) / self.follow + SECTIONS as f64 * each;
+        let lows = STAGES as f64 * (1.0 - self.follow) / self.follow + (1.0 - self.rubbed) * (1.0 - self.rub) / self.rub;
+        let fixed = lows + SECTIONS as f64 * each;
         Pair::both(fixed) + (Pair::both(1.0) - self.keep) * ((1.0 - self.slow) / self.slow)
     }
 
-    /// The same end, with the sound dying within `1 / per_second` seconds on top of its own loss,
-    /// if that is not too much for one trip.
-    pub fn damped(mut self, per_second: f64, period: f64, rate: f64) -> Self {
-        let nepers = (3.0 * LN_10 * period / rate * per_second).min(3.0);
-        self.keep = self.keep * (-nepers).exp();
+    /// The same end under a hand that takes about so much in a round trip: the highs at once, the lows
+    /// (of which the bridge takes the other half) little by little.
+    pub fn damped(mut self, nepers: f64) -> Self {
+        // More than that is not to be had in one go. A bound with a corner would be heard as a click.
+        let soft = |x: f64| x / (1.0 + x.powi(6)).powf(1.0 / 6.0);
+        let nepers = 3.0 * soft(nepers / 3.0);
+        self.hush = 1.0 - (-HAND * nepers).exp();
+        self.keep = self.keep * (1.0 - self.hush);
+        self.rubbed *= (-1.5 * nepers).exp();
         self.follow *= 1.0 / (1.0 + 0.4 * nepers);
         // Lower, or it would bend the pitch.
-        self.slow /= 1.0 + 3.0 * (3.0 * nepers).min(1.0);
+        self.slow /= 1.0 + 3.0 * soft(3.0 * nepers);
         self
     }
+}
+
+/// Gain and lag (radians) of something that keeps all of what a follower of this `speed` lets through
+/// and `keep` of the rest: keep + (1 - keep) speed / (1 - (1 - speed) z^-1).
+pub(crate) fn shelf(keep: f64, speed: f64, (sin, cos): (f64, f64)) -> (f64, f64) {
+    let q = 1.0 - speed;
+    let (re, im) = (1.0 - q * cos, q * sin);
+    let k = (1.0 - keep) * speed / (re * re + im * im);
+    let (re, im) = (keep + k * re, k * im);
+    ((re * re + im * im).sqrt(), im.atan2(re))
 }
 
 /// The allpass coefficient that delays `w1` by `more` samples more than `wn`.
@@ -190,6 +222,7 @@ fn solve_bend(more: f64, w1: f64, wn: f64) -> f64 {
 #[derive(Clone, Debug)]
 pub(crate) struct End {
     low: [Pair; STAGES],
+    rub: Pair,
     slow: Pair,
     /// Input and output of every section, one and two samples ago; `turn` says which is which.
     past: [[Pair; SECTIONS + 1]; 2],
@@ -199,7 +232,7 @@ pub(crate) struct End {
 impl End {
     /// Standing still at `level`.
     pub fn at(level: Pair) -> Self {
-        Self { low: [level; STAGES], slow: level, past: [[level; SECTIONS + 1]; 2], turn: 0 }
+        Self { low: [level; STAGES], rub: level, slow: level, past: [[level; SECTIONS + 1]; 2], turn: 0 }
     }
 
     /// One sample. The sections pass their results on with a sample's delay (it is part of the
@@ -211,6 +244,8 @@ impl End {
             *s += (v - *s) * c.follow;
             v = *s;
         }
+        self.rub += (v - self.rub) * c.rub;
+        v = self.rub + (v - self.rub) * c.rubbed;
         self.slow += (v - self.slow) * c.slow;
         v = self.slow + (v - self.slow) * c.keep;
         let (a, b) = self.past.split_at_mut(1);
@@ -234,6 +269,9 @@ impl End {
             v -= slope * ((1.0 - c.follow) / c.follow);
             *s += v;
         }
+        let lag = slope * ((1.0 - c.rub) / c.rub);
+        self.rub += v - lag;
+        v = v - lag * (1.0 - c.rubbed);
         let lag = slope * ((1.0 - c.slow) / c.slow);
         self.slow += v - lag;
         v = v - lag * (Pair::both(1.0) - c.keep);
@@ -263,6 +301,7 @@ impl End {
     }
     fn each(&mut self, f: impl Fn(Pair) -> Pair) {
         self.low.iter_mut().for_each(|p| *p = f(*p));
+        self.rub = f(self.rub);
         self.slow = f(self.slow);
         self.past.iter_mut().flatten().for_each(|p| *p = f(*p));
     }
@@ -273,7 +312,7 @@ mod tests {
     use super::*;
 
     fn loss() -> Loss {
-        Loss { t60: Pair([4.0, 5.0]), highs: 900.0, stop: 0.0 }
+        Loss { t60: Pair([4.0, 5.0]), highs: 900.0, friction: 0.002, stop: Pair::ZERO }
     }
 
     /// Gain and delay in radians measured with a sine.

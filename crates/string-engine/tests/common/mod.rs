@@ -29,14 +29,34 @@ pub fn until_idle(e: &mut Engine, most: f64) -> Option<f64> {
     Some(seconds)
 }
 
-/// Without chance, hum and room: what is measured is the note.
+/// Without chance, hum, room and tape machine, through new speakers: what is measured is the note.
 pub fn dry(kind: Kind) -> Patch {
-    let p = Patch::init(kind).with("play_human", 0.0).with("room_mix", 0.0);
+    let p = Patch::init(kind).with("play_human", 0.0).with("room_mix", 0.0).with("tape_on", 0.0).with("amp_age", 0.0);
     match kind {
         Kind::Upright => p,
         Kind::Offbeat => p.with("pickup_hum", 0.0).with("spring_on", 0.0),
         Kind::Wacka | Kind::Roots => p.with("pickup_hum", 0.0),
     }
+}
+
+/// How loud a sound is between two frequencies, in dB. Steep below, as what is there in a bass is so much
+/// louder: 48 dB an octave, and 24 above.
+pub fn between(x: &[Vec<f32>; 2], from: f64, to: f64) -> f64 {
+    let mut x: Vec<f64> = mono(x).into_iter().map(f64::from).collect();
+    for (hz, high) in [(from, true); 4].into_iter().chain([(to, false); 2]) {
+        let (w, q) = (std::f64::consts::TAU * hz / SR, std::f64::consts::FRAC_1_SQRT_2);
+        let (alpha, cos) = (w.sin() / (2.0 * q), w.cos());
+        let (b1, a0) = (if high { -(1.0 + cos) } else { 1.0 - cos }, 1.0 + alpha);
+        let (b0, a1, a2) = (b1.abs() * 0.5, -2.0 * cos, 1.0 - alpha);
+        let (mut z1, mut z2) = (0.0, 0.0);
+        for x in &mut x {
+            let y = (b0 * *x + z1) / a0;
+            z1 = b1 * *x - a1 * y + z2;
+            z2 = b0 * *x - a2 * y;
+            *x = y;
+        }
+    }
+    db((x.iter().map(|x| x * x).sum::<f64>() / x.len() as f64).sqrt())
 }
 
 pub fn hz(key: f64) -> f64 {

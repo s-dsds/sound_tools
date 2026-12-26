@@ -6,7 +6,9 @@ use string_engine::kind::{Kind, RIGHT_KEY};
 use string_engine::params::{exposed, table};
 use string_engine::patch::{Degree, Grid, Groove, Part, Patch, Step, Stroke};
 use string_engine::player::Player;
-use string_engine::{Engine, Telemetry};
+use string_engine::rig::Unit;
+use string_engine::rigs::rigs;
+use string_engine::{Engine, RigChange, Telemetry};
 
 struct Counting;
 
@@ -123,6 +125,19 @@ fn playing_never_allocates() {
     assert_eq!(allocated, [0; 4]);
 }
 
+/// One change after the other, made ahead, as another thread would make them.
+fn changes(first: &Patch) -> Vec<RigChange> {
+    let mut patch = first.clone();
+    let mut now = first.rig;
+    let mut next = |board| {
+        patch.set_board(board);
+        let change = RigChange::new(&now, &patch.rig, &patch.values, 48_000.0);
+        now = patch.rig;
+        change
+    };
+    rigs().iter().chain(rigs().iter().rev()).map(|r| next(&r.board)).collect()
+}
+
 #[test]
 fn the_engine_never_allocates_either() {
     let mut allocated = Vec::new();
@@ -133,6 +148,9 @@ fn the_engine_never_allocates_either() {
         let mut e = Engine::new(kind, 48_000.0, 512);
         let (mut l, mut r) = (vec![0.0; 512], vec![0.0; 512]);
         let (mut sum, mut slept) = (0.0, 0);
+        let mut e_rig = changes(&Patch::init(kind));
+        let mut taken = 0;
+        let mut old: Vec<Unit> = Vec::with_capacity(1000);
         let before = ALLOCATIONS.with(Cell::get);
         e.set_grooves(&patch.grooves);
         e.set_values(&patch.values);
@@ -150,6 +168,9 @@ fn the_engine_never_allocates_either() {
                 10 => e.choke(rng.below(128) as u8),
                 _ => e.pitch_bend(rng.unit() * 2.0 - 1.0),
             }
+            if round % 11 == 0 && round % 500 < 400 {
+                e.kick((round / 11 % 14) as u8, rng.unit());
+            }
             match round % 500 {
                 400 => e.all_notes_off(),
                 450 => e.all_off(),
@@ -158,6 +179,11 @@ fn the_engine_never_allocates_either() {
                 495 => e.set_grooves(&patch.grooves),
                 _ => {}
             }
+            if rng.below(40) == 0 && taken < e_rig.len() && e.set_rig(&mut e_rig[taken]) {
+                patch.values = e_rig[taken].values;
+                taken += 1;
+            }
+            old.extend(std::iter::from_fn(|| e.retired()));
             let n = 1 + rng.below(512) as usize;
             e.transport(120.0, (round % 70 > 10).then_some(f64::from(round % 70) * 0.021));
             e.process(&mut l[..n], &mut r[..n]);
@@ -165,6 +191,7 @@ fn the_engine_never_allocates_either() {
         }
         allocated.push(ALLOCATIONS.with(Cell::get) - before);
         assert!(sum > 1.0 && slept < 6, "{kind:?} plays");
+        assert!(taken > 40 && old.len() > 100, "{kind:?}: {taken} rigs came, {} old devices went", old.len());
     }
     assert_eq!(allocated, [0; 4]);
 }

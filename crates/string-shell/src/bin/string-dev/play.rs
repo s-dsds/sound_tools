@@ -57,12 +57,12 @@ impl Performance {
         self.events.sort_by_key(|e| std::cmp::Reverse((e.0, e.1)));
     }
 
-    fn part(&mut self, core: &Core) {
+    fn part(&mut self) {
         while let Some((_, on, key, velocity)) = self.events.pop_if(|e| e.0 <= self.done) {
             if on {
-                self.player.key_on(core, key, velocity);
+                self.player.key_on(key, velocity);
             } else {
-                self.player.key_off(core, key);
+                self.player.key_off(key);
             }
         }
         // As the player does, but at a tempo of our own: there is no host here.
@@ -80,7 +80,7 @@ pub fn play(core: &Core, notes: &[RenderNote], bpm: f64, seconds: f64) -> Vec<Te
     while told.len() < (seconds * REPORTS).ceil().max(1.0) as usize {
         let next = ((told.len() + 1) as f64 / REPORTS).min(seconds.max(0.01));
         while (it.done as f64) < next * SAMPLE_RATE {
-            it.part(core);
+            it.part();
         }
         told.push(it.player.engine.telemetry());
     }
@@ -115,7 +115,7 @@ pub fn live(core: &Core, notes: &[RenderNote], bpm: f64, stop: &AtomicBool) {
         }
         it.player.receive(core);
         for _ in 0..8 {
-            it.part(core);
+            it.part();
         }
         core.store_telemetry(&it.player.engine.telemetry());
         let due = start + Duration::from_secs_f64(it.done as f64 / SAMPLE_RATE);

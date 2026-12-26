@@ -24,7 +24,7 @@ const CEILING: f64 = 1.5;
 /// Gain that makes a strummed chord as loud at the default pedal as without it.
 const LEVEL: [f64; 4] = [0.74, 0.7, 0.74, 0.95];
 const LN_1000: f64 = 3.0 * std::f64::consts::LN_10;
-/// How well the Auto Mu hears: a full chord, peaks at 0.4, opens it nearly as far as Depth allows,
+/// How well the Envelope hears: a full chord, peaks at 0.4, opens it nearly as far as Depth allows,
 /// a soft one by half.
 const EAR: f64 = 10.0;
 /// How long one model takes to fade out, and the next one to fade in, in seconds.
@@ -53,10 +53,10 @@ fn tune(s: &WahSettings, model: WahModel, pedal: f64, sr: f64) -> Tune {
     let (q, ring, air, body) = match model {
         WahModel::Weeper => (4.0 / at, at, 0.0, 0.0),
         // Holds its note at the toe, and lets the hiss of a scratch past.
-        WahModel::Shaft => (5.2 * to(-0.45), 0.95 * to(0.7), 0.05 + 0.13 * pedal, 0.0),
+        WahModel::Prowler => (5.2 * to(-0.45), 0.95 * to(0.7), 0.05 + 0.13 * pedal, 0.0),
         // Rounder, and never quite without the body of the note.
-        WahModel::Clyde => (2.9 * to(-0.6), 1.15 * to(0.8), 0.0, 0.16),
-        WahModel::AutoMu => (3.4, 1.0, 0.0, 0.3),
+        WahModel::Velvet => (2.9 * to(-0.6), 1.15 * to(0.8), 0.0, 0.16),
+        WahModel::Envelope => (3.4, 1.0, 0.0, 0.3),
     };
     // Sharper is louder at the peak, but not by all of it.
     let ring = ring * (-0.4 * sharp).exp2();
@@ -85,7 +85,7 @@ pub struct Wah {
     glide: [Lin; 5],
     last: Option<Tune>,
     left: usize,
-    /// Loudness of the playing, for the Auto Mu.
+    /// Loudness of the playing, for the Envelope.
     touch: f64,
     tail: Tail,
 }
@@ -128,7 +128,7 @@ impl Wah {
     /// Works out the next `GRID` frames.
     fn steer(&mut self) {
         let mut pedal = self.at;
-        if self.playing == WahModel::AutoMu {
+        if self.playing == WahModel::Envelope {
             pedal += (1.0 - pedal) * unit(self.target.depth) * soft(EAR * self.touch);
         }
         let to = tune(&self.target, self.playing, limit(pedal, 1.0), 2.0 * self.sr);

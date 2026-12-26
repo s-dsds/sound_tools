@@ -120,12 +120,39 @@ impl Ground {
         best.1.map(|k| k.clamp(0, 127) as u8)
     }
 
-    /// The note at a place, in beats.
-    pub fn note(&self, beat: f64) -> u8 {
-        // A hair early still is on the beat.
-        let beat = (beat + 1e-6).floor() as i64;
+    /// The note of a beat, counted from the start of the song.
+    pub fn note(&self, beat: i64) -> u8 {
         self.bar(beat.div_euclid(BAR))[beat.rem_euclid(BAR) as usize]
     }
+
+    /// The same after `before`, which another chord may have led to: a line does not stand still. Only
+    /// if there is no other way it does.
+    pub fn note_after(&self, beat: i64, before: u8) -> u8 {
+        let key = self.note(beat);
+        if key != before {
+            return key;
+        }
+        let (bar, place) = (beat.div_euclid(BAR), beat.rem_euclid(BAR));
+        let (here, then) = (i16::from(before), i16::from(self.note(beat + 1)));
+        let far = |to: i16| (to - here).abs();
+        let near = |keys: std::ops::RangeInclusive<i16>| {
+            let fits = |k: &i16| self.is_chord(*k) && self.may(*k) && *k != here && *k != then;
+            keys.filter(fits).min_by_key(|k| (far(*k) + leap(then - k).ceil() as i16, *k))
+        };
+        let other = match place {
+            // The root again, an octave away.
+            0 => [here + 12, here - 12].into_iter().filter(|k| self.may(*k)).min_by_key(|k| (k - i16::from(self.root)).abs()),
+            // The other way into the next one.
+            3 => Some(2 * self.start(bar + 1) - here).filter(|k| self.may(*k)),
+            _ => None,
+        };
+        other.or_else(|| near(here - 7..=here + 7)).map_or(key, |k| k.clamp(0, 127) as u8)
+    }
+}
+
+/// The beat of a place in a pattern. A hair early still is on it.
+pub fn beat_of(place: f64) -> i64 {
+    (place + 1e-6).floor() as i64
 }
 
 /// What it costs to go so far: steps are free, thirds nearly, and far is work.
@@ -197,8 +224,36 @@ mod tests {
         assert!(kinds.len() >= 8, "{kinds:?}");
         assert_ne!(line, (0..16).map(|b| ground(33, 3, 2).bar(b)).collect::<Vec<_>>());
         for beat in 0..64 {
-            assert_eq!(g.note(beat as f64 - 1e-9), line[beat / 4][beat % 4]);
+            assert_eq!(g.note(beat_of(beat as f64 - 1e-9)), line[beat / 4][beat % 4]);
         }
+    }
+
+    #[test]
+    fn a_line_does_not_stand_still_when_the_chord_changes_under_it() {
+        let mut changed = 0;
+        for quality in 0..chords::ALL.len() as u8 {
+            for (from, to) in (28..48u8).flat_map(|from| (28..48u8).map(move |to| (from, to))) {
+                let (old, new) = (ground(from, quality, 1), ground(to, 2, 1));
+                for beat in 0..16 {
+                    let before = old.note(beat);
+                    let key = new.note_after(beat + 1, before);
+                    let name = format!("{from} to {to} at {beat}: {before} then {key}");
+                    assert_ne!(key, before, "{name}");
+                    assert!((28..=55).contains(&key), "{name}: on the instrument");
+                    if key == new.note(beat + 1) {
+                        continue;
+                    }
+                    changed += 1;
+                    assert_ne!(key, new.note(beat + 2), "{name}: and not on the next one either");
+                    match (beat + 1) % 4 {
+                        0 => assert!(key % 12 == to % 12, "{name}: the root on one, in another octave"),
+                        3 => assert!(key.abs_diff(new.note(beat + 2)) == 1 || new.is_chord(key.into()), "{name}: leads on"),
+                        _ => assert!(new.is_chord(key.into()), "{name}"),
+                    }
+                }
+            }
+        }
+        assert!(changed > 100, "{changed}");
     }
 
     #[test]

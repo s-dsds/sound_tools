@@ -113,11 +113,16 @@ impl Waves {
     /// go without the string noticing: waves on its bridge side are written as if it had never
     /// been there. Between samples only.
     pub fn shift_below(&mut self, k: usize, push: Pair) {
-        for j in 1..=k {
+        self.shift(0, k, push);
+    }
+
+    /// The part of that between the cells `from` and `to`.
+    pub fn shift(&mut self, from: usize, to: usize, push: Pair) {
+        for j in from + 1..=to {
             let i = self.out_at(j);
             self.cells[i] += push;
         }
-        for j in 0..k {
+        for j in from..to {
             let i = self.in_at(j);
             self.cells[i] -= push;
         }

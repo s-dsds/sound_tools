@@ -24,8 +24,8 @@ pushed towards how the records sound. What makes them good, in this order:
 | Crate | Job | Depends on |
 | --- | --- | --- |
 | `crates/string-model` | the string: pluck, bow, touch, stop, slide, slap; pickups; the double bass body | dsp-kit |
-| `crates/amp-kit` | compressor, wah, fuzz, amps, cabinets, tape echo, spring tank, tremolo, desk filters | dsp-kit, bass-fx |
-| `crates/string-engine` | `kind.rs`, `params.rs`, `patch.rs` (the contract, written), files, player, voices, rack, presets, offline render | all above |
+| `crates/amp-kit` | pedals, amps, cabinets, echoes, springs, rooms, plate, tape machine, desk: units, and a table of devices | dsp-kit, bass-fx |
+| `crates/string-engine` | `kind.rs`, `params.rs`, `patch.rs` (the contract, written), files, player, voices, rig, presets, offline render | all above |
 | `crates/string-shell` | the CLAP plugin and its window, for any `Kind` | string-engine, plugin-kit, ui-kit |
 | `plugins/{upright,offbeat,wacka,roots}` | a few lines each: which `Kind`, id, look | string-shell |
 
@@ -112,15 +112,15 @@ cut otherwise changes nothing in the output.
 
 | Type | What it is |
 | --- | --- |
-| `StringSpec::for_upright / for_bass / for_guitar(kind, string)` | Physics of a string, `kind` in the order of `Kind::string_names`. Public fields: `open_hz, length, mass, stiffness, sustain, highs, finger_loss, pull, stretch, winding, smooth, landing, board` |
+| `StringSpec::for_upright / for_bass / for_guitar(kind, string)` | Physics of a string, `kind` in the order of `Kind::string_names`. Public fields: `open_hz, length, mass, stiffness, sustain, sides, highs, friction, finger_loss, pull, stretch, winding, smooth, landing, board` |
 | `Support::{UPRIGHT, SOLID_BASS, SOLID_GUITAR, HOLLOW}` | What the bridge stands on: how strings couple and where notes die sooner |
 | `Rig` | `new, strings, string(i) -> &mut StringVoice, set_pickup, set_sympathy(0..=1), process, is_idle, reset` |
 | `StringVoice` | One string, see below |
-| `StringSettings {bright, sustain, growl, fretless, noise}` | 0.5 is the string as specified. `growl` is the action: 0 never touches the board, 0.5 only when dug into, 1 rattles |
+| `StringSettings {bright, sustain, growl, fretless, noise}` | 0.5 is the string as specified. `bright` is the age of the strings: 0 on for years, 0.5 for months, 1 new. `growl` is the action, see below |
 | `Pluck {place, strength, angle, tip, ring_on}` | `angle` 0 across the board, PI/2 off it (slaps back), negative onto it. `ring_on`: what is left of the note that still rang |
-| `Tip` | `THUMB, SIDE, FINGERTIP, FELT, NAIL, PICK`, `Tip::hardness(0..=1)` through all of them, `a.blend(b, x)` |
+| `Tip` | `THUMB, SIDE, FINGERTIP, FELT, NAIL, PICK`, `Tip::hardness(0..=1)` through all of them, `a.blend(b, x)`. `scrape` and `rub`: how loud and how many seconds it rubs on the winding; `vary` (0.5): how unlike each other its strokes are |
 | `Strike {place, strength, hard}` | A thumb or hand thrown at the string, down on the board |
-| `Touch` | `NONE, palm(weight), foam(weight), brush(place), fingers(place, weight)`; `TOUCHES` = 4 slots a string |
+| `Touch` | `NONE, palm(weight), foam(weight), brush(place), fingers(place, weight)`; `TOUCHES` = 4 slots a string. `fingers` lie `flat`: they swallow what comes along and send nothing back |
 | `Bow {place, speed, press, hiss}` | `speed` in m/s, signed: 0.1 soft, 0.25 normal, 0.6 loud |
 | `PickupSettings {coils: [Coil; 2], height, resonance, peak, tone}` | `Coil {place, width, gain}`; negative gain is out of phase, `Coil::NONE` is none |
 | `BodySettings {size, wood, air, distance}` | 0.5 is the instrument as it is |
@@ -139,7 +139,7 @@ cut otherwise changes nothing in the output.
 | `slide(semitones, seconds, loud)`, `sliding()` | Over the frets as smoothly as `StringSpec::smooth` says, without steps on a bare board; `loud` is the squeak |
 | `bend(semitones)` | Vibrato, bends, whammy: call it every block, it glides |
 | `touch(slot, Touch)` | Comes and goes within a few milliseconds, stays until `Touch::NONE` |
-| `damp(Some(seconds))` | The end of a note: 60 dB in that time. **Stays until `damp(None)`: call that before the next note** |
+| `damp(Some(seconds))` | The end of a note: fingers going soft on the string. 60 dB in up to twice that time for the lows, half of it for the highs, on every piece of the string. **Stays until `damp(None)`: call that before the next note** |
 | `bow(Some(Bow))`, `bow(None)` | From now on, until lifted. Changes glide |
 | `node(n)` | Where to `brush` for harmonic `n` of the note that is stopped |
 | `is_idle()`, `reset()`, `stopped_at()`, `length()`, `swing()` | `swing` in metres, for drawing |
@@ -149,18 +149,43 @@ Things to know:
 - **Hands on strings that are not played**: an undamped string at rest wakes up and rings along when
   the bridge moves enough, and then costs as much as a played one. `damp(Some(..))` on every string
   the hands cover, or `set_sympathy(0.0)`, keeps them asleep.
+- **Growl** is height, relief, the lean of the string on the board and the softness of the contact, read from
+  tables per string type at 0.35, 0.5, 0.75 and 1 (`BoardSpec::growl`, and `bare` for a fretless bass). Up to
+  0.35 normal strokes stay clear of the board. From there on, at 0.8 of full force, it adds from 300 to 2800 Hz
+  5 dB at 0.5, 9 at 0.75 and 10 at 1 on the upright; 5, 9 and 12 on a bass with roundwounds; 3, 9 and 11 with
+  flats. It follows the hand: nothing at 0.5 when played softly. Guitars hardly growl.
+  The board takes energy, so a firm note gets 1 to 5 dB quieter, the hardest up to 7.
+- **Fretless** (basses): the string grazes the bare board near the finger. Against frets 300-2800 Hz comes up by
+  3 to 7 dB within 60 to 150 ms and is gone again after half a second, most when played softly to firmly, and at a
+  `growl` of 0.35 to 0.5. 2 to 4 dB quieter, and it rings for about half as long.
 - **Dig** is `strength` and `angle` together: 0.25 rad for a normal note, up to about 1.2 for a dug-in
-  one. Board contact comes from the part of the pull that is off the board, so at 0.25 rad even a full
-  pluck hardly touches it.
+  one, which slaps back onto the board at any `growl` above 0.2.
+- **Highs go first**: `friction` is a loss that grows with frequency (T60 = 2.2 / (friction f)), as in worn
+  windings; `bright` makes it four times to a quarter as much. On a guitar 3-9 kHz falls by about 15 dB in the
+  first 60 ms at 0.5, by 3 on new strings, by 55 on dead ones. `sides` is how long the string rings towards
+  the board and across it against `sustain`: that is what makes a double bass fall fast, then slowly.
 - **Harmonics**: `touch(slot, Touch::brush(s.node(n)))`, pluck near the bridge, take the touch away
   after about 0.1 s.
 - **Places have a limit**: contacts work from the bridge to about 80-90 % of the sounding length.
   Beyond, they are moved to the nearest place that works, or left out (pickups, dampers).
 - **Levels**: a firm note (strength 0.55) is at about a third of full scale at the pickup, the
   microphones and the piezo. A string never gives more than about 2 at the pickup, so slaps and
-  strummed chords go well over 1: leave the rack some room.
+  strummed chords go well over 1: leave the rig some room.
 - **Rates**: the strings run at twice the host's rate under 80 kHz. The filter back adds no delay
   worth reporting (minimum phase).
+- **Every stroke makes its own contact noise**: skin, nail or pick rubbing over the winding and slipping off,
+  in the string itself, on ringing and on dead strings alike, a little different each time. `Tip::scrape`,
+  `Tip::rub` and `StringSettings::noise` say how much. Do not add another one outside for the stroke; what is
+  left to the outside is wood and hands that touch no string.
+- **Scratches**: `Touch::fingers(place, 0.85)` and a pluck. Broad noise for 20-25 ms, without a line more than
+  about 12 dB over its surroundings. With the fingers right on the 12th fret the octave shines through (15 dB).
+- **A pluck takes the hands off** that were told to go (`Touch::NONE`, `damp(None)`) but are still on their way.
+  Whatever a stroke cuts of a note that still sounds bends down to nothing within 5 ms (`fade.rs`), and the finger
+  comes to a stop with the string instead of stopping it.
+- **No hand comes, lands or leaves in one sample** (`ease.rs`). A damp comes down in four stages of 1.4 ms and is worked
+  out every 16 samples meanwhile: its click is 23 dB or more under the start of a pluck between 1.5 and 8 kHz. A finger
+  that lands on a ringing string takes it along the way it was going; one that leaves lets go of the bend within
+  1.5 ms. `tests/seams.rs` holds all of it. On a string at rest nothing of this happens.
 - **Pops and slaps**: a pluck at 1.2-1.4 rad with strength 0.7-0.9 is a pop. It bounces on the frets
   for about 50 ms, up to 400 cents sharp and with no clear pitch, is on the note by 100-150 ms, and
   peaks at 0.8-1.3 where a firm note has 0.36. Less angle or less `growl` shortens the clatter.
@@ -174,8 +199,9 @@ Things to know:
   a bass, 5 on the double bass. Only the time matters; the width of a finger is 0.15 ms of string. The
   end of the string travels to the board meanwhile. Pull-offs let go more slowly with it too.
 - **Reset** (`Rig::reset`, `StringVoice::reset`) takes all hands and bows off and starts the noise
-  afresh: what follows is bit for bit what a new rig plays. Settings, tuning, stop and bend stay.
-- **`Body::set` glides** (30 ms) while the box rings, and jumps when it is at rest.
+  afresh; what a ringing string still pulled with fades out within some milliseconds. What is played
+  after it is bit for bit what a new rig plays. Settings, tuning, stop and bend stay.
+- **`Body::set` and `Rig::set_pickup` glide** while something sounds, and jump when all is at rest.
 - **Sleep**: a string stops costing anything 110 dB under the strongest pluck, 85 dB under a hand
   (`damp`, `touch`). What it still pulls at the bridge then (up to 0.9 N under a hand) fades out in
   less than a second; the `Rig` is not idle before that.
@@ -194,12 +220,19 @@ and the worst, on a machine that was busy with other work):
 | `Body` | 0.17 | 0.25 |
 | Everything at rest | 0.001 | 0.001 |
 
+That was before growl, mwah and the losses above. Against that version, run in turns on one machine: a string
+clear of the board costs 1.1 to 1.2 times as much, one at `growl` 1 1.35 to 1.5 times, a fretless 1.6 times. A
+dead string costs 1.35 times as much while it rings and sleeps sooner.
+
 What the tests hold it to: every stop within 1.5 cents (worst found 1.15), partials 2-12 where
 stiffness puts them (within 4 cents, 12 on the upright's E), decays within 15 % of the
 `StringSpec`, energy that only falls whatever touches the string, and a pull on the bridge that
 stays bounded while everything is done to it at random. No step where a string falls asleep or a box
 changes, a reset rig that equals a new one, hammers and pulls on basses within 7 dB of the brightness of
 a finger's pluck (hammers on flatwounds no brighter at all), slides that get smoother with `smooth`.
+`tests/natural.rs` holds growl and mwah to the setting and the hand, a rattle to an end within a second,
+worn strings to losing their highs first, scratches to being short and without a note, and releases to
+taking the highs first and leaving no piece of the string ringing.
 
 ## amp-kit
 
@@ -211,7 +244,7 @@ private helpers public there rather than copying them).
 - `Comp` (mono): amount 0..1 is one knob (threshold, ratio, make-up together); optical character.
 - `Wah` (mono): pedal position 0..1 -> a resonant band/low-pass whose frequency *and* sharpness
   *and* gain move as in the inductor circuit; soft saturation of the inductor. Models: Weeper
-  (vocal, classic), Shaft (wide, singing, hi-hat like on scratches), Clyde (smooth, dark), Auto Mu
+  (vocal, classic), Prowler (wide, singing, hi-hat like on scratches), Velvet (smooth, dark), Envelope
   (state-variable envelope filter). Sweeps of the whole range in 5 ms without clicks.
 - `Fuzz` (mono): two-transistor germanium fuzz: soft to square, asymmetric, cleans up at low input,
   starve lowers the bias until it gates and splutters. Oversampled.
@@ -246,7 +279,7 @@ Any block length works. `amp_kit::MAX_BLOCK` is 64.
 | Unit | `process` | Notes |
 | --- | --- | --- |
 | `Comp` | `(&mut [f32])` | `reduction()` in dB for a meter |
-| `Wah` | `(&mut [f32])` | `pedal` is the foot with all motion already in it; `depth` and `foot` (ms) only drive the Auto Mu, which adds its own envelope to `pedal`; `peak_hz()` for drawing |
+| `Wah` | `(&mut [f32])` | `pedal` is the foot with all motion already in it; `depth` and `foot` (ms) only drive the Envelope, which adds its own envelope to `pedal`; `peak_hz()` for drawing |
 | `Fuzz` | `(&mut [f32])` | |
 | `Amp` | `(&mut [f32])` | `sagging()` 0..1; `Amp::LATENCY` = 4 frames |
 | `Cab` | `(amp, cable, &mut l, &mut r)` | `cable` is what went *into* the amp. Direct is mixed in here, delayed and turned so that it adds up; `curve(hz, side)` in dB for drawing |
@@ -279,8 +312,55 @@ For whoever builds the engine:
   both sides the same and take one.
 - Constructors allocate (and `Spring::new` works out its tables): make them with the engine.
 
-`amp-bench` prints what each unit costs, `amp-probe [name]` prints curves, levels and harmonics,
-`amp-render <dir>` writes typical chains as WAV and spectrograms. The makeup tables in `amp.rs` and
+#### Second round: every device for itself
+
+The effects page becomes a graph (`strings-2.md`), so everything is also a **device**: stereo in, stereo
+out, in place, alone, anywhere. `table.rs` holds `DEVICES`, 37 of them, each with key, name, category,
+one sentence, up to 8 knobs (`dsp_kit::spec::Spec`) and the gestures it knows (`Kick`, `Pitch`,
+`Tempo`, `Foot`). `Device::new(key, sr)`, `turn(knob, value)`, `process(l, r)`, `kick`, `pitch`,
+`tempo`, `reset`, `idle`. Racks are saved by key: names and order may change, keys not.
+
+| Unit | What it is |
+| --- | --- |
+| `Room` | small places: 36 uneven reflections a side from the first millisecond, behind four allpasses, then 16 long lines that wander. No tone of its own, nothing under 130 Hz |
+| `Plate` | steel: highs arrive first (allpass chains on the way in and in every round), dense at once, damper, low cut, pre-delay |
+| `Tape` | the machine it was printed on: highs are written louder and played back softer, so a full tape rounds them first; head bump at 52, 66 or 88 Hz by speed; wow, flutter, drift; hiss that stops about a second after the music |
+| `Console` | one channel, two desks: British (forward) and Jamaican (rough, narrow, heavy); low cut, two shelves, a swept mid |
+| `Isolator` | three bands at 150 Hz and 2.5 kHz, 24 dB an octave, flat within 0.05 dB when level; kills; the big stepped knob in front |
+| `Phaser` | four-stage pedal, or two slow phasers of six stages that sweep against each other |
+| `Swirl` | two tapes that overtake each other (flanging through zero), or a dark two-copy chorus that leaves the lows alone |
+| `TapeBox` | `Echo` with three heads, any of them together, and springs behind it |
+| `Echo::set_model` | `Tape` (bit for bit as before), `ThreeHeads`, `Buckets` (dark, turns at once) |
+| `Amp` | four more models: Bass Tower, Bass House, Jazz Combo, Chime; `set_age` |
+| `Cab` | four more: 1x12 Jazz, 2x12 Chime, 4x15 Wall, 1x18 Folded; `set_age`: softer, less ringing cones |
+
+- **Mix** of spaces and echoes: up to the middle the effect joins the dry sound, from there on the dry
+  sound goes away. So 0..0.5 is an insert and 1 is a send.
+- **Where the metal came from.** The small room was about eight separate echoes: echo density (Abel and
+  Huang; noise is 1) 0.05 after 5 ms and 0.57 after 15, and a long tail. The new one has 0.8 and 0.9. Of
+  Wacka's dry strokes, both rooms equally loud and nothing else to be heard, the old one leaves 1.5 to
+  3 kHz only 25 dB under the strokes 60 ms into the gaps, the new one 43 as it comes and 35 at the same
+  decay (0.6 s). Tones that stick out were *not* the difference: both are close to noise there.
+- `tests/rooms.rs` holds rooms and plate against noise that dies as quickly: their highest line is never
+  2 dB further out than that of the noise, after a click and after a scratch.
+- **Grid.** The new units count steps of 16 frames themselves (`grid.rs`), and `Device` wraps the old
+  ones in steps of 32, so what comes out is the same to the last bit however the host cuts its blocks.
+- **Latency** in frames at 48 kHz, for cables that run side by side: Tape 3 and up to 180 with Wow (16 as
+  it comes), Console 3, Isolator 8, Two Tapes 124 (the standing tape has to wait for the other), others
+  none. The dry side of a Mix is never late.
+- **In a loop** of 32 frames with a gain of 1.2 through a soft ceiling every device stays finite, and
+  rests when the cable is pulled (`tests/devices.rs`).
+- **Cost**, % of a core of 4 GHz, best of five runs on a shared machine, as they come: Room 0.55, Plate
+  0.69, Tape 0.27, Console 0.27, Isolator 0.16, Phaser 0.15, Swirl 0.24, Buckets 0.30, Spring 0.49, amps
+  0.37 to 0.55, cabinets 0.18 to 0.26. Three Heads takes 0.94, half of it the springs, which sleep when
+  they are turned down. Room and Plate reach 0.8 while all their knobs move.
+- The spring stayed as it was: a round trip of 64 ms for lows and more for highs, a limit of 4.6 kHz (2 to
+  5 are published), and no line more than 6 dB over the rest.
+- `examples/common/rigs.rs` has fifteen chains to start from, five each from Jamaica, Britain and
+  America: `amp-chain in.wav out.wav rig:ja_skank`, or devices one by one; `amp-chain` alone lists all.
+
+`amp-bench [name]` prints what each unit costs, `amp-probe [name]` prints curves, levels and harmonics,
+`amp-render <dir>` writes typical chains and all rigs as WAV and spectrograms. The makeup tables in `amp.rs` and
 `fuzz.rs` were filled in from `amp-probe loudness` and `amp-probe fuzz`; measure again after
 touching a gain or a curve.
 
@@ -308,8 +388,9 @@ frame offset; nothing depends on block size.
   fewer strings. Strum time is the time across, spread like a swinging arm (not even).
   Accent, and small differences from Human. Strings not in the chord are damped, and clack.
 - **Styles**: what each means is in `kind.rs`. Chosen by: right hand key or groove step, else held
-  or latched style key, else the Style parameter; Touch turns very soft notes into Ghost/Scratch and
-  very hard ones into Dig/Slap/Chuck (each instrument its own natural pair).
+  or latched style key, else the Style parameter; Touch turns very soft notes into Ghost/Scratch, and
+  on Upright very hard ones into Dig. On the guitars and Roots the hardest touch is the same style,
+  louder and brighter: hosts write notes at full velocity, so it must never be something quieter.
 - **Legato** (basses, and guitar single notes): overlapping notes hammer on, pull off or slide, by
   interval and by how far the hand would have to move. Letting go of the second key goes back to
   the first (trills).
@@ -333,20 +414,25 @@ frame offset; nothing depends on block size.
   | B | all strings stop | all strings stop |
 
   While any right hand key was used since the left hand last moved, left hand keys only finger, they
-  do not strike. In "Patterns" mode the first eight pick patterns A-H from the next step on, the last
-  one stops.
+  do not strike. The B is no stroke: it stops what rings and nothing that comes after. In "Patterns"
+  mode the first eight pick patterns A-H from the next step on, the last one stops them, until
+  another is picked, the mode changes or a patch is loaded.
+  A chord that reaches above key 83 plays its upper keys here. That is meant: a chord and a stroke
+  for it may well come at the same time, so nobody can tell the two apart.
 - **Grooves.** While on, held keys are fingered and the pattern strikes. Steps that would have
   begun before the key was pressed are skipped, but a key pressed up to 60 ms after a step plays it
-  at once. Swing, Feel (negative: the pattern runs ahead, using the steps it knows are coming),
-  Vary (seeded by Seed and song position), Ghosts. Song sync follows the host's beat exactly also
+  at once. Swing, Feel (negative: the pattern runs ahead, using the steps it knows are coming; from 0
+  up nothing is ever early, whatever Human says), Vary (seeded by Seed and song position), Ghosts.
+  A chord that changes on the beat is struck once: a step that ran ahead of it is put right by the
+  left hand. Song sync follows the host's beat exactly also
   when the song jumps or loops; without a running transport it free-runs from the key.
 - **Walk** (basses): four to the bar from the chord, as in `Degree::Walk`.
 - **Wheel, pressure, bend**: to the targets in `params::play::TARGETS`.
 
 ### The sound
 
-Strings -> pickup or body -> `rack.rs` in this fixed order: Comp, Wah/Fuzz (either way round),
-Phaser, Amp + Direct, Cab, Tremolo, Echo and Spring (sends), Desk, Room, Weight, Output.
+Strings -> pickup or body -> `rig/`, a graph of boxes and cables that belongs to the patch (`strings-2.md`)
+-> `master.rs`: Weight, volume, width, clip.
 
 ### API
 
@@ -369,6 +455,9 @@ impl Engine {
     pub fn is_idle(&self) -> bool;
     pub fn reset(&mut self);
     pub fn telemetry(&self) -> Telemetry;               // telemetry.rs, written
+    pub fn set_rig(&mut self, change: &mut RigChange) -> bool; // false: not yet, ask again with the next block
+    pub fn retired(&mut self) -> Option<Unit>;          // old devices, to be dropped on another thread
+    pub fn kick(&mut self, place: u8, strength: f32);   // a boot against one box: springs
 }
 pub fn render(patch: &Patch, sample_rate: f64, notes: &[RenderNote], bpm: f64, seconds: f64) -> [Vec<f32>; 2];
 pub fn factory_patches(kind: Kind) -> &'static [Patch];   // about 24 each, each with useful patterns
@@ -379,15 +468,15 @@ Files: `{"format": "dsds.strings", "kind": "roots", "version": 1, "name", "categ
 {"wah_pedal": 0.4}, "grooves": [{"name", "grid": "1/16", "steps": [...]}]}`; only exposed
 parameters; lenient like `bass-engine/src/file.rs`; a patch of another instrument is an error.
 
-Speed: one bass note under 3 % of a core with its default rack, six strings strummed under 6 %.
+Speed: one bass note under 3 % of a core with its default rig, six strings strummed under 6 %.
 
 ### As built: the player
 
 `Player` has the inputs of `Engine` (`note_on` .. `transport`, `set_values`, `set_grooves`) and one
 output: `advance(frames, |offset, Action|)`, in order, `offset < frames`. `target(t)` gives what
-wheel and pressure do to a parameter of the rack, `show(&mut Telemetry)` the picture.
+wheel and pressure do to a parameter of the player, `show(&mut Telemetry)` the picture.
 
-| `Action` | What the string or the rack has to do |
+| `Action` | What the string or the rig has to do |
 | --- | --- |
 | `Stop {string, fret, how, noise}` | The finger. `Set` ends what rang and a strike follows; `Hammer(force)`, `Pull(force)`, `Slide(seconds)` take a ringing string there. Below fret 0 (lowest string of a bass) the string is let down |
 | `Damp {string, seconds, noise}` | Dies in that time and **stays damped until the next `Stop`** |
@@ -415,21 +504,42 @@ Different from the above, or not said there:
   for the whole chord it is put right, the more quietly the sooner: with keys 7 ms apart about two
   fingers in three chords, some four frets each. The shape can depend on the order of the keys (in
   about a quarter of the chords that were tried), as one that keeps ringing strings is preferred.
+- **Octaves on guitars** (As Played): two keys an octave apart are two notes, more of the same name
+  as many as a hand can hold. Under a pattern they are one key and its chord.
+- **The root of a chord** on basses is the one under its lowest key; where the neck ends, the one over.
+- **Patterns run one step of the engine (32 frames) behind the song** (`Clock::lag`), as keys do. So
+  the chord on a beat is known before its step is struck, wherever the beat is.
+- **A step that ran ahead** (negative Feel) is corrected if the keys change up to 30 ms after its
+  beat (`step_goes_on`): what rings goes to its new fret, the rest is damped or struck. A bass
+  stays on its string if that is up to 7 frets away. A dead stroke is left as it is. The corrected
+  downbeat is within 2.6 dB of one at Feel 0, on Roots up to 3.5 dB above it if the string is let go
+  of a fourth down.
+- **Silence is time too.** While the engine sleeps the player's clock goes on (`pass`). Awake again
+  (`wake`), missed steps stay missed, but for one up to 60 ms ago, which a late key still gets.
+- **A held tremolo or roll key** goes on through a change of chords, and rests while nothing is held.
+- **After a line** in One finger or In key, a style that is not a line strikes its chord.
+- **The wheel moves the foot at any Depth** and in every motion: all of its way goes along.
 - **Lines on guitars** (As Played): a key that comes while a single other one has been down for more
   than 80 ms goes on as a line. With Legato off it is struck and joins the other one as a chord.
 - **Basses under a pattern or the right hand**: the newest key is the root. Older ones wait and come
   back when it is let go.
-- **Touch.** Soft turns into the ghost or scratch on all four. Hard: Finger to Dig on Upright, Stab
-  to Chuck on Wacka; Offbeat and Roots have nothing harder that is still their sound.
+- **Touch.** Soft turns into the ghost or scratch on all four. Hard: only Finger to Dig on Upright.
+  The borders are parameters (`play_soft`, `play_hard`).
+- **An arm moves in an arc** (`Met::in_passing`, guitars): it catches the first string of a strum
+  hardest, and meets each one at another place and angle. `look::strum` and the window use the same.
+- **The top of a high chord.** On guitars a key above 83 that comes within 10 ms of a chord, close over
+  its top and with a name the chord does not have yet, belongs to the chord and not to the right hand.
 - **Scales.** Harmonic minor is natural minor with a major V and a diminished chord on the raised
   seventh. Over a plain major chord, lines use the flat seventh.
-- **Walk** aims at the root of the chord that is held, as nobody knows the next one.
+- **Walk** aims at the root of the chord that is held, as nobody knows the next one. When the chord
+  changes it goes on from the note it played last and does not play that again.
 - **Swing** moves the second of each pair of eighths or sixteenths; triplet grids ignore it.
 - **Single Notes**: keys struck within 12 ms are one, and the lowest plays.
 - **Tremolo, roll and shake** go in the note length of the song that is nearest to what a wrist does
   (80 ms on guitars, 115 on basses, 105 for the shake), and follow the left hand while they last.
 - **Scratches** go over all chosen strings once, however many keys follow. A Chuck goes over all
-  six. The scratch of a Double is over before the chord comes, whatever Strum Time says.
+  six. The scratch of a Double is over before the chord comes, whatever Strum Time says, and in a
+  pattern the length of the step counts from the chord.
 - **Bends** of a chord are a semitone and of all its strings alike; of a single note a whole tone.
   Going on to the fret the finger is on lets the bend down.
 - **Clusters** of more than six different notes are thinned before a shape is looked for.
@@ -443,9 +553,9 @@ the shortest play that fails: run them long after any change to `hands.rs`, `rin
 
 ### As built: the sound
 
-`Player` -> `voices/` (strings, box or pickup, noises of the hands) -> `rack/` (amp-kit and bass-fx).
+`Player` -> `voices/` (strings, box or pickup, noises of the hands) -> `rig/` (amp-kit) -> `master.rs`.
 All of it goes in steps of 32 frames on a grid of the engine's own; actions of the player land on
-their exact frame, those for the rack (`Foot`, `Splash`, `Throw`) on the next step. The size of the
+their exact frame, those for the rig (`Foot`, `Splash`, `Throw`) on the next step. The size of the
 host's blocks changes no bit of the output. An engine whose tails are over only counts beats.
 
 Things that are the way they are for a reason:
@@ -457,38 +567,65 @@ Things that are the way they are for a reason:
   string of the other rig. It costs memory, and CPU only while the old string dies.
 - **Help.** A hammer, pull or slide on a string that has nearly died gets a soft pluck along with it
   (`HELP`), or fast lines fade away. The more the string still swings, the less.
-- **Mend** (`noise.rs`). string-model puts a damped string to sleep while it still pulls at the
-  bridge; the box makes a thump of that, some 0.4 s after a ghost. Mend fades the rest out.
-- **The box glides** (`CARVE`, 80 ms from end to end): `Body::set` jumps. **So does the room**
-  (`WALLS`, 0.8 s): the first echoes of bass-fx's `Reverb` move in steps when Size changes fast.
-  `tests/switching.rs` fails without either. It turns every knob back and forth while a note rings,
-  as a step is only as high as the wave is at that moment.
-- **Harmonics** count as the note they sound for Weight and for what the picture shows.
+  A slide only gets as much as the note was struck with.
+- **Mend** (`noise.rs`). A string that is cut off (only when a third note comes on it within the
+  damping of the first) still pulls at the bridge, and the box makes a thump of that. Mend fades it.
+- **The noise of a stroke** is made by the string (`Tip::scrape`, `Tip::rub`); `voices/touch.rs` only says
+  how much. It falls faster than the note with a light touch, or soft strokes would hiss. What the
+  outside adds is a finger landing on a fret and the wood of Upright, nothing for a stroke or a release.
+- **A hand that ends a note** lies flat on the string, the slower the lighter (`SOFT`), on open strings as
+  on fretted ones. So the highs go first and nothing rings on between the fingers and the bridge.
+- **Drift** goes up to half a semitone; the power of 1.5 keeps the lower half of the knob subtle.
+- **Growl of Upright starts at 0.45**: the usual touch is clear of the board, a hard one growls. From 0.5 up the
+  usual one rattles as well, which takes 5 dB and more of its lows.
+- **Pickups come along up the neck** (`Voices::reach`): one that lies beyond 0.62 of the shortest stopped string
+  is moved towards the bridge. string-model leaves out a pickup beyond some 0.8, and Roots' neck pickup
+  heard nothing of the two highest keys.
+- **Harmonics of Roots** are the octave (12th fret). That of the 5th has a node right over the neck pickup.
+- **`tests/switching.rs`** turns every knob back and forth while a note rings, as a step is only as high as
+  the wave is at that moment.
+- **A bow is taken off** the string that a new note leaves for the other rig, or it would drone on.
+- **Harmonics** count as the note they sound for Weight and for what the picture shows, until a finger
+  lands. Weight goes by the lowest string that swings at least 1/20 of the widest.
+- **`reset`** leaves an engine to the bit like a new one: whatever glides jumps (`Voices::settle`). It
+  resets the rigs twice, as one reset does not quite do it for a string that was damped until it slept.
 - **The wah pedal** in Touch goes back to its rest after the stroke's own movement, not during it.
-- **Trims** (`rack/sound.rs`): `cable` brings the strings to the 0.1..0.5 amp-kit wants, `out` makes
+- **Trims** (`master.rs`): `cable` brings the strings to the 0.1..0.5 amp-kit wants, `out` makes
   the four alike. After a change to strengths, amp or pickups, measure again.
+
+For the window: `Telemetry::hits` (the last 8 strokes: velocity, style, age) and `Telemetry::strum` (when
+each string of the last strum was met) come from the audio thread. `look.rs` is for any other thread:
+`touch` is the loudness and the style of a velocity, `strum` the times of a strum to come, and
+`Look::note` plays one note to say how its lows and highs go. Keep one `Look`, and ask when a value changes.
 
 Tuning: `instrument-probe` prints level, loudness, length, brightness and partials of every style
 (`hand`: left hand against right, spread keys, ringing times; `ladder`: soft to hard; `key=value`
 sets a parameter). `instrument-render <dir> [words]` writes WAV files, `instrument-bench` compares
 with a fixed piece of work, as the clock of a laptop moves. A new factory patch: `presets/mod.rs`.
 
-Measured with the defaults at 48 kHz. Loudness is that of the loudest 0.4 s.
+Measured with the defaults at 48 kHz, after the second round: strings, rig, tape machine and new trims, the Upright with
+its microphone and the amp under it, Roots with more wood. Loudness is that of the loudest 0.4 s.
 
 | | Upright | Offbeat | Wacka | Roots |
 | --- | --- | --- | --- | --- |
-| One key at full velocity: peak dB / LUFS | -6.8 / -18.6 | -6.9 / -17.4 | -7.3 / -18.8 | -9.7 / -18.1 |
-| Peak from velocity 0.1 to 1, Velocity full | 28 dB | 31 dB | 27 dB | 21 dB |
-| Low string rings for, open / at the 7th fret | 3.9 / 1.3 s | 10.7 / 6.7 | 12.0 / 6.6 | 5.7 / 4.3 |
-| Idle after the keys are up | 1.2 s | 2.2 s | 0.4 s | 1.2 s |
-| CPU, one key / six strings (basses: three) | 2.6 / 2.9 % | 2.9 / 4.0 % | 2.7 / 4.4 % | 3.0 / 4.0 % |
+| One key at the usual touch: LUFS | -22.3 | -23.3 | -22.5 | -22.2 |
+| One key at full velocity: peak dB / LUFS | -7.5 / -20.0 | -7.9 / -16.9 | -7.0 / -18.7 | -13.0 / -20.7 |
+| Peak from velocity 0.1 to 1, Velocity full | 26 dB | 26 dB | 24 dB | 19 dB |
+| Low string rings for, open / at the 7th fret | 3.5 / 2.0 s | 5.4 / 4.6 | 5.9 / 5.0 | 6.5 / 4.1 |
+| CPU at 4 GHz, one key held / six strings struck | about 3.6 % | 3.3 / 4.5 % | 3.2 / 4.7 % | 2.7 % |
+| The 104 presets, one key at 0.8: LUFS, mean (least to most) | -18.4 (-22.9 to -18.0) | -18.1 (-18.6 to -17.9) | -18.1 (-18.8 to -17.9) | -18.0 (-18.0 to -18.0) |
+| Highest peak of any preset, tried as in `tests/presets.rs` | -3.1 dB | -3.3 dB | -3.1 dB | -4.1 dB |
 
-Known to be weak: hammers and slides on Roots are 8 to 11 dB brighter than its plucks (frets under a
-flatwound; string-model has no smoother one). Choke on Offbeat, ghosts and Knock are 7 dB and more
-under their neighbours. Chord keys more than about 10 ms apart are heard as a small brush when
-fingers are put right (up to 8 dB more highs for a moment, 1 dB of level). A note after `reset`
-differs from one of a new engine at about -34 dB, as the noise in the strings is not seeded again.
-Nobody has listened to any of it yet.
+The -22.9 is Hands on the Box, which only knocks; the next is Gut Feeling at -19.4. The amp, the speaker and the direct
+box of the Upright cost 1 % of a core, so it is over the 3 % that were meant for one bass note; its figure was taken on a
+busy machine and set right by the clock.
+
+Known to be weak: a hammer on Offbeat and Wacka is up to 3 dB softer than a pluck. Single notes
+through the wah are some 8 dB louder up the neck, and the low E string of the guitars 3 to 4 dB louder
+than the D beside it. Bowed notes speak unevenly: neighbours are up to 8 dB apart in their first half
+second. Chord keys more than about 10 ms apart are heard as a small brush when fingers are put right
+(up to 8 dB more highs for a moment, 1 dB of level).
+What the first listening found is in `strings-2.md`; nobody has listened to the second round yet.
 
 ## string-shell
 

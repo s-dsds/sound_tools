@@ -290,6 +290,31 @@ fn a_walk_is_four_to_the_bar_and_the_same_every_time() {
 }
 
 #[test]
+fn a_walk_goes_on_when_the_chord_changes() {
+    let mut g = Groove::empty();
+    (g.grid, g.len) = (Grid::Eighth, 2);
+    g.steps[0] = Step { on: true, degree: Degree::Walk, length: 1.9, ..Step::OFF };
+    for (from, to) in (34..40).flat_map(|from| (31..38).map(move |to| (from, to))) {
+        for beat in [2.0, 3.0, 4.0] {
+            let mut p = stage(Kind::Upright, g, &[]);
+            // The new chord comes a little late, on a step that was struck already.
+            p.on(from, 0.78).beats(beat + 0.02).off(from).on(to, 0.78).beats(beat + 4.9);
+            // What was put right on the beat of the change is one note, struck again or not.
+            let mut all = p.notes();
+            all.extend(p.moves().iter().map(|m| (m.0, m.1)));
+            all.sort_by_key(|n| n.0);
+            let mut line: Vec<(i64, u8)> = Vec::new();
+            for (t, key) in all {
+                let at = (t as f64 / 24_000.0 + 0.2) as i64;
+                line.retain(|(beat, _)| *beat != at);
+                line.push((at, key));
+            }
+            assert!(line.windows(2).all(|w| w[0].1 != w[1].1), "{from} to {to} on {beat}: {line:?}");
+        }
+    }
+}
+
+#[test]
 fn the_foot_follows_the_line_of_the_pattern() {
     let kind = Kind::Wacka;
     let mut g = pattern(kind, Grid::Eighth, "scratch . scratch .");

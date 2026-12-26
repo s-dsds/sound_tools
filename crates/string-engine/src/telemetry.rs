@@ -1,6 +1,7 @@
 //! What the editor shows of a running engine.
 
 use crate::kind::MAX_STRINGS;
+use crate::rig::RigView;
 
 pub const SCOPE: usize = 512;
 /// Longest chord name, in bytes.
@@ -21,6 +22,20 @@ pub struct StringView {
     pub hits: u8,
 }
 
+/// Strokes that are remembered.
+pub const HITS: usize = 8;
+
+/// One stroke of the hand.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hit {
+    /// As the key or the step asked for it, 0..=1.
+    pub velocity: f32,
+    /// What it became, index into `Kind::styles`.
+    pub style: u8,
+    /// Seconds since then.
+    pub age: f32,
+}
+
 /// A snapshot. Take it at most about 100 times a second.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Telemetry {
@@ -30,16 +45,23 @@ pub struct Telemetry {
     /// Counts up (and wraps) with each stroke of the hand; and whether the last one went up.
     pub strokes: u8,
     pub up: bool,
+    /// The last strokes, the newest first.
+    pub hits: [Option<Hit>; HITS],
+    /// When each string of the last stroke was struck, in seconds after its first; None: not part of
+    /// it, or not yet.
+    pub strum: [Option<f32>; MAX_STRINGS],
     /// The style in play now, index into `Kind::styles`.
     pub style: u8,
     /// Name of the chord held, padded with 0; see [`Telemetry::chord`].
     pub chord: [u8; CHORD],
     /// The pattern playing and the step it is at.
     pub groove: Option<(u8, u8)>,
-    /// Where the wah pedal is, 0..=1.
+    /// Where the foot has the wah pedal, 0..=1.
     pub wah: f32,
-    /// How much the compressor takes away, in dB, 0 or less.
+    /// How much the compressors of the rig take away, in dB, 0 or less.
     pub squeeze: f32,
+    /// What the boxes and cables do.
+    pub rig: RigView,
     /// Peak of the output since about the last 10 ms, left and right.
     pub peak: [f32; 2],
     /// About two cycles of the output (mono), starting at a cycle of the newest note.
@@ -60,11 +82,14 @@ impl Default for Telemetry {
             place: 0.7,
             strokes: 0,
             up: false,
+            hits: [None; HITS],
+            strum: [None; MAX_STRINGS],
             style: 0,
             chord: [0; CHORD],
             groove: None,
             wah: 0.0,
             squeeze: 0.0,
+            rig: RigView::default(),
             peak: [0.0; 2],
             scope: [0.0; SCOPE],
         }

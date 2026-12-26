@@ -9,7 +9,7 @@ use super::random::Dice;
 use super::settings::USUAL;
 use super::styles::{self, Grip, Into, Manner, Means};
 use super::voicing::{voice, Shape};
-use super::walk::{key_of, Ground};
+use super::walk::{beat_of, key_of, Ground};
 use super::{cx, Player, LATE, TOGETHER};
 use crate::kind::MAX_STRINGS;
 use crate::patch::{Degree, Part, Step, Stroke, GROOVES};
@@ -138,7 +138,7 @@ impl Player {
         let low = root.min(self.kind.tuning()[0]);
         let key = if step.degree == Degree::Walk {
             let ground = Ground { chord, root, range: (low, WALK_TOP.max(root)), seed: self.s.seed };
-            (i16::from(ground.note(due.beat)) + i16::from(step.shift)).clamp(low.into(), self.kind.range().1.into()) as u8
+            (i16::from(self.walk_on(&ground, beat_of(due.beat))) + i16::from(step.shift)).clamp(low.into(), self.kind.range().1.into()) as u8
         } else {
             key_of(&chord, root, step.degree, step.shift, (low, self.kind.range().1))
         };
@@ -164,6 +164,19 @@ impl Player {
         if at_root {
             self.hand.settle(self.kind);
         }
+    }
+
+    /// The next note of a walk. What it comes from is the note of the beat before, whatever the chord
+    /// was then; when keys change the note of a beat, still that of the beat before it.
+    fn walk_on(&mut self, ground: &Ground, beat: i64) -> u8 {
+        let before = match self.walked {
+            Some((at, key, _)) if at == beat - 1 => Some(key),
+            Some((at, _, before)) if at == beat => before,
+            _ => None,
+        };
+        let key = before.map_or_else(|| ground.note(beat), |before| ground.note_after(beat, before));
+        self.walked = Some((beat, key, before));
+        key
     }
 
     /// Strings the pattern needs above its root.

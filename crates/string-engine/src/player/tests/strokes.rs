@@ -355,3 +355,47 @@ fn a_scratch_is_one_stroke_however_many_keys_come_after_each_other() {
         }
     }
 }
+
+#[test]
+fn the_arm_meets_no_two_strings_the_same_way() {
+    let e = [40, 47, 52, 56, 59, 64];
+    let mut p = Stage::with(Kind::Offbeat, &[("play_style", 1.0), ("chord_strings", 4.0), ("chord_direction", 2.0), ("play_neck", 0.0)]);
+    p.chord(&e).seconds(0.2);
+    let all: Vec<Strike> = p.strikes().iter().map(|s| s.2).collect();
+    assert_eq!(all.len(), 6);
+    let (first, last) = (all[0], all[5]);
+    assert!(first.strength > 1.2 * last.strength && first.hardness > last.hardness + 0.05 && first.snap > last.snap, "{all:?}");
+    assert!(all[1..].iter().all(|s| s.strength < first.strength), "the first string is caught hardest: {all:?}");
+    assert!(all.windows(2).all(|w| w[1].place < w[0].place * 0.97), "across the strings towards the bridge: {all:?}");
+    // One string by itself is met in the middle of all that.
+    let mut p = Stage::with(Kind::Offbeat, &[("play_style", 1.0)]);
+    p.on(57, 0.78).seconds(0.2);
+    let one = p.strikes()[0].2;
+    assert!(last.strength < one.strength && one.strength < first.strength, "{one:?}");
+}
+
+#[test]
+fn the_display_knows_the_last_strokes_and_the_times_of_their_strings() {
+    let seen = |p: &Stage| {
+        let mut t = Telemetry::default();
+        p.p.show(&mut t);
+        t
+    };
+    let mut p = Stage::with(Kind::Offbeat, &[("chord_direction", 2.0), ("chord_strum", 20.0), ("play_touch", 1.0)]);
+    assert_eq!((seen(&p).hits, seen(&p).strum), ([None; 8], [None; MAX_STRINGS]));
+    p.chord(&[57, 60, 64, 69]).seconds(0.1);
+    let t = seen(&p);
+    let times: Vec<f32> = t.strum.iter().flatten().copied().collect();
+    let struck = stroke(&p, 0);
+    assert_eq!(times.len(), struck.len());
+    assert!(times.iter().zip(&struck).all(|(t, s)| (f64::from(*t) * 1000.0 - s.1).abs() < 0.1), "{times:?} {struck:?}");
+    p.let_go(&[57, 60, 64, 69]).seconds(0.4);
+    for i in 0..9 {
+        p.on(57, if i == 8 { 0.1 } else { 0.5 }).seconds(0.1).off(57).seconds(0.1);
+    }
+    let hits: Vec<_> = seen(&p).hits.into_iter().flatten().collect();
+    assert_eq!(hits.len(), 8);
+    assert_eq!((hits[0].velocity, hits[0].style), (0.1, style(Kind::Offbeat, "scratch")), "what the touch made of it");
+    assert_eq!((hits[1].velocity, hits[1].style), (0.5, style(Kind::Offbeat, "chop")));
+    assert!(hits.iter().enumerate().all(|(i, h)| (h.age - 0.2 * (i as f32 + 1.0)).abs() < 0.01), "{hits:?}");
+}

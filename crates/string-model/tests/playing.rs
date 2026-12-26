@@ -59,7 +59,7 @@ fn anything(rig: &mut Rig, d: &mut Dice) -> String {
         5 => s.pull(a * 12.0, b),
         6 => s.slide(a * 24.0, wild(d, 0.003 + 0.4 * b), c),
         7 => s.strike(&Strike { place: wild(d, a), strength: b, hard: c }),
-        8 => s.touch(d.pick(5), Touch { place: wild(d, a), width: 0.1 * b, weight: c, spring: e }),
+        8 => s.touch(d.pick(5), Touch { place: wild(d, a), width: 0.1 * b, weight: c, spring: e, flat: a > 0.5 }),
         9 => s.touch(d.pick(4), Touch::NONE),
         10 => s.bow(if a < 0.6 { Some(Bow { place: wild(d, b), speed: 2.0 * c - 1.0, press: e, hiss: 1.0 }) } else { None }),
         11 => s.damp(if a < 0.5 { Some(wild(d, b)) } else { None }),
@@ -209,10 +209,12 @@ fn the_left_hand_changes_the_note_without_a_click() {
         for (name, act, to) in moves {
             let mut rig = if bare { upright() } else { guitar() };
             let s = rig.string(1);
-            s.set(&StringSettings { growl: 0.0, noise: 0.0, ..Default::default() });
+            // A finger's stroke with its own noise is what to compare with; the left hand makes none here.
+            s.set(&StringSettings { growl: 0.0, noise: 0.5, ..Default::default() });
             s.stop(3.0);
             s.pluck(&Pluck { tip: Tip::FINGERTIP, strength: 0.5, ..Default::default() });
             let (x, f) = run(&mut rig, 0.3);
+            rig.string(1).set(&StringSettings { growl: 0.0, noise: 0.0, ..Default::default() });
             act(rig.string(1));
             let (y, g) = run(&mut rig, 0.7);
             // Against the attack of the note itself, which is no click either.

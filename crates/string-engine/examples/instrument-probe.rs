@@ -28,7 +28,7 @@ fn times(x: &[f32]) -> (f64, f64, f64, f64) {
     (at(first), at(best), last(0.1), last(0.01))
 }
 
-/// The instrument straight from its cable, without anything of the rack.
+/// The instrument straight from its cable, without anything of the rig.
 fn bare(patch: &Patch) -> Patch {
     let mut raw = patch.clone().with("amp_on", 0.0).with("comp_on", 0.0).with("room_mix", 0.0).with("master_clip", 0.0);
     raw = raw.pick("amp_cab", "Off").with("amp_direct", 0.0);
@@ -41,7 +41,7 @@ fn bare(patch: &Patch) -> Patch {
     raw
 }
 
-/// Partials of one note, soon after it is struck and later: raw from the string, then with the rack.
+/// Partials of one note, soon after it is struck and later: raw from the string, then with the rig.
 fn ladder(patch: &Patch, key: u8) {
     let kind = patch.kind;
     let mut raw = bare(patch);
@@ -53,7 +53,7 @@ fn ladder(patch: &Patch, key: u8) {
         full.set("play_style", 1.0);
     }
     let hz = 440.0 * 2f64.powf((f64::from(key) - 69.0) / 12.0);
-    for (what, patch) in [("string", &raw), ("rack", &full)] {
+    for (what, patch) in [("string", &raw), ("rig", &full)] {
         let m = mono(&take(patch, None, &[key], 0.78, 1.5, 2.0));
         for (from, len) in [(0.51, 0.09f64), (0.6, 0.2), (1.0, 0.4)] {
             let p: Vec<f64> = (1..=16).map(|n| db(tone(&m, SR, hz * f64::from(n), frame(from), frame(len.max(4.0 / hz))).0)).collect();
@@ -201,8 +201,8 @@ fn main() {
                 partials.iter().map(|p| format!("{:5.0}", p - top)).collect::<String>()
             );
         }
-        // Before the trims of the rack, so as to set them.
-        let trim = string_engine::rack::trim(kind);
+        // Before the trims of the engine, so as to set them.
+        let trim = string_engine::master::trim(kind);
         print!("on the cable, peaks of finger or strum at 0.78, dig or chuck at 1: ");
         let wire = bare(&patch).with("master_volume", -20.0);
         for (style, v) in [(if kind.is_guitar() { "strum" } else { "finger" }, 0.78), (hardest(kind), 1.0)] {

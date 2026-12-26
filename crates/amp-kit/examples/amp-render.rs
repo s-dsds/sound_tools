@@ -130,7 +130,7 @@ fn wacka(dir: &Path) {
             foot += (to - foot) * (1.0 - (-32.0 / (0.03 * SR) as f32).exp());
             c.set(&CompSettings::default());
             c.process(x);
-            let pedal = if model == WahModel::AutoMu { 0.1 } else { foot };
+            let pedal = if model == WahModel::Envelope { 0.1 } else { foot };
             w.set(&WahSettings { model, pedal, ..Default::default() });
             w.process(x);
             a.set(&AmpSettings::default());

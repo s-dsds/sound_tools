@@ -1,12 +1,15 @@
 //! Magnetic pickups: coils that hear how fast the string moves over them, and the electrics that
 //! follow.
 
+use crate::fade::Fade;
 use crate::half::Down;
 use crate::pair::Pair;
 use crate::waves::{Waves, WATCHED};
 
 /// From metres per sample, corrected for the string, to a firm note at about a third of full scale.
 const LEVEL: f64 = 1.1;
+/// Samples after which a jump of the string is forgotten: many times as long as it takes to fade.
+const ASIDE: u32 = 2000;
 
 /// A coil: where it is, how much of the string it covers.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -94,8 +97,12 @@ pub(crate) struct Sense {
     at: [Pair; 2],
     /// What was heard last, and what is still to be heard of a note that was cut.
     last: f64,
-    cut: f64,
-    fall: f64,
+    gone: Fade<1>,
+    /// Samples for which it still counts that it was moved, and how far from there it seems to be, in two
+    /// stages.
+    moved: u32,
+    aside: [[Pair; 2]; 2],
+    ebb: f64,
 }
 
 impl Sense {
@@ -112,8 +119,10 @@ impl Sense {
             half_most: 0.25 * LEVEL * rate,
             at: [Pair::ZERO; 2],
             last: 0.0,
-            cut: 0.0,
-            fall: (-1.0 / (0.0018 * rate)).exp(),
+            gone: Fade::new(rate),
+            moved: 0,
+            aside: [[Pair::ZERO; 2]; 2],
+            ebb: (-1.0 / (0.001 * rate)).exp(),
         }
     }
 
@@ -156,12 +165,25 @@ impl Sense {
     pub fn clear(&mut self) {
         self.at = [Pair::ZERO; 2];
         self.last = 0.0;
-        self.cut = 0.0;
+        self.moved = 0;
+        self.aside = [[Pair::ZERO; 2]; 2];
+        self.gone.clear();
     }
 
     /// The string was made to swing less, by this factor: that is heard over a few milliseconds.
     pub fn scale(&mut self, by: f64) {
-        self.cut += self.last * (1.0 - by);
+        self.gone.take([self.last * (1.0 - by)], 1.0 - by);
+    }
+
+    /// The string is about to be put somewhere else in one sample, which nobody is to hear: it comes nearer
+    /// to the magnet or goes further from it little by little.
+    pub fn moves(&mut self) {
+        self.moved = ASIDE;
+    }
+
+    /// What was heard of it in the last sample.
+    pub fn heard(&self) -> f64 {
+        self.last + self.gone.now()[0]
     }
 
     #[inline(always)]
@@ -176,7 +198,17 @@ impl Sense {
                 v += (w.out(a) - w.out(b) + w.inc(b) - w.inc(a) + pushed) * c.gain[i];
             }
             // The field falls off with distance: near the magnet the same motion makes more.
-            *at += (w.shape(c.middle) - *at) * 0.3;
+            let mut shape = w.shape(c.middle);
+            if self.moved > 0 {
+                let a = &mut self.aside[n];
+                if self.moved == ASIDE {
+                    *a = [*at - shape; 2];
+                }
+                a[0] = a[0] * self.ebb;
+                a[1] = a[0] + (a[1] - a[0]) * self.ebb;
+                shape += a[1];
+            }
+            *at += (shape - *at) * 0.3;
             let y = 1.0 + (at.0[0] * self.near).clamp(-0.4, 3.0);
             let x = at.0[1] * self.near * 0.5;
             let far = y * y + x * x;
@@ -188,10 +220,11 @@ impl Sense {
         let most = 2.0 * self.most * bottom;
         let top = (top * self.iron).clamp(-most, most);
         let mut sum = top * bottom / (bottom * bottom + (top * self.half_most).powi(2));
+        self.moved = self.moved.saturating_sub(1);
         self.last = sum;
-        if self.cut != 0.0 {
-            sum += self.cut;
-            self.cut = if self.cut.abs() < 1e-15 { 0.0 } else { self.cut * self.fall };
+        self.gone.hear([sum]);
+        if self.gone.on {
+            sum += self.gone.next()[0];
         }
         sum
     }
@@ -260,10 +293,14 @@ impl Electrics {
     pub fn quiet(&self) -> bool {
         self.s.iter().chain([&self.block]).all(|v| v.abs() < 1e-7)
     }
+    /// Is as it is set, at once.
+    pub fn jump(&mut self) {
+        (self.g, self.k) = self.want;
+    }
     pub fn clear(&mut self) {
         self.s = [0.0; 2];
         self.block = 0.0;
-        (self.g, self.k) = self.want;
+        self.jump();
         self.down.clear();
     }
 }

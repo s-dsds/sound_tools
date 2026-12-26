@@ -33,8 +33,7 @@ const BLOCK: usize = 512;
 /// An engine set up to play `patch`.
 pub fn engine(patch: &Patch, sample_rate: f64) -> Engine {
     let mut engine = Engine::new(patch.kind, sample_rate, BLOCK);
-    engine.set_grooves(&patch.grooves);
-    engine.set_values(&patch.values);
+    engine.load(patch);
     // Or its pickups would still glide there during the first note.
     engine.reset();
     engine

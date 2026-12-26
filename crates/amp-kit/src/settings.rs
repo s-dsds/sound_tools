@@ -6,7 +6,7 @@ use bass_fx::kinds;
 
 kinds! {
     /// `params::wah::MODELS`.
-    WahModel { Weeper, Shaft, Clyde, AutoMu }
+    WahModel { Weeper, Prowler, Velvet, Envelope }
 }
 kinds! {
     /// The first five are `params::amp::MODELS`.
@@ -78,12 +78,12 @@ impl Default for CompSettings {
     }
 }
 
-/// A [`crate::Wah`]. What moves the pedal is the caller's job, but for the Auto Mu, which listens.
+/// A [`crate::Wah`]. What moves the pedal is the caller's job, but for the Envelope, which listens.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WahSettings {
     /// Which pedal.
     pub model: WahModel,
-    /// 0..=1, heel to toe, all motion already in it. Auto Mu: where it rests.
+    /// 0..=1, heel to toe, all motion already in it. Envelope: where it rests.
     pub pedal: f32,
     /// Hz, 150..=1200.
     pub heel: f32,
@@ -91,9 +91,9 @@ pub struct WahSettings {
     pub toe: f32,
     /// 0..=1, how sharp the peak is.
     pub reso: f32,
-    /// 0..=1, Auto Mu only: how far a loud note opens it.
+    /// 0..=1, Envelope only: how far a loud note opens it.
     pub depth: f32,
-    /// ms, 5..=400, Auto Mu only: how lazily it closes again.
+    /// ms, 5..=400, Envelope only: how lazily it closes again.
     pub foot: f32,
     /// 0..=1, pedal against bypass.
     pub mix: f32,

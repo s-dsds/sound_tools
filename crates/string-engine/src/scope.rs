@@ -1,6 +1,6 @@
 //! Pictures of the output for the editor.
 
-use crate::rack::Mono;
+use crate::rig::Mono;
 use crate::telemetry::SCOPE;
 
 /// Cycles of the note in a picture.
@@ -65,7 +65,7 @@ impl Scope {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rack::STEP;
+    use crate::rig::STEP;
 
     #[test]
     fn a_held_note_stands_still() {

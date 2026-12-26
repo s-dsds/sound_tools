@@ -2,7 +2,7 @@
 //!
 //! string-dev --kind upright|offbeat|wacka|roots [--snapshot OUT.png] [--preset NAME]
 //!   [--file PRESET] [--presets DIR] [--list] [--set PARAM=VALUE]... [--play NOTES] [--bpm BPM]
-//!   [--at SECONDS] [--pretend CHORD] [--groove] [--page N] [--open presets|save] [--do ACTS]
+//!   [--at SECONDS] [--pretend CHORD] [--groove] [--page play|rig|groove] [--open presets] [--do ACTS]
 //!   [--live] [--tell]
 //!
 //! `--preset "One Drop"` starts with a preset by name (any case; part of a name will do),
@@ -17,7 +17,7 @@
 //! User presets are looked for in `--presets`, by default a folder under the system's temporary
 //! folder, so trying things out never touches the real ones.
 //!
-//! `--do` plays a pretend user before the snapshot, one thing a frame, separated by spaces:
+//! `--page` picks the page to begin with (play). `--do` plays a pretend user before the snapshot, one thing a frame, separated by spaces:
 //! `400,300` moves the pointer there, `press`, `release`, `double`, `right`, `click` (press and
 //! release), `wheel:1`, `shift:1`, `type:text`, `enter`, `escape`, `wait`. `--live` runs the engine in
 //! real time but unheard instead, playing the notes over and over (or, with `--pretend`, made-up
@@ -31,7 +31,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use string_engine::{Kind, RenderNote};
 use string_shell::core::Core;
-use string_shell::editor::{Editor, HEIGHT, WIDTH};
+use string_shell::editor::{Editor, Tab, HEIGHT, WIDTH};
 use string_shell::looks;
 use ui_kit::window::{Act, Snapshot};
 use ui_kit::{open, Key, Pos, WindowOptions};
@@ -70,7 +70,7 @@ fn main() {
     let (mut at, mut bpm, mut tell) = (0.3, 100.0, false);
     let (
         mut page, mut opened, mut script, mut alive, mut chord, mut pattern,
-    ) = (0usize, String::new(), Vec::new(), false, None::<String>, false);
+    ) = (Tab::Play, String::new(), Vec::new(), false, None::<String>, false);
     while let Some(arg) = args.next() {
         let mut value = |what: &str| args.next().unwrap_or_else(|| panic!("{arg} needs {what}"));
         match arg.as_str() {
@@ -91,8 +91,11 @@ fn main() {
             "--play" => notes = play::score(&value("notes")),
             "--pretend" => chord = Some(value("a chord name")),
             "--groove" => pattern = true,
-            "--page" => page = value("a page").parse().expect("pages are numbered from 0"),
-            "--open" => opened = value("presets or save"),
+            "--page" => {
+                let name = value("a page").to_lowercase();
+                page = *Tab::ALL.iter().find(|t| t.name().to_lowercase() == name).unwrap_or_else(|| panic!("no page {name}"));
+            }
+            "--open" => opened = value("presets"),
             "--do" => script = acts(&value("what to do")),
             "--live" => alive = true,
             "--tell" => tell = true,
@@ -171,12 +174,8 @@ fn main() {
         move |waker| {
             core.set_waker(Some(Box::new(move || waker.wake())));
             let mut editor = Editor::new(core, looks::of(kind));
-            editor.show_page(page);
-            match opened.as_str() {
-                "presets" => editor.show_presets(false),
-                "save" => editor.show_presets(true),
-                _ => {}
-            }
+            editor.show(page);
+            editor.show_presets(opened == "presets");
             if !alive {
                 editor.rehearse(&told, 1.0 / play::REPORTS as f32);
             }

@@ -47,7 +47,6 @@ impl Hands {
     pub(super) fn finish(&mut self, cx: &Cx, s: usize, at: u64) {
         let string = s as u8;
         let c = self.courses[s];
-        let noise = 0.5 * cx.s.noise;
         let note = self.finger(s, at);
         let bottom = f32::from(cx.kind.range().0) - f32::from(cx.kind.tuning()[0]);
         let lets_down = s == 0 && note < 2.0 && note > bottom && matches!(c.ending, Some(Ending::Dive { .. }));
@@ -59,9 +58,9 @@ impl Hands {
                 // A short way takes less time.
                 let seconds = seconds * ((note - fret) / frets).sqrt();
                 self.push(at, Action::Stop { string, fret, how: Landing::Slide(seconds), noise: 0.9 * cx.s.noise });
-                self.push(at + cx.frames(0.85 * seconds), Action::Damp { string, seconds: 0.15, noise });
+                self.push(at + cx.frames(0.85 * seconds), Action::Damp { string, seconds: 0.15 });
             }
-            _ => self.push(at, Action::Damp { string, seconds: c.close, noise }),
+            _ => self.push(at, Action::Damp { string, seconds: c.close }),
         }
         self.courses[s].leaves = Some(at);
     }
@@ -132,7 +131,7 @@ impl Hands {
     /// Damps a string at once.
     pub fn stop(&mut self, cx: &Cx, s: usize, seconds: f32) {
         self.call_off(s, cx.now);
-        self.quiet(cx, s, cx.now, seconds);
+        self.quiet(s, cx.now, seconds);
     }
 
     /// The string was struck a moment ago. If its finger belongs somewhere else after all, it goes

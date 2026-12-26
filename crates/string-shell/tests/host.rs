@@ -5,13 +5,14 @@ mod common;
 use clack_extensions::audio_ports::{AudioPortFlags, AudioPortInfoBuffer, AudioPortType, PluginAudioPorts};
 use clack_extensions::note_name::{NoteNameBuffer, PluginNoteName};
 use clack_extensions::note_ports::{NoteDialect, NoteDialects, NotePortInfoBuffer, PluginNotePorts};
-use clack_extensions::params::{ParamInfoBuffer, ParamInfoFlags, PluginParams};
+use clack_extensions::params::{ParamInfoBuffer, ParamInfoFlags, ParamRescanFlags, PluginParams};
 use clack_host::events::event_types::NoteExpressionType;
 use clack_host::prelude::*;
 use common::*;
-use string_engine::params::{exposed, index_of, table};
+use string_engine::params::{box_at, exposed, index_of, table};
 use string_engine::patch::{Groove, Step};
-use string_engine::{Kind, Patch};
+use string_engine::rig::names;
+use string_engine::{Board, Kind, Patch};
 
 fn at(key: &str) -> usize {
     index_of(key).unwrap_or_else(|| panic!("no parameter {key}"))
@@ -57,14 +58,15 @@ fn a_host_sees_the_parameters_the_instrument_has_and_no_others() {
         let mut instance = new_instance(kind);
         let plugin = instance.plugin_handle();
         let params = plugin.get_extension::<PluginParams>().unwrap();
-        let (table, shown) = (table(kind), exposed(kind));
+        let (table, shown, rig) = (table(kind), exposed(kind), Patch::init(kind).rig);
         assert_eq!(params.count(&plugin) as usize, shown.len());
         for (n, &index) in shown.iter().enumerate() {
             let p = &table[index];
             let mut buffer = ParamInfoBuffer::new();
             let info = params.get_info(&plugin, n as u32, &mut buffer).unwrap();
-            assert_eq!((info.id.get(), info.name), (p.id, p.name.as_bytes()));
-            assert_eq!(info.default_value, f64::from(p.spec.default), "{}", p.key);
+            assert_eq!((info.id.get(), info.name), (p.id, names::name(&rig, kind, index).as_bytes()));
+            assert_eq!(info.default_value, f64::from(names::default(&rig, kind, index)), "{}", p.key);
+            assert_eq!(info.flags.contains(ParamInfoFlags::IS_HIDDEN), !names::in_use(&rig, kind, index), "{}", p.key);
             assert!(info.flags.contains(ParamInfoFlags::IS_AUTOMATABLE));
             assert_eq!(info.flags.contains(ParamInfoFlags::IS_STEPPED), p.spec.is_stepped(), "{}", p.key);
             assert!(!info.module.is_empty(), "{}", p.key);
@@ -227,13 +229,107 @@ fn a_parameter_the_instrument_does_not_show_cannot_be_automated() {
     assert_eq!(save(&mut rig.instance), before);
 }
 
+/// What a host may be asked to read again when another rig is there.
+const ANOTHER_RIG: ParamRescanFlags = ParamRescanFlags::INFO.union(ParamRescanFlags::TEXT).union(ParamRescanFlags::VALUES);
+
+/// Id, name, folder and whether it is hidden, of every parameter.
+fn infos(instance: &mut Instance) -> Vec<(u32, String, String, bool)> {
+    let plugin = instance.plugin_handle();
+    let params = plugin.get_extension::<PluginParams>().unwrap();
+    let text = |bytes: &[u8]| String::from_utf8(bytes.to_vec()).unwrap();
+    (0..params.count(&plugin))
+        .map(|n| {
+            let mut buffer = ParamInfoBuffer::new();
+            let info = params.get_info(&plugin, n, &mut buffer).unwrap();
+            (info.id.get(), text(info.name), text(info.module), info.flags.contains(ParamInfoFlags::IS_HIDDEN))
+        })
+        .collect()
+}
+
+#[test]
+fn another_rig_has_the_host_read_names_again_while_it_plays() {
+    let kind = Kind::Roots;
+    let mut board = Board::EMPTY;
+    board.put("tape_echo", (0.0, 0.0), &[]).unwrap();
+    let mut echo = Patch::init(kind);
+    echo.set_board(&board);
+    let mut spring = echo.clone();
+    assert!(board.exchange(0, "spring"));
+    spring.set_board(&board);
+
+    let mut rig = Rig::with(&echo);
+    rig.instance.call_on_main_thread_callback();
+    rescans(&rig.instance);
+    let with_echo = infos(&mut rig.instance);
+    let of = |infos: &[(u32, String, String, bool)], index: usize| {
+        infos.iter().find(|info| info.0 == id(index).get()).cloned().unwrap()
+    };
+    let (switch, first, free) = (box_at(0, 0), box_at(0, 1), box_at(5, 1));
+    assert_eq!(of(&with_echo, switch).2, "Rig/Tape Echo");
+    assert!(of(&with_echo, first).1.starts_with("Tape Echo: ") && !of(&with_echo, first).3);
+    assert!(of(&with_echo, free).3, "nothing stands there");
+
+    // It plays on while the rig changes: by a project here, by the window in life.
+    rig.run(BLOCK, &[(0, Ev::On(40, 0.9))]);
+    assert!(load(&mut rig.instance, spring.to_json().as_bytes()));
+    rig.run(BLOCK, &[]);
+    rig.instance.call_on_main_thread_callback();
+    assert_eq!(rescans(&rig.instance), [ANOTHER_RIG]);
+    let with_spring = infos(&mut rig.instance);
+    let ids = |infos: &[(u32, String, String, bool)]| infos.iter().map(|info| info.0).collect::<Vec<_>>();
+    assert_eq!(ids(&with_echo), ids(&with_spring), "ids stay");
+    assert_ne!(of(&with_echo, first).1, of(&with_spring, first).1);
+
+    // Another sound with the same boxes: only the values are new.
+    assert!(load(&mut rig.instance, spring.clone().with("hand_mute", 0.7).to_json().as_bytes()));
+    rig.instance.call_on_main_thread_callback();
+    assert_eq!(rescans(&rig.instance), [ParamRescanFlags::VALUES]);
+}
+
+#[test]
+fn a_box_is_automated_shown_and_typed_in_the_words_of_its_device() {
+    let kind = Kind::Offbeat;
+    let mut board = Board::EMPTY;
+    let place = usize::from(board.put("tape_echo", (0.0, 0.0), &[]).unwrap());
+    let mut patch = Patch::init(kind);
+    patch.set_board(&board);
+    let model = patch.rig.device(place).unwrap();
+    let knob = |key: &str| box_at(place, 1 + model.knob(key).unwrap());
+    let mut rig = Rig::with(&patch);
+    let shown = |rig: &mut Rig, index: usize, value: f64| {
+        let plugin = rig.instance.plugin_handle();
+        let params = plugin.get_extension::<PluginParams>().unwrap();
+        let mut buffer = [0u8; 64];
+        String::from_utf8(params.value_to_text(&plugin, id(index), value, &mut buffer).unwrap().to_vec()).unwrap()
+    };
+    let typed = |rig: &mut Rig, index: usize, text: &std::ffi::CStr| {
+        let plugin = rig.instance.plugin_handle();
+        plugin.get_extension::<PluginParams>().unwrap().text_to_value(&plugin, id(index), text)
+    };
+    let quarter = typed(&mut rig, knob("time"), c"1/4").unwrap();
+    assert!((0.0..=1.0).contains(&quarter));
+    assert_eq!(shown(&mut rig, knob("time"), quarter), "1/4");
+    let half = typed(&mut rig, knob("feedback"), c"50 %").unwrap();
+    assert!(shown(&mut rig, knob("feedback"), half).starts_with("50"));
+
+    rig.run(BLOCK, &[(5, Ev::Param(knob("feedback"), 0.75)), (9, Ev::Param(box_at(7, 1), 0.9))]);
+    assert_eq!(param(&mut rig.instance, knob("feedback")), Some(0.75));
+    let saved = Patch::from_json(kind, &save(&mut rig.instance)).unwrap();
+    assert_eq!(saved.values[knob("feedback")], 0.75);
+    assert_eq!(saved.rig, patch.rig);
+}
+
 #[test]
 fn state_round_trips_between_instances_grooves_and_all() {
     for kind in Kind::ALL {
         let mut groove = Groove::empty();
         groove.set_name("Mine");
         groove.steps[3] = Step { on: true, style: 5, velocity: 0.4, wah: 0.8, ..Step::OFF };
-        let mut a = Rig::with(&Patch::named(kind, "A sound", "Test").with("hand_mute", 0.4).groove(2, groove));
+        let mut sound = Patch::named(kind, "A sound", "Test").with("hand_mute", 0.4).groove(2, groove);
+        let mut board = string_engine::rigs::rigs().iter().find(|r| r.board.rig != sound.rig).unwrap().board;
+        board.rig.cables.iter_mut().flatten().next().unwrap().gain = 0.4;
+        sound.set_board(&board);
+        let mut a = Rig::with(&sound);
         a.run(BLOCK, &[(0, Ev::Param(at("hand_place"), 0.33))]);
         let saved = save(&mut a.instance);
         let mut b = Rig::new(kind);
@@ -241,6 +337,7 @@ fn state_round_trips_between_instances_grooves_and_all() {
         assert_eq!(param(&mut b.instance, at("hand_place")), Some(f64::from(0.33f32)));
         assert_eq!(save(&mut b.instance), saved);
         let patch = Patch::from_json(kind, &saved).unwrap();
+        assert_eq!(patch.board(), sound.board());
         assert_eq!((patch.name.as_str(), patch.grooves[2].name(), patch.grooves[2].steps[3].style), ("A sound", "Mine", 5));
     }
 }
@@ -294,7 +391,7 @@ fn every_window_opens_and_closes_twice() {
             let plugin = instance.plugin_handle();
             gui.create(&plugin, floating).unwrap();
             gui.set_scale(&plugin, 1.0).unwrap();
-            assert_eq!(gui.get_size(&plugin), Some(GuiSize { width: 1180, height: 740 }));
+            assert_eq!(gui.get_size(&plugin), Some(GuiSize { width: 1240, height: 780 }));
             gui.show(&plugin).unwrap();
             for _ in 0..40 {
                 instance.call_on_main_thread_callback();

@@ -18,7 +18,7 @@ pub fn all() -> Vec<Patch> {
             .all(&[("pickup_tone", 0.78), ("hand_length", 48.0), ("chord_strum", 6.0), ("hand_place", 0.72), ("play_noise", 0.6)])
             .unit("comp", &[("amount", 0.35), ("speed", 0.9)])
             .all(&[("amp_drive", 0.48), ("amp_treble", 0.62), ("spring_on", 0.0), ("room_mix", 0.05), ("room_size", 0.1)])
-            .all(&[("groove_feel", 6.0), ("groove_vary", 0.08), ("master_clip", 0.22), ("master_volume", -0.1)])
+            .all(&[("groove_feel", 6.0), ("groove_vary", 0.08), ("master_clip", 0.22), ("master_volume", 1.5)])
             .plays(0, "Dry skank", Grid::Sixteenth, ". . chop>*88 . . . chop>*84 . | . . chop>*88 . . . chop>*84 .")
             .plays(
                 1,
@@ -37,7 +37,7 @@ pub fn all() -> Vec<Patch> {
             .unit("phaser", &[("rate", 0.32), ("depth", 0.9), ("feedback", 0.55), ("mix", 0.6)])
             .unit("echo", &[("send", 0.12), ("feedback", 0.35)])
             .all(&[("spring_mix", 0.2), ("groove_feel", 9.0), ("groove_vary", 0.08), ("master_clip", 0.2)])
-            .all(&[("master_volume", 0.1)])
+            .all(&[("master_volume", -0.6)])
             .plays(0, "Orbit", Grid::Sixteenth, ". . chop>*88 . . . chop>*82 . | . . chop>*88 . . . strum>*76=2 .")
             .plays(
                 1,
@@ -116,7 +116,7 @@ pub fn all() -> Vec<Patch> {
             .all(&[("amp_treble", 0.85)])
             .unit("comp", &[("amount", 0.5), ("speed", 0.3)])
             .all(&[("spring_mix", 0.1), ("room_mix", 0.24), ("room_size", 0.18), ("groove_feel", 5.0), ("hand_hard", 0.95)])
-            .all(&[("amp_mic", 0.08), ("master_volume", 1.5)])
+            .all(&[("amp_mic", 0.08), ("master_volume", 0.0)])
             .plays(0, "Knock knock", Grid::Sixteenth, ". . choke>*88 . . . choke>*82 . | . . choke>*88 . . choke<*66 choke>*84 .")
             .plays(
                 1,
@@ -139,7 +139,7 @@ pub fn all() -> Vec<Patch> {
             .all(&[("pickup_tone", 0.8), ("hand_length", 90.0), ("chord_strum", 9.0), ("hand_place", 0.5)])
             .all(&[("strings_sustain", 0.25), ("amp_drive", 0.42), ("amp_mid", 0.65), ("amp_treble", 0.7), ("amp_mic", 0.4)])
             .all(&[("pickup_hum", 0.12), ("spring_on", 0.0), ("room_mix", 0.42), ("room_size", 0.45), ("master_width", 0.15)])
-            .all(&[("groove_feel", -2.0), ("groove_swing", 0.35), ("master_clip", 0.2), ("master_volume", 3.0)])
+            .all(&[("groove_feel", -2.0), ("groove_swing", 0.35), ("master_clip", 0.2), ("master_volume", 2.0)])
             .plays(0, "Swing up", Grid::Eighth, ". chop<*88 . chop<*82 | . chop<*88 . chop<*84")
             .plays(1, "Shuffle", Grid::EighthTriplet, ". . chop<*88 . . chop<*82 . . chop<*88 scratch>*50 . chop<*84")
             .plays(2, "Answer the horns", Grid::Eighth, ". chop<*88 . chop<*82 | strum>*64=1.4 strum<*56=0.6 . chop<*88")
@@ -154,7 +154,7 @@ pub fn all() -> Vec<Patch> {
             .all(&[("amp_treble", 0.6)])
             .unit("comp", &[("amount", 0.45), ("speed", 0.9)])
             .all(&[("spring_mix", 0.07), ("room_mix", 0.14), ("room_size", 0.25), ("groove_feel", -6.0), ("master_clip", 0.2)])
-            .all(&[("master_volume", 0.5)])
+            .all(&[("master_volume", 2.5)])
             .plays(0, "Check", Grid::Eighth, ". chop<*90 . chop<*84 | . chop<*90 . chop<*86")
             .plays(1, "Double time", Grid::Sixteenth, ". . chop<*90 . . . chop<*84 . | . . chop<*90 . chop>*74 . chop<*88 .")
             .plays(2, "Down the stairs", Grid::Eighth, ". chop<*90 . chop+3<*86 | . chop+2<*88 . chop+1<*92")
@@ -233,7 +233,7 @@ pub fn all() -> Vec<Patch> {
             .unit("echo", &[("send", 0.4), ("feedback", 0.55), ("tone", 0.7), ("wear", 0.7), ("width", 0.9)])
             .unit("trem", &[("hz", 3.2), ("depth", 0.35)])
             .all(&[("spring_mix", 0.3), ("spring_tone", 0.8), ("room_mix", 0.3), ("room_size", 0.7), ("groove_vary", 0.06)])
-            .all(&[("master_volume", -0.4)])
+            .all(&[("master_volume", 2.1)])
             .plays(0, "Over the wall", Grid::Sixteenth, ". . chop>*88 . . . chop>*82 . | . . chop>*88 . . . double*84 .")
             .plays(
                 1,

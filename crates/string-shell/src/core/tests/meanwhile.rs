@@ -27,14 +27,19 @@ fn a_copy_of_the_sound_is_never_a_mix_of_two() {
     let sounds: Vec<Patch> = (0..4)
         .map(|k| {
             let mut patch = Patch::named(KIND, &format!("{k}"), "Test");
+            patch.set_board(&string_engine::rigs::rigs()[k].board);
             for &i in string_engine::params::exposed(KIND) {
-                patch.values[i] = table(KIND)[i].spec.from_normalized(k as f32 / 3.0);
+                if string_engine::rig::names::in_use(&patch.rig, KIND, i) {
+                    patch.values[i] = table(KIND)[i].spec.from_normalized(k as f32 / 3.0);
+                }
             }
             patch.grooves = [groove(k); 8];
             patch
         })
         .collect();
     core.load_patch(sounds[0].clone());
+    let mut engine = Shelf::default();
+    core.attach(48_000.0, |patch| engine.rig = Some(patch.rig));
     let stop = Arc::new(AtomicBool::new(false));
     let loader = {
         let (core, stop, sounds) = (Arc::clone(&core), Arc::clone(&stop), sounds.clone());
@@ -51,21 +56,23 @@ fn a_copy_of_the_sound_is_never_a_mix_of_two() {
             }
         })
     };
-    let end = Instant::now() + Duration::from_millis(1000);
-    let (mut mixed, mut sheet) = (0, Sheet::new());
+    let end = Instant::now() + Duration::from_millis(1500);
+    let (mut mixed, mut taken, mut sheet) = (0, 0, Sheet::new());
     while Instant::now() < end {
         let got = core.patch();
         let k: usize = got.name.parse().unwrap();
         mixed += usize::from(got.values != sounds[k].values);
-        // And the audio thread's copy.
-        if core.refresh(&mut sheet) != News::Later {
+        // And the audio thread's copy, with the devices of the engine.
+        if core.refresh(&mut sheet, &mut engine) != News::Later {
             let k = (0..4).find(|k| sheet.grooves[0].steps[*k].on).unwrap();
-            mixed += usize::from(sheet.values != sounds[k].values);
+            mixed += usize::from(sheet.values != sounds[k].values || engine.rig != Some(sounds[k].rig));
+            taken += 1;
         }
     }
     stop.store(true, Ordering::Relaxed);
     loader.join().unwrap();
-    assert_eq!(mixed, 0);
+    assert_eq!(mixed, 0, "of {taken}");
+    assert!(taken > 20, "{taken}");
 }
 
 #[test]

@@ -6,9 +6,10 @@ use crate::patch::{Grid, Patch};
 pub fn all() -> Vec<Patch> {
     vec![
         // The one to play first: strings that were never changed, a fifteen inch speaker, a warm room.
-        roots("Old Flats", "Roots", -3.2)
-            .all(&[("hand_place", 0.3), ("hand_dig", 0.55), ("hand_mute", 0.2), ("strings_bright", 0.15), ("pickup_tone", 0.5)])
-            .unit("amp", &[("cab", 6.0), ("drive", 0.6), ("bass", 0.62), ("mid", 0.65), ("treble", 0.35), ("sag", 0.45)])
+        roots("Old Flats", "Roots", -1.5)
+            .all(&[("hand_hard", 0.6)])
+            .all(&[("hand_place", 0.4), ("hand_dig", 0.55), ("hand_mute", 0.2), ("strings_bright", 0.25), ("pickup_tone", 0.5)])
+            .unit("amp", &[("cab", 6.0), ("drive", 0.62), ("bass", 0.62), ("mid", 0.65), ("treble", 0.35), ("sag", 0.45)])
             .all(&[("strings_sustain", 0.25), ("master_weight", 0.45), ("groove_feel", 9.0)])
             .all(&[("groove_vary", 0.05), ("groove_ghosts", 0.4)])
             .pick("play_wheel", "Echo")
@@ -44,14 +45,14 @@ pub fn all() -> Vec<Patch> {
                  . . . . . . . . finger:low_fifth*82=3.4 . . . finger:low_seventh*82=3.4 . . .",
             ),
         // A strip of foam at the bridge and the thumb over it: a thud with a note inside.
-        roots("Foam and Thumb", "Roots", -4.1)
+        roots("Foam and Thumb", "Roots", -1.2)
             .pick("play_style", "Mute")
-            .pick("pickup_select", "Neck")
+            .pick("pickup_select", "Split")
             .pick("play_press", "Mute")
-            .all(&[("hand_mute", 0.3), ("hand_dig", 1.0), ("hand_hard", 0.1)])
-            .all(&[("hand_place", 0.0), ("strings_bright", 0.2), ("strings_sustain", 0.1)])
-            .all(&[("pickup_tone", 0.2), ("comp_amount", 0.45), ("comp_speed", 0.1)])
-            .unit("amp", &[("model", 3.0), ("cab", 5.0), ("drive", 0.15), ("bass", 0.7), ("mid", 0.4), ("direct", 0.6)])
+            .all(&[("hand_mute", 0.3), ("hand_dig", 1.0), ("hand_hard", 0.5)])
+            .all(&[("hand_place", 0.42), ("strings_bright", 0.2), ("strings_sustain", 0.1)])
+            .all(&[("pickup_tone", 0.65), ("comp_amount", 0.45), ("comp_speed", 0.1)])
+            .unit("amp", &[("model", 3.0), ("cab", 5.0), ("drive", 0.72), ("bass", 0.7), ("mid", 0.6), ("direct", 0.25)])
             .all(&[("master_weight", 0.55), ("groove_feel", 12.0), ("groove_vary", 0.04), ("groove_swing", 0.15)])
             .plays(
                 0,
@@ -78,16 +79,16 @@ pub fn all() -> Vec<Patch> {
             )
             .plays(3, "Just the drop", Grid::Sixteenth, ". . . . . . . . mute:root*92=2.6 . . . . . mute:root*78=0.9 ."),
         // A felt pick on a hollow bass: a knock, a hum, and gone.
-        roots("Felt and Hollow", "Roots", -1.7)
+        roots("Felt and Hollow", "Roots", 2.5)
             .pick("play_style", "Pick")
             .pick("pickup_select", "Hollow body")
             .pick("bass_chord", "Major")
             .all(&[("hand_place", 0.72), ("hand_hard", 0.7), ("hand_dig", 0.8)])
-            .all(&[("hand_mute", 0.1), ("strings_bright", 0.7), ("strings_sustain", 0.0)])
+            .all(&[("hand_mute", 0.1), ("strings_bright", 0.35), ("strings_sustain", 0.0)])
             .all(&[("pickup_tone", 0.9), ("pickup_height", 0.2), ("comp_on", 0.0)])
             .unit("amp", &[("model", 0.0), ("cab", 3.0), ("drive", 0.4), ("bass", 0.6)])
             .unit("amp", &[("mid", 0.7), ("treble", 0.5), ("direct", 0.35), ("mic", 0.2)])
-            .all(&[("room_mix", 0.22), ("room_size", 0.2), ("master_weight", 0.0)])
+            .all(&[("room_mix", 0.1), ("room_size", 0.2), ("master_weight", 0.0)])
             .all(&[("master_width", 0.5), ("master_clip", 0.5), ("groove_swing", 0.14), ("groove_vary", 0.1)])
             .plays(
                 0,
@@ -118,18 +119,18 @@ pub fn all() -> Vec<Patch> {
                 "pick:root*86=2.6 . . . . . . . pick:low_fifth*82=2.6 . . . . . pick:sixth-12*76=0.9 .",
             ),
         // Softer, higher, in love: slides everywhere, a little shake, a little room.
-        roots("Velvet Rope", "Roots", -1.7)
+        roots("Velvet Rope", "Roots", -0.1)
             .pick("strings_kind", "Nickel")
             .pick("pickup_select", "Neck + Bridge")
             .pick("bass_chord", "maj7")
             .all(&[("play_neck", 5.0), ("play_slide", 150.0), ("play_vibrato", 0.14)])
             .all(&[("play_vib_rate", 4.6), ("play_legato", 2.0), ("hand_place", 0.3)])
-            .all(&[("hand_hard", 0.3), ("hand_dig", 0.45), ("hand_release", 180.0)])
+            .all(&[("hand_hard", 0.55), ("hand_dig", 0.45), ("hand_release", 180.0)])
             .all(&[("strings_sustain", 0.6), ("pickup_tone", 0.6), ("comp_amount", 0.55)])
-            .unit("amp", &[("model", 4.0), ("cab", 3.0), ("drive", 0.1), ("bass", 0.6)])
-            .unit("amp", &[("mid", 0.45), ("treble", 0.65), ("direct", 0.5)])
+            .unit("amp", &[("model", 3.0), ("cab", 3.0), ("drive", 0.5), ("bass", 0.6)])
+            .unit("amp", &[("mid", 0.6), ("treble", 0.65), ("direct", 0.3)])
             .unit("phaser", &[("rate", 0.14), ("depth", 0.35), ("feedback", 0.0), ("mix", 0.22)])
-            .all(&[("room_mix", 0.16), ("room_size", 0.45), ("master_weight", 0.3)])
+            .all(&[("room_mix", 0.07), ("room_size", 0.45), ("master_weight", 0.3)])
             .all(&[("master_width", 0.6), ("groove_feel", 10.0), ("groove_vary", 0.06)])
             .plays(
                 0,
@@ -163,13 +164,13 @@ pub fn all() -> Vec<Patch> {
                 "slide:root*84=7.5 . . . . . . . finger:fifth*76=3.5 . . . slide:sixth*78=3.5 . . .",
             ),
         // Every note cut off with the side of the hand, all middle, for a rolling snare.
-        roots("Rockers Cut", "Roots", -8.9)
+        roots("Rockers Cut", "Roots", -7.4)
             .pick("play_style", "Stop")
             .pick("strings_kind", "Nickel")
             .pick("pickup_select", "Split")
             .pick("play_wheel", "Mute")
             .all(&[("hand_length", 60.0), ("hand_release", 15.0), ("hand_place", 0.7)])
-            .all(&[("hand_hard", 0.75), ("hand_dig", 1.0), ("strings_bright", 0.8)])
+            .all(&[("hand_hard", 0.75), ("hand_dig", 1.0), ("strings_bright", 0.4)])
             .all(&[("pickup_tone", 1.0), ("pickup_height", 0.7), ("comp_amount", 0.5), ("comp_speed", 0.0)])
             .all(&[("play_noise", 0.8), ("play_neck", 5.0), ("master_clip", 1.0)])
             .unit("amp", &[("model", 2.0), ("cab", 6.0), ("drive", 0.45), ("bass", 0.75)])
@@ -200,19 +201,20 @@ pub fn all() -> Vec<Patch> {
             )
             .plays(3, "Two stabs", Grid::Sixteenth, "stop:root*90 . . . . . . . . . stop:root*82 . stop:low_seventh*86 . . ."),
         // Up the neck where the horns should be: long notes that sing, a melody to hum on the way home.
-        roots("High Neck Song", "Roots", -1.8)
+        roots("High Neck Song", "Roots", 0.6)
             .pick("pickup_select", "Neck")
             .pick("play_wheel", "Vibrato")
             .pick("echo_time", "1/8")
             .all(&[("play_neck", 12.0), ("play_vibrato", 0.18), ("play_vib_rate", 5.0)])
             .all(&[("play_slide", 110.0), ("hand_place", 0.6), ("hand_hard", 0.5)])
             .all(&[("hand_dig", 0.7), ("hand_mute", 0.0), ("hand_release", 260.0)])
-            .all(&[("strings_sustain", 1.0), ("strings_bright", 0.7), ("pickup_tone", 0.75)])
+            .all(&[("strings_sustain", 1.0), ("strings_bright", 0.35), ("pickup_tone", 0.75)])
             .unit("comp", &[("amount", 0.75), ("speed", 0.4)])
             .unit("amp", &[("model", 1.0), ("cab", 5.0), ("drive", 0.5), ("bass", 0.7)])
             .unit("amp", &[("mid", 0.6), ("treble", 0.4), ("direct", 0.35)])
             .unit("echo", &[("send", 0.18), ("feedback", 0.4), ("wear", 0.4), ("duck", 0.3)])
-            .all(&[("master_weight", 0.0), ("room_mix", 0.12), ("groove_feel", 8.0), ("groove_vary", 0.05)])
+            .all(&[("dub_highpass", 4.0), ("dub_sends_only", 1.0)])
+            .all(&[("master_weight", 0.0), ("room_mix", 0.05), ("groove_feel", 8.0), ("groove_vary", 0.05)])
             .plays(
                 0,
                 "Hum it home",

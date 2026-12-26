@@ -13,20 +13,17 @@ const SLIDES: f64 = 0.2;
 const QUICK: f32 = 0.25;
 /// How hard the right hand plucks along, softly, when the left hammers, pulls or slides a string that
 /// has died down, against 0.5 for a usual note. Players do so too when a line is not to have holes.
-const HELP: [f32; Kind::ALL.len()] = [0.4, 0.3, 0.32, 0.36];
+const HELP: [f32; Kind::ALL.len()] = [0.5, 0.3, 0.32, 0.36];
 /// Loudness of the noises of fingers: on the bridge of the double bass in newtons, on the others in
 /// what a pickup gives.
 const HANDS: [f32; Kind::ALL.len()] = [1.5, 0.02, 0.02, 0.02];
-/// How firmly fingers lie on a dead string. On a guitar with all their weight they would be one more
-/// place that stops it, and the piece from there to the bridge would ring; on the thick strings of a
-/// bass so do any at all, and the damping alone makes them dead.
-const LIE: [f64; Kind::ALL.len()] = [0.0, 0.85, 0.85, 0.0];
-/// The skin of a finger that leaves the string: Hz, seconds, loudness as above.
-const SKIN: [(f64, f64, f32); Kind::ALL.len()] =
-    [(900.0, 0.022, 60.0), (1500.0, 0.01, 0.2), (1500.0, 0.01, 0.2), (850.0, 0.02, 0.35)];
-/// The same for a pick or a finger going over a dead string.
-const SCRAPE: [(f64, f64, f32); Kind::ALL.len()] =
-    [(900.0, 0.03, 200.0), (2600.0, 0.045, 0.6), (2300.0, 0.05, 0.6), (900.0, 0.03, 1.4)];
+/// How much more a string is pulled for every fret up the neck.
+const UP: [f32; Kind::ALL.len()] = [0.05, 0.0, 0.0, 0.02];
+/// How firmly fingers lie on a dead string.
+const LIE: f64 = 0.88;
+/// Seconds of dying at which a hand that ends a note lies on it with all its weight; half of that if the
+/// note takes 1.4 times as long. With this a note is 60 dB down after about the time asked for.
+const SOFT: f64 = 0.0165;
 
 impl Voices {
     pub(super) fn stop(&mut self, s: usize, fret: f32, how: Landing, noise: f32) {
@@ -71,6 +68,7 @@ impl Voices {
             }
         }
         c.fret = fret;
+        self.reach();
         if set && fret > 0.0 {
             // A fingertip on a fret, or on wood.
             let (hz, seconds) = if self.kind == Kind::Upright { (900.0, 0.02) } else { (2600.0, 0.012) };
@@ -120,25 +118,20 @@ impl Voices {
         }
     }
 
-    pub(super) fn damp(&mut self, s: usize, seconds: f32, noise: f32) {
+    pub(super) fn damp(&mut self, s: usize, seconds: f32) {
         let whole = self.kind.scale_length();
         let c = &mut self.courses[s];
         let string = self.rigs[c.rig].string(s);
-        let rang = !string.is_idle();
         string.damp(Some(seconds.into()));
         string.touch(NODE, Touch::NONE);
-        // Fingers that go soft take the highs first; a hand that only leaves slowly does not.
-        let weight = 0.9 * (1.0 - f64::from(seconds - 0.05) / 0.2).clamp(0.0, 1.0);
-        let at = if c.fret > 0.5 { 0.93 * whole * 2f64.powf(-f64::from(c.fret) / 12.0) } else { 0.6 * whole };
-        string.touch(FINGERS, if weight > 0.0 { Touch::fingers(at, weight) } else { Touch::NONE });
+        // Fingers that go soft take the highs first: the slower they are, the lighter they lie.
+        let weight = (SOFT / f64::from(seconds.max(0.01))).powi(2).min(0.9);
+        // An open string by the nut, where a hand that lets go of it is as well.
+        string.touch(FINGERS, Touch::fingers(0.93 * whole * 2f64.powf(-f64::from(c.fret.max(0.0)) / 12.0), weight));
         if let Some(slide) = c.slide.take() {
             c.fret = slide.0 + (slide.1 - slide.0) * slide.2;
         }
         c.hold = Hold::Damped(((1.4 * seconds + 0.1) * self.rate) as u32 + 1);
-        if rang && noise > 0.0 {
-            let hz = if self.kind == Kind::Upright { 600.0 } else { 1700.0 };
-            self.bursts.start(hz, 0.9, 0.02, noise * HANDS[self.kind as usize]);
-        }
     }
 
     pub(super) fn palm(&mut self, s: usize, amount: f32) {
@@ -167,22 +160,19 @@ impl Voices {
             // A dead string is an open one with fingers lying where they last held it. Stopped short
             // it would only be another note.
             string.stop(0.0);
-            string.touch(FINGERS, Touch::fingers(whole * 2f64.powf(-f64::from(c.fret.max(2.0)) / 12.0), LIE[self.kind as usize]));
+            // Not on the octave, which would shine through.
+            let fret = f64::from(c.fret.max(2.0));
+            let fret = if (fret - 12.0).abs() < 0.8 { 11.2 } else { fret };
+            string.touch(FINGERS, Touch::fingers(whole * 2f64.powf(-fret / 12.0), LIE));
         }
         if strike.tool == Tool::Palm {
             string.strike(&touch::slap(strike));
             return;
         }
-        string.pluck(&touch::pluck(self.kind, strike, 0.12));
-        // What is heard of the hand itself: skin leaving a thick string, and on dead strings the
-        // windings under a pick or a fingertip, which is most of the sound there is.
-        let kind = self.kind as usize;
-        let dead = c.hold != Hold::Free;
-        let (hz, seconds, level) = if dead { SCRAPE[kind] } else { SKIN[kind] };
-        if dead || !matches!(strike.tool, Tool::Pick) {
-            let (hard, noise) = (strike.hardness, if dead { 0.4 + self.setup.noise } else { self.setup.noise });
-            self.bursts.start(hz * f64::from(0.8 + 0.5 * hard), 0.6, seconds, noise * strike.strength.powf(1.4) * level * (0.4 + hard));
-        }
+        // Up the neck of a bass a finger pulls more, or its notes would be lost.
+        let more = if c.hold == Hold::Free { 1.0 + UP[self.kind as usize] * c.fret.max(0.0) } else { 1.0 };
+        let strike = &Strike { strength: (strike.strength * more).min(1.0), ..*strike };
+        string.pluck(&touch::pluck(self.kind, strike, 0.12, c.hold != Hold::Free));
         if c.hold == Hold::Free {
             self.lead = s;
             c.struck = strike.strength;

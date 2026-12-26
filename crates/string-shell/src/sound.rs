@@ -2,10 +2,20 @@
 //! writes down what it is told.
 
 use string_engine::params::Values;
-use string_engine::{Engine, Grooves, Telemetry};
+use string_engine::rig::Unit;
+use string_engine::{Engine, Grooves, Patch, RigChange, Telemetry};
+
+/// What has devices that are exchanged while it plays: see [`string_engine::rig::change`].
+pub trait Devices {
+    fn set_rig(&mut self, change: &mut RigChange) -> bool;
+    fn retired(&mut self) -> Option<Unit>;
+}
 
 /// See [`Engine`], whose methods these are.
-pub trait Sound {
+pub trait Sound: Devices {
+    /// Allocates: not for the audio thread.
+    fn load(&mut self, patch: &Patch);
+    fn is_note(&self, key: u8) -> bool;
     fn set_values(&mut self, values: &Values);
     fn set_grooves(&mut self, grooves: &Grooves);
     fn note_on(&mut self, key: u8, velocity: f32);
@@ -28,8 +38,18 @@ macro_rules! forward {
     };
 }
 
+impl Devices for Engine {
+    fn set_rig(&mut self, change: &mut RigChange) -> bool {
+        Engine::set_rig(self, change)
+    }
+    fn retired(&mut self) -> Option<Unit> {
+        Engine::retired(self)
+    }
+}
+
 impl Sound for Engine {
     forward! {
+        load(patch: &Patch);
         set_values(values: &Values);
         set_grooves(grooves: &Grooves);
         note_on(key: u8, velocity: f32);
@@ -43,6 +63,9 @@ impl Sound for Engine {
         transport(bpm: f64, beat: Option<f64>);
         process(left: &mut [f32], right: &mut [f32]);
         reset();
+    }
+    fn is_note(&self, key: u8) -> bool {
+        Engine::is_note(self, key)
     }
     fn telemetry(&self) -> Telemetry {
         Engine::telemetry(self)

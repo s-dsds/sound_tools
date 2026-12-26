@@ -44,6 +44,7 @@ impl Stage {
         let mut p = Player::new(patch.kind, RATE);
         p.set_grooves(&patch.grooves);
         p.set_values(&patch.values);
+        p.stand_on(crate::rig::wah(&patch.rig, &crate::params::knobs(&patch.values)));
         let wires = [Wire { fret: 0.0, pushed: 0.0, stopped: false, rings: false, bowed: false }; MAX_STRINGS];
         Self { p, kind: patch.kind, now: 0, out: Vec::new(), block: 256, bpm: 120.0, song: None, wires, thrown: false }
     }
@@ -130,8 +131,8 @@ impl Stage {
                 }
                 (w.fret, w.stopped) = (fret, true);
             }
-            (Action::Damp { seconds, noise, .. }, Some(w)) => {
-                must(seconds > 0.0 && seconds < 30.0 && part(noise), "numbers", w)?;
+            (Action::Damp { seconds, .. }, Some(w)) => {
+                must(seconds > 0.0 && seconds < 30.0, "numbers", w)?;
                 must(!w.bowed, "the bow leaves first", w)?;
                 (w.stopped, w.rings) = (false, false);
             }

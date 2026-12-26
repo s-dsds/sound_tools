@@ -9,7 +9,9 @@ use clack_plugin::events::Pckn;
 use clack_plugin::utils::ClapId;
 use std::sync::Arc;
 use string_engine::params::{index_of, table, Values};
-use string_engine::{Grooves, Kind, Patch, Telemetry};
+use string_engine::rig::Unit;
+use string_engine::{Grooves, Kind, Patch, RigChange, Telemetry};
+use crate::sound::Devices;
 
 #[derive(Clone, Debug, PartialEq)]
 enum Told {
@@ -22,20 +24,52 @@ enum Told {
     Wheel(f32),
     Pressure(f32),
     Grooves(usize),
+    /// How many boxes the rig has.
+    Rigged(usize),
+    Load,
     Reset,
 }
 use Told::*;
 
 /// Writes down what it is told; its sound is the number of things told.
-#[derive(Default)]
 struct Diary {
+    kind: Kind,
+    /// The highest key that is a note of a chord although it lies in the right hand's octave.
+    high: u8,
     told: Vec<Told>,
     values: Vec<Values>,
     beats: Vec<(f64, Option<f64>)>,
     blocks: Vec<usize>,
 }
 
+impl Diary {
+    fn new(kind: Kind) -> Self {
+        Self { kind, high: 0, told: Vec::new(), values: Vec::new(), beats: Vec::new(), blocks: Vec::new() }
+    }
+}
+
+fn boxes(rig: &string_engine::Rig) -> usize {
+    rig.boxes.iter().flatten().count()
+}
+
+impl Devices for Diary {
+    fn set_rig(&mut self, change: &mut RigChange) -> bool {
+        self.told.push(Rigged(boxes(&change.rig)));
+        true
+    }
+    fn retired(&mut self) -> Option<Unit> {
+        None
+    }
+}
+
 impl Sound for Diary {
+    fn load(&mut self, _: &Patch) {
+        self.told.push(Load);
+    }
+    fn is_note(&self, key: u8) -> bool {
+        let (low, high) = self.kind.range();
+        (low..=high.max(self.high)).contains(&key)
+    }
     fn set_values(&mut self, values: &Values) {
         self.values.push(*values);
     }
@@ -90,8 +124,8 @@ struct Rig {
 impl Rig {
     fn new(kind: Kind) -> Self {
         let core = Core::with_folder(kind, None);
-        let mut player = Player::with_engine(&core, Diary::default(), 48_000.0, 256);
-        assert_eq!(player.engine.told[..], [Grooves(0), Bend(0.0), Reset]);
+        let mut player = Player::with_engine(&core, Diary::new(kind), 48_000.0, 256);
+        assert_eq!(player.engine.told[..], [Load, Grooves(0), Bend(0.0), Reset]);
         player.engine.told.clear();
         Self { core, player }
     }
@@ -110,7 +144,7 @@ impl Rig {
     }
 
     fn block(&mut self) {
-        self.player.receive(&self.core);
+        let _ = self.player.receive(&self.core);
         self.player.render(&self.core, &mut [0.0; 64], &mut [0.0; 64], 0);
     }
 }
@@ -175,12 +209,26 @@ fn the_pedal_holds_notes_but_not_style_keys_or_the_right_hand() {
     assert_eq!(rig.told(), [On(43, 1.0), Off(40)]);
     rig.midi([0x80, 43, 0]);
     assert_eq!(rig.told(), [Off(43)]);
-    // With the right hand switched off those keys are keys like any other.
-    rig.core.param_set(params::RIGHT_KEYS, 0.0);
+}
+
+#[test]
+fn the_top_of_a_high_chord_is_a_note_with_a_pedal_and_pressure() {
+    let mut rig = Rig::new(Kind::Wacka);
+    // Two octaves up the neck: the engine takes the highest key for a part of the chord.
+    rig.player.engine.high = 86;
     rig.midi([0xb0, 64, 127]);
     rig.midi([0x90, 86, 127]);
+    rig.midi([0xa0, 86, 127]);
+    // What it was when it was pressed counts, whatever the engine says by now.
+    rig.player.engine.high = 0;
     rig.midi([0x80, 86, 0]);
-    assert_eq!(rig.told(), [On(86, 1.0)]);
+    assert_eq!(rig.told(), [On(86, 1.0), Pressure(1.0)], "the pedal holds it");
+    rig.midi([0xb0, 64, 0]);
+    assert_eq!(rig.told(), [Off(86)]);
+    // The next one is a stroke of the right hand: it leaves the bend and the pressure alone.
+    rig.midi([0x90, 86, 127]);
+    rig.midi([0x80, 86, 0]);
+    assert!(rig.player.engine.told.iter().all(|told| matches!(told, On(86, _) | Off(86))), "{:?}", rig.player.engine.told);
 }
 
 #[test]
@@ -278,6 +326,22 @@ fn edits_and_keys_of_the_window_arrive_with_the_next_block() {
     rig.core.all_off();
     rig.block();
     assert_eq!(rig.player.engine.told.len() - quiet, 4, "{:?}", rig.player.engine.told);
+}
+
+#[test]
+fn another_rig_comes_before_the_values_and_keys_that_belong_to_it() {
+    let mut rig = Rig::new(Kind::Roots);
+    let board = string_engine::rigs::rigs()[0].board;
+    rig.core.edit_rig("", |b| *b = board);
+    rig.core.param_set(index_of("hand_place").unwrap(), 0.42);
+    rig.core.press_key(40, 0.5);
+    let heard = rig.player.engine.values.len();
+    assert!(rig.player.receive(&rig.core), "somebody has to drop what is left of it");
+    rig.core.sweep();
+    assert_eq!(rig.told(), [Rigged(boxes(&board.rig)), On(40, 0.5)]);
+    assert_eq!(rig.player.engine.values[heard], rig.core.patch().values);
+    assert!(!rig.player.receive(&rig.core));
+    assert_eq!(rig.told(), []);
 }
 
 #[test]

@@ -1,7 +1,8 @@
 //! The round trip of a string: how long it is for the pitch it should have, how it is split between
 //! the two waves, and how it changes while the string sounds.
 
-use crate::end::{Coefs, End, Loss};
+use crate::ease::{Ease, Landing, LAID};
+use crate::end::{shelf, Coefs, End, Loss};
 use crate::pair::Pair;
 use crate::string::{StringVoice, EVERY};
 use crate::waves::{Waves, MASK};
@@ -45,6 +46,9 @@ impl Reader {
     }
 }
 
+/// Cells over which the slope of a gap is measured.
+const BACK: usize = 1;
+
 impl StringVoice {
     pub(crate) fn hz(&self) -> f64 {
         (self.open_hz * 2f64.powf((self.stop + self.bend) / 12.0)).clamp(self.lowest, self.rate / 60.0)
@@ -59,11 +63,23 @@ impl StringVoice {
         let s = &self.settings;
         let sustain = self.spec.sustain * 5f64.powf(2.0 * s.sustain - 1.0);
         let flesh = if self.stop > 0.01 { self.spec.finger_loss } else { 0.0 };
-        // Across the board it rings longer than towards it: that is the long tail.
+        // Flesh at the end of the string takes its share of every swing, a fret and the neck less.
+        let rubs = match (self.stop > 0.01, self.bare(), self.spec.board.frets) {
+            (false, ..) => 1.0,
+            (_, false, _) => 1.25,
+            (_, _, 0) => 1.8,
+            // Bare, but a thin string pressed hard on hard varnish.
+            _ => 1.4,
+        };
+        let bare_flesh = if self.stop > 0.01 { self.spec.board.flesh } else { 0.0 };
+        // The two directions do not die alike: that is the long tail.
+        let sides = self.spec.sides;
+        let held = if self.spec.board.frets == 0 { sides.map(|x| 1.0 / x) } else { [1.0; 2] };
         Loss {
-            t60: Pair([sustain * 0.62, sustain * 1.25]),
+            t60: Pair(sides) * sustain,
             highs: self.spec.highs * 2.6f64.powf(2.0 * s.bright - 1.0),
-            stop: if self.bare() { flesh.max(0.03 * f64::from(self.stop > 0.01)) } else { flesh * 0.5 },
+            friction: self.spec.friction * 4f64.powf(1.0 - 2.0 * s.bright) * rubs,
+            stop: if self.bare() { Pair(held) * flesh.max(bare_flesh) } else { Pair::both(flesh * 0.5) },
         }
     }
 
@@ -76,9 +92,18 @@ impl StringVoice {
         let hz = self.hz();
         let period = self.rate / hz;
         let stiffness = (self.spec.stiffness * 2f64.powf(self.stop / 6.0)).min(0.02);
-        let mut c = Coefs::new(period, stiffness, &self.loss(), self.rate);
-        if self.damping > 0.0 {
-            c = c.damped(self.damping, period, self.rate);
+        let damping = self.hand.now();
+        // While a hand comes down this is done often, and most of the work is for the string without it.
+        if damping == 0.0 || self.stale || self.stop != self.based.1 || (hz / self.based.0 - 1.0).abs() > 2e-5 {
+            self.free_end = Coefs::new(period, stiffness, &self.loss(), self.rate);
+            self.based = (hz, self.stop);
+        }
+        let mut c = self.free_end;
+        if damping > 0.0 {
+            // What a hand takes in a round trip: half of it here, half at the bridge, so that there is no
+            // piece of the string it does not reach whatever else lies in between.
+            c = c.damped(3.0 * std::f64::consts::LN_10 * period / self.rate * damping);
+            self.still_follow = 1.0 - (-std::f64::consts::TAU / (16.0 * period)).exp();
         }
         self.coefs_to = c;
         let mut rails = Pair::ZERO;
@@ -86,12 +111,13 @@ impl StringVoice {
             let own = hz * 2f64.powf(APART * (d as f64 - 0.5) / 1200.0);
             let w = std::f64::consts::TAU * own / self.rate;
             let bridge = if d == self.support.gives { self.support.lag(own, self.resistance) } else { 0.0 };
-            rails.0[d] = (std::f64::consts::TAU - c.phase(w, d) - bridge) / w;
+            let hand = shelf(1.0 - c.hush, self.still_follow, w.sin_cos()).1;
+            rails.0[d] = (std::f64::consts::TAU - c.phase(w, d) - bridge - hand) / w;
         }
         self.rails = rails;
         self.period = period;
         self.energy_follow = 1.0 / (1.3 * period);
-        self.designed = (hz, self.stop);
+        self.designed = (hz, self.stop, damping);
         self.stale = false;
     }
 
@@ -114,7 +140,8 @@ impl StringVoice {
     /// Brings the round trip to the pitch: at once, or over the next samples.
     pub(crate) fn layout(&mut self, at_once: bool) {
         let hz = self.hz();
-        if self.stale || (hz / self.designed.0 - 1.0).abs() > 2e-5 || self.stop != self.designed.1 {
+        let (at, stop, hand) = self.designed;
+        if self.stale || (hz / at - 1.0).abs() > 2e-5 || self.stop != stop || self.hand.now() != hand {
             self.design();
         }
         let want = self.wanted();
@@ -131,11 +158,11 @@ impl StringVoice {
         }
         let reach = want - Pair::both(self.far as f64);
         // Never so fast that what rings is audibly squeezed: it would jump in pitch and loudness.
-        let step = ((reach - self.reach) * (1.0 / EVERY as f64)).clamp(-0.25, 0.25);
+        let step = ((reach - self.reach) * (1.0 / self.every as f64)).clamp(-0.25, 0.25);
         // Steps too small to hear are not worth the work.
         self.gliding = self.coefs != self.coefs_to || step.0.iter().any(|s| s.abs() >= 1e-7);
         self.reach_step = if self.gliding { step } else { Pair::ZERO };
-        self.coefs_step = self.coefs.steps_to(&self.coefs_to, EVERY);
+        self.coefs_step = self.coefs.steps_to(&self.coefs_to, self.every);
         // The steps are for that many samples from now.
         self.count = 0;
     }
@@ -143,6 +170,14 @@ impl StringVoice {
     /// The round trip for the stop as it is now, split; nothing is moved.
     pub(crate) fn plan(&mut self) -> (Pair, usize) {
         self.design();
+        let hush = self.coefs.hush - self.coefs_to.hush;
+        if hush != 0.0 {
+            // What a hand was holding at the bridge is let go of like everything else.
+            let next = self.waves.inc(0);
+            let (off, speed) = ((self.was_in - self.still) * hush, (next - self.was_in) * hush);
+            let left = self.lifting.map_or(Pair::ZERO, |l| l.now());
+            self.lifting = Some(Landing::from(off + left, speed, LAID * self.rate));
+        }
         self.coefs = self.coefs_to;
         self.gliding = false;
         self.reach_step = Pair::ZERO;
@@ -159,7 +194,7 @@ impl StringVoice {
     /// Where things are has changed: which cells are free, the board, what the pickup sees.
     pub(crate) fn placed(&mut self) {
         // Also at the end of the glide that is under way.
-        let after = self.reach + self.reach_step * EVERY as f64;
+        let after = self.reach + self.reach_step * self.every as f64;
         let low = self.reach.0.iter().chain(&after.0).fold(f64::MAX, |a, b| a.min(*b)) as usize;
         let free = low.min(self.far).saturating_sub(2).max(2);
         self.lift_beyond(free);
@@ -171,24 +206,40 @@ impl StringVoice {
     /// Before a new note: all that was still on its way to new settings is there, at once. Such a
     /// note begins with the string at rest on them, and most of the old one is gone anyway.
     pub(crate) fn refresh(&mut self) {
-        let damping = self.damp.map_or(0.0, |s| 1.0 / s);
-        if !self.stale && damping == self.damping {
+        if !self.stale && self.feels_hand() {
             return;
         }
-        self.damping = damping;
+        self.hand = Ease::at(self.damping());
+        self.every = EVERY;
         self.settle();
         let (reach, far) = self.plan();
-        self.refit(reach, far, 60);
+        self.hand_over(reach, far, LAID);
         self.layout(false);
         self.placed();
     }
 
-    /// [`StringVoice::reread`], and where the new wave does not meet the old one, the gap is
-    /// spread over `soft` cells.
+    /// [`StringVoice::replan`] for a string that sounds: what the new end does not have of the old wave is
+    /// taken to nothing within `seconds`, from where it is and the way it is going.
+    pub(crate) fn hand_over(&mut self, reach: Pair, far: usize, seconds: f64) {
+        let (edge, off, speed) = self.replan(reach, far, Pair::ZERO);
+        let mut left = Some(Landing::from(off, speed, seconds * self.rate));
+        self.follow(-1.0);
+        // Cells that nobody had written yet have a part of it.
+        for k in edge + 1..far {
+            let Some(l) = left else { break };
+            let i = self.waves.in_at(k);
+            self.waves.cells[i] += l.now();
+            left = l.next();
+        }
+        self.follow(1.0);
+        self.landing = left.filter(|l| l.swing != Pair::ZERO);
+    }
+
+    /// [`StringVoice::replan`], and the gap is spread over `soft` cells.
     pub(crate) fn refit(&mut self, reach: Pair, far: usize, soft: usize) {
         // A finger that is still landing goes on with its part of it.
         let held = self.landing.map_or(Pair::ZERO, |l| l.now());
-        let (edge, off) = self.replan(reach, far, Some(held));
+        let (edge, off, _) = self.replan(reach, far, held);
         let off = off - held;
         let soft = soft.clamp(2, (edge / 2).max(2));
         self.follow(-1.0);
@@ -201,22 +252,23 @@ impl StringVoice {
     }
 
     /// [`StringVoice::reread`] with everything that lies beyond the new end taken off the string.
-    /// Returns the last cell of the old wave, and the gap from there to the new one: the string is
-    /// that far from the new end. `held`: how much of it a finger holds on to; `None` is all of it.
-    pub(crate) fn replan(&mut self, reach: Pair, far: usize, held: Option<Pair>) -> (usize, Pair) {
+    /// Returns the last cell of the old wave, and the gap from there to the new one: the string is that
+    /// far from the new end, and by how much more in every cell. `held`: what a finger holds on to of it.
+    pub(crate) fn replan(&mut self, reach: Pair, far: usize, held: Pair) -> (usize, Pair, Pair) {
         // Whatever lies beyond the new end first: the wave read there must already be without it.
         let free = (reach.0[0].min(reach.0[1]) as usize).min(far).saturating_sub(2).max(2);
         self.lift_beyond(free);
         self.follow(-1.0);
         let edge = far.min(self.far) - 1;
-        let last = self.reread(reach, far);
+        let (last, before) = self.reread(reach, far);
         let off = self.waves.inc(edge) - last;
+        let speed = (off - (self.waves.inc(edge - BACK) - before)) * (1.0 / BACK as f64);
         for k in edge + 1..far {
             let i = self.waves.in_at(k);
-            self.waves.cells[i] += held.unwrap_or(off);
+            self.waves.cells[i] += held;
         }
         self.follow(1.0);
-        (edge, off)
+        (edge, off, speed)
     }
 
     /// Contacts that measure speed: around anything that moves the string at once.
@@ -256,7 +308,7 @@ impl StringVoice {
     /// Reads the outgoing wave at `reach` and writes the incoming one at `far` from now on, as if
     /// it had always been so. Returns what this would have put into the last cell that was already
     /// written.
-    pub(crate) fn reread(&mut self, reach: Pair, far: usize) -> Pair {
+    pub(crate) fn reread(&mut self, reach: Pair, far: usize) -> (Pair, Pair) {
         self.reader = Reader::new(reach);
         self.reach = reach;
         let c = self.coefs;
@@ -277,7 +329,7 @@ impl StringVoice {
         }
         self.end = End::at(level);
         self.end.set_slow_state(slow);
-        let mut last = Pair::ZERO;
+        let (mut last, mut before) = (Pair::ZERO, Pair::ZERO);
         for back in (1..=from).rev() {
             // Only a string that got much longer reads further back, and there it was still.
             let x = self.reader.read(&self.waves, back.min(PAST - 4));
@@ -287,6 +339,9 @@ impl StringVoice {
                 if k + 1 == edge {
                     last = y;
                 }
+                if k + 1 + BACK == edge {
+                    before = y;
+                }
                 // Cells nobody has written yet.
                 if k >= self.far {
                     let i = self.waves.in_at(k);
@@ -295,6 +350,6 @@ impl StringVoice {
             }
         }
         self.far = far;
-        last
+        (last, before)
     }
 }

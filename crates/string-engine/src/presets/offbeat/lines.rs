@@ -20,7 +20,7 @@ pub fn all() -> Vec<Patch> {
             .all(&[("amp_drive", 0.45)])
             .unit("comp", &[("amount", 0.55), ("speed", 0.85)])
             .all(&[("spring_mix", 0.1), ("room_mix", 0.1), ("groove_feel", 4.0), ("hand_hard", 0.88), ("master_clip", 0.35)])
-            .all(&[("master_volume", -1.9)])
+            .all(&[("master_volume", -3.1)])
             .plays(
                 0,
                 "Lion walk",
@@ -63,7 +63,7 @@ pub fn all() -> Vec<Patch> {
             .unit("comp", &[("amount", 0.55), ("speed", 0.45)])
             .unit("echo", &[("send", 0.14), ("feedback", 0.25)])
             .all(&[("amp_treble", 0.72), ("spring_mix", 0.24), ("room_mix", 0.16), ("strings_sustain", 0.6)])
-            .all(&[("groove_swing", 0.2), ("strings_bright", 0.65), ("master_volume", -1.0)])
+            .all(&[("groove_swing", 0.2), ("strings_bright", 0.5), ("master_volume", -2.5)])
             .plays(
                 0,
                 "Skylark",
@@ -131,7 +131,7 @@ pub fn all() -> Vec<Patch> {
             .unit("trem", &[("hz", 4.6), ("depth", 0.62)])
             .all(&[("amp_drive", 0.45), ("amp_sag", 0.5), ("amp_treble", 0.62), ("spring_mix", 0.28), ("spring_decay", 3.2)])
             .all(&[("room_mix", 0.18), ("groove_feel", 8.0), ("play_velocity", 0.55), ("master_clip", 0.2)])
-            .all(&[("master_volume", 0.4)])
+            .all(&[("master_volume", -2.4)])
             .plays(
                 0,
                 "Sway",
@@ -159,7 +159,7 @@ pub fn all() -> Vec<Patch> {
             .unit("comp", &[("amount", 0.55), ("speed", 0.4)])
             .unit("echo", &[("send", 0.34), ("feedback", 0.5), ("tone", 0.6), ("wear", 0.45), ("width", 0.9), ("duck", 0.1)])
             .unit("phaser", &[("rate", 0.1), ("depth", 0.5), ("feedback", 0.1), ("mix", 0.35)])
-            .all(&[("spring_mix", 0.16), ("room_mix", 0.24), ("room_size", 0.6), ("master_volume", -1.1)])
+            .all(&[("spring_mix", 0.16), ("room_mix", 0.24), ("room_size", 0.6), ("master_volume", 1.5)])
             .plays(0, "Falls", Grid::Sixteenth, "rake>*82=8 . . . . . . . | rake>*76=8 . . . . . . harmonic:high*60=1")
             .plays(
                 1,
@@ -184,11 +184,11 @@ pub fn all() -> Vec<Patch> {
             .pick("echo_time", "1/4T")
             .pick("dub_highpass", "250 Hz")
             .all(&[("play_neck", 7.0), ("chord_strum", 60.0), ("hand_release", 1000.0), ("pickup_tone", 1.0)])
-            .all(&[("strings_sustain", 0.9), ("strings_bright", 0.9)])
+            .all(&[("strings_sustain", 0.9), ("strings_bright", 0.7)])
             .unit("comp", &[("amount", 0.8), ("speed", 0.6)])
             .unit("echo", &[("send", 0.5), ("feedback", 0.5), ("tone", 0.8), ("wear", 0.75), ("width", 1.0), ("duck", 0.0)])
             .all(&[("spring_mix", 0.35), ("spring_decay", 3.8), ("room_mix", 0.4), ("room_size", 0.9), ("play_vibrato", 0.2)])
-            .all(&[("master_volume", -8.0)])
+            .all(&[("master_volume", -6.5)])
             .plays(0, "Toll", Grid::EighthTriplet, "harmonic*84=6 . . . . . | harmonic:high*72=3 . . harmonic:low*66=3 . .")
             .plays(
                 1,

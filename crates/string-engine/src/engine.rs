@@ -1,7 +1,7 @@
 //! Notes in, sound out.
 //!
 //! ```text
-//! notes, wheels, song ─ Player ─┬─ strings ─ Voices ─ cable ─ Rack ─ out
+//! notes, wheels, song ─ Player ─┬─ strings ─ Voices ─ cable ─ Rig ─ Master ─ out
 //!                               └─ foot, splash, throw ───────┘
 //! ```
 //!
@@ -10,21 +10,23 @@
 //! player does because of it then happens at its exact frame. So the size of the host's blocks
 //! changes nothing. While nothing sounds only the time is counted.
 //!
-//! Nothing here allocates, locks or panics after [`Engine::new`].
+//! Nothing here allocates, locks or panics after [`Engine::new`]. Another rig is made elsewhere and
+//! handed in: see [`RigChange`].
 
 use crate::kind::Kind;
-use crate::params::{self, Values};
-use crate::patch::Grooves;
+use crate::master::{Master, Settings};
+use crate::params::{self, play, Values, PLAY};
+use crate::patch::{Grooves, Patch};
 use crate::player::{Action, Player};
-use crate::rack::{quiet, Moment, Mono, Rack, Sound, SILENCE, STEP};
+use crate::rig::shelf::Now;
+use crate::rig::{self, quiet, Moment, Mono, Rig, RigChange, Runner, Unit, HANDS, SILENCE, STEP};
 use crate::scope::Scope;
 use crate::telemetry::Telemetry;
 use crate::voices::{Setup, Voices};
 
 /// Positions in `params::play::TARGETS` that move something here and not in the player.
 const TONE: usize = 4;
-const ECHO: usize = 6;
-const TREMOLO: usize = 7;
+const RIG: f32 = 6.0;
 
 /// Silent for this long, in seconds, the engine goes to sleep.
 const SLEEP: f64 = 0.03;
@@ -39,24 +41,27 @@ pub struct Engine {
     kind: Kind,
     sample_rate: f64,
     values: Values,
-    sound: Sound,
+    settings: Settings,
     player: Player,
     voices: Voices,
-    rack: Rack,
+    rig: Runner,
+    master: Master,
     bpm: f64,
     /// Song position at the start of the next step, and whether the song runs.
     beat: f64,
     runs: bool,
     /// Beats of one step at one beat a minute.
     beats: f64,
-    /// Tone, echo and tremolo as far as the wheels have opened them.
-    wheels: [f32; 3],
+    /// The wheel and the pressure as they are held.
+    hands: [f32; HANDS],
+    /// How far they have moved the tone, and what the rig has in their hands.
+    wheels: [f32; 1 + HANDS],
     wheel_coef: f32,
     /// The step being handed out, and how much of it is gone.
     out: [Mono; 2],
     used: usize,
     asleep: bool,
-    /// Parameters changed while it slept: the rack starts afresh.
+    /// Parameters changed while it slept: the rig starts afresh.
     stale: bool,
     /// Steps of silence so far, and how many make it sleep.
     silent: usize,
@@ -82,19 +87,25 @@ impl Engine {
         // Keys count from the next step on. So do the beats of patterns, or the step on a beat would
         // be struck before the chord that comes with it is known.
         player.lag(STEP as u64);
+        let board = rig::words::start(kind);
+        let mut rig = Runner::new(sr);
+        rig.change(&mut RigChange::whole(&board.rig, &values, sr), true);
+        player.stand_on(rig::wah(&board.rig, &board.knobs));
         Self {
             kind,
             sample_rate: sr,
             values,
-            sound: Sound::new(kind, &values),
+            settings: Settings::new(kind, &values),
             player,
             voices: Voices::new(kind, sr, &Setup::new(kind, &values)),
-            rack: Rack::new(kind, sr),
+            rig,
+            master: Master::new(kind, sr),
             bpm: 120.0,
             beat: 0.0,
             runs: false,
             beats: step / 60.0,
-            wheels: [0.0; 3],
+            hands: [0.0; HANDS],
+            wheels: [0.0; 1 + HANDS],
             wheel_coef: (1.0 - (-step / WHEELS).exp()) as f32,
             out: [SILENCE; 2],
             used: STEP,
@@ -125,14 +136,58 @@ impl Engine {
             return;
         }
         self.values = *values;
-        self.sound = Sound::new(self.kind, values);
+        self.settings = Settings::new(self.kind, values);
+        let knobs = params::knobs(values);
+        self.rig.set_knobs(&knobs);
         self.player.set_values(values);
+        self.player.stand_on(rig::wah(self.rig.rig(), &knobs));
         self.voices.set(&Setup::new(self.kind, values));
         self.stale |= self.asleep;
     }
 
+    /// Another rig, and the values that go with it. False: the last one is still coming in, which takes
+    /// about 10 ms. Then nothing has been taken: ask again with the next block, and until then do not
+    /// [set](Self::set_values) values that belong to the new one. What `change` holds afterwards is to be
+    /// dropped on another thread.
+    pub fn set_rig(&mut self, change: &mut RigChange) -> bool {
+        if !self.rig.change(change, self.asleep) {
+            return false;
+        }
+        self.set_values(&change.values);
+        self.player.stand_on(rig::wah(self.rig.rig(), &params::knobs(&self.values)));
+        true
+    }
+
+    /// The rig it has, or is changing to.
+    pub fn rig(&self) -> &Rig {
+        self.rig.rig()
+    }
+
+    /// A device of the last rig, once nobody hears it any more: to be dropped on another thread. Ask
+    /// until there is none; what is not fetched goes out with the next [`RigChange`].
+    pub fn retired(&mut self) -> Option<Unit> {
+        self.rig.retired()
+    }
+
+    /// Everything of a patch at once. Allocates: not for the audio thread.
+    pub fn load(&mut self, patch: &Patch) {
+        self.set_grooves(&patch.grooves);
+        let mut change = RigChange::new(self.rig(), &patch.rig, &patch.values, self.sample_rate);
+        if !self.set_rig(&mut change) {
+            // It was in the middle of another one.
+            self.clear();
+            self.set_rig(&mut change);
+        }
+    }
+
     pub fn set_grooves(&mut self, grooves: &Grooves) {
         self.player.set_grooves(grooves);
+    }
+
+    /// Whether this key, pressed now, is a note of the left hand: not one that picks a style, a stroke or a
+    /// pattern. The top of a high chord that is being pressed is one.
+    pub fn is_note(&self, key: u8) -> bool {
+        self.player.is_note(key)
     }
 
     pub fn note_on(&mut self, key: u8, velocity: f32) {
@@ -155,14 +210,28 @@ impl Engine {
         self.closing = !self.asleep;
     }
 
+    /// Kicks the box at this place of the rig, 0..12, if it has springs (`Gesture::Kick`): as hard as the
+    /// player does at a `strength` of 1, which is the most. It wakes the engine up. For an empty place, any
+    /// other box, one that is off or not heard, and a strength that is no number nothing happens.
+    pub fn kick(&mut self, place: u8, strength: f32) {
+        let strength = held(strength);
+        if strength > 0.0 && self.rig.takes_kick(place.into()) {
+            // First: after a change of the values the rig starts afresh, and the kick would be gone.
+            self.wake();
+            self.rig.kick(place.into(), strength);
+        }
+    }
+
     /// -1..=1 of the bend range.
     pub fn pitch_bend(&mut self, bend: f32) {
         self.player.pitch_bend(bend);
     }
     pub fn mod_wheel(&mut self, value: f32) {
+        self.hands[0] = held(value);
         self.player.mod_wheel(value);
     }
     pub fn pressure(&mut self, value: f32) {
+        self.hands[1] = held(value);
         self.player.pressure(value);
     }
 
@@ -210,9 +279,9 @@ impl Engine {
     pub fn reset(&mut self) {
         self.player.reset();
         self.clear();
-        self.rack.tidy();
+        self.rig.tidy();
         self.voices.act(&Action::Bend { semitones: 0.0 });
-        self.wheels = [0.0; 3];
+        (self.hands, self.wheels) = ([0.0; HANDS], [0.0; 1 + HANDS]);
         (self.beat, self.runs) = (0.0, false);
         self.used = STEP;
         self.fall_asleep();
@@ -220,7 +289,8 @@ impl Engine {
 
     fn clear(&mut self) {
         self.voices.reset();
-        self.rack.reset();
+        self.rig.reset();
+        self.master.reset();
         (self.gate, self.closing) = (1.0, false);
     }
 
@@ -237,7 +307,8 @@ impl Engine {
         (self.asleep, self.silent) = (false, 0);
         if std::mem::take(&mut self.stale) {
             // Nothing sounds, so nothing has to glide: least of all the tape to its new speed.
-            self.rack.reset();
+            self.rig.reset();
+            self.master.reset();
             self.voices.settle();
         }
         self.player.wake();
@@ -250,15 +321,16 @@ impl Engine {
             self.player.pass(STEP);
             return;
         }
-        for (now, target) in self.wheels.iter_mut().zip([TONE, ECHO, TREMOLO]) {
-            let goal = self.player.target(target);
+        let on_rig = |hand: usize| if self.values[PLAY.at([play::WHEEL, play::PRESS][hand])] == RIG { self.hands[hand] } else { 0.0 };
+        let goals = [self.player.target(TONE), on_rig(0), on_rig(1)];
+        for (now, goal) in self.wheels.iter_mut().zip(goals) {
             *now += (goal - *now) * self.wheel_coef;
             if (goal - *now).abs() < 1e-3 {
                 *now = goal;
             }
         }
-        let [tone, echo, trem] = self.wheels;
-        let (player, voices, rack) = (&mut self.player, &mut self.voices, &mut self.rack);
+        let [tone, hands @ ..] = self.wheels;
+        let (player, voices, rig) = (&mut self.player, &mut self.voices, &mut self.rig);
         let plays = !player.is_idle();
         voices.begin(tone, plays);
         // Between all_off and silence the player waits: what it does next is not to be cut off.
@@ -266,18 +338,20 @@ impl Engine {
             player.pass(STEP);
         } else {
             player.advance(STEP, |at, action| match action {
-                Action::Foot { to, seconds } => rack.foot(to, seconds),
-                Action::Splash { strength } => rack.splash(strength),
-                Action::Throw { on } => rack.throw(on),
+                Action::Foot { to, seconds } => rig.foot(to, seconds),
+                Action::Splash { strength } => rig.splash(strength),
+                Action::Throw { on } => rig.throw(on),
                 _ => {
                     voices.run(at);
                     voices.act(&action);
                 }
             });
         }
-        let (mut cable, side) = voices.end(self.sound.hum, player.holds());
-        let now = Moment { bpm: self.bpm, beat: self.beat, pitch: voices.lowest(), echo, trem };
-        rack.process(&self.sound, &now, &mut cable, &side, &mut self.out);
+        let heard = voices.end(self.settings.hum, player.holds());
+        let pitch = voices.lowest();
+        let now = Moment { now: Now { bpm: self.bpm, beat: self.beat, pitch }, hands, throw: self.settings.throw };
+        rig.process(&now, &self.master.inputs(&heard), &mut self.out);
+        self.master.process(&self.settings, pitch, &mut self.out);
         self.beat += self.bpm * self.beats;
         if self.closing {
             self.close();
@@ -306,7 +380,7 @@ impl Engine {
             *peak = side.iter().fold(*peak * self.peak_fall, |p, x| p.max(x.abs()));
         }
         self.scope.write(self.voices.lead(), &self.out);
-        let over = self.out.iter().all(quiet) && self.player.is_idle() && self.voices.idle() && self.rack.idle();
+        let over = self.out.iter().all(quiet) && self.player.is_idle() && self.voices.idle() && self.rig.idle() && self.master.idle();
         self.silent = if over { self.silent + 1 } else { 0 };
         if self.silent >= self.enough {
             self.fall_asleep();
@@ -315,10 +389,16 @@ impl Engine {
 
     /// A snapshot for the editor, for at most about 100 times a second.
     pub fn telemetry(&self) -> Telemetry {
-        let mut t = Telemetry { peak: self.peak, squeeze: self.rack.squeeze(), scope: *self.scope.picture(), ..Telemetry::default() };
+        let mut t = Telemetry { peak: self.peak, rig: self.rig.view(), scope: *self.scope.picture(), ..Telemetry::default() };
         self.player.show(&mut t);
         self.voices.show(&mut t);
-        t.wah = self.rack.pedal();
+        t.wah = self.rig.pedal();
+        t.squeeze = t.rig.boxes.iter().fold(0.0, |s, b| b.held.min(s));
         t
     }
+}
+
+/// How far a wheel is up.
+fn held(value: f32) -> f32 {
+    if value.is_finite() { value.clamp(0.0, 1.0) } else { 0.0 }
 }

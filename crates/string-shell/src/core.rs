@@ -5,9 +5,9 @@
 //! the host, so the editor (which on Linux runs on its own thread) can hold it.
 //!
 //! **The sound** is in two parts. Parameter values live in [`Core::params`], lock-free, because
-//! the host, the audio thread and the editor all write them. Everything else (patterns, names) is
-//! a [`Patch`] behind a lock whose own `values` are not used: [`Core::doc`] hands it out cheaply,
-//! [`Core::patch`] puts the two together.
+//! the host, the audio thread and the editor all write them; the switches and knobs of the rig are
+//! among them. Everything else (the rig, patterns, names) is a [`Patch`] behind a lock whose own
+//! `values` are not used: [`Core::doc`] hands it out cheaply, [`Core::patch`] puts the two together.
 //!
 //! **Threads.** Methods marked "audio thread" never wait, allocate or free; everything else may
 //! wait briefly on a lock and allocate, and is for the host's main thread, the editor or a
@@ -27,6 +27,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::thread::JoinHandle;
+use string_engine::rig::BOXES;
 use string_engine::{Kind, Patch, PatchError, Telemetry};
 
 pub use history::{Nudge, HISTORY};
@@ -83,6 +84,10 @@ pub struct Core {
     main_thread_notifier: Mutex<Option<Waker>>,
     /// Values changed behind the host's back; it has not been told yet.
     values_changed: AtomicBool,
+    /// Other devices stand in the rig: parameters are called otherwise, and the host does not know.
+    names_changed: AtomicBool,
+    /// See [`Core::in_use`].
+    used: [AtomicU16; BOXES],
     /// The sound changed and the host has not been told that the project needs saving.
     state_dirty: AtomicBool,
     /// What the right hand keys did when the host last heard their names.
@@ -120,7 +125,8 @@ impl Core {
             telemetry: Latest::default(),
             transport: LiveTransport::new(DEFAULT_BPM),
             peaks: [AtomicU32::new(0), AtomicU32::new(0)],
-            mail: Mutex::new(publish::Mail::new(patch.grooves)),
+            mail: Mutex::new(publish::Mail::new(&patch)),
+            used: publish::uses(&patch.rig),
             history: Mutex::new(History::new(patch, preset)),
             commands: Mutex::new(Vec::with_capacity(MAILBOX_LIMIT + 8)),
             library: Mutex::new(library::Library::new(kind)),
@@ -136,6 +142,7 @@ impl Core {
             host_notifier: Mutex::new(None),
             main_thread_notifier: Mutex::new(None),
             values_changed: AtomicBool::new(false),
+            names_changed: AtomicBool::new(false),
             state_dirty: AtomicBool::new(false),
             named: AtomicU32::new(named),
         });
@@ -211,6 +218,12 @@ impl Core {
     /// the host read them again.
     pub fn take_values_changed(&self) -> bool {
         self.values_changed.swap(false, Ordering::AcqRel)
+    }
+
+    /// True once after parameters got other names, or came into or out of use: the caller then has the
+    /// host read names, texts and values again.
+    pub fn take_names_changed(&self) -> bool {
+        self.names_changed.swap(false, Ordering::AcqRel)
     }
 
     /// True once after the sound changed other than by parameters: the caller then tells the host

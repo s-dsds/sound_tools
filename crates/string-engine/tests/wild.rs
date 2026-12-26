@@ -5,7 +5,9 @@ use common::*;
 use string_engine::kind::{RIGHT_KEY, STYLES};
 use string_engine::params::{exposed, table};
 use string_engine::render::engine;
-use string_engine::{factory_patches, Kind, Patch};
+use string_engine::rig::{names, Category, Rig};
+use string_engine::rigs::rigs;
+use string_engine::{factory_patches, Engine, Kind, Patch, RigChange};
 
 #[test]
 fn a_bow_that_is_taken_up_again_at_once_leaves_the_string_in_the_end() {
@@ -32,23 +34,38 @@ fn a_bow_that_is_taken_up_again_at_once_leaves_the_string_in_the_end() {
 }
 
 /// Keys, styles, strokes, wheels and knobs in any order, and then all keys up. The seconds until it
-/// sleeps, or None. Nothing in the sound rings on by itself: no springs, no room, and what styles and
-/// wheels throw into the echo comes back once.
+/// sleeps, or None. Rigs come and go meanwhile. Nothing in the sound rings on by itself: no springs, no room,
+/// no loops, and what goes into an echo comes back once.
 fn play(kind: Kind, seed: u64) -> (Option<f64>, Vec<String>) {
     let mut rng = Rng(0x1234_5678_9abc + seed * 7919);
     let mut patch = Patch::init(kind);
     let quiet = |p: &mut Patch| {
-        for (key, v) in [("echo_on", 0.0), ("echo_feedback", 0.0), ("spring_on", 0.0), ("room_mix", 0.0), ("hand_release", 200.0)] {
-            if exposed(kind).iter().any(|i| table(kind)[*i].key == key) {
-                p.set(key, v);
+        p.set("hand_release", 200.0);
+        let mut board = p.board();
+        for i in 0..board.rig.boxes.len() {
+            match board.rig.device(i).map(|m| m.category) {
+                Some(Category::Spaces) => board.knobs[i][0] = 0.0,
+                Some(Category::Echoes) => _ = board.set(i, "feedback", 0.0) && board.set(i, "spring", 0.0),
+                _ => {}
             }
         }
+        let late = board.rig.plan().late;
+        board.rig.cables.iter_mut().zip(late).filter(|(_, late)| *late).for_each(|(c, _)| *c = None);
+        p.set_board(&board);
     };
     let turn = |p: &mut Patch, rng: &mut Rng| {
-        let i = exposed(kind)[rng.below(exposed(kind).len() as u64) as usize];
+        let shown: Vec<usize> = exposed(kind).iter().copied().filter(|i| names::in_use(&p.rig, kind, *i)).collect();
+        let i = shown[rng.below(shown.len() as u64) as usize];
         let spec = &table(kind)[i].spec;
         p.values[i] = spec.sanitize(spec.min + (spec.max - spec.min) * rng.unit());
-        format!("{} {}", table(kind)[i].key, p.values[i])
+        format!("{} {}", names::name(&p.rig, kind, i), names::text(&p.rig, kind, i, p.values[i]))
+    };
+    let change = |e: &mut Engine, now: &Rig, p: &Patch| {
+        // It may still be busy with the last one.
+        let mut change = RigChange::new(now, &p.rig, &p.values, SR);
+        while !e.set_rig(&mut change) {
+            run(e, 0.002);
+        }
     };
     let mut log: Vec<String> = (0..exposed(kind).len() / 4).map(|_| turn(&mut patch, &mut rng)).collect();
     patch.grooves = factory_patches(kind)[1].grooves;
@@ -62,7 +79,7 @@ fn play(kind: Kind, seed: u64) -> (Option<f64>, Vec<String>) {
             down.push(key);
             log.push(format!("on {key}"));
         };
-        match rng.below(12) {
+        match rng.below(13) {
             0..=4 => on(low + rng.below(u64::from(high - low) + 1) as u8, rng.unit(), &mut down),
             // The bow is the last but one of twelve and the likeliest to hang.
             5 if kind == Kind::Upright => on(kind.style_key() + kind.style_named("bow").unwrap() as u8, 0.8, &mut down),
@@ -81,6 +98,14 @@ fn play(kind: Kind, seed: u64) -> (Option<f64>, Vec<String>) {
                 log.push(turn(&mut patch, &mut rng));
                 quiet(&mut patch);
                 e.set_values(&patch.values);
+            }
+            12 => {
+                let rig = &rigs()[rng.below(rigs().len() as u64) as usize];
+                patch.set_board(&rig.board);
+                quiet(&mut patch);
+                let now = *e.rig();
+                change(&mut e, &now, &patch);
+                log.push(format!("rig {}", rig.name()));
             }
             _ => {}
         }

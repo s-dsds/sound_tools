@@ -39,6 +39,7 @@ use clack_plugin::prelude::*;
 use clack_plugin::stream::{InputStream, OutputStream};
 use plugin_kit::gui::Gui;
 use std::ffi::CStr;
+use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::marker::PhantomData;
 use std::sync::Arc;
@@ -138,9 +139,17 @@ impl<'a> PluginMainThread<'a, Shared<'a>> for MainThread<'a> {
     fn on_main_thread(&self) {
         self.gui.on_main_thread();
         let core = &self.shared.core;
-        if core.take_values_changed() {
+        // Old devices, which the audio thread may not free.
+        core.sweep();
+        // Everything here is allowed while the plugin is active: the list and the ranges stay.
+        let what = match (core.take_names_changed(), core.take_values_changed()) {
+            (true, _) => ParamRescanFlags::INFO | ParamRescanFlags::TEXT | ParamRescanFlags::VALUES,
+            (false, true) => ParamRescanFlags::VALUES,
+            (false, false) => ParamRescanFlags::empty(),
+        };
+        if !what.is_empty() {
             if let Some(params) = self.shared.host.get_extension::<HostParams>() {
-                params.rescan(&self.host, ParamRescanFlags::VALUES);
+                params.rescan(&self.host, what);
             }
         }
         if core.take_key_names_changed() {
@@ -237,10 +246,10 @@ impl PluginNoteNameImpl for MainThread<'_> {
 }
 
 impl MainThread<'_> {
-    /// `id` if it is that of a parameter the instrument shows.
-    fn shown(&self, id: ClapId) -> Option<ClapId> {
+    /// Index of the parameter with this id, if the instrument shows it.
+    fn shown(&self, id: ClapId) -> Option<usize> {
         let core = &self.shared.core;
-        core.params.index_of_id(id.get()).filter(|i| params::shows(core.kind(), *i)).map(|_| id)
+        core.params.index_of_id(id.get()).filter(|i| params::shows(core.kind(), *i))
     }
 }
 
@@ -252,20 +261,23 @@ impl PluginMainThreadParams for MainThread<'_> {
     fn get_info(&self, param_index: u32, info: &mut ParamInfoWriter) {
         let core = &self.shared.core;
         if let Some(index) = string_engine::params::exposed(core.kind()).get(param_index as usize) {
-            core.params.write_info(*index as u32, info);
+            params::write_info(&core.doc().rig, core.kind(), *index, info);
         }
     }
 
     fn get_value(&self, param_id: ClapId) -> Option<f64> {
-        self.shared.core.params.value_of_id(self.shown(param_id)?)
+        Some(self.shared.core.params.get(self.shown(param_id)?))
     }
 
     fn value_to_text(&self, param_id: ClapId, value: f64, writer: &mut ParamDisplayWriter) -> std::fmt::Result {
-        self.shared.core.params.value_to_text(self.shown(param_id).ok_or(std::fmt::Error)?, value, writer)
+        let core = &self.shared.core;
+        let index = self.shown(param_id).ok_or(std::fmt::Error)?;
+        writer.write_str(&params::text(&core.doc().rig, core.kind(), index, value))
     }
 
     fn text_to_value(&self, param_id: ClapId, text: &CStr) -> Option<f64> {
-        self.shared.core.params.text_to_value(self.shown(param_id)?, text)
+        let core = &self.shared.core;
+        params::parse(&core.doc().rig, core.kind(), self.shown(param_id)?, text.to_str().ok()?)
     }
 
     /// Runs instead of `process` while the plugin is not processing audio.

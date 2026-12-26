@@ -4,7 +4,9 @@ mod common;
 use common::*;
 use string_engine::params::{exposed, table};
 use string_engine::render::engine;
-use string_engine::{factory_patches, Engine, Kind, Patch};
+use string_engine::rig::{names, words};
+use string_engine::rigs::rigs;
+use string_engine::{factory_patches, Engine, Kind, Patch, RigChange};
 
 /// What an edge has and a note that rings on has not: the largest third difference in each
 /// millisecond. Steps and corners stand out of it by tens of dB.
@@ -48,11 +50,19 @@ fn between(from: &Patch, to: &Patch) -> f64 {
     click(from, &|e, i| {
         let patch = if i % 2 == 0 { to } else { from };
         e.set_grooves(&patch.grooves);
-        e.set_values(&patch.values);
+        if from.rig == to.rig {
+            e.set_values(&patch.values);
+        } else {
+            let mut change = RigChange::new(e.rig(), &patch.rig, &patch.values, SR);
+            assert!(e.set_rig(&mut change), "30 ms are enough for the last one");
+        }
     })
 }
 
-/// Rings on, with the rack that is under test and without hum.
+/// Everything on the floor and on the desk.
+const ALL: [&str; 7] = ["comp", "wah", "fuzz", "phaser", "trem", "echo", "spring"];
+
+/// Rings on, with the rig that is under test and without hum.
 fn ringing(kind: Kind) -> Patch {
     let p = Patch::init(kind).with("play_human", 0.0).with("play_style", if kind.is_guitar() { 1.0 } else { 0.0 });
     if kind == Kind::Upright { p } else { p.with("pickup_hum", 0.0) }
@@ -66,10 +76,9 @@ fn no_knob_and_no_switch_clicks() {
                 let mut loud = Vec::new();
                 let mut patch = ringing(kind);
                 if full {
-                    let on = |i: &&usize| table(kind)[**i].key.ends_with("_on") && table(kind)[**i].block.key != "groove";
-                    exposed(kind).iter().filter(on).for_each(|i| patch.values[*i] = 1.0);
+                    patch = patch.on(&ALL).with("dub_highpass", 1.0).with("room_mix", 0.3);
                 }
-                for &i in exposed(kind) {
+                for &i in exposed(kind).iter().filter(|i| names::in_use(&patch.rig, kind, **i)) {
                     let p = &table(kind)[i];
                     // These do something to the strings themselves, which is to be heard.
                     if matches!(p.block.key, "groove" | "chord" | "bass") || matches!(&*p.key, "play_neck" | "play_right_keys") {
@@ -81,7 +90,7 @@ fn no_knob_and_no_switch_clicks() {
                         let c = between(&patch, &other);
                         // Ramps of 6 ms come to 12, the box of the bass without its glide to 22.
                         if c > 13.0 {
-                            loud.push(format!("{kind:?} {} to {to}, all on: {full}: {c:.0} dB", p.key));
+                            loud.push(format!("{kind:?} {} to {to}, all on: {full}: {c:.0} dB", names::name(&patch.rig, kind, i)));
                         }
                     }
                 }
@@ -96,11 +105,49 @@ fn no_knob_and_no_switch_clicks() {
 }
 
 #[test]
+fn no_box_that_comes_or_goes_clicks() {
+    let mut loud = Vec::new();
+    for kind in Kind::ALL {
+        for full in [false, true] {
+            let mut patch = ringing(kind);
+            if full {
+                patch = patch.on(&ALL).with("dub_highpass", 1.0).with("room_mix", 0.3);
+            }
+            for word in words::all().filter(|w| w.is_stepped() || matches!(w.key, "room_mix" | "amp_direct" | "echo_send" | "spring_mix")) {
+                for to in [word.min, word.max].into_iter().filter(|to| Some(*to) != patch.get(word.key)) {
+                    let c = between(&patch, &patch.clone().with(word.key, to));
+                    if c > 13.0 {
+                        loud.push(format!("{kind:?} {} to {to}, all on: {full}: {c:.0} dB", word.key));
+                    }
+                }
+            }
+        }
+    }
+    assert!(loud.is_empty(), "{} clicks:\n{}", loud.len(), loud.join("\n"));
+}
+
+#[test]
+fn whole_rigs_come_in_without_a_click() {
+    let mut loud = Vec::new();
+    for kind in Kind::ALL {
+        for rig in rigs().iter().filter(|r| r.fits.kind(kind)) {
+            let c = between(&ringing(kind), &ringing(kind).rigged(rig.name()));
+            // As with whole patches: a fuzz may be bright for a moment.
+            if c > 18.0 {
+                loud.push(format!("{kind:?} {}: {c:.0} dB", rig.name()));
+            }
+        }
+    }
+    assert!(loud.is_empty(), "{} clicks:\n{}", loud.len(), loud.join("\n"));
+}
+
+#[test]
 fn another_patch_comes_in_without_a_click() {
     for kind in Kind::ALL {
         let patches = factory_patches(kind);
-        let mut far = ringing(kind);
-        for &i in exposed(kind) {
+        let mut far = ringing(kind).on(&ALL);
+        let rig = far.rig;
+        for &i in exposed(kind).iter().filter(|i| names::in_use(&rig, kind, **i)) {
             let p = &table(kind)[i];
             if !matches!(p.block.key, "groove" | "chord" | "bass" | "play") {
                 far.values[i] = if p.spec.default < 0.5 * (p.spec.min + p.spec.max) { p.spec.max } else { p.spec.min };

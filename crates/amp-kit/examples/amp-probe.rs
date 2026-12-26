@@ -271,7 +271,7 @@ fn cab() {
     }
 }
 
-/// Where the Auto Mu's peak goes during a chord, by how hard it is played.
+/// Where the Envelope's peak goes during a chord, by how hard it is played.
 fn auto() {
     println!("auto mu: peak in Hz at 5, 10, 20, 40, 80, 160, 320, 640 ms after a chord");
     for level in [0.1, 0.25, 0.5, 1.0] {
@@ -279,7 +279,7 @@ fn auto() {
         let mut x: Vec<f32> = a7(SR, 1.0).iter().map(|v| v * level).collect();
         let mut hz = Vec::new();
         for (i, x) in x.chunks_mut(48).enumerate() {
-            u.set(&WahSettings { model: WahModel::AutoMu, pedal: 0.0, ..Default::default() });
+            u.set(&WahSettings { model: WahModel::Envelope, pedal: 0.0, ..Default::default() });
             u.process(x);
             if [5, 10, 20, 40, 80, 160, 320, 640].contains(&i) {
                 hz.push(f64::from(u.peak_hz()));

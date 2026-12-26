@@ -12,6 +12,19 @@ use string_engine::{factory_patches, render, Kind, Patch, RenderNote};
 /// Where one key (guitars: one chord) at velocity 0.8 should be, loudest 0.4 s, and how far off it may be.
 const LOUD: f64 = -18.0;
 const OFF: f64 = 1.5;
+/// A plucked double bass has peaks, and they are what makes it real: rather a little quieter than shaved off.
+const LOUD_UPRIGHT: std::ops::RangeInclusive<f64> = -19.5..=-17.0;
+/// What a knock on the box has to reach: it is nothing but a peak.
+const LOUD_KNOCK: f64 = -23.5;
+/// The most the clipper may have to do on such a one, but for those that are dirty by design.
+const CLIP_UPRIGHT: f32 = 0.3;
+const DIRTY: [&str; 6] = ["Dusty Loop", "Half-Time Crawl", "Night Bus Roller", "Splinter", "Dusty Crate", "Valve Upright"];
+/// Bass guitar that is meant to be felt more than heard.
+const SUBS: [&str; 4] = ["Steppers March", "Half-Speed Pressure", "Heavyweight", "Pressure Only"];
+/// How much of any other is between 250 and 1000 Hz, against all of it: what one follows on a small radio.
+const MIDDLE: f64 = -26.0;
+/// The same for one played with the soft of the thumb and foam under the strings.
+const MIDDLE_FOAM: f64 = -28.5;
 /// Peaks of anything that was tried.
 const PEAK: f64 = -3.0;
 /// The tempo patterns are tried at: only their notes count here, so it may be fast, but a
@@ -99,7 +112,44 @@ fn check(wrong: impl Fn(&Patch, &Tried) -> Option<String>) {
 
 #[test]
 fn presets_are_evenly_loud() {
-    check(|_, t| ((t.note - LOUD).abs() > OFF).then(|| format!("a note is at {:.1} LUFS, not {LOUD}", t.note)));
+    check(|p, t| {
+        let good = match p.kind {
+            Kind::Upright if p.get("play_style") == p.clone().pick("play_style", "Knock").get("play_style") => LOUD_KNOCK..=-17.0,
+            Kind::Upright => LOUD_UPRIGHT,
+            _ => LOUD - OFF..=LOUD + OFF,
+        };
+        (!good.contains(&t.note)).then(|| format!("a note is at {:.1} LUFS, not within {good:?}", t.note))
+    });
+    // The instruments as they are, against each other: one changes them in the middle of a song.
+    let inits = Kind::ALL.map(|k| attempt(&factory_patches(k)[0]).note);
+    let (low, high) = inits.iter().fold((f64::MAX, f64::MIN), |(low, high), x| (low.min(*x), high.max(*x)));
+    assert!(high - low < 1.0, "the four alone: {inits:.1?} LUFS");
+}
+
+#[test]
+fn the_peaks_of_a_double_bass_are_left_alone() {
+    check(|p, _| {
+        let clip = p.get("master_clip").unwrap();
+        (p.kind == Kind::Upright && !DIRTY.contains(&p.name.as_str()) && clip > CLIP_UPRIGHT).then(|| format!("clipped {clip}"))
+    });
+}
+
+#[test]
+fn a_roots_bass_is_followed_on_a_small_radio() {
+    let wrong = |p: &Patch| {
+        let least = if p.name == "Foam and Thumb" { MIDDLE_FOAM } else { MIDDLE };
+        let middle = |x: &[Vec<f32>; 2]| between(x, 250.0, 1000.0) - between(x, 25.0, 16_000.0);
+        let playing = p.clone().with("groove_on", 1.0).with("groove_slot", 0.0);
+        let line = middle(&render(&playing, SR, &notes(keys(p.kind), 0.0, 8.0, 0.8), 80.0, 6.0));
+        let still = p.clone().with("groove_on", 0.0);
+        // A long low note has less of it.
+        let note = middle(&render(&still, SR, &notes(keys(p.kind), 0.1, 1.2, 0.8), SLOW, 1.4));
+        let good = line >= least && note >= least - 2.5;
+        (!good).then(|| format!("{}: a line has {line:.1} dB between 250 and 1000 Hz, a note {note:.1}", p.name))
+    };
+    let all = factory_patches(Kind::Roots).iter().filter(|p| !SUBS.contains(&p.name.as_str()));
+    let lines: Vec<String> = all.filter_map(wrong).collect();
+    assert!(lines.is_empty(), "{lines:#?}");
 }
 
 #[test]

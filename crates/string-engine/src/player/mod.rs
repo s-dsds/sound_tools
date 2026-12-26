@@ -44,7 +44,7 @@ pub use action::{Action, Landing, Strike, Tool};
 use crate::kind::{Kind, MAX_STRINGS, RIGHT_KEY, RIGHT_KEYS, STYLES};
 use crate::params::{Values, PARAMS};
 use crate::patch::{Groove, Grooves, GROOVES};
-use crate::telemetry::{Telemetry, CHORD};
+use crate::telemetry::{Hit, Telemetry, CHORD, HITS};
 use action::Event;
 use fingering::Hand;
 use foot::Foot;
@@ -54,7 +54,7 @@ use hands::Hands;
 use keys::Keys;
 use left::Grasp;
 use right::Repeat;
-use settings::{target, Motion, RightMode, Settings};
+use settings::{target, KeyMode, Motion, RightMode, Settings};
 use styles::Again;
 
 /// Keys that come within this belong to one stroke, in seconds. The first strikes at once; hands
@@ -68,6 +68,10 @@ const SETTLE: f32 = 0.06;
 const SHOWN: f32 = 0.15;
 /// A key this late still gets the step it was late for.
 const LATE: f32 = 0.06;
+/// Keys of a chord that come from one hand or one line of a song are no further apart than this, in
+/// time and in semitones.
+const AT_ONCE: f32 = 0.01;
+const IN_REACH: u8 = 5;
 
 /// What plays the patterns' part.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,6 +105,10 @@ struct Seen {
     /// The frame of the last stroke.
     struck: Option<u64>,
     groove: Option<(u8, u8)>,
+    /// Frame, velocity and style of the last strokes, the newest first.
+    last: [Option<(u64, f32, u8)>; HITS],
+    /// The frames the strings of the last one were struck at.
+    strum: [Option<u64>; MAX_STRINGS],
 }
 
 pub struct Player {
@@ -152,6 +160,8 @@ pub struct Player {
     slot: Slot,
     /// The step that sounds, and its notes.
     sounds: Option<(i64, [u8; MAX_STRINGS])>,
+    /// The last note of a walking bass: its beat, its key, and the key before it.
+    walked: Option<(i64, u8, Option<u8>)>,
     /// The number and the stroke of the last step, for keys that come a moment after it.
     step: Option<(i64, Gesture)>,
     seen: Seen,
@@ -213,6 +223,7 @@ impl Player {
             stepper: Stepper::default(),
             slot: Slot::Knob,
             sounds: None,
+            walked: None,
             step: None,
             seen: Seen { place: from_nut(kind, &s, s.place), ..Seen::default() },
         }
@@ -225,6 +236,16 @@ impl Player {
         self.clock.lag = old.clock.lag;
         self.set_grooves(&old.grooves);
         self.set_values(&old.values);
+        self.stand_on(old.s.wah.then_some(old.s.pedal));
+    }
+
+    /// The wah in the rig that the foot is on, and where it rests, 0..=1; None: there is none.
+    pub fn stand_on(&mut self, pedal: Option<f32>) {
+        let new = (pedal.is_some(), pedal.unwrap_or(self.s.pedal));
+        if new != (self.s.wah, self.s.pedal) {
+            (self.s.wah, self.s.pedal) = new;
+            self.moved = true;
+        }
     }
 
     /// Plain parameter values. Cheap when they are the ones it has.
@@ -233,7 +254,8 @@ impl Player {
             return;
         }
         self.values = *values;
-        let was = std::mem::replace(&mut self.s, Settings::new(self.kind, values));
+        let new = Settings { wah: self.s.wah, pedal: self.s.pedal, ..Settings::new(self.kind, values) };
+        let was = std::mem::replace(&mut self.s, new);
         if (was.style, was.latch) != (self.s.style, self.s.latch) {
             self.latched = None;
         }
@@ -311,6 +333,7 @@ impl Player {
                     self.latched = Some(k - first);
                 }
             }
+            k if self.is_top(k) => self.press_left(k, velocity),
             k if (RIGHT_KEY..RIGHT_KEY + RIGHT_KEYS as u8).contains(&k) => {
                 if self.s.right != RightMode::Off {
                     self.press_right(k, velocity);
@@ -319,6 +342,26 @@ impl Player {
             k if (low..=high).contains(&k) => self.press_left(k, velocity),
             _ => {}
         }
+    }
+
+    /// Whether `key`, pressed now, is one for the left hand: a note, no style and no stroke. The top of a
+    /// high chord that is being pressed is one.
+    pub fn is_note(&self, key: u8) -> bool {
+        let (low, high) = self.kind.range();
+        (low..=high).contains(&key) || self.is_top(key)
+    }
+
+    /// Whether a key among those of the right hand is the top of a chord that is being pressed: a
+    /// third or a fourth over it, at the same time, and not one of its notes. What is struck with the
+    /// left hand's chord comes from further up, or strikes what is there already.
+    fn is_top(&self, key: u8) -> bool {
+        let chords = self.kind.is_guitar() && self.s.keys == KeyMode::AsPlayed;
+        if !chords || key < RIGHT_KEY || self.left.is_empty() || self.frame - self.group > self.frames(AT_ONCE) {
+            return false;
+        }
+        let mut chord = self.left.meant().filter(|k| k.at >= self.group);
+        let top = chord.clone().map(|k| k.key).max().unwrap_or(0);
+        key > top && key - top <= IN_REACH && chord.all(|k| k.key % 12 != key % 12)
     }
 
     pub fn note_off(&mut self, key: u8) {
@@ -382,7 +425,7 @@ impl Player {
     }
 
     /// How far the wheel and pressure together move one of `params::play::TARGETS`, 0..=1. The
-    /// player looks after Vibrato, Wah, Mute and Dig itself; Tone, Echo and Tremolo are the rack's.
+    /// player looks after Vibrato, Wah, Mute and Dig itself; Tone, Echo and Tremolo are the rig's.
     pub fn target(&self, target: usize) -> f32 {
         let of = |assigned: usize, value: f32| if assigned == target { value } else { 0.0 };
         (of(self.s.wheel, self.wheel) + of(self.s.press, self.pressure)).min(1.0)
@@ -540,16 +583,20 @@ impl Player {
     fn see(&mut self, frame: u64, event: &Event) {
         let seen = &mut self.seen;
         match *event {
-            Event::Stroke { style, up, place } => {
+            Event::Stroke { style, up, place, velocity } => {
                 (seen.style, seen.struck, seen.up) = (Some(style), Some(frame), up);
+                seen.last.rotate_right(1);
+                seen.last[0] = Some((frame, velocity, style));
+                seen.strum = [None; MAX_STRINGS];
                 seen.place = from_nut(self.kind, &self.s, place);
                 seen.strokes = seen.strokes.wrapping_add(1);
             }
             Event::Do(Action::Stop { string, .. }) => seen.damped[string as usize % MAX_STRINGS] = false,
             Event::Do(Action::Damp { string, .. }) => seen.damped[string as usize % MAX_STRINGS] = true,
             Event::Do(Action::Strike { string, .. }) => {
-                let hits = &mut seen.hits[string as usize % MAX_STRINGS];
-                *hits = hits.wrapping_add(1);
+                let s = string as usize % MAX_STRINGS;
+                seen.hits[s] = seen.hits[s].wrapping_add(1);
+                seen.strum[s] = seen.strum[s].or(Some(frame));
             }
             _ => {}
         }
@@ -564,6 +611,10 @@ impl Player {
             view.hits = self.seen.hits[s];
         }
         t.place = self.seen.place;
+        let since = |from: u64, to: u64| (to.saturating_sub(from) as f64 / self.sample_rate) as f32;
+        t.hits = self.seen.last.map(|h| h.map(|(at, velocity, style)| Hit { velocity, style, age: since(at, self.frame) }));
+        let first = self.seen.strum.iter().flatten().min().copied().unwrap_or(0);
+        t.strum = self.seen.strum.map(|at| at.map(|at| since(first, at)));
         (t.strokes, t.up) = (self.seen.strokes, self.seen.up);
         // While nothing rings, the style the next key would be played in. A scratch never rings, and is
         // to be seen all the same.

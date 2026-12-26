@@ -1,9 +1,13 @@
 //! The sound and its undo history.
 //!
-//! Every change the user makes goes through [`Core::edit`], [`Core::param_edit`] or a load, and
-//! becomes an undo step. A step remembers what to go back to: the sound without its parameter
-//! values, and the values of just the parameters that changed. So undoing an edit leaves alone
-//! whatever the host automated in the meantime.
+//! Every change the user makes goes through [`Core::edit`], [`Core::edit_rig`], [`Core::param_edit`]
+//! or a load, and becomes an undo step. A step remembers what to go back to: the sound without its
+//! parameter values, and the values of just the parameters that changed. So undoing an edit leaves
+//! alone whatever the host automated in the meantime.
+//!
+//! The knobs of a box belong to the device that stands there. When another one takes its place, the
+//! step keeps all of them, also those that happen to have the same value: by the time of the undo
+//! they are turned for something else.
 
 use super::{lock, Core, PresetId};
 use plugin_kit::Edit;
@@ -11,9 +15,10 @@ use std::collections::VecDeque;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use string_engine::params::{self, Values};
+use string_engine::params::{self, box_at, boxed, Values};
 use string_engine::patch::Groove;
-use string_engine::{Kind, Patch};
+use string_engine::rig::{BOXES, KNOBS};
+use string_engine::{Board, Kind, Patch, Rig};
 
 /// Undo steps kept.
 pub const HISTORY: usize = 64;
@@ -30,6 +35,10 @@ pub enum Nudge {
     Length { slot: usize },
     /// A step of the pattern in a slot.
     Step { slot: usize, step: usize },
+    /// A cable of the rig, by its place in the list.
+    Cable(usize),
+    /// Where the wheel (0) or the pressure (1) takes what it moves in the rig.
+    Hand(usize),
 }
 /// Most characters of a sound's name or category.
 pub(super) const NAME_LEN: usize = 48;
@@ -56,6 +65,8 @@ struct Step {
     state: State,
     /// Parameter index and value.
     values: Vec<(usize, f64)>,
+    /// What was done from here on, for the hint of the undo button; empty if nobody said.
+    label: &'static str,
 }
 
 /// Changes being gathered into one step.
@@ -88,6 +99,12 @@ pub(super) fn clean(kind: Kind, patch: &mut Patch) {
         *value = if crate::params::shows(kind, i) { p.spec.sanitize(*value) } else { p.spec.default };
     }
     patch.grooves = patch.grooves.map(Groove::sanitized);
+    // Only if it has to be: a patch forgets what has been said to its rig when it gets another one.
+    let board = patch.board();
+    let tidy = board.sanitized();
+    if tidy != board {
+        patch.set_board(&tidy);
+    }
     clean_name(&mut patch.name);
     clean_name(&mut patch.category);
 }
@@ -111,7 +128,12 @@ pub(super) fn clean_name(name: &mut String) {
 
 /// Whether two sounds are the same, leaving out their parameter values.
 fn same(a: &Patch, b: &Patch) -> bool {
-    std::ptr::eq(a, b) || a.name == b.name && a.category == b.category && a.grooves == b.grooves
+    std::ptr::eq(a, b) || a.name == b.name && a.category == b.category && a.rig == b.rig && a.grooves == b.grooves
+}
+
+/// Whether the same device stands at a place, or nothing in both.
+fn same_box(a: &Rig, b: &Rig, place: usize) -> bool {
+    a.boxes[place].map(|b| b.device) == b.boxes[place].map(|b| b.device)
 }
 
 impl History {
@@ -129,7 +151,7 @@ impl History {
     fn gather(&mut self) -> &mut Gesture {
         let state = &self.state;
         self.gesture.get_or_insert_with(|| Gesture {
-            before: Step { state: state.clone(), values: Vec::new() }, explicit: false, nudge: None, open: Vec::new(),
+            before: Step { state: state.clone(), values: Vec::new(), label: "" }, explicit: false, nudge: None, open: Vec::new(),
         })
     }
 
@@ -147,7 +169,9 @@ impl History {
             return;
         }
         let Some(Gesture { mut before, nudge, .. }) = self.gesture.take() else { return };
-        before.values.retain(|(i, v)| core.params.get(*i) != *v);
+        let (was, is) = (before.state.doc.rig, self.state.doc.rig);
+        let moved = |i: usize| boxed(i).is_some_and(|(place, _)| !same_box(&was, &is, place));
+        before.values.retain(|(i, v)| core.params.get(*i) != *v || moved(*i));
         let state_changed = !Arc::ptr_eq(&before.state.origin, &self.state.origin) || !same(&before.state.doc, &self.state.doc);
         if !state_changed && before.values.is_empty() {
             return;
@@ -176,8 +200,8 @@ impl History {
 impl Core {
     // ---- reading ------------------------------------------------------------------------------
 
-    /// Everything about the sound but its parameter values: patterns and names. Cheap (a shared
-    /// pointer): the editor can call it every frame.
+    /// Everything about the sound but its parameter values: the rig, patterns and names. Cheap (a
+    /// shared pointer): the editor can call it every frame.
     ///
     /// Its `values` field is NOT the sound's: read [`Core::params`], or use [`Core::patch`].
     pub fn doc(&self) -> Arc<Patch> {
@@ -189,6 +213,11 @@ impl Core {
         self.snapshot().0
     }
 
+    /// The rig with its knobs as they stand now. A copy, cheap enough for every frame.
+    pub fn board(&self) -> Board {
+        self.patch().board()
+    }
+
     /// The complete sound and its [`Core::sound_id`].
     pub(super) fn snapshot(&self) -> (Patch, u64) {
         self.read(&lock(&self.history))
@@ -196,7 +225,7 @@ impl Core {
 
     /// The same with the history held. That is what keeps the values and the rest of the same
     /// sound: whoever loads another one holds it too.
-    fn read(&self, history: &History) -> (Patch, u64) {
+    pub(super) fn read(&self, history: &History) -> (Patch, u64) {
         let mut patch = Patch::clone(&history.state.doc);
         crate::params::read(&self.params, &mut patch.values);
         (patch, history.state.sound)
@@ -234,22 +263,52 @@ impl Core {
     /// For a knob use [`Core::param_edit`]: a host records those, but only re-reads values changed
     /// here. `change` runs with the sound locked: it must not call back into the core.
     pub fn edit<R>(&self, change: impl FnOnce(&mut Patch) -> R) -> R {
-        self.edit_as(None, change)
+        self.edit_as(None, "", change)
+    }
+
+    /// Changes the rig: `change` gets it with its knobs, may do anything to it, and what makes no sense
+    /// is cleared away afterwards. Otherwise as [`Core::edit`]: one undo step, or part of the gesture
+    /// that is open ([`Core::begin_gesture`]), heard at once and told to the host. `label` says what it
+    /// was, for the undo button: "Remove box".
+    ///
+    /// Turning a knob of a box is no change of the rig: that is [`Core::param_edit`], as for any knob.
+    pub fn edit_rig<R>(&self, label: &'static str, change: impl FnOnce(&mut Board) -> R) -> R {
+        self.edit_rig_as(None, label, change)
+    }
+
+    /// The same for a small change of `what` alone, as [`Core::nudge`].
+    pub fn nudge_rig<R>(&self, what: Nudge, label: &'static str, change: impl FnOnce(&mut Board) -> R) -> R {
+        self.edit_rig_as(Some(what), label, change)
+    }
+
+    fn edit_rig_as<R>(&self, what: Option<Nudge>, label: &'static str, change: impl FnOnce(&mut Board) -> R) -> R {
+        self.edit_as(what, label, |patch| {
+            let before = patch.board();
+            let mut board = before;
+            let result = change(&mut board);
+            if board != before {
+                patch.set_board(&board);
+            }
+            result
+        })
     }
 
     /// The same for a small change of `what` alone, such as a notch of the wheel: several in a
     /// row are one undo step.
     pub fn nudge<R>(&self, what: Nudge, change: impl FnOnce(&mut Patch) -> R) -> R {
-        self.edit_as(Some(what), change)
+        self.edit_as(Some(what), "", change)
     }
 
-    fn edit_as<R>(&self, what: Option<Nudge>, change: impl FnOnce(&mut Patch) -> R) -> R {
+    fn edit_as<R>(&self, what: Option<Nudge>, label: &'static str, change: impl FnOnce(&mut Patch) -> R) -> R {
         let mut history = lock(&self.history);
         // Inside a gesture it is a part of that like any other.
         if what.is_some() && history.gesture.is_none() {
             history.gather().nudge = what;
         }
         let (result, changed) = self.edit_locked(&mut history, change);
+        if let Some(gesture) = history.gesture.as_mut().filter(|g| changed && g.before.label.is_empty()) {
+            gesture.before.label = label;
+        }
         // One that changed nothing leaves nothing open.
         history.close(self);
         drop(history);
@@ -286,6 +345,7 @@ impl Core {
         let origin = Origin { preset, doc: Arc::new(doc), values };
         let before = self.read(history).0.values;
         self.apply(history, patch, &before, Some(Arc::new(origin)));
+        history.close(self);
     }
 
     /// Replaces the whole sound by the one of a project just opened, and forgets the history. The
@@ -333,7 +393,8 @@ impl Core {
         }
     }
 
-    /// Makes `patch` the sound, noting for undo what it replaces. False if nothing changed.
+    /// Makes `patch` the sound, noting for undo what it replaces; the caller closes the step. False if
+    /// nothing changed.
     ///
     /// `before` is what the values were when `patch` was made. Only those that differ from it are
     /// set: the host may have automated others since, and that must not be undone.
@@ -349,6 +410,12 @@ impl Core {
         for (i, _) in &changed {
             history.remember(*i, self.params.get(*i));
         }
+        let was = Arc::clone(&history.state.doc);
+        for place in (0..BOXES).filter(|place| !same_box(&was.rig, &doc.rig, *place)) {
+            for i in (0..=KNOBS).map(|k| box_at(place, k)) {
+                history.remember(i, self.params.get(i));
+            }
+        }
         if doc_changed {
             history.state.doc = Arc::new(doc);
         }
@@ -358,7 +425,6 @@ impl Core {
             history.state.sound = history.sounds;
         }
         self.publish(&history.state.doc, doc_changed, &changed);
-        history.close(self);
         true
     }
 
@@ -414,7 +480,7 @@ impl Core {
     /// the host as a gesture, and one undo step. Repeated begins and ends are ignored; a `Value`
     /// on its own is a step of its own. Several parameters dragged at once make one step.
     pub fn param_edit(&self, index: usize, edit: Edit) {
-        if !crate::params::shows(self.kind, index) {
+        if !self.in_use(index) && !matches!(edit, Edit::End) {
             return;
         }
         {
@@ -454,6 +520,16 @@ impl Core {
         !lock(&self.history).redo.is_empty()
     }
 
+    /// What an undo takes back, if whoever did it said so: "Remove box".
+    pub fn undo_label(&self) -> Option<&'static str> {
+        lock(&self.history).undo.back().map(|step| step.label).filter(|label| !label.is_empty())
+    }
+
+    /// What a redo does again.
+    pub fn redo_label(&self) -> Option<&'static str> {
+        lock(&self.history).redo.last().map(|step| step.label).filter(|label| !label.is_empty())
+    }
+
     /// Goes back one step; false if there is none. A gesture still open is ended first.
     pub fn undo(&self) -> bool {
         self.step(true)
@@ -472,6 +548,7 @@ impl Core {
             let current = Step {
                 state: history.state.clone(),
                 values: target.values.iter().map(|(i, _)| (*i, self.params.get(*i))).collect(),
+                label: target.label,
             };
             let doc_changed = !same(&target.state.doc, &history.state.doc);
             history.state = target.state;

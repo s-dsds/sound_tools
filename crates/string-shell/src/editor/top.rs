@@ -1,222 +1,223 @@
-//! The top bar: the name, the preset, undo, the chord, the output.
+//! The bar at the top: the name, the preset, undo, the pages, the chord, the output.
 
-use super::widgets;
-use super::{Editor, Overlay};
+use super::{widgets, Editor, Tab};
 use crate::params::VOLUME;
-use string_engine::Kind;
-use ui_kit::{Align, Color, MouseCursor, Pos, Rect, Text, Ui};
+use string_engine::telemetry::SCOPE;
+use ui_kit::{Align, MouseCursor, Pos, Rect, Text, Ui};
 
 /// The lowest level on the meter, in dB.
 const FLOOR: f32 = -48.0;
+/// Bars of the meter; the last of them light up at the ceiling.
+const BARS: usize = 28;
+const HOT: usize = 3;
+/// How long the meter remembers that the output hit the ceiling.
+const CLIP_SECONDS: f64 = 1.5;
+
+/// Where everything is, for a bar that starts at 0, 0.
+const NAME: Rect = Rect::new(20.0, 11.0, 108.0, 30.0);
+const PRESET: Rect = Rect::new(130.0, 11.0, 300.0, 30.0);
+const UNDO: Rect = Rect::new(446.0, 13.0, 28.0, 26.0);
+const REDO: Rect = Rect::new(474.0, 13.0, 28.0, 26.0);
+const TABS: Rect = Rect::new(530.0, 11.0, 272.0, 30.0);
+const CHORD: Rect = Rect::new(815.0, 8.0, 140.0, 36.0);
+const METER: Rect = Rect::new(970.0, 12.0, 138.0, 28.0);
+const VOLUME_BAR: Rect = Rect::new(1130.0, 12.0, 90.0, 28.0);
+
+fn at(area: Rect, part: Rect) -> Rect {
+    Rect { x: area.x + part.x, y: area.y + part.y, ..part }
+}
+
+/// The button of a page.
+pub(super) fn tab(area: Rect, tab: Tab) -> Rect {
+    at(area, TABS).column(tab as usize, Tab::ALL.len(), 4.0)
+}
+
+pub(super) fn undo(area: Rect, back: bool) -> Rect {
+    at(area, if back { UNDO } else { REDO })
+}
+
+pub(super) fn volume(area: Rect) -> Rect {
+    at(area, VOLUME_BAR)
+}
 
 /// How full the meter is (0..=1) at a peak level.
 fn meter(peak: f32) -> f32 {
     if peak > 1e-6 { (1.0 - 20.0 * peak.log10() / FLOOR).clamp(0.0, 1.0) } else { 0.0 }
 }
 
+/// The output as it is shown: it falls slowly after peaks.
+#[derive(Default)]
+pub(super) struct Level {
+    pub shown: f32,
+    /// When it last hit the ceiling.
+    pub clipped: Option<f64>,
+}
+
+impl Level {
+    pub fn follow(&mut self, peaks: [f32; 2], time: f64, dt: f32) {
+        let peak = peaks.into_iter().filter(|p| p.is_finite()).fold(0.0, f32::max);
+        self.shown = (self.shown * (-4.0 * dt).exp()).max(peak);
+        if self.shown < 1e-4 {
+            self.shown = 0.0;
+        }
+        if peak >= 0.999 {
+            self.clipped = Some(time);
+        }
+        if self.clipped.is_some_and(|at| time - at > CLIP_SECONDS) {
+            self.clipped = None;
+        }
+    }
+}
+
 impl Editor {
     pub(super) fn top_bar(&mut self, ui: &mut Ui, area: Rect) {
-        let mut row = area;
-        self.logo(ui, row.take_left(178.0));
-        self.preset_box(ui, row.take_left(320.0).inset_xy(0.0, 5.0));
-        row.take_left(8.0);
-        self.history(ui, row.take_left(118.0).inset_xy(0.0, 8.0));
-        let volume = row.take_right(56.0);
-        self.knob(ui, VOLUME, Rect::new(volume.x, volume.y - 5.0, volume.w, volume.h + 8.0), "Volume", true);
-        row.take_right(8.0);
-        self.meters(ui, row.take_right(30.0).inset_xy(0.0, 5.0));
-        row.take_right(8.0);
-        self.scope(ui, row.take_right(190.0).inset_xy(0.0, 5.0));
-        row.take_right(10.0);
-        self.chord(ui, row);
-    }
-
-    /// Four names, each written as its music would.
-    fn logo(&self, ui: &mut Ui, area: Rect) {
         let t = ui.theme;
-        let (x, y) = (area.x + 2.0, area.center().y);
-        let style = |size: f32, color: Color| Text::new(size, color).bold();
-        match self.kind {
-            Kind::Upright => {
-                // A record sleeve: a block of colour, big plain letters.
-                ui.p.rect(Rect::new(x, y - 17.0, 9.0, 34.0), t.accent2);
-                ui.p.rect(Rect::new(x + 11.0, y - 17.0, 3.0, 34.0), t.accent);
-                ui.p.text(Pos::new(x + 22.0, y - 4.0), "UPRIGHT", style(25.0, t.text));
-                ui.p.text(Pos::new(x + 23.0, y + 14.0), "double bass", Text::new(10.5, t.accent));
-            }
-            Kind::Offbeat => {
-                let plate = Rect::new(x - 2.0, y - 18.0, 164.0, 36.0);
-                ui.p.rect(plate, t.text);
-                widgets::checkers(&mut ui.p, Rect::new(plate.x, plate.y, 27.0, 36.0), 4, t.text, t.panel);
-                ui.p.text(Pos::new(plate.x + 37.0, y - 3.0), "OFFBEAT", style(23.0, t.panel));
-                ui.p.text(Pos::new(plate.x + 38.0, y + 11.5), "reggae & ska guitar", Text::new(9.5, t.panel.alpha(0.8)));
-            }
-            Kind::Wacka => {
-                // Letters with three shadows, as on a van.
-                for (d, color) in [(4.5, 0x9c2f16), (3.0, 0xf5841f), (1.5, 0xecb93d)] {
-                    ui.p.text(Pos::new(x + d, y - 4.0 + d), "WACKA", style(30.0, Color::hex(color)));
-                }
-                ui.p.text(Pos::new(x, y - 4.0), "WACKA", style(30.0, t.text));
-                ui.p.text(Pos::new(x + 118.0, y - 5.0), "funk guitar", Text::new(9.5, t.text_dim));
-                ui.p.text(Pos::new(x + 118.0, y + 7.0), "& wah", Text::new(9.5, t.text_dim));
-            }
-            Kind::Roots => {
-                ui.p.text(Pos::new(x, y - 4.0), "ROOTS", style(30.0, t.accent));
-                for (i, color) in [0xd9382c, 0xf2b632, 0x2f9450].into_iter().enumerate() {
-                    ui.p.rect(Rect::new(x + 1.0 + 35.0 * i as f32, y + 14.0, 35.0, 3.5), Color::hex(color));
-                }
-                ui.p.text(Pos::new(x + 113.0, y - 5.0), "dub bass", Text::new(9.5, t.text_dim));
-                ui.p.text(Pos::new(x + 113.0, y + 7.0), "guitar", Text::new(9.5, t.text_dim));
-            }
+        ui.p.rect(area, t.panel);
+        let name = self.ctx.kind.name().to_uppercase();
+        ui.p.text_in(at(area, NAME), &name, Text::new(22.0, t.accent).bold());
+        self.preset_box(ui, at(area, PRESET));
+        for back in [true, false] {
+            self.undo_button(ui, undo(area, back), back);
         }
+        for page in Tab::ALL {
+            self.tab_button(ui, tab(area, page), page);
+        }
+        self.chord(ui, at(area, CHORD));
+        self.meter(ui, at(area, METER));
+        self.volume(ui, volume(area));
     }
 
     fn preset_box(&mut self, ui: &mut Ui, area: Rect) {
         let t = ui.theme;
-        ui.well(area);
-        let mut row = area.inset(3.0);
-        let previous = row.take_left(24.0);
-        if widgets::icon_button(ui, Ui::id("previous"), previous, true, |p, c, color| widgets::arrow(p, c, -1.0, color)) {
-            self.core.previous_preset();
+        ui.p.rrect(area, t.radius, t.bg);
+        let mut row = area;
+        for (way, rect) in [(-1.0, row.take_left(28.0)), (1.0, row.take_right(28.0))] {
+            let id = Ui::id(if way < 0.0 { "previous" } else { "next" });
+            if widgets::sign_button(ui, id, rect.inset(3.0), true, |p, c, color| widgets::arrow(p, c, way, color)) {
+                if way < 0.0 {
+                    self.ctx.core.previous_preset();
+                } else {
+                    self.ctx.core.next_preset();
+                }
+                self.ctx.reload();
+            }
+            self.ctx.hover(ui, rect, if way < 0.0 { "The preset before this one." } else { "The preset after this one." });
         }
-        self.hover(ui, previous, "The preset before this one.");
-        let save = row.take_right(46.0);
-        let open = matches!(self.overlay, Overlay::Presets(_));
-        if widgets::small_button(ui, Ui::id("save"), save, "Save", None) {
-            self.open_presets(true);
-        }
-        self.hover(ui, save, "Saves the sound and its patterns as a preset of your own.");
-        row.take_right(3.0);
-        let next = row.take_right(24.0);
-        if widgets::icon_button(ui, Ui::id("next"), next, true, |p, c, color| widgets::arrow(p, c, 1.0, color)) {
-            self.core.next_preset();
-        }
-        self.hover(ui, next, "The preset after this one.");
-        let name = row.inset_xy(4.0, 0.0);
-        let it = ui.interact(Ui::id("preset"), name);
+        let it = ui.interact(Ui::id("preset"), row);
+        let open = self.browser.is_some();
         if it.hovered || open {
-            ui.p.rrect(name, t.radius - 1.0, t.control);
-            ui.set_cursor(if it.hovered { MouseCursor::Hand } else { MouseCursor::Default });
+            ui.p.rrect(row.inset_xy(0.0, 3.0), t.radius - 2.0, t.panel);
+        }
+        if it.hovered {
+            ui.set_cursor(MouseCursor::Hand);
         }
         if it.clicked {
-            if open {
-                self.overlay = Overlay::None;
-            } else {
-                self.open_presets(false);
-            }
+            self.show_presets(!open);
         }
-        let mut text = name.inset_xy(8.0, 0.0);
-        widgets::chevron(&mut ui.p, Pos::new(text.right() - 4.0, text.center().y + 1.0), t.text_dim);
-        text.take_right(14.0);
-        let style = Text::new(10.0, t.text_faint);
-        let title = Text::new(14.0, t.text).bold();
+        let mut text = row.inset_xy(10.0, 0.0);
+        let (title, aside) = (Text::new(14.0, t.text).bold(), Text::new(11.0, t.text_dim));
         // The category only where the whole name leaves room for it.
-        let category = widgets::fit(&ui.p, &self.doc.category, style, 70.0);
-        let w = ui.p.text_width(&category, style) + 8.0;
-        if ui.p.text_width(&self.doc.name, title) + 12.0 + w <= text.w {
-            ui.p.text_in(text.take_right(w), &category, style.align(Align::Right));
+        let doc = &self.ctx.doc;
+        let category = widgets::fit(&ui.p, &doc.category, aside, 90.0);
+        let w = ui.p.text_width(&category, aside) + 8.0;
+        if ui.p.text_width(&doc.name, title) + 14.0 + w <= text.w {
+            ui.p.text_in(text.take_right(w), &category, aside.align(Align::Right));
         }
-        let modified = self.core.is_modified();
-        let shown = widgets::fit(&ui.p, &self.doc.name, title, text.w - 12.0);
+        let modified = self.ctx.core.is_modified();
+        let shown = widgets::fit(&ui.p, &doc.name, title, text.w - 14.0);
         ui.p.text_in(text, &shown, title);
         if modified {
             let x = text.x + ui.p.text_width(&shown, title) + 8.0;
             ui.p.circle(Pos::new(x, text.center().y), 3.0, t.accent);
         }
-        self.hover(
-            ui, name,
-            if modified { "Click for all presets. The dot: changed since it was loaded or saved." } else { "Click for all presets." },
-        );
+        let hint = "Click for all presets, and to save this sound.";
+        self.ctx.hover(ui, row, &if modified { format!("{hint} The dot: changed since it was loaded or saved.") } else { hint.into() });
     }
 
-    /// Undo, redo, and starting over.
-    fn history(&mut self, ui: &mut Ui, area: Rect) {
-        let mut row = area;
-        for back in [true, false] {
-            let rect = row.take_left(29.0);
-            let live = if back { self.core.can_undo() } else { self.core.can_redo() };
-            let id = Ui::id_n(Ui::id("undo"), usize::from(back));
-            if widgets::icon_button(ui, id, rect, live, |p, c, color| widgets::undo_icon(p, c, back, color)) {
-                if back {
-                    self.core.undo();
-                } else {
-                    self.core.redo();
-                }
-            }
-            self.hover(ui, rect, if back { "Undo (Ctrl+Z)." } else { "Redo (Ctrl+Shift+Z)." });
-            row.take_left(3.0);
+    fn undo_button(&mut self, ui: &mut Ui, rect: Rect, back: bool) {
+        let core = &self.ctx.core;
+        let (live, what) = if back { (core.can_undo(), core.undo_label()) } else { (core.can_redo(), core.redo_label()) };
+        let id = Ui::id(if back { "undo" } else { "redo" });
+        if widgets::sign_button(ui, id, rect, live, |p, c, color| widgets::undo_sign(p, c, back, color)) {
+            self.ctx.undo(back);
         }
-        row.take_left(5.0);
-        let init = row.take_left(44.0);
-        if widgets::small_button(ui, Ui::id("init"), init, "Init", None) {
-            self.core.init();
+        let what = what.map_or(String::new(), |what| format!(": {what}"));
+        self.ctx.hover(ui, rect, &if back { format!("Undo{what} (Ctrl+Z)") } else { format!("Redo{what} (Ctrl+Shift+Z)") });
+    }
+
+    fn tab_button(&mut self, ui: &mut Ui, rect: Rect, tab: Tab) {
+        let t = ui.theme;
+        let it = ui.interact(Ui::id_n(Ui::id("tab"), tab as usize), rect);
+        let on = self.tab == tab && self.browser.is_none();
+        if on || it.hovered {
+            ui.p.rrect(rect, t.radius, if on { t.accent } else { t.control });
         }
-        self.hover(ui, init, "Starts over from the plain instrument. Undo brings the sound back.");
+        let color = if on { self.ctx.look.ink } else if it.hovered { t.text } else { t.text_dim };
+        ui.p.text_in(rect, tab.name(), Text::new(13.0, color).bold().align(Align::Center));
+        if it.hovered {
+            ui.set_cursor(MouseCursor::Hand);
+        }
+        if it.clicked {
+            self.show(tab);
+        }
+        self.ctx.hover(ui, rect, tab.hint());
     }
 
     /// The chord the left hand holds, or the lowest note.
     fn chord(&mut self, ui: &mut Ui, area: Rect) {
         let t = ui.theme;
-        let name = if self.playing { self.tel.chord() } else { "" };
+        let name = if self.ctx.playing { self.ctx.tel.chord() } else { "" };
         if name.is_empty() {
-            ui.p.text(area.center(), "\u{2013}", Text::new(20.0, t.text_faint.alpha(0.6)).align(Align::Center));
+            ui.p.text(area.center(), "\u{2013}", Text::new(18.0, t.text_faint.alpha(0.6)).align(Align::Center));
         } else {
-            let style = Text::new(27.0, t.text).bold().align(Align::Center);
-            let size = (27.0 * area.w / ui.p.text_width(name, style).max(1.0)).min(27.0);
+            let style = Text::new(24.0, t.text).bold().align(Align::Center);
+            let size = (24.0 * area.w / ui.p.text_width(name, style).max(1.0)).min(24.0);
             ui.p.text(area.center(), name, Text { size, ..style });
         }
-        self.hover(ui, area, "The chord your left hand holds.");
+        self.ctx.hover(ui, area, "The chord your left hand holds.");
     }
 
-    fn scope(&mut self, ui: &mut Ui, scope: Rect) {
+    /// As many bars as it is loud, in the shape of the wave.
+    fn meter(&mut self, ui: &mut Ui, area: Rect) {
         let t = ui.theme;
-        ui.well(scope);
-        let inner = scope.inset_xy(3.0, 3.0);
-        ui.p.hline(inner.x, inner.right(), inner.center().y, t.border);
-        if self.playing {
-            const STEP: usize = 4;
-            let last = ((string_engine::telemetry::SCOPE - 1) / STEP) as f32;
-            let line: Vec<Pos> = self
-                .tel
-                .scope
-                .iter()
-                .step_by(STEP)
-                .enumerate()
-                .map(|(i, v)| {
-                    let v = if v.is_finite() { v.clamp(-1.0, 1.0) } else { 0.0 };
-                    Pos::new(inner.x + inner.w * i as f32 / last, inner.center().y - v * inner.h * 0.5)
-                })
-                .collect();
-            ui.p.polyline(&line, 5.0, t.accent.alpha(0.16));
-            ui.p.polyline(&line, 1.5, t.accent);
+        let full = meter(self.level.shown) * BARS as f32;
+        let swing = |part: &[f32]| part.iter().filter(|v| v.is_finite()).fold(0.0f32, |most, v| most.max(v.abs()));
+        let scope = &self.ctx.tel.scope;
+        let whole = swing(scope).max(0.01);
+        for i in 0..BARS {
+            let part = swing(&scope[i * SCOPE / BARS..(i + 1) * SCOPE / BARS]);
+            // Whole pixels: a wave that hardly moves is not painted again.
+            let h = if self.ctx.playing { (4.0 + 15.0 * part / whole).round() } else { 4.0 };
+            let hot = i >= BARS - HOT;
+            let color = if hot && self.level.clipped.is_some() {
+                t.danger
+            } else if (i as f32) < full {
+                t.accent
+            } else {
+                t.border
+            };
+            ui.p.rrect(Rect::new(area.x + 5.0 * i as f32, area.center().y - 0.5 * h, 3.0, h), 1.0, color);
         }
-        self.hover(ui, scope, "The output: about two cycles of the note.");
+        let level = match self.level.shown > 1e-4 {
+            true => format!("Output {:.1} dB", 20.0 * self.level.shown.log10()),
+            false => "The output".to_owned(),
+        };
+        self.ctx.hover(ui, area, &format!("{level}. The last bars turn red when it reached full scale."));
     }
 
-    fn meters(&mut self, ui: &mut Ui, area: Rect) {
-        let t = ui.theme;
-        let mut rest = area;
-        let clip = rest.take_top(5.0);
-        rest.take_top(2.0);
-        for (i, level) in self.level.iter().enumerate() {
-            let light = clip.column(i, 2, 4.0);
-            ui.p.rrect(light, 1.5, if self.clipped_at.is_some() { t.danger } else { t.control });
-            let bar = rest.column(i, 2, 4.0);
-            ui.p.rrect(bar, 2.0, t.well);
-            // Whole pixels: a level that hardly moves is not painted again.
-            let full = (meter(*level) * bar.h).round();
-            if full >= 1.0 {
-                let lit = Rect::new(bar.x, bar.bottom() - full, bar.w, full);
-                ui.p.clipped(lit, |p| p.rrect_gradient(bar, 2.0, t.accent, t.accent2));
-            }
-            for db in [-12.0, -24.0, -36.0] {
-                ui.p.hline(bar.x, bar.right(), bar.bottom() - bar.h * (1.0 - db / FLOOR), t.bg);
-            }
+    fn volume(&mut self, ui: &mut Ui, area: Rect) {
+        let ctx = &mut self.ctx;
+        if ctx.typed_over(ui, VOLUME, area) {
+            return;
         }
-        let peak = self.level[0].max(self.level[1]);
-        let level = if peak > 1e-4 { format!("Output {:.1} dB", 20.0 * peak.log10()) } else { "Output level".to_owned() };
-        let text = format!("{level}. The lights: it reached full scale.");
-        self.hover(ui, area, &text);
+        let it = ui.interact(super::control::param_id(VOLUME), area);
+        ctx.pull(ui, VOLUME, it, Pos::new(area.w, 0.0));
+        let (t, hot) = (ui.theme, it.hovered || it.held);
+        let text = if hot { ctx.value_text(VOLUME) } else { "Volume".to_owned() };
+        ui.p.text(Pos::new(area.x, area.y + 9.0), &text, Text::new(10.5, if hot { t.text } else { t.text_dim }));
+        let bar = Rect::new(area.x, area.y + 18.0, area.w, 5.0);
+        widgets::bar(ui, bar, 0.0, ctx.position(VOLUME) as f32, if hot { t.accent } else { t.text });
+        ctx.hint_param(ui, area, VOLUME);
     }
 }
 
@@ -229,5 +230,25 @@ mod tests {
         assert_eq!((meter(0.0), meter(1.0), meter(4.0)), (0.0, 1.0, 1.0));
         assert!((meter(10f32.powf(-24.0 / 20.0)) - 0.5).abs() < 1e-4);
         assert_eq!(meter(f32::NAN), 0.0);
+    }
+
+    #[test]
+    fn a_peak_falls_slowly_and_the_ceiling_is_remembered_for_a_while() {
+        let mut level = Level::default();
+        level.follow([0.2, 1.0], 0.0, 0.03);
+        level.follow([0.0, f32::NAN], 0.1, 0.1);
+        assert!((0.5..0.8).contains(&level.shown) && level.clipped.is_some(), "{}", level.shown);
+        (2..40).for_each(|i| level.follow([0.0; 2], f64::from(i) * 0.1, 0.1));
+        assert_eq!((level.shown, level.clipped), (0.0, None));
+    }
+
+    #[test]
+    fn nothing_in_the_bar_lies_on_anything_else() {
+        let parts = [NAME, PRESET, UNDO, REDO, TABS, CHORD, METER, VOLUME_BAR];
+        for pair in parts.windows(2) {
+            assert!(pair[0].right() <= pair[1].x, "{pair:?}");
+        }
+        assert!(parts.iter().all(|r| r.bottom() <= super::super::TOP_H) && VOLUME_BAR.right() <= super::super::WIDTH - 20.0);
+        assert!(METER.w >= 5.0 * BARS as f32 - 2.0);
     }
 }

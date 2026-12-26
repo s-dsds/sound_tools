@@ -108,6 +108,63 @@ fn a_reset_rig_plays_exactly_like_a_new_one() {
     }
 }
 
+#[test]
+fn one_reset_is_enough_for_a_string_that_was_damped_until_it_slept() {
+    let kinds: [(&str, usize, &Support, fn(usize, usize) -> StringSpec, usize); 3] = [
+        ("upright", 3, &Support::UPRIGHT, StringSpec::for_upright, 4),
+        ("bass", 4, &Support::SOLID_BASS, StringSpec::for_bass, 4),
+        ("guitar", 3, &Support::SOLID_GUITAR, StringSpec::for_guitar, 6),
+    ];
+    let hands = [Touch::NONE, Touch::fingers(0.35, 0.9), Touch::palm(0.5)];
+    let play = |rig: &mut Rig| {
+        let mut all = vec![];
+        for i in 0..rig.strings() {
+            rig.string(i).pluck(&Pluck { strength: 0.6, ..Default::default() });
+            let (p, f) = run(rig, 0.03);
+            all.extend(p.into_iter().chain(f));
+        }
+        all
+    };
+    let mut bad = vec![];
+    for (name, count, support, spec, strings) in kinds {
+        for kind in 0..count {
+            for whole in [false, true] {
+                let make = || {
+                    let mut rig = Rig::new(&(0..strings).map(|s| spec(kind, s)).collect::<Vec<_>>(), support, RATE);
+                    // When a string starts to ring along hangs on the rig's own clock, which only its reset turns back.
+                    rig.set_sympathy(if whole { 0.3 } else { 0.0 });
+                    rig
+                };
+                let new = play(&mut make());
+                for hand in hands {
+                    let mut used = make();
+                    for i in 0..strings {
+                        used.string(i).touch(0, hand);
+                        used.string(i).pluck(&Pluck::default());
+                    }
+                    run(&mut used, 0.05);
+                    (0..strings).for_each(|i| used.string(i).damp(Some(0.05)));
+                    while !used.is_idle() {
+                        run(&mut used, 0.02);
+                    }
+                    if whole {
+                        used.reset();
+                    } else {
+                        (0..strings).for_each(|i| used.string(i).reset());
+                    }
+                    let again = play(&mut used);
+                    let off = new.iter().zip(&again).map(|(a, b)| f64::from((a - b).abs())).fold(0.0, f64::max);
+                    // The bridge and the filters after it are the rig's: a string's own reset leaves their last breath.
+                    if off > if whole { 0.0 } else { 1e-5 * peak(&new) } {
+                        bad.push(format!("{name} {kind}, {hand:?}, the whole rig {whole}: off by {:.1e}", off / peak(&new)));
+                    }
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} not as new:\n{}", bad.len(), bad.join("\n"));
+}
+
 /// How much of it lies over 400 Hz, against what lies below, in dB: the 85 ms from `at` on.
 fn highs(x: &[f32], at: f64) -> f64 {
     let start = (at * RATE) as usize;

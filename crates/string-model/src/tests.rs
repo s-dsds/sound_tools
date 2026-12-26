@@ -2,9 +2,9 @@
 
 use crate::bridge::Support;
 use crate::pair::Pair;
-use crate::spec::StringSpec;
-use crate::string::{StringSettings, StringVoice};
-use crate::{Bow, Pluck, Tip, Touch};
+use crate::spec::{StringSettings, StringSpec};
+use crate::string::StringVoice;
+use crate::{Bow, Pluck, Strike, Tip, Touch};
 
 const RATE: f64 = 96_000.0;
 
@@ -69,10 +69,12 @@ fn alone(spec: &StringSpec, rate: f64) -> StringVoice {
 #[test]
 fn nothing_but_the_player_adds_energy_whatever_it_touches() {
     let mut most = 0.0f64;
-    for (growl, angle, stop) in [(0.5, 1.3, 0.0), (1.0, 1.5, 3.0), (0.9, 0.4, 7.0), (1.0, -1.2, 5.0)] {
+    let dug = [(0.5, 1.3, 0.0, false), (1.0, 1.5, 3.0, false), (0.9, 0.4, 7.0, false), (1.0, -1.2, 5.0, false)];
+    let usual = [(1.0, 0.25, 0.0, false), (0.75, 0.1, 9.0, false), (1.0, 0.1, 5.0, true), (0.35, 0.1, 12.0, true)];
+    for (growl, angle, stop, fretless) in dug.into_iter().chain(usual) {
         for spec in [StringSpec::for_upright(1, 0), StringSpec::for_bass(3, 1), StringSpec::for_guitar(0, 5)] {
             let mut s = alone(&spec, RATE);
-            s.set(&StringSettings { growl, noise: 0.0, sustain: 1.0, bright: 1.0, ..Default::default() });
+            s.set(&StringSettings { growl, fretless, noise: 0.0, sustain: 1.0, bright: 1.0 });
             s.stop(stop);
             s.touch(0, Touch::palm(0.15));
             s.pluck(&Pluck { place: 0.2, strength: 1.0, angle, tip: Tip::PICK, ring_on: 0.0 });
@@ -95,10 +97,143 @@ fn nothing_but_the_player_adds_energy_whatever_it_touches() {
             for _ in 0..12 {
                 let e = mean(&mut s);
                 most = most.max(e / last);
-                assert!(e <= last * 1.02, "growl {growl} angle {angle}: energy rose {}", e / last);
+                assert!(e <= last * 1.02, "growl {growl}, angle {angle}, fretless {fretless}: energy rose {}", e / last);
                 last = e;
             }
         }
     }
     println!("largest ratio of energy between spans: {most:.4}");
+}
+
+#[test]
+fn a_rattle_ends_while_the_note_goes_on() {
+    let (upright, bass) = (StringSpec::for_upright, StringSpec::for_bass);
+    for (i, spec) in [upright(0, 0), upright(1, 1), bass(0, 0), bass(1, 1)].iter().enumerate() {
+        for (stop, fretless) in [(0.0, false), (5.0, false), (5.0, true), (12.0, true)] {
+            let mut s = alone(spec, RATE);
+            s.set(&StringSettings { growl: 1.0, fretless, ..Default::default() });
+            s.stop(stop);
+            s.pluck(&Pluck { place: 0.2, strength: 0.8, angle: 0.15, tip: Tip::FINGERTIP, ring_on: 0.0 });
+            let mut last = 0.0;
+            for n in 0..(8.0 * RATE) as usize {
+                s.sample_alone();
+                if s.board.touching() {
+                    last = n as f64 / RATE;
+                }
+            }
+            println!("string {i}, stop {stop}, fretless {fretless}: the board is left alone after {last:.2} s");
+            assert!(last > 0.02 && last < 1.0, "string {i}, stop {stop}, fretless {fretless}: {last} s");
+        }
+    }
+}
+
+/// A stroke that is the same each time.
+const SAME: Pluck = Pluck { place: 0.15, strength: 0.6, angle: 0.2, tip: Tip { vary: 0.0, ..Tip::FINGERTIP }, ring_on: 0.0 };
+
+fn quiet_hands(spec: &StringSpec) -> StringVoice {
+    let mut s = alone(spec, RATE);
+    s.set(&StringSettings { noise: 0.0, ..Default::default() });
+    s
+}
+fn all_strings() -> Vec<(String, StringSpec)> {
+    let mut all = vec![];
+    for (name, kinds, strings) in [("upright", 3, 4), ("bass", 4, 4), ("guitar", 3, 6)] {
+        for (kind, string) in (0..kinds).flat_map(|k| (0..strings).map(move |s| (k, s))) {
+            let spec = match name {
+                "upright" => StringSpec::for_upright(kind, string),
+                "bass" => StringSpec::for_bass(kind, string),
+                _ => StringSpec::for_guitar(kind, string),
+            };
+            all.push((format!("{name} {kind}, string {string}"), spec));
+        }
+    }
+    all
+}
+
+#[test]
+fn a_hand_that_comes_off_while_the_string_falls_asleep_is_gone_for_good() {
+    let level = |x: &[f64]| 10.0 * (x.iter().map(|v| v * v).sum::<f64>() / x.len() as f64).log10();
+    // The first tenth of a second, and one half a second later.
+    let note = |s: &mut StringVoice| {
+        s.touch(0, Touch::NONE);
+        s.pluck(&SAME);
+        let x: Vec<f64> = (0..57_600).map(|_| s.sample_alone()).collect();
+        [level(&x[..9600]), level(&x[48_000..])]
+    };
+    let mut bad = vec![];
+    let strings = [("guitar", StringSpec::for_guitar(0, 2)), ("bass", StringSpec::for_bass(0, 0)), ("upright", StringSpec::for_upright(1, 0))];
+    for (name, spec) in strings {
+        let first = note(&mut quiet_hands(&spec));
+        for hand in [Touch::NONE, Touch::palm(0.5)] {
+            let start = || {
+                let mut s = quiet_hands(&spec);
+                s.touch(0, hand);
+                s.pluck(&SAME);
+                s.damp(Some(0.05));
+                s
+            };
+            let mut s = start();
+            let sleeps = (0..).take_while(|_| { s.sample_alone(); s.awake }).count();
+            for before in [0, 1, 40, 100, 250, 600, 1200, 2400] {
+                for wait in [0, 100, 300, 700, 1500, 3000, 4800] {
+                    let mut s = start();
+                    for _ in 0..sleeps + 1 - before {
+                        s.sample_alone();
+                    }
+                    s.damp(None);
+                    for _ in 0..wait {
+                        if s.awake {
+                            s.sample_alone();
+                        }
+                    }
+                    let slept = !s.awake;
+                    let off = note(&mut s).iter().zip(&first).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+                    if off > 0.5 {
+                        let when = format!("hand off {before} samples before it sleeps, plucked {wait} later");
+                        bad.push(format!("{name}, touch {}, {when}, asleep {slept}: off by {off:.1} dB", hand.weight));
+                    }
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} are not like a first note:\n{}", bad.len(), bad.join("\n"));
+}
+
+#[test]
+fn a_string_that_slept_under_a_hand_begins_like_one_that_never_did() {
+    type Stroke = (&'static str, fn(&mut StringVoice));
+    let strokes: [Stroke; 4] = [
+        ("pluck", |s| s.pluck(&SAME)),
+        ("strike", |s| s.strike(&Strike { place: 0.1, strength: 0.6, hard: 0.5 })),
+        ("hammer", |s| s.hammer(5.0, 0.7)),
+        ("bow", |s| s.bow(Some(Bow { place: 0.1, speed: 0.25, press: 0.5, hiss: 0.0 }))),
+    ];
+    let mut bad = vec![];
+    for (name, spec) in all_strings() {
+        for (what, stroke) in strokes {
+            let play = |s: &mut StringVoice| {
+                stroke(s);
+                (0..9600).map(|_| s.sample_alone()).collect::<Vec<_>>()
+            };
+            let first = play(&mut quiet_hands(&spec));
+            for hand in [Touch::NONE, Touch::fingers(0.35, 0.9)] {
+                let mut s = quiet_hands(&spec);
+                s.touch(0, hand);
+                s.pluck(&SAME);
+                s.damp(Some(0.05));
+                while s.awake {
+                    s.sample_alone();
+                }
+                s.damp(None);
+                s.touch(0, Touch::NONE);
+                let again = play(&mut s);
+                let off = first.iter().zip(&again).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+                if off > 0.0 {
+                    let most = first.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+                    bad.push(format!("{name}, {what}, hand {}: off by {:.1e}", hand.weight, off / most));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} do not begin as new:\n{}", bad.len(), bad.join("\n"));
 }

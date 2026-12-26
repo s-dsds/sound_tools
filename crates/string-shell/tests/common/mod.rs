@@ -12,6 +12,7 @@ use clack_plugin::prelude::SinglePluginEntry;
 use plugin_kit::entry::clap_plugin_entry;
 use std::ffi::CString;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
 use string_engine::{Kind, Patch};
 use string_shell::{looks, Instrument, Look, StringPlugin};
 
@@ -82,6 +83,7 @@ impl HostParamsImplShared for HostShared {
 pub struct HostMain {
     note_name_changes: AtomicUsize,
     value_rescans: AtomicUsize,
+    rescans: Mutex<Vec<ParamRescanFlags>>,
     dirty_marks: AtomicUsize,
 }
 
@@ -95,8 +97,9 @@ impl HostNoteNameImpl for HostMain {
 
 impl HostParamsImplMainThread for HostMain {
     fn rescan(&self, flags: ParamRescanFlags) {
-        assert_eq!(flags, ParamRescanFlags::VALUES, "only values ever change");
+        assert!(!flags.contains(ParamRescanFlags::ALL), "that is not allowed while it plays");
         self.value_rescans.fetch_add(1, Ordering::SeqCst);
+        self.rescans.lock().unwrap().push(flags);
     }
     fn clear(&self, _param_id: ClapId, _flags: ParamClearFlags) {}
 }
@@ -135,6 +138,11 @@ pub fn heard(instance: &Instance) -> (usize, usize, usize) {
         let n = |a: &AtomicUsize| a.load(Ordering::SeqCst);
         (n(&h.value_rescans), n(&h.note_name_changes), n(&h.dirty_marks))
     })
+}
+
+/// What the host was asked to read again since the last call.
+pub fn rescans(instance: &Instance) -> Vec<ParamRescanFlags> {
+    instance.access_handler(|h| std::mem::take(&mut *h.rescans.lock().unwrap()))
 }
 
 pub fn callback_requests(instance: &Instance) -> usize {

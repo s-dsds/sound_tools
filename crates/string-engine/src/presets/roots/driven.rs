@@ -6,15 +6,15 @@ use crate::patch::{Grid, Patch};
 pub fn all() -> Vec<Patch> {
     vec![
         // An amplifier two sizes too small, all the way up. Soft is thick, hard tears.
-        roots("Valve Burner", "Driven", -5.6)
+        roots("Valve Burner", "Driven", -2.9)
             .pick("strings_kind", "Nickel")
             .pick("pickup_select", "Split")
             .pick("play_wheel", "Dig")
-            .all(&[("hand_place", 0.4), ("hand_hard", 0.5), ("hand_dig", 0.9), ("strings_bright", 0.7)])
+            .all(&[("hand_place", 0.4), ("hand_hard", 0.5), ("hand_dig", 0.9), ("strings_bright", 0.4)])
             .all(&[("pickup_tone", 0.9), ("pickup_height", 0.8), ("play_velocity", 1.0)])
             .unit("amp", &[("model", 3.0), ("cab", 6.0), ("drive", 0.95), ("bass", 0.6), ("mid", 0.75)])
             .unit("amp", &[("treble", 0.65), ("sag", 0.8), ("direct", 0.15), ("mic", 0.2)])
-            .all(&[("comp_on", 0.0), ("master_weight", 0.4), ("room_mix", 0.1)])
+            .all(&[("comp_on", 0.0), ("master_weight", 0.4), ("room_mix", 0.05)])
             .all(&[("room_size", 0.2), ("groove_feel", 5.0), ("groove_vary", 0.06)])
             .plays(
                 0,
@@ -41,15 +41,15 @@ pub fn all() -> Vec<Patch> {
             )
             .plays(3, "Feed", Grid::Sixteenth, "finger:root*92=14 . . . . . . . . . . . . . . ."),
         // Transistors, square waves and a sound system that takes it.
-        roots("Fuzz Lion", "Driven", -0.6)
+        roots("Fuzz Lion", "Driven", 0.3)
             .pick("strings_kind", "Nickel")
             .pick("play_wheel", "Tone")
-            .all(&[("hand_place", 0.3), ("hand_hard", 0.4), ("hand_dig", 0.8), ("hand_release", 60.0)])
-            .all(&[("pickup_tone", 0.8), ("strings_bright", 0.7), ("strings_sustain", 0.8)])
+            .all(&[("hand_place", 0.4), ("hand_hard", 0.4), ("hand_dig", 0.8), ("hand_release", 60.0)])
+            .all(&[("pickup_tone", 0.8), ("strings_bright", 0.4), ("strings_sustain", 0.8)])
             .unit("fuzz", &[("gain", 0.85), ("tone", 0.55), ("starve", 0.25)])
             .unit("amp", &[("model", 2.0), ("cab", 7.0), ("drive", 0.4), ("bass", 0.8)])
             .unit("amp", &[("mid", 0.7), ("treble", 0.5), ("direct", 0.0)])
-            .all(&[("comp_on", 0.0), ("master_weight", 0.9), ("room_mix", 0.08), ("groove_feel", 6.0), ("groove_vary", 0.0)])
+            .all(&[("comp_on", 0.0), ("master_weight", 0.9), ("room_mix", 0.04), ("groove_feel", 6.0), ("groove_vary", 0.0)])
             .plays(
                 0,
                 "Lion",
@@ -79,8 +79,8 @@ pub fn all() -> Vec<Patch> {
                 "finger:root*88=7 . . . . . . . . . . . . . . . | . . . . . . . . . . . . finger:low_seventh*86=3.4 . . .",
             ),
         // The pedal opens as hard as you pluck. Short notes croak, long ones swallow.
-        roots("Rubber Frog", "Driven", -8.4)
-            .pick("wah_model", "Auto Mu")
+        roots("Rubber Frog", "Driven", -6.6)
+            .pick("wah_model", "Envelope")
             .pick("wah_motion", "Touch")
             .pick("strings_kind", "Steel")
             .pick("pickup_select", "Neck + Bridge")
@@ -89,7 +89,7 @@ pub fn all() -> Vec<Patch> {
             .unit("wah", &[("pedal", 0.05), ("depth", 0.9), ("heel", 160.0), ("toe", 1700.0)])
             .unit("wah", &[("reso", 0.7), ("foot", 45.0), ("mix", 0.85)])
             .all(&[("hand_place", 0.6), ("hand_hard", 0.6), ("hand_dig", 0.9), ("hand_release", 35.0)])
-            .all(&[("strings_bright", 0.9), ("pickup_tone", 1.0), ("play_velocity", 0.9)])
+            .all(&[("strings_bright", 0.6), ("pickup_tone", 1.0), ("play_velocity", 0.9)])
             .unit("amp", &[("model", 4.0), ("cab", 3.0), ("drive", 0.3), ("mid", 0.7), ("direct", 0.0)])
             .all(&[("comp_on", 0.0), ("master_weight", 0.4), ("groove_swing", 0.15)])
             .all(&[("groove_vary", 0.05), ("groove_ghosts", 0.8)])
@@ -119,8 +119,8 @@ pub fn all() -> Vec<Patch> {
             )
             .plays(3, "Pond", Grid::Sixteenth, "finger:root*94=3.4 . . . . . . . . . finger:octave*84=0.7 . . . . ."),
         // Fuzz first, wah after it, a foot that rocks in time: nobody asked for it and it stayed.
-        roots("Siren Wire", "Driven", -3.1)
-            .pick("wah_model", "Shaft")
+        roots("Siren Wire", "Driven", 1.4)
+            .pick("wah_model", "Prowler")
             .pick("wah_motion", "Beat")
             .pick("wah_rate", "1/4")
             .pick("play_wheel", "Wah")
@@ -150,12 +150,12 @@ pub fn all() -> Vec<Patch> {
             .plays(2, "Wail", Grid::Sixteenth, "slide:tenth*92=6 . . . . . . . fall:octave*92=6 . . . . . . .")
             .plays(3, "Mains", Grid::Sixteenth, "finger:root*90=15.5 . . . . . . . . . . . . . . ."),
         // Orange box, spring tank, tremolo: a bass seen through the bottom of a glass.
-        roots("Phase Smoke", "Driven", -3.0)
+        roots("Phase Smoke", "Driven", -1.3)
             .pick("strings_kind", "Nickel")
             .pick("pickup_select", "Neck + Bridge")
             .pick("play_wheel", "Tremolo")
             .all(&[("hand_place", 0.65), ("hand_hard", 0.55), ("hand_dig", 0.8), ("pickup_tone", 1.0)])
-            .all(&[("strings_bright", 0.8), ("strings_sustain", 0.8), ("hand_release", 200.0)])
+            .all(&[("strings_bright", 0.5), ("strings_sustain", 0.8), ("hand_release", 200.0)])
             .unit("phaser", &[("rate", 0.32), ("depth", 1.0), ("feedback", 0.75), ("mix", 0.6)])
             .unit("amp", &[("model", 1.0), ("cab", 2.0), ("drive", 0.66), ("treble", 0.7), ("direct", 0.0)])
             .unit("spring", &[("mix", 0.4), ("decay", 3.5), ("drip", 0.7), ("tone", 0.6)])
@@ -184,7 +184,7 @@ pub fn all() -> Vec<Patch> {
             )
             .plays(3, "Haze", Grid::Sixteenth, "finger:root*88=15 . . . . . . . . . . . . . . ."),
         // Bells two octaves over the bass, struck in a tank full of springs.
-        roots("Tin Roof Rain", "Driven", -5.8)
+        roots("Tin Roof Rain", "Driven", -3.3)
             .pick("play_style", "Harmonic")
             .pick("strings_kind", "Steel")
             .pick("pickup_select", "Bridge")
@@ -196,9 +196,9 @@ pub fn all() -> Vec<Patch> {
             .all(&[("pickup_tone", 1.0), ("play_touch", 0.0)])
             .unit("amp", &[("model", 0.0), ("cab", 2.0), ("drive", 0.25), ("bass", 0.3), ("treble", 0.8), ("direct", 0.3)])
             .unit("echo", &[("send", 0.5), ("feedback", 0.68), ("tone", 0.75), ("wear", 0.5), ("width", 1.0), ("duck", 0.0)])
-            .unit("spring", &[("mix", 0.6), ("decay", 5.0), ("drip", 0.3), ("tone", 0.8)])
+            .unit("spring", &[("mix", 0.4), ("decay", 5.0), ("drip", 0.3), ("tone", 0.8)])
             .unit("trem", &[("sync", 0.0), ("hz", 4.2), ("depth", 0.4)])
-            .all(&[("master_weight", 0.0), ("master_width", 1.0), ("room_mix", 0.3), ("room_size", 0.8), ("groove_vary", 0.0)])
+            .all(&[("master_weight", 0.0), ("master_width", 1.0), ("room_mix", 0.14), ("room_size", 0.8), ("groove_vary", 0.0)])
             .plays(
                 0,
                 "First drops",

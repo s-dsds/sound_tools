@@ -138,7 +138,7 @@ fn table(patches: &[Patch], o: &Options, held: &Held) {
             patch.name,
             patch.category,
             m.note,
-            mark((m.note + 18.0).abs() > 1.0),
+            mark(m.note > -17.0 || m.note < if patch.kind == Kind::Upright { -19.5 } else { -19.0 }),
             m.soft,
             m.hard,
             m.peak,

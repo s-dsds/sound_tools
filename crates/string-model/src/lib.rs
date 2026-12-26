@@ -26,13 +26,16 @@ mod board;
 mod body;
 mod bow;
 mod bridge;
+mod ease;
 mod end;
+mod fade;
 mod gesture;
 mod half;
 mod hand;
 mod pair;
 mod pickup;
 mod rig;
+mod setup;
 mod spec;
 mod string;
 #[cfg(test)]
@@ -47,8 +50,9 @@ pub use bridge::Support;
 pub use hand::{Pluck, Strike, Tip};
 pub use pickup::{Coil, PickupSettings};
 pub use rig::{Rig, STRINGS};
-pub use spec::{BoardSpec, StringSpec};
-pub use string::{StringSettings, StringVoice, TOUCHES};
+pub use setup::{BoardSpec, Setup, GROWLS};
+pub use spec::{StringSettings, StringSpec};
+pub use string::{StringVoice, TOUCHES};
 pub use touch::Touch;
 
 /// `value` between `low` and `high`; what is not a number becomes `otherwise`.

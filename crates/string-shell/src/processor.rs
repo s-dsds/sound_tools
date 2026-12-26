@@ -5,7 +5,6 @@
 //! renders. [`Processor`] feeds it the host's events at their frames.
 
 use crate::core::{Command, Core, Holder, News, Sheet, DEFAULT_BPM, MAILBOX_LIMIT};
-use crate::names;
 use crate::params;
 use crate::sound::Sound;
 use crate::{MainThread, Shared};
@@ -17,6 +16,7 @@ use clack_plugin::prelude::*;
 use clack_plugin::process::audio::SampleType;
 use plugin_kit::transport::HostTransport;
 use plugin_kit::DenormalGuard;
+use string_engine::params::boxed;
 use string_engine::Engine;
 
 /// Most frames the engine renders at once; longer host blocks are rendered in parts.
@@ -46,6 +46,8 @@ pub struct Player<S: Sound = Engine> {
     /// down.
     held: [u8; 128],
     pedalled: [bool; 128],
+    /// What each key was when it was pressed: a note, or a sign to the player (a style, the right hand).
+    notes: [bool; 128],
     /// Which "Listen" holds keys: see [`Core::listen_ended`].
     turn: u32,
     /// The host's id of the latest note on each key, if it gave one.
@@ -68,15 +70,18 @@ impl Player {
     /// [`MAX_BLOCK`]), playing the core's sound.
     pub fn new(core: &Core, sample_rate: f64, max_frames: usize) -> Self {
         let max_block = max_frames.clamp(1, MAX_BLOCK);
-        Self::with_engine(core, Engine::new(core.kind(), sample_rate, max_block), sample_rate, max_block)
+        let engine = Engine::new(core.kind(), sample_rate, max_block);
+        let sample_rate = engine.sample_rate();
+        Self::with_engine(core, engine, sample_rate, max_block)
     }
 }
 
 impl<S: Sound> Player<S> {
     /// The same for any [`Sound`]. Runs on the main thread, so it may wait for the core.
-    pub fn with_engine(core: &Core, engine: S, sample_rate: f64, max_block: usize) -> Self {
+    pub fn with_engine(core: &Core, mut engine: S, sample_rate: f64, max_block: usize) -> Self {
+        core.attach(sample_rate, |patch| engine.load(patch));
         let mut sheet = Sheet::new();
-        while core.refresh(&mut sheet) == News::Later {
+        while core.refresh(&mut sheet, &mut engine) == News::Later {
             std::thread::yield_now();
         }
         let mut player = Self {
@@ -89,6 +94,7 @@ impl<S: Sound> Player<S> {
             commands: Vec::with_capacity(MAILBOX_LIMIT + 8),
             held: [0; 128],
             pedalled: [false; 128],
+            notes: [false; 128],
             turn: 0,
             ids: [None; 128],
             pedal: false,
@@ -107,9 +113,10 @@ impl<S: Sound> Player<S> {
         player
     }
 
-    /// Takes the latest sound and the notes played in the editor from the core.
-    pub fn receive(&mut self, core: &Core) {
-        match core.refresh(&mut self.sheet) {
+    /// Takes the latest sound and the notes played in the editor from the core. True: there are old
+    /// devices to be dropped, so somebody is to call [`Core::sweep`] on another thread.
+    pub fn receive(&mut self, core: &Core) -> bool {
+        match core.refresh(&mut self.sheet, &mut self.engine) {
             News::Later => {}
             News::Values => self.unheard = true,
             News::Grooves => {
@@ -124,22 +131,23 @@ impl<S: Sound> Player<S> {
         let mut commands = std::mem::take(&mut self.commands);
         for command in commands.drain(..) {
             match command {
-                Command::NoteOn { key, velocity } => self.press(core, key, velocity, Holder::Mouse),
-                Command::NoteOff(key) => self.release(core, key, Holder::Mouse),
+                Command::NoteOn { key, velocity } => self.press(key, velocity, Holder::Mouse),
+                Command::NoteOff(key) => self.release(key, Holder::Mouse),
                 Command::Listen { keys, turn } => {
-                    self.let_ring(core);
+                    self.let_ring();
                     self.turn = turn;
                     for key in (0..128u8).filter(|key| keys >> key & 1 == 1) {
-                        self.press(core, key, LISTEN, Holder::Listen);
+                        self.press(key, LISTEN, Holder::Listen);
                     }
                 }
-                Command::LetRing => self.let_ring(core),
+                Command::LetRing => self.let_ring(),
                 Command::Bend(bend) => self.set_wheel(unit(bend, -1.0)),
                 Command::Wheel(value) => self.engine.mod_wheel(unit(value, 0.0)),
                 Command::AllOff => self.all_off(core),
             }
         }
         self.commands = commands;
+        std::mem::take(&mut self.sheet.litter)
     }
 
     /// Gives the engine the parameter values if there are new ones.
@@ -180,43 +188,41 @@ impl<S: Sound> Player<S> {
         self.engine.pressure(self.note_pressure.max(self.channel_pressure));
     }
 
-    /// Whether `key` tells the player something rather than being a note: a style, or the right
-    /// hand.
-    fn has_a_job(core: &Core, key: u8) -> bool {
-        names::style_key(core.kind(), key).is_some() || names::right_key_at(core.right_keys(), key).is_some()
-    }
-
     /// The host presses a key. However softly: that velocity 0 is a release is only true of MIDI.
-    pub fn key_on(&mut self, core: &Core, key: u8, velocity: f32) {
-        self.press(core, key, velocity, Holder::Host);
+    pub fn key_on(&mut self, key: u8, velocity: f32) {
+        self.press(key, velocity, Holder::Host);
     }
 
     /// The host lets go of a key.
-    pub fn key_off(&mut self, core: &Core, key: u8) {
-        self.release(core, key, Holder::Host);
+    pub fn key_off(&mut self, key: u8) {
+        self.release(key, Holder::Host);
     }
 
     /// A key goes down. If somebody holds it already it sounds anew.
-    fn press(&mut self, core: &Core, key: u8, velocity: f32, by: Holder) {
+    fn press(&mut self, key: u8, velocity: f32, by: Holder) {
         let Some(held) = self.held.get_mut(usize::from(key)) else { return };
         *held |= by as u8;
         if by == Holder::Host {
             self.ids[usize::from(key)] = None;
         }
         self.pedalled[usize::from(key)] = false;
-        if !Self::has_a_job(core, key) {
+        // A style automated in the same frame counts for this note.
+        self.tell_values();
+        // Only the player knows: a key of the right hand is a note when it is the top of a high chord.
+        let note = self.engine.is_note(key);
+        self.notes[usize::from(key)] = note;
+        if note {
             // A new note starts without expressions; the host sends them after it.
             self.newest = Some(key);
             self.set_tuning(0.0);
             self.set_note_pressure(0.0);
+            self.tell_values();
         }
-        // A style automated in the same frame counts for this note.
-        self.tell_values();
         self.engine.note_on(key, unit(velocity, 0.0));
     }
 
     /// A key is let go of. Its note goes on while somebody else holds it, or the pedal is down.
-    fn release(&mut self, core: &Core, key: u8, by: Holder) {
+    fn release(&mut self, key: u8, by: Holder) {
         let Some(held) = self.held.get_mut(usize::from(key)) else { return };
         let by = by as u8;
         if *held & by == 0 {
@@ -227,7 +233,7 @@ impl<S: Sound> Player<S> {
             return;
         }
         // The pedal holds notes, not the hand on the style keys.
-        if self.pedal && !Self::has_a_job(core, key) {
+        if self.pedal && self.notes[usize::from(key)] {
             self.pedalled[usize::from(key)] = true;
         } else {
             self.engine.note_off(key);
@@ -235,9 +241,9 @@ impl<S: Sound> Player<S> {
     }
 
     /// Lets go of what "Listen" holds.
-    fn let_ring(&mut self, core: &Core) {
+    fn let_ring(&mut self) {
         for key in 0..128 {
-            self.release(core, key, Holder::Listen);
+            self.release(key, Holder::Listen);
         }
         self.turn = 0;
     }
@@ -303,8 +309,8 @@ impl<S: Sound> Player<S> {
         let (key, value) = (data[1] & 0x7f, data[2] & 0x7f);
         let amount = |v: u8| f32::from(v) / 127.0;
         match data[0] & 0xf0 {
-            0x90 if value > 0 => self.key_on(core, key, amount(value)),
-            0x80 | 0x90 => self.key_off(core, key),
+            0x90 if value > 0 => self.key_on(key, amount(value)),
+            0x80 | 0x90 => self.key_off(key),
             0xa0 if self.is_newest(Some(key)) => self.set_note_pressure(amount(value)),
             0xb0 => match key {
                 1 => self.engine.mod_wheel(amount(value)),
@@ -378,7 +384,7 @@ impl<S: Sound> Player<S> {
         match event.as_core_event() {
             Some(CoreEventSpace::NoteOn(e)) => {
                 if let Some(key) = specific(e.key()) {
-                    self.key_on(core, key, e.velocity() as f32);
+                    self.key_on(key, e.velocity() as f32);
                     if let Some(id) = self.ids.get_mut(usize::from(key)) {
                         *id = e.note_id().into_specific();
                     }
@@ -387,13 +393,13 @@ impl<S: Sound> Player<S> {
             Some(CoreEventSpace::NoteOff(e)) => match (e.key(), e.note_id().into_specific()) {
                 (Match::Specific(_), id) => {
                     if let Some(key) = specific(e.key()).filter(|key| self.is_latest(*key, id)) {
-                        self.key_off(core, key);
+                        self.key_off(key);
                     }
                 }
                 (Match::All, Some(id)) => {
                     for key in 0..128 {
                         if self.ids[usize::from(key)] == Some(id) {
-                            self.key_off(core, key);
+                            self.key_off(key);
                         }
                     }
                 }
@@ -427,8 +433,11 @@ impl<S: Sound> Player<S> {
             Some(CoreEventSpace::Midi(e)) => self.midi(core, e.data()),
             Some(CoreEventSpace::ParamValue(e)) => {
                 let index = apply(core, e)?;
-                self.sheet.values[index] = core.params.get(index) as f32;
-                self.unheard = true;
+                // The knob of a box may be one of a rig the engine does not have yet: it comes with it.
+                if !(self.sheet.behind && boxed(index).is_some()) {
+                    self.sheet.values[index] = core.params.get(index) as f32;
+                    self.unheard = true;
+                }
                 return Some(index);
             }
             Some(CoreEventSpace::Transport(e)) => self.transport.read(e, at),
@@ -438,9 +447,10 @@ impl<S: Sound> Player<S> {
     }
 }
 
-/// Sets the parameter a host event is about, if the instrument shows it to the host.
+/// Sets the parameter a host event is about, if it is of any use now: a host may well automate the
+/// knob of a box that is gone, or that is not there yet.
 pub(crate) fn apply(core: &Core, event: &clack_plugin::events::event_types::ParamValueEvent) -> Option<usize> {
-    let index = core.params.index_of_id(event.param_id()?.get()).filter(|i| params::shows(core.kind(), *i))?;
+    let index = core.params.index_of_id(event.param_id()?.get()).filter(|i| core.in_use(*i))?;
     core.params.set(index, event.value());
     Some(index)
 }
@@ -524,9 +534,15 @@ impl<'a> PluginAudioProcessor<'a, Shared<'a>, MainThread<'a>> for Processor<'a> 
         })
     }
 
+    fn deactivate(self, _: &MainThread<'a>) {
+        self.core.detach();
+    }
+
     fn process(&mut self, process: Process, mut audio: Audio, events: Events) -> Result<ProcessStatus, PluginError> {
         let _guard = DenormalGuard::new();
-        self.player.receive(self.core);
+        if self.player.receive(self.core) {
+            self.host.request_callback();
+        }
         match process.transport {
             Some(transport) => self.player.transport.read(transport, 0),
             None => self.player.transport.forget(),

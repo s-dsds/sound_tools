@@ -154,6 +154,58 @@ fn a_soft_touch_ghosts_only_when_touch_is_on() {
 }
 
 #[test]
+fn the_borders_of_ghosts_and_accents_can_be_moved() {
+    let played = |velocity: f32, soft: f32, hard: f32| {
+        let mut p = Stage::with(Kind::Upright, &[("play_touch", 1.0), ("play_soft", soft), ("play_hard", hard)]);
+        p.on(36, velocity).seconds(0.1);
+        let mut t = Telemetry::default();
+        p.p.show(&mut t);
+        Kind::Upright.styles()[t.style as usize].key
+    };
+    assert_eq!([0.2, 0.3, 0.9, 1.0].map(|v| played(v, 0.225, 0.94)), ["ghost", "finger", "finger", "dig"]);
+    assert_eq!([0.2, 0.3, 0.9, 1.0].map(|v| played(v, 0.4, 0.8)), ["ghost", "ghost", "dig", "dig"]);
+    assert_eq!([0.0, 0.3, 0.9, 1.0].map(|v| played(v, 0.0, 1.0)), ["finger"; 4]);
+}
+
+#[test]
+fn the_top_of_a_high_chord_is_no_right_hand_key() {
+    let strikes = |keys: &[u8], apart: f64| {
+        let mut p = Stage::with(Kind::Offbeat, &[("play_style", 1.0), ("chord_direction", 2.0)]);
+        for k in keys {
+            p.on(*k, 0.78).seconds(apart);
+        }
+        p.seconds(0.15);
+        let name = String::from_utf8_lossy(&p.p.chord()).trim_end_matches('\0').to_owned();
+        let strokes = p.p.seen.strokes;
+        p.let_go(keys).seconds(1.0).assert_silent("its keys are up");
+        (name, strokes)
+    };
+    // A minor with its third above the 83 keys that notes have.
+    assert_eq!(strikes(&[76, 81, 84], 0.0), ("Am/E".into(), 1));
+    assert_eq!(strikes(&[76, 81, 84], 0.004), ("Am/E".into(), 1));
+    // The same key a moment later, far over the chord, or one the chord has already: the right hand.
+    assert_eq!(strikes(&[76, 81, 84], 0.02).1, 2);
+    assert_eq!(strikes(&[57, 60, 64, 86], 0.0), ("Am".into(), 2));
+    assert_eq!(strikes(&[72, 76, 79, 84], 0.0), ("C".into(), 2));
+}
+
+#[test]
+fn a_key_can_be_asked_whether_it_is_a_note_before_it_goes_down() {
+    for kind in Kind::ALL {
+        let p = Stage::with(kind, &[]);
+        let (low, high) = kind.range();
+        let notes: Vec<u8> = (0..=127).filter(|key| p.p.is_note(*key)).collect();
+        assert_eq!(notes, (low..=high).collect::<Vec<_>>(), "{kind:?}");
+    }
+    let mut p = Stage::with(Kind::Offbeat, &[]);
+    p.on(76, 0.78).on(81, 0.78);
+    assert!(p.p.is_note(84), "the top of the chord");
+    assert!(!p.p.is_note(96) && !p.p.is_note(24), "far over it, and a style");
+    p.seconds(0.05);
+    assert!(!p.p.is_note(84), "too late for the chord");
+}
+
+#[test]
 fn right_hand_keys_strike_what_the_left_hand_holds() {
     let kind = Kind::Roots;
     let mut p = Stage::with(kind, &[("play_neck", 5.0)]);
@@ -287,7 +339,7 @@ fn wheels_reach_the_strings() {
     assert!(new.contains(&Action::Bend { semitones: -1.0 }), "{new:?}");
     assert!(new.iter().any(|a| matches!(a, Action::Vibrato { semitones, .. } if *semitones > 0.3)));
     assert!(new.iter().any(|a| matches!(a, Action::Palm { amount, .. } if *amount > 0.4)));
-    // What belongs to the rack can be asked for.
+    // What belongs to the rig can be asked for.
     let mut p = Stage::with(Kind::Offbeat, &[("play_wheel", 6.0), ("play_press", 6.0)]);
     p.p.mod_wheel(0.7);
     p.p.pressure(0.7);

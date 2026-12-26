@@ -9,10 +9,10 @@ use clack_host::events::io::EventBuffer;
 use common::{new_instance, param, peak, save, Instance, Rig};
 use std::ffi::CString;
 use std::time::Duration;
-use string_engine::params::{echo, hand, play, ECHO, HAND, PLAY};
+use string_engine::params::{hand, play, rig, HAND, PLAY, RIG};
 use string_engine::patch::{Groove, Step};
 use string_engine::{Kind, Patch};
-use string_shell::editor::{spots, WIDTH};
+use string_shell::editor::{spots, Tab, WIDTH};
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::{
     AtomEnum, ButtonPressEvent, ConnectionExt, EventMask, ImageFormat, KeyButMask, Motion, MotionNotifyEvent, Window, BUTTON_PRESS_EVENT,
@@ -25,6 +25,21 @@ fn pump(instance: &mut Instance, milliseconds: u64) {
     for _ in 0..milliseconds.div_ceil(5) {
         instance.call_on_main_thread_callback();
         std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// Runs the host's event loop until something is so, but for no longer than 4 s: on a busy machine without
+/// a graphics card a frame can take long, and the window acts on the mouse when it draws.
+fn until(instance: &mut Instance, mut so: impl FnMut(&mut Instance) -> bool) -> bool {
+    let begun = std::time::Instant::now();
+    loop {
+        if so(instance) {
+            return true;
+        }
+        if begun.elapsed() > Duration::from_secs(4) {
+            return false;
+        }
+        pump(instance, 10);
     }
 }
 
@@ -107,8 +122,27 @@ impl Mouse {
             pump(instance, 30);
         }
         self.button(BUTTON_RELEASE_EVENT, to);
-        pump(instance, 80);
+        pump(instance, 20);
     }
+
+    /// Drags, or clicks where it is the same place, until something is so. The real pointer passing over the
+    /// window can spoil a pretend drag: a few tries.
+    fn drag_until(
+        &self, instance: &mut Instance, from: (f32, f32), to: (f32, f32), mut so: impl FnMut(&mut Instance) -> bool,
+    ) -> bool {
+        (0..3).any(|_| {
+            self.drag(instance, from, to);
+            let done = until(instance, &mut so);
+            if !done {
+                println!("nothing came of the drag from {from:?} to {to:?}");
+            }
+            done
+        })
+    }
+}
+
+fn middle(r: ui_kit::Rect) -> (f32, f32) {
+    (r.center().x, r.center().y)
 }
 
 /// The tests take turns: a window under another one is not drawn, and gets the real pointer when that one goes.
@@ -157,45 +191,32 @@ fn open(instance: &mut Instance, title: String) -> Option<(PluginGui, Mouse)> {
 }
 
 #[test]
-fn the_mouse_moves_the_hand_picks_a_style_and_draws_a_step() {
+fn the_mouse_moves_a_slider_picks_a_style_and_draws_a_step() {
     let _alone = one_window();
     for kind in [Kind::Upright, Kind::Wacka] {
         let mut instance = new_instance(kind);
         let Some((gui, mouse)) = open(&mut instance, format!("{} window test", kind.name())) else { return };
-        let middle = |r: ui_kit::Rect| (r.center().x, r.center().y);
 
-        // The real pointer passing over the window can spoil a pretend drag: a few tries each.
         let place = HAND.at(hand::PLACE);
         let before = param(&mut instance, place).unwrap();
-        let hand = middle(spots::hand(kind, before as f32));
-        let moved = (0..3).any(|_| {
-            mouse.drag(&mut instance, hand, (hand.0 + 40.0, hand.1));
-            param(&mut instance, place).unwrap() > before
-        });
-        assert!(moved, "{}: dragging the hand towards the bridge moves where it strikes", kind.name());
+        let slider = middle(spots::touch(hand::PLACE));
+        let moved = mouse.drag_until(
+            &mut instance, slider, (slider.0 + 40.0, slider.1), |i| param(i, place).unwrap() > before + 0.1,
+        );
+        assert!(moved, "{}: a drag along a slider moves where the string is struck", kind.name());
 
-        let knob = middle(spots::first_knob(kind));
-        let before = param(&mut instance, place).unwrap();
-        let turned = (0..3).any(|_| {
-            mouse.drag(&mut instance, knob, (knob.0, knob.1 + 30.0));
-            param(&mut instance, place).unwrap() < before
-        });
-        assert!(turned, "{}: and the knob does the same", kind.name());
+        let chip = middle(spots::style(4));
+        let picked = mouse.drag_until(&mut instance, chip, chip, |i| param(i, PLAY.at(play::STYLE)) == Some(4.0));
+        assert!(picked, "{}: a click on a chip picks the style", kind.name());
 
-        let pad = middle(spots::style(4));
-        let picked = (0..3).any(|_| {
-            mouse.drag(&mut instance, pad, pad);
-            param(&mut instance, PLAY.at(play::STYLE)) == Some(4.0)
-        });
-        assert!(picked, "{}: a click on a pad picks the style", kind.name());
-
-        let lane = spots::lane();
+        let (tab, lane) = (middle(spots::tab(Tab::Groove)), spots::lane());
         let first = (lane.x + lane.w / 32.0, lane.y + 0.5 * lane.h);
         let drawn = (0..3).any(|_| {
+            mouse.drag(&mut instance, tab, tab);
             mouse.drag(&mut instance, first, first);
-            Patch::from_json(kind, &save(&mut instance)).unwrap().grooves[0].steps[0].on
+            until(&mut instance, |i| Patch::from_json(kind, &save(i)).unwrap().grooves[0].steps[0].on)
         });
-        assert!(drawn, "{}: a click in the lane adds a step", kind.name());
+        assert!(drawn, "{}: a click among the steps adds one", kind.name());
 
         gui.hide(&instance.plugin_handle()).unwrap();
         gui.destroy(&instance.plugin_handle());
@@ -245,13 +266,12 @@ fn what_the_mouse_holds_is_let_go_when_the_window_is_hidden() {
     let mut rig = Rig::with(&Patch::init(kind).with("groove_on", 1.0).groove(0, four));
     let Some((gui, mouse)) = open(&mut rig.instance, "Roots hiding test".to_owned()) else { return };
 
-    let string = (300.0, spots::hand(kind, 0.0).center().y - 40.0);
-    let along = (500.0, string.1);
-    mouse.go(false, string);
+    let (key, along) = (middle(spots::key(kind, 40)), middle(spots::key(kind, 45)));
+    mouse.go(false, key);
     listen(&mut rig, 60);
-    mouse.button(BUTTON_PRESS_EVENT, string);
+    mouse.button(BUTTON_PRESS_EVENT, key);
     let held = wait_for_sound(&mut rig);
-    assert!(held > 0.05, "a string held with the mouse plays: {held}");
+    assert!(held > 0.05, "a key held with the mouse plays: {held}");
     gui.hide(&rig.instance.plugin_handle()).unwrap();
     listen(&mut rig, 4000);
     let hidden = listen(&mut rig, 700);
@@ -269,22 +289,16 @@ fn what_the_mouse_holds_is_let_go_when_the_window_is_hidden() {
     assert!(again > 0.05, "a new press plays again: {again}");
     mouse.button(BUTTON_RELEASE_EVENT, along);
 
-    // The throw of the echo, on the page of its tab.
-    let throw = ECHO.at(echo::THROW);
-    for (at, then) in [((55.0, 458.0), BUTTON_RELEASE_EVENT), ((253.0, 450.0), BUTTON_PRESS_EVENT)] {
-        mouse.go(false, at);
-        listen(&mut rig, 60);
-        mouse.button(BUTTON_PRESS_EVENT, at);
-        listen(&mut rig, 100);
-        if then == BUTTON_RELEASE_EVENT {
-            mouse.button(BUTTON_RELEASE_EVENT, at);
-            listen(&mut rig, 100);
-        }
-    }
+    // The throw of the rig, on its page.
+    let throw = RIG.at(rig::THROW);
+    let (tab, button) = (middle(spots::tab(Tab::Rig)), middle(spots::throw()));
+    mouse.button(BUTTON_PRESS_EVENT, tab);
+    mouse.button(BUTTON_RELEASE_EVENT, tab);
+    mouse.button(BUTTON_PRESS_EVENT, button);
     wait_for(&mut rig, throw, 1.0);
     assert_eq!(param(&mut rig.instance, throw), Some(1.0), "held down");
     gui.hide(&rig.instance.plugin_handle()).unwrap();
-    listen(&mut rig, 500);
+    wait_for(&mut rig, throw, 0.0);
     assert_eq!(param(&mut rig.instance, throw), Some(0.0), "in a hidden window");
     gui.show(&rig.instance.plugin_handle()).unwrap();
     listen(&mut rig, 500);

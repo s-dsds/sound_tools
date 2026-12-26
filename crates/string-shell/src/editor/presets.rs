@@ -1,7 +1,7 @@
-//! The preset browser: categories, names, a search, and saving.
+//! The presets: categories, names, a search, and saving. They cover the page; the keyboard under them
+//! goes on playing.
 
-use super::widgets::{self, ink_on};
-use super::{Editor, Overlay};
+use super::{widgets, Ctx, Editor, MARGIN};
 use crate::core::{Preset, PresetId};
 use ui_kit::{Align, Key, MouseCursor, Pos, Rect, Text, Ui};
 
@@ -19,7 +19,7 @@ enum Shelf {
     Category(String),
 }
 
-pub(super) struct Panel {
+pub(super) struct Browser {
     shelf: Shelf,
     search: String,
     name: String,
@@ -58,57 +58,64 @@ fn listed(presets: &[Preset], shelf: &Shelf, search: &str) -> Vec<usize> {
     (0..presets.len()).filter(|&i| (all || on_shelf(&presets[i])) && found(&presets[i])).collect()
 }
 
-impl Editor {
-    pub(super) fn open_presets(&mut self, save: bool) {
-        let category = if self.doc.category == "Init" { "User".to_owned() } else { self.doc.category.clone() };
-        let name = if self.doc.name == "Init" { String::new() } else { self.doc.name.clone() };
-        self.core.rescan_presets();
-        self.overlay = Overlay::Presets(Box::new(Panel {
-            shelf: Shelf::All, search: String::new(), name, category, replace: None, delete: None,
-        }));
-        self.focus_name = save;
+impl Browser {
+    pub fn new(ctx: &Ctx) -> Self {
+        ctx.core.rescan_presets();
+        let name = if ctx.doc.name == "Init" { String::new() } else { ctx.doc.name.clone() };
+        let category = if ctx.doc.category == "Init" { "User".to_owned() } else { ctx.doc.category.clone() };
+        Self { shelf: Shelf::All, search: String::new(), name, category, replace: None, delete: None }
     }
+}
 
-    pub(super) fn presets_panel(&mut self, ui: &mut Ui, area: Rect) {
-        let Overlay::Presets(mut panel) = std::mem::replace(&mut self.overlay, Overlay::None) else { return };
-        if std::mem::take(&mut self.focus_name) {
-            ui.set_focus(Ui::id(NAME));
-        }
-        ui.panel(area);
+impl Editor {
+    pub(super) fn presets(&mut self, ui: &mut Ui, area: Rect) {
+        let Some(mut browser) = self.browser.take() else { return };
+        let stay = browser.frame(ui, area.inset_xy(MARGIN, 12.0), &mut self.ctx);
+        self.browser = stay.then_some(browser);
+    }
+}
+
+impl Browser {
+    /// False when it is to close.
+    fn frame(&mut self, ui: &mut Ui, area: Rect, ctx: &mut Ctx) -> bool {
+        ui.own_keys(&[Key::Escape]);
+        ui.p.rrect(area, 10.0, ui.theme.panel);
         let mut inner = area.inset(14.0);
-        let presets = self.core.presets();
+        let presets = ctx.core.presets();
         let mut left = inner.take_left(190.0);
         inner.take_left(16.0);
-        let mut stay = true;
 
-        // The search, and closing.
+        // The search, starting over, and closing.
         let mut top = inner.take_top(28.0);
-        if widgets::small_button(ui, Ui::id("presets-close"), top.take_right(64.0), "Close", None) {
-            stay = false;
+        let close = widgets::small_button(ui, Ui::id("presets-close"), top.take_right(64.0), "Close", false);
+        top.take_right(8.0);
+        let init = top.take_right(84.0);
+        if widgets::small_button(ui, Ui::id("presets-init"), init, "Start over", false) {
+            ctx.core.init();
+            ctx.reload();
         }
         top.take_right(10.0);
         let field = top.take_left(300.0);
-        ui.text_field(Ui::id(SEARCH), field, &mut panel.search, 40);
-        if panel.search.is_empty() {
+        ui.text_field(Ui::id(SEARCH), field, &mut self.search, 40);
+        if self.search.is_empty() && !ui.is_editing(Ui::id(SEARCH)) {
             ui.p.text_in(field.inset_xy(10.0, 0.0), "Search names and categories", Text::new(12.0, ui.theme.text_faint));
         }
         inner.take_top(10.0);
         let foot = inner.take_bottom(34.0);
         inner.take_bottom(10.0);
 
-        let shown = listed(&presets, &panel.shelf, &panel.search);
+        let shown = listed(&presets, &self.shelf, &self.search);
         let count = format!("{} preset{}", shown.len(), if shown.len() == 1 { "" } else { "s" });
-        ui.p.text_in(top.inset_xy(12.0, 0.0), &count, Text::new(11.0, ui.theme.text_faint));
+        ui.p.text_in(top.inset_xy(12.0, 0.0), &count, Text::new(11.0, ui.theme.text_dim));
 
-        self.shelves(ui, &mut left, &presets, &mut panel);
-        self.preset_list(ui, inner, &presets, &shown, &mut panel);
-        self.save_row(ui, foot, &mut panel);
-        if stay {
-            self.overlay = Overlay::Presets(panel);
-        }
+        self.shelves(ui, &mut left, &presets);
+        self.list(ui, inner, &presets, &shown, ctx);
+        self.save_row(ui, foot, ctx);
+        ctx.hover(ui, init, "A plain sound to begin with. Undo brings back what was there.");
+        !close
     }
 
-    fn shelves(&mut self, ui: &mut Ui, area: &mut Rect, presets: &[Preset], panel: &mut Panel) {
+    fn shelves(&mut self, ui: &mut Ui, area: &mut Rect, presets: &[Preset]) {
         let t = ui.theme;
         ui.p.text_in(area.take_top(28.0), "Presets", Text::new(16.0, t.text).bold());
         area.take_top(10.0);
@@ -126,7 +133,7 @@ impl Editor {
             if visible.h <= 0.0 {
                 continue;
             }
-            let on = panel.shelf == shelf && panel.search.trim().is_empty();
+            let on = self.shelf == shelf && self.search.trim().is_empty();
             let it = ui.interact(Ui::id_n(id, i), visible);
             if it.hovered {
                 ui.set_cursor(MouseCursor::Hand);
@@ -135,32 +142,33 @@ impl Editor {
                 if on || it.hovered {
                     p.rrect(row, t.radius, if on { t.accent } else { t.control });
                 }
-                let color = if on { ink_on(t.accent) } else { t.text };
+                let color = if on { t.bg } else { t.text };
                 let mut text = row.inset_xy(10.0, 0.0);
                 p.text_in(
                     text.take_right(30.0), &count.to_string(),
-                    Text::new(10.5, if on { ink_on(t.accent) } else { t.text_faint }).align(Align::Right),
+                    Text::new(10.5, if on { t.bg } else { t.text_dim }).align(Align::Right),
                 );
                 widgets::text_in(p, text, &name, Text { bold: on, ..Text::new(12.5, color) });
             });
             if it.clicked {
-                panel.shelf = shelf;
-                panel.search.clear();
+                self.shelf = shelf;
+                self.search.clear();
                 ui.set_scroll(Ui::id("preset-list"), 0.0);
             }
         }
     }
 
-    fn preset_list(&mut self, ui: &mut Ui, area: Rect, presets: &[Preset], shown: &[usize], panel: &mut Panel) {
+    fn list(&mut self, ui: &mut Ui, area: Rect, presets: &[Preset], shown: &[usize], ctx: &mut Ctx) {
         let t = ui.theme;
         ui.p.rrect(area, t.radius, t.well);
         let view = area.inset(6.0);
         if shown.is_empty() {
-            let text = if panel.search.trim().is_empty() { "Nothing here yet: save a sound of your own below" } else { "No preset is called that" };
+            let text = if self.search.trim().is_empty() { "Nothing here yet: save a sound of your own below" } else { "No preset is called that" };
             ui.p.text_in(view, text, Text::new(12.5, t.text_dim).align(Align::Center));
             return;
         }
-        let current = self.core.preset();
+        ctx.hover(ui, view, "Click to load; the keyboard below plays it. Every load can be undone.");
+        let current = ctx.core.preset();
         let id = Ui::id("preset-list");
         // Down the columns, as in a printed list.
         let rows = shown.len().div_ceil(COLUMNS).max((view.h / ROW) as usize);
@@ -174,7 +182,7 @@ impl Editor {
                 continue;
             }
             let on = current.as_ref() == Some(&preset.id);
-            let asked = panel.delete.as_ref() == Some(&preset.id);
+            let asked = self.delete.as_ref() == Some(&preset.id);
             let over = ui.hovers(visible);
             let trash = Rect::new(row.right() - 24.0, row.y, 24.0, row.h).intersect(&visible);
             let gone = preset.is_user() && ui.interact(Ui::id_n(Ui::id("preset-delete"), i), trash).clicked;
@@ -200,103 +208,97 @@ impl Editor {
                     text.take_right(16.0);
                 }
                 let side = if asked { "delete?" } else { &preset.category };
-                let style = Text::new(10.5, if asked { t.danger } else { t.text_faint });
+                let style = Text::new(10.5, if asked { t.danger } else { t.text_dim });
                 let w = p.text_width(side, style).min(90.0);
                 widgets::text_in(p, text.take_right(w), side, style);
                 text.take_right(8.0);
-                widgets::text_in(p, text, &preset.name, Text { bold: on, ..Text::new(12.5, if on { t.text } else { t.text }) });
+                widgets::text_in(p, text, &preset.name, Text { bold: on, ..Text::new(12.5, t.text) });
             });
             if it.clicked {
-                panel.delete = None;
-                if let Err(e) = self.core.load_preset(&preset.id) {
-                    self.notify(format!("{}: {e}", preset.name), true);
+                self.delete = None;
+                if let Err(e) = ctx.core.load_preset(&preset.id) {
+                    ctx.notify(format!("{}: {e}", preset.name), true);
                 }
-                (panel.name, panel.category) = (preset.name.clone(), preset.category.clone());
-                panel.replace = None;
+                ctx.reload();
+                (self.name, self.category) = (preset.name.clone(), preset.category.clone());
+                self.replace = None;
             }
             if gone {
                 if !asked {
-                    panel.delete = Some(preset.id.clone());
+                    self.delete = Some(preset.id.clone());
                 } else {
-                    panel.delete = None;
-                    match self.core.delete_preset(&preset.id) {
-                        Ok(()) => self.notify(format!("{} deleted", preset.name), false),
-                        Err(e) => self.notify(format!("Cannot delete {}: {e}", preset.name), true),
+                    self.delete = None;
+                    match ctx.core.delete_preset(&preset.id) {
+                        Ok(()) => ctx.notify(format!("{} deleted", preset.name), false),
+                        Err(e) => ctx.notify(format!("Cannot delete {}: {e}", preset.name), true),
                     }
                 }
             }
-            if over && preset.is_user() && self.hovering(ui, trash) {
+            if preset.is_user() {
                 let hint = if asked { "Click once more: the file is deleted for good." } else { "Deletes this preset of yours." };
-                self.hint = hint.to_owned();
+                ctx.hover(ui, trash, hint);
             }
         }
-        self.hover_if_empty(ui, view, "Click to load; the keyboard below plays it. Every load can be undone.");
     }
 
-    fn hover_if_empty(&mut self, ui: &Ui, rect: Rect, hint: &str) {
-        if self.hint.is_empty() {
-            self.hover(ui, rect, hint);
-        }
-    }
-
-    fn save_row(&mut self, ui: &mut Ui, area: Rect, panel: &mut Panel) {
+    fn save_row(&mut self, ui: &mut Ui, area: Rect, ctx: &mut Ctx) {
         let t = ui.theme;
         let mut row = area.inset_xy(0.0, 3.0);
         let label = Text::new(11.5, t.text_dim);
         ui.p.text_in(row.take_left(84.0), "Save sound as", label);
-        let before = panel.name.clone();
-        let done = ui.text_field(Ui::id(NAME), row.take_left(230.0), &mut panel.name, 48);
+        let before = self.name.clone();
+        let done = ui.text_field(Ui::id(NAME), row.take_left(230.0), &mut self.name, 48);
         let entered = done && ui.input.key(Key::Enter);
-        if panel.name != before {
-            panel.replace = None;
+        if self.name != before {
+            self.replace = None;
         }
         row.take_left(12.0);
         ui.p.text_in(row.take_left(18.0), "in", label);
-        ui.text_field(Ui::id(CATEGORY), row.take_left(130.0), &mut panel.category, 24);
+        ui.text_field(Ui::id(CATEGORY), row.take_left(130.0), &mut self.category, 24);
         row.take_left(4.0);
         let more = row.take_left(22.0);
         let menu = Ui::id("preset-categories");
-        let presets = self.core.presets();
+        let presets = ctx.core.presets();
         let names: Vec<String> = categories(&presets).into_iter().filter(|c| *c != "Init").map(str::to_owned).collect();
-        if widgets::icon_button(ui, menu, more, !names.is_empty(), widgets::chevron) {
+        if widgets::sign_button(ui, menu, more, !names.is_empty(), widgets::chevron) {
             ui.open_menu(menu, more, names.clone(), None);
         }
         if let Some(name) = ui.menu_result(menu).and_then(|i| names.get(i)) {
-            panel.category.clone_from(name);
+            self.category.clone_from(name);
         }
         row.take_left(10.0);
-        let ready = !panel.name.trim().is_empty();
-        let asked = panel.replace.is_some();
+        let ready = !self.name.trim().is_empty();
+        let asked = self.replace.is_some();
         let button = row.take_left(84.0);
         let clicked = widgets::small_button(
-            ui, Ui::id("preset-save"), button, if asked { "Replace" } else { "Save" }, ready.then_some(t.accent),
+            ui, Ui::id("preset-save"), button, if asked { "Replace" } else { "Save" }, ready,
         );
         if ready && (clicked || entered) {
-            self.save(panel);
+            self.save(ctx);
         }
-        self.hover(ui, button, "Saves the sound in your own preset folder.");
+        ctx.hover(ui, button, "Saves the sound in your own preset folder.");
         row.take_left(12.0);
         if asked {
             ui.p.text_in(row, "You have a preset of that name: replace it?", Text::new(11.5, t.danger));
-        } else if let Some(folder) = self.core.preset_folder() {
-            widgets::text_in(&mut ui.p, row, &format!("into {}", folder.display()), Text::new(10.5, t.text_faint));
+        } else if let Some(folder) = ctx.core.preset_folder() {
+            widgets::text_in(&mut ui.p, row, &format!("into {}", folder.display()), Text::new(10.5, t.text_dim));
         }
     }
 
-    fn save(&mut self, panel: &mut Panel) {
-        let name = panel.name.trim().to_owned();
-        if panel.replace.as_ref() != Some(&name) && self.core.preset_exists(&name) {
-            panel.replace = Some(name);
+    fn save(&mut self, ctx: &mut Ctx) {
+        let name = self.name.trim().to_owned();
+        if self.replace.as_ref() != Some(&name) && ctx.core.preset_exists(&name) {
+            self.replace = Some(name);
             return;
         }
-        panel.replace = None;
-        match self.core.save_preset(&name, &panel.category) {
+        self.replace = None;
+        match ctx.core.save_preset(&name, &self.category) {
             Ok(_) => {
-                self.notify(format!("{name} saved"), false);
-                panel.shelf = Shelf::Mine;
-                panel.search.clear();
+                ctx.notify(format!("{name} saved"), false);
+                self.shelf = Shelf::Mine;
+                self.search.clear();
             }
-            Err(e) => self.notify(format!("Cannot save {name}: {e}"), true),
+            Err(e) => ctx.notify(format!("Cannot save {name}: {e}"), true),
         }
     }
 }

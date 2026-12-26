@@ -90,24 +90,25 @@ pub fn is_hollow(kind: Kind, select: usize) -> bool {
     kind == Kind::Roots && select == 4
 }
 
-/// The pickups, in the order of `Kind::pickup_names`. `tone`: the knob.
+/// The pickups, in the order of `Kind::pickup_names`. `tone`: the knob. Their resonances are those at
+/// the far end of a long cable into an old amp, which are lower than on paper, and hardly a peak.
 pub fn pickup(kind: Kind, select: usize, tone: f32, height: f32) -> PickupSettings {
     let coil = |place: f64, width: f64, gain: f64| Coil { place, width, gain };
     let one = |c: Coil| [c, Coil::NONE];
     let (coils, resonance, peak) = match (kind, select) {
         // The split coil of the first electric basses; a fat one under the end of the neck; two thin
         // ones; the one by the bridge; a wide one on a hollow body, nearly half way up the string.
-        (Kind::Roots, 0) => (one(coil(0.140, 0.030, 1.0)), 3000.0, 1.4),
-        (Kind::Roots, 1) => (one(coil(0.235, 0.045, 0.9)), 2000.0, 1.0),
-        (Kind::Roots, 2) => ([coil(0.155, 0.022, 0.65), coil(0.062, 0.022, 0.65)], 4200.0, 1.6),
-        (Kind::Roots, 3) => (one(coil(0.062, 0.022, 1.25)), 4300.0, 1.7),
-        (Kind::Roots, _) => (one(coil(0.300, 0.050, 0.85)), 2600.0, 1.0),
-        (_, 0) => (one(coil(0.158, 0.022, 1.0)), 4100.0, 2.0),
-        (_, 1) => ([coil(0.158, 0.022, 0.62), coil(0.098, 0.022, 0.62)], 4400.0, 1.9),
-        (_, 2) => (one(coil(0.098, 0.022, 1.05)), 4100.0, 2.0),
-        (_, 3) => ([coil(0.098, 0.022, 0.68), coil(0.045, 0.022, 0.72)], 4600.0, 1.9),
-        (_, 4) => (one(coil(0.045, 0.022, 1.35)), 4300.0, 2.1),
-        (_, _) => ([coil(0.048, 0.020, 0.85), coil(0.066, 0.020, 0.85)], 2700.0, 1.4),
+        (Kind::Roots, 0) => (one(coil(0.140, 0.030, 1.0)), 2400.0, 1.0),
+        (Kind::Roots, 1) => (one(coil(0.235, 0.045, 0.9)), 1500.0, 0.8),
+        (Kind::Roots, 2) => ([coil(0.155, 0.022, 0.65), coil(0.062, 0.022, 0.65)], 3200.0, 1.15),
+        (Kind::Roots, 3) => (one(coil(0.062, 0.022, 1.25)), 3300.0, 1.2),
+        (Kind::Roots, _) => (one(coil(0.300, 0.050, 0.85)), 1900.0, 0.8),
+        (_, 0) => (one(coil(0.158, 0.022, 1.0)), 3200.0, 1.25),
+        (_, 1) => ([coil(0.158, 0.022, 0.62), coil(0.098, 0.022, 0.62)], 3500.0, 1.2),
+        (_, 2) => (one(coil(0.098, 0.022, 1.05)), 3200.0, 1.25),
+        (_, 3) => ([coil(0.098, 0.022, 0.68), coil(0.045, 0.022, 0.72)], 3600.0, 1.2),
+        (_, 4) => (one(coil(0.045, 0.022, 1.35)), 3400.0, 1.3),
+        (_, _) => ([coil(0.048, 0.020, 0.85), coil(0.066, 0.020, 0.85)], 2300.0, 1.05),
     };
     PickupSettings { coils, height: height.into(), resonance, peak, tone: tone.into() }
 }

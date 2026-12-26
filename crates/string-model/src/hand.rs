@@ -23,20 +23,24 @@ pub struct Tip {
     pub roll: f64,
     /// Noise of skin or pick on the winding, 0..=1.
     pub scrape: f64,
+    /// Seconds it goes on rubbing.
+    pub rub: f64,
     /// Click of landing on the string, 0..=1.
     pub click: f64,
+    /// How different one stroke is from the next, 0..=1: no hand comes back to the same millimetre.
+    pub vary: f64,
 }
 
 impl Tip {
     /// The side of the thumb: round, slow, no edge at all.
-    pub const THUMB: Tip = Tip { width: 0.028, release: 0.0055, damping: 1.2, roll: 0.5, scrape: 0.1, click: 0.0 };
+    pub const THUMB: Tip = Tip { width: 0.028, release: 0.0055, damping: 1.2, roll: 0.5, scrape: 0.2, rub: 0.012, click: 0.06, vary: 0.5 };
     /// The side of the first finger laid along the string, as jazz bassists do.
-    pub const SIDE: Tip = Tip { width: 0.022, release: 0.0036, damping: 1.0, roll: 0.6, scrape: 0.25, click: 0.05 };
+    pub const SIDE: Tip = Tip { width: 0.022, release: 0.0036, damping: 1.0, roll: 0.6, scrape: 0.6, rub: 0.012, click: 0.12, vary: 0.5 };
     /// The tip of the finger.
-    pub const FINGERTIP: Tip = Tip { width: 0.011, release: 0.0020, damping: 0.7, roll: 0.4, scrape: 0.3, click: 0.1 };
-    pub const FELT: Tip = Tip { width: 0.008, release: 0.0013, damping: 0.5, roll: 0.2, scrape: 0.35, click: 0.12 };
-    pub const NAIL: Tip = Tip { width: 0.002, release: 0.00045, damping: 0.3, roll: 0.2, scrape: 0.4, click: 0.3 };
-    pub const PICK: Tip = Tip { width: 0.0008, release: 0.00012, damping: 0.2, roll: 0.05, scrape: 0.6, click: 0.6 };
+    pub const FINGERTIP: Tip = Tip { width: 0.011, release: 0.0020, damping: 0.7, roll: 0.4, scrape: 0.45, rub: 0.01, click: 0.1, vary: 0.5 };
+    pub const FELT: Tip = Tip { width: 0.008, release: 0.0013, damping: 0.5, roll: 0.2, scrape: 0.5, rub: 0.012, click: 0.12, vary: 0.5 };
+    pub const NAIL: Tip = Tip { width: 0.002, release: 0.00045, damping: 0.3, roll: 0.2, scrape: 0.5, rub: 0.007, click: 0.3, vary: 0.5 };
+    pub const PICK: Tip = Tip { width: 0.0008, release: 0.00012, damping: 0.2, roll: 0.05, scrape: 0.6, rub: 0.006, click: 0.6, vary: 0.5 };
 
     /// From the thumb (0) over the side of the finger, the fingertip and the nail to a pick (1).
     pub fn hardness(hard: f64) -> Tip {
@@ -56,7 +60,9 @@ impl Tip {
             damping: mix(self.damping, o.damping),
             roll: mix(self.roll, o.roll),
             scrape: mix(self.scrape, o.scrape),
+            rub: ratio(self.rub, o.rub),
             click: mix(self.click, o.click),
+            vary: mix(self.vary, o.vary),
         }
     }
 
@@ -68,7 +74,9 @@ impl Tip {
             damping: c(self.damping, 0.0, 10.0, 0.5),
             roll: c(self.roll, -3.2, 3.2, 0.0),
             scrape: c(self.scrape, 0.0, 1.0, 0.0),
+            rub: c(self.rub, 0.0005, 0.1, 0.01),
             click: c(self.click, 0.0, 1.0, 0.0),
+            vary: c(self.vary, 0.0, 1.0, 0.0),
         }
     }
 }
@@ -152,10 +160,25 @@ pub(crate) struct Finger {
     roll: f64,
     drag: f64,
     spring: f64,
+    /// How it still goes along with the string it landed on, in two stages, and how much of that is left
+    /// a sample later; 0 if it does not.
+    flow: [Pair; 2],
+    ebb: f64,
+    /// Samples until it finds out.
+    feels: u32,
     age: f64,
     per_sample: f64,
-    scrape: f64,
-    low: f64,
+    /// How hard it rubs now (metres of wave per sample), what a sample leaves of that, and when it is over.
+    rub: f64,
+    rub_fall: f64,
+    rub_end: f64,
+    /// The band of the noise it makes, and the followers that cut it out: two from above, one from below.
+    grain: [f64; 2],
+    low: [Pair; 3],
+    /// What the noise has pushed so far. It comes from under the middle of the finger: spread evenly over
+    /// its width the fine part of it would cancel itself out.
+    grit: Pair,
+    middle: usize,
 }
 
 /// Where a pull on the string acts, before it does.
@@ -222,9 +245,17 @@ impl Finger {
             drag: 0.0,
             spring: 0.0,
             age: 0.0,
+            flow: [Pair::ZERO; 2],
+            ebb: 0.0,
+            feels: 0,
             per_sample: 1.0,
-            scrape: 0.0,
-            low: 0.0,
+            rub: 0.0,
+            rub_fall: 0.0,
+            rub_end: 0.0,
+            grain: [1.0; 2],
+            low: [Pair::ZERO; 3],
+            grit: Pair::ZERO,
+            middle: 1,
         }
     }
 
@@ -246,9 +277,29 @@ impl Finger {
         self.drag = tip.damping;
         self.spring = spring;
         self.age = 0.0;
+        (self.flow, self.ebb, self.feels) = ([Pair::ZERO; 2], 0.0, 0);
         self.per_sample = 1.0 / (tip.release * rate).max(1.0);
-        self.scrape = tip.scrape;
-        self.low = 0.0;
+        self.rub = 0.0;
+        self.low = [Pair::ZERO; 3];
+        self.grit = Pair::ZERO;
+        self.middle = grip.first + grip.count / 2 * grip.step;
+    }
+
+    /// It lands on a string that moves: it goes along with that and comes to a stop with it within a few
+    /// milliseconds. Otherwise its drag stops the string in one sample, and that is a knock.
+    pub fn go_along(&mut self, rate: f64) {
+        // In the sample of the stroke itself nothing has moved yet.
+        self.feels = 2;
+        self.ebb = (-1.0 / (0.0015 * rate)).exp();
+    }
+
+    /// Rubs over the string from now on: a noise of `force` (metres of wave per sample) that is gone
+    /// `seconds` later, as fine as the windings and the edge that goes over them make it (`hz`).
+    pub fn rub(&mut self, force: f64, seconds: f64, hz: f64, rate: f64) {
+        self.rub = force;
+        self.rub_end = 0.01 * force;
+        self.rub_fall = (-4.6 / (seconds * rate)).exp();
+        self.grain = [2.3, 0.5].map(|x| 1.0 - (-std::f64::consts::TAU * x * hz / rate).exp());
     }
 
     fn under(&self, waves: &Waves) -> Pair {
@@ -264,12 +315,14 @@ impl Finger {
         for i in 0..self.count {
             waves.lay(self.first + i * self.step, self.push * self.weight[i]);
         }
+        waves.lay(self.middle, self.grit);
     }
     #[inline(always)]
     pub fn pass(&self, waves: &mut Waves) {
         for i in 0..self.count {
             waves.pass(self.first + i * self.step, self.push * self.weight[i]);
         }
+        waves.pass(self.middle, self.grit);
     }
     pub fn seen(&mut self, waves: &Waves) {
         self.was = self.under(waves);
@@ -282,22 +335,44 @@ impl Finger {
         let x = self.age.min(1.0);
         // Slowly at first; then the skin is off the string all of a sudden. That end is the snap.
         let left = (0.5 * std::f64::consts::PI * x).cos();
-        // Skin on winding catches and slips while it slides.
-        let n = noise.next();
-        self.low += (n - self.low) * 0.25;
-        let hold = self.hold * (1.0 + self.scrape * 1.6 * x * (n - self.low));
         // The string rolls off a round tip: the pull turns down, towards the board.
         let (sin, cos) = (self.roll * x).sin_cos();
+        let hold = self.hold;
         let hold = Pair([hold.0[0] * cos - hold.0[1] * sin, hold.0[1] * cos + hold.0[0] * sin]);
         let free = self.under(waves);
-        let pull = hold + (self.rest - free) * self.spring - (free - self.was) * self.drag;
+        if self.ebb > 0.0 {
+            if self.feels > 0 {
+                self.feels -= 1;
+                if self.feels == 0 {
+                    // Against where it would be now if the finger held it as it does and did nothing else.
+                    self.flow = [free + hold * self.give - self.was; 2];
+                }
+            }
+            self.flow[0] = self.flow[0] * self.ebb;
+            self.flow[1] = self.flow[0] + (self.flow[1] - self.flow[0]) * self.ebb;
+            self.rest += self.flow[1];
+        }
+        let pull = hold + (self.rest - free) * self.spring - (free - self.was - self.flow[1]) * self.drag;
         let f = pull * (left / (1.0 + left * self.give * (self.spring + self.drag)));
+        let rubs = self.rub > self.rub_end;
+        if rubs {
+            // Skin or an edge on winding catches and slips, in both directions of motion.
+            let n = Pair([noise.next(), noise.next()]);
+            let [first, high, low] = &mut self.low;
+            *first += (n - *first) * self.grain[0];
+            *high += (*first - *high) * self.grain[0];
+            *low += (*high - *low) * self.grain[1];
+            let grit = (*high - *low) * (self.rub * x);
+            self.grit += grit;
+            waves.lay(self.middle, grit);
+            self.rub *= self.rub_fall;
+        }
         self.push += f;
         self.was = free + f * self.give;
         for i in 0..self.count {
             waves.lay(self.first + i * self.step, f * self.weight[i]);
         }
-        x < 1.0
+        x < 1.0 || rubs
     }
 
     /// The furthest cell it holds.
@@ -308,7 +383,8 @@ impl Finger {
     pub fn at(&self, k: usize) -> Pair {
         let held = if self.on { self.count } else { 0 };
         let here = (0..held).filter(|i| self.first + i * self.step == k);
-        here.fold(Pair::ZERO, |a, i| a + self.push * self.weight[i])
+        let grit = if self.on && k == self.middle { self.grit } else { Pair::ZERO };
+        here.fold(grit, |a, i| a + self.push * self.weight[i])
     }
     /// Between samples.
     pub fn let_go(&mut self, waves: &mut Waves) {
@@ -317,6 +393,7 @@ impl Finger {
             for i in 0..self.count {
                 waves.shift_below(self.first + i * self.step, self.push * self.weight[i]);
             }
+            waves.shift_below(self.middle, self.grit);
         }
     }
 }

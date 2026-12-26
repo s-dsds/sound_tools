@@ -11,7 +11,10 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use string_engine::params::table;
 use string_engine::patch::{Groove, Step};
-use string_engine::{factory_patches, Kind, Patch};
+use string_engine::rig::{models, End, BOXES};
+use string_engine::{factory_patches, rigs, Board, Kind, Patch};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
 use string_shell::core::Core;
 use string_shell::processor::Player;
 
@@ -75,12 +78,24 @@ fn the_counter_sees_what_the_watched_thread_allocates_and_frees() {
     assert_eq!(counted(), before + 2, "other work is not counted");
 }
 
-/// Every pedal on, and a pattern in every slot.
+/// Twelve boxes, one behind the other, beginning with device `first` of the shelf.
+fn full_board(first: usize) -> Board {
+    let mut board = Board::EMPTY;
+    let mut from = End::Input(0);
+    for i in 0..BOXES {
+        let model = models().nth((first + i) % models().count()).unwrap();
+        let place = board.put(model.key, (100.0 * i as f32, 0.0), &[]).unwrap();
+        board.rig.connect(from, End::Box(place), 1.0).unwrap();
+        from = End::Box(place);
+    }
+    board.rig.connect(from, End::Output, 1.0).unwrap();
+    board
+}
+
+/// Twelve boxes, and a pattern in every slot.
 fn everything(kind: Kind) -> Patch {
     let mut patch = Patch::named(kind, "Everything", "Test").with("groove_on", 1.0);
-    for p in table(kind).iter().filter(|p| p.key.ends_with("_on") && string_engine::params::exposed(kind).contains(&index(&p.key))) {
-        patch.set(&p.key, 1.0);
-    }
+    patch.set_board(&full_board(3 * kind as usize));
     for slot in 0..patch.grooves.len() {
         let mut groove = Groove::empty();
         for (i, step) in groove.steps.iter_mut().enumerate() {
@@ -93,8 +108,29 @@ fn everything(kind: Kind) -> Patch {
     patch
 }
 
-fn index(key: &str) -> usize {
-    string_engine::params::index_of(key).unwrap()
+/// What a user does to a rig, one thing after the other.
+fn rebuild(core: &Core, round: usize) {
+    let shop = rigs::rigs();
+    match round % 6 {
+        0 => core.edit_rig("Rig", |board| *board = shop[round % shop.len()].board),
+        1 => core.edit_rig("Exchange", |board| {
+            let place = (0..BOXES).find(|p| board.rig.device(*p).is_some()).unwrap();
+            board.exchange(place, models().nth(round * 7 % models().count()).unwrap().key);
+        }),
+        2 => core.edit_rig("New box", |board| {
+            let at = board.put(models().nth(round * 5 % models().count()).unwrap().key, (0.0, 0.0), &[]);
+            let cable = board.rig.cables.iter().position(Option::is_some);
+            if let (Some(place), Some(cable)) = (at, cable) {
+                board.rig.insert(cable, place);
+            }
+        }),
+        3 => core.edit_rig("Remove box", |board| {
+            let place = (0..BOXES).rev().find(|p| board.rig.device(*p).is_some());
+            board.rig.remove(place.unwrap() as u8);
+        }),
+        4 => drop(core.undo()),
+        _ => core.edit_rig("Everything", |board| *board = full_board(round)),
+    }
 }
 
 #[test]
@@ -106,14 +142,19 @@ fn the_audio_thread_neither_allocates_nor_frees_while_the_sound_is_edited() {
         let before = counted();
         let mut loudest = 0.0f32;
         let mut run = |player: &mut Player, blocks: usize| {
+            let mut litter = false;
             audio(|| {
                 for _ in 0..blocks {
-                    player.receive(&core);
+                    litter |= player.receive(&core);
                     player.render(&core, &mut l, &mut r, 0);
                     core.store_telemetry(&player.engine.telemetry());
                     loudest = l.iter().fold(loudest, |m, v| m.max(v.abs()));
                 }
             });
+            // As the host's main thread does when it is asked to.
+            if litter {
+                core.sweep();
+            }
         };
         let factory = factory_patches(kind);
         let low = kind.range().0;
@@ -141,6 +182,8 @@ fn the_audio_thread_neither_allocates_nor_frees_while_the_sound_is_edited() {
                 }
             }
             run(&mut player, 4);
+            rebuild(&core, round);
+            run(&mut player, 4);
             let moved = shown.iter().skip(8 * round).take(8);
             for (i, &index) in moved.clone().enumerate() {
                 core.param_edit(index, Edit::Begin);
@@ -163,6 +206,71 @@ fn the_audio_thread_neither_allocates_nor_frees_while_the_sound_is_edited() {
         assert!(loudest > 0.05, "{} played: {loudest}", kind.name());
         audio(|| player.reset(&core));
         assert_eq!(counted(), before);
+        core.shutdown();
+    }
+}
+
+#[test]
+fn a_chord_rings_on_while_devices_come_and_go_and_none_is_made_or_freed_there() {
+    for kind in Kind::ALL {
+        let core = Core::with_folder(kind, None);
+        let mut player = Player::new(&core, SR, 256);
+        let low = kind.range().0 + 5;
+        core.hold_keys(&[low, low + 7, low + 12]);
+        let done = AtomicBool::new(false);
+        let litter = AtomicBool::new(false);
+        // How many rigs the engine took, and whether it has the one of the sound by now.
+        let (taken, up_to_date) = (AtomicUsize::new(0), AtomicBool::new(false));
+        // The audio thread at its own pace, the user at another.
+        let counted = std::thread::scope(|scope| {
+            let audio_thread = scope.spawn(|| {
+                let (mut l, mut r) = ([0.0f32; 256], [0.0f32; 256]);
+                let mut last = *player.engine.rig();
+                audio(|| {
+                    while !done.load(Ordering::Acquire) {
+                        if player.receive(&core) {
+                            litter.store(true, Ordering::Release);
+                        }
+                        player.render(&core, &mut l, &mut r, 0);
+                        core.store_telemetry(&player.engine.telemetry());
+                        if *player.engine.rig() != last {
+                            last = *player.engine.rig();
+                            taken.fetch_add(1, Ordering::Release);
+                        }
+                        up_to_date.store(true, Ordering::Release);
+                    }
+                });
+                counted()
+            });
+            for round in 0..48 {
+                rebuild(&core, round);
+                // Struck again: a rig may let nothing of the last one through.
+                core.hold_keys(&[low, low + 7, low + 12]);
+                // Now and then the next one comes before the engine has taken this one.
+                for _ in 0..if round % 4 == 0 { 0 } else { 12 } {
+                    up_to_date.store(false, Ordering::Release);
+                    let end = Instant::now() + Duration::from_secs(20);
+                    while !up_to_date.load(Ordering::Acquire) {
+                        assert!(Instant::now() < end, "the audio thread stands still");
+                        std::thread::sleep(Duration::from_micros(200));
+                    }
+                }
+                if litter.swap(false, Ordering::AcqRel) {
+                    core.sweep();
+                }
+            }
+            done.store(true, Ordering::Release);
+            audio_thread.join().unwrap()
+        });
+        assert_eq!(counted, 0, "{}: allocations or frees", kind.name());
+        let taken = taken.load(Ordering::Relaxed);
+        assert!(taken > 24, "{}: only {taken} rigs arrived", kind.name());
+        // And what the engine ends with is the sound.
+        for _ in 0..64 {
+            player.receive(&core);
+            player.render(&core, &mut [0.0; 256], &mut [0.0; 256], 0);
+        }
+        assert_eq!(player.engine.rig().boxes.map(|b| b.map(|b| b.device)), core.doc().rig.boxes.map(|b| b.map(|b| b.device)));
         core.shutdown();
     }
 }

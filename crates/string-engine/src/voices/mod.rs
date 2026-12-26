@@ -7,6 +7,8 @@
 //!                                   └─ magnetic pickup ── hum ─────────────────────────────────┘
 //! ```
 //!
+//! The microphones are heard apart from the cable as well: see [`Heard`].
+//!
 //! There are two [`Rig`]s for each kind of strings, as strings cannot be changed without allocating.
 //! A note that rings stays on the strings it was struck on; the next one is on the new ones. What
 //! the hands do with a string is in `hands.rs`, what is heard of the hands themselves in `noise.rs`.
@@ -20,7 +22,7 @@ pub use setup::Setup;
 
 use crate::kind::{Kind, MAX_STRINGS};
 use crate::player::Action;
-use crate::rack::{Mono, SILENCE, STEP};
+use crate::rig::{Mono, Stereo, SILENCE, STEP};
 use crate::telemetry::Telemetry;
 use noise::{Bursts, Hum, Mend};
 use string_model::{Body, Bow, Rig, StringSpec, Touch};
@@ -33,10 +35,12 @@ const FINGERS: usize = 2;
 
 /// How long the strings nobody plays go on ringing along once the last note is over (seconds).
 const LOOSE: f64 = 0.8;
+/// How much of a stopped string may lie between the bridge and a pickup.
+const REACH: f64 = 0.62;
 /// Steps between two looks at tuners that slip.
 const SLIPS: u32 = 64;
-/// Semitones a tuner is off at the most.
-const DRIFT: f32 = 0.14;
+/// Semitones a tuner is off at the most, with Drift all the way up: far less of it is far less.
+const DRIFT: f32 = 0.5;
 
 /// Goes somewhere in a straight line.
 #[derive(Clone, Copy, Debug, Default)]
@@ -129,6 +133,8 @@ pub struct Voices {
     phase: f32,
     /// The tone knob as it was last turned, wheels included.
     tone: f32,
+    /// Metres from the bridge that a pickup may be: see [`Self::reach`].
+    within: f64,
     blend: Ramp,
     hollow: Ramp,
     steps: u32,
@@ -141,6 +147,7 @@ pub struct Voices {
     made: usize,
     cable: Mono,
     side: Mono,
+    mics: Stereo,
 }
 
 impl Voices {
@@ -169,6 +176,7 @@ impl Voices {
             rock_hz: 5.0,
             phase: 0.0,
             tone: setup.tone,
+            within: kind.scale_length(),
             blend: Ramp::still(setup.blend),
             hollow: Ramp::still(f32::from(u8::from(setup::is_hollow(kind, setup.select)))),
             steps: 0,
@@ -179,6 +187,7 @@ impl Voices {
             made: 0,
             cable: SILENCE,
             side: SILENCE,
+            mics: [SILENCE; 2],
         };
         new.apply();
         new.reset();
@@ -210,8 +219,22 @@ impl Voices {
     fn listen(&mut self, tone: f32) {
         self.tone = tone;
         let s = &self.setup;
-        let pickup = setup::pickup(self.kind, s.select, tone, s.height);
+        let mut pickup = setup::pickup(self.kind, s.select, tone, s.height);
+        pickup.coils.iter_mut().for_each(|c| c.place = c.place.min(self.within));
         self.rigs.iter_mut().for_each(|r| r.set_pickup(&pickup));
+    }
+
+    /// Up the neck little of a string is left, and a pickup under the end of it would hear none of the
+    /// top notes. So it comes along as far as it must for the shortest string that is stopped.
+    fn reach(&mut self) {
+        let highest = self.courses.iter().filter(|c| c.hold == Hold::Free).map(|c| c.fret).fold(0.0, f32::max);
+        let within = REACH * self.kind.scale_length() * 2f64.powf(-f64::from(highest) / 12.0);
+        let pickup = setup::pickup(self.kind, self.setup.select, 0.5, 0.5);
+        let far = pickup.coils.iter().map(|c| c.place).fold(0.0, f64::max);
+        if within.min(far) != self.within.min(far) {
+            self.within = within;
+            self.listen(self.tone);
+        }
     }
 
     /// Hands on all strings, nothing sounds.
@@ -231,9 +254,12 @@ impl Voices {
 
     /// Silence at once. The pitch wheel stays where it is.
     pub fn reset(&mut self) {
+        self.within = self.kind.scale_length();
         self.settle();
         (self.lead, self.lowest) = (0, 0.0);
-        self.rigs.iter_mut().for_each(Rig::reset);
+        // Twice, as the first does not quite make a string new that was damped until it slept
+        // (string-model, December 26): the start of its next note was up to 16 % off.
+        (0..2).for_each(|_| self.rigs.iter_mut().for_each(Rig::reset));
         if let Some(body) = &mut self.body {
             body.reset();
         }
@@ -291,7 +317,7 @@ impl Voices {
 
     /// Starts a step: whatever moves slowly. `tone`: how far the wheels open the tone knob.
     pub fn begin(&mut self, tone: f32, plays: bool) {
-        (self.cable, self.side, self.made) = (SILENCE, SILENCE, 0);
+        (self.cable, self.side, self.mics, self.made) = (SILENCE, SILENCE, [SILENCE; 2], 0);
         if self.idle() && !plays {
             return;
         }
@@ -375,7 +401,7 @@ impl Voices {
     fn tune(&mut self) {
         let pitch = self.setup.tune / 440.0;
         for (s, key) in self.kind.tuning().iter().enumerate() {
-            let off = (self.courses[s].drift * self.setup.drift * DRIFT).clamp(-DRIFT, DRIFT);
+            let off = (self.courses[s].drift * self.setup.drift.powf(1.5) * DRIFT).clamp(-DRIFT, DRIFT);
             let hz = 440.0 * pitch * 2f64.powf((f64::from(*key) + f64::from(off) - 69.0) / 12.0);
             self.rigs.iter_mut().for_each(|r| r.string(s).tune(hz));
         }
@@ -411,6 +437,8 @@ impl Voices {
                 self.cable[from + i] = air * 0.5 * (l[i] + r[i]) + wire * piezo[i];
                 self.side[from + i] = air * 0.5 * (l[i] - r[i]);
             }
+            self.mics[0][from..until].copy_from_slice(&l[..n]);
+            self.mics[1][from..until].copy_from_slice(&r[..n]);
             return;
         }
         self.bursts.add(&mut heard[..n]);
@@ -424,11 +452,12 @@ impl Voices {
         self.cable[from..until].copy_from_slice(&heard[..n]);
     }
 
-    /// Finishes the step: the instrument in one channel, and half the difference of two microphones.
-    pub fn end(&mut self, hum: f32, plays: bool) -> (Mono, Mono) {
+    /// Finishes the step.
+    pub fn end(&mut self, hum: f32, plays: bool) -> Heard {
         self.run(STEP);
         self.hum.add(&mut self.cable, hum, plays || self.rigs.iter().any(|r| !r.is_idle()));
-        (self.cable, self.side)
+        let mics = if self.kind == Kind::Upright { self.mics } else { [self.cable; 2] };
+        Heard { cable: self.cable, side: self.side, mics }
     }
 
     /// Something happens now, at the frame [`run`](Self::run) got to.
@@ -439,7 +468,7 @@ impl Voices {
         }
         match *action {
             Action::Stop { string, fret, how, noise } => self.stop(string.into(), fret, how, noise),
-            Action::Damp { string, seconds, noise } => self.damp(string.into(), seconds, noise),
+            Action::Damp { string, seconds } => self.damp(string.into(), seconds),
             Action::Touch { string, node } => {
                 let c = self.courses[usize::from(string)];
                 let at = self.kind.scale_length() * 2f64.powf(-f64::from(c.fret + node) / 12.0);
@@ -469,13 +498,24 @@ impl Voices {
             }
             Action::Knock { place, strength } => {
                 if let Some(body) = self.body.as_mut().filter(|_| self.kind == Kind::Upright) {
-                    body.knock(place.into(), 0.9 * f64::from(strength), 0.2 + 0.45 * f64::from(place));
+                    body.knock(place.into(), 1.2 * f64::from(strength), 0.2 + 0.45 * f64::from(place));
                 }
             }
-            // The rest is for the rack.
+            // The rest is for the rig.
             Action::Splash { .. } | Action::Throw { .. } | Action::Foot { .. } => {}
         }
     }
+}
+
+/// What comes out of an instrument.
+pub struct Heard {
+    /// All of it in one channel, as its own knobs mix it.
+    pub cable: Mono,
+    /// Half of what the left microphone hears more than the right, as far as they are in the cable.
+    pub side: Mono,
+    /// The two microphones alone. An instrument that has none is heard through its cable here too: a rig made
+    /// for microphones must not be silent with it.
+    pub mics: Stereo,
 }
 
 /// Swing of a string that is struck as hard as it takes, in metres.

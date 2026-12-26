@@ -27,14 +27,37 @@ pub fn tip(kind: Kind, tool: Tool, hardness: f32) -> Tip {
     }
 }
 
-/// One stroke on one string. `ring_on`: how much of what still rings the finger leaves alone.
-pub fn pluck(kind: Kind, s: &Strike, ring_on: f64) -> Pluck {
+/// How much is heard of skin and pick on the windings, against what the model has for a tool: on a
+/// string that rings, and on a dead one, where it is half of the sound. A microphone in front of a
+/// double bass hears the finger; under an amp that brightens it, a pick needs little to be heard.
+const CONTACT: [(f64, f64); Kind::ALL.len()] = [(1.2, 1.0), (0.65, 0.4), (0.65, 0.48), (1.0, 1.0)];
+/// Fingertips on the thin strings of a guitar.
+const FINGERTIPS: f64 = 0.4;
+/// How much longer it goes on rubbing on a dead string than the model has it.
+const DEAD: f64 = 1.5;
+
+/// One stroke on one string. `ring_on`: how much of what still rings the finger leaves alone. `dead`:
+/// other fingers lie on it.
+pub fn pluck(kind: Kind, s: &Strike, ring_on: f64, dead: bool) -> Pluck {
+    let tip = tip(kind, s.tool, s.hardness);
+    let (rings, dies) = CONTACT[kind as usize];
+    let skin = if kind.is_guitar() && s.tool != Tool::Pick { FINGERTIPS } else { 1.0 };
+    // Soft flesh rolls over the windings, a nail and a pick catch on them.
+    let h = f64::from(s.hardness);
+    let brushes = if s.tool == Tool::Pick { (0.1 + 0.9 * h / LOOSELY).min(1.0) } else { 1.0 };
+    // A light touch glides where a hard one bites: the noise falls faster than the note does.
+    let bites = (f64::from(s.strength) / 0.5).powf(if dead { 1.0 } else { 0.8 });
+    let catches = (0.35 + 1.2 * h) * brushes * bites;
+    let scrape = (tip.scrape * catches * skin * if dead { dies } else { rings }).min(1.0);
+    // The harder it goes, the sooner it is over the string.
+    let rub = tip.rub * if dead { DEAD } else { 1.0 } * (1.25 - 0.5 * f64::from(s.strength));
+    let tip = Tip { scrape, rub, ..tip };
     Pluck {
         place: s.place.into(),
         strength: s.strength.into(),
         // Little by little: only a finger that hooks under the string pulls it off the board.
         angle: STEEPEST * f64::from(s.snap.clamp(0.0, 1.0)).powf(1.2),
-        tip: tip(kind, s.tool, s.hardness),
+        tip,
         ring_on,
     }
 }

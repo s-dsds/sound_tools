@@ -20,7 +20,7 @@ use bass_fx::parts::{clamp, guard, out, peak_of, unit, Pair, Tail};
 use std::f64::consts::TAU;
 
 /// Hz under which nothing goes into the room: a room full of bass is mud.
-const LOW_CUT: f64 = 130.0;
+const LOW_CUT: f64 = 200.0;
 
 /// Gains of the dry and of the wet sound. In the middle both are whole: up to there the effect comes in,
 /// from there on the dry sound goes away, so that the same knob serves in a row and as a send.

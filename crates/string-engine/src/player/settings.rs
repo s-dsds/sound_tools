@@ -2,8 +2,8 @@
 
 use super::action::Tool;
 use crate::kind::Kind;
-use crate::params::{self, bass, chord, groove, hand, play, wah, Block, Values};
-use crate::params::{BASS, CHORD, GROOVE, HAND, PLAY, WAH};
+use crate::params::{self, bass, chord, foot, groove, hand, play, Block, Values};
+use crate::params::{BASS, CHORD, FOOT, GROOVE, HAND, PLAY};
 use dsp_kit::rates::RATE_BEATS;
 
 /// What overlapping notes do.
@@ -25,7 +25,7 @@ pub enum Direction { Alternate, ByBeat, Down, Up }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Motion { Pedal, Touch, Beat, Strokes, Groove }
 
-/// Positions in `params::play::TARGETS` the player itself moves; the others are the rack's.
+/// Positions in `params::play::TARGETS` the player itself moves; the others are the rig's.
 pub mod target {
     pub const VIBRATO: usize = 1;
     pub const WAH: usize = 2;
@@ -39,6 +39,8 @@ pub struct Settings {
     pub style: u8,
     pub latch: bool,
     pub touch: bool,
+    /// Under and over these velocities the touch picks another style.
+    pub borders: (f32, f32),
     pub velocity: f32,
     pub legato: Legato,
     pub slide: f32,
@@ -102,6 +104,7 @@ impl Settings {
             style: get(&PLAY, play::STYLE) as u8,
             latch: on(&PLAY, play::LATCH),
             touch: on(&PLAY, play::TOUCH),
+            borders: (get(&PLAY, play::SOFT), get(&PLAY, play::HARD)),
             velocity: get(&PLAY, play::VELOCITY),
             legato: match get(&PLAY, play::LEGATO) as u8 {
                 0 => Legato::Off,
@@ -154,19 +157,19 @@ impl Settings {
             mute: get(&HAND, hand::MUTE),
             chop: ms(&HAND, hand::LENGTH),
             release: ms(&HAND, hand::RELEASE),
-            // Instruments without a pedal keep it at its default, which is off.
-            wah: on(&WAH, wah::ON),
-            motion: match get(&WAH, wah::MOTION) as u8 {
+            // Whether there is a wah to stand on is a matter of the rig: see `Player::stand_on`.
+            wah: false,
+            motion: match get(&FOOT, foot::MOTION) as u8 {
                 0 => Motion::Pedal,
                 1 => Motion::Touch,
                 2 => Motion::Beat,
                 3 => Motion::Strokes,
                 _ => Motion::Groove,
             },
-            pedal: get(&WAH, wah::PEDAL),
-            depth: get(&WAH, wah::DEPTH),
-            rock: RATE_BEATS[(get(&WAH, wah::RATE) as usize).min(RATE_BEATS.len() - 1)],
-            foot: ms(&WAH, wah::FOOT),
+            pedal: 0.4,
+            depth: get(&FOOT, foot::DEPTH),
+            rock: RATE_BEATS[(get(&FOOT, foot::RATE) as usize).min(RATE_BEATS.len() - 1)],
+            foot: ms(&FOOT, foot::SPEED),
             groove: on(&GROOVE, groove::ON),
             slot: get(&GROOVE, groove::SLOT) as u8,
             key_sync: on(&GROOVE, groove::SYNC),

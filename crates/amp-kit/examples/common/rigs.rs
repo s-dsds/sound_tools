@@ -50,7 +50,7 @@ pub const RIGS: [Rig; 15] = [
         "tape speed=15_ips drive=0.45 age=0.4 level=-1.5",
     ]),
     rig("ja_wah", "Tin Roof Wah", For::Wacka, &[
-        "wah model=Clyde pedal=0.45",
+        "wah model=Velvet pedal=0.45",
         "amp_tweed drive=0.2 bass=0.35 age=0.5",
         "cab_open12 mic=0.5 age=0.6",
         "console voice=Jamaican drive=0.45 lowcut=120",
@@ -104,7 +104,7 @@ pub const RIGS: [Rig; 15] = [
     ]),
     rig("us_stakeout", "Night Shift", For::Wacka, &[
         "squeeze amount=0.4 speed=0.5",
-        "wah model=Shaft pedal=0.45",
+        "wah model=Prowler pedal=0.45",
         "amp_black drive=0.25 bass=0.4 mid=0.6 treble=0.4 age=0.4",
         "cab_open212 mic=0.45 age=0.5",
         "console voice=British drive=0.35 lowcut=100",

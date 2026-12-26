@@ -33,7 +33,7 @@ fn mouth(s: &WahSettings) -> (f64, f64, f64, f64) {
 
 #[test]
 fn a_wah_closes_its_mouth_at_the_heel_and_sings_at_the_toe() {
-    for model in [WahModel::Weeper, WahModel::Shaft, WahModel::Clyde] {
+    for model in [WahModel::Weeper, WahModel::Prowler, WahModel::Velvet] {
         let (heel, toe) = (mouth(&wah(model, 0.0)), mouth(&wah(model, 1.0)));
         let s = wah(model, 0.0);
         assert!((heel.0 / f64::from(s.heel)).log2().abs() < 0.08, "{model:?}: {heel:?}");
@@ -41,7 +41,7 @@ fn a_wah_closes_its_mouth_at_the_heel_and_sings_at_the_toe() {
         // As in the inductor circuit: sharp and nasal below, wide above, over lows that stay put.
         assert!(heel.2 > 1.4 * toe.2, "{model:?}: {heel:?} and {toe:?}");
         assert!(heel.1 > 4.0 && toe.1 > 4.0, "{model:?}: {heel:?} and {toe:?}");
-        if model != WahModel::Shaft {
+        if model != WahModel::Prowler {
             assert!((heel.3 - toe.3).abs() < 2.0, "{model:?}: {heel:?} and {toe:?}");
         }
     }
@@ -69,7 +69,7 @@ fn a_foot_can_stamp_as_fast_as_it_likes() {
 fn hiss_through_a_wah_is_a_vowel_that_opens() {
     let mut rng = Rng(5);
     let hiss: Vec<f32> = (0..24_000).map(|_| 0.2 * rng.noise()).collect();
-    for model in [WahModel::Weeper, WahModel::Shaft, WahModel::Clyde] {
+    for model in [WahModel::Weeper, WahModel::Prowler, WahModel::Velvet] {
         let at = |pedal: f32| {
             let mut x = hiss.clone();
             let mut u = Wah::new(SR);
@@ -90,7 +90,7 @@ fn the_auto_wah_opens_wider_for_louder_notes() {
         let mut u = Wah::new(SR);
         let mut most = 0.0f32;
         each(&mut pluck(110.0, level, SR, 24_000), |_, x| {
-            u.set(&WahSettings { model: WahModel::AutoMu, pedal: 0.0, ..Default::default() });
+            u.set(&WahSettings { model: WahModel::Envelope, pedal: 0.0, ..Default::default() });
             u.process(x);
             most = most.max(u.peak_hz());
         });

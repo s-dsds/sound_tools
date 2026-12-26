@@ -7,10 +7,11 @@
 use super::action::{Action, Event, Landing, Queue, Strike, Tool};
 use super::gesture::{Cx, Gesture, Holder};
 use super::plan::{bent, scratch, sweeps, Plan, HURRIED};
-use super::styles::{Ending, Grip, Into, Length, Means, With};
+use super::settings::{Settings, USUAL};
+use super::styles::{Ending, Grip, Into, Length, Manner, Means, With};
 use super::voicing::Shape;
 use super::wire::Wire;
-use crate::kind::MAX_STRINGS;
+use crate::kind::{Kind, MAX_STRINGS};
 
 /// A string and what the hands mean to do with it.
 #[derive(Clone, Copy, Debug, Default)]
@@ -45,6 +46,51 @@ pub(super) const PUSHES: f32 = 0.03;
 /// From the scratch to the chop of a double, which is a sixteenth unless that is too fast or slow.
 const CHKA: (f32, f32) = (0.055, 0.18);
 
+/// How one string of a stroke is met, against the others of it.
+#[derive(Clone, Copy)]
+pub(super) struct Met {
+    weight: f32,
+    /// Added to Place, Attack and the way the pull goes.
+    place: f32,
+    hardness: f32,
+    snap: f32,
+    /// Its number, for the dice.
+    which: u32,
+}
+
+impl Met {
+    pub(super) const fn plain(weight: f32, which: u32) -> Self {
+        Self { weight, place: 0.0, hardness: 0.0, snap: 0.0, which }
+    }
+
+    /// `u`: 0 for the first string of the stroke, 1 for the last. The arm turns around its elbow: it
+    /// meets the first string with all its speed and a stiff pick, that slows it and turns the pick,
+    /// and it crosses the high strings nearer to the bridge than the low ones. No two of them have
+    /// the same colour, or together they ring like one piece of metal.
+    fn in_passing(u: f32, string: usize, accent: f32, which: u32) -> Self {
+        let first = 1.5 * (1.0 - u) * (1.0 - u) - 0.5;
+        Self {
+            weight: 1.0 + (0.1 + 0.35 * accent) * first,
+            place: 0.025 * (string as f32 - 2.5),
+            hardness: 0.1 * first,
+            snap: 0.1 * (1.0 - u),
+            which,
+        }
+    }
+}
+
+/// Seconds a hand takes from the first to the last of `n` strings: harder is faster.
+pub fn across(kind: Kind, s: &Settings, m: &Manner, n: usize, level: f32) -> f32 {
+    let whole = if kind.is_guitar() { s.strum * m.strum * (1.35 - 0.45 * level) } else { 0.006 };
+    // Strum Time is over all strings of the set; over a part of them the hand is quicker.
+    whole * ((n as f32 - 1.0).max(0.0) / (s.strings.1 - s.strings.0 - 1).max(1) as f32).min(1.0)
+}
+
+/// The part of that time after which it is at `u`, 0..=1, of its strings: an arm gets faster on its way.
+pub fn on_the_way(u: f64) -> f64 {
+    u * (1.25 - 0.25 * u)
+}
+
 pub struct Hands {
     strings: usize,
     pub(super) queue: Queue,
@@ -74,7 +120,7 @@ impl Hands {
         self.queue.clear();
         for s in 0..self.strings {
             let _ = self.queue.push(frame, Event::Do(Action::Bow { string: s as u8, force: 0.0, speed: 0.0, place: 0.1, seconds: 0.01 }));
-            let _ = self.queue.push(frame, Event::Do(Action::Damp { string: s as u8, seconds: 0.05, noise: 0.0 }));
+            let _ = self.queue.push(frame, Event::Do(Action::Damp { string: s as u8, seconds: 0.05 }));
         }
         let _ = self.queue.push(frame, Event::Do(Action::Throw { on: false }));
     }
@@ -125,7 +171,7 @@ impl Hands {
             let place = f32::from(g.shape.played().next().map_or(0, |(_, f)| f)) / 11.0;
             let at = g.at.max(cx.now);
             self.push(at, Action::Knock { place: place.clamp(0.0, 1.0), strength: cx.s.level(g.level) });
-            self.put(at, Event::Stroke { style: g.style, up: g.up, place: 0.0 });
+            self.put(at, Event::Stroke { style: g.style, up: g.up, place: 0.0, velocity: g.level });
             return at;
         }
         let plan = Plan::new(cx, g, &self.courses);
@@ -146,13 +192,17 @@ impl Hands {
             self.sweep(cx, &Plan { g: &scratch, shape: Shape::NONE, over, ..plan }, at, (chord - at) * 2 / 3);
             at = chord;
         }
+        if g.joins.is_none() {
+            // Before its first string: what is struck from here on is part of it.
+            let place = cx.s.place + m.place;
+            self.put(at.max(cx.now), Event::Stroke { style: g.style, up: g.up, place, velocity: g.level });
+        }
         let last = self.sweep(cx, &plan, at, u64::MAX);
         // The step of a pattern is as long as it is from its chord on, not from the scratch.
         let late = at - plan.at;
         let at = at.max(cx.now);
         self.end(cx, &plan, at, last, late);
         if g.joins.is_none() {
-            self.put(at, Event::Stroke { style: g.style, up: g.up, place: cx.s.place + m.place });
             self.besides(cx, g, plan.over, at);
         }
         at
@@ -189,7 +239,7 @@ impl Hands {
                 // Its finger leaves now. If the pick is not there yet, that is heard.
                 if !stays && at > start + cx.frames(HURRIED) {
                     self.lift_bow(s, start);
-                    self.push(start, Action::Damp { string: s as u8, seconds: LEFT, noise: 0.0 });
+                    self.push(start, Action::Damp { string: s as u8, seconds: LEFT });
                 }
             } else if let (Some(seconds), Some(fret @ 1..), true) = (g.slides, p.shape.fret(s), rest.fret > 0.0) {
                 // Not struck this time, but its finger is one of the hand that slides.
@@ -204,7 +254,7 @@ impl Hands {
                 }
             } else {
                 // Notes join up: the old one goes as the new one comes, and what was a mistake at once.
-                self.quiet(cx, s, at.max(start), if g.known && g.joins.is_some() { MISTAKEN } else { LEFT });
+                self.quiet(s, at.max(start), if g.known && g.joins.is_some() { MISTAKEN } else { LEFT });
             }
         }
     }
@@ -217,10 +267,10 @@ impl Hands {
     }
 
     /// Damps a string that has nothing to do with what comes.
-    pub(super) fn quiet(&mut self, cx: &Cx, s: usize, at: u64, seconds: f32) {
+    pub(super) fn quiet(&mut self, s: usize, at: u64, seconds: f32) {
         let string = s as u8;
         self.lift_bow(s, at);
-        self.push(at, Action::Damp { string, seconds, noise: 0.2 * cx.s.noise });
+        self.push(at, Action::Damp { string, seconds });
         (self.courses[s].holder, self.courses[s].leaves) = (Holder::Nobody, Some(at));
     }
 
@@ -234,24 +284,24 @@ impl Hands {
     pub(super) fn dead(&mut self, at: u64, s: usize, seconds: f32, strike: Strike) {
         let string = s as u8;
         self.lift_bow(s, at);
-        self.push(at, Action::Damp { string, seconds, noise: 0.0 });
+        self.push(at, Action::Damp { string, seconds });
         self.push(at, Action::Strike { string, strike });
         // What rang on it before is over when this happens, and not before.
         (self.courses[s].holder, self.courses[s].leaves) = (Holder::Nobody, Some(at));
     }
 
     /// How the right hand strikes a string that is stopped at `fret`.
-    pub(super) fn strike(&self, cx: &Cx, g: &Gesture, tool: Tool, fret: f32, weight: f32, which: u32) -> Strike {
+    pub(super) fn strike(&self, cx: &Cx, g: &Gesture, tool: Tool, fret: f32, met: Met) -> Strike {
         let (m, s) = (&g.manner, cx.s);
         let level = s.level(g.level);
         let up = if g.up { 1.0 } else { 0.0 };
-        let miss = |what: u32| g.dice.miss(what + which) * s.human;
+        let miss = |what: u32| g.dice.miss(what + met.which) * s.human;
         Strike {
             tool,
-            place: s.metres(cx.kind, s.place + m.place + 0.06 * up + 0.05 * miss(SPOT), fret),
-            hardness: s.hardness(tool, m.hardness + 0.05 * up, level),
-            strength: (s.strength(cx.dig, level) * m.strength * weight * (1.0 - 0.18 * up) * (1.0 + 0.15 * miss(PULL))).clamp(0.02, 1.0),
-            snap: m.snap,
+            place: s.metres(cx.kind, s.place + m.place + met.place + 0.06 * up + 0.05 * miss(SPOT), fret),
+            hardness: s.hardness(tool, m.hardness + met.hardness + 0.05 * up, level),
+            strength: (s.strength(cx.dig, level) * m.strength * met.weight * (1.0 - 0.18 * up) * (1.0 + 0.15 * miss(PULL))).clamp(0.02, 1.0),
+            snap: (m.snap + met.snap).min(1.0),
             palm: (cx.mute + m.palm).clamp(0.0, 1.0),
             up: g.up,
         }
@@ -274,7 +324,7 @@ impl Hands {
                 continue;
             }
             self.call_off(s, t);
-            let strike = self.strike(cx, g, tool, self.finger(s, t), 0.45 + 0.1 * i as f32, 10 + i as u32);
+            let strike = self.strike(cx, g, tool, self.finger(s, t), Met::plain(0.45 + 0.1 * i as f32, 10 + i as u32));
             self.dead(t, s, 0.05, Strike { palm: strike.palm.max(0.2), ..strike });
         }
     }
@@ -293,12 +343,9 @@ impl Hands {
         if g.up {
             strings.reverse();
         }
-        // Harder is faster; and no two are the same.
-        let level = cx.s.level(g.level);
-        let across = if cx.kind.is_guitar() { cx.s.strum * m.strum * (1.35 - 0.45 * level) } else { 0.006 };
-        // Strum Time is over all strings of the set; over a part of them the hand is quicker.
-        let part = (n as f32 - 1.0).max(0.0) / (cx.s.strings.1 - cx.s.strings.0 - 1).max(1) as f32;
-        let across = f64::from(across * part.min(1.0) * (1.0 + 0.3 * cx.s.human * g.dice.miss(TIME))) * cx.sample_rate;
+        let across = across(cx.kind, cx.s, m, n, cx.s.level(g.level));
+        // No two are the same.
+        let across = f64::from(across * (1.0 + 0.3 * cx.s.human * g.dice.miss(TIME))) * cx.sample_rate;
         let across = across.min(most as f64);
         // Slides and the like are of the whole hand: as far as the lowest finger can go.
         let room = shape.position() - 1;
@@ -307,29 +354,28 @@ impl Hands {
         let mut last = at.max(cx.now);
         for (i, &s) in strings.iter().enumerate() {
             let u = if n > 1 { i as f64 / (n - 1) as f64 } else { 0.0 };
-            // A swinging arm gets faster on its way.
-            let t = from + (across * u * (1.25 - 0.25 * u)).round() as u64;
+            let t = from + (across * on_the_way(u)).round() as u64;
             let past = t < cx.now;
             let t = t.max(cx.now);
             last = last.max(t);
-            // The first strings get more, the sum stays.
-            let weight = 1.0 + 0.35 * cx.s.accent * (1.0 - 2.0 * u as f32) * if n > 1 { 1.0 } else { 0.0 };
+            let passes = n > 1 && cx.kind.is_guitar();
+            let met = if passes { Met::in_passing(u as f32, s, cx.s.accent, i as u32) } else { Met::plain(1.0, i as u32) };
             match shape.fret(s) {
                 Some(fret) if p.rings[s] => self.refinger(cx, g, s, fret, room),
-                Some(fret) => self.pluck(cx, g, s, fret, room, weight, at, t, i as u32),
+                Some(fret) => self.pluck(cx, g, s, fret, room, met, at, t),
                 // Went by before the keys were all there: too late for a string that only clicks.
                 None if past && g.joins.is_some() => {
                     if self.sings(s) {
-                        self.quiet(cx, s, cx.now, LEFT);
+                        self.quiet(s, cx.now, LEFT);
                     }
                 }
                 None => {
                     let Means::Pluck(tool) = m.means else { continue };
                     let (weight, seconds) = match m.grip {
-                        Grip::Dead(seconds) => (weight, seconds),
-                        _ => (weight * 0.4, 0.03),
+                        Grip::Dead(seconds) => (met.weight, seconds),
+                        _ => (met.weight * 0.4, 0.03),
                     };
-                    let strike = self.strike(cx, g, tool, self.finger(s, t), weight, i as u32);
+                    let strike = self.strike(cx, g, tool, self.finger(s, t), Met { weight, ..met });
                     self.dead(t, s, seconds, strike);
                 }
             }
@@ -347,7 +393,7 @@ impl Hands {
 
     /// One string of the chord, or the note of a bass. `at`: the start of the stroke.
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn pluck(&mut self, cx: &Cx, g: &Gesture, s: usize, fret: i8, room: i8, weight: f32, at: u64, t: u64, which: u32) {
+    pub(super) fn pluck(&mut self, cx: &Cx, g: &Gesture, s: usize, fret: i8, room: i8, met: Met, at: u64, t: u64) {
         let m = &g.manner;
         let string = s as u8;
         let to = f32::from(fret);
@@ -386,7 +432,9 @@ impl Hands {
                 self.push(t, under(frets));
                 start = to - frets;
                 let lands = at.max(cx.now) + cx.frames(after);
-                let how = Landing::Hammer((0.1 + 0.93 * cx.s.level(g.level)).min(0.9));
+                // The board gives a soft hammer more than it asked for, so it asks for less.
+                let force = 0.82 * (cx.s.level(g.level) / USUAL).powf(1.9);
+                let how = Landing::Hammer(force.clamp(0.03, 1.0));
                 then = Some((lands.max(t + 1), Action::Stop { string, fret: to, how, noise: 0.5 * noise }));
             }
             // Nothing to slide from under the first fret but the open string.
@@ -408,7 +456,7 @@ impl Hands {
         }
         if let Grip::Dead(seconds) = m.grip {
             if let Means::Pluck(tool) = m.means {
-                let strike = self.strike(cx, g, tool, to, weight, which);
+                let strike = self.strike(cx, g, tool, to, met);
                 self.dead(t, s, seconds, strike);
             }
             return;
@@ -419,7 +467,7 @@ impl Hands {
             Means::Bow => self.push(t, self.bowed(cx, string, to, draw, 0.02 + 0.14 * (1.0 - draw))),
             Means::Pluck(tool) => {
                 self.lift_bow(s, t);
-                let strike = self.strike(cx, g, tool, start, weight, which);
+                let strike = self.strike(cx, g, tool, start, met);
                 self.push(t, Action::Strike { string, strike });
             }
             Means::Knock => {}
@@ -442,7 +490,7 @@ impl Hands {
         // A bow plays between the bridge and the fingerboard, whatever Place says of plucking.
         let place = cx.s.metres(cx.kind, 0.55 + 0.35 * cx.s.place, fret);
         let drawn = 0.5 * level + 0.5 * cx.dig;
-        Action::Bow { string, force: 0.3 + 0.5 * drawn, speed: 0.25 + 0.7 * drawn, place, seconds }
+        Action::Bow { string, force: 0.3 + 0.5 * drawn, speed: 0.18 + 0.62 * drawn, place, seconds }
     }
 
     /// Splash, echo, the flat hand, and vibrato.
@@ -464,7 +512,7 @@ impl Hands {
                 for s in beside.into_iter().flatten().filter(|s| *s < cx.kind.tuning().len()) {
                     if !(g.keep && self.sounds(s)) {
                         self.call_off(s, at);
-                        let strike = self.strike(cx, g, Tool::Palm, self.finger(s, at), strength, 9);
+                        let strike = self.strike(cx, g, Tool::Palm, self.finger(s, at), Met::plain(strength, 9));
                         self.dead(at, s, 0.06, Strike { snap: 1.0, ..strike });
                     }
                 }

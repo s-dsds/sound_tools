@@ -61,7 +61,7 @@ impl Player {
     /// The style for a key struck like this.
     pub(super) fn manner(&self, velocity: f32) -> (u8, Manner) {
         let style = self.style();
-        let style = if self.s.touch { styles::touched(self.kind, style, velocity) } else { style };
+        let style = if self.s.touch { styles::touched(self.kind, style, velocity, self.s.borders) } else { style };
         (style, *styles::manner(self.kind, style))
     }
 

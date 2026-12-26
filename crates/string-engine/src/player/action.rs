@@ -65,8 +65,8 @@ pub enum Action {
     /// the finger: a click on a fret, a squeak along a wound string.
     Stop { string: u8, fret: f32, how: Landing, noise: f32 },
     /// The fingers go soft: the string dies within `seconds` (to -60 dB) and stays damped until
-    /// the next Stop. `noise`: of the hand coming off.
-    Damp { string: u8, seconds: f32, noise: f32 },
+    /// the next Stop. The string itself says what is heard of the hand coming off.
+    Damp { string: u8, seconds: f32 },
     /// A finger touches the string at a node, `node` frets above the stop, for a harmonic. It is
     /// there until this comes with 0, or until the next Stop or Damp.
     Touch { string: u8, node: f32 },
@@ -114,8 +114,8 @@ impl Action {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Event {
     Do(Action),
-    /// The hand starts a stroke.
-    Stroke { style: u8, up: bool, place: f32 },
+    /// The hand starts a stroke, asked for with this velocity.
+    Stroke { style: u8, up: bool, place: f32, velocity: f32 },
 }
 
 /// Movements to come, in order of time; what was put in first comes first at the same frame.
@@ -194,7 +194,7 @@ mod tests {
     use super::*;
 
     fn damp(string: u8) -> Event {
-        Event::Do(Action::Damp { string, seconds: 0.1, noise: 0.0 })
+        Event::Do(Action::Damp { string, seconds: 0.1 })
     }
 
     #[test]
