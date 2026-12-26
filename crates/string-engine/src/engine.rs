@@ -87,7 +87,7 @@ impl Engine {
         // Keys count from the next step on. So do the beats of patterns, or the step on a beat would
         // be struck before the chord that comes with it is known.
         player.lag(STEP as u64);
-        let board = rig::words::start(kind);
+        let board = rig::words::start(kind, 0);
         let mut rig = Runner::new(sr);
         rig.change(&mut RigChange::whole(&board.rig, &values, sr), true);
         player.stand_on(rig::wah(&board.rig, &board.knobs));

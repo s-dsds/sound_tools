@@ -80,7 +80,7 @@ fn corner(x: &[[f32; 2]]) -> f32 {
 
 /// Nothing but a cable, whatever the instrument starts with.
 fn plain(kind: Kind) -> Patch {
-    let off = ["amp_on", "comp_on", "wah_on", "spring_on", "amp_cab", "amp_direct", "room_mix", "tape_on"];
+    let off = ["amp_on", "comp_on", "wah_on", "spring_on", "amp_cab", "amp_direct", "room_mix", "desk_on", "tape_on"];
     off.iter().fold(Patch::init(kind), |p, key| p.with(key, 0.0))
 }
 
@@ -296,8 +296,8 @@ fn echoes_only_leaves_the_dry_sound_alone() {
 }
 
 #[test]
-fn a_throw_and_a_splash_are_heard_though_everything_is_off() {
-    let mut b = Bench::of(&plain(Kind::Roots));
+fn a_throw_and_a_splash_are_heard_though_nothing_else_goes_in() {
+    let mut b = Bench::of(&plain(Kind::Roots).on(&["echo"]).with("echo_send", 0.0));
     b.rig.throw(true);
     b.run(300, Some(110.0));
     b.rig.throw(false);
@@ -310,7 +310,7 @@ fn a_throw_and_a_splash_are_heard_though_everything_is_off() {
     b.now.throw = false;
     b.run(20, None);
     assert!(peak(&b.run(3000, None)) > 0.05);
-    let mut b = Bench::of(&plain(Kind::Offbeat));
+    let mut b = Bench::of(&plain(Kind::Offbeat).on(&["spring"]));
     b.rig.splash(1.0);
     assert!(peak(&b.run(3000, None)) > 0.02, "the tank crashes");
 }

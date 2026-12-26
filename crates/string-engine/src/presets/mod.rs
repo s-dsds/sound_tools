@@ -8,6 +8,14 @@
 //!     .plays(0, "Steppers", Grid::Sixteenth, "finger*90 . . finger:fifth*75 | . . mute:third=2 .")
 //! ```
 //!
+//! Every sound is written once and built in every take of its instrument ([`crate::takes`]). What differs between
+//! them is mostly said where the instrument starts; words that only one take of a sound needs stand in `only`, and
+//! `loud` has a volume for each take, in their order:
+//!
+//! ```ignore
+//! preset("Dry Cut", "Reggae").all(&[("hand_length", 48.0)]).only("worn", |p| p.with("amp_treble", 0.7)).loud([1.5, 2.0])
+//! ```
+//!
 //! What patterns are written in is said at [`pattern`]. `cargo run --release -p string-engine
 //! --example instrument-render -- <directory> groove` plays the first patterns of each instrument,
 //! and `--example instrument-probe` measures.
@@ -21,21 +29,28 @@ use crate::kind::Kind;
 use crate::patch::{Degree, Grid, Groove, Part, Patch, Step, Stroke, STEPS};
 use std::sync::LazyLock;
 
-/// The factory sounds of an instrument, the starting point first. Built on first use, not for the
-/// audio thread.
+/// The factory sounds of an instrument in its first take, the starting point first. Built on first use, not for
+/// the audio thread.
 pub fn factory_patches(kind: Kind) -> &'static [Patch] {
-    static PATCHES: LazyLock<[Vec<Patch>; Kind::ALL.len()]> = LazyLock::new(|| {
-        Kind::ALL.map(|kind| {
-            let all = match kind {
-                Kind::Upright => upright::all(),
-                Kind::Offbeat => offbeat::all(),
-                Kind::Wacka => wacka::all(),
-                Kind::Roots => roots::all(),
-            };
-            std::iter::once(Patch::init(kind)).chain(all).collect()
-        })
+    &factory_takes(kind)[0]
+}
+
+/// The factory sounds in all takes of the instrument: the same ones at the same places.
+pub fn factory_takes(kind: Kind) -> &'static [Vec<Patch>] {
+    static PATCHES: LazyLock<[Vec<Vec<Patch>>; Kind::ALL.len()]> = LazyLock::new(|| {
+        Kind::ALL.map(|kind| (0..kind.takes().len().max(1)).map(|take| written(kind, take)).collect())
     });
     &PATCHES[kind as usize]
+}
+
+fn written(kind: Kind, take: usize) -> Vec<Patch> {
+    let all = match kind {
+        Kind::Upright => upright::all(take),
+        Kind::Offbeat => offbeat::all(take),
+        Kind::Wacka => wacka::all(take),
+        Kind::Roots => roots::all(take),
+    };
+    std::iter::once(Patch::recorded(kind, take, "Init", "Init")).chain(all).collect()
 }
 
 /// Shorthand. All of it panics on names that do not exist: a test builds every patch.
@@ -47,6 +62,17 @@ impl Patch {
     /// Turns a block on and sets some of its values by the second half of their keys.
     fn unit(self, block: &str, values: &[(&str, f32)]) -> Self {
         values.iter().fold(self.on(&[block]), |p, (key, v)| p.with(&format!("{block}_{key}"), *v))
+    }
+    /// What only one take has, by its key.
+    fn only(self, take: &str, more: impl FnOnce(Self) -> Self) -> Self {
+        let place = self.kind.take_named(take).unwrap_or_else(|| panic!("{:?} has no take {take:?}", self.kind));
+        if usize::from(self.take) == place { more(self) } else { self }
+    }
+    /// The volume of each take.
+    fn loud<const TAKES: usize>(self, volumes: [f32; TAKES]) -> Self {
+        assert_eq!(TAKES, self.kind.takes().len(), "{} needs a volume for each take", self.name);
+        let volume = volumes[usize::from(self.take)];
+        self.with("master_volume", volume)
     }
     /// Puts a [`pattern`] in a slot, from 0.
     fn plays(self, slot: usize, name: &str, grid: Grid, steps: &str) -> Self {
@@ -137,6 +163,22 @@ mod tests {
     fn nonsense_is_not_read() {
         for word in ["fingr", "finger:eleventh", "finger*loud", "finger*120", "finger>2", "finger=", "finger+-1", "*80", "finger%-3"] {
             assert_eq!(read(Kind::Roots, word), None, "{word}");
+        }
+    }
+
+    #[test]
+    fn a_sound_has_the_same_name_place_and_patterns_in_every_take() {
+        for kind in Kind::ALL {
+            let takes = factory_takes(kind);
+            assert_eq!(takes.len(), kind.takes().len());
+            for (i, take) in takes.iter().enumerate() {
+                assert_eq!(take.len(), takes[0].len());
+                for (p, first) in take.iter().zip(&takes[0]) {
+                    assert_eq!((usize::from(p.take), p.origin.as_str()), (i, p.name.as_str()));
+                    assert_eq!((&p.name, &p.category), (&first.name, &first.category));
+                    assert_eq!(p.grooves, first.grooves, "{kind:?} {}", p.name);
+                }
+            }
         }
     }
 

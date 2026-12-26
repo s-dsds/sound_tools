@@ -1,8 +1,9 @@
-//! Whole rigs to start from.
+//! Whole rigs to start from. They are dry: no echo, no springs, no room. Those stand behind the instrument, in an
+//! effect of their own.
 //!
 //! Each is written down as its boxes, with the knobs that do not stand as they come out of the carton, and
-//! its cables as chains: `in > desk > cut > out | desk > echo*0.4 > tank > echo*0.5` is a desk, a filter
-//! behind it, and an echo beside it that gets 40 % of the desk, feeds the springs, and hears them again. A
+//! its cables as chains: `in > desk > cut > out | desk > fuzz*0.4 > small > out*0.5` is a desk, a filter
+//! behind it, and a fuzz beside it that gets 40 % of the desk and goes out through a small amp at half its level. A
 //! number belongs to the cable that leads there. Knobs are in the units of the device's table, choices go by
 //! their label with `_` for a space.
 
@@ -71,14 +72,14 @@ struct Recipe {
     /// What the cables call it, the key of the device, and its knobs.
     boxes: &'static [(&'static str, &'static str, &'static str)],
     cables: &'static str,
-    /// What the wheel and the pressure move when they are on the rig, and how far: "desk > echo" or
+    /// What the wheel and the pressure move when they are on the rig, and how far: "desk > fuzz" or
     /// "cut.low".
     hands: [(&'static str, f32); 2],
 }
 
 const NONE: (&str, f32) = ("", 0.0);
 
-/// "desk > echo": the cable between two boxes.
+/// "desk > fuzz": the cable between two boxes.
 fn end(names: &[&str], name: &str) -> Option<End> {
     match name {
         "in" => Some(End::Input(0)),
@@ -158,68 +159,46 @@ const RECIPES: &[Recipe] = &[
         name: "Kingston Skank",
         group: Jamaica,
         fits: Guitars,
-        about: "A clean combo close to the desk, a little spring, a tape pushed hard: the chop between the beats.",
+        about: "A clean combo close to the desk, a tape pushed hard: the chop between the beats.",
         boxes: &[
             ("comp", "squeeze", "amount=0.35 speed=0.4"),
             ("amp", "amp_black", "drive=0.25 bass=0.3 mid=0.6 treble=0.5 age=0.4"),
             ("cab", "cab_open212", "mic=0.45 age=0.5"),
             ("desk", "console", "voice=Jamaican drive=0.35 lowcut=160 mid_hz=1500 mid=3"),
-            ("tank", "spring", "decay=1.8 drip=0.5 tone=0.4 mix=0.16"),
             ("tape", "tape", "speed=15_ips drive=0.45 age=0.35 bump=0.3 level=1"),
         ],
-        cables: "in > comp > amp > cab > desk > tank > tape > out",
-        hands: [("tank.mix", 0.45), ("amp.drive", 0.7)],
+        cables: "in > comp > amp > cab > desk > tape > out",
+        hands: [("desk.drive", 0.8), ("amp.drive", 0.7)],
     },
     Recipe {
-        name: "Four Track Dub",
+        name: "Slow Notches",
         group: Jamaica,
         fits: Guitars,
-        about: "A slow deep phaser, three tape heads with their springs, the lows cut in front of the last tape.",
+        about: "A slow deep phaser, the lows cut in front of a tired tape: a chop that wanders.",
         boxes: &[
             ("amp", "amp_black", "drive=0.25 bass=0.3 mid=0.6 age=0.4"),
             ("cab", "cab_open12", "mic=0.5 age=0.5"),
             ("phase", "phaser", "voice=Deep_Twin rate=0.08 depth=0.8 feedback=0.35 width=0.5"),
-            ("heads", "three_heads", "heads=1_+_3 time=1/8 feedback=0.55 tone=0.35 wear=0.5 spring=0.5 mix=1"),
             ("cut", "isolator", "low=0.35 highpass=100_Hz"),
             ("desk", "console", "voice=Jamaican drive=0.4"),
             ("tape", "tape", "speed=15_ips drive=0.45 age=0.4"),
         ],
-        cables: "in > amp > cab > phase > cut > desk > tape > out | phase > heads*0.55 > cut",
-        hands: [("phase > heads", 1.4), ("cut.low", 0.0)],
-    },
-    Recipe {
-        name: "Round and Round",
-        group: Jamaica,
-        fits: Both,
-        about: "Echo into isolator into springs and back into the echo. The dry sound goes past it all.",
-        boxes: &[
-            ("desk", "console", "voice=Jamaican drive=0.35"),
-            ("echo", "tape_echo", "time=1/8. feedback=0.25 tone=0.35 wear=0.45 duck=0.35 width=0.5 mix=1"),
-            ("cut", "isolator", "low=0.1 high=0.4 highpass=150_Hz"),
-            ("tank", "spring", "decay=2.4 drip=0.6 tone=0.35 mix=1"),
-            ("tape", "tape", "speed=15_ips drive=0.4 bump=0.5 age=0.35 level=-2.5"),
-        ],
-        cables: "in > desk > tape > out | \
-            desk > echo*0.25 > cut > tape*0.8 | \
-            cut > tank*0.45 > tape*0.45 | \
-            cut > echo*0.45 | \
-            tank > echo*0.3",
-        hands: [("desk > echo", 1.2), ("cut > echo", 0.95)],
+        cables: "in > amp > cab > phase > cut > desk > tape > out",
+        hands: [("phase.feedback", 0.8), ("cut.low", 0.0)],
     },
     Recipe {
         name: "Tin Roof Wah",
         group: Jamaica,
         fits: Guitars,
-        about: "A small tired combo, a dark pedal, a little tin behind it.",
+        about: "A dark pedal into a small tired combo, on the slowest tape.",
         boxes: &[
             ("wah", "wah", "model=Velvet pedal=0.45"),
             ("amp", "amp_tweed", "drive=0.2 bass=0.35 age=0.5"),
             ("cab", "cab_open12", "mic=0.5 age=0.6"),
             ("desk", "console", "voice=Jamaican drive=0.45 lowcut=120"),
-            ("tank", "spring", "decay=1.4 drip=0.35 tone=0.35 mix=0.1"),
             ("tape", "tape", "speed=7.5_ips drive=0.5 age=0.4 bump=0.4 level=2.5"),
         ],
-        cables: "in > wah > amp > cab > desk > tank > tape > out",
+        cables: "in > wah > amp > cab > desk > tape > out",
         hands: [("wah.pedal", 1.0), ("amp.drive", 0.7)],
     },
     Recipe {
@@ -238,106 +217,101 @@ const RECIPES: &[Recipe] = &[
         hands: [("amp.drive", 0.75), ("cab.mic", 0.2)],
     },
     Recipe {
-        name: "Version Drop",
+        name: "Foam and Tape",
         group: Jamaica,
         fits: Basses,
-        about: "Dry and deep, until a note is thrown: it comes back without its lows, again and again.",
+        about: "No amp at all: a slow squeeze, a home-built desk that leans on the lows, half speed.",
+        boxes: &[
+            ("comp", "squeeze", "amount=0.45 speed=0.25"),
+            ("desk", "console", "voice=Jamaican drive=0.35 mid_hz=260 mid=3 high=-6"),
+            ("tape", "tape", "speed=7.5_ips drive=0.5 bump=0.6 age=0.4 wow=0.08 level=-4"),
+        ],
+        cables: "in > comp > desk > tape > out",
+        hands: [("desk.drive", 0.8), ("desk.mid", 9.0)],
+    },
+    Recipe {
+        name: "Big Scoop",
+        group: Jamaica,
+        fits: Basses,
+        about: "The sound system from the other end of the street: a folded horn, and hardly anything above it.",
         boxes: &[
             ("amp", "amp_fliptop", "drive=0.25 bass=0.6 mid=0.5 treble=0.25 age=0.4"),
             ("cab", "cab_scoop18", "mic=0.5 age=0.5"),
-            ("echo", "tape_echo", "time=1/4. feedback=0.3 tone=0.4 wear=0.5 duck=0.5 width=0.4 mix=1"),
-            ("cut", "isolator", "low=0 high=0.35 highpass=250_Hz"),
-            ("tank", "spring", "decay=2 drip=0.5 tone=0.35 mix=1"),
+            ("cut", "isolator", "low=0.5"),
             ("tape", "tape", "speed=7.5_ips drive=0.45 bump=0.7 age=0.4 level=-6"),
         ],
-        cables: "in > amp > cab > tape > out | \
-            cab > echo*0 > cut > tape*0.8 | \
-            cut > tank*0.4 > tape*0.35 | \
-            cut > echo*0.5",
-        hands: [("cab > echo", 1.0), ("amp.drive", 0.7)],
+        cables: "in > amp > cab > cut > tape > out",
+        hands: [("cut.low", 0.0), ("amp.drive", 0.7)],
     },
     Recipe {
         name: "Hotel Band",
         group: Jamaica,
         fits: Both,
-        about: "One microphone, a warm desk and a small room with curtains.",
+        about: "A warm home-built desk and a machine that has seen better days.",
         boxes: &[
             ("desk", "console", "voice=Jamaican drive=0.25 low=2 mid_hz=900 mid=2"),
-            ("room", "room", "size=0.15 decay=0.3 tone=0.3 mix=0.1"),
             ("tape", "tape", "speed=7.5_ips drive=0.4 bump=0.6 age=0.45 level=-3.5"),
         ],
-        cables: "in > desk > room > tape > out",
-        hands: [("desk.drive", 0.8), ("room.mix", 0.3)],
+        cables: "in > desk > tape > out",
+        hands: [("desk.drive", 0.8), ("tape.wow", 0.7)],
     },
     Recipe {
         name: "Checkerboard Chop",
         group: Uk,
         fits: Guitars,
-        about: "Small chiming combo, a bright desk, a short dark plate: quick, dry and upstairs.",
+        about: "Small chiming combo, a bright desk: quick, dry and upstairs.",
         boxes: &[
             ("comp", "squeeze", "amount=0.4 speed=0.6"),
             ("amp", "amp_chime", "drive=0.2 bass=0.3 mid=0.5 treble=0.45 age=0.2"),
             ("cab", "cab_chime212", "mic=0.4 age=0.3"),
             ("desk", "console", "voice=British drive=0.3 lowcut=140 mid_hz=2200 mid=2"),
-            ("plate", "plate", "decay=0.9 damper=0.6 predelay=8 mix=0.07"),
             ("tape", "tape", "speed=15_ips drive=0.35 level=-0.5"),
         ],
-        cables: "in > comp > amp > cab > desk > plate > tape > out",
-        hands: [("plate.mix", 0.35), ("amp.drive", 0.7)],
+        cables: "in > comp > amp > cab > desk > tape > out",
+        hands: [("desk.mid", 7.0), ("amp.drive", 0.7)],
     },
     Recipe {
-        name: "Basement Dub",
+        name: "Basement Sway",
         group: Uk,
         fits: Guitars,
-        about: "Chorus, dark echoes and a plate behind them, in a damp room under the street.",
+        about: "A transistor combo and two dark copies that sway, in a damp cellar under the street.",
         boxes: &[
             ("amp", "amp_solid", "drive=0.3 bass=0.4 treble=0.45"),
             ("cab", "cab_open212", "mic=0.45 age=0.3"),
             ("sway", "swirl", "voice=Chorus rate=0.5 depth=0.5 width=0.6 mix=0.35"),
-            ("echo", "buckets", "time=1/8. feedback=0.55 tone=0.4 wear=0.35 duck=0.3 mix=1"),
-            ("plate", "plate", "decay=2.2 damper=0.5 lowcut=300 mix=1"),
             ("desk", "console", "voice=British drive=0.35 lowcut=150 level=-0.5"),
         ],
-        cables: "in > amp > cab > sway > desk > out | \
-            sway > echo*0.4 > desk | \
-            echo > plate*0.6 > desk*0.4 | \
-            sway > plate*0.12",
-        hands: [("sway > echo", 1.3), ("echo.feedback", 0.88)],
+        cables: "in > amp > cab > sway > desk > out",
+        hands: [("sway.depth", 1.0), ("amp.drive", 0.7)],
     },
     Recipe {
-        name: "Night Bus Siren",
+        name: "Night Bus",
         group: Uk,
         fits: Both,
-        about: "The echoes go round through a cut and a slow deep phaser: let it run and it starts to sing.",
+        about: "A desk that is pushed a little, and a slow deep phaser beside it: street lamps, one after the other.",
         boxes: &[
             ("desk", "console", "voice=British drive=0.35"),
-            ("echo", "buckets", "time=1/4. feedback=0.1 tone=0.5 wear=0.4 duck=0.3 width=0.5 mix=1"),
             ("cut", "isolator", "low=0 mid=0.55 highpass=250_Hz"),
             ("phase", "phaser", "voice=Deep_Twin rate=0.06 depth=0.9 feedback=0.4 width=0.6"),
-            ("plate", "plate", "decay=2.6 damper=0.5 lowcut=400 mix=1"),
             ("tape", "tape", "speed=15_ips drive=0.4 age=0.2 level=-3"),
         ],
-        cables: "in > desk > tape > out | \
-            desk > echo*0.25 > cut > phase > tape*0.8 | \
-            phase > plate*0.3 > tape*0.35 | \
-            phase > echo*0.5",
-        hands: [("desk > echo", 1.1), ("phase > echo", 0.95)],
+        cables: "in > desk > tape > out | desk > cut > phase > tape*0.6",
+        hands: [("phase > tape", 1.2), ("phase.feedback", 0.75)],
     },
     Recipe {
         name: "Rainy Session",
         group: Uk,
         fits: Guitars,
-        about: "A closed wall of four in a panelled room, the pedal half open.",
+        about: "A closed wall of four, the pedal half open, a desk with thick middles.",
         boxes: &[
             ("comp", "squeeze", "amount=0.35"),
             ("wah", "wah", "model=Weeper pedal=0.4"),
             ("amp", "amp_british", "drive=0.15 bass=0.4 treble=0.4 age=0.3"),
             ("cab", "cab_closed412", "mic=0.5 age=0.5"),
             ("desk", "console", "voice=British drive=0.35 lowcut=90 mid_hz=800 mid=2"),
-            ("room", "room", "size=0.5 decay=0.5 tone=0.4 mix=0.1"),
             ("tape", "tape", "speed=15_ips drive=0.45 age=0.25 level=2.5"),
         ],
-        cables: "in > comp > wah > amp > cab > desk > room > tape > out",
+        cables: "in > comp > wah > amp > cab > desk > tape > out",
         hands: [("wah.pedal", 1.0), ("amp.drive", 0.7)],
     },
     Recipe {
@@ -365,27 +339,25 @@ const RECIPES: &[Recipe] = &[
             ("amp", "amp_house", "drive=0.15 bass=0.45 mid=0.6 treble=0.35 age=0.3"),
             ("cab", "cab_bass15", "mic=0.5 age=0.4"),
             ("desk", "console", "voice=British drive=0.4"),
-            ("room", "room", "size=0.3 decay=0.35 tone=0.25 mix=0.06"),
             ("tape", "tape", "speed=7.5_ips drive=0.55 bump=0.6 age=0.5 wow=0.35 hiss=0.3 level=-5.5"),
         ],
-        cables: "in > comp > amp > cab > desk > room > tape > out",
+        cables: "in > comp > amp > cab > desk > tape > out",
         hands: [("tape.wow", 0.9), ("amp.drive", 0.7)],
     },
     Recipe {
         name: "Night Shift",
         group: Seventies,
         fits: Guitars,
-        about: "The wide pedal, a scooped combo, a short plate far behind: a chase through a wet city.",
+        about: "The wide pedal, a scooped combo, a full tape: a chase through a wet city.",
         boxes: &[
             ("comp", "squeeze", "amount=0.4 speed=0.5"),
             ("wah", "wah", "model=Prowler pedal=0.45"),
             ("amp", "amp_black", "drive=0.25 bass=0.4 mid=0.6 treble=0.4 age=0.4"),
             ("cab", "cab_open212", "mic=0.45 age=0.5"),
             ("desk", "console", "voice=British drive=0.35 lowcut=100"),
-            ("plate", "plate", "decay=1.1 damper=0.6 predelay=18 mix=0.06"),
             ("tape", "tape", "speed=15_ips drive=0.5 age=0.3 level=3.5"),
         ],
-        cables: "in > comp > wah > amp > cab > desk > plate > tape > out",
+        cables: "in > comp > wah > amp > cab > desk > tape > out",
         hands: [("wah.pedal", 1.0), ("amp.drive", 0.75)],
     },
     Recipe {
@@ -397,26 +369,24 @@ const RECIPES: &[Recipe] = &[
             ("phase", "phaser", "voice=Four_Stage rate=0.45 depth=0.7 center=650 feedback=0.3"),
             ("amp", "amp_tweed", "drive=0.15 bass=0.4 age=0.3"),
             ("cab", "cab_open410", "mic=0.5 age=0.5"),
-            ("room", "room", "size=0.25 decay=0.3 tone=0.35 mix=0.1"),
             ("tape", "tape", "speed=15_ips drive=0.5 age=0.35 level=2"),
         ],
-        cables: "in > phase > amp > cab > room > tape > out",
+        cables: "in > phase > amp > cab > tape > out",
         hands: [("phase.rate", 0.85), ("amp.drive", 0.7)],
     },
     Recipe {
         name: "Sunday Soul",
         group: Seventies,
         fits: Guitars,
-        about: "A pulsing lamp, a little spring, everything warm.",
+        about: "A pulsing lamp in a small old combo, everything warm.",
         boxes: &[
             ("amp", "amp_tweed", "drive=0.2 bass=0.4 treble=0.45 age=0.3"),
             ("lamp", "tremolo", "time=1/8 depth=0.35"),
             ("cab", "cab_open12", "mic=0.45 age=0.5"),
-            ("tank", "spring", "decay=1.6 drip=0.3 tone=0.35 mix=0.12"),
             ("desk", "console", "voice=British drive=0.3 lowcut=110"),
             ("tape", "tape", "speed=15_ips drive=0.45 age=0.3 level=-2.5"),
         ],
-        cables: "in > amp > lamp > cab > tank > desk > tape > out",
+        cables: "in > amp > lamp > cab > desk > tape > out",
         hands: [("lamp.depth", 1.0), ("amp.drive", 0.7)],
     },
     Recipe {
@@ -429,10 +399,9 @@ const RECIPES: &[Recipe] = &[
             ("amp", "amp_tweed", "drive=0.35 bass=0.4 treble=0.45 age=0.4"),
             ("cab", "cab_open410", "mic=0.5 age=0.5"),
             ("reels", "swirl", "voice=Two_Tapes rate=0.08 depth=0.8 feedback=0.15 width=0.4"),
-            ("room", "room", "size=0.35 decay=0.4 tone=0.35 mix=0.1"),
             ("tape", "tape", "speed=15_ips drive=0.5 age=0.35 level=0.5"),
         ],
-        cables: "in > fuzz > amp > cab > reels > room > tape > out",
+        cables: "in > fuzz > amp > cab > reels > tape > out",
         hands: [("fuzz.gain", 0.9), ("reels.feedback", 0.7)],
     },
     Recipe {
@@ -454,17 +423,16 @@ const RECIPES: &[Recipe] = &[
         name: "Late Set",
         group: Seventies,
         fits: Both,
-        about: "A dark little valve combo near the bar of a small club, and a microphone that hears the string itself.",
+        about: "A dark little valve combo, turned down for the last set, and a microphone that hears the string itself.",
         boxes: &[
             ("amp", "amp_jazz", "drive=0.2 bass=0.45 mid=0.6 treble=0.5 age=0.3"),
             ("cab", "cab_jazz12", "mic=0.5 age=0.4"),
             ("past", "direct", "turn=110 wait=0.1"),
             ("desk", "console", "voice=British drive=0.25"),
-            ("room", "room", "size=0.55 decay=0.55 tone=0.35 distance=0.5 mix=0.08"),
             ("tape", "tape", "speed=15_ips drive=0.4 age=0.3 level=-3"),
         ],
-        cables: "in > amp > cab > desk*0.75 > room > tape > out | mic > past > desk*0.3",
-        hands: [("amp.drive", 0.7), ("room.mix", 0.3)],
+        cables: "in > amp > cab > desk*0.75 > tape > out | mic > past > desk*0.3",
+        hands: [("amp.drive", 0.7), ("past > desk", 0.8)],
     },
     Recipe {
         name: "Mud and Gravel",
@@ -509,15 +477,14 @@ const RECIPES: &[Recipe] = &[
         name: "Glass Combo",
         group: Clean,
         fits: Guitars,
-        about: "The American combo as clean as it goes, in a small wooden room.",
+        about: "The American combo as clean as it goes.",
         boxes: &[
             ("comp", "squeeze", "amount=0.25"),
             ("amp", "amp_black", "drive=0.12 bass=0.4 mid=0.55 treble=0.5"),
             ("cab", "cab_open212", "mic=0.4 age=0.2"),
-            ("room", "room", "size=0.2 decay=0.3 tone=0.4 mix=0.08"),
         ],
-        cables: "in > comp > amp > cab > room > out*1.12",
-        hands: [("room.mix", 0.35), ("amp.drive", 0.6)],
+        cables: "in > comp > amp > cab > out*1.12",
+        hands: [("cab.mic", 0.0), ("amp.drive", 0.6)],
     },
     Recipe {
         name: "Round Fifteen",
@@ -538,14 +505,13 @@ const RECIPES: &[Recipe] = &[
         name: "Wooden Floor",
         group: Clean,
         fits: Both,
-        about: "A good microphone at some distance, and the floor of a small hall.",
+        about: "A good microphone and a careful desk: the instrument, and the boards it stands on.",
         boxes: &[
             ("comp", "squeeze", "amount=0.25 speed=0.3"),
             ("desk", "console", "voice=British drive=0.15 mid_hz=1000 mid=1.5"),
-            ("room", "room", "size=0.45 decay=0.5 tone=0.35 distance=0.45 mix=0.1"),
         ],
-        cables: "mic > comp > desk > room > out*0.84",
-        hands: [("room.mix", 0.35), ("comp.amount", 0.8)],
+        cables: "mic > comp > desk > out*0.84",
+        hands: [("desk.drive", 0.7), ("comp.amount", 0.8)],
     },
 ];
 
@@ -577,11 +543,8 @@ mod tests {
             assert!(r.about.ends_with('.') && rig.boxes.iter().flatten().count() <= 8, "{}", r.name());
             let heard = rig.plan().heard;
             assert!((0..rig.boxes.len()).all(|i| rig.boxes[i].is_none() || heard[i]), "{}: a box nobody hears", r.name());
-            // A bass stays dry: what rings stands beside it, or its mix is low.
-            for (i, m) in (0..rig.boxes.len()).filter_map(|i| Some((i, rig.device(i)?))) {
-                let mix = r.board.get(i, "mix").filter(|_| matches!(m.category, Category::Spaces | Category::Echoes));
-                assert!(r.fits == Fits::Guitars || mix.is_none_or(|m| m <= 0.1 || m == 1.0), "{} drowns", r.name());
-            }
+            let wet = |i| rig.device(i).is_some_and(|m| matches!(m.category, Category::Spaces | Category::Echoes));
+            assert!(!(0..rig.boxes.len()).any(wet), "{} is not dry", r.name());
         }
     }
 }

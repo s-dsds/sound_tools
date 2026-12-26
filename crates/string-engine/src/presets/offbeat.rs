@@ -10,6 +10,6 @@ mod skanks;
 
 use crate::patch::Patch;
 
-pub fn all() -> Vec<Patch> {
-    [grooves::all(), skanks::all(), lines::all()].concat()
+pub fn all(take: usize) -> Vec<Patch> {
+    [grooves::all(take), skanks::all(take), lines::all(take)].concat()
 }

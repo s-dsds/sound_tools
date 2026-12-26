@@ -4,10 +4,13 @@
 //! say: only the boxes it uses, always plugged together in the same way.
 //!
 //! ```text
-//! cable ─ squeeze ─ wah ⇄ fuzz ─ phaser ─┬─ amp ─ speakers ─┬─ tremolo ─┬────────────┬─ big knob ─ room ─ tape ─ out
+//! cable ─ squeeze ─ wah ⇄ fuzz ─ phaser ─┬─ amp ─ speakers ─┬─ tremolo ─┬────────────┬─ big knob ─ room ─ desk ─ tape ─ out
 //!                                        └─ direct box ─────┘           ├─ echo ─┐   │
 //!                                                                       └─ springs ──┘
 //! ```
+//!
+//! No instrument starts with an echo, springs or a room, and no factory sound has one: those stand behind the
+//! instrument, in an effect of their own. The words are there for whoever wants them in here.
 //!
 //! On the Upright the way past the amp is the microphone in front of it, and what goes through the amp is its
 //! cable. The squeeze may come where the two have met (`comp_last`).
@@ -62,7 +65,7 @@ const CABS: [(&str, f32, f32); 8] = [
 ];
 const OCTAVES: &[&str] = &["Off", "70 Hz", "100 Hz", "150 Hz", "250 Hz", "500 Hz", "1 kHz", "2 kHz", "3 kHz", "5 kHz", "7.5 kHz"];
 
-static WORDS: [Word; 70] = [
+static WORDS: [Word; 78] = [
     on("comp", "comp_on", 0.0),
     pct("comp", "amount", "comp_amount", 0.4),
     pct("comp", "speed", "comp_speed", 0.5),
@@ -124,8 +127,16 @@ static WORDS: [Word; 70] = [
     pick("dub", "highpass", "dub_highpass", OCTAVES, 0),
     num("dub", "lowpass", "dub_lowpass", [60.0, 20_000.0, 20_000.0]),
     on("dub", "dub_sends_only", 0.0),
-    pct("room", "", "room_mix", 0.12),
+    pct("room", "", "room_mix", 0.0),
     pct("room", "", "room_size", 0.35),
+    on("desk", "desk_on", 0.0),
+    pick("desk", "voice", "desk_voice", &["British", "Jamaican"], 0),
+    pct("desk", "drive", "desk_drive", 0.3),
+    num("desk", "lowcut", "desk_lowcut", [20.0, 600.0, 20.0]),
+    num("desk", "low", "desk_low", [-15.0, 15.0, 0.0]),
+    num("desk", "mid_hz", "desk_mid_hz", [200.0, 6000.0, 1200.0]),
+    num("desk", "mid", "desk_mid", [-15.0, 15.0, 0.0]),
+    num("desk", "high", "desk_high", [-15.0, 15.0, 0.0]),
     on("tape", "tape_on", 0.0),
     pick("tape", "speed", "tape_speed", &["7.5 ips", "15 ips", "30 ips"], 1),
     pct("tape", "drive", "tape_drive", 0.35),
@@ -135,32 +146,55 @@ static WORDS: [Word; 70] = [
     num("tape", "level", "tape_level", [-24.0, 24.0, 0.0]),
 ];
 
-/// Where an instrument starts, when it is not where the table says: with speakers that have been played for
-/// years, which ring less where a new cone sounds of metal, and a tape machine at the end. The Upright has
-/// neither: it is a good microphone in a room.
-fn starts(kind: Kind) -> &'static [(&'static str, f32)] {
-    match kind {
-        // The microphone goes straight into a little room, a quiet studio amp gives it weight from below.
-        Kind::Upright => &[
-            ("amp_model", 3.0), ("amp_cab", 5.0), ("amp_drive", 0.25), ("amp_mid", 0.6), ("amp_treble", 0.4), ("amp_direct", 0.65),
-            ("comp_last", 1.0), ("room_mix", 0.08),
-        ],
-        Kind::Offbeat => &[
-            ("spring_on", 1.0), ("spring_mix", 0.18), ("spring_decay", 1.8), ("amp_bass", 0.25), ("amp_treble", 0.7),
-            ("amp_drive", 0.22), ("amp_mic", 0.25), ("amp_age", 0.5), ("tape_on", 1.0), ("tape_drive", 0.4),
-        ],
-        Kind::Wacka => &[
-            ("wah_on", 1.0), ("wah_pedal", 0.5), ("wah_depth", 0.6), ("wah_heel", 450.0), ("wah_toe", 2600.0), ("comp_on", 1.0),
-            ("amp_drive", 0.3), ("amp_treble", 0.6), ("amp_mic", 0.25), ("amp_age", 0.5), ("tape_on", 1.0),
-            ("tape_drive", 0.5), ("tape_age", 0.35),
-        ],
-        Kind::Roots => &[
-            // Driven until the valves say something between 200 Hz and 1 kHz: that is what one follows on a small radio.
-            ("amp_model", 3.0), ("amp_cab", 5.0), ("amp_drive", 0.6), ("amp_mid", 0.65), ("amp_direct", 0.2), ("amp_age", 0.3),
-            ("comp_on", 1.0), ("comp_amount", 0.1), ("comp_speed", 0.25), ("room_mix", 0.0), ("echo_tone", 0.35),
-            ("tape_on", 1.0), ("tape_drive", 0.4), ("tape_bump", 0.45), ("tape_age", 0.4), ("tape_wow", 0.08), ("tape_level", -2.0),
-        ],
-    }
+/// Where an instrument starts, when it is not where the table says: first what all its takes have in common,
+/// then what is different in this one.
+fn starts(kind: Kind, take: usize) -> Vec<(&'static str, f32)> {
+    type List = &'static [(&'static str, f32)];
+    let (all, takes): (List, &[List]) = match kind {
+        Kind::Upright => (
+            &[("amp_model", 3.0), ("amp_cab", 5.0), ("amp_mid", 0.6), ("amp_treble", 0.4), ("comp_last", 1.0)],
+            &[
+                // The microphone goes straight to the desk; the amp gives it weight from below and is not heard as one.
+                &[("amp_drive", 0.15), ("amp_direct", 0.8)],
+                // The cable alone.
+                &[("amp_on", 0.0), ("amp_cab", 0.0)],
+                &[("amp_drive", 0.25), ("amp_direct", 0.65)],
+            ],
+        ),
+        Kind::Offbeat => (
+            &[("amp_bass", 0.25), ("amp_treble", 0.7), ("amp_drive", 0.22), ("amp_mic", 0.25), ("tape_on", 1.0)],
+            &[
+                &[("tape_speed", 2.0), ("tape_drive", 0.25), ("tape_age", 0.0), ("tape_bump", 0.2)],
+                &[("amp_age", 0.5), ("tape_drive", 0.4)],
+            ],
+        ),
+        Kind::Wacka => (
+            &[
+                ("wah_on", 1.0), ("wah_pedal", 0.5), ("wah_depth", 0.6), ("wah_heel", 450.0), ("wah_toe", 2600.0), ("comp_on", 1.0),
+                ("amp_drive", 0.3), ("amp_treble", 0.6), ("amp_mic", 0.25), ("tape_on", 1.0),
+            ],
+            &[
+                &[("tape_speed", 2.0), ("tape_drive", 0.25), ("tape_age", 0.0), ("tape_bump", 0.2)],
+                &[("amp_age", 0.5), ("tape_drive", 0.5), ("tape_age", 0.35)],
+            ],
+        ),
+        Kind::Roots => (
+            &[("comp_on", 1.0), ("tape_on", 1.0), ("tape_drive", 0.4), ("tape_age", 0.4), ("tape_wow", 0.08)],
+            &[
+                // No amp: a box on the floor, the channel of a desk that leans on the lows, half speed.
+                &[
+                    ("amp_on", 0.0), ("amp_cab", 0.0), ("comp_amount", 0.4), ("comp_speed", 0.2), ("desk_on", 1.0),
+                    ("desk_voice", 1.0), ("desk_drive", 0.35), ("tape_speed", 0.0), ("tape_bump", 0.6), ("tape_drive", 0.5),
+                ],
+                // Driven until the valves say something between 200 Hz and 1 kHz: that is what one follows on a small radio.
+                &[
+                    ("amp_model", 3.0), ("amp_cab", 5.0), ("amp_drive", 0.6), ("amp_mid", 0.65), ("amp_direct", 0.2),
+                    ("amp_age", 0.3), ("comp_amount", 0.1), ("comp_speed", 0.25), ("tape_bump", 0.45), ("tape_level", -2.0),
+                ],
+            ],
+        ),
+    };
+    [all, takes.get(take).copied().unwrap_or_default()].concat()
 }
 
 /// Words that are something of the player's now, or of the rig as a whole: by the key of the parameter.
@@ -210,20 +244,18 @@ pub struct Words {
     pub hands: [Hold; HANDS],
 }
 
-/// The rig an instrument leaves the workshop with.
-pub fn start(kind: Kind) -> Board {
-    Words::new(kind).build()
+/// The rig an instrument leaves the workshop with, in one of its takes.
+pub fn start(kind: Kind, take: usize) -> Board {
+    Words::new(kind, take).build()
 }
 
 impl Words {
-    pub fn new(kind: Kind) -> Self {
-        let mut values = [0.0; WORDS.len()];
+    pub fn new(kind: Kind, take: usize) -> Self {
+        let (mut values, starts) = ([0.0; WORDS.len()], starts(kind, take));
         for (v, w) in values.iter_mut().zip(&WORDS) {
-            *v = starts(kind).iter().find(|(k, _)| *k == w.spec.key).map_or(w.spec.default, |s| s.1);
+            *v = starts.iter().rfind(|(k, _)| *k == w.spec.key).map_or(w.spec.default, |s| s.1);
         }
-        // The wheel of the Offbeat throws the chop into the echo.
-        let wheel = if kind == Kind::Offbeat { Hold::Echo } else { Hold::Nothing };
-        Self { kind, values, hands: [wheel, Hold::Nothing] }
+        Self { kind, values, hands: [Hold::Nothing; HANDS] }
     }
 
     /// It says whether there is such a word.
@@ -280,6 +312,9 @@ impl Words {
             let size = self.get("room_size");
             line.through("room", "room", &[("mix", 0.5 * mix), ("size", size), ("decay", ring(size))]);
         }
+        if self.on("desk_on") {
+            line.through("console", "desk", &[]);
+        }
         // Printed on tape, as everything of its time was: the edge of a pick goes, the lows get their hump.
         if self.on("tape_on") {
             line.through("tape", "tape", &[]);
@@ -320,16 +355,14 @@ impl Words {
     /// Echo, springs and the filters of the desk.
     fn sends(&self, line: &mut Line) {
         let (echo, spring) = (self.on("echo_on"), self.on("spring_on"));
-        // A bass that drops throws its last note into the echo, and a chop may kick the tank, also where
-        // nothing goes in otherwise.
-        let echoes = echo || self.kind == Kind::Roots || self.hands.contains(&Hold::Echo);
-        let springs = spring || self.kind == Kind::Offbeat;
+        // A hand that throws needs something to throw into, also where nothing goes in otherwise.
+        let echoes = echo || self.hands.contains(&Hold::Echo);
         let desk = self.on("dub_highpass") || self.get("dub_lowpass") < 20_000.0;
         let around = self.on("dub_sends_only");
-        if !(echoes || springs || desk) {
+        if !(echoes || spring || desk) {
             return;
         }
-        if line.ends.len() > 1 && (echoes || springs || desk && around) {
+        if line.ends.len() > 1 && (echoes || spring || desk && around) {
             line.through("mixer", "", &[]);
         }
         let dry = line.ends.clone();
@@ -343,12 +376,9 @@ impl Words {
             line.beside("tape_echo", "echo", &[("mix", 1.0), ("time", time), ("feedback", feedback)], send);
             wet = std::mem::take(&mut line.ends);
         }
-        if springs {
-            line.ends = Vec::new();
-            if spring {
-                line.ends = dry.clone();
-                line.ends.extend(wet.iter().map(|(end, _)| (*end, ECHO_TO_SPRING)));
-            }
+        if spring {
+            line.ends = dry.clone();
+            line.ends.extend(wet.iter().map(|(end, _)| (*end, ECHO_TO_SPRING)));
             line.beside("spring", "spring", &[("mix", 1.0)], 1.0);
             wet.extend(line.ends.iter().map(|(end, _)| (*end, self.get("spring_mix"))));
         }
@@ -435,6 +465,7 @@ fn is(family: &str, m: &Model) -> bool {
         "trem" => m.key == "tremolo",
         "echo" => m.category == Category::Echoes,
         "dub" => matches!(m.key, "big_knob" | "isolator"),
+        "desk" => m.key == "console",
         "room" => m.category == Category::Spaces && m.key != "spring",
         other => m.key == other,
     }

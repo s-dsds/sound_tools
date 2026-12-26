@@ -2,7 +2,7 @@
 
 use crate::score::{chords, line, Manner};
 use crate::sound::{fade, frames, loudness, master, Sound, RATE};
-use string_engine::{factory_patches, render, Kind, Patch};
+use string_engine::{factory_patches, factory_take, render, Kind, Patch};
 
 /// The tempo a preset was made for, from the words in its name and category.
 fn bpm(p: &Patch) -> f64 {
@@ -71,9 +71,15 @@ pub fn render_one(p: &Patch) -> Result<(Sound, f64, f32), String> {
     Ok((sound, bpm, own))
 }
 
-/// All of them, with their place in the list of their kind.
-pub fn list() -> Vec<(usize, &'static Patch)> {
-    Kind::ALL.iter().flat_map(|k| (1..).zip(factory_patches(*k))).collect()
+/// All of them in all takes, or in one, with their place in the list of their kind.
+pub fn list(only: Option<&str>) -> Vec<(usize, &'static Patch)> {
+    let mut all = Vec::new();
+    for kind in Kind::ALL {
+        for (t, _) in kind.takes().iter().enumerate().filter(|(_, t)| only.is_none_or(|o| o == t.key)) {
+            all.extend((0..factory_patches(kind).len()).map(|i| (i + 1, factory_take(kind, i, t))));
+        }
+    }
+    all
 }
 
 /// A name for a file.

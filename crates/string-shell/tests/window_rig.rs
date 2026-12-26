@@ -456,7 +456,7 @@ fn the_rig_may_change_under_the_hand_at_any_time() {
             // The boxes go, and later come others.
             let host = move |core: &Core, act: usize| match act {
                 n if n == when => core.edit_rig("Host", |b| *b = Board::EMPTY),
-                n if n == when + 2 => core.edit_rig("Host", |b| *b = named("Version Drop").unwrap().board),
+                n if n == when + 2 => core.edit_rig("Host", |b| *b = named("Big Scoop").unwrap().board),
                 _ => {}
             };
             play(&core, Tab::Rig, drag(&[from, far, Pos::new(far.x + 90.0, far.y - 200.0)]), host);

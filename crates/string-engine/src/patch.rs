@@ -7,7 +7,7 @@
 use crate::kind::{Kind, STYLES};
 use crate::params::{self, Values, PLAY};
 use crate::rig::words::{self, Hold, Words};
-use crate::rig::{Board, Rig};
+use crate::rig::{Board, Name, Rig};
 
 /// Patterns in a patch.
 pub const GROOVES: usize = params::groove::SLOTS.len();
@@ -230,6 +230,10 @@ pub struct Patch {
     pub values: Values,
     pub rig: Rig,
     pub grooves: Grooves,
+    /// Which of [`Kind::takes`] it is. Files keep its key.
+    pub take: u8,
+    /// The factory sound it came from. It survives edits and saving under another name; empty: nobody knows.
+    pub origin: Name,
     /// What has been said to its rig so far, and the rig that came of it: see [`Patch::set`].
     words: Option<Box<(Words, Board)>>,
 }
@@ -238,6 +242,7 @@ impl PartialEq for Patch {
     /// How it was made does not matter.
     fn eq(&self, other: &Self) -> bool {
         (self.kind, &self.name, &self.category, &self.rig) == (other.kind, &other.name, &other.category, &other.rig)
+            && (self.take, self.origin) == (other.take, other.origin)
             && self.values == other.values
             && self.grooves == other.grooves
     }
@@ -246,21 +251,27 @@ impl PartialEq for Patch {
 impl Patch {
     /// The starting point of a new sound: the instrument as it leaves the workshop.
     pub fn init(kind: Kind) -> Self {
-        let words = Words::new(kind);
-        let board = words.build();
-        Self {
-            kind,
-            name: "Init".into(),
-            category: "Init".into(),
-            values: params::defaults(kind),
-            rig: board.rig,
-            grooves: [Groove::empty(); GROOVES],
-            words: Some(Box::new((words, board))),
-        }
+        Self::recorded(kind, 0, "Init", "Init")
     }
     /// An init patch with a name, for building presets.
     pub fn named(kind: Kind, name: &str, category: &str) -> Self {
-        Self { name: name.into(), category: category.into(), ..Self::init(kind) }
+        Self::recorded(kind, 0, name, category)
+    }
+    /// The same in one of the takes of the instrument: see [`crate::takes`].
+    pub fn recorded(kind: Kind, take: usize, name: &str, category: &str) -> Self {
+        let words = Words::new(kind, take);
+        let board = words.build();
+        Self {
+            kind,
+            name: name.into(),
+            category: category.into(),
+            values: params::starting(kind, take),
+            rig: board.rig,
+            grooves: [Groove::empty(); GROOVES],
+            take: take as u8,
+            origin: Name::new(name),
+            words: Some(Box::new((words, board))),
+        }
     }
 
     /// The rig with its knobs.

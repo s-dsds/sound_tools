@@ -3,11 +3,12 @@
 use crate::kind::Kind;
 use crate::patch::{Grid, Patch};
 
-fn preset(name: &str, category: &str) -> Patch {
-    Patch::named(Kind::Wacka, name, category)
+fn preset(take: usize, name: &str, category: &str) -> Patch {
+    Patch::recorded(Kind::Wacka, take, name, category)
 }
 
-pub fn all() -> Vec<Patch> {
+pub fn all(take: usize) -> Vec<Patch> {
+    let preset = |name: &str, category: &str| preset(take, name, category);
     vec![
         // Wah into fuzz: it sings, and the wheel is the foot.
         preset("Fuzz Sermon", "Leads")
@@ -18,14 +19,13 @@ pub fn all() -> Vec<Patch> {
             .pick("pickup_select", "Humbucker")
             .pick("amp_model", "British")
             .pick("amp_cab", "4x12 closed")
-            .pick("echo_time", "1/8.")
             .pick("play_press", "Vibrato")
             .all(&[("wah_pedal", 0.25), ("wah_depth", 0.95), ("wah_reso", 0.72), ("wah_foot", 90.0), ("play_slide", 70.0)])
             .all(&[("play_vibrato", 0.3)])
             .unit("fuzz", &[("gain", 0.78), ("tone", 0.52)])
-            .unit("echo", &[("send", 0.2), ("feedback", 0.35), ("width", 0.6)])
-            .all(&[("amp_drive", 0.55), ("strings_sustain", 0.9), ("hand_release", 130.0), ("room_mix", 0.2), ("room_size", 0.5)])
-            .all(&[("groove_swing", 0.2), ("wah_heel", 350.0), ("wah_toe", 2600.0), ("master_volume", -9.4)])
+            .all(&[("amp_drive", 0.55), ("strings_sustain", 0.9), ("hand_release", 130.0)])
+            .all(&[("groove_swing", 0.2), ("wah_heel", 350.0), ("wah_toe", 2600.0)])
+            .loud([-9.4, -9.4])
             .plays(
                 0,
                 "Preach",
@@ -53,14 +53,12 @@ pub fn all() -> Vec<Patch> {
             .pick("play_style", "Quack")
             .pick("wah_motion", "Pedal")
             .pick("pickup_select", "Middle + Bridge")
-            .pick("echo_time", "1/16.")
             .pick("play_press", "Vibrato")
             .all(&[("wah_pedal", 0.26), ("wah_reso", 0.75), ("wah_heel", 320.0), ("wah_toe", 2500.0), ("play_neck", 5.0)])
             .all(&[("strings_sustain", 0.75)])
             .unit("comp", &[("amount", 0.8), ("speed", 0.5)])
-            .unit("echo", &[("send", 0.14), ("feedback", 0.25), ("width", 0.6)])
-            .all(&[("amp_drive", 0.78), ("hand_release", 120.0), ("room_mix", 0.14), ("groove_feel", 6.0)])
-            .all(&[("master_volume", -4.2)])
+            .all(&[("amp_drive", 0.78), ("hand_release", 120.0), ("groove_feel", 6.0)])
+            .loud([-4.2, -4.2])
             .plays(
                 0,
                 "Conversation",
@@ -92,8 +90,9 @@ pub fn all() -> Vec<Patch> {
             .all(&[("wah_pedal", 0.12), ("wah_depth", 0.75), ("wah_reso", 0.65), ("wah_heel", 260.0), ("wah_toe", 2400.0)])
             .all(&[("wah_foot", 55.0)])
             .unit("comp", &[("amount", 0.55), ("speed", 0.7)])
-            .all(&[("hand_mute", 0.12), ("hand_release", 40.0), ("play_velocity", 0.85), ("amp_drive", 0.6), ("room_mix", 0.08)])
-            .all(&[("groove_ghosts", 0.4), ("groove_vary", 0.08), ("master_volume", -3.6)])
+            .all(&[("hand_mute", 0.12), ("hand_release", 40.0), ("play_velocity", 0.85), ("amp_drive", 0.6)])
+            .all(&[("groove_ghosts", 0.4), ("groove_vary", 0.08)])
+            .loud([-3.6, -3.6])
             .plays(
                 0,
                 "Pond",
@@ -133,9 +132,11 @@ pub fn all() -> Vec<Patch> {
             .all(&[("wah_pedal", 0.3), ("wah_depth", 0.6), ("wah_reso", 0.5), ("wah_heel", 500.0), ("wah_toe", 4500.0)])
             .all(&[("wah_mix", 0.7), ("wah_foot", 40.0)])
             .unit("comp", &[("amount", 0.6), ("speed", 0.6)])
-            .all(&[("hand_place", 0.9), ("hand_hard", 1.0), ("hand_release", 22.0), ("hand_mute", 0.03), ("chord_strum", 0.5)])
-            .all(&[("pickup_tone", 0.95), ("pickup_height", 0.7), ("amp_drive", 0.3), ("room_mix", 0.06), ("play_human", 0.12)])
-            .all(&[("groove_ghosts", 0.3), ("master_clip", 0.25), ("master_volume", -10.2)])
+            .all(&[("hand_place", 0.9), ("hand_hard", 1.0), ("hand_release", 22.0), ("hand_mute", 0.03)])
+            .all(&[("chord_strum", 0.5)])
+            .all(&[("pickup_tone", 0.95), ("pickup_height", 0.7), ("amp_drive", 0.3), ("play_human", 0.12)])
+            .all(&[("groove_ghosts", 0.3), ("master_clip", 0.25)])
+            .loud([-10.2, -10.2])
             .plays(
                 0,
                 "Left and right",
@@ -169,15 +170,15 @@ pub fn all() -> Vec<Patch> {
             .pick("wah_motion", "Beat")
             .pick("wah_rate", "1/1")
             .pick("amp_model", "Tweed")
-            .pick("echo_time", "1/4.")
-            .pick("play_press", "Echo")
-            .all(&[("wah_pedal", 0.45), ("wah_depth", 1.0), ("wah_reso", 0.7), ("hand_length", 240.0), ("hand_release", 260.0)])
+            .pick("play_press", "Vibrato")
+            .all(&[("wah_pedal", 0.45), ("wah_depth", 1.0), ("wah_reso", 0.7), ("hand_length", 240.0)])
+            .all(&[("hand_release", 260.0)])
             .all(&[("chord_strum", 14.0)])
             .unit("fuzz", &[("gain", 0.35), ("tone", 0.5), ("starve", 0.15), ("level", -2.0)])
             .unit("phaser", &[("rate", 0.09), ("depth", 0.9), ("feedback", 0.45), ("mix", 0.38)])
-            .unit("echo", &[("send", 0.36), ("feedback", 0.38), ("tone", 0.35), ("wear", 0.7), ("width", 1.0), ("duck", 0.3)])
-            .all(&[("room_mix", 0.3), ("room_size", 0.75), ("amp_drive", 0.45), ("groove_feel", 8.0), ("groove_ghosts", 0.4)])
-            .all(&[("wah_heel", 350.0), ("wah_toe", 2600.0), ("master_volume", -5.5)])
+            .all(&[("amp_drive", 0.45), ("groove_feel", 8.0), ("groove_ghosts", 0.4)])
+            .all(&[("wah_heel", 350.0), ("wah_toe", 2600.0)])
+            .loud([-5.5, -5.5])
             .plays(
                 0,
                 "Corridor",
@@ -204,11 +205,12 @@ pub fn all() -> Vec<Patch> {
             .pick("amp_model", "British")
             .pick("amp_cab", "4x12 closed")
             .pick("play_press", "Vibrato")
-            .all(&[("wah_after_fuzz", 1.0), ("wah_pedal", 0.45), ("wah_depth", 1.0), ("wah_reso", 0.8), ("wah_heel", 300.0)])
+            .all(&[("wah_after_fuzz", 1.0), ("wah_pedal", 0.45), ("wah_depth", 1.0), ("wah_reso", 0.8)])
+            .all(&[("wah_heel", 300.0)])
             .all(&[("wah_toe", 3200.0)])
             .unit("fuzz", &[("gain", 0.95), ("tone", 0.7)])
-            .all(&[("strings_sustain", 1.0), ("hand_release", 180.0), ("amp_drive", 0.5), ("room_mix", 0.22)])
-            .all(&[("room_size", 0.55), ("master_volume", -11.2)])
+            .all(&[("strings_sustain", 1.0), ("hand_release", 180.0), ("amp_drive", 0.5)])
+            .loud([-11.2, -11.2])
             .plays(0, "Round and round", Grid::Eighth, "strum>*92=8 . . . | . . . . | strum-2>*90=8 . . . | . . . .")
             .plays(
                 1,
@@ -233,7 +235,8 @@ pub fn all() -> Vec<Patch> {
             .all(&[("hand_length", 150.0)])
             .unit("fuzz", &[("gain", 0.6), ("tone", 0.7), ("starve", 0.5)])
             .unit("trem", &[("sync", 1.0), ("depth", 0.7), ("shape", 1.0)])
-            .all(&[("play_human", 0.0), ("room_mix", 0.06), ("amp_drive", 0.35), ("groove_vary", 0.0), ("master_volume", -7.6)])
+            .all(&[("play_human", 0.0), ("amp_drive", 0.35), ("groove_vary", 0.0)])
+            .loud([-7.6, -7.6])
             .plays(
                 0,
                 "Lunch",
@@ -257,14 +260,12 @@ pub fn all() -> Vec<Patch> {
             .pick("wah_motion", "Beat")
             .pick("wah_rate", "1/4T")
             .pick("pickup_select", "Bridge")
-            .pick("echo_time", "1/8.")
-            .pick("play_press", "Echo")
+            .pick("play_press", "Vibrato")
             .all(&[("wah_pedal", 0.6), ("wah_depth", 0.6), ("wah_reso", 0.6), ("wah_toe", 4200.0), ("chord_strum", 70.0)])
             .all(&[("hand_release", 1200.0), ("play_neck", 5.0)])
             .unit("comp", &[("amount", 0.8), ("speed", 0.6)])
-            .unit("echo", &[("send", 0.45), ("feedback", 0.5), ("tone", 0.7), ("wear", 0.4), ("width", 1.0), ("duck", 0.0)])
-            .all(&[("strings_sustain", 0.9), ("strings_bright", 0.7), ("amp_drive", 0.15), ("room_mix", 0.35)])
-            .all(&[("room_size", 0.85), ("master_volume", -12.4)])
+            .all(&[("strings_sustain", 0.9), ("strings_bright", 0.7), ("amp_drive", 0.15)])
+            .loud([-12.4, -12.4])
             .plays(
                 0,
                 "Garden",

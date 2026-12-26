@@ -174,7 +174,7 @@ mod tests {
     use crate::patch::Patch;
 
     fn some() -> Board {
-        let mut board = crate::rig::words::start(Kind::Offbeat);
+        let mut board = crate::rig::words::start(Kind::Offbeat, 0);
         board.rig.name = Name::new("Tïn Yard");
         let wah = board.put("wah", (3.5, -2.0), &[("heel", 333.3), ("model", 2.0)]).unwrap();
         board.knobs[usize::from(wah)][0] = 0.0;

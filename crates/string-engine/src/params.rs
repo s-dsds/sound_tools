@@ -369,39 +369,92 @@ fn labels(kind: Kind, block: &Block, offset: usize) -> Option<&'static [&'static
     }
 }
 
-/// Where an instrument starts, when it is not where the table says.
-fn starts(kind: Kind) -> &'static [(&'static str, f32)] {
-    match kind {
-        Kind::Upright => &[
-            // Wood and fingers between 250 Hz and 3 kHz are what makes one real. A little more of the growl, and every
-            // note slaps; a little less, and none does.
-            ("hand_place", 0.4), ("hand_hard", 0.4), ("hand_dig", 0.45), ("hand_release", 110.0), ("strings_bright", 0.48),
-            ("strings_action", 0.46), ("strings_sustain", 0.3), ("play_noise", 0.55), ("bass_chord", 3.0),
-            ("body_air", 0.42), ("body_blend", 0.6), ("master_width", 0.45), ("master_volume", -4.3),
-        ],
-        Kind::Offbeat => &[
-            ("play_legato", 0.0), ("play_neck", 5.0), ("play_wheel", 6.0), ("chord_strum", 9.0),
-            ("hand_place", 0.58), ("hand_hard", 0.62), ("hand_length", 85.0), ("strings_action", 0.2), ("strings_bright", 0.42),
-            ("strings_sympathy", 0.0), ("pickup_select", 2.0), ("pickup_tone", 0.8), ("master_volume", -4.2),
-        ],
-        Kind::Wacka => &[
-            ("foot_motion", 1.0), ("foot_depth", 0.6),
-            ("play_legato", 1.0), ("play_neck", 7.0), ("play_wheel", 2.0), ("play_press", 2.0),
-            ("chord_quality", 5.0), ("chord_strum", 8.0), ("hand_place", 0.5), ("hand_hard", 0.6),
-            ("hand_length", 110.0), ("strings_action", 0.25), ("strings_sympathy", 0.0), ("strings_bright", 0.38),
-            ("pickup_tone", 0.85), ("pickup_select", 1.0), ("master_volume", -5.3),
-        ],
-        Kind::Roots => &[
-            // Deep, but with wood in it: the finger away from the neck, flat strings that are not quite dead.
-            ("pickup_select", 0.0), ("hand_place", 0.45), ("hand_hard", 0.6), ("hand_dig", 0.4), ("hand_mute", 0.05),
-            ("strings_bright", 0.35), ("strings_sustain", 0.3), ("strings_action", 0.15), ("strings_sympathy", 0.0), ("pickup_tone", 0.65),
-            ("master_volume", -5.8), ("master_weight", 0.35), ("master_width", 0.3),
-        ],
+/// Where an instrument starts, when it is not where the table says: first what all its takes have in common,
+/// then what is different in this one.
+fn starts(kind: Kind, take: usize) -> Vec<(&'static str, f32)> {
+    type List = &'static [(&'static str, f32)];
+    let (all, takes): (List, &[List]) = match kind {
+        Kind::Upright => (
+            &[
+                ("hand_dig", 0.45), ("hand_release", 110.0), ("strings_sustain", 0.3), ("bass_chord", 3.0), ("master_width", 0.45),
+            ],
+            &[
+                // Deep: the flesh of the finger, a big box, a microphone close enough to catch its breath.
+                &[
+                    ("hand_place", 0.36), ("hand_hard", 0.3), ("strings_bright", 0.45), ("strings_action", 0.44), ("play_noise", 0.6),
+                    ("body_size", 0.7), ("body_air", 0.6), ("body_wood", 0.6), ("body_distance", 0.05), ("body_blend", 0.3),
+                    ("master_volume", -4.3),
+                ],
+                // Pickup: a third of it is the force under the bridge.
+                &[
+                    ("hand_place", 0.45), ("hand_hard", 0.42), ("strings_action", 0.46), ("play_noise", 0.45), ("body_blend", 0.35),
+                    ("master_volume", -4.3),
+                ],
+                // Open mic: wood and fingers between 250 Hz and 3 kHz are what makes one real. A little more of the
+                // growl, and every note slaps; a little less, and none does.
+                &[
+                    ("hand_place", 0.4), ("hand_hard", 0.4), ("strings_bright", 0.48), ("strings_action", 0.46), ("play_noise", 0.55),
+                    ("body_air", 0.42), ("body_blend", 0.6), ("master_volume", -4.3),
+                ],
+            ],
+        ),
+        Kind::Offbeat => (
+            &[
+                ("play_legato", 0.0), ("play_neck", 5.0), ("play_wheel", 3.0), ("chord_strum", 9.0), ("hand_length", 85.0),
+                ("strings_action", 0.2), ("strings_sympathy", 0.0), ("pickup_select", 2.0), ("master_volume", -4.2),
+            ],
+            &[
+                &[("hand_place", 0.62), ("hand_hard", 0.7), ("strings_bright", 0.5), ("pickup_tone", 0.85)],
+                &[("hand_place", 0.58), ("hand_hard", 0.62), ("strings_bright", 0.42), ("pickup_tone", 0.8)],
+            ],
+        ),
+        Kind::Wacka => (
+            &[
+                ("foot_motion", 1.0), ("foot_depth", 0.6), ("play_legato", 1.0), ("play_neck", 7.0), ("play_wheel", 2.0),
+                ("play_press", 2.0), ("chord_quality", 5.0), ("chord_strum", 8.0), ("hand_length", 110.0), ("strings_action", 0.25),
+                ("strings_sympathy", 0.0), ("pickup_select", 1.0), ("master_volume", -5.3),
+            ],
+            &[
+                &[("hand_place", 0.55), ("hand_hard", 0.68), ("strings_bright", 0.55), ("pickup_tone", 1.0)],
+                &[("hand_place", 0.5), ("hand_hard", 0.6), ("strings_bright", 0.38), ("pickup_tone", 0.85)],
+            ],
+        ),
+        Kind::Roots => (
+            &[
+                ("pickup_select", 0.0), ("hand_dig", 0.4), ("strings_sustain", 0.3), ("strings_action", 0.15),
+                ("strings_sympathy", 0.0), ("master_width", 0.3),
+            ],
+            &[
+                // Round: the side of the thumb over the neck, strings that were never changed, foam under them.
+                &[
+                    ("pickup_select", 1.0), ("hand_place", 0.1), ("hand_hard", 0.12), ("hand_mute", 0.12), ("strings_bright", 0.15),
+                    ("pickup_tone", 0.5), ("master_weight", 0.2), ("master_volume", -5.8),
+                ],
+                // Wood: deep, but with something in it: the finger away from the neck, flat strings that are not quite dead.
+                &[
+                    ("hand_place", 0.45), ("hand_hard", 0.6), ("hand_mute", 0.05), ("strings_bright", 0.35), ("pickup_tone", 0.65),
+                    ("master_weight", 0.35), ("master_volume", -5.8),
+                ],
+            ],
+        ),
+    };
+    [all, takes.get(take).copied().unwrap_or_default()].concat()
+}
+
+/// Where everything stands in a new sound in one of the takes. In the first it is as [`defaults`] says.
+pub fn starting(kind: Kind, take: usize) -> Values {
+    let mut values: Values = std::array::from_fn(|i| table(kind)[i].block.specs[table(kind)[i].offset].default);
+    for (key, v) in starts(kind, take) {
+        if let Some(i) = index_of(key) {
+            values[i] = v;
+        }
     }
+    set_knobs(&mut values, &crate::rig::words::start(kind, take).knobs);
+    values
 }
 
 fn build(kind: Kind) -> Vec<Param> {
-    let rig = crate::rig::words::start(kind).knobs;
+    let (rig, starts) = (crate::rig::words::start(kind, 0).knobs, starts(kind, 0));
     let mut out = Vec::with_capacity(PARAMS);
     for block in BLOCKS {
         for (offset, spec) in block.specs.iter().enumerate() {
@@ -411,7 +464,7 @@ fn build(kind: Kind) -> Vec<Param> {
                 spec.max = (labels.len() - 1) as f32;
             }
             let key = if block.key == "rig" { spec.key.to_owned() } else { format!("{}_{}", block.key, spec.key) };
-            if let Some((_, start)) = starts(kind).iter().find(|(k, _)| *k == key) {
+            if let Some((_, start)) = starts.iter().rfind(|(k, _)| *k == key) {
                 spec.default = *start;
             }
             if let Some((place, knob)) = boxed(out.len()) {
@@ -474,10 +527,12 @@ mod tests {
                 assert!(!matches!(s.shape, Shape::Log { .. }) || s.min > 0.0, "{}", p.key);
                 assert_eq!((index_of(&p.key), p.block.at(p.offset)), (Some(i), i));
             }
-            for (key, _) in starts(kind) {
+            for (key, v) in (0..kind.takes().len()).flat_map(|take| starts(kind, take)) {
                 let i = index_of(key).unwrap_or_else(|| panic!("{kind:?} starts a parameter that is not there: {key}"));
                 assert!(exposed(kind).contains(&i), "{kind:?} changes {key} but does not show it");
+                assert_eq!(t[i].spec.sanitize(v), v, "{kind:?} {key}");
             }
+            assert_eq!(starting(kind, 0), defaults(kind));
         }
         for pair in BLOCKS.windows(2) {
             assert!(pair[0].id + Block::IDS <= pair[1].id && pair[0].len() < Block::IDS as usize, "{}", pair[1].key);

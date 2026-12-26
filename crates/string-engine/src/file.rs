@@ -3,13 +3,15 @@
 //! `{"format": "dsds.strings", "version": 1, "kind": "roots", "name": ..., "values":
 //! {"hand_place": 0.5, ...}, "rig": {"boxes": [...], "cables": [...]}, "grooves": [{"name": ..., "grid": "1/16",
 //! "length": 16, "steps": [...]}, ...]}`. What a rig looks like is said at [`crate::rig::file`].
+//! `"take": "worn"` and `"origin": "Roots Skank"` say which take of which factory sound it is or once was
+//! ([`crate::takes`]); files from before there were takes have neither.
 //! Reading is lenient: whatever is missing or broken takes its default, unknown fields are
 //! ignored. Something that is not a patch at all, or a patch of another instrument, is an error.
 
 use crate::kind::Kind;
 use crate::params;
 use crate::patch::{Degree, Grid, Groove, Part, Patch, Step, Stroke, STEPS};
-use crate::rig;
+use crate::rig::{self, Name};
 use serde_json::{json, Map, Value};
 
 pub const FORMAT: &str = "dsds.strings";
@@ -119,12 +121,15 @@ impl Patch {
         let values = params::exposed(self.kind).iter().filter(|i| params::boxed(**i).is_none());
         let values: Map<String, Value> = values.map(|&i| (table[i].key.clone(), json!(self.values[i]))).collect();
         let grooves: Vec<Value> = self.grooves.iter().map(|g| groove_to_json(self.kind, g)).collect();
+        let take = self.kind.takes().get(usize::from(self.take)).map(|t| t.key);
         let value = json!({
             "format": FORMAT,
             "version": VERSION,
             "kind": self.kind.key(),
             "name": self.name,
             "category": self.category,
+            "take": take,
+            "origin": self.origin.as_str(),
             "values": values,
             "rig": rig::file::to_fields(&self.board()),
             "grooves": grooves,
@@ -146,6 +151,8 @@ impl Patch {
         }
         let text = |field: &str, or: &str| value.get(field).and_then(Value::as_str).unwrap_or(or).to_owned();
         let mut patch = Patch::named(kind, &text("name", "Untitled"), &text("category", ""));
+        patch.origin = Name::new(&text("origin", ""));
+        patch.take = kind.take_named(&text("take", "")).unwrap_or(0) as u8;
         let table = params::table(kind);
         for &i in params::exposed(kind).iter().filter(|i| params::boxed(**i).is_none()) {
             if let Some(v) = value.get("values").and_then(|v| v.get(&table[i].key)).and_then(Value::as_f64) {
@@ -167,6 +174,8 @@ impl Patch {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::factory_patches;
+    use crate::takes::factory_take;
 
     #[test]
     fn a_patch_survives_the_trip() {
@@ -179,6 +188,28 @@ mod tests {
             g.steps[3].wah = 0.1;
             patch = patch.groove(3, g);
             assert_eq!(Patch::from_json(kind, patch.to_json().as_bytes()), Ok(patch));
+        }
+    }
+
+    #[test]
+    fn a_file_says_which_take_of_which_sound_it_is() {
+        for kind in Kind::ALL {
+            for take in 0..kind.takes().len() {
+                let mut patch = factory_take(kind, 2, take).clone();
+                patch.name = "Mine".into();
+                let json = patch.to_json();
+                assert!(json.contains(&format!("\"take\": \"{}\"", kind.takes()[take].key)));
+                let back = Patch::from_json(kind, json.as_bytes()).unwrap();
+                assert_eq!((usize::from(back.take), back.origin.as_str()), (take, factory_patches(kind)[2].name.as_str()));
+                assert_eq!(back, patch);
+            }
+        }
+        // From before there were any, and from a version that knows more than this one.
+        for more in ["", r#","take":"moon","origin":7"#] {
+            let text = format!(r#"{{"format":"dsds.strings","kind":"wacka","name":"Stakeout"{more}}}"#);
+            let old = Patch::from_json(Kind::Wacka, text.as_bytes()).unwrap();
+            assert_eq!((old.take, old.origin), (0, Name::EMPTY));
+            assert!(old.in_take(1).is_none(), "nobody knows what it was made from");
         }
     }
 

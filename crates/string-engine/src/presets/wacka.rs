@@ -11,6 +11,6 @@ mod leads;
 
 use crate::patch::Patch;
 
-pub fn all() -> Vec<Patch> {
-    [grooves::all(), funk::all(), leads::all()].concat()
+pub fn all(take: usize) -> Vec<Patch> {
+    [grooves::all(take), funk::all(take), leads::all(take)].concat()
 }
