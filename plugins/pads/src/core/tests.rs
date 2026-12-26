@@ -143,7 +143,8 @@ fn an_edit_reaches_the_audio_thread_and_marks_the_project_changed() {
 fn an_edit_that_changes_nothing_or_only_the_view_is_no_undo_step() {
     let core = Core::with_document(Document::factory());
     core.edit(|doc| doc.rename_pad(0, &doc.pads[0].name.clone()));
-    core.edit(|doc| doc.pads[0].set("level", 99.0) && doc.pads[0].set("level", 0.0));
+    let level = core.doc().pads[0].get("level");
+    core.edit(|doc| doc.pads[0].set("level", 99.0) && doc.pads[0].set("level", level));
     core.set_view(|view| view.selected_pad = 40);
     core.edit(|doc| doc.view.browser_dir = Some("/tmp".into()));
     assert!(!core.can_undo());
@@ -182,6 +183,7 @@ fn undo_and_redo_walk_the_history_and_leave_the_view_alone() {
 #[test]
 fn a_gesture_makes_one_undo_step_however_many_edits_it_has() {
     let core = Core::with_document(Document::factory());
+    let level = core.doc().pads[0].get("level");
     core.begin_gesture();
     core.end_gesture();
     assert!(!core.can_undo(), "a gesture without edits leaves nothing");
@@ -195,7 +197,7 @@ fn a_gesture_makes_one_undo_step_however_many_edits_it_has() {
     assert!(core.undo());
     assert_eq!(core.doc().pads[0].get("level"), -10.0);
     assert!(core.undo());
-    assert_eq!(core.doc().pads[0].get("level"), 0.0, "the whole drag at once");
+    assert_eq!(core.doc().pads[0].get("level"), level, "the whole drag at once");
     assert!(!core.can_undo());
 }
 
