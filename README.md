@@ -157,8 +157,18 @@ How it is built: [docs/design/growl.md](docs/design/growl.md).
 ## Upright, Offbeat, Wacka and Roots
 
 Four instruments that are players as much as sounds, without a single sample: the strings, the body,
-the pickups, the pedals, the amps and the tape echo are all calculated. Each has its own colours and
-sounds; they share how they are played, and a window with three pages.
+the pickups, the pedals, the amps and the tape are all calculated. Each has its own colours and
+sounds; they share how they are played, and a window with three pages. They are dry: echoes, springs and
+rooms are in an effect of their own, [Dubwise](#dubwise).
+
+**Every sound is there in two or three takes**, recorded another way: the switch beside its name changes between
+them, and what you have turned yourself stays.
+
+| | loaded first | |
+| --- | --- | --- |
+| Upright | **Deep**: a close microphone in front of a big box, weight and air | **Pickup**: long, even notes and a singing middle. **Open Mic**: a microphone further off, wood and fingers |
+| Offbeat, Wacka | **Bright**: the pick, the wood and the wire | **Worn**: old strings, soft speakers, a slow and full tape |
+| Roots | **Round**: a thumb on old flat strings, straight into the desk and onto tape | **Wood**: fingers and a driven valve amp, every note with an edge |
 
 ![The Play page of Wacka](docs/wacka-editor.png)
 
@@ -181,15 +191,15 @@ sounds; they share how they are played, and a window with three pages.
 
 **Rig** is what stands behind it: up to 12 boxes and 24 cables, wired however you like.
 
-- 37 devices: pedals, amps, speakers, echoes, spaces, desk and tape. Drag one from the shelf onto a
-  cable to put it in between, drag from port to port for a new cable, pull a cable's arrow for its
-  level. A cable that leads back makes a feedback loop.
+- 31 devices: pedals, amps, speakers, desk and tape. Drag one from the shelf onto a cable to put it in
+  between, drag from port to port for a new cable, pull a cable's arrow for its level. A cable that leads
+  back makes a feedback loop.
 - 25 whole rigs to start from, in the manner of Jamaica, the UK and the seventies, or clean. Save your own; all
   four instruments can open them.
-- Every box shows what it is doing. Choose one to see it in large and drag the picture: the repeats of
-  the echo, the curve of the amp. Click the springs to kick them.
-- **Throw** sends what you play into the echoes while it is held. The mod wheel and key pressure can
-  take hold of any slider or cable: drag their handles onto it.
+- Every box shows what it is doing. Choose one to see it in large and drag the picture: the curve of the amp,
+  the needle of the compressor.
+- The mod wheel and key pressure can take hold of any slider or cable: drag their handles onto it.
+- Sounds saved with an echo or a spring tank in them keep it, and keep working.
 
 ![The Groove page of Roots](docs/roots-groove.png)
 
@@ -206,8 +216,8 @@ per sound, up to 32 steps:
 The round button at the bottom holds a chord for you while you edit. **Presets** of your own are files in
 `~/.local/share/dsds/<name>/`. Edits can be undone.
 
-How they are built: [docs/design/strings.md](docs/design/strings.md) and
-[docs/design/strings-2.md](docs/design/strings-2.md).
+How they are built: [docs/design/strings.md](docs/design/strings.md),
+[docs/design/strings-2.md](docs/design/strings-2.md) and [docs/design/round-3.md](docs/design/round-3.md).
 
 ### Upright
 
@@ -253,15 +263,44 @@ The bass guitar of deep roots and dub: old flatwounds, a palm on the bridge, all
 ![The Roots editor](docs/roots-editor.png)
 
 - **Styles** (C0 to B0): finger, thumb, mute, pick, ghost, stop, slide, fall, hammer, harmonic,
-  octave and drop, which dives into the floor and goes into the echo.
+  octave and drop, which dives into the floor.
 - **Low end**: Weight fills in the octave below for big systems, while the lows stay in the middle.
+- **Version**: eight sounds with basslines for the other side of the record: long round notes, a hole where the one
+  should be, a second bar that answers the first.
+
+## Dubwise
+
+The desk of a dub engineer as an effect: tape echoes, spring tanks, plates, rooms and filters for a guitar, a bass, a drum
+or a whole mix. An audio effect; no notes needed.
+
+![The Desk page of Dubwise](docs/dubwise-desk.png)
+
+**Desk** is for playing. What is wired on the Rig page stands here as large live pictures to drag:
+
+- Across the **echo** is its time, on the note values of the song; up is how often it comes back. The corner of the
+  **filter**, the length of the **plate**, the size of the **room** are dragged where they are drawn. The beams of light
+  between them are how much goes in: pull them up.
+- Click a **spring** to kick it, further down for harder.
+- Four pads, held with the mouse or locked with the right button or their lock:
+  - **Throw** sends all of it into the echo.
+  - **Drop** takes the dry sound away; only what echoes and rings is left.
+  - **Hold** lets the echoes go round without fading, and nothing new gets in.
+  - **Kick** is a boot against the spring tanks.
+- Two **hands** at the right move one slider or cable each. They and the pads are parameters, so a host can record and
+  draw them.
+
+**Rig** is the page of the instruments, with all 37 devices.
+
+32 sounds in five groups: Echo, Springs, Rooms & Plates, Whole Desks and Sweeps. The desks that used to be inside the
+instruments are among them, under the names they had. In OTAkit up to build 104 plugin effects only go on the master; what is
+missing for the rest is in [docs/otakit-plugin-effects.md](docs/otakit-plugin-effects.md).
 
 ## Build and install
 
 Needs a Rust toolchain. On Linux the editors need X11 and OpenGL at run time (XWayland is fine).
 
 ```sh
-# Builds and installs Scratch, Repeater, Glitch, Pads, Growl, Upright, Offbeat, Wacka and Roots (.clap) in ~/.clap:
+# Builds and installs Scratch, Repeater, Glitch, Pads, Growl, Upright, Offbeat, Wacka, Roots and Dubwise (.clap) in ~/.clap:
 scripts/install.sh
 cargo test --workspace    # the GUI tests open short-lived windows when a display is available
 ```
@@ -281,6 +320,7 @@ cargo run -p pads --features dev --bin pads-dev -- --add-sample 1=loop.wav --lay
 cargo run -p pads --features dev --bin pads-dev -- --browser ~/Samples  # the browser (options: see src/bin/pads-dev.rs)
 cargo run -p string-shell --features dev --bin string-dev -- --kind wacka --live      # upright, offbeat, wacka or roots
 cargo run -p string-shell --features dev --bin string-dev -- --kind roots --play "33@0=2 40@2*95" --at 0.5  # half a second into two notes
+cargo run -p string-shell --features dev --bin string-dev -- --kind dubwise --in mix --desk "throw 1..2, drop 4..6" --live
 # Every factory move rendered on a file, to listen to the engine without a host:
 cargo run --release -p scratch-engine --features decode --example render -- in.flac out.wav 20 95
 # A scripted Repeater demo over a file:
@@ -297,6 +337,8 @@ cargo run --release -p string-engine --example string-demo -- drums target/demo/
 cargo run --release -p string-engine --example string-demo -- tracks --out target/demo/tracks clips target/demo/clips --before ROUND_ONE --mp3
 cargo run --release -p bass-engine --example growl-demo      # three mini tracks and a clip of every Growl preset
 cargo run --release -p string-engine --example instrument-render -- target/demo/strings groove  # the four string instruments
+# A file, or a track of a built-in song, through a sound of Dubwise while somebody works the desk:
+cargo run --release -p string-engine --example effect-render -- "Dub Station" skank out.wav --do "throw 4..5, drop 8..12"
 ```
 
 ## Layout
@@ -315,8 +357,8 @@ cargo run --release -p string-engine --example instrument-render -- target/demo/
 | `crates/bass-engine` | The Growl sound: parameters, patches, voices, modulation, effect rack, factory presets, resampling. No plugin or UI code. |
 | `crates/string-model` | Plucked, bowed, slapped and muted strings, magnetic pickups and the body of the double bass. |
 | `crates/amp-kit` | Guitar and bass gear: 37 devices from wahs, fuzz, amps and cabinets to springs, tape echo and the filters of a dub desk. |
-| `crates/string-engine` | The sound of Upright, Offbeat, Wacka and Roots: the player (fingerings, chords, styles, grooves), voices, the rig of boxes and cables, factory presets. No plugin or UI code. |
-| `crates/string-shell` | The plugin around it: parameters, sound with undo, preset library, audio processor, and the editor with the four looks. |
+| `crates/string-engine` | The sound of Upright, Offbeat, Wacka and Roots: the player (fingerings, chords, styles, grooves), voices, the rig of boxes and cables, factory presets in their takes. The rig alone is Dubwise. No plugin or UI code. |
+| `crates/string-shell` | The plugin around it: parameters, sound with undo, preset library, audio processor, and the editor with the five looks. |
 | `crates/plugin-kit` | CLAP plumbing shared by all plugins, on top of `clack`: parameters, host edits, host transport and song position, stereo in-place audio, editor window hosting, the tape view, the file browser. |
 | `crates/ui-kit` | Immediate-mode UI toolkit: `baseview` window, `femtovg` drawing, widgets. |
 | `plugins/scratch` | The Scratch plugin: parameters, saved state, audio processor, editor. |
@@ -324,7 +366,7 @@ cargo run --release -p string-engine --example instrument-render -- target/demo/
 | `plugins/glitch` | The Glitch plugin: parameters, saved pads, audio processor, editor. |
 | `plugins/pads` | The Pads plugin: parameters, kit document with undo, background sample loading, kit files, audio processor, editor. |
 | `plugins/growl` | The Growl plugin: parameters, sound with undo, preset library, background resampling and import, audio processor, editor. |
-| `plugins/upright`, `offbeat`, `wacka`, `roots` | The four string instruments: a name, an id and a look each; the rest is in `crates/string-shell`. |
+| `plugins/upright`, `offbeat`, `wacka`, `roots`, `dubwise` | The four string instruments and the effect: a name, an id and a look each; the rest is in `crates/string-shell`. |
 
 The audio thread never allocates, locks or frees: edits are compiled off-thread into a `Program`
 and swapped in whole.
