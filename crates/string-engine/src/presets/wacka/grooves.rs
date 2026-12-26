@@ -17,7 +17,9 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("wah_pedal", 0.8), ("wah_depth", 0.9), ("wah_foot", 45.0), ("wah_reso", 0.6), ("wah_toe", 2900.0)])
             .all(&[("groove_ghosts", 0.5), ("groove_vary", 0.08), ("groove_feel", 2.0), ("amp_treble", 0.68)])
             .all(&[("amp_drive", 0.42), ("master_clip", 0.2)])
-            .loud([-8.0, -3.9])
+            // The chicka is as much of the tune as the wacka: squeezed until it stands beside it.
+            .only("bright", |p| p.all(&[("comp_amount", 0.75), ("comp_speed", 0.8)]))
+            .loud([-7.1, -3.9])
             .plays(
                 0,
                 "Wacka chicka",
