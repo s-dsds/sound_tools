@@ -5,7 +5,7 @@ use super::contact::Hitter;
 use super::drum::{Drum, Playing};
 use super::heads::{Build, Head, Near};
 use super::specs::snare::*;
-use super::{aim, blend, gains, mix, speed, Rig};
+use super::{aim, blend, firm, gains, mix, speed, Rig};
 use crate::dsp::Rng;
 use crate::voice::Strike;
 use crate::SOUND_PARAMS;
@@ -37,10 +37,11 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
     let bottom = Head { weight: 0.11, hz: 210.0 * blend(0.75, 1.5, v[BOTTOM]) * pitch.powf(0.7), decay: v[DECAY] * 1.25, dull: 0.006, muffle: 0.02 };
     let (place, angle) = aim(strike, v[PLACE], rng);
     let hard = v[TIP];
+    let firm = firm(strike);
     let mut hitter = Hitter {
         mass: mix(0.02, 0.012, hard),
-        spring: blend(1.5e5, 1.5e6, hard),
-        hardening: blend(2.0e9, 3.0e10, hard),
+        spring: firm * blend(1.5e5, 1.5e6, hard),
+        hardening: firm * blend(2.0e9, 3.0e10, hard),
         loss: 0.05,
         speed: speed(strike, 7.8),
         press: 0.0,
@@ -86,6 +87,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         brush,
         wires: Some((v[WIRES], v[STRAINER], pitch)),
         stretch: 5.6 * v[BEND],
+        tick: if with == 0 { -(6.0 + 20.0 * hard) * (1.0 - v[RIM]) * firm } else { 0.0 },
         gain: gains([1.0, 6.0, 12.0][with.min(2)]),
         mic: v[MIC],
         drive: v[DRIVE],

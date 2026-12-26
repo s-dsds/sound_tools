@@ -107,8 +107,9 @@ pub struct Metal {
     pub stiff: f32,
 }
 
-/// The ear cannot follow more modes than this in the space of a critical band; it hears noise.
-const DENSE: f32 = 12.0;
+/// The ear cannot follow more modes than this in the space of a critical band; it hears noise. High
+/// up a few that wander do for that.
+const DENSE: f32 = 9.0;
 
 /// Adds the modes of a cymbal.
 pub fn build(bank: &mut Bank, p: &Plate) -> Metal {
@@ -134,7 +135,7 @@ pub fn build(bank: &mut Bank, p: &Plate) -> Metal {
     let keep = |w: f32| {
         let hz = w / (2.0 * PI);
         let band = 24.7 * (0.00437 * hz + 1.0);
-        (DENSE / (per_hz * band)).min(1.0)
+        (DENSE / (1.0 + (hz / 5500.0).powi(2)).sqrt() / (per_hz * band)).min(1.0)
     };
     // One in eight tells enough about how many that would be.
     let mut wanted: f32 = shapes().iter().step_by(8).map(turn_of).filter(|w| *w < last).map(|w| 16.0 * keep(w)).sum();

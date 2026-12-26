@@ -80,6 +80,8 @@ pub struct Bank {
     stray: Vec<f32>,
     astray: Vec<f32>,
     dice: [u32; LANES],
+    /// Which quarter of the groups wanders next.
+    quarter: usize,
     len: usize,
     dt: f64,
 }
@@ -103,6 +105,7 @@ impl Bank {
             stray: vec![0.0; GROUPS * LANES],
             astray: vec![0.0; GROUPS * LANES],
             dice: [1; LANES],
+            quarter: 0,
             len: 0,
             dt: 1.0 / sample_rate,
         }
@@ -116,6 +119,7 @@ impl Bank {
         self.stray[..used * LANES].fill(0.0);
         self.astray[..used * LANES].fill(0.0);
         self.dice = std::array::from_fn(|l| crate::dsp::hash(l as u32 + 1));
+        self.quarter = 0;
         self.len = 0;
     }
 
@@ -173,13 +177,14 @@ impl Bank {
         self.stray[k] = (2.0 * PI * f64::from(hz) * self.dt) as f32;
     }
 
-    /// Lets them wander on; once per control block. A few neighbours beat with one another; one
+    /// Lets them wander on, a quarter of them at a time; once per control block. A few neighbours beat with one another; one
     /// alone, steady, is a whistle.
     pub fn wander(&mut self, groups: Range<usize>) {
         // New ground within some hundredths of a second.
-        let old = (-(BLOCK as f64) * self.dt / 0.01).exp() as f32;
+        let old = (-4.0 * BLOCK as f64 * self.dt / 0.01).exp() as f32;
         let new = (1.0 - old * old).sqrt() * 1.7 / 2_147_483_648.0;
-        for j in groups {
+        self.quarter = (self.quarter + 1) % 4;
+        for j in groups.filter(|j| j % 4 == self.quarter) {
             let at = j * LANES;
             let (w, r) = (&self.w[at..at + LANES], &self.r[at..at + LANES]);
             let (stray, astray) = (&self.stray[at..at + LANES], &mut self.astray[at..at + LANES]);
@@ -436,6 +441,44 @@ impl Bank {
             a = a + g.im * g.im + g.re * g.re;
         }
         0.25 * a.sum()
+    }
+
+    /// Leaves out of `groups` those that nobody hears any more: they change places with the last ones
+    /// still sounding. Only for modes that nothing pushes any longer.
+    pub fn shed(&mut self, groups: &mut Range<usize>) {
+        let last = groups.end == self.used();
+        let mut j = groups.start;
+        while j < groups.end {
+            let g = &self.groups[j];
+            let loud = |l: usize| (g.re.0[l] * g.re.0[l] + g.im.0[l] * g.im.0[l]).sqrt() * g.near.0[l].abs().max(g.left.0[l].abs()).max(g.right.0[l].abs());
+            if (0..LANES).map(loud).sum::<f32>() > 2.0e-6 {
+                j += 1;
+                continue;
+            }
+            groups.end -= 1;
+            let end = groups.end;
+            (self.groups[j].re, self.groups[j].im) = (V::ZERO, V::ZERO);
+            self.groups.swap(j, end);
+            for l in 0..LANES {
+                for x in [&mut self.w, &mut self.r, &mut self.stray, &mut self.astray] {
+                    x.swap(j * LANES + l, end * LANES + l);
+                }
+            }
+        }
+        if last {
+            self.len = groups.end * LANES;
+        }
+    }
+
+    /// The farthest each of the eight places can still swing out.
+    pub fn taps_swing(&self, groups: Range<usize>) -> Lanes {
+        let mut a = [0.0f32; LANES];
+        for g in &self.groups[groups] {
+            for l in 0..LANES {
+                a[l] += (g.tap.0[l] * g.slow.0[l]).abs() * (g.re.0[l] * g.re.0[l] + g.im.0[l] * g.im.0[l]).sqrt();
+            }
+        }
+        a
     }
 
     /// Like [`Bank::level`], from the movement alone: what is held bent, and still, is silent.

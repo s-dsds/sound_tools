@@ -53,7 +53,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
     let shut = if with == 2 { 0.0 } else { (1.0 - open / 0.45).clamp(0.0, 1.0) };
     let edge = v[EDGE];
     let place = (mix(0.62, 0.985, edge) + 0.04 * strike.var(Var::Position)).min(0.99);
-    let which = hash((heavy * 50.0) as u32 ^ 0x4a7);
+    let which = hash((heavy * 50.0) as u32 ^ 0x4f5);
     let top = Plate {
         radius: 0.178,
         thick: blend(0.0008, 0.0016, heavy),
@@ -68,12 +68,12 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         angle: 0.8 * strike.vary * rng.noise(),
         bell: 0.25,
         shine: v[TONE] - 0.5 + 0.25,
-        modes: 170,
+        modes: 110,
         heard: 1.0,
         spot: 1.5,
         rim: 1.0,
     };
-    let bottom = Plate { thick: top.thick * 1.25, which: which ^ 0x91, pitch: top.pitch * 1.02, place: 0.5, modes: 134, heard: 0.7, rim: -1.0, ..top };
+    let bottom = Plate { thick: top.thick * 1.25, which: which ^ 0x91, pitch: top.pitch * 1.02, place: 0.5, modes: 82, heard: 0.7, rim: -1.0, ..top };
     let a = bronze::build(&mut rig.bank, &top);
     bronze::stick(&mut rig.bank, if foot { 0.0 } else { 2.0 }, 0.04);
     let struck = a.groups.start..rig.bank.cut();
@@ -181,8 +181,14 @@ impl Hat {
         if self.blow.is_some() || moving {
             level = level.max(1e-2);
         }
-        // Too far apart for what is left of the swing: they will not meet again.
-        self.touching = moving || self.foot.gap < 0.0035;
+        if self.touching && !moving && self.blow.is_none() {
+            // Too far apart for what is left of the swing: they will not meet again.
+            let swing = rig.bank.taps_swing(self.all.clone());
+            self.touching = (0..LANES).any(|l| self.foot.gap + self.uneven[l] < 1.2 * swing[l]) || self.foot.gap <= 0.0;
+        }
+        if !self.touching && self.blow.is_none() {
+            rig.bank.shed(&mut self.all);
+        }
         if rig.mics.rings_on(level > SILENCE) {
             level.max(1e-4)
         } else {

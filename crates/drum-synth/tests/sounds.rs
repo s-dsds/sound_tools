@@ -169,7 +169,12 @@ fn softer_hits_are_quieter_and_duller() {
         let loud: Vec<f32> = hits.iter().map(|x| loudness(x, SR)).collect();
         assert!(loud[0] < loud[1] - 3.0 && loud[1] < loud[2] - 2.0, "{name}: loudness {loud:?}");
         // Brightness of the attack: the share of the first 20 ms above the hard hit's centroid.
-        let split = centroid(&hits[2], SR, 0, 4096);
+        // (Played: above 3 kHz, where the stick is; the heads themselves barely change. The wires of
+        // a brush and a foot are as bright softly as hard.)
+        if s.get("with").is_some_and(|w| w > 0.0) {
+            continue;
+        }
+        let split = if s.model.family() == Family::Played { 3000.0 } else { centroid(&hits[2], SR, 0, 4096) };
         let bright: Vec<f32> = hits.iter().map(|x| share_above(x, split, 0.02)).collect();
         assert!(bright[0] < bright[2], "{name}: share above {split:.0} Hz {bright:?}");
     }

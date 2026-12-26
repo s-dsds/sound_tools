@@ -88,12 +88,12 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         held: 0.0,
         uneven: v[TRASH],
         // The same cymbal every time, another one for other settings.
-        which: hash((v[SIZE] * 8.0) as u32 ^ ((heavy * 50.0) as u32) << 8 ^ ((v[TRASH] * 50.0) as u32) << 16),
+        which: hash((v[SIZE] * 8.0) as u32 ^ ((heavy * 50.0) as u32) << 8 ^ ((v[TRASH] * 50.0) as u32) << 16 ^ 10),
         place: out,
         angle: 0.8 * strike.vary * rng.noise(),
         bell: 0.6,
         shine: tone - 0.5,
-        modes: 378,
+        modes: 220,
         heard: 1.0,
         spot: 5.0 * mix(1.0, 0.1, shoulder),
         rim: if v[RIVETS] > 0.01 { 1.0 } else { 0.0 },
@@ -136,8 +136,11 @@ impl Cymbal {
     pub fn control(&mut self, rig: &mut Rig) -> f32 {
         // Once it swings so little that the stretch does nothing any more, it need not be asked.
         let square: f32 = self.slopes.iter().map(|v| v * v).sum();
-        if self.blow.is_none() && self.stiff * square < 1e-5 * self.most {
+        if self.blow.is_none() && self.stiff * square < 1e-4 * self.most {
             self.bent = false;
+        }
+        if self.blow.is_none() && !self.bent && self.rivets.is_none() {
+            rig.bank.shed(&mut self.all);
         }
         rig.bank.wander(self.all.clone());
         let mut level = rig.bank.moving();

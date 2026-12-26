@@ -6,7 +6,7 @@ use super::bank::{Heard, Lanes, Mode, LANES};
 use super::contact::{Contact, Hitter};
 use super::drum::Drive;
 use super::specs::stick::*;
-use super::{blend, gains, mix, speed, Rig};
+use super::{blend, firm, gains, mix, speed, Rig};
 use crate::dsp::{Rng, BLOCK, SILENCE};
 use crate::voice::{Strike, Var};
 use crate::SOUND_PARAMS;
@@ -47,7 +47,7 @@ const THINGS: [Thing; 6] = [
         mass: 0.026,
         spring: 2.4e6,
         speed: 2.6,
-        trim: 29.7,
+        trim: 29.0,
     },
     // Rim: the hoop and what it is bolted to.
     Thing {
@@ -141,7 +141,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
     let kind = v[KIND] as usize;
     let dt = (1.0 / rig.sample_rate) as f32;
     let pitch = strike.pitch as f32;
-    let hard = blend(0.12, 8.0, v[HARD]);
+    let hard = blend(0.12, 8.0, v[HARD]) * firm(strike);
     let first = rig.bank.cut();
     let mut palms = [None; PALMS];
     let mut blow = None;
