@@ -106,6 +106,7 @@ fn trim(model: Model) -> f32 {
         Model::Tom => -3.0,
         Model::Hat => -7.0,
         Model::Cymbal | Model::Clap | Model::Perc => 0.0,
+        _ => 0.0,
     }
 }
 
@@ -185,6 +186,12 @@ impl Voice {
             Model::Cymbal => Engine::Cymbal(cymbal::Cymbal::start(core, v, &strike)),
             Model::Clap => Engine::Clap(clap::Clap::start(core, v, &strike)),
             Model::Perc => Engine::Perc(perc::Perc::start(core, v, &strike)),
+            Model::PlayedKick => Engine::Kick(kick::Kick::start(core, &Sound::new(Model::Kick).values, &strike)),
+            Model::PlayedSnare => Engine::Snare(snare::Snare::start(core, &Sound::new(Model::Snare).values, &strike)),
+            Model::PlayedTom => Engine::Tom(tom::Tom::start(core, &Sound::new(Model::Tom).values, &strike)),
+            Model::PlayedHat => Engine::Hat(hat::Hat::start(core, &Sound::new(Model::Hat).values, &strike)),
+            Model::PlayedCymbal => Engine::Cymbal(cymbal::Cymbal::start(core, &Sound::new(Model::Cymbal).values, &strike)),
+            Model::Stick | Model::HandDrum => Engine::Perc(perc::Perc::start(core, &Sound::new(Model::Perc).values, &strike)),
         };
         self.gain = db(level + trim(model));
         self.fade = Fade::default();

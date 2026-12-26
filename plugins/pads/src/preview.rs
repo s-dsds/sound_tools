@@ -187,8 +187,8 @@ mod tests {
 
     #[test]
     fn a_kick_sits_low_and_a_closed_hat_high() {
-        let kick = make(&sound("Kick"));
-        let hat = make(&sound("Closed hat"));
+        let kick = make(&sound("Synth kick"));
+        let hat = make(&sound("Synth closed hat"));
         assert!(centre_band(&kick) + 10.0 < centre_band(&hat), "{} vs {}", centre_band(&kick), centre_band(&hat));
         assert_eq!((kick.wave.len(), kick.spectrum.len()), (COLUMNS, STEPS));
         assert!(kick.wave.iter().any(|[lo, hi]| hi - lo > 0.1), "the kick is drawn");
@@ -200,7 +200,7 @@ mod tests {
         assert_eq!(span_for(0.25), 0.25);
         assert_eq!(span_for(0.6), 1.0);
         assert_eq!(span_for(9.0), 2.0);
-        let hat = make(&sound("Closed hat"));
+        let hat = make(&sound("Synth closed hat"));
         assert!(hat.seconds < hat.span && hat.span == 0.25, "{} in {}", hat.seconds, hat.span);
         let crash = make(&Sound::new(Model::Cymbal));
         assert_eq!(crash.span, 2.0);

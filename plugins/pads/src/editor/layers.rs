@@ -10,7 +10,7 @@ use super::pads::{drum_at, drum_items, is_drag};
 use super::{pad_code, Editor};
 use crate::doc::{DropAs, LayerDoc, SourceDoc};
 use crate::pool::SampleStatus;
-use drum_synth::{Model, Sound};
+use drum_synth::{Family, Model, Sound};
 use pads_engine::{layer_index, LAYERS, LAYER_MODES, LAYER_SPECS};
 use std::sync::Arc;
 use ui_kit::{Align, Color, MouseCursor, Pos, Rect, Text, Ui};
@@ -433,8 +433,9 @@ impl Editor {
         // One click for each kind of drum.
         let quick = Rect::new(c.x - 245.0, c.y + 64.0, 490.0, 64.0);
         ui.p.text_in(Rect::new(quick.x, quick.y - 22.0, quick.w, 16.0), "or start from", Text::new(t.font_small, t.text_faint).align(Align::Center));
-        let w = (quick.w - 6.0 * 6.0) / Model::ALL.len() as f32;
-        for (i, model) in Model::ALL.into_iter().enumerate() {
+        let played = Model::of(Family::Played);
+        let w = (quick.w - 6.0 * 6.0) / 7.0;
+        for (i, model) in played.enumerate() {
             let cell = Rect::new(quick.x + i as f32 * (w + 6.0), quick.y, w, quick.h);
             let it = ui.interact(Ui::id_n(Ui::id("quick-drum"), i), cell);
             let color = model_color(model);

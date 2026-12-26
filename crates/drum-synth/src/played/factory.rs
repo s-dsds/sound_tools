@@ -1,0 +1,223 @@
+//! The factory sounds of the played drums, and the kits made from them.
+
+use crate::factory::{make, Settings};
+use crate::{factory, KitSounds, Model, Sound};
+use std::sync::OnceLock;
+use Model::{HandDrum, PlayedCymbal, PlayedHat, PlayedKick, PlayedSnare, PlayedTom, Stick};
+
+/// Every factory sound of the played models, grouped by model; the first of each is its default.
+pub const SOUNDS: [(&str, Model, Settings); 51] = [
+    ("Seventies kick", PlayedKick, &[]),
+    ("One-drop kick", PlayedKick, ONE_DROP_KICK),
+    ("Old break kick", PlayedKick, BREAK_KICK),
+    ("Jazz kick", PlayedKick, JAZZ_KICK),
+    ("Two-tone kick", PlayedKick, TWO_TONE_KICK),
+    ("Big rock kick", PlayedKick, ROCK_KICK),
+    ("Pillow kick", PlayedKick, &[("tune", -1.0), ("decay", 0.16), ("muffle", 0.9), ("beater", 0.15), ("bury", 0.7), ("slap", 0.25)]),
+    ("Seventies snare", PlayedSnare, &[]),
+    ("One-drop snare", PlayedSnare, ONE_DROP_SNARE),
+    ("Break snare", PlayedSnare, BREAK_SNARE),
+    ("Jazz snare", PlayedSnare, JAZZ_SNARE),
+    ("Piccolo", PlayedSnare, PICCOLO),
+    ("Fat wallet snare", PlayedSnare, FAT_SNARE),
+    ("Rim shot", PlayedSnare, RIM_SHOT),
+    ("Two-tone snare", PlayedSnare, TWO_TONE_SNARE),
+    ("Wires off", PlayedSnare, WIRES_OFF),
+    ("Brush tap", PlayedSnare, BRUSH_TAP),
+    ("Brush sweep", PlayedSnare, BRUSH_SWEEP),
+    ("Dead tom", PlayedTom, &[]),
+    ("Dead floor tom", PlayedTom, &[("size", 16.0), ("decay", 0.9)]),
+    ("Dead high tom", PlayedTom, &[("size", 10.0), ("decay", 0.6)]),
+    ("Open tom", PlayedTom, &[("size", 12.0), ("decay", 1.4), ("muffle", 0.08), ("bottom", 0.8)]),
+    ("Open floor tom", PlayedTom, &[("size", 16.0), ("decay", 1.9), ("muffle", 0.08), ("bottom", 0.8)]),
+    ("Timbale", PlayedTom, TIMBALE),
+    ("Timbale rim shot", PlayedTom, &[("tune", 7.0), ("size", 13.0), ("decay", 0.6), ("muffle", 0.05), ("bottom", 0.0), ("shell", 0.9), ("rim", 0.7), ("tip", 0.8), ("place", 0.6), ("bend", 0.15)]),
+    ("Dry hat", PlayedHat, &[]),
+    ("Tight hat", PlayedHat, &[("open", 0.0), ("edge", 0.2)]),
+    ("Loose hat", PlayedHat, &[("open", 0.3), ("edge", 0.6), ("sizzle", 0.6)]),
+    ("Half-open hat", PlayedHat, &[("open", 0.55), ("edge", 0.75), ("sizzle", 0.7)]),
+    ("Open hat", PlayedHat, OPEN_HAT),
+    ("Foot hat", PlayedHat, FOOT_HAT),
+    ("Foot splash", PlayedHat, &[("with", 2.0), ("open", 0.8), ("sizzle", 0.3)]),
+    ("Crash", PlayedCymbal, &[]),
+    ("Old dark crash", PlayedCymbal, DARK_CRASH),
+    ("Bright crash", PlayedCymbal, BRIGHT_CRASH),
+    ("Ride", PlayedCymbal, RIDE),
+    ("Dark ride", PlayedCymbal, DARK_RIDE),
+    ("Ride bell", PlayedCymbal, &[("size", 20.0), ("decay", 6.0), ("weight", 0.7), ("place", 1.0), ("tip", 0.2), ("bloom", 0.1)]),
+    ("Splash", PlayedCymbal, &[("size", 10.0), ("decay", 1.0), ("weight", 0.15), ("bloom", 0.5), ("tone", 0.6)]),
+    ("Rivet ride", PlayedCymbal, &[("size", 21.0), ("decay", 6.0), ("weight", 0.4), ("place", 0.5), ("tip", 0.5), ("bloom", 0.2), ("tone", 0.35), ("rivets", 0.6)]),
+    ("Side stick", Stick, &[]),
+    ("Rim", Stick, &[("kind", 1.0)]),
+    ("Sticks", Stick, &[("kind", 2.0)]),
+    ("Clave", Stick, &[("kind", 3.0)]),
+    ("Woodblock", Stick, &[("kind", 4.0)]),
+    ("Cowbell", Stick, &[("kind", 5.0)]),
+    ("Hands", Stick, HANDS),
+    ("Conga", HandDrum, &[]),
+    ("Conga slap", HandDrum, &[("stroke", 1.0), ("place", 0.8), ("skin", 0.5)]),
+    ("Bongo", HandDrum, &[("size", 7.5), ("decay", 0.3), ("place", 0.7), ("skin", 0.6), ("air", 0.2)]),
+    ("Low hand drum", HandDrum, &[("size", 17.0), ("tune", -2.0), ("decay", 0.9), ("stroke", 2.0), ("place", 0.2), ("air", 0.8), ("skin", 0.25)]),
+];
+
+const ONE_DROP_KICK: Settings = &[("tune", -1.0), ("size", 22.0), ("decay", 0.4), ("muffle", 0.65), ("front", 0.2), ("beater", 0.3), ("bury", 0.35), ("bend", 0.25), ("slap", 0.35), ("mic", 0.1), ("drive", 0.3)];
+const BREAK_KICK: Settings = &[("size", 20.0), ("decay", 0.6), ("muffle", 0.25), ("front", 1.0), ("beater", 0.5), ("bury", 0.1), ("slap", 0.4), ("mic", 0.55), ("drive", 0.4)];
+const JAZZ_KICK: Settings = &[("tune", 2.0), ("size", 18.0), ("decay", 0.9), ("muffle", 0.1), ("front", 1.0), ("beater", 0.1), ("bury", 0.0), ("bend", 0.2), ("slap", 0.2), ("mic", 0.5), ("drive", 0.0)];
+const TWO_TONE_KICK: Settings = &[("tune", 2.0), ("size", 20.0), ("decay", 0.2), ("muffle", 0.7), ("front", 0.2), ("beater", 0.65), ("bury", 0.6), ("slap", 0.65), ("mic", 0.2)];
+const ROCK_KICK: Settings = &[("tune", -1.0), ("size", 24.0), ("decay", 0.45), ("muffle", 0.45), ("front", 0.5), ("beater", 0.75), ("bury", 0.4), ("bend", 0.45), ("slap", 0.7), ("mic", 0.35), ("drive", 0.35)];
+
+const ONE_DROP_SNARE: Settings = &[("tune", 4.0), ("decay", 0.3), ("muffle", 0.35), ("depth", 5.0), ("shell", 0.7), ("wires", 0.45), ("strainer", 0.7), ("rim", 0.35), ("tip", 0.6), ("place", 0.35)];
+const BREAK_SNARE: Settings = &[("tune", 2.5), ("decay", 0.7), ("muffle", 0.12), ("shell", 0.65), ("bottom", 0.6), ("wires", 0.85), ("strainer", 0.4), ("rim", 0.2), ("tip", 0.6), ("mic", 0.45), ("drive", 0.35)];
+const JAZZ_SNARE: Settings = &[("tune", 3.0), ("decay", 0.6), ("muffle", 0.15), ("depth", 5.0), ("shell", 0.2), ("wires", 0.7), ("strainer", 0.3), ("tip", 0.4), ("mic", 0.5), ("drive", 0.0)];
+const PICCOLO: Settings = &[("tune", 7.0), ("decay", 0.4), ("muffle", 0.2), ("depth", 3.5), ("shell", 0.8), ("bottom", 0.7), ("wires", 0.8), ("strainer", 0.6), ("rim", 0.15), ("tip", 0.7)];
+const FAT_SNARE: Settings = &[("tune", -3.0), ("decay", 0.25), ("muffle", 0.8), ("depth", 7.0), ("shell", 0.1), ("bottom", 0.3), ("wires", 0.8), ("strainer", 0.4), ("tip", 0.3), ("place", 0.1), ("drive", 0.3)];
+const RIM_SHOT: Settings = &[("tune", 3.0), ("decay", 0.5), ("muffle", 0.2), ("shell", 0.6), ("wires", 0.7), ("strainer", 0.5), ("rim", 0.9), ("tip", 0.6), ("place", 0.45)];
+const TWO_TONE_SNARE: Settings = &[("tune", 5.0), ("decay", 0.25), ("muffle", 0.4), ("depth", 5.0), ("shell", 0.5), ("wires", 0.7), ("strainer", 0.6), ("rim", 0.3), ("tip", 0.6)];
+const WIRES_OFF: Settings = &[("tune", 4.0), ("decay", 0.5), ("muffle", 0.15), ("shell", 0.6), ("wires", 0.0), ("rim", 0.2), ("place", 0.4)];
+const BRUSH_TAP: Settings = &[("tune", 2.0), ("decay", 0.4), ("muffle", 0.2), ("shell", 0.2), ("wires", 0.6), ("strainer", 0.35), ("with", 1.0), ("place", 0.3), ("mic", 0.4), ("drive", 0.0)];
+const BRUSH_SWEEP: Settings = &[("tune", 2.0), ("decay", 0.4), ("muffle", 0.2), ("shell", 0.2), ("wires", 0.6), ("strainer", 0.35), ("with", 2.0), ("place", 0.4), ("mic", 0.4), ("drive", 0.0)];
+
+const TIMBALE: Settings = &[("tune", 7.0), ("size", 13.0), ("decay", 0.7), ("muffle", 0.05), ("bottom", 0.0), ("shell", 0.9), ("rim", 0.1), ("tip", 0.8), ("place", 0.45), ("bend", 0.15)];
+
+const OPEN_HAT: Settings = &[("open", 0.85), ("edge", 0.7), ("sizzle", 0.45)];
+const FOOT_HAT: Settings = &[("open", 0.0), ("with", 1.0)];
+
+const DARK_CRASH: Settings = &[("tune", -2.0), ("size", 18.0), ("decay", 4.5), ("weight", 0.2), ("bloom", 0.65), ("trash", 0.3), ("tone", 0.25)];
+const BRIGHT_CRASH: Settings = &[("tune", 1.0), ("size", 16.0), ("decay", 3.5), ("weight", 0.45), ("bloom", 0.6), ("tone", 0.75)];
+const RIDE: Settings = &[("size", 20.0), ("decay", 6.0), ("weight", 0.65), ("place", 0.45), ("tip", 0.55), ("bloom", 0.15), ("tone", 0.5)];
+const DARK_RIDE: Settings = &[("tune", -2.0), ("size", 22.0), ("decay", 6.0), ("weight", 0.35), ("place", 0.5), ("tip", 0.45), ("bloom", 0.25), ("trash", 0.2), ("tone", 0.3)];
+
+const HANDS: Settings = &[("kind", 6.0), ("mic", 0.4)];
+
+/// Names of the sixteen pads: a General MIDI drum map from key 36.
+const PADS: [&str; 16] = [
+    "Kick", "Side stick", "Snare", "Clap", "Snare 2", "Floor tom", "Closed hat", "Floor tom 2", "Pedal hat", "Low tom", "Open hat",
+    "Mid tom", "High-mid tom", "Crash", "High tom", "Ride",
+];
+
+type Part = (Model, Settings);
+
+/// What the toms of a kit share: six drums from the floor up, each with its size.
+const fn dead(size: f32) -> [(&'static str, f32); 1] {
+    [("size", size)]
+}
+
+const DRY_SEVENTIES: [Part; 16] = [
+    (PlayedKick, &[]),
+    (Stick, &[]),
+    (PlayedSnare, &[]),
+    (Stick, HANDS),
+    (PlayedSnare, ONE_DROP_SNARE),
+    (PlayedTom, &[("size", 17.0), ("decay", 0.9)]),
+    (PlayedHat, &[]),
+    (PlayedTom, &[("size", 16.0), ("decay", 0.85)]),
+    (PlayedHat, FOOT_HAT),
+    (PlayedTom, &dead(14.0)),
+    (PlayedHat, OPEN_HAT),
+    (PlayedTom, &dead(13.0)),
+    (PlayedTom, &dead(12.0)),
+    (PlayedCymbal, &[]),
+    (PlayedTom, &dead(10.0)),
+    (PlayedCymbal, RIDE),
+];
+
+const ONE_DROP: [Part; 16] = [
+    (PlayedKick, ONE_DROP_KICK),
+    (Stick, &[("hollow", 0.65), ("hard", 0.4)]),
+    (PlayedSnare, ONE_DROP_SNARE),
+    (Stick, HANDS),
+    (PlayedTom, TIMBALE),
+    (PlayedTom, &[("size", 17.0), ("tune", -1.0), ("muffle", 0.6), ("bottom", 0.2)]),
+    (PlayedHat, &[("open", 0.06), ("edge", 0.25), ("tone", 0.35)]),
+    (PlayedTom, &[("size", 16.0), ("muffle", 0.6), ("bottom", 0.2)]),
+    (PlayedHat, &[("open", 0.0), ("with", 1.0), ("tone", 0.35)]),
+    (PlayedTom, &[("size", 14.0), ("muffle", 0.6), ("bottom", 0.2)]),
+    (PlayedHat, &[("open", 0.6), ("edge", 0.6), ("tone", 0.35), ("sizzle", 0.6)]),
+    (PlayedTom, &[("size", 13.0), ("muffle", 0.55), ("bottom", 0.2)]),
+    (PlayedTom, &[("size", 12.0), ("muffle", 0.5), ("bottom", 0.1)]),
+    (PlayedCymbal, DARK_CRASH),
+    (PlayedTom, &[("size", 10.0), ("muffle", 0.5), ("bottom", 0.1)]),
+    (PlayedCymbal, DARK_RIDE),
+];
+
+const BREAK_ROOM: [Part; 16] = [
+    (PlayedKick, BREAK_KICK),
+    (Stick, &[("mic", 0.5), ("ring", 0.4)]),
+    (PlayedSnare, BREAK_SNARE),
+    (Stick, &[("kind", 6.0), ("mic", 0.6)]),
+    (PlayedSnare, RIM_SHOT),
+    (PlayedTom, &[("size", 16.0), ("decay", 1.5), ("muffle", 0.15), ("bottom", 0.8), ("mic", 0.5), ("drive", 0.3)]),
+    (PlayedHat, &[("open", 0.15), ("edge", 0.5), ("mic", 0.5), ("drive", 0.25)]),
+    (PlayedTom, &[("size", 15.0), ("decay", 1.4), ("muffle", 0.15), ("bottom", 0.8), ("mic", 0.5), ("drive", 0.3)]),
+    (PlayedHat, &[("open", 0.05), ("with", 1.0), ("mic", 0.5)]),
+    (PlayedTom, &[("size", 13.5), ("decay", 1.2), ("muffle", 0.15), ("bottom", 0.8), ("mic", 0.5), ("drive", 0.3)]),
+    (PlayedHat, &[("open", 0.75), ("edge", 0.8), ("sizzle", 0.6), ("mic", 0.5), ("drive", 0.25)]),
+    (PlayedTom, &[("size", 12.0), ("decay", 1.1), ("muffle", 0.15), ("bottom", 0.8), ("mic", 0.5), ("drive", 0.3)]),
+    (PlayedTom, &[("size", 11.0), ("decay", 1.0), ("muffle", 0.15), ("bottom", 0.8), ("mic", 0.5), ("drive", 0.3)]),
+    (PlayedCymbal, &[("mic", 0.7), ("drive", 0.2)]),
+    (PlayedTom, &[("size", 10.0), ("decay", 0.9), ("muffle", 0.15), ("bottom", 0.8), ("mic", 0.5), ("drive", 0.3)]),
+    (PlayedCymbal, &[("size", 20.0), ("decay", 5.0), ("weight", 0.5), ("place", 0.45), ("tip", 0.5), ("bloom", 0.3), ("mic", 0.6), ("drive", 0.2)]),
+];
+
+const WALKING_BRUSHES: [Part; 16] = [
+    (PlayedKick, JAZZ_KICK),
+    (Stick, &[("hard", 0.35), ("mic", 0.4)]),
+    (PlayedSnare, BRUSH_TAP),
+    (Stick, &[("kind", 6.0), ("hard", 0.3), ("mic", 0.5)]),
+    (PlayedSnare, BRUSH_SWEEP),
+    (PlayedTom, &[("size", 14.0), ("tune", 1.0), ("decay", 1.4), ("muffle", 0.12), ("bottom", 0.8), ("tip", 0.25), ("mic", 0.45)]),
+    (PlayedHat, &[("open", 0.1), ("edge", 0.15), ("weight", 0.3), ("tone", 0.35), ("mic", 0.45)]),
+    (PlayedTom, &[("size", 13.5), ("tune", 1.5), ("decay", 1.3), ("muffle", 0.12), ("bottom", 0.8), ("tip", 0.25), ("mic", 0.45)]),
+    (PlayedHat, &[("open", 0.04), ("with", 1.0), ("weight", 0.3), ("tone", 0.35), ("mic", 0.45)]),
+    (PlayedTom, &[("size", 12.5), ("tune", 2.0), ("decay", 1.2), ("muffle", 0.12), ("bottom", 0.8), ("tip", 0.25), ("mic", 0.45)]),
+    (PlayedHat, &[("open", 0.7), ("edge", 0.4), ("weight", 0.3), ("tone", 0.35), ("mic", 0.45)]),
+    (PlayedTom, &[("size", 12.0), ("tune", 2.5), ("decay", 1.1), ("muffle", 0.12), ("bottom", 0.8), ("tip", 0.25), ("mic", 0.45)]),
+    (PlayedTom, &[("size", 11.0), ("tune", 3.0), ("decay", 1.0), ("muffle", 0.12), ("bottom", 0.8), ("tip", 0.25), ("mic", 0.45)]),
+    (PlayedCymbal, DARK_CRASH),
+    (PlayedTom, &[("size", 10.0), ("tune", 3.0), ("decay", 0.9), ("muffle", 0.12), ("bottom", 0.8), ("tip", 0.25), ("mic", 0.45)]),
+    (PlayedCymbal, DARK_RIDE),
+];
+
+const TWO_TONE: [Part; 16] = [
+    (PlayedKick, TWO_TONE_KICK),
+    (Stick, &[("hard", 0.65), ("hollow", 0.4)]),
+    (PlayedSnare, TWO_TONE_SNARE),
+    (Stick, &[("kind", 6.0), ("hard", 0.6)]),
+    (PlayedSnare, RIM_SHOT),
+    (PlayedTom, &[("size", 16.0), ("tune", 2.0), ("decay", 0.7), ("muffle", 0.35)]),
+    (PlayedHat, &[("open", 0.05), ("edge", 0.3), ("weight", 0.6), ("tone", 0.6)]),
+    (PlayedTom, &[("size", 15.0), ("tune", 2.0), ("decay", 0.7), ("muffle", 0.35)]),
+    (PlayedHat, &[("open", 0.0), ("with", 1.0), ("weight", 0.6), ("tone", 0.6)]),
+    (PlayedTom, &[("size", 13.5), ("tune", 2.0), ("decay", 0.6), ("muffle", 0.35)]),
+    (PlayedHat, &[("open", 0.65), ("edge", 0.6), ("weight", 0.6), ("tone", 0.6)]),
+    (PlayedTom, &[("size", 12.0), ("tune", 2.0), ("decay", 0.6), ("muffle", 0.35)]),
+    (PlayedTom, &[("size", 11.0), ("tune", 2.0), ("decay", 0.5), ("muffle", 0.35)]),
+    (PlayedCymbal, BRIGHT_CRASH),
+    (PlayedTom, &[("size", 10.0), ("tune", 2.0), ("decay", 0.5), ("muffle", 0.35)]),
+    (PlayedCymbal, &[("size", 20.0), ("decay", 5.0), ("weight", 0.8), ("place", 0.45), ("tip", 0.75), ("bloom", 0.1), ("tone", 0.65)]),
+];
+
+/// The default kit.
+pub fn kit() -> [(&'static str, Sound); 16] {
+    named(&DRY_SEVENTIES)
+}
+
+fn named(parts: &[Part; 16]) -> [(&'static str, Sound); 16] {
+    std::array::from_fn(|i| (PADS[i], make(parts[i].0, parts[i].1)))
+}
+
+/// Every kit, the default first. Made once.
+pub fn kits() -> &'static [KitSounds] {
+    static KITS: OnceLock<[KitSounds; 6]> = OnceLock::new();
+    KITS.get_or_init(|| {
+        let kit = |name, about, parts| KitSounds { name, about, sounds: named(parts) };
+        [
+            kit("Dry Seventies", "Taped heads, a pillow in the kick, close microphones: a warm, dead kit that fits nearly everything.", &DRY_SEVENTIES),
+            kit("One Drop", "A deep round kick, a high tight snare, a hollow side stick and a timbale: the drums of slow Jamaican records.", &ONE_DROP),
+            kit("Break Room", "An open twenty-inch kick and a ringing snare whose ghosts speak, heard from across a live room.", &BREAK_ROOM),
+            kit("Walking Brushes", "Brushes tapped and drawn, a small open kick and a dark ride: a trio late at night.", &WALKING_BRUSHES),
+            kit("Two-Tone", "Tight, quick and bright: a kit for playing fast off the beat.", &TWO_TONE),
+            KitSounds { name: "Synthetic", about: "The drum machine this synth began as: tuned pulses, filtered noise, no wood anywhere.", sounds: factory::kit() },
+        ]
+    })
+}

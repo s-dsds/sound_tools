@@ -462,7 +462,7 @@ mod tests {
                 assert_eq!((child.label.as_str(), sound.model), (name, Model::ALL[m]));
             }
         }
-        assert_eq!(drum_at(&sounds, 0, 0).unwrap().0, "Kick");
+        assert_eq!(drum_at(&sounds, 0, 0).unwrap().0, "Synth kick");
         assert_eq!(drum_at(&sounds, 0, 99), None);
         assert_eq!(drum_at(&sounds, 99, 0), None);
     }

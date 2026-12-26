@@ -26,6 +26,7 @@ mod hat;
 mod kick;
 mod perc;
 mod plate;
+mod played;
 mod skin;
 mod snare;
 mod tom;
@@ -50,11 +51,73 @@ pub enum Model {
     Clap,
     /// Tuned percussion from a few modes: rim, sidestick, cowbell, woodblock, conga.
     Perc,
+    /// A bass drum and the beater that hits it.
+    PlayedKick,
+    /// A snare drum: a stick or brushes, two heads, a shell, and wires that lie on the lower head.
+    PlayedSnare,
+    /// Toms and timbales.
+    PlayedTom,
+    /// Two cymbals that touch, played with a stick or the foot.
+    PlayedHat,
+    /// Crashes, rides, splashes.
+    PlayedCymbal,
+    /// Side stick, rim, sticks, clave, woodblock, cowbell, hands.
+    Stick,
+    /// Skins played with the hand: congas, bongos, low drums.
+    HandDrum,
+}
+
+/// The two ways the models are made.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum Family {
+    /// Models of the drum, of what hits it and of what hears it.
+    Played,
+    /// Resonances struck by pulses, and shaped noise: a good drum machine.
+    Synth,
+}
+
+impl Family {
+    pub const ALL: [Family; 2] = [Family::Played, Family::Synth];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Family::Played => "Played",
+            Family::Synth => "Synth",
+        }
+    }
 }
 
 impl Model {
-    pub const ALL: [Model; 7] =
-        [Model::Kick, Model::Snare, Model::Tom, Model::Hat, Model::Cymbal, Model::Clap, Model::Perc];
+    /// Every model. Grows only at its end: saved state and hosts may count on the order.
+    pub const ALL: [Model; 14] = [
+        Model::Kick,
+        Model::Snare,
+        Model::Tom,
+        Model::Hat,
+        Model::Cymbal,
+        Model::Clap,
+        Model::Perc,
+        Model::PlayedKick,
+        Model::PlayedSnare,
+        Model::PlayedTom,
+        Model::PlayedHat,
+        Model::PlayedCymbal,
+        Model::Stick,
+        Model::HandDrum,
+    ];
+
+    /// How it is made: a model of a played drum, or a synthesized one.
+    pub fn family(self) -> Family {
+        match self {
+            Model::Kick | Model::Snare | Model::Tom | Model::Hat | Model::Cymbal | Model::Clap | Model::Perc => Family::Synth,
+            _ => Family::Played,
+        }
+    }
+
+    /// The models of one family, in the order of [`Model::ALL`].
+    pub fn of(family: Family) -> impl Iterator<Item = Model> {
+        Model::ALL.into_iter().filter(move |m| m.family() == family)
+    }
 
     /// Position in [`Model::ALL`].
     pub const fn index(self) -> usize {
@@ -63,13 +126,20 @@ impl Model {
 
     pub fn name(self) -> &'static str {
         match self {
-            Model::Kick => "Kick",
-            Model::Snare => "Snare",
-            Model::Tom => "Tom",
-            Model::Hat => "Hat",
-            Model::Cymbal => "Cymbal",
-            Model::Clap => "Clap",
-            Model::Perc => "Perc",
+            Model::Kick => "Synth kick",
+            Model::Snare => "Synth snare",
+            Model::Tom => "Synth tom",
+            Model::Hat => "Synth hat",
+            Model::Cymbal => "Synth cymbal",
+            Model::Clap => "Synth clap",
+            Model::Perc => "Synth perc",
+            Model::PlayedKick => "Kick",
+            Model::PlayedSnare => "Snare",
+            Model::PlayedTom => "Tom",
+            Model::PlayedHat => "Hi-hat",
+            Model::PlayedCymbal => "Cymbal",
+            Model::Stick => "Stick",
+            Model::HandDrum => "Hand drum",
         }
     }
 
@@ -83,6 +153,13 @@ impl Model {
             Model::Cymbal => "cymbal",
             Model::Clap => "clap",
             Model::Perc => "perc",
+            Model::PlayedKick => "played_kick",
+            Model::PlayedSnare => "played_snare",
+            Model::PlayedTom => "played_tom",
+            Model::PlayedHat => "played_hat",
+            Model::PlayedCymbal => "played_cymbal",
+            Model::Stick => "stick",
+            Model::HandDrum => "hand_drum",
         }
     }
 
@@ -101,6 +178,13 @@ impl Model {
             Model::Cymbal => &cymbal::SPECS,
             Model::Clap => &clap::SPECS,
             Model::Perc => &perc::SPECS,
+            Model::PlayedKick => &played::specs::KICK,
+            Model::PlayedSnare => &played::specs::SNARE,
+            Model::PlayedTom => &played::specs::TOM,
+            Model::PlayedHat => &played::specs::HAT,
+            Model::PlayedCymbal => &played::specs::CYMBAL,
+            Model::Stick => &played::specs::STICK,
+            Model::HandDrum => &played::specs::HAND,
         }
     }
 
@@ -119,6 +203,13 @@ impl Model {
             Model::Cymbal => cymbal::DECAY_TIMES,
             Model::Clap => clap::DECAY_TIMES,
             Model::Perc => perc::DECAY_TIMES,
+            Model::PlayedKick => &[played::specs::kick::DECAY],
+            Model::PlayedSnare => &[played::specs::snare::DECAY],
+            Model::PlayedTom => &[played::specs::tom::DECAY],
+            Model::PlayedHat => &[played::specs::hat::DECAY],
+            Model::PlayedCymbal => &[played::specs::cymbal::DECAY],
+            Model::Stick => &[played::specs::stick::DECAY],
+            Model::HandDrum => &[played::specs::hand::DECAY],
         }
     }
 }
@@ -181,16 +272,33 @@ impl Sound {
 }
 
 /// Named ready-made sounds, grouped by model in [`Model::ALL`] order. The first sound of each
-/// model is its default.
+/// model is its default. No two have the same name.
 pub fn factory_sounds() -> Vec<(&'static str, Sound)> {
     factory::sounds()
 }
 
 /// The sixteen sounds of the default kit with their names, laid out like a General MIDI drum
 /// map from key 36: kick, side stick, snare, clap, second snare, floor tom, closed hat, floor
-/// tom 2, pedal hat, low tom, open hat, mid tom, high-mid tom, crash, high tom, ride.
+/// tom 2, pedal hat, low tom, open hat, mid tom, high-mid tom, crash, high tom, ride. It is the
+/// first of [`kits`].
 pub fn factory_kit() -> [(&'static str, Sound); 16] {
-    factory::kit()
+    played::factory::kit()
+}
+
+/// A ready-made kit: sixteen named sounds in the layout of [`factory_kit`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct KitSounds {
+    pub name: &'static str,
+    /// One sentence about it.
+    pub about: &'static str,
+    pub sounds: [(&'static str, Sound); 16],
+}
+
+/// The ready-made kits: Dry Seventies (the default), One Drop, Break Room, Walking Brushes,
+/// Two-Tone, and Synthetic, the kit of the first drum synth. Made on the first call, which
+/// allocates nothing but should not be on the audio thread.
+pub fn kits() -> &'static [KitSounds] {
+    played::factory::kits()
 }
 
 /// How one hit is played.
