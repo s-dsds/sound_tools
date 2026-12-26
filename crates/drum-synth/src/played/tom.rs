@@ -20,7 +20,9 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
     // From a felt mallet over a fat wooden tip to a thin one.
     let hard = v[TIP].powf(0.7);
     let hitter = Hitter {
-        mass: mix(0.03, 0.013, hard),
+        // A small drum is played with less of the arm: a heavy stick would stay on its light head
+        // and choke it.
+        mass: mix(0.026, 0.011, hard) * (inches / 13.0).powf(1.8).min(1.2),
         spring: blend(2.5e4, 1.2e6, hard),
         hardening: blend(1.0e8, 2.0e10, hard),
         loss: 0.06,
@@ -41,7 +43,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         top_modes: 96,
         bottom_modes: 0,
         hoop: 0.4,
-        near: Near { top: 1.0, bottom: 0.45, spot: 1.8, out: 0.7, up: 0.05 },
+        near: Near { top: 1.0, bottom: 0.45, spot: 0.6, out: 0.7, up: 0.05 },
         shell: &shell,
         air: None,
         brush: false,
@@ -52,7 +54,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         brush: None,
         wires: None,
         stretch: 6.0 * v[BEND],
-        gain: gains(3.5),
+        gain: gains(2.0),
         mic: v[MIC],
         drive: v[DRIVE],
     };

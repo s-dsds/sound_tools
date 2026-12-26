@@ -168,7 +168,7 @@ pub fn build(bank: &mut Bank, p: &Plate) -> Metal {
         let mode = Mode { hz: f64::from(hz), loss: f64::from(loss), at: at * root, tap: tap * root, near, left, right };
         if let Some(k) = bank.add(&mode) {
             bank.bend(k, slope * root);
-            bank.stand_for(k, 0.4 * (many - 1.0).max(0.0) / per_hz);
+            bank.stand_for(k, 2.0 * (many - 1.0) / per_hz);
         }
     };
 
@@ -269,6 +269,7 @@ mod tests {
         place: 0.6,
         angle: 0.0,
         bell: 0.5,
+        shine: 0.0,
         modes: 380,
         heard: 1.0,
         spot: 1.0,

@@ -45,7 +45,22 @@ const FOOT: f32 = 5.0;
 /// A stick that has been off the drum for so long (seconds) is back in the hand.
 const GONE: f32 = 0.012;
 
+/// Steps in a frame of a blow that lands on something that does not give: hard on hard is over in
+/// a few frames, too few to tell its course.
+const FINE: usize = 4;
+
 impl Contact {
+    /// A blow on something that does not give; for [`Contact::step_alone`].
+    pub fn alone(what: Hitter, dt: f32) -> Self {
+        Self::new(what, 0.0, dt / FINE as f32)
+    }
+
+    /// The mean force of the next frame.
+    #[inline]
+    pub fn step_alone(&mut self) -> f32 {
+        (0..FINE).map(|_| self.step(0.0)).sum::<f32>() / FINE as f32
+    }
+
     /// `drum_gives`: see [`super::bank::Bank::give`].
     pub fn new(what: Hitter, drum_gives: f32, dt: f32) -> Self {
         let give = drum_gives + dt * dt / what.mass;
