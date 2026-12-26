@@ -21,6 +21,7 @@ mod hand;
 mod hat;
 mod heads;
 mod kick;
+mod lanes;
 mod mics;
 mod skin_table;
 mod snare;

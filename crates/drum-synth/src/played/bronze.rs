@@ -125,7 +125,8 @@ pub fn build(bank: &mut Bank, p: &Plate) -> Metal {
         let band = 24.7 * (0.00437 * hz + 1.0);
         (DENSE / (per_hz * band)).min(1.0)
     };
-    let wanted: f32 = shapes().iter().map(turn_of).filter(|w| *w < last).map(|w| 2.0 * keep(w)).sum();
+    // One in eight tells enough about how many that would be.
+    let wanted: f32 = shapes().iter().step_by(8).map(turn_of).filter(|w| *w < last).map(|w| 16.0 * keep(w)).sum();
     let thinner = (p.modes as f32 / wanted).min(1.0);
 
     let mut add = |bank: &mut Bank, rng: &mut Rng, w: f32, at: f32, tap: f32, slope: f32, many: f32| {
@@ -136,13 +137,14 @@ pub fn build(bank: &mut Bank, p: &Plate) -> Metal {
         let sends = y / (1.0 + y) * (wide / (1.0 + wide)).powi(2);
         let loss = 6.91 / p.decay + 0.5 * p.dull * w + p.held + super::probe("CA", 0.06) * AIR * sends / weight;
         // A metre away; which way a mode sends its sound is as good as chance.
-        let far = p.heard * AIR * (sends / (4.0 * PI * weight)).sqrt() * 2f32.sqrt();
-        let way = rng.unit() * 2.0 * PI;
-        let wide = (hz / 900.0).min(1.0) * 1.3 * rng.noise();
-        let (left, right) = (far * way.cos(), far * (way + wide).cos());
+        let far = p.heard * AIR * (sends / (4.0 * PI * weight)).sqrt() * 1.7;
+        // Two places hear the same of a long wave and different things of a short one.
+        let apart = (hz / 900.0).min(1.0) * 0.8;
+        let one = rng.noise();
+        let (left, right) = (far * one, far * (one * (1.0 - apart) + rng.noise() * apart) * (1.0 + 0.6 * apart * (1.0 - apart)));
         let root = many.sqrt();
         // The close one also gets the spot itself.
-        let near = 3.0 * far * (rng.unit() * 2.0 * PI).cos() + p.heard * 1.2e-3 * w.min(6.0e4) * at;
+        let near = 3.0 * far * rng.noise() + p.heard * 1.2e-3 * w.min(6.0e4) * at;
         let mode = Mode { hz: f64::from(hz), loss: f64::from(loss), at: at * root, tap: tap * root, near, left, right };
         if let Some(k) = bank.add(&mode) {
             bank.bend(k, slope * root);
@@ -160,7 +162,6 @@ pub fn build(bank: &mut Bank, p: &Plate) -> Metal {
         // Every mode with lines across comes twice, a quarter wave apart; bent metal does not have
         // them at quite the same pitch.
         let twice = if s.m == 0 { 1 } else { 2 };
-        let shape = out(t, s.m, s.j, p.place) * s.size * unit;
         let apart = rng.noise() * (0.002 + 0.02 * p.uneven);
         let off = 1.0 + rng.noise() * (0.004 + 0.05 * p.uneven);
         let turned = rng.unit() * PI;
@@ -173,11 +174,12 @@ pub fn build(bank: &mut Bank, p: &Plate) -> Metal {
             owed -= 1.0;
             let wave = |angle: f32| (s.m as f32 * angle + turned + half as f32 * 0.5 * PI).cos();
             let lane = bank.room() % LANES;
-            let edge = out(t, s.m, s.j, 0.97) * s.size * unit;
+            let edge = if p.rim == 0.0 { 0.0 } else { out(t, s.m, s.j, 0.97) * s.size * unit };
             // Each place along the edge is tied to one mode in eight, and so to each more strongly.
             let tap = p.rim * edge * wave(2.0 * PI * lane as f32 / LANES as f32) * (LANES as f32).sqrt();
             let slope = s.j / p.radius * unit * rng.noise() * 1.7;
             let w = w * off * if half == 0 { 1.0 + apart } else { 1.0 - apart };
+            let shape = out(t, s.m, s.j, p.place) * s.size * unit;
             add(bank, &mut rng, w, shape * wave(p.angle), tap, slope, many);
             many = 0.0;
         }

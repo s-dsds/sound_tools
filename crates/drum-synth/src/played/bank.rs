@@ -3,13 +3,12 @@
 //! square root of joules. Unlike the bank of the synthetic models it can be asked where it is
 //! at the point that is struck, sample by sample, which is what a stick that bounces needs to know.
 
+use super::lanes::V;
+pub use super::lanes::{Lanes, LANES};
 use crate::dsp::BLOCK;
 use std::f64::consts::PI;
 use std::ops::Range;
 
-/// Modes are worked on this many at a time.
-pub const LANES: usize = 8;
-pub type Lanes = [f32; LANES];
 /// Most modes: 400.
 pub const GROUPS: usize = 50;
 /// Highest mode, Hz, at any sample rate.
@@ -33,25 +32,24 @@ pub struct Mode {
 }
 
 #[derive(Clone, Copy, Default)]
-#[repr(C, align(32))]
 struct Group {
-    re: Lanes,
-    im: Lanes,
+    re: V,
+    im: V,
     /// The turn and the loss of one frame.
-    cr: Lanes,
-    ci: Lanes,
-    at: Lanes,
+    cr: V,
+    ci: V,
+    at: V,
     /// `at` over the angular frequency: state to displacement.
-    dip: Lanes,
+    dip: V,
     /// One over the angular frequency.
-    slow: Lanes,
-    tap: Lanes,
-    near: Lanes,
-    left: Lanes,
-    right: Lanes,
+    slow: V,
+    tap: V,
+    near: V,
+    left: V,
+    right: V,
     /// State to slope at the lane's place, and a kick there to speed: see [`Bank::step_bent`].
-    slope: Lanes,
-    kick: Lanes,
+    slope: V,
+    kick: V,
 }
 
 /// What the three microphones get, frame by frame.
@@ -80,11 +78,6 @@ pub struct Bank {
     r: Vec<f32>,
     len: usize,
     dt: f64,
-}
-
-#[inline]
-fn sum(a: &Lanes) -> f32 {
-    (a[0] + a[4]) + (a[1] + a[5]) + ((a[2] + a[6]) + (a[3] + a[7]))
 }
 
 /// Sine and cosine for 0 to pi, close enough for a mode's turn (1e-6), without a branch.
@@ -146,13 +139,13 @@ impl Bank {
         self.r[k] = r;
         let g = &mut self.groups[k / LANES];
         let l = k % LANES;
-        (g.re[l], g.im[l]) = (0.0, 0.0);
-        (g.cr[l], g.ci[l]) = (r * c, r * s);
-        g.at[l] = m.at;
-        g.dip[l] = m.at / turn as f32;
-        g.slow[l] = 1.0 / turn as f32;
-        g.tap[l] = m.tap;
-        (g.near[l], g.left[l], g.right[l]) = (m.near, m.left, m.right);
+        (g.re.0[l], g.im.0[l]) = (0.0, 0.0);
+        (g.cr.0[l], g.ci.0[l]) = (r * c, r * s);
+        g.at.0[l] = m.at;
+        g.dip.0[l] = m.at / turn as f32;
+        g.slow.0[l] = 1.0 / turn as f32;
+        g.tap.0[l] = m.tap;
+        (g.near.0[l], g.left.0[l], g.right.0[l]) = (m.near, m.left, m.right);
         self.len += 1;
         Some(k)
     }
@@ -161,8 +154,8 @@ impl Bank {
     /// unit of its movement (over the root of the mass).
     pub fn bend(&mut self, k: usize, slope: f32) {
         let (g, l) = (&mut self.groups[k / LANES], k % LANES);
-        g.slope[l] = slope * g.slow[l];
-        g.kick[l] = slope * self.dt as f32;
+        g.slope.0[l] = slope * g.slow.0[l];
+        g.kick.0[l] = slope * self.dt as f32;
     }
 
     /// The hardest pull of [`Bank::step_bent`] that is still safe to work out frame by frame.
@@ -170,7 +163,7 @@ impl Bank {
         let mut a = [1e-12f32; LANES];
         for g in &self.groups[groups] {
             for l in 0..LANES {
-                a[l] += g.slope[l] * g.kick[l];
+                a[l] += g.slope.0[l] * g.kick.0[l];
             }
         }
         0.2 / a.iter().fold(0.0f32, |m, v| m.max(*v))
@@ -179,7 +172,7 @@ impl Bank {
     /// Takes the struck point off these groups: they are not what the stick lands on.
     pub fn deaf(&mut self, groups: Range<usize>) {
         for g in &mut self.groups[groups] {
-            (g.at, g.dip) = ([0.0; LANES], [0.0; LANES]);
+            (g.at, g.dip) = (V::ZERO, V::ZERO);
         }
     }
 
@@ -188,9 +181,9 @@ impl Bank {
         let used = self.used();
         for g in &mut self.groups[..used] {
             for l in 0..LANES {
-                g.near[l] *= near;
-                g.left[l] *= far;
-                g.right[l] *= far;
+                g.near.0[l] *= near;
+                g.left.0[l] *= far;
+                g.right.0[l] *= far;
             }
         }
     }
@@ -198,7 +191,7 @@ impl Bank {
     /// How far the struck point gives way within one frame, per newton of a force held for it.
     pub fn give(&self, groups: Range<usize>) -> f32 {
         let dt = self.dt as f32;
-        self.groups[groups].iter().map(|g| (0..LANES).map(|l| g.at[l] * g.dip[l] * g.ci[l]).sum::<f32>()).sum::<f32>() * dt
+        self.groups[groups].iter().map(|g| (0..LANES).map(|l| g.at.0[l] * g.dip.0[l] * g.ci.0[l]).sum::<f32>()).sum::<f32>() * dt
     }
 
     /// What a push at the struck point sends to the three microphones on the spot, per unit of
@@ -208,8 +201,8 @@ impl Bank {
         let mut out = [0.0; 3];
         for g in &self.groups[groups] {
             for l in 0..LANES {
-                for (o, w) in out.iter_mut().zip([&g.near, &g.left, &g.right]) {
-                    *o -= w[l] * g.dip[l];
+                for (o, w) in out.iter_mut().zip([&g.near.0, &g.left.0, &g.right.0]) {
+                    *o -= w[l] * g.dip.0[l];
                 }
             }
         }
@@ -221,8 +214,8 @@ impl Bank {
         let mut out = [[0.0; LANES]; 3];
         for g in &self.groups[groups] {
             for l in 0..LANES {
-                for (o, w) in out.iter_mut().zip([&g.near, &g.left, &g.right]) {
-                    o[l] -= w[l] * g.tap[l] * g.slow[l];
+                for (o, w) in out.iter_mut().zip([&g.near.0, &g.left.0, &g.right.0]) {
+                    o[l] -= w[l] * g.tap.0[l] * g.slow.0[l];
                 }
             }
         }
@@ -234,9 +227,9 @@ impl Bank {
         let mut out = [[0.0; LANES]; 3];
         for (g, w) in self.groups[groups].iter().zip(weights.chunks_exact(LANES)) {
             for l in 0..LANES {
-                for (o, h) in out.iter_mut().zip([&g.near, &g.left, &g.right]) {
+                for (o, h) in out.iter_mut().zip([&g.near.0, &g.left.0, &g.right.0]) {
                     for p in 0..LANES {
-                        o[p] -= h[l] * w[l][p] * g.slow[l];
+                        o[p] -= h[l] * w[l][p] * g.slow.0[l];
                     }
                 }
             }
@@ -252,7 +245,7 @@ impl Bank {
             .map(|k| {
                 let (g, l) = (&self.groups[k / LANES], k % LANES);
                 let hz = self.w[k] / (2.0 * std::f32::consts::PI * self.dt as f32);
-                (hz, -6.91 * self.dt as f32 / self.r[k].ln(), [g.at[l], g.tap[l], g.near[l], g.left[l], g.right[l]])
+                (hz, -6.91 * self.dt as f32 / self.r[k].ln(), [g.at.0[l], g.tap.0[l], g.near.0[l], g.left.0[l], g.right.0[l]])
             })
             .collect()
     }
@@ -260,33 +253,29 @@ impl Bank {
     /// Where the struck point will be a frame from now if nothing pushes it.
     #[inline]
     pub fn ahead(&self, groups: Range<usize>) -> f32 {
-        let mut a = [0.0f32; LANES];
+        let mut a = V::ZERO;
         for g in &self.groups[groups] {
-            for l in 0..LANES {
-                a[l] += g.dip[l] * (g.re[l] * g.ci[l] + g.im[l] * g.cr[l]);
-            }
+            a = a + g.dip * (g.re * g.ci + g.im * g.cr);
         }
-        sum(&a)
+        a.sum()
     }
 
     /// One frame: `push` (force times the length of a frame) at the struck point, `taps` through
     /// the second input, lane by lane. Returns what the microphones get.
     #[inline]
     pub fn step(&mut self, groups: Range<usize>, push: f32, taps: &Lanes) -> [f32; 3] {
-        let (mut n, mut a, mut b) = ([0.0f32; LANES], [0.0f32; LANES], [0.0f32; LANES]);
+        let (push, taps) = (V::all(push), V(*taps));
+        let (mut n, mut a, mut b) = (V::ZERO, V::ZERO, V::ZERO);
         for g in &mut self.groups[groups] {
-            for l in 0..LANES {
-                let v = g.re[l] + g.at[l] * push + g.tap[l] * taps[l];
-                let re = v * g.cr[l] - g.im[l] * g.ci[l];
-                let im = v * g.ci[l] + g.im[l] * g.cr[l];
-                g.re[l] = re;
-                g.im[l] = im;
-                n[l] += im * g.near[l];
-                a[l] += im * g.left[l];
-                b[l] += im * g.right[l];
-            }
+            let v = g.re + g.at * push + g.tap * taps;
+            let im = v * g.ci + g.im * g.cr;
+            g.re = v * g.cr - g.im * g.ci;
+            g.im = im;
+            n = n + im * g.near;
+            a = a + im * g.left;
+            b = b + im * g.right;
         }
-        [sum(&n), sum(&a), sum(&b)]
+        [n.sum(), a.sum(), b.sum()]
     }
 
     /// One frame of metal that is bent so far that it gets stretched. `slopes` is how steep it is at
@@ -295,38 +284,34 @@ impl Bank {
     /// handed on: from the slow modes a blow sets off to those three times as fast, and on.
     #[inline]
     pub fn step_bent(&mut self, groups: Range<usize>, push: f32, taps: &Lanes, slopes: &mut Lanes, stiff: f32, most: f32) -> [f32; 3] {
-        let square: f32 = slopes.iter().map(|v| v * v).sum();
-        let pull = -(stiff * square).min(most);
-        let pulls = slopes.map(|v| v * pull);
-        let (mut n, mut a, mut b, mut s) = ([0.0f32; LANES], [0.0f32; LANES], [0.0f32; LANES], [0.0f32; LANES]);
+        let old = V(*slopes);
+        let square = (old * old).sum();
+        let pulls = old * V::all(-(stiff * square).min(most));
+        let (push, taps) = (V::all(push), V(*taps));
+        let (mut n, mut a, mut b, mut s) = (V::ZERO, V::ZERO, V::ZERO, V::ZERO);
         for g in &mut self.groups[groups] {
-            for l in 0..LANES {
-                let v = g.re[l] + g.at[l] * push + g.tap[l] * taps[l] + g.kick[l] * pulls[l];
-                let re = v * g.cr[l] - g.im[l] * g.ci[l];
-                let im = v * g.ci[l] + g.im[l] * g.cr[l];
-                g.re[l] = re;
-                g.im[l] = im;
-                n[l] += im * g.near[l];
-                a[l] += im * g.left[l];
-                b[l] += im * g.right[l];
-                s[l] += im * g.slope[l];
-            }
+            let v = g.re + g.at * push + g.tap * taps + g.kick * pulls;
+            let im = v * g.ci + g.im * g.cr;
+            g.re = v * g.cr - g.im * g.ci;
+            g.im = im;
+            n = n + im * g.near;
+            a = a + im * g.left;
+            b = b + im * g.right;
+            s = s + im * g.slope;
         }
-        *slopes = s;
-        [sum(&n), sum(&a), sum(&b)]
+        *slopes = s.0;
+        [n.sum(), a.sum(), b.sum()]
     }
 
     /// Where the places of the second input will be a frame from now if nothing pushes them, each
     /// by the modes of its lane.
     #[inline]
     pub fn taps_ahead(&self, groups: Range<usize>) -> Lanes {
-        let mut a = [0.0f32; LANES];
+        let mut a = V::ZERO;
         for g in &self.groups[groups] {
-            for l in 0..LANES {
-                a[l] += g.tap[l] * g.slow[l] * (g.re[l] * g.ci[l] + g.im[l] * g.cr[l]);
-            }
+            a = a + g.tap * g.slow * (g.re * g.ci + g.im * g.cr);
         }
-        a
+        a.0
     }
 
     /// How far each of those places gives way within one frame, per newton.
@@ -334,7 +319,7 @@ impl Bank {
         let mut a = [0.0f32; LANES];
         for g in &self.groups[groups] {
             for l in 0..LANES {
-                a[l] += g.tap[l] * g.tap[l] * g.slow[l] * g.ci[l];
+                a[l] += g.tap.0[l] * g.tap.0[l] * g.slow.0[l] * g.ci.0[l];
             }
         }
         a.map(|v| v * self.dt as f32)
@@ -345,60 +330,48 @@ impl Bank {
         if from >= to {
             return;
         }
-        let mut acc = [[[0.0f32; LANES]; 3]; BLOCK];
+        let mut acc = [[V::ZERO; 3]; BLOCK];
         for g in &mut self.groups[groups] {
             let (mut re, mut im) = (g.re, g.im);
-            for i in from..to {
+            let (cr, ci, near, left, right) = (g.cr, g.ci, g.near, g.left, g.right);
+            for (i, a) in acc[from..to].iter_mut().enumerate() {
                 if let Some(t) = taps {
-                    for l in 0..LANES {
-                        re[l] += g.tap[l] * t[i][l];
-                    }
+                    re = re + g.tap * V(t[from + i]);
                 }
-                let a = &mut acc[i];
-                for l in 0..LANES {
-                    let r = re[l] * g.cr[l] - im[l] * g.ci[l];
-                    let m = re[l] * g.ci[l] + im[l] * g.cr[l];
-                    re[l] = r;
-                    im[l] = m;
-                    a[0][l] += m * g.near[l];
-                    a[1][l] += m * g.left[l];
-                    a[2][l] += m * g.right[l];
-                }
+                let r = re * cr - im * ci;
+                im = re * ci + im * cr;
+                re = r;
+                a[0] = a[0] + im * near;
+                a[1] = a[1] + im * left;
+                a[2] = a[2] + im * right;
             }
             (g.re, g.im) = (re, im);
         }
         for i in from..to {
-            heard.near[i] += sum(&acc[i][0]);
-            heard.left[i] += sum(&acc[i][1]);
-            heard.right[i] += sum(&acc[i][2]);
+            heard.add(i, acc[i].map(V::sum));
         }
     }
 
     /// Displacements at eight places, given the shape of every mode of these groups there.
     #[inline]
     pub fn places(&self, groups: Range<usize>, weights: &[Lanes]) -> Lanes {
-        let mut out = [0.0f32; LANES];
+        let mut out = V::ZERO;
         for (g, w) in self.groups[groups].iter().zip(weights.chunks_exact(LANES)) {
-            for l in 0..LANES {
-                let x = g.im[l] * g.slow[l];
-                for p in 0..LANES {
-                    out[p] += x * w[l][p];
-                }
+            let x = (g.im * g.slow).0;
+            for (x, w) in x.iter().zip(w) {
+                out = out + V::all(*x) * V(*w);
             }
         }
-        out
+        out.0
     }
 
     /// Pushes at eight places at once.
     #[inline]
     pub fn push_places(&mut self, groups: Range<usize>, weights: &[Lanes], forces: &Lanes) {
+        let forces = V(*forces);
         for (g, w) in self.groups[groups].iter_mut().zip(weights.chunks_exact(LANES)) {
-            for l in 0..LANES {
-                let mut f = [0.0f32; LANES];
-                for p in 0..LANES {
-                    f[p] = w[l][p] * forces[p];
-                }
-                g.re[l] += sum(&f);
+            for (re, w) in g.re.0.iter_mut().zip(w) {
+                *re += (V(*w) * forces).sum();
             }
         }
     }
@@ -412,21 +385,19 @@ impl Bank {
             let (w, r) = (&self.w[at..at + LANES], &self.r[at..at + LANES]);
             for l in 0..LANES {
                 let (s, c) = sin_cos((w[l] * ratio).min(3.0));
-                g.cr[l] = r[l] * keep * c;
-                g.ci[l] = r[l] * keep * s;
+                g.cr.0[l] = r[l] * keep * c;
+                g.ci.0[l] = r[l] * keep * s;
             }
         }
     }
 
     /// How much these groups are bent on average over a swing, in joules.
     pub fn strain(&self, groups: Range<usize>) -> f32 {
-        let mut a = [0.0f32; LANES];
+        let mut a = V::ZERO;
         for g in &self.groups[groups] {
-            for l in 0..LANES {
-                a[l] += g.im[l] * g.im[l] + g.re[l] * g.re[l];
-            }
+            a = a + g.im * g.im + g.re * g.re;
         }
-        0.25 * sum(&a)
+        0.25 * a.sum()
     }
 
     /// Like [`Bank::level`], from the movement alone: what is held bent, and still, is silent.
@@ -435,10 +406,10 @@ impl Bank {
         let mut total = 0.0f32;
         for g in &mut self.groups[..used] {
             for l in 0..LANES {
-                if g.re[l] * g.re[l] + g.im[l] * g.im[l] < 1e-22 {
-                    (g.re[l], g.im[l]) = (0.0, 0.0);
+                if g.re.0[l] * g.re.0[l] + g.im.0[l] * g.im.0[l] < 1e-22 {
+                    (g.re.0[l], g.im.0[l]) = (0.0, 0.0);
                 }
-                total += g.re[l] * g.re[l] * (g.near[l] * g.near[l]).max(g.left[l] * g.left[l]).max(g.right[l] * g.right[l]);
+                total += g.re.0[l] * g.re.0[l] * (g.near.0[l] * g.near.0[l]).max(g.left.0[l] * g.left.0[l]).max(g.right.0[l] * g.right.0[l]);
             }
         }
         if total.is_finite() { 4.2 * total.sqrt() } else { 0.0 }
@@ -451,12 +422,12 @@ impl Bank {
         let mut total = 0.0f32;
         for g in &mut self.groups[..used] {
             for l in 0..LANES {
-                let power = g.re[l] * g.re[l] + g.im[l] * g.im[l];
+                let power = g.re.0[l] * g.re.0[l] + g.im.0[l] * g.im.0[l];
                 if power < 1e-22 || !power.is_finite() {
-                    g.re[l] = 0.0;
-                    g.im[l] = 0.0;
+                    g.re.0[l] = 0.0;
+                    g.im.0[l] = 0.0;
                 } else {
-                    let gain = (g.near[l] * g.near[l]).max(g.left[l] * g.left[l]).max(g.right[l] * g.right[l]);
+                    let gain = (g.near.0[l] * g.near.0[l]).max(g.left.0[l] * g.left.0[l]).max(g.right.0[l] * g.right.0[l]);
                     total += power * gain;
                 }
             }
@@ -495,12 +466,12 @@ mod tests {
         let mut taps = [[0.0f32; LANES]; BLOCK];
         taps[3] = [0.5; LANES];
         for bank in [&mut a, &mut b] {
-            bank.groups[0].tap = [1.0; LANES];
+            bank.groups[0].tap = V::all(1.0);
         }
         b.run(0..1, Some(&taps), 0, BLOCK, &mut heard);
         for (i, t) in taps.iter().enumerate() {
             let mut moved = a.groups[0];
-            moved.re[0] += t[0];
+            moved.re.0[0] += t[0];
             let next = Bank { groups: vec![moved], w: vec![], r: vec![], len: 1, dt: a.dt }.ahead(0..1);
             let got = a.step(0..1, 0.0, t)[0];
             assert!((got - heard.near[i]).abs() < 1e-6);
