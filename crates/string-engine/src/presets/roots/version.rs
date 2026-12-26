@@ -12,7 +12,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .pick("play_wheel", "Vibrato")
             .all(&[("groove_feel", 11.0), ("groove_vary", 0.03), ("groove_ghosts", 0.4), ("master_width", 0.1)])
             // The thumb goes nearer to the neck than a finger does, and would lose the second partial there.
-            .only("round", |p| p.all(&[("hand_place", 0.65), ("hand_hard", 0.3), ("desk_mid", 8.0)]))
+            .only("round", |p| p.all(&[("hand_place", 0.9), ("hand_hard", 0.38), ("strings_bright", 0.5), ("desk_mid", 8.0)]))
     };
     vec![
         // The one to play first: a thumb, a desk and a slow machine. 66 to 76 bpm.
@@ -69,7 +69,7 @@ pub fn all(take: usize) -> Vec<Patch> {
         version("Hold the One", [-5.8, -5.8])
             .pick("play_press", "Mute")
             .all(&[("groove_feel", 15.0), ("hand_release", 60.0)])
-            .only("round", |p| p.all(&[("hand_mute", 0.22), ("strings_sustain", 0.6), ("pickup_tone", 0.45)]))
+            .only("round", |p| p.all(&[("hand_mute", 0.12), ("strings_sustain", 0.6), ("desk_mid_hz", 200.0), ("desk_mid", 9.0)]))
             .plays(
                 0,
                 "On the three",
@@ -181,8 +181,8 @@ pub fn all(take: usize) -> Vec<Patch> {
         version("Low Tide", [-5.8, -5.8])
             .all(&[("groove_feel", 16.0), ("groove_vary", 0.0), ("hand_release", 160.0), ("master_width", 0.0)])
             .only("round", |p| {
-                p.all(&[("hand_place", 0.55), ("hand_hard", 0.15), ("strings_bright", 0.3), ("strings_sustain", 0.9), ("pickup_tone", 0.25)])
-                    .all(&[("master_weight", 0.45), ("comp_amount", 0.6), ("desk_low", 1.0), ("desk_mid", 6.0), ("desk_mid_hz", 200.0)])
+                p.all(&[("hand_hard", 0.25), ("strings_bright", 0.42), ("strings_sustain", 0.9), ("pickup_tone", 0.3)])
+                    .all(&[("master_weight", 0.45), ("comp_amount", 0.6), ("desk_low", -1.0), ("desk_mid_hz", 200.0)])
             })
             .plays(
                 0,
@@ -367,8 +367,9 @@ pub fn all(take: usize) -> Vec<Patch> {
             .pick("bass_chord", "Major")
             .all(&[("groove_feel", 7.0), ("groove_swing", 0.1), ("hand_release", 90.0), ("master_width", 0.25)])
             .only("round", |p| {
-                p.pick("pickup_select", "Hollow body")
-                    .all(&[("hand_place", 0.75), ("strings_sustain", 0.45), ("pickup_tone", 0.55), ("desk_mid_hz", 300.0), ("desk_mid", 6.0)])
+                p.pick("pickup_select", "Neck + Bridge")
+                    .all(&[("hand_place", 1.0), ("hand_hard", 0.5), ("strings_bright", 0.6), ("strings_sustain", 0.5)])
+                    .all(&[("pickup_tone", 0.6), ("desk_mid_hz", 300.0), ("desk_mid", 6.0)])
             })
             .only("wood", |p| p.pick("pickup_select", "Hollow body"))
             .plays(

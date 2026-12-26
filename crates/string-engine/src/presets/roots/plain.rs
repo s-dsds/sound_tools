@@ -57,7 +57,8 @@ pub fn all(take: usize) -> Vec<Patch> {
             .pick("play_press", "Mute")
             .all(&[("groove_feel", 12.0), ("groove_vary", 0.04), ("groove_swing", 0.15)])
             .only("round", |p| {
-                p.all(&[("hand_place", 0.42), ("hand_dig", 0.9), ("hand_mute", 0.3), ("strings_sustain", 0.2)])
+                p.all(&[("hand_place", 0.75), ("hand_hard", 0.4), ("hand_mute", 0.04), ("hand_dig", 0.9)])
+                    .all(&[("strings_bright", 0.55), ("strings_sustain", 0.2), ("desk_mid_hz", 200.0)])
             })
             .only("wood", |p| {
                 p.pick("pickup_select", "Split")
@@ -150,8 +151,8 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("master_width", 0.6), ("groove_feel", 10.0), ("groove_vary", 0.06)])
             .only("round", |p| {
                 p.pick("pickup_select", "Neck + Bridge")
-                    .all(&[("hand_hard", 0.3), ("strings_sustain", 0.9), ("pickup_tone", 0.6), ("desk_mid_hz", 320.0)])
-                    .all(&[("desk_mid", 5.0)])
+                    .all(&[("hand_place", 0.5), ("hand_hard", 0.35), ("strings_sustain", 0.9), ("pickup_tone", 0.7)])
+                    .all(&[("desk_mid_hz", 320.0), ("desk_mid", 5.0)])
             })
             .only("wood", |p| {
                 p.pick("strings_kind", "Nickel")
@@ -203,7 +204,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("groove_feel", -3.0), ("groove_vary", 0.08), ("groove_ghosts", 0.7)])
             .only("round", |p| {
                 p.all(&[("hand_place", 0.55), ("hand_hard", 0.5), ("hand_dig", 1.0), ("pickup_tone", 0.8)])
-                    .all(&[("comp_speed", 0.0), ("desk_mid_hz", 500.0), ("desk_mid", 5.0)])
+                    .all(&[("comp_speed", 0.6), ("desk_mid_hz", 500.0), ("desk_mid", 5.0)])
             })
             .only("wood", |p| {
                 p.pick("strings_kind", "Nickel")
@@ -248,7 +249,8 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("hand_release", 260.0)])
             .all(&[("groove_feel", 8.0), ("groove_vary", 0.05)])
             .only("round", |p| {
-                p.all(&[("hand_place", 0.45), ("strings_sustain", 1.0), ("pickup_tone", 0.6), ("comp_amount", 0.7)])
+                p.all(&[("hand_place", 0.8), ("hand_hard", 0.35), ("strings_sustain", 1.0), ("pickup_tone", 0.6)])
+                    .all(&[("comp_amount", 0.7)])
             })
             .only("wood", |p| {
                 p.pick("pickup_select", "Neck")
