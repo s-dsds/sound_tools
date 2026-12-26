@@ -65,11 +65,11 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         place,
         angle: 0.8 * strike.vary * rng.noise(),
         bell: 0.25,
-        modes: 190,
+        modes: 170,
         heard: 1.0,
         rim: 1.0,
     };
-    let bottom = Plate { thick: top.thick * 1.25, which: which ^ 0x91, pitch: top.pitch * 1.02, place: 0.5, modes: 170, heard: 0.7, rim: -1.0, ..top };
+    let bottom = Plate { thick: top.thick * 1.25, which: which ^ 0x91, pitch: top.pitch * 1.02, place: 0.5, modes: 134, heard: 0.7, rim: -1.0, ..top };
     let a = bronze::build(&mut rig.bank, &top);
     bronze::stick(&mut rig.bank, if foot { 0.0 } else { 2.0 }, 0.04);
     let struck = a.groups.start..rig.bank.cut();

@@ -4,7 +4,7 @@
 //! and hit it: that is the buzz. It starts late, chatters in time with the head, and stops when the
 //! head no longer swings hard enough, soft strokes included, without anybody drawing an envelope.
 
-use super::bank::{Lanes, LANES};
+use super::lanes::{Lanes, LANES, V};
 use crate::dsp::Rng;
 
 /// Rows of eight places.
@@ -15,17 +15,17 @@ pub const ALONG: Lanes = [-0.8, 0.13, -0.34, 0.57, -0.11, 0.36, -0.59, 0.83];
 
 #[derive(Clone, Copy, Default)]
 struct Row {
-    y: Lanes,
-    v: Lanes,
+    y: V,
+    v: V,
     /// Newtons per metre of the touch, and what the touch swallows.
-    spring: Lanes,
-    drag: Lanes,
+    spring: V,
+    drag: V,
     /// Pull of the strainer in newtons.
-    pull: Lanes,
+    pull: V,
     /// One over the mass.
-    light: Lanes,
+    light: V,
     /// The wire's own spring over its mass.
-    own: Lanes,
+    own: V,
 }
 
 pub struct Wires {
@@ -57,13 +57,13 @@ impl Wires {
                 let touch = 1.15e-4 * vary(rng, 0.5);
                 let w = std::f32::consts::PI / touch;
                 let own = 2.0 * std::f32::consts::PI * 57.0 * vary(rng, 0.6);
-                row.light[l] = 1.0 / m;
-                row.spring[l] = m * w * w;
-                row.drag[l] = 2.0 * 0.022 * m * w;
-                row.own[l] = own * own;
-                row.pull[l] = m * pull * vary(rng, 0.9);
-                row.y[l] = -row.pull[l] / row.spring[l];
-                row.v[l] = 0.0;
+                row.light.0[l] = 1.0 / m;
+                row.spring.0[l] = m * w * w;
+                row.drag.0[l] = 2.0 * 0.022 * m * w;
+                row.own.0[l] = own * own;
+                row.pull.0[l] = m * pull * vary(rng, 0.9);
+                row.y.0[l] = -row.pull.0[l] / row.spring.0[l];
+                row.v.0[l] = 0.0;
             }
         }
     }
@@ -76,25 +76,22 @@ impl Wires {
     /// comes back is the force on it there beyond the one it is used to.
     #[inline]
     pub fn step(&mut self, head: &Lanes) -> Lanes {
-        let dt = self.dt;
-        let mut out = [0.0f32; LANES];
-        let mut speed = [0.0f32; LANES];
-        for l in 0..LANES {
-            speed[l] = (head[l] - self.last[l]) / dt;
-        }
+        let dt = V::all(self.dt);
+        let place = V(*head);
+        let speed = (place - V(self.last)) * V::all(1.0 / self.dt);
         self.last = *head;
+        let (many, air) = (V::all(1.0e9), V::all(6.0));
+        let mut out = V::ZERO;
         for r in &mut self.rows[..self.used] {
-            for l in 0..LANES {
-                let deep = head[l] - r.y[l];
-                let f = (r.spring[l] * deep + r.drag[l] * (speed[l] - r.v[l])).max(0.0);
-                let f = if deep > 0.0 { f } else { 0.0 };
-                let net = f - r.pull[l];
-                r.v[l] += dt * (net * r.light[l] - r.own[l] * r.y[l] - 6.0 * r.v[l]);
-                r.y[l] += dt * r.v[l];
-                out[l] -= net;
-            }
+            let deep = place - r.y;
+            // Nothing where they do not touch, and never a pull.
+            let push = (r.spring * deep + r.drag * (speed - r.v)).min(deep * many).max(V::ZERO);
+            let net = push - r.pull;
+            r.v = r.v + dt * (net * r.light - r.own * r.y - air * r.v);
+            r.y = r.y + dt * r.v;
+            out = out - net;
         }
-        out
+        out.0
     }
 }
 
