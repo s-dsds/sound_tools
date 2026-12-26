@@ -13,6 +13,10 @@
 //! The filters are levelled so that their loudest frequency comes back exactly as loud as
 //! Feedback says: at 90 % it holds, above that it grows until the tape is full, and stays there.
 //!
+//! Held, the loop is closed: the writing head puts down again what stood there a round ago, to the bit, and
+//! hears nothing else. So it goes round for as long as one likes and neither grows, fades nor gets darker,
+//! which no setting of Feedback could do: the filters of the loop would leave one tone of it over.
+//!
 //! Two other boxes work the same way. One has three heads along the tape, evenly spaced, any of which
 //! can be listened to and fed back together. In the other a chain of buckets hands the sound on: it
 //! is a tape whose motor weighs nothing, with a steeper filter against its own clock and no head to
@@ -37,6 +41,8 @@ const LOW_Q: f64 = 0.6;
 const DARK_Q: f64 = 1.15;
 /// Seconds a clock takes to follow the knob.
 const CLOCK: f64 = 0.03;
+/// Seconds in which the loop closes when it is held, and opens again.
+const GRIP: f64 = 0.01;
 
 #[derive(Clone, Copy)]
 struct Sound {
@@ -139,6 +145,11 @@ pub struct Echo {
     noise: u32,
     duck: Ducker,
     tail: Tail,
+    held: bool,
+    /// How far the loop is closed, 0..=1, what that is per frame, and its length in frames.
+    grip: f64,
+    grip_step: f64,
+    round: usize,
 }
 
 impl Echo {
@@ -183,6 +194,10 @@ impl Echo {
             noise: 0x9E37_79B9,
             duck: Ducker::new(sr),
             tail: Tail::new(),
+            held: false,
+            grip: 0.0,
+            grip_step: 1.0 / (GRIP * sr),
+            round: 0,
         }
     }
 
@@ -197,6 +212,21 @@ impl Echo {
             (self.model, self.heads) = (model, heads);
             self.made = None;
         }
+    }
+
+    /// Held, what is on the tape goes round as it is and nothing new gets on it: for as long as it is held.
+    pub fn hold(&mut self, on: bool) {
+        self.held = on;
+    }
+
+    /// Frames until the tape has gone past the last head that listens.
+    fn whole(&self) -> usize {
+        let last = if self.model == EchoModel::ThreeHeads {
+            self.heads.gains().iter().rposition(|g| *g > 0.0).map_or(1, |i| i + 1)
+        } else {
+            1
+        };
+        (last as f64 / self.wanted()).round() as usize
     }
 
     /// Heads along the tape: the last one is this many times as far away as the first.
@@ -335,6 +365,8 @@ impl Echo {
                 self.written = self.motor;
                 self.travel.start(self.motor);
                 (self.position, self.clock, self.left) = (0.0, 0, 0);
+                // Held from the start: there is nothing on the tape, and nothing gets on it.
+                (self.grip, self.round) = (if self.held { 1.0 } else { 0.0 }, self.whole());
                 to
             }
         };
@@ -348,6 +380,10 @@ impl Echo {
         let mut heads: [Lin; 3] = std::array::from_fn(|i| Lin::new(from.heads[i], to.heads[i], n));
         let (mut dark, mut hump, mut lean) = (lin(|s| s.dark), lin(|s| s.bump), lin(|s| s.lean));
         let mut peak = peak_of(l, r);
+        if self.held && self.grip == 0.0 {
+            self.round = self.whole();
+        }
+        let grip_step = if self.held { self.grip_step } else { -self.grip_step };
         for (l, r) in l.iter_mut().zip(r.iter_mut()) {
             if self.left == 0 {
                 self.left = GRID;
@@ -415,6 +451,11 @@ impl Echo {
             if rough > 0.0 {
                 write = write * (1.0 + rough * self.random());
             }
+            self.grip = (self.grip + grip_step).clamp(0.0, 1.0);
+            if self.grip > 0.0 {
+                let kept = self.line.tap(self.round);
+                write = if self.grip < 1.0 { write + (kept - write) * self.grip } else { kept };
+            }
             peak = peak.max(write.0[0].abs()).max(write.0[1].abs());
             self.line.push(write);
 
@@ -437,7 +478,7 @@ impl Echo {
         (self.turns, self.drift, self.worn, self.fade, self.fade_step) = ([0.0; 3], 0.0, 0.0, 1.0, 0.0);
         self.noise = 0x9E37_79B9;
         self.duck.reset();
-        self.tail = Tail::new();
+        (self.tail, self.grip) = (Tail::new(), 0.0);
     }
 
     pub fn idle(&self) -> bool {

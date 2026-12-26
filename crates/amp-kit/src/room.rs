@@ -47,6 +47,8 @@ pub struct Room {
     top: Pair,
     wall: f32,
     tail: Tail,
+    /// Nothing dry comes out.
+    alone: bool,
 }
 
 /// Milliseconds between the walls on the smallest scale, as [`Early`] wants them.
@@ -88,6 +90,7 @@ impl Room {
             top: Pair::ZERO,
             wall: 1.0,
             tail: Tail::new(),
+            alone: false,
         }
     }
 
@@ -98,6 +101,11 @@ impl Room {
     /// In place: the sound goes in dry and comes out in its room.
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32]) {
         self.steps(l, r);
+    }
+
+    /// Gives only what it adds, whatever Mix says.
+    pub fn alone(&mut self, on: bool) {
+        self.alone = on;
     }
 
     pub fn reset(&mut self) {
@@ -145,6 +153,7 @@ impl Steps for Room {
         let begins = 0.021 * scale(size);
         let share = (-13.8 * begins / seconds).exp() * (0.25 + 0.75 * distance);
         let [dry, wet] = blend(unit(s.mix));
+        let dry = if self.alone { 0.0 } else { dry };
         // About as loud as what goes in, between 300 Hz and 3 kHz.
         let wet = wet * (1.05 + 0.35 * distance);
         let top = 3500.0 * 5.0f64.powf(tone);

@@ -198,6 +198,19 @@ impl Unit {
         }
     }
 
+    /// The loop of an echo is closed; what echoes or rings gives only what it adds. See [`Device`].
+    pub(super) fn hold(&mut self, held: bool, alone: bool) {
+        if let Works::Kit(d) = &mut self.works {
+            d.hold(held);
+            d.alone(alone);
+        }
+    }
+
+    /// It echoes or rings.
+    pub(super) fn space(&self) -> bool {
+        matches!(self.model.category, Category::Echoes | Category::Spaces)
+    }
+
     /// It has springs.
     pub(super) fn kicks(&self) -> bool {
         self.model.wants(Gesture::Kick)

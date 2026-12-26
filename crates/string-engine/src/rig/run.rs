@@ -11,6 +11,7 @@
 //! Nothing allocates, frees or panics after [`Runner::new`] but [`RigChange::new`].
 
 use super::change::RigChange;
+use super::cut::{cut, Cut};
 use super::graph::{self, End, Grip, Handle, Plan, Rig, BOXES, CABLES, HANDS, INPUTS};
 use super::pedal::Pedal;
 use super::place::Place;
@@ -99,6 +100,8 @@ pub struct Runner {
     gone: [Option<Unit>; BOXES],
     pedal: Pedal,
     thrown: bool,
+    /// What is closed while the dry sound is dropped.
+    cut: Option<Cut>,
     /// How far the hands were in the last step; NaN: the knobs have been turned since.
     held: [f32; HANDS],
     /// The next step starts with everything where it should be.
@@ -129,6 +132,7 @@ impl Runner {
             gone: std::array::from_fn(|_| None),
             pedal: Pedal::at(PEDAL),
             thrown: false,
+            cut: None,
             held: [f32::NAN; HANDS],
             fresh: true,
             seconds: step as f32,
@@ -376,6 +380,7 @@ impl Runner {
     pub fn process(&mut self, m: &Moment, inputs: &[Stereo; INPUTS], out: &mut Stereo) {
         let fresh = std::mem::take(&mut self.fresh);
         self.hold(m);
+        self.drop(m);
         self.gains(m, fresh);
         self.step(&m.now);
         self.inputs = std::array::from_fn(|i| peak(&inputs[i]));
@@ -454,18 +459,36 @@ impl Runner {
         }
     }
 
+    /// What the pads of a desk do to the boxes.
+    fn drop(&mut self, m: &Moment) {
+        // Looked up in every step of a drop: a switch, a Mix or a cable may change meanwhile.
+        self.cut = m.drop.then(|| {
+            let bits = |is: &dyn Fn(&Place) -> bool| self.places.iter().enumerate().filter(|(_, p)| is(p)).fold(0, |all, (i, _)| all | 1 << i);
+            let wet = |p: &Place| p.there && p.on && p.unit.as_ref().is_some_and(Unit::space);
+            cut(&self.rig, &self.plan.late, bits(&wet), bits(&|p| p.unit.as_ref().is_some_and(|u| !u.wet())))
+        });
+        for (i, place) in self.places.iter_mut().enumerate() {
+            place.held = m.hold;
+            place.alone = self.cut.is_some_and(|cut| cut.alone >> i & 1 == 1);
+        }
+    }
+
     /// How open each cable is by the end of this step.
     fn gains(&mut self, m: &Moment, fresh: bool) {
+        let thrown = m.throw || self.thrown;
+        // With the inputs closed, what is thrown has to get in all the same.
+        let shut = self.cut.is_some_and(|cut| cut.inputs) && !(thrown && self.wires.iter().flatten().any(|w| w.throws));
         for i in 0..self.wires.len() {
             let Some(w) = self.wires[i] else { continue };
             let waits = self.change == Change::Waiting && w.cable.is_some() && w.gain == 0.0;
             let goal = match w.cable {
                 None => if w.jumps { w.gain } else { 0.0 },
                 Some(_) if waits => 0.0,
+                Some(c) if self.cut.is_some_and(|cut| cut.cables >> c & 1 == 1) || shut && matches!(w.from, End::Input(_)) => 0.0,
                 Some(c) => {
                     let own = self.rig.cables[usize::from(c)].map_or(0.0, |c| c.gain);
                     let v = self.taken(own, Handle::Cable(c), m).clamp(0.0, graph::LOUDEST);
-                    if w.throws && (m.throw || self.thrown) { v.max(1.0) } else { v }
+                    if w.throws && thrown { v.max(1.0) } else { v }
                 }
             };
             let was = if fresh || w.jumps && !waits { goal } else { w.gain };

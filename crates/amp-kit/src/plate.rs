@@ -102,6 +102,8 @@ pub struct Plate {
     wall: f32,
     top: Pair,
     tail: Tail,
+    /// Nothing dry comes out.
+    alone: bool,
 }
 
 impl Plate {
@@ -126,6 +128,7 @@ impl Plate {
             wall: 1.0,
             top: Pair::ZERO,
             tail: Tail::new(),
+            alone: false,
         }
     }
 
@@ -136,6 +139,11 @@ impl Plate {
     /// In place.
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32]) {
         self.steps(l, r);
+    }
+
+    /// Gives only what it adds, whatever Mix says.
+    pub fn alone(&mut self, on: bool) {
+        self.alone = on;
     }
 
     pub fn reset(&mut self) {
@@ -192,6 +200,7 @@ impl Steps for Plate {
         self.late.steer(news.as_ref(), 1.0, fresh);
         let share = (-13.8 * 0.021 * SCALE / decay).exp();
         let [dry, wet] = blend(unit(s.mix));
+        let dry = if self.alone { 0.0 } else { dry };
         // As loud as what goes in, between 300 Hz and 3 kHz.
         let wet = 1.42 * wet;
         self.knobs.step(&[dry, wet, (1.0 - share).sqrt(), share.sqrt()]);
