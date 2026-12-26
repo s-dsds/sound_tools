@@ -4,6 +4,7 @@ use super::bank::{Bank, Heard, Lanes, LANES};
 use super::bronze::{self, Plate};
 use super::contact::{Contact, Hitter};
 use super::drum::Drive;
+use super::mics::Thin;
 use super::specs::cymbal::*;
 use super::{blend, gains, mix, speed, Rig};
 use crate::dsp::{hash, Rng, BLOCK, SILENCE};
@@ -21,6 +22,7 @@ pub struct Cymbal {
     bent: bool,
     rivets: Option<Rivets>,
     dt: f32,
+    thin: Thin,
     drive: Drive,
 }
 
@@ -90,6 +92,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         place: out,
         angle: 0.8 * strike.vary * rng.noise(),
         bell: 0.6,
+        shine: tone - 0.5,
         modes: 378,
         heard: 1.0,
         spot: 5.0 * mix(1.0, 0.1, shoulder),
@@ -104,8 +107,8 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
     let dt = (1.0 / rig.sample_rate) as f32;
     let hitter = Hitter {
         mass: mix(0.011, 0.034, shoulder),
-        spring: 0.6 * blend(2.5e5, 4.0e6, tip) * blend(1.0, 0.17, shoulder),
-        hardening: 0.46 * blend(4.0e9, 1.0e11, tip) * blend(1.0, 0.012, shoulder),
+        spring: 0.6 * blend(2.5e5, 4.0e6, tip) * blend(1.0, 0.4, shoulder),
+        hardening: 0.46 * blend(4.0e9, 1.0e11, tip) * blend(1.0, 0.2, shoulder),
         loss: 0.05,
         speed: speed(strike, mix(4.0, 7.5, edge)),
         press: 0.0,
@@ -118,12 +121,13 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         now,
         blow: Some(blow),
         slopes: [0.0; LANES],
-        stiff: metal.stiff * 4.0 * v[BLOOM] * v[BLOOM],
+        stiff: metal.stiff * 10.0 * v[BLOOM] * v[BLOOM],
         most: rig.bank.most_pull(all.clone()),
         bent: v[BLOOM] > 0.01,
         rivets,
         all,
         dt,
+        thin: Thin::new(170.0, rig.sample_rate),
         drive: Drive::new(v[DRIVE]),
     }
 }
@@ -177,6 +181,7 @@ impl Cymbal {
             heard.add(i, o);
         }
         rig.mics.mix(&heard, 0, n, left, right);
+        self.thin.run(&mut left[..n], &mut right[..n]);
         for v in left[..n].iter_mut().chain(right[..n].iter_mut()) {
             *v = self.drive.tick(*v);
         }

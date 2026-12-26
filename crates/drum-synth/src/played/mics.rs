@@ -116,6 +116,27 @@ impl Mics {
     }
 }
 
+/// Nobody leaves the lowest notes in the microphones over a cymbal: there is only the push of the
+/// stick in them.
+pub struct Thin([[OnePoleLow; 2]; 2]);
+
+impl Thin {
+    pub fn new(hz: f64, rate: f64) -> Self {
+        Self([[OnePoleLow::new(hz, rate); 2]; 2])
+    }
+
+    pub fn run(&mut self, left: &mut [f32], right: &mut [f32]) {
+        for ([a, b], x) in self.0.iter_mut().zip([left, right]) {
+            for v in x {
+                let y = *v - a.tick(*v);
+                *v = y - b.tick(y);
+            }
+            a.flush();
+            b.flush();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

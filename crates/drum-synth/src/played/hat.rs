@@ -4,6 +4,7 @@ use super::bank::{Heard, Lanes, LANES};
 use super::bronze::{self, Plate};
 use super::contact::{Contact, Hitter};
 use super::drum::Drive;
+use super::mics::Thin;
 use super::specs::hat::*;
 use super::{blend, gains, mix, speed, Rig};
 use crate::dsp::{hash, Rng, BLOCK, SILENCE};
@@ -39,6 +40,7 @@ pub struct Hat {
     rest: Lanes,
     touching: bool,
     dt: f32,
+    thin: Thin,
     drive: Drive,
 }
 
@@ -65,6 +67,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         place,
         angle: 0.8 * strike.vary * rng.noise(),
         bell: 0.25,
+        shine: v[TONE] - 0.5 + 0.25,
         modes: 170,
         heard: 1.0,
         spot: 1.5,
@@ -128,6 +131,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         touching: true,
         all,
         dt,
+        thin: Thin::new(140.0, rig.sample_rate),
         drive: Drive::new(v[DRIVE]),
     };
     if !foot {
@@ -214,6 +218,7 @@ impl Hat {
             heard.add(i, rig.bank.step(self.all.clone(), push, &taps));
         }
         rig.mics.mix(&heard, 0, n, left, right);
+        self.thin.run(&mut left[..n], &mut right[..n]);
         for v in left[..n].iter_mut().chain(right[..n].iter_mut()) {
             *v = self.drive.tick(*v);
         }

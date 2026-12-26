@@ -24,6 +24,9 @@ pub struct Playing {
     pub drive: f32,
 }
 
+/// Pascals at the close microphone per newton per second with which a thin wire is let go.
+const WIRE: f32 = 2.0e-3;
+
 pub struct Drum {
     parts: Parts,
     under: [Lanes; SHARED * 2],
@@ -31,6 +34,9 @@ pub struct Drum {
     rim: Option<Contact>,
     rim_wait: u32,
     brush: Option<Brush>,
+    /// What the ends of the brush did a frame ago, and how loud they are heard themselves.
+    ends: Lanes,
+    wire: (f32, f32),
     wires: bool,
     stretch: f32,
     swing: f32,
@@ -91,7 +97,7 @@ impl Drum {
                 *a += m;
             }
         }
-        Self { now_blow, now_rim, now_wires, parts, under, blow, rim, rim_wait, brush: play.brush, wires, stretch: play.stretch, swing: 0.0, ratio: 1.0, dt, drive: Drive::new(play.drive) }
+        Self { now_blow, now_rim, now_wires, parts, under, blow, rim, rim_wait, brush: play.brush, ends: [0.0; LANES], wire: (WIRE * play.gain.0, WIRE * play.gain.1), wires, stretch: play.stretch, swing: 0.0, ratio: 1.0, dt, drive: Drive::new(play.drive) }
     }
 
     /// Once per control block: the tension follows the swing. Returns how loud it can still get.
@@ -145,6 +151,16 @@ impl Drum {
                 let forces = brush.step();
                 heard.add(i, self.now_rim.map(|w| w.iter().zip(&forces).map(|(w, f)| w * f).sum()));
                 hoop[i] = forces.map(|f| f * self.dt);
+                let mut snap = [0.0f32; 3];
+                for l in 0..LANES {
+                    let change = (forces[l] - self.ends[l]) / self.dt;
+                    let right = (l as f32 + 0.5) / LANES as f32;
+                    for (s, w) in snap.iter_mut().zip([1.0, 0.16 * (1.0 - right), 0.16 * right]) {
+                        *s += w * change;
+                    }
+                }
+                self.ends = forces;
+                heard.add(i, [snap[0] * self.wire.0, snap[1] * self.wire.1, snap[2] * self.wire.1]);
                 if brush.over() {
                     self.brush = None;
                 }
