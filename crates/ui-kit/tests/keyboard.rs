@@ -72,6 +72,8 @@ impl App for Probe {
         if seen.page {
             ui.own_keys(&[Key::Escape]);
             ui.own_keys(&[Key::Enter, Key::Down]);
+            // One of its own, and one the app may have all the time.
+            ui.own_shortcuts(&[Shortcut { letter: 'a', shift: false }, Shortcut { letter: 'z', shift: false }]);
             if !ui.editing_text() {
                 let used = |key: &&Key| matches!(key, Key::Escape | Key::Enter | Key::Down);
                 seen.page_keys.extend(ui.input.keys.iter().filter(used));
@@ -396,6 +398,27 @@ fn a_page_on_top_gets_its_keys_and_the_host_all_others() {
         assert!(rig.page_keys().is_empty());
         lock.iter().for_each(|lock| rig.strike(&[*lock]));
     }
+}
+
+#[test]
+fn a_page_on_top_has_its_shortcuts_while_it_is_open() {
+    let Some(mut rig) = Rig::new(Shortcut::UNDO_AND_REDO) else { return };
+    let strike_all = |rig: &mut Rig| {
+        rig.strike(&[CTRL, LETTER_A]);
+        rig.strike(&[CTRL, LETTER_Z]);
+        let heard: Vec<u32> = rig.heard().into_iter().filter(|key| *key != CTRL).collect();
+        (std::mem::take(&mut rig.seen().ctrl), heard)
+    };
+    rig.point_at(KNOB);
+    assert_eq!(strike_all(&mut rig), ("z".into(), vec![LETTER_A]));
+    rig.open_page();
+    rig.heard();
+    assert_eq!(strike_all(&mut rig), ("az".into(), vec![]));
+    rig.strike(&[LETTER_A]);
+    assert_eq!(rig.heard(), [LETTER_A], "without Ctrl it is the host's");
+    rig.strike(&[ESCAPE]);
+    rig.until("the page to close", |seen| !seen.page);
+    assert_eq!(strike_all(&mut rig), ("z".into(), vec![LETTER_A]), "undo was not the page's to give back");
 }
 
 #[test]

@@ -1,6 +1,7 @@
 //! What the user did since the previous frame.
 
 use crate::geom::Pos;
+use crate::keyboard::Shortcut;
 use std::path::PathBuf;
 
 /// Keys the toolkit understands. Printable text arrives in [`Input::text`] instead.
@@ -22,9 +23,14 @@ pub enum Key {
     Char(char),
 }
 
-/// Some of the keys that have a name. A [`Key::Char`] is never among them.
+/// Some of the keys that have a name, and some letters with Ctrl. A [`Key::Char`] alone is never among
+/// them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct KeySet(u16);
+pub(crate) struct KeySet {
+    named: u16,
+    /// Two for each letter of the alphabet: without Shift and with it.
+    shortcuts: u64,
+}
 
 impl KeySet {
     const NAMED: [Key; 12] = [
@@ -34,18 +40,30 @@ impl KeySet {
 
     pub fn add(&mut self, key: Key) {
         if let Some(place) = Self::NAMED.iter().position(|named| *named == key) {
-            self.0 |= 1 << place;
+            self.named |= 1 << place;
+        }
+    }
+
+    pub fn add_shortcut(&mut self, shortcut: Shortcut) {
+        if let Some(place) = ('a'..='z').position(|letter| letter == shortcut.letter) {
+            self.shortcuts |= 1 << (2 * place + usize::from(shortcut.shift));
         }
     }
 
     #[cfg(target_os = "linux")]
     pub fn without(self, others: Self) -> Self {
-        Self(self.0 & !others.0)
+        Self { named: self.named & !others.named, shortcuts: self.shortcuts & !others.shortcuts }
     }
 
     #[cfg(target_os = "linux")]
     pub fn iter(self) -> impl Iterator<Item = Key> {
-        Self::NAMED.into_iter().enumerate().filter(move |(place, _)| self.0 & (1 << place) != 0).map(|(_, key)| key)
+        Self::NAMED.into_iter().enumerate().filter(move |(place, _)| self.named & (1 << place) != 0).map(|(_, key)| key)
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn shortcuts(self) -> impl Iterator<Item = Shortcut> {
+        let all = ('a'..='z').flat_map(|letter| [false, true].map(|shift| Shortcut { letter, shift }));
+        all.enumerate().filter(move |(place, _)| self.shortcuts & (1 << place) != 0).map(|(_, shortcut)| shortcut)
     }
 }
 
@@ -120,5 +138,29 @@ impl Input {
         self.keys.clear();
         self.text.clear();
         self.dropped.clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn a_set_of_keys_gives_back_what_was_put_in() {
+        let mut keys = KeySet::default();
+        for key in [Key::Delete, Key::Left, Key::Char('x')] {
+            keys.add(key);
+        }
+        let (copy, redo) = (Shortcut { letter: 'c', shift: false }, Shortcut { letter: 'z', shift: true });
+        for shortcut in [redo, copy, Shortcut { letter: '1', shift: false }] {
+            keys.add_shortcut(shortcut);
+        }
+        assert_eq!((keys.iter().collect::<Vec<_>>(), keys.shortcuts().collect::<Vec<_>>()), (vec![Key::Delete, Key::Left], vec![copy, redo]));
+        let mut some = KeySet::default();
+        some.add(Key::Left);
+        some.add_shortcut(redo);
+        let rest = keys.without(some);
+        assert_eq!((rest.iter().collect::<Vec<_>>(), rest.shortcuts().collect::<Vec<_>>()), (vec![Key::Delete], vec![copy]));
     }
 }

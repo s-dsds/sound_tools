@@ -2,6 +2,7 @@
 
 use crate::geom::{Pos, Rect};
 use crate::input::{Input, Key, KeySet};
+use crate::keyboard::Shortcut;
 use crate::paint::{Align, Color, Painter, Text};
 use crate::theme::Theme;
 use baseview::MouseCursor;
@@ -25,7 +26,7 @@ pub(crate) struct UiState {
     pub(crate) redraw: bool,
     /// Some drop target already took this frame's dropped files.
     drop_taken: bool,
-    /// What [`Ui::own_keys`] was asked for in this frame.
+    /// What [`Ui::own_keys`] and [`Ui::own_shortcuts`] were asked for in this frame.
     pub(crate) own_keys: KeySet,
 }
 
@@ -248,6 +249,12 @@ impl<'a> Ui<'a> {
     /// does not get them then, but it keeps all others, the space bar above all.
     pub fn own_keys(&mut self, keys: &'static [Key]) {
         keys.iter().for_each(|key| self.st.own_keys.add(*key));
+    }
+
+    /// The same for Ctrl and a letter, such as Ctrl+C on a page where something can be copied. What the
+    /// whole app needs all the time it asks for with [`App::own_keys`](crate::App::own_keys).
+    pub fn own_shortcuts(&mut self, shortcuts: &'static [Shortcut]) {
+        shortcuts.iter().for_each(|shortcut| self.st.own_keys.add_shortcut(*shortcut));
     }
 
     pub fn set_cursor(&mut self, cursor: MouseCursor) {

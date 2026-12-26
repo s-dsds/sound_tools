@@ -3,7 +3,8 @@
 //! A host starts and stops with the space bar and has keys of its own for nearly everything else. So
 //! a window inside a host has the keyboard only while a text field or a menu is open, and otherwise no
 //! more than the few [`Shortcut`]s its app asks for, and the keys of a page that is open on top
-//! ([`Ui::own_keys`](crate::Ui::own_keys)). A window of our own keeps all its keys.
+//! ([`Ui::own_keys`](crate::Ui::own_keys), [`Ui::own_shortcuts`](crate::Ui::own_shortcuts)). A window of
+//! our own keeps all its keys.
 
 #[cfg(target_os = "linux")]
 use crate::keyboard_x11::Keyboard;

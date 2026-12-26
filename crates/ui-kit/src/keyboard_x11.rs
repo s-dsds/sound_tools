@@ -38,6 +38,8 @@ pub(crate) struct Keyboard {
     closing: Option<Instant>,
     /// Who had the focus before us, and where it was to go if that window went away.
     before: Option<(Window, InputFocus)>,
+    /// What the app needs all the time.
+    always: KeySet,
     /// The keys of the page on top.
     own: KeySet,
     /// Behind `conn`, so it is dropped after it.
@@ -55,18 +57,16 @@ impl Keyboard {
         // does not close it (`false`). libxcb connections may be used by several owners at once.
         let conn = unsafe { XCBConnection::from_raw_xcb_connection(raw, false) }.ok()?;
         let layout = Layout::read(&conn).ok()?;
-        let (window, own) = (window.window.get(), KeySet::default());
-        Some(Self { conn, window, layout, listening: true, closing: None, before: None, own, _handle: handle })
+        let (window, none) = (window.window.get(), KeySet::default());
+        Some(Self { conn, window, layout, listening: true, closing: None, before: None, always: none, own: none, _handle: handle })
     }
 
     /// From now on the host has the keys, but for `own`. False if that failed; then nothing has changed.
     pub fn share(&mut self, own: &[Shortcut]) -> bool {
         self.listening = self.listen(false).is_err();
         if !self.listening {
-            for shortcut in own {
-                let held = if shortcut.shift { ModMask::CONTROL | ModMask::SHIFT } else { ModMask::CONTROL };
-                self.layout.keys_with(shortcut.letter).for_each(|key| self.grab(key, held, true));
-            }
+            own.iter().for_each(|shortcut| self.always.add_shortcut(*shortcut));
+            self.always.shortcuts().for_each(|shortcut| self.grab_shortcut(shortcut, true));
         }
         !self.listening
     }
@@ -107,6 +107,8 @@ impl Keyboard {
     ///
     /// The key that closes it is still down when we let go of it here; it stays ours until it is up.
     pub fn own(&mut self, keys: KeySet) {
+        // Those are not to be let go of with the page.
+        let keys = keys.without(self.always);
         if keys == self.own {
             return;
         }
@@ -114,6 +116,7 @@ impl Keyboard {
             for key in changed.iter().flat_map(|key| self.layout.keys_named(key)) {
                 [ModMask::from(0u16), ModMask::SHIFT].into_iter().for_each(|held| self.grab(key, held, on));
             }
+            changed.shortcuts().for_each(|shortcut| self.grab_shortcut(shortcut, on));
         }
         self.own = keys;
     }
@@ -158,6 +161,11 @@ impl Keyboard {
         // That window is gone or hidden. The keys must not stay with us: nobody would hear them.
         let host = self.conn.query_tree(self.window)?.reply()?.parent;
         self.conn.set_input_focus(InputFocus::PARENT, host, CURRENT_TIME)?.check()
+    }
+
+    fn grab_shortcut(&self, shortcut: Shortcut, on: bool) {
+        let held = if shortcut.shift { ModMask::CONTROL | ModMask::SHIFT } else { ModMask::CONTROL };
+        self.layout.keys_with(shortcut.letter).for_each(|key| self.grab(key, held, on));
     }
 
     /// A grab brings us a key while the pointer is over the window or it has the focus, whoever else

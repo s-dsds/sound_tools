@@ -42,7 +42,8 @@ pub trait App: 'static {
 
     /// The keys this app needs even while the host has the keyboard, that is while no text field and
     /// no menu is open. The host does not get them as long as the pointer is over the window. Asked
-    /// once, when the window opens; for keys that only a page uses there is [`Ui::own_keys`].
+    /// once, when the window opens; for what only a page uses there are [`Ui::own_keys`] and
+    /// [`Ui::own_shortcuts`].
     fn own_keys(&self) -> &'static [Shortcut] {
         &[]
     }
