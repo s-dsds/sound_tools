@@ -27,6 +27,7 @@ mod skin_table;
 mod snare;
 pub(crate) mod specs;
 mod stick;
+mod stretch;
 mod tom;
 mod wires;
 

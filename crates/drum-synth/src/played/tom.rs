@@ -14,7 +14,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
     let inches = v[SIZE];
     let pitch = strike.pitch as f32;
     let hz = 104.0 * (13.0 / inches).powf(1.05) * pitch;
-    let top = Head { weight: 0.4, hz, decay: v[DECAY], dull: 0.004, muffle: 0.65 * v[MUFFLE] };
+    let top = Head { weight: 0.4, hz, decay: v[DECAY], dull: 0.0029, muffle: 0.65 * v[MUFFLE] };
     let below = v[BOTTOM];
     let (place, angle) = aim(strike, v[PLACE], rng);
     // From a felt mallet over a fat wooden tip to a thin one.
@@ -31,7 +31,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         press: 0.0,
         hold: 0.0,
     };
-    let shell = shell(v[SHELL], 14.0 / inches);
+    let shell = shell(v[SHELL], 14.0 / inches).map(|(hz, s, l)| (hz, s, mix(3.8, 1.3, v[SHELL]) * l));
     // Metres of skin under the stick: a fat tip lands on more of it.
     let spot = mix(0.0156, 0.0039, hard);
     let build = Build {
@@ -46,7 +46,9 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         top_modes: 96,
         bottom_modes: 0,
         hoop: 0.4,
-        near: Near { top: 1.0, bottom: 0.45, spot: 0.6 * firm * (0.0085 / spot).powi(2), out: 0.7, up: 0.05 },
+        near: Near { top: 1.0, bottom: 0.13, spot: 0.45 * firm * (0.0085 / spot).powi(2), out: 0.78, up: 0.045, way: 2.8, presence: (135.0, 7.5) },
+        stick: 40.0,
+        knock: 1.0,
         shell: &shell,
         air: None,
         brush: false,
@@ -58,7 +60,8 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         wires: None,
         stretch: 6.0 * v[BEND],
         tick: 0.0,
-        gain: gains(2.0),
+        sudden: (700.0, 4000.0),
+        gain: gains(-1.1),
         mic: v[MIC],
         drive: v[DRIVE],
     };

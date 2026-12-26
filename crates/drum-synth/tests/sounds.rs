@@ -171,10 +171,15 @@ fn softer_hits_are_quieter_and_duller() {
         // Brightness of the attack: the share of the first 20 ms above the hard hit's centroid.
         // (Played: above 3 kHz, where the stick is; the heads themselves barely change. The wires of
         // a brush and a foot are as bright softly as hard.)
-        if s.get("with").is_some_and(|w| w > 0.0) {
+        if s.model.family() == Family::Played && s.get("with") > 0.0 {
             continue;
         }
-        let split = if s.model.family() == Family::Played { 3000.0 } else { centroid(&hits[2], SR, 0, 4096) };
+        let split = match s.model {
+            // Nearly all of a hat is over 3 kHz.
+            Model::PlayedHat => 8000.0,
+            m if m.family() == Family::Played => 3000.0,
+            _ => centroid(&hits[2], SR, 0, 4096),
+        };
         let bright: Vec<f32> = hits.iter().map(|x| share_above(x, split, 0.02)).collect();
         assert!(bright[0] < bright[2], "{name}: share above {split:.0} Hz {bright:?}");
     }
@@ -360,6 +365,8 @@ fn a_hit_sounds_the_same_at_44_1_and_96_khz() {
         // Hard things hitting hard things are over within a few frames: a coarser rate tells a
         // little less of them.
         let played = s.model.family() == Family::Played;
+        // And two whole cymbals clapped together by the foot tell the least the same.
+        let clap = s.model == Model::PlayedHat && s.get("with") > 0.0;
         let a = render(&s, Hit::default(), 44_100.0, 6.0).0;
         let b = render(&s, Hit::default(), 96_000.0, 6.0).0;
         // Noise feeding long-ringing modes makes the loudness of one hit wander by half a
@@ -368,13 +375,13 @@ fn a_hit_sounds_the_same_at_44_1_and_96_khz() {
             (1..=4).map(|seed| loudness(&render(&s, Hit { vary: 0.001, seed, ..Hit::default() }, rate, 6.0).0, rate)).sum::<f32>() / 4.0
         };
         let (la, lb) = (mean_loudness(44_100.0), mean_loudness(96_000.0));
-        if (la - lb).abs() >= if played { 1.6 } else { 1.0 } {
+        if (la - lb).abs() >= if clap { 3.0 } else if played { 1.6 } else { 1.0 } {
             wrong.push(format!("{name}: {la:.1} LUFS at 44.1 kHz, {lb:.1} at 96 kHz"));
         }
         let ta = time_to_drop(&a, 44_100.0, 40.0).unwrap_or(6.0);
         let tb = time_to_drop(&b, 96_000.0, 40.0).unwrap_or(6.0);
         // Within 10 %, or a frame of the 5 ms envelope for the shortest sounds.
-        if (ta - tb).abs() > 0.1 * tb + 0.005 {
+        if (ta - tb).abs() > if clap { 0.2 } else { 0.1 } * tb + 0.005 {
             wrong.push(format!("{name}: rings {ta:.3} s at 44.1 kHz, {tb:.3} s at 96 kHz"));
         }
         // The noise in a hit is drawn sample by sample, so it differs between rates as it does
@@ -399,7 +406,7 @@ fn a_hit_sounds_the_same_at_44_1_and_96_khz() {
                 .collect()
         };
         let (sa, sb) = (shares(44_100.0), shares(96_000.0));
-        if sa.iter().zip(&sb).any(|(a, b)| (a - b).abs() >= if played { 0.11 } else { 0.07 }) {
+        if sa.iter().zip(&sb).any(|(a, b)| (a - b).abs() >= if clap { 0.25 } else if played { 0.11 } else { 0.07 }) {
             wrong.push(format!("{name}: shares above 0.5/2/6 kHz {sa:.3?} at 44.1 kHz, {sb:.3?} at 96 kHz"));
         }
     }

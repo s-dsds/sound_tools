@@ -22,6 +22,8 @@ pub struct Playing {
     /// The spot under the stick itself: pascals at the close microphone per newton of what is sudden
     /// in the force.
     pub tick: f32,
+    /// Hz between which it does.
+    pub sudden: (f64, f64),
     /// Gains of the close and the far microphones, from pascals.
     pub gain: (f32, f32),
     pub mic: f32,
@@ -30,9 +32,6 @@ pub struct Playing {
 
 /// Pascals at the close microphone per newton per second with which a thin wire is let go.
 const WIRE: f32 = 2.0e-3;
-
-/// Hz between which a small spot of skin sends off well what it does by itself.
-const SUDDEN: (f64, f64) = (2000.0, 6000.0);
 
 pub struct Drum {
     parts: Parts,
@@ -108,7 +107,7 @@ impl Drum {
                 *a += m;
             }
         }
-        Self { now_blow, now_rim, now_wires, parts, under, blow, rim, rim_wait, brush: play.brush, tick: (play.tick * play.gain.0, 0.1 * play.tick * play.gain.1), slow: [OnePoleLow::new(SUDDEN.0, rig.sample_rate), OnePoleLow::new(SUDDEN.1, rig.sample_rate)], ends: [0.0; LANES], wire: (WIRE * play.gain.0, WIRE * play.gain.1), wires, stretch: play.stretch, swing: 0.0, ratio: 1.0, dt, thin: Thin::new(22.0, rig.sample_rate), drive: Drive::new(play.drive) }
+        Self { now_blow, now_rim, now_wires, parts, under, blow, rim, rim_wait, brush: play.brush, tick: (play.tick * play.gain.0, 0.1 * play.tick * play.gain.1), slow: [OnePoleLow::new(play.sudden.0, rig.sample_rate), OnePoleLow::new(play.sudden.1, rig.sample_rate)], ends: [0.0; LANES], wire: (WIRE * play.gain.0, WIRE * play.gain.1), wires, stretch: play.stretch, swing: 0.0, ratio: 1.0, dt, thin: Thin::new(22.0, rig.sample_rate), drive: Drive::new(play.drive) }
     }
 
     /// Once per control block: the tension follows the swing. Returns how loud it can still get.

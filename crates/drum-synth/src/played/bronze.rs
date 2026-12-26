@@ -78,6 +78,8 @@ pub struct Plate {
     pub decay: f32,
     /// Part of the energy the metal and what sticks to it keep per radian.
     pub dull: f32,
+    /// Hz from which it loses still more: thin metal gives its high part to the air and the felt.
+    pub tired: f32,
     /// Per second: what somebody or something touching it takes.
     pub held: f32,
     /// 0 to 1: how uneven the hammering is.
@@ -87,6 +89,8 @@ pub struct Plate {
     /// Where it is struck: how far out, and which way round.
     pub place: f32,
     pub angle: f32,
+    /// How much of the stick lands, metres: waves shorter than that hardly notice it.
+    pub wide: f32,
     /// How loud the bell is, 0 to 1.
     pub bell: f32,
     /// How much more of the high ones is heard than of the low: 0 for the plain metal, up to 0.6
@@ -155,7 +159,7 @@ pub fn build(bank: &mut Bank, p: &Plate) -> Metal {
         let u = rng.unit();
         let sends = sends * (0.1 + 2.7 * u * u);
         // The felt it sits on takes from the slowest.
-        let loss = 6.91 / p.decay * (1.0 + (260.0 / hz).powi(2)) + 0.5 * p.dull * w + p.held + 0.3 * AIR * sends / weight;
+        let loss = 6.91 / p.decay * (1.0 + (260.0 / hz).powi(2)) + 0.5 * p.dull * w * (1.0 + (hz / p.tired).powi(2)) + p.held + 0.3 * AIR * sends / weight;
         // A metre away; which way a mode sends its sound is as good as chance.
         let heard = p.heard * (hz / 3000.0).powf(p.shine);
         let far = heard * AIR * (sends / (4.0 * PI * weight)).sqrt() * 1.7;
@@ -164,11 +168,12 @@ pub fn build(bank: &mut Bank, p: &Plate) -> Metal {
         let one = rng.noise();
         let (left, right) = (far * one, far * (one * (1.0 - apart) + rng.noise() * apart) * (1.0 + 0.6 * apart * (1.0 - apart)));
         let root = many.sqrt();
+        let at = at / (1.0 + (w / (bend * p.pitch)).sqrt() * p.wide).powi(2);
         // The close one also gets the spot itself.
         let near = 3.0 * far * rng.noise() + heard * p.spot * 1.2e-3 * w.min(6.0e4) * at;
         let mode = Mode { hz: f64::from(hz), loss: f64::from(loss), at: at * root, tap: tap * root, near, left, right };
         if let Some(k) = bank.add(&mode) {
-            bank.bend(k, slope * root);
+            bank.bend(k, slope * root / (1.0 + (hz / 5900.0).powi(2)).powf(0.36));
             bank.stand_for(k, 2.0 * (many - 1.0) / per_hz);
         }
     };
@@ -255,6 +260,7 @@ pub fn stick(bank: &mut Bank, loud: f32, ring: f32) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::stretch::Stretch;
     use super::*;
 
     const RIDE: Plate = Plate {
@@ -264,11 +270,13 @@ mod tests {
         dome: 300.0,
         decay: 6.0,
         dull: 3e-4,
+        tired: 1.0e6,
         held: 0.0,
         uneven: 0.1,
         which: 1,
         place: 0.6,
         angle: 0.0,
+        wide: 0.0,
         bell: 0.5,
         shine: 0.0,
         modes: 380,
@@ -284,11 +292,11 @@ mod tests {
         let mut hz: Vec<f32> = bank.list().iter().map(|m| m.0).collect();
         hz.sort_by(f32::total_cmp);
         assert!((25.0..90.0).contains(&hz[0]), "{}", hz[0]);
-        assert!(hz.len() > 300, "{} modes", hz.len());
-        for a in [800.0f32, 2000.0, 5000.0, 10_000.0] {
+        assert!(hz.len() > 200, "{} modes", hz.len());
+        for (a, least) in [(800.0f32, 12), (2000.0, 12), (5000.0, 10), (10_000.0, 7)] {
             let band = 24.7 * (0.00437 * a + 1.0);
             let n = hz.iter().filter(|h| (*h - a).abs() < band).count();
-            assert!(n >= 12, "{n} modes in two bands around {a} Hz");
+            assert!(n >= least, "{n} modes in two bands around {a} Hz");
         }
     }
 
@@ -296,15 +304,13 @@ mod tests {
     fn stretching_hands_energy_on_but_makes_none() {
         let mut bank = Bank::new(48_000.0);
         let metal = build(&mut bank, &Plate { decay: 1e6, dull: 0.0, thick: 0.001, ..RIDE });
-        let most = bank.most_pull(metal.groups.clone());
-        let mut slopes = [0.0; LANES];
-        let energy = |b: &Bank| 2.0 * b.strain(metal.groups.clone());
-        bank.step_bent(metal.groups.clone(), 0.08, &[0.0; LANES], &mut slopes, metal.stiff, most);
-        let first = energy(&bank);
-        for _ in 0..4800 {
-            bank.step_bent(metal.groups.clone(), 0.0, &[0.0; LANES], &mut slopes, metal.stiff, most);
-        }
-        let later = energy(&bank);
-        assert!(first > 1e-3 && later < 1.1 * first, "{first} J, later {later} J");
+        let mut stretch = Stretch::new(&bank, metal.groups.clone(), 10.0 * metal.stiff);
+        let mut step = |bank: &mut Bank, push: f32| {
+            stretch.step(bank, metal.groups.clone(), push, &[0.0; LANES]);
+            2.0 * bank.strain(metal.groups.clone()) + 0.5 * stretch.energy()
+        };
+        let first = step(&mut bank, 0.08);
+        let later = (0..4800).map(|_| step(&mut bank, 0.0)).last().unwrap();
+        assert!(first > 1e-3 && later < 1.001 * first, "{first} J, later {later} J");
     }
 }

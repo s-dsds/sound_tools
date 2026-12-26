@@ -41,6 +41,18 @@ pub struct Near {
     /// Where along the radius and how high above the head, metres.
     pub out: f32,
     pub up: f32,
+    /// Which way round from where it is struck, radians.
+    pub way: f32,
+    /// Its presence: from about how many Hz on it is turned up, and how many times at most.
+    pub presence: (f32, f32),
+}
+
+impl Near {
+    fn lift(&self, hz: f32) -> f32 {
+        let (from, most) = self.presence;
+        let x = (hz / from).powi(2);
+        ((1.0 + x) / (1.0 + x / (most * most))).sqrt()
+    }
 }
 
 /// A drum, and where it is struck.
@@ -62,6 +74,10 @@ pub struct Build<'a> {
     /// How strongly a blow on the hoop drives the upper head.
     pub hoop: f32,
     pub near: Near,
+    /// How loud the stick itself is, bent and ringing in the hand (0: a soft thing without a sound).
+    pub stick: f32,
+    /// How much of the blow reaches the shell through the skin.
+    pub knock: f32,
     /// Modes of the shell: Hz, seconds, level.
     pub shell: &'a [(f32, f32, f32)],
     /// The note of the air in a shell that is open below: Hz, seconds, level.
@@ -142,12 +158,12 @@ impl Maker<'_> {
         // leaves the drum nearby.
         let n = &b.near;
         let kappa = s.j / a;
-        let cling = AIR * w * unit * t.j(s.m, s.j * n.out) * (s.m as f32 * (2.4 - b.angle)).cos() * (-kappa * n.up).exp() / kappa;
-        let leave = strength * 2.0 * sends(t, s, 0.8 * ka) * sign * (s.m as f32 * (2.4 - b.angle)).cos();
+        let cling = AIR * w * unit * t.j(s.m, s.j * n.out) * (s.m as f32 * (n.way - b.angle)).cos() * (-kappa * n.up).exp() / kappa;
+        let leave = strength * 2.0 * sends(t, s, 0.8 * ka) * sign * (s.m as f32 * (n.way - b.angle)).cos();
         let spot = AIR * w * b.spot * b.spot * 0.5 / 0.1 * at / many.sqrt();
         let near = (n.top * up + n.bottom * low) * (cling + leave) + n.spot * spot;
 
-        Mode { hz: f64::from(hz), loss: f64::from(loss), at, tap: 0.0, near, left: pair(0.62, 2.5), right: pair(0.7, 0.75) }
+        Mode { hz: f64::from(hz), loss: f64::from(loss), at, tap: 0.0, near: near * n.lift(hz), left: pair(0.62, 2.5), right: pair(0.7, 0.75) }
     }
 
     /// Mass per area of a head with the air it carries along on both sides.
@@ -236,8 +252,8 @@ pub fn build(bank: &mut Bank, b: &Build, under: &mut [Lanes; SHARED * 2], rng: &
         bank.add(&mode);
     });
     for &(hz, seconds, level) in b.shell {
-        let n = AIR * 2.0 * PI * hz * 0.02 * level;
-        let at = 0.04 * level;
+        let n = AIR * 2.0 * PI * hz * 0.02 * level * b.near.lift(hz);
+        let at = b.knock * level;
         let way = sign(hz as u32);
         bank.add(&Mode {
             hz: f64::from(hz),
@@ -248,6 +264,9 @@ pub fn build(bank: &mut Bank, b: &Build, under: &mut [Lanes; SHARED * 2], rng: &
             left: n * 0.06,
             right: n * 0.06 * way,
         });
+    }
+    if b.stick > 0.0 {
+        super::bronze::stick(bank, b.stick, 0.03);
     }
     if let Some((hz, seconds, level)) = b.air {
         // The middle of the head pumps it.

@@ -6,6 +6,7 @@ use super::contact::{Contact, Hitter};
 use super::drum::Drive;
 use super::mics::Thin;
 use super::specs::cymbal::*;
+use super::stretch::Stretch;
 use super::{blend, gains, mix, speed, Rig};
 use crate::dsp::{hash, Rng, BLOCK, SILENCE};
 use crate::voice::{Strike, Var};
@@ -16,10 +17,7 @@ pub struct Cymbal {
     all: Range<usize>,
     blow: Option<Contact>,
     now: [f32; 3],
-    slopes: Lanes,
-    stiff: f32,
-    most: f32,
-    bent: bool,
+    stretch: Option<Stretch>,
     rivets: Option<Rivets>,
     dt: f32,
     thin: Thin,
@@ -85,29 +83,31 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         dome: 330.0 * (0.22 / radius) * mix(0.8, 1.25, heavy),
         decay: v[DECAY],
         dull: blend(0.00014, 0.09 * 0.00014, tone),
+        tired: blend(2500.0, 14_000.0, heavy),
         held: 0.0,
         uneven: v[TRASH],
         // The same cymbal every time, another one for other settings.
         which: hash((v[SIZE] * 8.0) as u32 ^ ((heavy * 50.0) as u32) << 8 ^ ((v[TRASH] * 50.0) as u32) << 16 ^ 10),
         place: out,
         angle: 0.8 * strike.vary * rng.noise(),
+        wide: 0.0026 * shoulder,
         bell: 0.6,
         shine: tone - 0.5,
         modes: 220,
         heard: 1.0,
-        spot: 5.0 * mix(1.0, 0.1, shoulder),
+        spot: 5.0 * mix(1.0, 0.15, shoulder),
         rim: if v[RIVETS] > 0.01 { 1.0 } else { 0.0 },
     };
     let metal = bronze::build(&mut rig.bank, &plate);
-    bronze::stick(&mut rig.bank, 30.0 * mix(1.0, 0.15, shoulder), 0.045);
+    bronze::stick(&mut rig.bank, 30.0 * mix(1.0, 0.07, shoulder), 0.045);
     let all = metal.groups.start..rig.bank.cut();
     let (near, far) = gains(8.6);
     rig.bank.scale_heard(near, far);
     rig.mics.start(v[MIC]);
     let dt = (1.0 / rig.sample_rate) as f32;
     let hitter = Hitter {
-        mass: mix(0.011, 0.034, shoulder),
-        spring: 0.6 * blend(2.5e5, 4.0e6, tip) * blend(1.0, 0.4, shoulder),
+        mass: mix(0.011, 0.013, shoulder),
+        spring: 0.6 * blend(2.5e5, 4.0e6, tip) * blend(1.0, 0.027, shoulder),
         hardening: 0.46 * blend(4.0e9, 1.0e11, tip) * blend(1.0, 0.2, shoulder),
         loss: 0.05,
         speed: speed(strike, mix(4.0, 7.5, edge)),
@@ -120,10 +120,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
     Cymbal {
         now,
         blow: Some(blow),
-        slopes: [0.0; LANES],
-        stiff: metal.stiff * 10.0 * v[BLOOM] * v[BLOOM],
-        most: rig.bank.most_pull(all.clone()),
-        bent: v[BLOOM] > 0.01,
+        stretch: (v[BLOOM] > 0.01).then(|| Stretch::new(&rig.bank, all.clone(), metal.stiff * 7.0 * v[BLOOM] * v[BLOOM])),
         rivets,
         all,
         dt,
@@ -135,11 +132,10 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
 impl Cymbal {
     pub fn control(&mut self, rig: &mut Rig) -> f32 {
         // Once it swings so little that the stretch does nothing any more, it need not be asked.
-        let square: f32 = self.slopes.iter().map(|v| v * v).sum();
-        if self.blow.is_none() && self.stiff * square < 1e-4 * self.most {
-            self.bent = false;
+        if self.blow.is_none() && self.stretch.as_ref().is_some_and(|s| !s.matters()) {
+            self.stretch = None;
         }
-        if self.blow.is_none() && !self.bent && self.rivets.is_none() {
+        if self.blow.is_none() && self.stretch.is_none() && self.rivets.is_none() {
             rig.bank.shed(&mut self.all);
         }
         rig.bank.wander(self.all.clone());
@@ -159,7 +155,7 @@ impl Cymbal {
         let n = left.len().min(BLOCK);
         let mut heard = Heard::SILENT;
         for i in 0..n {
-            if self.blow.is_none() && !self.bent && self.rivets.is_none() {
+            if self.blow.is_none() && self.stretch.is_none() && self.rivets.is_none() {
                 rig.bank.run(self.all.clone(), None, i, n, &mut heard);
                 break;
             }
@@ -176,10 +172,9 @@ impl Cymbal {
                 Some(r) => r.step(&rig.bank.taps_ahead(self.all.clone())),
                 None => [0.0; LANES],
             };
-            let o = if self.bent {
-                rig.bank.step_bent(self.all.clone(), push, &taps, &mut self.slopes, self.stiff, self.most)
-            } else {
-                rig.bank.step(self.all.clone(), push, &taps)
+            let o = match &mut self.stretch {
+                Some(s) => s.step(&mut rig.bank, self.all.clone(), push, &taps),
+                None => rig.bank.step(self.all.clone(), push, &taps),
             };
             heard.add(i, o);
         }
