@@ -73,7 +73,7 @@ pub fn track() -> Track {
 
     let t = Time { steps: 4, swing: 0.1, accents: &[0.72, 0.2, 0.46, 0.26] };
     let drop = "---- X--- ---- X---";
-    let kit = Drummer::new("One Drop", Feel::LAID_BACK, -16.5)
+    let kit = Drummer::new("One Drop", Feel::LAID_BACK, -16.0)
         .on(KICK, &[t.bars(2, 10, drop), t.bars(12, 14, "x--- x--- x--- x---")])
         .hits(KICK, &[(bar(2), 0.8), (bar(14), 1.0)])
         .on(
@@ -94,18 +94,18 @@ pub fn track() -> Track {
         .on(
             SNARE_2,
             &[
-                t.bars(1, 2, "---- ---- F-xx X---"),
+                t.bars(1, 2, "---- ---- x-ox x---"),
                 t.bars(5, 6, "---- ---- ---- F-xx"),
-                t.bars(7, 8, "---- ---- --xx X-x-"),
-                t.bars(13, 14, "---- ---- F-xx --xx"),
+                t.bars(7, 8, "---- ---- --xx x-o-"),
+                t.bars(13, 14, "---- ---- x-ox --xx"),
             ],
         )
-        .on(HIGH, &[t.bars(1, 2, "---- ---- ---- -x--"), t.bars(7, 8, "---- ---- ---- -x--"), t.bars(13, 14, "---- ---- ---- X---")])
-        .on(LOW, &[t.bars(1, 2, "---- ---- ---- --X-")])
+        .on(HIGH, &[t.bars(1, 2, "---- ---- ---- -x--"), t.bars(7, 8, "---- ---- ---- -x--"), t.bars(13, 14, "---- ---- ---- x---")])
+        .on(LOW, &[t.bars(1, 2, "---- ---- ---- --x-")])
         .on(
             FLOOR,
             &[
-                t.bars(1, 2, "---- ---- ---- ---X"),
+                t.bars(1, 2, "---- ---- ---- ---x"),
                 t.bars(7, 8, "---- ---- ---- ---X"),
                 t.bars(11, 12, "---- ---- ---- --xX"),
                 t.bars(13, 14, "---- ---- ---- ---X"),
