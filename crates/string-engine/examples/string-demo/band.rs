@@ -1,5 +1,6 @@
-//! Who plays in a track: a factory preset, what its hands and its knobs do, and its place in the mix.
+//! Who plays in a track: a factory preset, what its hands and its knobs do, and its channel in the mix.
 
+use crate::desk::{Channel, Effect, Spans, Strip};
 use crate::score::{chords, line, Manner};
 use crate::sound::{silence, Sound, RATE};
 use string_engine::kind::Kind;
@@ -29,6 +30,7 @@ enum Knob {
 }
 
 /// A knob and where it is at which beat.
+#[derive(Clone)]
 struct Turn {
     knob: Knob,
     points: Vec<(f64, f32)>,
@@ -50,17 +52,13 @@ impl Turn {
 
 /// One player. What is wrong with a part (a preset that is gone, a word that means nothing) is kept
 /// until somebody asks: see [`Part::check`].
+#[derive(Clone)]
 pub struct Part {
     pub label: &'static str,
     pub patch: Patch,
     pub notes: Vec<RenderNote>,
     turns: Vec<Turn>,
-    /// Loudness in the mix while it plays, in LUFS, whatever the preset's own is.
-    pub level: f32,
-    /// From left (-1) to right.
-    pub pan: f32,
-    /// (beat, dB), straight lines between.
-    pub fader: Vec<(f64, f32)>,
+    pub channel: Channel,
     bpm: f64,
     problem: Option<String>,
 }
@@ -71,18 +69,45 @@ impl Part {
             Ok(patch) => (patch, None),
             Err(e) => (Patch::init(kind), Some(e)),
         };
-        Self { label, patch, notes: Vec::new(), turns: Vec::new(), level: -20.0, pan: 0.0, fader: Vec::new(), bpm, problem }
+        Self { label, patch, notes: Vec::new(), turns: Vec::new(), channel: Channel::new(-20.0, 0.0), bpm, problem }
+    }
+    /// The same sound recorded another way: see `Kind::takes`. Without this it is the first of them.
+    pub fn take(mut self, key: &str) -> Self {
+        match self.patch.kind.take_named(key).and_then(|t| self.patch.in_take(t)) {
+            Some(patch) => self.patch = patch,
+            None => self.fails(format!("no take {key:?}")),
+        }
+        self
     }
     pub fn mix(mut self, level: f32, pan: f32) -> Self {
-        (self.level, self.pan) = (level, pan);
+        (self.channel.level, self.channel.pan) = (level, pan);
         self
     }
     pub fn fade(mut self, points: &[(f64, f32)]) -> Self {
-        self.fader = points.to_vec();
+        self.channel.fader = points.to_vec();
+        self
+    }
+    /// Dubwise behind it.
+    pub fn through(mut self, effect: Effect) -> Self {
+        self.channel.through = Some(Box::new(effect));
+        self
+    }
+    /// dB to the effect of the track: always, or in some spans.
+    pub fn sends(mut self, db: f32) -> Self {
+        self.channel.sends(db);
+        self
+    }
+    pub fn throws(mut self, spans: Spans, db: f32) -> Self {
+        self.channel.throws(spans, db);
         self
     }
     pub fn check(&self) -> Result<(), String> {
-        self.problem.as_ref().map_or(Ok(()), |p| Err(format!("{}: {p}", self.label)))
+        self.problem.as_ref().map_or(Ok(()), |p| Err(p.clone())).and(self.channel.check()).map_err(|e| format!("{}: {e}", self.label))
+    }
+    /// Nobody touches this any more.
+    pub fn forget(&mut self, key: &str) {
+        let knob = index_of(key).map(Knob::Param);
+        self.turns.retain(|t| Some(t.knob) != knob);
     }
     fn fails(&mut self, what: String) {
         self.problem.get_or_insert(what);
@@ -219,10 +244,21 @@ impl Part {
     }
 
     pub fn render(&self, from: f64, frames: usize) -> Sound {
+        self.play_on(silence(frames), from)
+    }
+    /// The sound at its place in the mix.
+    pub fn strip(&self, from: f64, frames: usize) -> Strip {
+        self.channel.strip(self.label, self.render(from, frames), from, self.bpm)
+    }
+
+    /// Plays over `out`: an effect takes what is there and gives it back at the same time, an instrument does
+    /// not listen.
+    pub fn play_on(&self, mut out: Sound, from: f64) -> Sound {
         let mut e: Engine = engine(&self.patch, RATE);
         let mut next: Option<RigChange> = None;
-        let mut out = silence(frames);
-        self.perform(from, frames, |what| match what {
+        let (frames, late) = (out[0].len(), e.latency());
+        out.iter_mut().for_each(|x| x.resize(frames + late, 0.0));
+        self.perform(from, frames + late, |what| match what {
             Do::Rig(rig, values) => next = Some(RigChange::new(e.rig(), rig, values, RATE)),
             Do::Values(v) => match &mut next {
                 // The last one may still be coming in.
@@ -244,6 +280,7 @@ impl Part {
                 e.process(&mut l[a..b], &mut r[a..b]);
             }
         });
+        out.iter_mut().for_each(|x| drop(x.drain(..late)));
         out
     }
 

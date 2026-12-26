@@ -2,8 +2,9 @@
 //! chords, each a beat early: the fourth beat then already leads into the next root, which is how
 //! walking lines work. Then it takes a chorus by hand, and ends with the bow.
 
-use super::Track;
+use super::{Shared, Track};
 use crate::band::Part;
+use crate::desk::Effect;
 use crate::drums::{Drummer, Feel, Time, CRASH, KICK, LOW, PEDAL, RIDE, SNARE, SNARE_2};
 use string_engine::Kind;
 
@@ -70,7 +71,8 @@ pub fn track() -> Track {
             (bar(16) - 0.5, 0.0), (bar(16), 2.5), (bar(21) + 3.5, 2.5), (bar(22), 3.0), (bar(23) + 3.5, 3.0), (bar(24), 0.0),
             (bar(25) - 0.2, 0.0), (bar(25), -2.0), (bar(27), -2.0), (bar(28) + 1.0, -14.0),
         ])
-        .turn("wheel", &[(bar(26) + 1.0, 0.0), (bar(27), 0.35), (bar(28), 0.45), (bar(28) + 1.5, 0.2)]);
+        .turn("wheel", &[(bar(26) + 1.0, 0.0), (bar(27), 0.35), (bar(28), 0.45), (bar(28) + 1.5, 0.2)])
+        .sends(-4.0);
 
     let mut guitar = Part::new("offbeat: Sixty-Four", Kind::Offbeat, "Sixty-Four", BPM)
         .mix(-24.5, -0.3)
@@ -90,11 +92,12 @@ pub fn track() -> Track {
     guitar = comp(guitar, 20, [GM7, C9], ". . . . . . . x | . . x . . . . .");
     let guitar = guitar
         .plays_in(bar(25), 0.5, 0.0, &format!("rake:{C9}*66=3.8 . . . . . . ."))
-        .plays_in(bar(26), 0.5, 0.0, "rake:E3+A3+C4+G4*70=17");
+        .plays_in(bar(26), 0.5, 0.0, "rake:E3+A3+C4+G4*70=17")
+        .sends(5.0);
 
     // Two and four are where the ride leans, and where the foot closes the hat.
     let t = Time { steps: 2, swing: SWING, accents: &[0.5, 0.25, 0.68, 0.36] };
-    let kit = Drummer::new("Walking Brushes", Feel::SWINGING, -21.5)
+    let kit = Drummer::new("Walking Brushes", Feel::SWINGING, -20.5)
         .on(RIDE, &[
             t.bars(4, 8, "h- hh h- hh"),
             t.bars(8, 14, "h- hh h- hh | h- hh h- h- | hh h- h- hh"),
@@ -123,7 +126,8 @@ pub fn track() -> Track {
         // Felt more than heard, but for a word now and then.
         .on(KICK, &[t.bars(0, 4, ".- -- .- --"), t.bars(4, 15, ".- .- .- .- | .- .- .- .o"), t.bars(16, 22, ".- -- .- --")])
         .hits(KICK, &[(bar(26), 0.4)])
-        .hits(CRASH, &[(bar(8), 0.35), (bar(26), 0.35)]);
+        .hits(CRASH, &[(bar(8), 0.35), (bar(26), 0.35)])
+        .sends(0.0);
 
     let mut names = Vec::new();
     for chorus in 0..6 {
@@ -148,5 +152,7 @@ pub fn track() -> Track {
         chords: names,
         kit,
         parts: vec![bass, guitar],
+        // Three people in one small room.
+        shared: Shared::Send(Effect::new("Small Room", BPM)),
     }
 }

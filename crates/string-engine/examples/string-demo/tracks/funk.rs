@@ -1,8 +1,9 @@
 //! 104 bpm, E9: the wah comes first, alone, then a double bass made of ghosts, then a second guitar
 //! that plays one note at a time through an envelope filter. A bridge on A9 with a clean third one.
 
-use super::Track;
+use super::{Shared, Track};
 use crate::band::Part;
+use crate::desk::Effect;
 use crate::drums::{Drummer, Feel, Time, CLOSED, CRASH, KICK, OPEN, RIDE, SNARE};
 use string_engine::Kind;
 
@@ -29,7 +30,8 @@ pub fn track() -> Track {
         // The slide goes up to the chord that is held: from its foot on that is the next one.
         .holds(0.0, "E3:40 A3:14 E3:26")
         .pattern(bar(20) - 0.05, "")
-        .plays(bar(20), "E3*90=1");
+        .plays(bar(20), "E3*90=1")
+        .sends(-9.0);
 
     let bass = Part::new("upright: Dead Thumbs", Kind::Upright, "Dead Thumbs", BPM)
         .mix(-18.0, 0.0)
@@ -52,12 +54,14 @@ pub fn track() -> Track {
         .pattern(0.0, "Pond")
         .pattern(bar(16), "Waddle")
         .holds(bar(6), "E2:16")
-        .holds(bar(16), "E2:15.9");
+        .holds(bar(16), "E2:15.9")
+        .sends(-4.0);
 
     let clean = Part::new("wacka: Hit on One", Kind::Wacka, "Hit on One", BPM)
         .mix(-21.5, 0.35)
         .pattern(0.0, "The one")
-        .holds(bar(10), "A3:11.9");
+        .holds(bar(10), "A3:11.9")
+        .sends(-4.0);
 
     let t = Time { steps: 4, swing: 0.2, accents: &[0.7, 0.19, 0.42, 0.19] };
     let kick = "X--x --x- -x-- ---- | X--- --x- -xx- ----";
@@ -119,5 +123,7 @@ pub fn track() -> Track {
         chords: vec![(0.0, "E9"), (bar(10), "A9"), (bar(14), "E9")],
         kit,
         parts: vec![wah, bass, duck, clean],
+        // The shortest plate there is, for the guitars alone: bass and drums are as dry as they come.
+        shared: Shared::Send(Effect::new("Bright Plate", BPM).set("box1_k1", 0.0)),
     }
 }

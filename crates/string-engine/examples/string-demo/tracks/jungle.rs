@@ -1,8 +1,9 @@
 //! 170 bpm, A minor: a double bass under a chopped break. It leads all the way; the drums leave it
 //! the bottom octave (their kick is tuned up and short) and the guitar only answers now and then.
 
-use super::Track;
+use super::{Shared, Track};
 use crate::band::Part;
+use crate::desk::Effect;
 use crate::drums::{Break, Drummer, Feel, Time, CLOSED, CRASH, KICK, OPEN, SNARE};
 use string_engine::Kind;
 
@@ -67,7 +68,8 @@ pub fn track() -> Track {
         .plays(bar(15), ". . . . . . . . . . . . A3*74=1 . . .")
         .plays(bar(21), ". . . . . . A3*86=1 . . . . . . . . .")
         .plays(bar(23), ". . A3*84=1 . . . . . . . . . . . . . | . . . . . . . . . . A3*80=1 . . . . .")
-        .plays(bar(26), ". . . . . . A3*84=1 . . . . . . . . .");
+        .plays(bar(26), ". . . . . . A3*84=1 . . . . . . . . .")
+        .through(Effect::new("Echo Chamber", BPM));
 
     let t = Time { steps: 4, swing: 0.12, accents: &[0.7, 0.19, 0.48, 0.26] };
     // Two bars, played a good deal slower than they are heard.
@@ -104,7 +106,15 @@ pub fn track() -> Track {
         )
         .hits(SNARE, &[(bar(28), 1.0)])
         .on(CLOSED, &[t.bars(0, 4, "h-hh h-h- h-hh h-h."), t.bars(12, 19, "h-hh h-h- h-hh h-h."), t.bars(19, 20, "h-h. h--- ---- ----")])
-        .hits(CRASH, &[(bar(4), 0.8), (bar(12), 0.7), (bar(20), 0.85), (bar(28), 0.9)]);
+        .hits(CRASH, &[(bar(4), 0.8), (bar(12), 0.7), (bar(20), 0.85), (bar(28), 0.9)])
+        // Now and then one snare is thrown at the plate: before the next four bars, in the hole after the roll, at the end.
+        .throws(
+            &[
+                (bar(7) + 2.46, bar(7) + 2.75), (bar(11) + 3.46, bar(12) - 0.02), (bar(15) + 1.96, bar(15) + 2.3),
+                (bar(19) + 2.7, bar(19) + 3.0), (bar(23) + 2.96, bar(23) + 3.4), (bar(28) - 0.04, bar(28) + 0.4),
+            ],
+            0.0,
+        );
 
     Track {
         name: "jungle-upright",
@@ -125,5 +135,6 @@ pub fn track() -> Track {
         ],
         kit,
         parts: vec![intro, cellar, bass, crawl, stab],
+        shared: Shared::Send(Effect::new("Bright Plate", BPM).hand(1, &[(0.0, 0.9)])),
     }
 }

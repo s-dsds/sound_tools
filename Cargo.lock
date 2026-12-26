@@ -1015,6 +1015,7 @@ version = "0.1.0"
 dependencies = [
  "amp-kit",
  "bass-fx",
+ "drum-synth",
  "dsp-kit",
  "pads-engine",
  "sample-kit",

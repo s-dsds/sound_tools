@@ -68,10 +68,19 @@ pub fn add(mix: &mut Sound, sound: &Sound, gain_db: f32, pan: f32) {
 /// half a decibel more to the one that has to stay free.
 const CEILING: f32 = 0.82;
 
-/// Brings the mix to a loudness and holds its peaks. Returns the most the limiter had to take off, in dB.
-pub fn master(sound: &mut Sound, lufs: f32) -> f32 {
+/// What the limiter had to do.
+#[derive(Clone, Copy, Default)]
+pub struct Held {
+    /// The most it took off, in dB.
+    pub most: f32,
+    /// The part of the time in which it took off more than 2 dB: now and then a stroke is fine, much more pumps.
+    pub often: f32,
+}
+
+/// Brings the mix to a loudness and holds its peaks.
+pub fn master(sound: &mut Sound, lufs: f32) -> Held {
     let mut drive = lufs - loudness(sound);
-    let mut done = (sound.clone(), 0.0);
+    let mut done = (sound.clone(), Held::default());
     // What the limiter takes is given back, until it comes out right.
     for _ in 0..4 {
         done = limit(sound, gain(drive));
@@ -86,7 +95,7 @@ pub fn master(sound: &mut Sound, lufs: f32) -> f32 {
 }
 
 /// Looks 3 ms ahead and lets go within a tenth of a second.
-fn limit(sound: &Sound, drive: f32) -> (Sound, f32) {
+fn limit(sound: &Sound, drive: f32) -> (Sound, Held) {
     let n = sound[0].len();
     let ahead = frames(0.003);
     let level = |i: usize| drive * sound[0][i].abs().max(sound[1][i].abs());
@@ -105,7 +114,7 @@ fn limit(sound: &Sound, drive: f32) -> (Sound, f32) {
         soon[i] = need[queue[0]];
     }
     let release = 1.0 - (-1.0 / (0.1 * RATE as f32)).exp();
-    let (mut held, mut sum, mut least) = (1.0f32, ahead as f32, 1.0f32);
+    let (mut held, mut sum, mut least, mut often) = (1.0f32, ahead as f32, 1.0f32, 0);
     let mut gains = Vec::with_capacity(n);
     let mut out = silence(n);
     for i in 0..n {
@@ -115,11 +124,12 @@ fn limit(sound: &Sound, drive: f32) -> (Sound, f32) {
         sum += held - if i >= ahead { gains[i - ahead] } else { 1.0 };
         let g = sum / ahead as f32;
         least = least.min(g);
+        often += usize::from(g < 0.794);
         for (to, from) in out.iter_mut().zip(sound) {
             to[i] = (from[i] * g * drive).clamp(-CEILING, CEILING);
         }
     }
-    (out, -db(least))
+    (out, Held { most: -db(least), often: often as f32 / n.max(1) as f32 })
 }
 
 /// Straight fades at the start and the end, in seconds.

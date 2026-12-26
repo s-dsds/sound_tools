@@ -8,8 +8,8 @@ pub mod tour;
 pub use chop::Break;
 pub use feel::{Feel, Marks, Time};
 
+use crate::desk::{Channel, Effect, Spans, Strip};
 use crate::sound::{frames, silence, Sound, RATE};
-use amp_kit::{Echo, EchoSettings};
 use feel::{Mark, Stroke, Written};
 use pads_engine::{kit_named, BusSettings, Controls, Engine, Kit};
 use std::sync::Arc;
@@ -61,11 +61,7 @@ pub struct Drummer {
     rows: Vec<(usize, Marks)>,
     fills: Vec<(f64, f64)>,
     broken: Option<Break>,
-    /// Loudness in the mix, in LUFS.
-    pub level: f32,
-    /// What goes on the tape: strokes of these pads between two beats.
-    throws: Vec<(usize, f64, f64)>,
-    tape: EchoSettings,
+    pub channel: Channel,
     problem: Option<String>,
 }
 
@@ -77,8 +73,26 @@ impl Drummer {
         let bus = ready.as_ref().map_or_else(BusSettings::default, |k| k.bus);
         let controls = bus.on(Controls { volume: 1.0, ..Controls::default() });
         let desk = Desk { kit: Arc::new(ready.map_or_else(Kit::new, |k| k.kit)), controls };
-        let (rows, fills, throws) = (Vec::new(), Vec::new(), Vec::new());
-        Self { desk, feel, rows, fills, broken: None, level, throws, tape: EchoSettings::default(), problem }
+        Self { desk, feel, rows: Vec::new(), fills: Vec::new(), broken: None, channel: Channel::new(level, 0.0), problem }
+    }
+    /// (beat, dB), straight lines between.
+    pub fn fade(mut self, points: &[(f64, f32)]) -> Self {
+        self.channel.fader = points.to_vec();
+        self
+    }
+    /// Dubwise behind the whole kit.
+    pub fn through(mut self, effect: Effect) -> Self {
+        self.channel.through = Some(Box::new(effect));
+        self
+    }
+    /// dB to the effect of the track: always, or in some spans.
+    pub fn sends(mut self, db: f32) -> Self {
+        self.channel.sends(db);
+        self
+    }
+    pub fn throws(mut self, spans: Spans, db: f32) -> Self {
+        self.channel.throws(spans, db);
+        self
     }
     /// What is played on a pad.
     pub fn on(mut self, pad: usize, marks: &[Marks]) -> Self {
@@ -103,14 +117,6 @@ impl Drummer {
         }
         self
     }
-    /// The strokes of a drum between two beats go on the tape, `beats` long.
-    pub fn throw(mut self, pad: usize, spans: &[(f64, f64)], beats: f64, bpm: f64) -> Self {
-        self.throws.extend(spans.iter().map(|s| (pad, s.0, s.1)));
-        let time = (beats * 60.0 / bpm) as f32;
-        self.tape = EchoSettings { time, feedback: 0.62, tone: 0.4, wear: 0.5, send: 1.0, throw: false, duck: 0.0, width: 0.7 };
-        self
-    }
-
     /// What is written, as somebody plays it: the hand that keeps time leaves its hat for a crash (the
     /// foot closes that then), and for a fill, which takes both hands.
     fn played(&self) -> Vec<(usize, Marks)> {
@@ -138,6 +144,7 @@ impl Drummer {
         if let Some(p) = &self.problem {
             return Err(p.clone());
         }
+        self.channel.check()?;
         two_hands(&self.played())?;
         self.broken.as_ref().map_or(Ok(()), |b| two_hands(&b.rows))
     }
@@ -156,29 +163,11 @@ impl Drummer {
         if let Some(b) = &self.broken {
             mix(&mut out, &b.render(&self.desk, &self.feel, bpm, from, length, seed), 1.0);
         }
-        if !self.throws.is_empty() {
-            let kept = |pad: usize, beat: f64| self.throws.iter().any(|t| t.0 == pad && (t.1..t.2).contains(&beat));
-            let rows: Vec<(usize, Marks)> =
-                played.iter().map(|(pad, m)| (*pad, m.iter().filter(|w| kept(*pad, w.beat)).copied().collect())).collect();
-            let near = Controls { room: 0.0, glue: 0.0, grit: 0.0, clip: 0.0, ..self.desk.controls };
-            self.echo(&perform(&self.desk.kit, near, &strokes(&rows), length), &mut out);
-        }
         out
     }
-
-    fn echo(&self, from: &Sound, out: &mut Sound) {
-        let mut echo = Echo::new(RATE);
-        echo.set(&self.tape);
-        let mut wet = [[0.0f32; 64]; 2];
-        for start in (0..from[0].len()).step_by(64) {
-            let end = (start + 64).min(from[0].len());
-            let n = end - start;
-            let [l, r] = &mut wet;
-            echo.process([&from[0][start..end], &from[1][start..end]], [&mut l[..n], &mut r[..n]]);
-            for (side, wet) in out.iter_mut().zip(&wet) {
-                side[start..end].iter_mut().zip(wet).for_each(|(a, b)| *a += 0.8 * b);
-            }
-        }
+    /// The drums at their place in the mix.
+    pub fn strip(&self, bpm: f64, from: f64, length: usize) -> Strip {
+        self.channel.strip("drums", self.render(bpm, from, length), from, bpm)
     }
 }
 

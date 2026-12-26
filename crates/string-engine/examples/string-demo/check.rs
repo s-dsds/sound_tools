@@ -3,13 +3,14 @@
 
 use crate::band::Part;
 use crate::score::name;
-use crate::sound::{loudness, Sound, RATE};
+use crate::sound::{gain, loudness, Sound, RATE};
 use crate::tab;
 use crate::tracks::{Mixed, Track};
 use string_engine::player::Action;
 
 pub fn print(track: &Track, m: &Mixed) {
     balance(track, m);
+    echoes(track, m);
     together(track, m);
     harmony(track);
 }
@@ -44,17 +45,67 @@ fn balance(track: &Track, m: &Mixed) {
     let sections = sections(track);
     sections.iter().for_each(|s| print!("{:>9.9}", s.0));
     println!();
-    for ((label, stem), gain) in m.stems.iter().zip(&m.gains) {
-        print!("  {label:<25} ({gain:+.1})", );
+    let row = |sound: &Sound| {
         for (_, from, to) in &sections {
-            let l = loudness(&piece(stem, *from, *to));
+            let l = loudness(&piece(sound, *from, *to));
             if l < -60.0 { print!("{:>9}", "-") } else { print!("{l:9.1}") }
         }
         println!();
+    };
+    for s in &m.strips {
+        print!("  {:<25} ({:+.1})", s.label, s.turned);
+        row(&s.sound);
+    }
+    if let Some(back) = &m.back {
+        print!("  {:<32}", "back from the send");
+        row(back);
     }
     print!("  {:<32}", "mix, as written");
     sections.iter().for_each(|(_, from, to)| print!("{:9.1}", loudness(&piece(&m.mix, *from, *to))));
     println!();
+}
+
+/// What the effects add by themselves: how loud it is in each section, and how much of it is low. Echoes of
+/// lows are mud: in a kick or a bass a third and more of the power is under 150 Hz.
+fn echoes(track: &Track, m: &Mixed) {
+    let channels = track.parts.iter().map(|p| &p.channel).chain([&track.kit.channel]);
+    let behind = channels.zip(&m.strips).filter_map(|(c, s)| c.through.as_deref().map(|e| (s.label, e, s.strokes().clone(), s.turned)));
+    let shared = track.shared().map(|e| ("all", e, if m.back.is_some() { track.sent(&m.strips) } else { m.mix.clone() }, 0.0));
+    let mut all: Vec<_> = behind.chain(shared).collect();
+    if all.is_empty() {
+        return;
+    }
+    println!("  what the effects add, LUFS by section, and the share of it under 150 Hz");
+    for (label, effect, sound, turned) in all.drain(..) {
+        let mut added = effect.added(sound, track.from);
+        added.iter_mut().flatten().for_each(|x| *x *= gain(turned));
+        // A desk or a tape adds nothing of its own.
+        if loudness(&added) < -60.0 {
+            continue;
+        }
+        print!("  {:<32}", format!("{}, {}", label.split(':').next().unwrap_or(label), effect.name()));
+        for (_, from, to) in sections(track) {
+            let l = loudness(&piece(&added, from, to));
+            if l < -60.0 { print!("{:>9}", "-") } else { print!("{l:9.1}") }
+        }
+        println!("   {:.1} %", 100.0 * low(&added));
+    }
+}
+
+/// Share of the power under 150 Hz, by two filters of 12 dB an octave.
+fn low(sound: &Sound) -> f64 {
+    let c = 1.0 - (-std::f64::consts::TAU * 150.0 / RATE).exp();
+    let (mut under, mut all) = (0.0, 1e-20);
+    for side in sound {
+        let mut s = [0.0f64; 2];
+        for x in side {
+            s[0] += (f64::from(*x) - s[0]) * c;
+            s[1] += (s[0] - s[1]) * c;
+            under += s[1] * s[1];
+            all += f64::from(*x) * f64::from(*x);
+        }
+    }
+    under / all
 }
 
 /// Where a stroke starts near `at`, in seconds: the first rise out of what was there before that is a
@@ -79,10 +130,10 @@ fn edges(s: &Sound) -> Vec<f32> {
 
 fn together(track: &Track, m: &Mixed) {
     println!("  milliseconds: the middle, in brackets 10 and 90 percent and how many");
-    let Some((_, drums)) = m.stems.last() else { return };
-    let drums = edges(drums);
-    for (part, (label, stem)) in track.parts.iter().zip(&m.stems) {
-        let stem = edges(stem);
+    let Some(drums) = m.strips.last() else { return };
+    let drums = edges(drums.strokes());
+    for (part, strip) in track.parts.iter().zip(&m.strips) {
+        let (label, stem) = (strip.label, edges(strip.strokes()));
         let strokes = strokes(track, part);
         // Against the grid, for all; against the drum, where one hits on the same step.
         let mut grid = Vec::new();

@@ -1,8 +1,9 @@
 //! 153 bpm, Bb: one finger skanks, one hand holds roots and the double bass walks. The second time
 //! round a guitar takes the tune where the horns would be.
 
-use super::Track;
+use super::{Shared, Track};
 use crate::band::Part;
+use crate::desk::Effect;
 use crate::drums::{Drummer, Feel, Time, CLOSED, CRASH, FLOOR, HIGH, KICK, MID, OPEN, RIDE, SNARE, STICK};
 use string_engine::Kind;
 
@@ -33,7 +34,8 @@ pub fn track() -> Track {
         // The stairs climb to the chord that is held, so the next one is held from their foot on.
         .holds(bar(2), "Bb3:4 G3:4 C4:4 F3:4 Bb3:4 G3:4 C4:2 F3:4 Bb3:6 G3:4 C4:4 F3:4 Bb3:4 G3:4 C4:4 F3:4")
         .pattern(bar(18), "")
-        .plays_in(bar(18), 0.5, 0.0, "Bb3*90=0.8");
+        .plays_in(bar(18), 0.5, 0.0, "Bb3*90=0.8")
+        .sends(-2.0);
 
     let tune = Part::new("offbeat: Treasure Picker", Kind::Offbeat, "Treasure Picker", BPM)
         .mix(-19.0, 0.25)
@@ -47,7 +49,8 @@ pub fn track() -> Track {
              slide:D5*86=1.8 . Bb4*78 . D5*82 Bb4*74 F4*76 . | G4*76 B4*76~ D5*80 F5*86=1.8 . D5*76 B4*78 . |
              E5*84 . Eb5*80~ D5*74 C5*82 . Bb4*76 G4*74 | A4*80 Bb4*74 B4*76 C5*82 Eb5*84 . F5*88=1.7 .",
         )
-        .plays_in(bar(18), 0.5, 0.0, "Bb4*88=1");
+        .plays_in(bar(18), 0.5, 0.0, "Bb4*88=1")
+        .sends(-2.0);
 
     // The hat and later the ride are loud where the skank is.
     let t = Time { steps: 4, swing: 0.0, accents: &[0.42, 0.15, 0.78, 0.18] };
@@ -94,7 +97,9 @@ pub fn track() -> Track {
         )
         .on(OPEN, &[t.bars(4, 10, "---- ---- ---- ---- | ---- ---- ---- --x-")])
         .on(RIDE, &[t.bars(10, 14, "h-h- h-h- h-h- h-h-"), t.bars(16, 18, "h-h- h-h- h-h- h-h-")])
-        .hits(CRASH, &[(bar(2), 0.75), (bar(10), 0.8), (bar(16), 0.8), (bar(18), 0.9)]);
+        .hits(CRASH, &[(bar(2), 0.75), (bar(10), 0.8), (bar(16), 0.8), (bar(18), 0.9)])
+        // The end of a roll drips into the springs.
+        .throws(&[(bar(2) - 0.6, bar(2) - 0.05), (bar(9) + 2.9, bar(10) - 0.05), (bar(17) + 2.9, bar(18) - 0.05)], -4.0);
 
     let mut chords = vec![(0.0, "")];
     for chorus in 0..4 {
@@ -118,5 +123,7 @@ pub fn track() -> Track {
         chords,
         kit,
         parts: vec![bass, skank, tune],
+        // Springs, and hardly any echo: an amplifier of the time, for both guitars.
+        shared: Shared::Send(Effect::new("Roots Skank", BPM)),
     }
 }
