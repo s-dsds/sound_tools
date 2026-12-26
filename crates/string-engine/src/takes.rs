@@ -50,6 +50,10 @@ impl Kind {
             Kind::Roots => &ROOTS,
         }
     }
+    /// The take that is what every sound was before there were any.
+    pub const fn take_before(self) -> usize {
+        if matches!(self, Kind::Upright) { 2 } else { 1 }
+    }
     /// Place of a take by its key.
     pub fn take_named(self, key: &str) -> Option<usize> {
         self.takes().iter().position(|t| t.key == key)

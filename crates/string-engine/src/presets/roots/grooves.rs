@@ -11,6 +11,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .on(&["groove"])
             .all(&[("groove_feel", 8.0), ("groove_vary", 0.05), ("groove_ghosts", 0.4)])
             .pick("play_wheel", "Vibrato")
+            .only("round", |p| p.all(&[("hand_dig", 0.5), ("strings_sustain", 0.7), ("master_weight", 0.15)]))
             .only("wood", |p| {
                 p.all(&[("hand_dig", 0.5)])
                     .all(&[("hand_place", 0.4), ("hand_hard", 0.6), ("pickup_tone", 0.65)])
@@ -64,6 +65,9 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("hand_release", 50.0)])
             .pick("play_wheel", "Tone")
             .pick("play_press", "Mute")
+            .only("round", |p| {
+                p.all(&[("pickup_tone", 0.4), ("comp_amount", 0.65), ("comp_speed", 0.4), ("master_weight", 0.3)])
+            })
             .only("wood", |p| {
                 p.all(&[("strings_bright", 0.2), ("hand_hard", 0.15), ("amp_age", 0.4), ("tape_bump", 0.6)])
                     .all(&[("pickup_tone", 0.32)])
@@ -111,6 +115,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .pick("play_style", "Mute")
             .all(&[("groove_feel", 14.0), ("groove_vary", 0.04), ("groove_ghosts", 0.45), ("groove_swing", 0.2)])
             .pick("play_wheel", "Mute")
+            .only("round", |p| p.all(&[("hand_place", 0.35), ("hand_dig", 0.7), ("desk_drive", 0.5)]))
             .only("wood", |p| {
                 p.all(&[("hand_place", 0.42)])
                     .all(&[("hand_mute", 0.0), ("hand_dig", 0.85), ("hand_hard", 0.62), ("pickup_tone", 0.45)])
@@ -153,6 +158,10 @@ pub fn all(take: usize) -> Vec<Patch> {
             .pick("play_style", "Pick")
             .pick("bass_chord", "Major")
             .all(&[("groove_feel", 3.0), ("groove_vary", 0.08), ("groove_ghosts", 0.4), ("groove_swing", 0.12)])
+            .only("round", |p| {
+                p.pick("pickup_select", "Hollow body")
+                    .all(&[("hand_place", 0.5), ("strings_sustain", 0.45)])
+            })
             .only("wood", |p| {
                 p.all(&[("amp_mid", 0.65)])
                     .pick("pickup_select", "Hollow body")
@@ -199,6 +208,10 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("hand_length", 75.0), ("hand_release", 25.0)])
             .all(&[("play_neck", 5.0)])
             .pick("play_press", "Dig")
+            .only("round", |p| {
+                p.all(&[("hand_place", 0.4), ("hand_hard", 0.35), ("hand_dig", 0.8), ("pickup_tone", 0.6)])
+                    .all(&[("comp_amount", 0.6)])
+            })
             .only("wood", |p| {
                 p.pick("strings_kind", "Nickel")
                     .all(&[("hand_place", 0.5), ("hand_hard", 0.55), ("hand_dig", 0.85), ("pickup_tone", 0.7)])
@@ -240,6 +253,10 @@ pub fn all(take: usize) -> Vec<Patch> {
             .pick("play_wheel", "Tone")
             .all(&[("groove_feel", 10.0), ("groove_vary", 0.0), ("groove_ghosts", 0.7)])
             .all(&[("master_width", 0.5)])
+            .only("round", |p| {
+                p.pick("pickup_select", "Hollow body")
+                    .all(&[("hand_dig", 0.8), ("strings_sustain", 0.85), ("desk_drive", 0.55), ("master_weight", 0.3)])
+            })
             .only("wood", |p| {
                 p.all(&[("hand_hard", 0.45), ("amp_direct", 0.2)])
                     .all(&[("hand_dig", 0.8)])
@@ -279,6 +296,10 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("hand_release", 15.0)])
             .all(&[("master_width", 0.0)])
             .pick("play_wheel", "Tone")
+            .only("round", |p| {
+                p.all(&[("hand_place", 0.4), ("pickup_tone", 0.65), ("pickup_hum", 0.0), ("comp_amount", 0.9)])
+                    .all(&[("comp_speed", 1.0), ("desk_voice", 0.0), ("tape_on", 0.0), ("master_weight", 0.4)])
+            })
             .only("wood", |p| {
                 p.pick("strings_kind", "Steel")
                     .pick("pickup_select", "Bridge")
@@ -326,6 +347,10 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("hand_release", 60.0)])
             .all(&[("play_slide", 140.0)])
             .all(&[("master_width", 0.15)])
+            .only("round", |p| {
+                p.all(&[("hand_dig", 0.8), ("strings_sustain", 0.9), ("comp_amount", 0.75), ("comp_speed", 0.5)])
+                    .all(&[("desk_drive", 0.7), ("master_weight", 0.6)])
+            })
             .only("wood", |p| {
                 p.all(&[("hand_mute", 0.15), ("strings_bright", 0.2), ("hand_hard", 0.15), ("pickup_select", 1.0)])
                     .all(&[("amp_age", 0.4), ("tape_bump", 0.6)])

@@ -275,6 +275,7 @@ fn a_box_that_changes_while_it_rings_glides() {
         ("wood", BodySettings { wood: 0.0, ..usual }, BodySettings { wood: 1.0, ..usual }),
         ("air", BodySettings { air: 0.0, ..usual }, BodySettings { air: 1.0, ..usual }),
         ("distance", BodySettings { distance: 0.0, ..usual }, BodySettings { distance: 1.0, ..usual }),
+        ("near", BodySettings { near: 0.0, ..usual }, BodySettings { near: 1.0, ..usual }),
     ];
     for (name, one, other) in ends {
         for i in 0..8 {

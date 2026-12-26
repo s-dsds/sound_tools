@@ -8,7 +8,7 @@
 //!
 //! Without words: tracks and tours, to target/demo/strings/. `--check` measures the tracks (balance,
 //! bass against drums, notes against chords), `--tab` prints what the hands do; neither writes files.
-//! `--take` leaves only one take of the presets, and `key=value` turns something in them first.
+//! `--only` takes several parts of names with a comma between them, `--take` leaves only one take of the presets, and `key=value` turns something in them first.
 
 mod band;
 mod check;
@@ -105,7 +105,7 @@ fn report(file: &str, sound: &Sound) -> String {
 }
 
 fn run(o: &Options) -> Result<(), String> {
-    let wanted = |name: &str| name.to_lowercase().contains(&o.only);
+    let wanted = |name: &str| o.only.split(',').any(|part| name.to_lowercase().contains(part));
     if o.tracks {
         let all: Vec<Track> = Track::all()?.into_iter().filter(|t| wanted(t.name)).collect();
         if o.tab {

@@ -237,3 +237,44 @@ pub fn hands(patch: &Patch, notes: &[RenderNote], bpm: f64, beats: f64) -> Vec<(
     }
     out
 }
+
+/// What one note is made of.
+pub struct OneNote {
+    pub partials: [f64; 8],
+    /// Milliseconds from the first that is heard to nine tenths of the highest peak of the first 60.
+    pub rise: f64,
+    pub held: [f64; 2],
+    /// Seconds from the key up to 40 dB less.
+    pub ends: f64,
+}
+
+/// A key at velocity 0.8, held for 2.4 s.
+pub fn note_of(p: &Patch, key: u8) -> OneNote {
+    let still = p.clone().with("groove_on", 0.0).with("play_human", 0.0);
+    let x = mono(&render(&still, SR, &notes(&[key], 0.2, 2.4, 0.8), 60.0, 4.0));
+    let hz = 440.0 * 2f64.powf((f64::from(key) - 69.0) / 12.0);
+    let some = part(&x, 0.3, 0.9);
+    let level = |f: f64| {
+        let turn = std::f64::consts::TAU * f / SR;
+        let window = |i: usize| 0.5 - 0.5 * (std::f64::consts::TAU * i as f64 / some.len() as f64).cos();
+        let sum = some.iter().enumerate().fold((0.0, 0.0), |(re, im), (i, v)| {
+            let (v, (sin, cos)) = (f64::from(*v) * window(i), (turn * i as f64).sin_cos());
+            (re + v * cos, im + v * sin)
+        });
+        db(sum.0.hypot(sum.1) * 4.0 / some.len() as f64)
+    };
+    // Strings are a little sharp up there, and tapes waver.
+    let near = |f: f64| (-8..=8).map(|c| level(f * (1.0 + 0.0008 * f64::from(c)))).fold(-200.0, f64::max);
+    let mut partials: [f64; 8] = std::array::from_fn(|n| near(hz * (n + 1) as f64));
+    let most = partials.iter().copied().fold(-200.0, f64::max);
+    partials.iter_mut().for_each(|v| *v -= most);
+    let start = part(&x, 0.2, 0.26);
+    let past = |share: f64| start.iter().position(|v| f64::from(v.abs()) >= share * peak(start)).unwrap_or(0) as f64;
+    let loud = |t: f64| db(rms(part(&x, t, t + 0.1)));
+    OneNote {
+        partials,
+        rise: 1000.0 / SR * (past(0.9) - past(0.05)),
+        held: [1.0, 2.0].map(|t| loud(0.2 + t) - loud(0.45)),
+        ends: last(part(&x, 2.6, 4.0), peak(part(&x, 2.4, 2.6))),
+    }
+}

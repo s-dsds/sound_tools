@@ -8,6 +8,7 @@
 //!   --wav DIR     one WAV and spectrogram each: a held note, soft, hard, pattern A, some styles
 //!   --styles      how loud every style is against the preset's own
 //!   --keys        how loud the preset is over the range: keys on basses, chords moved up on guitars
+//!   --partials    single notes up the neck: partials 1 to 8, how they start, whether they hold (basses)
 //!   --slots       one line for each pattern: loudness, peak, notes a bar
 //!   --tab [A..H]  the patterns as guitar tab (all slots, or only those named)
 //!   --chord 33+36+40   what is held for patterns (basses: 33 = one A, its chord from "Chord")
@@ -57,6 +58,7 @@ struct Options {
     bpm: Option<f64>,
     styles: bool,
     keys: bool,
+    partials: bool,
     slots: bool,
     no_cpu: bool,
 }
@@ -73,6 +75,7 @@ fn options() -> Options {
             "--volumes" => o.volumes = true,
             "--styles" => o.styles = true,
             "--keys" => o.keys = true,
+            "--partials" => o.partials = true,
             "--slots" => o.slots = true,
             "--no-cpu" => o.no_cpu = true,
             "--bpm" => o.bpm = Some(args.next().and_then(|a| a.parse().ok()).expect("--bpm needs a number")),
@@ -212,6 +215,19 @@ fn over_keys(patches: &[Patch], held: &Held) {
     }
 }
 
+fn partials(patches: &[Patch]) {
+    const KEYS: [u8; 7] = [28, 31, 33, 36, 38, 40, 43];
+    println!("dB against the strongest partial of 0.1 to 0.7 s; ms to 90 % of the first peak; dB after 1 and 2 s against 0.25");
+    for p in patches {
+        println!("{} ({})", p.name, p.kind.takes()[usize::from(p.take)].name);
+        println!("  {:>4}{} | {:>5} {:>5} {:>5} | {:>5}", "key", (1..=8).map(|n| format!("{n:>6}")).collect::<String>(), "rise", "1 s", "2 s", "ends");
+        for (key, n) in KEYS.iter().zip(spread(&KEYS, |key| measure::note_of(p, *key))) {
+            let partials: String = n.partials.iter().map(|v| format!("{v:6.1}")).collect();
+            println!("  {key:>4}{partials} | {:5.1} {:5.1} {:5.1} | {:5.2}", n.rise, n.held[0], n.held[1], n.ends);
+        }
+    }
+}
+
 fn slots(patches: &[Patch], o: &Options, held: &Held) {
     let all: Vec<(&Patch, usize)> = patches.iter().flat_map(|p| used(p).map(move |i| (p, i))).collect();
     let lines = spread(&all, |(p, slot)| {
@@ -315,6 +331,8 @@ fn main() {
         styles(&patches, &held);
     } else if o.keys {
         over_keys(&patches, &held);
+    } else if o.partials {
+        partials(&patches);
     } else if o.slots {
         slots(&patches, &o, &held);
     } else {

@@ -105,7 +105,7 @@ pub fn coils(kind: Kind, select: usize) -> [Option<CoilView>; 2] {
         return [None; 2];
     }
     let view = |c: string_model::Coil| CoilView { place: c.place as f32, width: c.width as f32, gain: c.gain as f32 };
-    pickup(kind, select, 0.5, 0.5).coils.map(|c| Some(view(c)).filter(|c| c.gain > 0.0))
+    pickup(kind, select, 0.5, 0.5, 0.0).coils.map(|c| Some(view(c)).filter(|c| c.gain > 0.0))
 }
 
 /// An instrument of its own to try sounds on. Building one takes a while: keep it.

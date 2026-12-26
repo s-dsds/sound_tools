@@ -154,18 +154,17 @@ fn starts(kind: Kind, take: usize) -> Vec<(&'static str, f32)> {
         Kind::Upright => (
             &[("amp_model", 3.0), ("amp_cab", 5.0), ("amp_mid", 0.6), ("amp_treble", 0.4), ("comp_last", 1.0)],
             &[
-                // The microphone goes straight to the desk; the amp gives it weight from below and is not heard as one.
-                &[("amp_drive", 0.15), ("amp_direct", 0.8)],
-                // The cable alone.
-                &[("amp_on", 0.0), ("amp_cab", 0.0)],
+                // The microphone and a little of the pickup, and nothing behind them.
+                &[("amp_on", 0.0), ("amp_cab", 0.0), ("amp_direct", 0.0)],
+                &[("amp_on", 0.0), ("amp_cab", 0.0), ("amp_direct", 0.0)],
                 &[("amp_drive", 0.25), ("amp_direct", 0.65)],
             ],
         ),
         Kind::Offbeat => (
-            &[("amp_bass", 0.25), ("amp_treble", 0.7), ("amp_drive", 0.22), ("amp_mic", 0.25), ("tape_on", 1.0)],
+            &[("amp_treble", 0.7), ("amp_drive", 0.22), ("amp_mic", 0.25), ("tape_on", 1.0)],
             &[
-                &[("tape_speed", 2.0), ("tape_drive", 0.25), ("tape_age", 0.0), ("tape_bump", 0.2)],
-                &[("amp_age", 0.5), ("tape_drive", 0.4)],
+                &[("amp_bass", 0.2), ("tape_speed", 2.0), ("tape_drive", 0.25), ("tape_age", 0.0), ("tape_bump", 0.2)],
+                &[("amp_bass", 0.25), ("amp_age", 0.25), ("tape_drive", 0.4)],
             ],
         ),
         Kind::Wacka => (
@@ -175,16 +174,18 @@ fn starts(kind: Kind, take: usize) -> Vec<(&'static str, f32)> {
             ],
             &[
                 &[("tape_speed", 2.0), ("tape_drive", 0.25), ("tape_age", 0.0), ("tape_bump", 0.2)],
-                &[("amp_age", 0.5), ("tape_drive", 0.5), ("tape_age", 0.35)],
+                &[("amp_age", 0.25), ("tape_drive", 0.5), ("tape_age", 0.35)],
             ],
         ),
         Kind::Roots => (
             &[("comp_on", 1.0), ("tape_on", 1.0), ("tape_drive", 0.4), ("tape_age", 0.4), ("tape_wow", 0.08)],
             &[
-                // No amp: a box on the floor, the channel of a desk that leans on the lows, half speed.
+                // No amp: a slow squeeze, a desk built at home that is turned up where the second and third partial
+                // are, half speed. Those two carry the tune where a loudspeaker has no lows.
                 &[
-                    ("amp_on", 0.0), ("amp_cab", 0.0), ("comp_amount", 0.4), ("comp_speed", 0.2), ("desk_on", 1.0),
-                    ("desk_voice", 1.0), ("desk_drive", 0.35), ("tape_speed", 0.0), ("tape_bump", 0.6), ("tape_drive", 0.5),
+                    ("amp_on", 0.0), ("amp_cab", 0.0), ("comp_amount", 0.5), ("comp_speed", 0.2), ("desk_on", 1.0),
+                    ("desk_voice", 1.0), ("desk_drive", 0.4), ("desk_low", -1.5), ("desk_mid_hz", 240.0), ("desk_mid", 7.0),
+                    ("tape_speed", 0.0), ("tape_bump", 0.3), ("tape_drive", 0.5),
                 ],
                 // Driven until the valves say something between 200 Hz and 1 kHz: that is what one follows on a small radio.
                 &[

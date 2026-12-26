@@ -133,24 +133,26 @@ pub mod strings {
 /// The double bass itself, and what listens to it.
 pub mod body {
     use super::*;
-    offsets!(BLEND, SIZE, WOOD, AIR, DISTANCE);
+    offsets!(BLEND, SIZE, WOOD, AIR, DISTANCE, NEAR);
     pub const SPECS: [Spec; COUNT] = [
         pct("blend", "Mic / Pickup", 0.25, "The microphone in front of it, or the pickup under its bridge."),
         pct("size", "Size", 0.5, "From a small, tight bass to a huge one."),
         pct("wood", "Wood", 0.5, "How long the box rings: dry plywood to old spruce."),
         pct("air", "Air", 0.5, "The deep breath out of the f-holes."),
         pct("distance", "Distance", 0.25, "How far away the microphone is."),
+        pct("near", "Proximity", 0.0, "The weight a microphone gives to what is right in front of it."),
     ];
 }
 
 pub mod pickup {
     use super::*;
-    offsets!(SELECT, TONE, HEIGHT, HUM);
+    offsets!(SELECT, TONE, HEIGHT, HUM, CABLE);
     pub const SPECS: [Spec; COUNT] = [
         pick("select", "Pickup", &["Neck", "Middle", "Bridge"], 0, "Which pickup listens."),
         pct("tone", "Tone", 0.7, "The tone knob on the instrument."),
         pct("height", "Height", 0.4, "Close to the strings it is louder and bites."),
         pct("hum", "Hum", 0.05, "Single coils, old cables and a tired amp."),
+        pct("cable", "Cable", 0.0, "An old, long one swallows the top, a short new one lets the pickup ring."),
     ];
 }
 
@@ -381,8 +383,9 @@ fn starts(kind: Kind, take: usize) -> Vec<(&'static str, f32)> {
             &[
                 // Deep: the flesh of the finger, a big box, a microphone close enough to catch its breath.
                 &[
-                    ("hand_place", 0.36), ("hand_hard", 0.3), ("strings_bright", 0.45), ("strings_action", 0.44), ("play_noise", 0.6),
-                    ("body_size", 0.7), ("body_air", 0.6), ("body_wood", 0.6), ("body_distance", 0.05), ("body_blend", 0.3),
+                    ("hand_place", 0.36), ("hand_hard", 0.32), ("strings_bright", 0.45), ("strings_action", 0.44), ("play_noise", 0.5),
+                    ("body_size", 0.52), ("body_air", 0.6), ("body_wood", 0.6), ("body_distance", 0.05), ("body_near", 0.8),
+                    ("body_blend", 0.3),
                     ("master_volume", -4.3),
                 ],
                 // Pickup: a third of it is the force under the bridge.
@@ -404,8 +407,8 @@ fn starts(kind: Kind, take: usize) -> Vec<(&'static str, f32)> {
                 ("strings_action", 0.2), ("strings_sympathy", 0.0), ("pickup_select", 2.0), ("master_volume", -4.2),
             ],
             &[
-                &[("hand_place", 0.62), ("hand_hard", 0.7), ("strings_bright", 0.5), ("pickup_tone", 0.85)],
-                &[("hand_place", 0.58), ("hand_hard", 0.62), ("strings_bright", 0.42), ("pickup_tone", 0.8)],
+                &[("hand_place", 0.62), ("hand_hard", 0.7), ("strings_bright", 0.5), ("pickup_tone", 0.85), ("pickup_cable", 0.75)],
+                &[("hand_place", 0.58), ("hand_hard", 0.62), ("strings_bright", 0.42), ("pickup_tone", 0.87), ("pickup_cable", 0.4)],
             ],
         ),
         Kind::Wacka => (
@@ -415,24 +418,25 @@ fn starts(kind: Kind, take: usize) -> Vec<(&'static str, f32)> {
                 ("strings_sympathy", 0.0), ("pickup_select", 1.0), ("master_volume", -5.3),
             ],
             &[
-                &[("hand_place", 0.55), ("hand_hard", 0.68), ("strings_bright", 0.55), ("pickup_tone", 1.0)],
-                &[("hand_place", 0.5), ("hand_hard", 0.6), ("strings_bright", 0.38), ("pickup_tone", 0.85)],
+                &[("hand_place", 0.55), ("hand_hard", 0.68), ("strings_bright", 0.55), ("pickup_tone", 1.0), ("pickup_cable", 0.75)],
+                &[("hand_place", 0.5), ("hand_hard", 0.6), ("strings_bright", 0.38), ("pickup_tone", 0.95), ("pickup_cable", 0.4)],
             ],
         ),
         Kind::Roots => (
             &[
-                ("pickup_select", 0.0), ("hand_dig", 0.4), ("strings_sustain", 0.3), ("strings_action", 0.15),
-                ("strings_sympathy", 0.0), ("master_width", 0.3),
+                ("pickup_select", 0.0), ("hand_dig", 0.4), ("hand_mute", 0.05), ("strings_action", 0.15), ("strings_sympathy", 0.0),
+                ("master_width", 0.3),
             ],
             &[
-                // Round: the side of the thumb over the neck, strings that were never changed, foam under them.
+                // Round: the side of the thumb near the neck and the tone knob half closed, on strings that were
+                // never changed. They ring for long: what holds the note is the wood and a slow squeeze.
                 &[
-                    ("pickup_select", 1.0), ("hand_place", 0.1), ("hand_hard", 0.12), ("hand_mute", 0.12), ("strings_bright", 0.15),
-                    ("pickup_tone", 0.5), ("master_weight", 0.2), ("master_volume", -5.8),
+                    ("hand_place", 0.3), ("hand_hard", 0.22), ("strings_bright", 0.42), ("strings_sustain", 0.75), ("pickup_tone", 0.5),
+                    ("master_volume", -5.8),
                 ],
                 // Wood: deep, but with something in it: the finger away from the neck, flat strings that are not quite dead.
                 &[
-                    ("hand_place", 0.45), ("hand_hard", 0.6), ("hand_mute", 0.05), ("strings_bright", 0.35), ("pickup_tone", 0.65),
+                    ("hand_place", 0.45), ("hand_hard", 0.6), ("strings_bright", 0.35), ("strings_sustain", 0.3), ("pickup_tone", 0.65),
                     ("master_weight", 0.35), ("master_volume", -5.8),
                 ],
             ],

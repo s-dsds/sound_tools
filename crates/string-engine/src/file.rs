@@ -4,7 +4,8 @@
 //! {"hand_place": 0.5, ...}, "rig": {"boxes": [...], "cables": [...]}, "grooves": [{"name": ..., "grid": "1/16",
 //! "length": 16, "steps": [...]}, ...]}`. What a rig looks like is said at [`crate::rig::file`].
 //! `"take": "worn"` and `"origin": "Roots Skank"` say which take of which factory sound it is or once was
-//! ([`crate::takes`]); files from before there were takes have neither.
+//! ([`crate::takes`]). Files from before there were takes have neither: those start from the take that sounds as
+//! everything did then, and are taken for the factory sound whose name they have.
 //! Reading is lenient: whatever is missing or broken takes its default, unknown fields are
 //! ignored. Something that is not a patch at all, or a patch of another instrument, is an error.
 
@@ -12,6 +13,7 @@ use crate::kind::Kind;
 use crate::params;
 use crate::patch::{Degree, Grid, Groove, Part, Patch, Step, Stroke, STEPS};
 use crate::rig::{self, Name};
+use crate::takes;
 use serde_json::{json, Map, Value};
 
 pub const FORMAT: &str = "dsds.strings";
@@ -150,9 +152,11 @@ impl Patch {
             None => return Err(PatchError::Format),
         }
         let text = |field: &str, or: &str| value.get(field).and_then(Value::as_str).unwrap_or(or).to_owned();
-        let mut patch = Patch::named(kind, &text("name", "Untitled"), &text("category", ""));
-        patch.origin = Name::new(&text("origin", ""));
-        patch.take = kind.take_named(&text("take", "")).unwrap_or(0) as u8;
+        let take = value.get("take").map_or(kind.take_before(), |t| t.as_str().and_then(|t| kind.take_named(t)).unwrap_or(0));
+        let mut patch = Patch::recorded(kind, take, &text("name", "Untitled"), &text("category", ""));
+        if value.get("origin").is_some() || takes::origin(&patch).is_none() {
+            patch.origin = Name::new(&text("origin", ""));
+        }
         let table = params::table(kind);
         for &i in params::exposed(kind).iter().filter(|i| params::boxed(**i).is_none()) {
             if let Some(v) = value.get("values").and_then(|v| v.get(&table[i].key)).and_then(Value::as_f64) {
@@ -204,13 +208,22 @@ mod tests {
                 assert_eq!(back, patch);
             }
         }
-        // From before there were any, and from a version that knows more than this one.
-        for more in ["", r#","take":"moon","origin":7"#] {
-            let text = format!(r#"{{"format":"dsds.strings","kind":"wacka","name":"Stakeout"{more}}}"#);
-            let old = Patch::from_json(Kind::Wacka, text.as_bytes()).unwrap();
-            assert_eq!((old.take, old.origin), (0, Name::EMPTY));
-            assert!(old.in_take(1).is_none(), "nobody knows what it was made from");
-        }
+    }
+
+    #[test]
+    fn a_file_from_before_there_were_takes_loads_as_it_did() {
+        let read = |name: &str, more: &str| {
+            let text = format!(r#"{{"format":"dsds.strings","kind":"wacka","name":"{name}","values":{{"hand_place":0.3}}{more}}}"#);
+            Patch::from_json(Kind::Wacka, text.as_bytes()).unwrap()
+        };
+        let old = read("Stakeout", "");
+        assert_eq!((usize::from(old.take), old.origin.as_str()), (Kind::Wacka.take_before(), "Stakeout"));
+        assert_eq!((old.get("pickup_cable"), old.get("hand_place")), (Some(0.0), Some(0.3)), "what it did not know yet");
+        assert_eq!(read("My own", "").origin, Name::EMPTY);
+        assert!(read("My own", "").in_take(0).is_none(), "nobody knows what it was made from");
+        // One from a version that knows more than this one.
+        let odd = read("Stakeout", r#","take":"moon","origin":7"#);
+        assert_eq!((odd.take, odd.origin), (0, Name::EMPTY));
     }
 
     #[test]

@@ -79,7 +79,7 @@ impl BoxView {
         let breath = moved.zip(places(FINE)).fold((0.0, FROM), |most, (by, hz)| if by > most.0 { (by, hz) } else { most }).1;
         let mut points = levels(&own);
         let usual = usual.get_or_init(|| {
-            let middle = BodySettings { size: 0.5, wood: 0.5, air: 0.5, distance: 0.0 };
+            let middle = BodySettings { size: 0.5, wood: 0.5, air: 0.5, distance: 0.0, near: 0.0 };
             levels(&ring(&mut body, &middle, OCTAVES)).into_iter().fold(0.0, f32::max)
         });
         points.iter_mut().for_each(|x| *x /= usual);

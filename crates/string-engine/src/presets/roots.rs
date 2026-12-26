@@ -9,13 +9,14 @@ mod driven;
 mod dub;
 mod grooves;
 mod plain;
+mod version;
 
 use crate::kind::Kind;
 use crate::patch::Patch;
 
 /// The player's own first, then by what they are for.
 pub fn all(take: usize) -> Vec<Patch> {
-    [grooves::all(take), plain::all(take), dub::all(take), driven::all(take)].concat()
+    [grooves::all(take), plain::all(take), dub::all(take), driven::all(take), version::all(take)].concat()
 }
 
 fn roots(take: usize, name: &str, category: &str, volumes: [f32; 2]) -> Patch {
