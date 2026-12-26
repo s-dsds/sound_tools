@@ -54,6 +54,7 @@ pub mod kick {
     pub const SLAP: usize = 9;
     pub const MIC: usize = 10;
     pub const DRIVE: usize = 11;
+    #[cfg(test)]
     pub const LEVEL: usize = 12;
 }
 
@@ -88,6 +89,7 @@ pub mod snare {
     pub const BEND: usize = 12;
     pub const MIC: usize = 13;
     pub const DRIVE: usize = 14;
+    #[cfg(test)]
     pub const LEVEL: usize = 15;
 }
 
@@ -133,6 +135,7 @@ pub mod tom {
     pub const BEND: usize = 9;
     pub const MIC: usize = 10;
     pub const DRIVE: usize = 11;
+    #[cfg(test)]
     pub const LEVEL: usize = 12;
 }
 
@@ -163,6 +166,7 @@ pub mod hat {
     pub const TIP: usize = 8;
     pub const MIC: usize = 9;
     pub const DRIVE: usize = 10;
+    #[cfg(test)]
     pub const LEVEL: usize = 11;
 }
 
@@ -196,6 +200,7 @@ pub mod cymbal {
     pub const RIVETS: usize = 9;
     pub const MIC: usize = 10;
     pub const DRIVE: usize = 11;
+    #[cfg(test)]
     pub const LEVEL: usize = 12;
 }
 
@@ -224,6 +229,7 @@ pub mod stick {
     pub const RING: usize = 6;
     pub const MIC: usize = 7;
     pub const DRIVE: usize = 8;
+    #[cfg(test)]
     pub const LEVEL: usize = 9;
 }
 
@@ -261,6 +267,7 @@ pub mod hand {
     pub const BEND: usize = 7;
     pub const MIC: usize = 8;
     pub const DRIVE: usize = 9;
+    #[cfg(test)]
     pub const LEVEL: usize = 10;
 }
 
