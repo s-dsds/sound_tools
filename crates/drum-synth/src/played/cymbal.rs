@@ -33,12 +33,12 @@ struct Rivets {
     dt: f32,
 }
 
-/// What pulls a rivet back: its weight and the bent legs that keep it in.
-const FALL: f32 = 25.0;
+/// What pulls a rivet back: its weight.
+const FALL: f32 = 9.8;
 
 impl Rivets {
     fn new(bank: &Bank, all: Range<usize>, amount: f32, dt: f32, rng: &mut Rng) -> Self {
-        let mass = [0; LANES].map(|_| 0.0011 * amount * (0.7 * rng.noise()).exp());
+        let mass = [0; LANES].map(|_| 0.0025 * (0.3 + amount) * (0.7 * rng.noise()).exp());
         Self { y: [0.0; LANES], v: [0.0; LANES], mass, give: bank.taps_give(all), dt }
     }
 
@@ -57,6 +57,8 @@ impl Rivets {
                 self.v[l] -= force * self.dt / self.mass[l];
                 out[l] = force * self.dt;
             }
+            // Its weight at rest bends the metal a little, which is no sound.
+            out[l] -= self.mass[l] * FALL * self.dt;
             self.y[l] += self.v[l] * self.dt;
         }
         out
@@ -96,7 +98,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
     let metal = bronze::build(&mut rig.bank, &plate);
     bronze::stick(&mut rig.bank, 30.0 * mix(1.0, 0.15, shoulder), 0.045);
     let all = metal.groups.start..rig.bank.cut();
-    let (near, far) = gains(v[LEVEL], 9.0);
+    let (near, far) = gains(9.0);
     rig.bank.scale_heard(near, far);
     rig.mics.start(v[MIC]);
     let dt = (1.0 / rig.sample_rate) as f32;
@@ -133,6 +135,7 @@ impl Cymbal {
         if self.blow.is_none() && self.stiff * square < 1e-5 * self.most {
             self.bent = false;
         }
+        rig.bank.wander(self.all.clone());
         let mut level = rig.bank.moving();
         if self.blow.is_some() {
             level = level.max(1e-2);

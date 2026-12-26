@@ -140,7 +140,7 @@ pub fn build(bank: &mut Bank, p: &Plate) -> Metal {
         // Among modes of one pitch a few send their sound off well, and are soon done; most do it badly
         // and go on for long. That is the ping of a ride above its wash.
         let u = rng.unit();
-        let sends = sends * (0.02 + 3.9 * u * u * u);
+        let sends = sends * (0.1 + 2.7 * u * u);
         // The felt it sits on takes from the slowest.
         let loss = 6.91 / p.decay * (1.0 + (260.0 / hz).powi(2)) + 0.5 * p.dull * w + p.held + 0.3 * AIR * sends / weight;
         // A metre away; which way a mode sends its sound is as good as chance.
@@ -155,6 +155,7 @@ pub fn build(bank: &mut Bank, p: &Plate) -> Metal {
         let mode = Mode { hz: f64::from(hz), loss: f64::from(loss), at: at * root, tap: tap * root, near, left, right };
         if let Some(k) = bank.add(&mode) {
             bank.bend(k, slope * root);
+            bank.stand_for(k, 0.4 * (many - 1.0).max(0.0) / per_hz);
         }
     };
 

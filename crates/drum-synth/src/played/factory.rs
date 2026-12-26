@@ -66,14 +66,14 @@ const JAZZ_KICK: Settings = &[("tune", 2.0), ("size", 18.0), ("decay", 0.8), ("m
 const TWO_TONE_KICK: Settings = &[("tune", 2.0), ("size", 20.0), ("decay", 0.25), ("muffle", 0.45), ("front", 0.3), ("beater", 0.55), ("bury", 0.55), ("slap", 0.55), ("mic", 0.3)];
 const ROCK_KICK: Settings = &[("tune", -1.0), ("size", 24.0), ("decay", 0.45), ("muffle", 0.3), ("front", 0.5), ("beater", 0.6), ("bury", 0.35), ("bend", 0.45), ("slap", 0.6), ("drive", 0.35)];
 
-const ONE_DROP_SNARE: Settings = &[("tune", 4.0), ("decay", 0.3), ("muffle", 0.35), ("depth", 5.0), ("shell", 0.7), ("wires", 0.45), ("strainer", 0.7), ("rim", 0.35), ("tip", 0.6), ("place", 0.35)];
-const BREAK_SNARE: Settings = &[("tune", 2.5), ("decay", 0.7), ("muffle", 0.12), ("shell", 0.65), ("bottom", 0.6), ("wires", 0.85), ("strainer", 0.4), ("rim", 0.2), ("tip", 0.6), ("mic", 0.45), ("drive", 0.35)];
-const JAZZ_SNARE: Settings = &[("tune", 3.0), ("decay", 0.6), ("muffle", 0.15), ("depth", 5.0), ("shell", 0.2), ("wires", 0.7), ("strainer", 0.3), ("tip", 0.4), ("mic", 0.5), ("drive", 0.0)];
-const PICCOLO: Settings = &[("tune", 7.0), ("decay", 0.4), ("muffle", 0.2), ("depth", 3.5), ("shell", 0.8), ("bottom", 0.7), ("wires", 0.8), ("strainer", 0.6), ("rim", 0.15), ("tip", 0.7)];
-const FAT_SNARE: Settings = &[("tune", -3.0), ("decay", 0.25), ("muffle", 0.8), ("depth", 7.0), ("shell", 0.1), ("bottom", 0.3), ("wires", 0.8), ("strainer", 0.4), ("tip", 0.3), ("place", 0.1), ("drive", 0.3)];
-const RIM_SHOT: Settings = &[("tune", 3.0), ("decay", 0.5), ("muffle", 0.2), ("shell", 0.6), ("wires", 0.7), ("strainer", 0.5), ("rim", 0.9), ("tip", 0.6), ("place", 0.45)];
-const TWO_TONE_SNARE: Settings = &[("tune", 5.0), ("decay", 0.25), ("muffle", 0.4), ("depth", 5.0), ("shell", 0.5), ("wires", 0.7), ("strainer", 0.6), ("rim", 0.3), ("tip", 0.6)];
-const WIRES_OFF: Settings = &[("tune", 4.0), ("decay", 0.5), ("muffle", 0.15), ("shell", 0.6), ("wires", 0.0), ("rim", 0.2), ("place", 0.4)];
+const ONE_DROP_SNARE: Settings = &[("tune", 4.0), ("decay", 0.5), ("muffle", 0.35), ("depth", 5.0), ("shell", 0.7), ("bottom", 0.6), ("wires", 0.5), ("strainer", 0.65), ("rim", 0.25), ("tip", 0.6), ("place", 0.35)];
+const BREAK_SNARE: Settings = &[("tune", 1.0), ("decay", 0.55), ("muffle", 0.17), ("depth", 5.0), ("shell", 0.4), ("bottom", 0.55), ("wires", 0.92), ("strainer", 0.4), ("rim", 0.08), ("tip", 0.64), ("place", 0.42), ("bend", 0.2), ("mic", 0.4), ("drive", 0.45)];
+const JAZZ_SNARE: Settings = &[("tune", 2.5), ("decay", 0.8), ("muffle", 0.18), ("depth", 5.0), ("shell", 0.2), ("wires", 0.75), ("strainer", 0.25), ("tip", 0.4), ("mic", 0.5), ("drive", 0.0)];
+const PICCOLO: Settings = &[("tune", 6.0), ("decay", 0.6), ("muffle", 0.2), ("depth", 3.5), ("shell", 0.8), ("bottom", 0.7), ("wires", 0.85), ("strainer", 0.6), ("rim", 0.1), ("tip", 0.65)];
+const FAT_SNARE: Settings = &[("tune", -3.0), ("decay", 0.4), ("muffle", 0.8), ("depth", 7.0), ("shell", 0.1), ("bottom", 0.3), ("wires", 0.9), ("strainer", 0.3), ("tip", 0.35), ("place", 0.12), ("drive", 0.3)];
+const RIM_SHOT: Settings = &[("tune", 2.5), ("decay", 0.7), ("muffle", 0.22), ("shell", 0.6), ("wires", 0.8), ("strainer", 0.45), ("rim", 0.75), ("tip", 0.6), ("place", 0.45)];
+const TWO_TONE_SNARE: Settings = &[("tune", 4.5), ("decay", 0.4), ("muffle", 0.4), ("depth", 5.0), ("shell", 0.5), ("bottom", 0.65), ("wires", 0.8), ("strainer", 0.6), ("rim", 0.2), ("tip", 0.6)];
+const WIRES_OFF: Settings = &[("tune", 3.5), ("decay", 0.7), ("muffle", 0.18), ("shell", 0.6), ("wires", 0.0), ("rim", 0.15), ("place", 0.4)];
 const BRUSH_TAP: Settings = &[("tune", 2.0), ("decay", 0.4), ("muffle", 0.2), ("shell", 0.2), ("wires", 0.6), ("strainer", 0.35), ("with", 1.0), ("place", 0.3), ("mic", 0.4), ("drive", 0.0)];
 const BRUSH_SWEEP: Settings = &[("tune", 2.0), ("decay", 0.4), ("muffle", 0.2), ("shell", 0.2), ("wires", 0.6), ("strainer", 0.35), ("with", 2.0), ("place", 0.4), ("mic", 0.4), ("drive", 0.0)];
 

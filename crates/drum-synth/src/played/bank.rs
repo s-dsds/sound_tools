@@ -76,6 +76,10 @@ pub struct Bank {
     /// Radians and loss factor per frame of each mode as it was added.
     w: Vec<f32>,
     r: Vec<f32>,
+    /// How far each mode strays from its pitch, radians per frame, and where it is now.
+    stray: Vec<f32>,
+    astray: Vec<f32>,
+    dice: [u32; LANES],
     len: usize,
     dt: f64,
 }
@@ -96,6 +100,9 @@ impl Bank {
             groups: vec![Group::default(); GROUPS],
             w: vec![0.0; GROUPS * LANES],
             r: vec![0.0; GROUPS * LANES],
+            stray: vec![0.0; GROUPS * LANES],
+            astray: vec![0.0; GROUPS * LANES],
+            dice: [1; LANES],
             len: 0,
             dt: 1.0 / sample_rate,
         }
@@ -106,6 +113,9 @@ impl Bank {
         self.groups[..used].fill(Group::default());
         self.w[..used * LANES].fill(0.0);
         self.r[..used * LANES].fill(0.0);
+        self.stray[..used * LANES].fill(0.0);
+        self.astray[..used * LANES].fill(0.0);
+        self.dice = std::array::from_fn(|l| crate::dsp::hash(l as u32 + 1));
         self.len = 0;
     }
 
@@ -156,6 +166,32 @@ impl Bank {
         let (g, l) = (&mut self.groups[k / LANES], k % LANES);
         g.slope.0[l] = slope * g.slow.0[l];
         g.kick.0[l] = slope * self.dt as f32;
+    }
+
+    /// Lets mode `k` stand for all those within `hz` around it: its pitch wanders among theirs.
+    pub fn stand_for(&mut self, k: usize, hz: f32) {
+        self.stray[k] = (2.0 * PI * f64::from(hz) * self.dt) as f32;
+    }
+
+    /// Lets them wander on; once per control block. A few neighbours beat with one another; one
+    /// alone, steady, is a whistle.
+    pub fn wander(&mut self, groups: Range<usize>) {
+        // New ground within some hundredths of a second.
+        let old = (-(BLOCK as f64) * self.dt / 0.012).exp() as f32;
+        let new = (1.0 - old * old).sqrt() * 1.7 / 2_147_483_648.0;
+        for j in groups {
+            let at = j * LANES;
+            let (w, r) = (&self.w[at..at + LANES], &self.r[at..at + LANES]);
+            let (stray, astray) = (&self.stray[at..at + LANES], &mut self.astray[at..at + LANES]);
+            let g = &mut self.groups[j];
+            for l in 0..LANES {
+                self.dice[l] = self.dice[l].wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                astray[l] = astray[l] * old + stray[l] * new * self.dice[l] as i32 as f32;
+                let (s, c) = sin_cos((w[l] + astray[l]).clamp(0.0, 3.0));
+                g.cr.0[l] = r[l] * c;
+                g.ci.0[l] = r[l] * s;
+            }
+        }
     }
 
     /// The hardest pull of [`Bank::step_bent`] that is still safe to work out frame by frame.
@@ -472,7 +508,7 @@ mod tests {
         for (i, t) in taps.iter().enumerate() {
             let mut moved = a.groups[0];
             moved.re.0[0] += t[0];
-            let next = Bank { groups: vec![moved], w: vec![], r: vec![], len: 1, dt: a.dt }.ahead(0..1);
+            let next = Bank { groups: vec![moved], len: 1, ..Bank::new(48_000.0) }.ahead(0..1);
             let got = a.step(0..1, 0.0, t)[0];
             assert!((got - heard.near[i]).abs() < 1e-6);
             assert!((next - got / (2.0 * std::f32::consts::PI * 700.0)).abs() < 1e-9);

@@ -52,7 +52,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         brush: None,
         wires: None,
         stretch: 6.0 * v[BEND],
-        gain: gains(v[LEVEL], 3.5),
+        gain: gains(3.5),
         mic: v[MIC],
         drive: v[DRIVE],
     };
