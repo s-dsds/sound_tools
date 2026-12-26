@@ -112,7 +112,7 @@ const PLAYED: [Setup; 5] = [
     Setup {
         of: "One Drop",
         room: RoomKind::Wood,
-        bus: BusSettings { room: 0.4, room_size: 0.25, room_decay: 0.45, room_damp: 0.45, glue: 0.3, grit: 0.4, clip: 0.0, humanize: 0.35 },
+        bus: BusSettings { room: 0.4, room_size: 0.25, room_decay: 0.45, room_damp: 0.45, glue: 0.3, grit: 0.5, clip: 0.0, humanize: 0.35 },
         levels: [5.0, 9.0, -5.5, -1.5, -1.5, -3.5, -3.5, -3.5, -6.5, -3.0, -7.5, -3.0, -1.5, -6.5, -1.0, -9.5],
         places: STOOL,
     },
@@ -126,7 +126,7 @@ const PLAYED: [Setup; 5] = [
     Setup {
         of: "Walking Brushes",
         room: RoomKind::Wood,
-        bus: BusSettings { room: 0.55, room_size: 0.45, room_decay: 0.8, room_damp: 0.4, glue: 0.0, grit: 0.1, clip: 0.0, humanize: 0.45 },
+        bus: BusSettings { room: 0.55, room_size: 0.45, room_decay: 0.8, room_damp: 0.4, glue: 0.0, grit: 0.3, clip: 0.0, humanize: 0.45 },
         levels: [-3.0, 5.0, -5.5, -4.0, -27.0, -8.0, -4.0, -8.5, -7.5, -7.0, -11.5, -5.5, -3.0, -10.0, -1.0, -9.5],
         places: STOOL,
     },
