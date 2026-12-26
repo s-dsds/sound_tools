@@ -148,3 +148,14 @@ the *Synthetic* one it had. Projects that are saved keep their sounds.
    the effect's engine and plugin (`string-engine` kind, params, engine; `string-shell`; `plugins/dubwise`).
 2. The window: Desk, takes, shelves. Kits in Pads and the drummer of the previews.
 3. Merge, all tests, OTAkit, install, clips.
+
+## What came out
+
+- **Bright** was matched to the first round by its average spectrum, and that hid something: the first round had its springs in the sound,
+  so a dry copy with the same average begins too sharp and rings too short. Less noise of the pick and fresher strings
+  (`play_noise` 0.25, `strings_bright` 0.85) bring both within 2 dB, from the first 10 ms to 80 ms after a stroke.
+- **Deep** has 5 dB more than the first round under 90 Hz. Its notes an octave up the neck are 4 to 5 dB softer than the open strings: the close
+  microphone lifts only what is low.
+- **Dubwise** is measured against our own instruments, so its levels have to be looked at whenever those change (`tests/desk.rs`).
+- **Kicks** are no nearer to seven recorded ones than the synthetic kick was, by the distance we measure; snares are much nearer (4.3 dB
+  against 8.0), toms had no clean recording to be measured by. A whole played kit costs about 4 % of a core.
