@@ -93,7 +93,7 @@ ring when Chaos fired them.
 
 An MPC-style drum instrument: 64 pads in four banks of sixteen, where each pad stacks up to eight
 layers. A layer is either a **synthesized drum** or a **sample** (a whole file or a slice of one).
-The factory kit has no samples at all: kick, snares, toms, hats, crash and ride are modelled from
+The ready-made kits have no samples at all: kick, snares, toms, hats, crash and ride are modelled from
 the physics of real drums and tuned against recordings of real ones.
 
 ![The Pads editor](docs/pads-editor.png)
@@ -109,18 +109,22 @@ the physics of real drums and tuned against recordings of real ones.
   flams and lining layers up) and velocity to level and to tone. It also has a filter with an
   envelope, an attack/hold/decay envelope, drive, and for samples a pitch envelope, reverse and
   gate/release.
-- **Drums without samples**: Kick, Snare, Tom, Hat, Cymbal, Clap and Perc models, with 32 factory
-  sounds. Velocity changes the timbre, not only the level. Humanize makes no two hits the same.
+- **Drums without samples**, of two kinds. *Played* ones are models of the drum and of what hits it:
+  kick, snare, tom, hi-hat, cymbal, stick and hand drum. *Synth* ones are a drum machine: Kick, Snare,
+  Tom, Hat, Cymbal, Clap and Perc. Each model has factory sounds to start from. Velocity changes the
+  timbre, not only the level. Humanize makes no two hits the same.
 - **Samples**: drop files from the file manager onto a pad (several files go one per pad) or onto
   the layer list (one layer each), or use the built-in browser, which previews what you highlight.
   Supported formats are WAV, FLAC, AIFF, MP3 and Ogg. The waveform view zooms, and its start and
   end handles snap to zero crossings.
 - **Slicing**: cut a loop at its transients (with a sensitivity) or on an even grid, and put the
   slices on consecutive pads. "Exclusive" makes the slices cut each other, like a chopped break.
-- **Main bus**: a drum room, glue compression, a soft clipper, humanize and volume, all
-  automatable. Level, pan, tune and decay of the 16 pads of bank A are automatable too.
-- **Kits**: everything is saved with the project; kits can also be saved and loaded as `.padskit`
-  files. Edits can be undone (Ctrl+Z).
+- **Main bus**: a drum room (of wood for played drums, or a smooth one), glue compression, Grit (the
+  kit printed to tape through a desk), a soft clipper, humanize and volume, all automatable. Level, pan, tune and decay of the 16 pads of bank A are automatable too.
+- **Kits**: "New kit" in the kit menu has six ready-made ones, each with its room and bus: Dry
+  Seventies, One Drop, Break Room, Walking Brushes, Two-Tone and Synthetic, the drum machine that
+  projects from before the others keep. Everything is saved with the project; kits can also be saved
+  and loaded as `.padskit` files. Edits can be undone (Ctrl+Z).
 
 Samples are referenced by path, not copied into the project.
 
@@ -287,6 +291,8 @@ cargo run --release -p glitch-engine --example glitch-render -- in.flac out.wav 
 cargo run --release -p drum-synth --example drum-demo -- target/demo/drum-synth
 # The Pads factory kit playing a beat; with --loop, a file sliced at its transients onto bank B:
 cargo run --release -p pads-engine --example pads-render -- out.wav [bpm] [--loop FILE]
+# The ready-made kits, their sixteen sounds and four bars each, and the drums of the string demo alone:
+cargo run --release -p string-engine --example string-demo -- drums target/demo/drums
 cargo run --release -p bass-engine --example growl-demo      # three mini tracks and a clip of every Growl preset
 cargo run --release -p string-engine --example instrument-render -- target/demo/strings groove  # the four string instruments
 ```
@@ -301,7 +307,7 @@ cargo run --release -p string-engine --example instrument-render -- target/demo/
 | `crates/glitch-engine` | The glitch sound: pads of tape tricks (on the repeater engine) and a rack of processors, the factory pads, the seeded Chaos player. No plugin or UI code. |
 | `crates/sample-kit` | Decoded samples, waveform peaks, file decoding, and slicing (transients, grid, tempo guess). |
 | `crates/drum-synth` | Drums without samples: modal kick, snare, toms, hats, cymbals, clap and percussion, the factory sounds, and tools to measure and fit them against recordings. |
-| `crates/pads-engine` | The Pads sound: kit of 64 pads of synth and sample layers, voices, chokes, links, 16 buses, room, glue and clipper. No plugin or UI code. |
+| `crates/pads-engine` | The Pads sound: kit of 64 pads of synth and sample layers, voices, chokes, links, 16 buses, two rooms, glue, grit and clipper, and the ready-made kits. No plugin or UI code. |
 | `crates/wavetable` | Band-limited wavetables: factory tables, import from audio, the unison oscillator with warps and FM. |
 | `crates/bass-fx` | Filters and effects for heavy bass. |
 | `crates/bass-engine` | The Growl sound: parameters, patches, voices, modulation, effect rack, factory presets, resampling. No plugin or UI code. |
