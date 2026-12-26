@@ -54,22 +54,23 @@ pub mod kick {
     pub const SLAP: usize = 9;
     pub const MIC: usize = 10;
     pub const DRIVE: usize = 11;
+    #[cfg(test)]
     pub const LEVEL: usize = 12;
 }
 
 pub const KICK: [Spec; 13] = [
     tune("How tight the heads are; 0 is where a drum of this size sits well."),
     size(16.0, 26.0, 22.0, "Across the head: small is quick and round, large is slow and deep."),
-    decay(0.08, 1.5, 0.45, "How long the low note rings if nothing lies on the head."),
-    percent("muffle", "Pillow", 0.4, "What lies against the head: it takes the high notes first, then the ring."),
-    percent("front", "Front head", 0.4, "Off, with a hole in it, or closed: closed is rounder and rings on."),
-    percent("beater", "Beater", 0.25, "What hits it: soft lamb's wool, felt, hard felt, then wood."),
-    percent("bury", "Bury", 0.48, "Whether the beater jumps back or is left on the head, which chokes the note."),
-    percent("place", "Place", 0.2, "Where the beater lands: the middle is all weight, further out has more note."),
-    percent("bend", "Bend", 0.4, "How much a hard hit stretches the head, so that it starts sharp and falls."),
-    percent("slap", "Slap", 0.47, "How near a microphone is to the beater: the knock on top of the weight."),
-    mic(0.42),
-    drive(0.15),
+    decay(0.08, 1.5, 0.32, "How long the low note rings if nothing lies on the head."),
+    percent("muffle", "Pillow", 0.37, "What lies against the head: it takes the high notes first, then the ring."),
+    percent("front", "Front head", 0.21, "Off, with a hole in it, or closed: closed is rounder and rings on."),
+    percent("beater", "Beater", 0.2, "What hits it: soft lamb's wool, felt, hard felt, then wood."),
+    percent("bury", "Bury", 0.58, "Whether the beater jumps back or is left on the head, which chokes the note."),
+    percent("place", "Place", 0.12, "Where the beater lands: the middle is all weight, further out has more note."),
+    percent("bend", "Bend", 0.5, "How much a hard hit stretches the head, so that it starts sharp and falls."),
+    percent("slap", "Slap", 0.32, "How near a microphone is to the beater: the knock on top of the weight."),
+    mic(0.29),
+    drive(0.28),
     LEVEL,
 ];
 
@@ -88,6 +89,7 @@ pub mod snare {
     pub const BEND: usize = 12;
     pub const MIC: usize = 13;
     pub const DRIVE: usize = 14;
+    #[cfg(test)]
     pub const LEVEL: usize = 15;
 }
 
@@ -96,8 +98,8 @@ pub const WITH: [&str; 3] = ["Stick", "Brush tap", "Brush sweep"];
 
 pub const SNARE: [Spec; 16] = [
     tune("How tight the top head is; 0 is a medium 14-inch drum."),
-    decay(0.06, 2.0, 0.95, "How long the heads ring if nothing lies on them."),
-    percent("muffle", "Muffle", 0.4, "Tape or a wallet on the head: it takes the high rings first, then the note."),
+    decay(0.06, 2.0, 1.45, "How long the heads ring if nothing lies on them."),
+    percent("muffle", "Muffle", 0.44, "Tape or a wallet on the head: it takes the high rings first, then the note."),
     Spec {
         key: "depth",
         name: "Depth",
@@ -109,15 +111,15 @@ pub const SNARE: [Spec; 16] = [
     },
     percent("shell", "Shell", 0.3, "Wood, dry and warm, to bell metal, with a ring of its own."),
     percent("bottom", "Bottom head", 0.5, "How tight the lower head is against the upper: slack is fat, tight is crisp."),
-    percent("wires", "Wires", 0.75, "How many strands lie on the lower head; at 0 they are off."),
-    percent("strainer", "Strainer", 0.45, "How firmly the wires are pulled up: loose rattles on, tight stops at once."),
+    percent("wires", "Wires", 0.9, "How many strands lie on the lower head; at 0 they are off."),
+    percent("strainer", "Strainer", 0.38, "How firmly the wires are pulled up: loose rattles on, tight stops at once."),
     choice("with", "Hit with", &WITH, "A stick, or wire brushes tapped or drawn across the head."),
     percent("rim", "Rim", 0.0, "How much of the stick also lands on the hoop: all of it is a rim shot."),
     percent("tip", "Tip", 0.35, "How hard and light the stick is: a fat wooden one to a small nylon one."),
-    percent("place", "Place", 0.24, "Where the stick lands, from the middle to the edge."),
-    percent("bend", "Bend", 0.3, "How much a hard hit stretches the head, so that it starts sharp and falls."),
+    percent("place", "Place", 0.16, "Where the stick lands, from the middle to the edge."),
+    percent("bend", "Bend", 0.55, "How much a hard hit stretches the head, so that it starts sharp and falls."),
     mic(0.3),
-    drive(0.18),
+    drive(0.15),
     LEVEL,
 ];
 
@@ -133,6 +135,7 @@ pub mod tom {
     pub const BEND: usize = 9;
     pub const MIC: usize = 10;
     pub const DRIVE: usize = 11;
+    #[cfg(test)]
     pub const LEVEL: usize = 12;
 }
 
@@ -144,11 +147,11 @@ pub const TOM: [Spec; 13] = [
     percent("bottom", "Bottom head", 0.5, "Off, as on concert toms and timbales, or on, which makes the note longer and rounder."),
     percent("shell", "Shell", 0.15, "Wood, dry and warm, to metal, with a ring of its own."),
     percent("rim", "Rim", 0.0, "How much of the stick also lands on the hoop."),
-    percent("tip", "Tip", 0.4, "How hard and light the stick is: a felt mallet, a fat wooden one, a thin one."),
-    percent("place", "Place", 0.3, "Where the stick lands, from the middle to the edge."),
+    percent("tip", "Tip", 0.35, "How hard and light the stick is: a felt mallet, a fat wooden one, a thin one."),
+    percent("place", "Place", 0.4, "Where the stick lands, from the middle to the edge."),
     percent("bend", "Bend", 0.35, "How much a hard hit stretches the head, so that it starts sharp and falls."),
     mic(0.25),
-    drive(0.15),
+    drive(0.25),
     LEVEL,
 ];
 
@@ -163,6 +166,7 @@ pub mod hat {
     pub const TIP: usize = 8;
     pub const MIC: usize = 9;
     pub const DRIVE: usize = 10;
+    #[cfg(test)]
     pub const LEVEL: usize = 11;
 }
 
@@ -196,6 +200,7 @@ pub mod cymbal {
     pub const RIVETS: usize = 9;
     pub const MIC: usize = 10;
     pub const DRIVE: usize = 11;
+    #[cfg(test)]
     pub const LEVEL: usize = 12;
 }
 
@@ -224,6 +229,7 @@ pub mod stick {
     pub const RING: usize = 6;
     pub const MIC: usize = 7;
     pub const DRIVE: usize = 8;
+    #[cfg(test)]
     pub const LEVEL: usize = 9;
 }
 
@@ -261,6 +267,7 @@ pub mod hand {
     pub const BEND: usize = 7;
     pub const MIC: usize = 8;
     pub const DRIVE: usize = 9;
+    #[cfg(test)]
     pub const LEVEL: usize = 10;
 }
 

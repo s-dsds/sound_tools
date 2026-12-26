@@ -6,14 +6,20 @@
 //! the audio path allocates, locks or panics.
 //!
 //! This file is the contract the kit engine is written against:
-//! [`Model`], [`Sound`], [`Hit`], [`Voice`], [`factory_sounds`], [`factory_kit`], [`render`].
+//! [`Model`], [`Family`], [`Sound`], [`Hit`], [`Voice`], [`factory_sounds`], [`kits`], [`factory_kit`],
+//! [`render`].
 //!
-//! Every model is built the same way, from loosely physical parts rather than oscillators:
-//! banks of decaying modes (the drum's resonances, at the frequencies and with the decays the
-//! real instrument has) struck by short pulses and bursts of noise, plus filtered noise for what
-//! is noisy in the real thing (snare wires, cymbal wash, the air of a clap), and a little
-//! saturation. Velocity changes the timbre as well as the level, and a hit's variation makes
-//! each one slightly different. See each model's module for how it is put together.
+//! There are two families of models. The played ones (`played`) are the drum itself: heads, air, shell,
+//! wires and bronze as modes with their real masses, struck by a stick, a beater, a brush or a foot that
+//! is a mass on a spring and is pushed back, heard by a close microphone and a pair above. How long a
+//! stick stays, how the pitch falls after a hard blow, how wires chatter and how a crash opens up come out
+//! of that by themselves.
+//!
+//! The synthetic ones are the older, and a drum machine: banks of decaying modes struck by short pulses
+//! and bursts of noise, plus filtered noise for what is noisy in the real thing (snare wires, cymbal
+//! wash, the air of a clap), and a little saturation. In both, velocity changes the timbre as well as
+//! the level, and a hit's variation makes each one slightly different. See each model's module for how it
+//! is put together.
 //!
 //! [`analysis`] has the measurements the tests and the tuning tools use.
 

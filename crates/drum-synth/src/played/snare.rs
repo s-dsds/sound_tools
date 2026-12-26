@@ -5,7 +5,7 @@ use super::contact::Hitter;
 use super::drum::{Drum, Playing};
 use super::heads::{Build, Head, Near};
 use super::specs::snare::*;
-use super::{aim, blend, gains, mix, speed, Rig};
+use super::{aim, blend, firm, gains, mix, speed, Rig};
 use crate::dsp::Rng;
 use crate::voice::Strike;
 use crate::SOUND_PARAMS;
@@ -33,20 +33,21 @@ pub fn on_the_hoop(rim: f32, with: &Hitter, rng: &mut Rng) -> Option<(Hitter, f3
 pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut Rng) -> Drum {
     let pitch = strike.pitch as f32;
     let hz = 168.0 * pitch;
-    let top = Head { weight: 0.36, hz, decay: v[DECAY], dull: 0.0035, muffle: v[MUFFLE] };
+    let top = Head { weight: 0.36, hz, decay: v[DECAY], dull: 0.0055, muffle: v[MUFFLE] };
     let bottom = Head { weight: 0.11, hz: 210.0 * blend(0.75, 1.5, v[BOTTOM]) * pitch.powf(0.7), decay: v[DECAY] * 1.25, dull: 0.006, muffle: 0.02 };
     let (place, angle) = aim(strike, v[PLACE], rng);
     let hard = v[TIP];
+    let firm = firm(strike);
     let mut hitter = Hitter {
         mass: mix(0.02, 0.012, hard),
-        spring: blend(1.5e5, 1.5e6, hard),
-        hardening: blend(2.0e9, 3.0e10, hard),
+        spring: firm * blend(6.0e3, 6.0e4, hard),
+        hardening: firm * blend(1.0e9, 1.5e10, hard),
         loss: 0.05,
         speed: speed(strike, 7.8),
         press: 0.0,
         hold: 0.0,
     };
-    let shell = shell(v[SHELL], 1.0);
+    let shell = shell(v[SHELL], 1.0).map(|(hz, s, l)| (hz, s, l * 1.27));
     let with = v[WITH] as usize;
     let dt = (1.0 / rig.sample_rate) as f32;
     let brush = match with {
@@ -75,7 +76,9 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         top_modes: 88,
         bottom_modes: 96,
         hoop: 0.5,
-        near: Near { top: 1.0, bottom: 0.55, spot: 0.2, out: 0.7, up: 0.045 },
+        near: Near { top: 1.0, bottom: 0.5, spot: 0.11, out: 0.71, up: 0.045, way: 2.8, presence: (1000.0, 1.0) },
+        stick: if with == 0 { 22.0 } else { 0.0 },
+        knock: 0.08,
         shell: &shell,
         air: None,
         brush: with > 0,
@@ -86,7 +89,9 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         brush,
         wires: Some((v[WIRES], v[STRAINER], pitch)),
         stretch: 5.6 * v[BEND],
-        gain: gains([1.0, 6.0, 12.0][with.min(2)]),
+        tick: if with == 0 { -(6.0 + 20.0 * hard) * (1.0 - v[RIM]) * firm } else { 0.0 },
+        sudden: (4000.0, 9000.0),
+        gain: gains([-1.5, 6.0, 12.0][with.min(2)]),
         mic: v[MIC],
         drive: v[DRIVE],
     };

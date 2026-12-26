@@ -27,6 +27,7 @@ mod skin_table;
 mod snare;
 pub(crate) mod specs;
 mod stick;
+mod stretch;
 mod tom;
 mod wires;
 
@@ -108,6 +109,12 @@ fn speed(strike: &Strike, top: f32) -> f32 {
 fn aim(strike: &Strike, place: f32, rng: &mut Rng) -> (f32, f32) {
     let out = (place + 0.07 * strike.var(Var::Position)).abs().min(0.97);
     (out, 0.5 * strike.vary * rng.noise())
+}
+
+/// How firmly the stick is held for this stroke, up to 1: a soft one is let fall and lands on more of
+/// its rounded tip.
+fn firm(strike: &Strike) -> f32 {
+    blend(0.2, 1.0, strike.velocity)
 }
 
 /// Gains of the close and the far microphones, which hear pascals: `trim` dB make a hard hit of the

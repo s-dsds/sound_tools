@@ -6,7 +6,7 @@ use super::contact::{Contact, Hitter};
 use super::heads::{self, Build, Parts, SHARED};
 use super::mics::Thin;
 use super::Rig;
-use crate::dsp::{soft, Rng, BLOCK};
+use crate::dsp::{soft, OnePoleLow, Rng, BLOCK};
 
 /// What is played, beside the drum itself.
 pub struct Playing {
@@ -19,6 +19,11 @@ pub struct Playing {
     pub brush: Option<Brush>,
     /// How much sharper the tension gets per joule of swing.
     pub stretch: f32,
+    /// The spot under the stick itself: pascals at the close microphone per newton of what is sudden
+    /// in the force.
+    pub tick: f32,
+    /// Hz between which it does.
+    pub sudden: (f64, f64),
     /// Gains of the close and the far microphones, from pascals.
     pub gain: (f32, f32),
     pub mic: f32,
@@ -35,6 +40,9 @@ pub struct Drum {
     rim: Option<Contact>,
     rim_wait: u32,
     brush: Option<Brush>,
+    /// How loud the struck spot is by itself, and the slow part of the force on it.
+    tick: (f32, f32),
+    slow: [OnePoleLow; 2],
     /// What the ends of the brush did a frame ago, and how loud they are heard themselves.
     ends: Lanes,
     wire: (f32, f32),
@@ -99,7 +107,7 @@ impl Drum {
                 *a += m;
             }
         }
-        Self { now_blow, now_rim, now_wires, parts, under, blow, rim, rim_wait, brush: play.brush, ends: [0.0; LANES], wire: (WIRE * play.gain.0, WIRE * play.gain.1), wires, stretch: play.stretch, swing: 0.0, ratio: 1.0, dt, thin: Thin::new(22.0, rig.sample_rate), drive: Drive::new(play.drive) }
+        Self { now_blow, now_rim, now_wires, parts, under, blow, rim, rim_wait, brush: play.brush, tick: (play.tick * play.gain.0, 0.1 * play.tick * play.gain.1), slow: [OnePoleLow::new(play.sudden.0, rig.sample_rate), OnePoleLow::new(play.sudden.1, rig.sample_rate)], ends: [0.0; LANES], wire: (WIRE * play.gain.0, WIRE * play.gain.1), wires, stretch: play.stretch, swing: 0.0, ratio: 1.0, dt, thin: Thin::new(22.0, rig.sample_rate), drive: Drive::new(play.drive) }
     }
 
     /// Once per control block: the tension follows the swing. Returns how loud it can still get.
@@ -115,6 +123,9 @@ impl Drum {
                 self.ratio = ratio;
                 rig.bank.turn(self.parts.shared.start..self.parts.top.end, ratio, 1.0);
             }
+        }
+        if self.blow.is_none() && self.rim.is_none() && self.brush.is_none() {
+            rig.bank.shed(&mut self.parts.top);
         }
         let mut level = rig.bank.level();
         if self.blow.is_some() || self.rim.is_some() || self.brush.is_some() {
@@ -173,6 +184,8 @@ impl Drum {
                 let ahead = rig.bank.ahead(shared.start..top.end);
                 let force = blow.step(ahead);
                 heard.add(i, self.now_blow.map(|w| w * force));
+                let sudden = self.slow[0].tick(force) - self.slow[1].tick(force);
+                heard.add(i, [sudden * self.tick.0, sudden * self.tick.1, sudden * self.tick.1]);
                 push = force * self.dt;
                 if blow.over() {
                     self.blow = None;

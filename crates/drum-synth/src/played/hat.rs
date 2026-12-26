@@ -34,7 +34,7 @@ pub struct Hat {
     spring: f32,
     drag: f32,
     give: Lanes,
-    /// How deep they were in each other a frame ago.
+    /// How deep they were in each other a frame ago; below nothing, how far apart.
     deep: Lanes,
     /// The foot's steady push, which nobody hears.
     rest: Lanes,
@@ -53,7 +53,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
     let shut = if with == 2 { 0.0 } else { (1.0 - open / 0.45).clamp(0.0, 1.0) };
     let edge = v[EDGE];
     let place = (mix(0.62, 0.985, edge) + 0.04 * strike.var(Var::Position)).min(0.99);
-    let which = hash((heavy * 50.0) as u32 ^ 0x4a7);
+    let which = hash((heavy * 50.0) as u32 ^ 0x4f5);
     let top = Plate {
         radius: 0.178,
         thick: blend(0.0008, 0.0016, heavy),
@@ -61,19 +61,21 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         dome: 420.0,
         decay: v[DECAY],
         dull: blend(0.0001, 0.09 * 0.0001, v[TONE]),
+        tired: 1.0e6,
         held: 60.0 * shut.powf(1.5),
         uneven: 0.25,
         which,
         place,
         angle: 0.8 * strike.vary * rng.noise(),
+        wide: 0.0,
         bell: 0.25,
         shine: v[TONE] - 0.5 + 0.25,
-        modes: 170,
+        modes: 110,
         heard: 1.0,
         spot: 1.5,
         rim: 1.0,
     };
-    let bottom = Plate { thick: top.thick * 1.25, which: which ^ 0x91, pitch: top.pitch * 1.02, place: 0.5, modes: 134, heard: 0.7, rim: -1.0, ..top };
+    let bottom = Plate { thick: top.thick * 1.25, which: which ^ 0x91, pitch: top.pitch * 1.02, place: 0.5, modes: 82, heard: 0.7, rim: -1.0, ..top };
     let a = bronze::build(&mut rig.bank, &top);
     bronze::stick(&mut rig.bank, if foot { 0.0 } else { 2.0 }, 0.04);
     let struck = a.groups.start..rig.bank.cut();
@@ -84,13 +86,13 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
     let all = struck.start..b.groups.end;
     // The two clapping together by the foot alone make far less sound than a stick, but a player
     // leans the microphone and the mix towards it.
-    let (near, far) = gains(if foot { 28.0 } else { 11.0 });
+    let (near, far) = gains([12.4, 28.0, 36.0][with.min(2)]);
     rig.bank.scale_heard(near, far);
     let now = [now[0] * near, now[1] * far, now[2] * far];
     rig.mics.start(v[MIC]);
     let dt = (1.0 / rig.sample_rate) as f32;
 
-    let spring = 900000.0;
+    let spring = 900_000.0;
     let loose = v[SIZZLE];
     // How far the edges are from even, until they are pressed so hard that they give in.
     let ragged = (0.00018 * (0.15 + loose)) * if foot { 0.5 } else { (open / 0.3).min(1.0) };
@@ -126,7 +128,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         spring,
         drag: spring * mix(6e-5, 1e-5, loose),
         give: rig.bank.taps_give(all.clone()),
-        deep: [0.0; LANES],
+        deep: uneven.map(|u| -(0.0012 + u)),
         rest: [0.0; LANES],
         touching: true,
         all,
@@ -136,8 +138,8 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
     };
     if !foot {
         for l in 0..LANES {
-            hat.deep[l] = (-(gap + hat.uneven[l])).max(0.0);
-            hat.rest[l] = spring * hat.deep[l];
+            hat.deep[l] = -(gap + hat.uneven[l]);
+            hat.rest[l] = spring * hat.deep[l].max(0.0);
         }
     }
     hat
@@ -165,7 +167,7 @@ impl Hat {
             let stiff = self.spring + self.drag / self.dt;
             let force = (stiff * deep - self.drag / self.dt * self.deep[l] + stiff * self.give[l] * self.rest[l]) / (1.0 + stiff * self.give[l]);
             let force = if deep > 0.0 || self.rest[l] > 0.0 { force.max(0.0) } else { 0.0 };
-            self.deep[l] = (deep - self.give[l] * (force - self.rest[l])).max(0.0);
+            self.deep[l] = deep - self.give[l] * (force - self.rest[l]);
             out[l] = self.rest[l] - force;
             // The metal settles under the foot within some hundredths of a second.
             let still = self.spring * (-f.gap - self.uneven[l]).max(0.0);
@@ -181,8 +183,14 @@ impl Hat {
         if self.blow.is_some() || moving {
             level = level.max(1e-2);
         }
-        // Too far apart for what is left of the swing: they will not meet again.
-        self.touching = moving || self.foot.gap < 0.0035;
+        if self.touching && !moving && self.blow.is_none() {
+            // Too far apart for what is left of the swing: they will not meet again.
+            let swing = rig.bank.taps_swing(self.all.clone());
+            self.touching = (0..LANES).any(|l| self.foot.gap + self.uneven[l] < 1.2 * swing[l]) || self.foot.gap <= 0.0;
+        }
+        if !self.touching && self.blow.is_none() {
+            rig.bank.shed(&mut self.all);
+        }
         if rig.mics.rings_on(level > SILENCE) {
             level.max(1e-4)
         } else {
