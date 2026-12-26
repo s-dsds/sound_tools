@@ -5,8 +5,8 @@ use super::bronze::{self, Plate};
 use super::contact::{Contact, Hitter};
 use super::drum::Drive;
 use super::specs::hat::*;
-use super::{blend, mix, speed, Rig};
-use crate::dsp::{db, hash, Rng, BLOCK, SILENCE};
+use super::{blend, gains, mix, speed, Rig};
+use crate::dsp::{hash, Rng, BLOCK, SILENCE};
 use crate::voice::{Strike, Var};
 use crate::SOUND_PARAMS;
 use std::ops::Range;
@@ -58,8 +58,8 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         pitch: strike.pitch as f32,
         dome: 420.0,
         decay: v[DECAY],
-        dull: blend(super::probe("CD", 0.00018), 0.09 * super::probe("CD", 0.00018), v[TONE]),
-        held: super::probe("HH", 60.0) * shut.powf(1.5),
+        dull: blend(0.0001, 0.09 * 0.0001, v[TONE]),
+        held: 60.0 * shut.powf(1.5),
         uneven: 0.25,
         which,
         place,
@@ -67,6 +67,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         bell: 0.25,
         modes: 170,
         heard: 1.0,
+        spot: 1.5,
         rim: 1.0,
     };
     let bottom = Plate { thick: top.thick * 1.25, which: which ^ 0x91, pitch: top.pitch * 1.02, place: 0.5, modes: 134, heard: 0.7, rim: -1.0, ..top };
@@ -78,21 +79,23 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
     let b = bronze::build(&mut rig.bank, &bottom);
     rig.bank.deaf(b.groups.clone());
     let all = struck.start..b.groups.end;
-    let gain = db(v[LEVEL]);
-    rig.bank.scale_heard(gain * 0.004, gain * 0.05);
-    let now = [now[0] * gain * 0.004, now[1] * gain * 0.05, now[2] * gain * 0.05];
+    // The two clapping together by the foot alone make far less sound than a stick, but a player
+    // leans the microphone and the mix towards it.
+    let (near, far) = gains(v[LEVEL], if foot { 28.0 } else { 9.0 });
+    rig.bank.scale_heard(near, far);
+    let now = [now[0] * near, now[1] * far, now[2] * far];
     rig.mics.start(v[MIC]);
     let dt = (1.0 / rig.sample_rate) as f32;
 
-    let spring = super::probe("HK", 700000.0);
+    let spring = 900000.0;
     let loose = v[SIZZLE];
     // How far the edges are from even, until they are pressed so hard that they give in.
-    let ragged = (super::probe("HU", 0.00024) * (0.15 + loose)) * if foot { 0.5 } else { (open / 0.3).min(1.0) };
+    let ragged = (0.00018 * (0.15 + loose)) * if foot { 0.5 } else { (open / 0.3).min(1.0) };
     let uneven: Lanes = std::array::from_fn(|l| ragged * Rng::new(hash(which ^ l as u32)).unit());
     // From pressed together with some newtons, over just touching, to a few millimetres apart.
     let pressed = -2.0e-5 * ((0.12 - open) / 0.12).max(0.0);
-    let gap = pressed + super::probe("HG", 0.0045) * ((open - 0.12).max(0.0) / 0.88).powf(super::probe("HP", 2.2));
-    let kick = 0.25 + 0.75 * strike.velocity;
+    let gap = pressed + 0.0035 * ((open - 0.12).max(0.0) / 0.88).powf(2.2);
+    let kick = speed(strike, 1.0);
     let foot_moves = match with {
         1 => Foot { gap: 0.0012, to: -0.7 * ragged - 1.0e-5, back: 0.0, speed: 0.9 * kick, stay: 1e9 },
         2 => Foot { gap: 0.0012, to: -0.6 * ragged, back: 0.006, speed: 1.1 * kick, stay: 0.012 },
@@ -102,8 +105,8 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         let shoulder = edge * (1.0 - v[TIP]);
         let what = Hitter {
             mass: mix(0.010, 0.026, shoulder),
-            spring: super::probe("CT", 4.5) * blend(2.5e5, 4.0e6, v[TIP]) * mix(1.0, 0.5, shoulder),
-            hardening: super::probe("CT", 4.5).powf(1.5) * blend(4.0e9, 1.0e11, v[TIP]) * mix(1.0, 0.3, shoulder),
+            spring: 3.4 * blend(2.5e5, 4.0e6, v[TIP]) * mix(1.0, 0.5, shoulder),
+            hardening: 6.3 * blend(4.0e9, 1.0e11, v[TIP]) * mix(1.0, 0.3, shoulder),
             loss: 0.05,
             speed: speed(strike, mix(4.0, 6.0, edge)),
             press: 0.0,
@@ -118,7 +121,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         foot: foot_moves,
         uneven,
         spring,
-        drag: spring * mix(super::probe("HA", 3e-5), super::probe("HB", 4e-6), loose),
+        drag: spring * mix(6e-5, 1e-5, loose),
         give: rig.bank.taps_give(all.clone()),
         deep: [0.0; LANES],
         rest: [0.0; LANES],

@@ -87,6 +87,8 @@ pub struct Plate {
     /// How many modes it may have, and how loud the microphones hear it.
     pub modes: usize,
     pub heard: f32,
+    /// How much of the struck spot itself the close microphone gets.
+    pub spot: f32,
     /// How strongly the places along the edge are tied to its modes (for what touches it there).
     pub rim: f32,
 }
@@ -129,13 +131,18 @@ pub fn build(bank: &mut Bank, p: &Plate) -> Metal {
     let wanted: f32 = shapes().iter().step_by(8).map(turn_of).filter(|w| *w < last).map(|w| 16.0 * keep(w)).sum();
     let thinner = (p.modes as f32 / wanted).min(1.0);
 
-    let mut add = |bank: &mut Bank, rng: &mut Rng, w: f32, at: f32, tap: f32, slope: f32, many: f32| {
+    let add = |bank: &mut Bank, rng: &mut Rng, w: f32, m: usize, at: f32, tap: f32, slope: f32, many: f32| {
         let hz = w / (2.0 * PI);
-        let y = (hz / meets).powf(super::probe("CY", 1.9));
+        let y = (hz / meets).powf(1.9);
         // Longer waves in the air than the cymbal is wide run round its edge and cancel.
         let wide = (w * p.radius / SOUND).powi(2);
-        let sends = y / (1.0 + y) * (wide / (1.0 + wide)).powi(2);
-        let loss = 6.91 / p.decay + 0.5 * p.dull * w + p.held + super::probe("CA", 0.06) * AIR * sends / weight;
+        let sends = y / (1.0 + y) * (wide / (1.0 + wide)).powi(4 + (m as i32).min(4));
+        // Among modes of one pitch a few send their sound off well, and are soon done; most do it badly
+        // and go on for long. That is the ping of a ride above its wash.
+        let u = rng.unit();
+        let sends = sends * (0.02 + 3.9 * u * u * u);
+        // The felt it sits on takes from the slowest.
+        let loss = 6.91 / p.decay * (1.0 + (260.0 / hz).powi(2)) + 0.5 * p.dull * w + p.held + 0.3 * AIR * sends / weight;
         // A metre away; which way a mode sends its sound is as good as chance.
         let far = p.heard * AIR * (sends / (4.0 * PI * weight)).sqrt() * 1.7;
         // Two places hear the same of a long wave and different things of a short one.
@@ -144,7 +151,7 @@ pub fn build(bank: &mut Bank, p: &Plate) -> Metal {
         let (left, right) = (far * one, far * (one * (1.0 - apart) + rng.noise() * apart) * (1.0 + 0.6 * apart * (1.0 - apart)));
         let root = many.sqrt();
         // The close one also gets the spot itself.
-        let near = 3.0 * far * rng.noise() + p.heard * 1.2e-3 * w.min(6.0e4) * at;
+        let near = 3.0 * far * rng.noise() + p.heard * p.spot * 1.2e-3 * w.min(6.0e4) * at;
         let mode = Mode { hz: f64::from(hz), loss: f64::from(loss), at: at * root, tap: tap * root, near, left, right };
         if let Some(k) = bank.add(&mode) {
             bank.bend(k, slope * root);
@@ -180,13 +187,13 @@ pub fn build(bank: &mut Bank, p: &Plate) -> Metal {
             let slope = s.j / p.radius * unit * rng.noise() * 1.7;
             let w = w * off * if half == 0 { 1.0 + apart } else { 1.0 - apart };
             let shape = out(t, s.m, s.j, p.place) * s.size * unit;
-            add(bank, &mut rng, w, shape * wave(p.angle), tap, slope, many);
+            add(bank, &mut rng, w, s.m, shape * wave(p.angle), tap, slope, many);
             many = 0.0;
         }
     }
     // The bell is thick and tight: a few notes of its own that only a blow on it sets off well.
     let on_bell = ((0.34 - p.place) / 0.2).clamp(0.0, 1.0);
-    let bell = p.bell * (0.02 + 0.98 * on_bell);
+    let bell = p.bell * (0.1 + 0.9 * on_bell);
     let high = p.pitch * (p.thick / 0.0015).powf(0.5) * (0.25 / p.radius).powf(0.4);
     for (hz, level) in [(560.0, 0.5), (955.0, 0.8), (1490.0, 1.0), (2230.0, 0.9), (3120.0, 0.7), (4290.0, 0.5)] {
         if bank.room() == 0 {
@@ -237,6 +244,7 @@ mod tests {
         bell: 0.5,
         modes: 380,
         heard: 1.0,
+        spot: 1.0,
         rim: 0.0,
     };
 

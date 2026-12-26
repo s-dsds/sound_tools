@@ -166,7 +166,7 @@ impl Bank {
                 a[l] += g.slope.0[l] * g.kick.0[l];
             }
         }
-        0.2 / a.iter().fold(0.0f32, |m, v| m.max(*v))
+        0.5 / a.iter().fold(0.0f32, |m, v| m.max(*v))
     }
 
     /// Takes the struck point off these groups: they are not what the stick lands on.
