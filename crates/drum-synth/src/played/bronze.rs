@@ -25,6 +25,10 @@ struct Shape {
     edge: bool,
 }
 
+/// From here on the waves are so short that a cymbal, never quite round nor even, has no regular
+/// shapes any more: every spot moves as chance has it.
+const SMALL: f32 = 30.0;
+
 /// How far a shape with these numbers is out at `r` (0 to 1), before its size.
 fn out(t: &SkinTable, m: usize, j: f32, r: f32) -> f32 {
     // Next to a free edge a bending wave swings wider.
@@ -49,6 +53,7 @@ fn shapes() -> &'static [Shape] {
             let mean = mean * if s.m == 0 { 1.0 } else { 0.5 };
             list.push(Shape { m: s.m, j, size: mean.max(1e-9).sqrt().recip(), edge });
         }
+        list.retain(|s| s.j < SMALL);
         list.sort_by(|a, b| a.j.total_cmp(&b.j));
         list
     })
@@ -84,6 +89,9 @@ pub struct Plate {
     pub angle: f32,
     /// How loud the bell is, 0 to 1.
     pub bell: f32,
+    /// How much more of the high ones is heard than of the low: 0 for the plain metal, up to 0.6
+    /// for freshly lathed, down to -0.6 for old and dirty.
+    pub shine: f32,
     /// How many modes it may have, and how loud the microphones hear it.
     pub modes: usize,
     pub heard: f32,
@@ -114,11 +122,12 @@ pub fn build(bank: &mut Bank, p: &Plate) -> Metal {
     // Above this the waves in the metal are faster than those in the air, and drive them well.
     let meets = SOUND * SOUND / bend / (2.0 * PI);
     let mut rng = Rng::new(hash(p.which));
-    let turn_of = |s: &Shape| {
-        let flat = bend * (s.j / p.radius).powi(2);
-        let dome = 2.0 * PI * p.dome * if s.edge { 0.12 } else { 1.0 };
+    let turn = |j: f32, edge: bool| {
+        let flat = bend * (j / p.radius).powi(2);
+        let dome = 2.0 * PI * p.dome * if edge { 0.12 } else { 1.0 };
         (flat * flat + dome * dome).sqrt() * p.pitch
     };
+    let turn_of = |s: &Shape| turn(s.j, s.edge);
     let last = 2.0 * PI * 17_500.0;
     // How many of the plate's modes there are per Hz, both of each pair; how many to keep.
     let per_hz = area / (2.0 * bend * p.pitch);
@@ -128,7 +137,10 @@ pub fn build(bank: &mut Bank, p: &Plate) -> Metal {
         (DENSE / (per_hz * band)).min(1.0)
     };
     // One in eight tells enough about how many that would be.
-    let wanted: f32 = shapes().iter().step_by(8).map(turn_of).filter(|w| *w < last).map(|w| 16.0 * keep(w)).sum();
+    let mut wanted: f32 = shapes().iter().step_by(8).map(turn_of).filter(|w| *w < last).map(|w| 16.0 * keep(w)).sum();
+    let small = turn(SMALL, false);
+    let step = (last - small).max(0.0) / 16.0;
+    wanted += (0..16).map(|i| keep(small + (i as f32 + 0.5) * step)).sum::<f32>() * step / (2.0 * PI) * per_hz;
     let thinner = (p.modes as f32 / wanted).min(1.0);
 
     let add = |bank: &mut Bank, rng: &mut Rng, w: f32, m: usize, at: f32, tap: f32, slope: f32, many: f32| {
@@ -144,14 +156,15 @@ pub fn build(bank: &mut Bank, p: &Plate) -> Metal {
         // The felt it sits on takes from the slowest.
         let loss = 6.91 / p.decay * (1.0 + (260.0 / hz).powi(2)) + 0.5 * p.dull * w + p.held + 0.3 * AIR * sends / weight;
         // A metre away; which way a mode sends its sound is as good as chance.
-        let far = p.heard * AIR * (sends / (4.0 * PI * weight)).sqrt() * 1.7;
+        let heard = p.heard * (hz / 3000.0).powf(p.shine);
+        let far = heard * AIR * (sends / (4.0 * PI * weight)).sqrt() * 1.7;
         // Two places hear the same of a long wave and different things of a short one.
         let apart = (hz / 900.0).min(1.0) * 0.8;
         let one = rng.noise();
         let (left, right) = (far * one, far * (one * (1.0 - apart) + rng.noise() * apart) * (1.0 + 0.6 * apart * (1.0 - apart)));
         let root = many.sqrt();
         // The close one also gets the spot itself.
-        let near = 3.0 * far * rng.noise() + p.heard * p.spot * 1.2e-3 * w.min(6.0e4) * at;
+        let near = 3.0 * far * rng.noise() + heard * p.spot * 1.2e-3 * w.min(6.0e4) * at;
         let mode = Mode { hz: f64::from(hz), loss: f64::from(loss), at: at * root, tap: tap * root, near, left, right };
         if let Some(k) = bank.add(&mode) {
             bank.bend(k, slope * root);
@@ -191,6 +204,19 @@ pub fn build(bank: &mut Bank, p: &Plate) -> Metal {
             add(bank, &mut rng, w, s.m, shape * wave(p.angle), tap, slope, many);
             many = 0.0;
         }
+    }
+    let mut w = small;
+    while bank.room() > 10 {
+        let many = 1.0 / (keep(w) * thinner);
+        w += 2.0 * PI * many / per_hz * (0.4 + 1.2 * rng.unit());
+        if w >= last {
+            break;
+        }
+        let j = p.radius * (w / (bend * p.pitch)).sqrt();
+        let mut swing = |r: f32| (1.0 + 0.8 * (-(1.0 - r) * j).exp()) * unit * 1.73 * rng.noise();
+        let (at, tap) = (swing(p.place), swing(0.97));
+        let slope = j / p.radius * unit * rng.noise() * 1.7;
+        add(bank, &mut rng, w, 9, at, p.rim * tap * (LANES as f32).sqrt(), slope, many);
     }
     // The bell is thick and tight: a few notes of its own that only a blow on it sets off well.
     let on_bell = ((0.34 - p.place) / 0.2).clamp(0.0, 1.0);

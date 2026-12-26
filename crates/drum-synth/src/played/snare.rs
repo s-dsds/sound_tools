@@ -53,8 +53,8 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         1 => {
             // What lands with the wires is their holder, light and soft.
             (hitter.mass, hitter.spring, hitter.hardening) = (0.011, 1.6e4, 5.0e7);
-            hitter.speed = speed(strike, 4.0);
-            Some(Brush::tapped(hitter.speed, 1.0 - hard, dt, rng))
+            hitter.speed = speed(strike, 2.6);
+            Some(Brush::tapped(speed(strike, 4.0), 1.0 - hard, dt, rng))
         }
         2 => {
             hitter.speed = 0.0;
@@ -86,7 +86,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         brush,
         wires: Some((v[WIRES], v[STRAINER], pitch)),
         stretch: 5.6 * v[BEND],
-        gain: gains(1.0),
+        gain: gains([1.0, 6.0, 30.0][with.min(2)]),
         mic: v[MIC],
         drive: v[DRIVE],
     };
