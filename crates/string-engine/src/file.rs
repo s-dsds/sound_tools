@@ -156,7 +156,7 @@ impl Patch {
         let text = |field: &str, or: &str| value.get(field).and_then(Value::as_str).unwrap_or(or).to_owned();
         let take = value.get("take").map_or(kind.take_before(), |t| t.as_str().and_then(|t| kind.take_named(t)).unwrap_or(0));
         let mut patch = Patch::recorded(kind, take, &text("name", "Untitled"), &text("category", ""));
-        if value.get("take").is_none() && kind != Kind::Upright {
+        if value.get("take").is_none() && kind != Kind::Upright && !kind.is_effect() {
             // Worn is not quite what was heard then: its cable is shorter.
             patch.set("pickup_cable", 0.0);
         }
@@ -209,6 +209,18 @@ mod tests {
         assert!(!text.contains("grooves") && !text.contains("hand_place"));
         assert_eq!(Patch::from_json(kind, text.as_bytes()), Ok(patch));
         assert_eq!(Patch::from_json(Kind::Roots, text.as_bytes()), Err(PatchError::Kind("dubwise".into())));
+    }
+
+    #[test]
+    fn the_least_a_file_can_say_is_enough_for_all_five() {
+        // Written by hand or by something else: what it is for, and nothing more.
+        for kind in Kind::ALL {
+            let text = format!(r#"{{"format":"dsds.strings","kind":"{}","name":"By hand"}}"#, kind.key());
+            let read = Patch::from_json(kind, text.as_bytes()).unwrap();
+            assert_eq!((read.kind, read.name.as_str()), (kind, "By hand"));
+        }
+        let effect = Patch::from_json(Kind::Dubwise, br#"{"format":"dsds.strings","kind":"dubwise"}"#).unwrap();
+        assert!(effect.values == Patch::init(Kind::Dubwise).values, "nothing was said, so nothing is turned");
     }
 
     #[test]
