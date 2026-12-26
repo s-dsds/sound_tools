@@ -7,9 +7,37 @@ use super::random::Dice;
 use super::settings::{KeyMode, RightMode};
 use super::styles::{self, Again, Manner, RightKey};
 use super::walk::key_of;
-use super::{cx, Player, Repeat, Slot};
+use super::{cx, Player, Slot};
 use crate::kind::RIGHT_KEY;
 use crate::patch::{Part, Stroke, GROOVES};
+
+/// A stroke that goes on by itself.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Repeat {
+    pub(super) first: Gesture,
+    /// Frames from one to the next.
+    pub(super) every: f64,
+    pub(super) count: u32,
+    /// Its last strokes came while the left hand held nothing.
+    pub(super) rests: bool,
+}
+
+impl Repeat {
+    pub(super) fn next(&self) -> u64 {
+        self.first.at + (f64::from(self.count + 1) * self.every).round() as u64
+    }
+    /// The pulse goes on after a rest, however long: from a stroke that was missed by no more than
+    /// `late` frames, or else from the next one.
+    pub(super) fn resume(&mut self, now: u64, late: u64) {
+        if std::mem::take(&mut self.rests) {
+            self.count = (now.saturating_sub(self.first.at) as f64 / self.every) as u32;
+            let missed = Self { count: self.count.saturating_sub(1), ..*self };
+            if self.count > 0 && missed.next() + late >= now {
+                self.count -= 1;
+            }
+        }
+    }
+}
 
 impl Player {
     pub(super) fn press_right(&mut self, key: u8, velocity: f32) {
@@ -30,9 +58,8 @@ impl Player {
             }
             return;
         }
-        self.right.press(key, velocity, self.frame);
-        self.right_used = true;
         let Some(r) = styles::right(self.kind, i) else {
+            // This one only stops the strings. The next key of the left hand strikes as ever.
             self.repeat = None;
             let cx = cx!(self);
             for s in 0..self.kind.tuning().len() {
@@ -40,6 +67,8 @@ impl Player {
             }
             return;
         };
+        self.right.press(key, velocity, self.frame);
+        self.right_used = true;
         let (style, mut manner) = match (r.manner, r.style) {
             (Some(m), Some(style)) => (style, m),
             _ => self.manner(velocity),
@@ -146,6 +175,12 @@ impl Player {
         let Some(mut repeat) = self.repeat else { return };
         let at = repeat.next();
         let first = repeat.first;
+        if self.left.last().is_none() {
+            // Between two chords the wrist goes on, over nothing.
+            (repeat.count, repeat.rests) = (repeat.count + 1, true);
+            self.repeat = Some(repeat);
+            return;
+        }
         if first.until.is_some_and(|u| u <= at + self.frames(0.02)) {
             self.repeat = None;
             return;
@@ -171,6 +206,6 @@ impl Player {
             g.manner = self.finger(first.manner, back);
         }
         self.play(g);
-        self.repeat = Some(Repeat { count: repeat.count, ..repeat });
+        self.repeat = Some(repeat);
     }
 }

@@ -1,7 +1,8 @@
 //! The foot on the wah pedal.
 //!
 //! The pedal always goes from the heel side to the toe side of where the Pedal knob has it, by
-//! Depth; what makes it move is the player's choice.
+//! Depth; what makes it move is the player's choice. Wheels move all of that along, so they are
+//! heard at any Depth.
 
 use super::action::Action;
 use super::gesture::Cx;
@@ -35,8 +36,8 @@ struct Travel {
 }
 
 fn travel(s: &Settings, wheel: f32) -> Travel {
-    let pedal = (s.pedal + wheel).clamp(0.0, 1.0);
-    Travel { pedal, low: pedal * (1.0 - s.depth), high: pedal + (1.0 - pedal) * s.depth }
+    let at = |place: f32| (place + wheel).clamp(0.0, 1.0);
+    Travel { pedal: at(s.pedal), low: at(s.pedal * (1.0 - s.depth)), high: at(s.pedal + (1.0 - s.pedal) * s.depth) }
 }
 
 /// Where it is while nothing moves it.
@@ -79,8 +80,8 @@ impl Foot {
     /// A step of a pattern with a wah line, whether it plays or not.
     pub fn step(&mut self, cx: &Cx, hands: &mut Hands, wheel: f32, at: u64, wah: f32) {
         if cx.s.wah && cx.s.motion == Motion::Groove {
-            let t = travel(cx.s, wheel);
-            go(hands, at, (t.pedal + (wah - t.pedal) * cx.s.depth).clamp(0.0, 1.0), cx.s.foot);
+            let drawn = cx.s.pedal + (wah - cx.s.pedal) * cx.s.depth;
+            go(hands, at, (drawn + wheel).clamp(0.0, 1.0), cx.s.foot);
         }
     }
 

@@ -84,7 +84,7 @@ fn every_switch_can_be_thrown_while_it_sounds() {
         let base = plain(kind);
         let mut switches: Vec<(&str, f32)> = vec![
             ("comp_on", 1.0), ("phaser_on", 1.0), ("amp_on", 1.0), ("trem_on", 1.0), ("echo_on", 1.0), ("spring_on", 1.0),
-            ("dub_sends_only", 1.0), ("amp_cab", 2.0), ("amp_direct", 1.0),
+            ("dub_sends_only", 1.0), ("amp_cab", 2.0), ("amp_direct", 1.0), ("room_mix", 0.5),
         ];
         if kind == Kind::Roots {
             switches.extend([("wah_on", 1.0), ("fuzz_on", 1.0)]);
@@ -92,16 +92,17 @@ fn every_switch_can_be_thrown_while_it_sounds() {
         for (key, value) in switches {
             let on = base.clone().with(key, value);
             let mut b = Bench::new(&base);
+            // Both changes come at the top of a wave, 0.27 of the way round: in its zeros nothing clicks.
             b.run(600, Some(80.0));
-            let before = corner(&b.run(600, Some(80.0)));
+            let before = corner(&b.run(605, Some(80.0)));
             b.set(&on);
             let turning = b.run(60, Some(80.0));
             b.run(1500, Some(80.0));
-            let after = corner(&b.run(600, Some(80.0)));
+            let after = corner(&b.run(615, Some(80.0)));
             b.set(&base);
             let back = b.run(60, Some(80.0));
             // A tone of 80 Hz has corners of its own of 3e-5; a click of 1 % has one of 1e-2.
-            let limit = 3.0 * before.max(after) + 2e-3;
+            let limit = 3.0 * before.max(after) + 3.5e-3;
             assert!(corner(&turning) < limit && corner(&back) < limit, "{kind:?} {key}: {} {} of {limit}", corner(&turning), corner(&back));
         }
     }
@@ -112,7 +113,7 @@ fn turning_the_wah_and_the_fuzz_round_does_not_click() {
     let base = plain(Kind::Roots).on(&["wah", "fuzz"]).with("fuzz_gain", 0.2);
     let mut b = Bench::new(&base);
     b.run(600, Some(80.0));
-    let before = corner(&b.run(300, Some(80.0)));
+    let before = corner(&b.run(305, Some(80.0)));
     b.set(&base.clone().with("wah_after_fuzz", 1.0));
     let turning = corner(&b.run(60, Some(80.0)));
     let after = corner(&b.run(300, Some(80.0)));

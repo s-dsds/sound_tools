@@ -179,16 +179,13 @@ impl Chord {
             };
             named(name)
         };
-        let quality = if scale == HARMONIC && at == 7 {
-            named(if rich { "7b9" } else { "" })
-        } else if scale == HARMONIC && at == 11 {
-            named(if rich { "dim7" } else { "dim" })
-        } else if let Some(d) = steps.iter().position(|s| *s == at) {
-            of_degree(d)
-        } else {
-            // Every scale here has a note half a step over each gap; the last gap is under the root.
-            of_degree(steps.iter().position(|s| *s == at + 1).unwrap_or(0))
+        let belongs = |at: u8| match at {
+            7 if scale == HARMONIC => Some(named(if rich { "7b9" } else { "" })),
+            11 if scale == HARMONIC => Some(named(if rich { "dim7" } else { "dim" })),
+            _ => steps.iter().position(|s| *s == at).map(of_degree),
         };
+        // Every scale here has a note half a step over each gap; the last gap is under the root.
+        let quality = belongs(at).or_else(|| belongs(at + 1)).unwrap_or_else(|| of_degree(0));
         Self::new(note, quality)
     }
 
@@ -390,6 +387,8 @@ mod tests {
         let h = row(9, 4, false);
         assert_eq!([&h[0], &h[7], &h[10], &h[11]], ["Am", "E", "G", "Abdim"]);
         assert_eq!(row(9, 4, true)[7], "E7b9");
+        // Half a step under a chord of its own is that very chord.
+        assert_eq!((h[6].as_str(), row(9, 4, true)[6].as_str(), h[4].as_str()), ("Eb", "Eb7b9", "C#m"));
     }
 
     #[test]

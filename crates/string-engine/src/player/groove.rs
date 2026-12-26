@@ -19,6 +19,8 @@ const HAIR: f64 = 1e-3;
 const LONGEST_LEAD: f64 = 0.15;
 /// A new song position off by more than this many beats is a jump, not a tempo that moves.
 const JUMP: f64 = 0.05;
+/// Two steps this close to each other, in seconds, are one.
+const SAME: f64 = 0.004;
 /// Farthest a player misses a beat, in seconds, with Human all the way up.
 const LOOSE: f64 = 0.006;
 
@@ -38,12 +40,15 @@ pub struct Clock {
     song: Line,
     own: Line,
     pub running: bool,
+    /// Frames that patterns are behind the song. Keys can only be heard so much later than they are
+    /// pressed, and those on a beat are to be there before its step is.
+    pub lag: u64,
 }
 
 impl Clock {
     pub fn new(sample_rate: f64) -> Self {
         let zero = Line { frame: 0, beat: 0.0 };
-        Self { sample_rate, rate: 120.0 / 60.0 / sample_rate, song: zero, own: zero, running: false }
+        Self { sample_rate, rate: 120.0 / 60.0 / sample_rate, song: zero, own: zero, running: false, lag: 0 }
     }
 
     fn at(&self, line: &Line, frame: u64) -> f64 {
@@ -65,12 +70,15 @@ impl Clock {
         beats / self.rate
     }
 
-    /// Tempo and song position at `now`. True if the song starts, stops or jumps.
-    pub fn set(&mut self, bpm: f64, beat: Option<f64>, now: u64) -> bool {
+    /// Tempo and song position at `now`. True if the song starts, stops or jumps. `follows`: our own
+    /// count is that of the song, and goes on where the song stops.
+    pub fn set(&mut self, bpm: f64, beat: Option<f64>, now: u64, follows: bool) -> bool {
         let bpm = if bpm.is_finite() && bpm > 0.0 { bpm.clamp(10.0, 999.0) } else { 120.0 };
         let rate = bpm / (60.0 * self.sample_rate);
         let beat = beat.filter(|b| b.is_finite() && b.abs() < 1e9);
         let (song, own) = (self.at(&self.song, now), self.at(&self.own, now));
+        // Where the song is by the host's count.
+        let due = self.at(&self.song, now + self.lag);
         if rate != self.rate {
             // Only then, or our own count would collect a rounding error from every block.
             self.own = Line { frame: now, beat: own };
@@ -79,11 +87,11 @@ impl Clock {
         let was = std::mem::replace(&mut self.running, beat.is_some());
         match beat {
             Some(beat) => {
-                self.song = Line { frame: now, beat };
-                !was || (beat - song).abs() > JUMP
+                self.song = Line { frame: now + self.lag, beat };
+                !was || (beat - due).abs() > JUMP
             }
             None => {
-                if was {
+                if was && follows {
                     // The song stops, the player is not done: on from here.
                     self.own = Line { frame: now, beat: song };
                 }
@@ -94,7 +102,7 @@ impl Clock {
 
     /// A phrase starts.
     pub fn start(&mut self, now: u64) {
-        self.own = Line { frame: now, beat: 0.0 };
+        self.own = Line { frame: now + self.lag, beat: 0.0 };
     }
 }
 
@@ -106,7 +114,7 @@ pub struct Due {
     /// The frame it is meant for, with Feel and all.
     pub at: u64,
     /// The frame it is written on.
-    written: u64,
+    pub written: u64,
     /// Its number, counted from the start of the song.
     pub index: i64,
     /// Its place in the pattern.
@@ -164,7 +172,10 @@ impl Reading<'_> {
         let length = self.clock.frames(self.step());
         let exact = self.clock.frame(s.key_sync, self.beat(index));
         let miss = f64::from(Dice::new(s.seed, index).miss(MISS) * s.human) * LOOSE;
+        // Only a player who means to run ahead is ever early: whoever changes a chord on the beat
+        // gets there with the beat, and a step before it would be struck on the old one.
         let at = exact + (s.feel + miss) * sample_rate;
+        let at = if s.feel < 0.0 { at } else { at.max(exact) };
         let lead = if step.on { (lead(self.kind, &step, s) * sample_rate).min(0.8 * length) } else { 0.0 };
         let frame = |x: f64| (x - HAIR).ceil().max(0.0) as u64;
         Due {
@@ -201,12 +212,26 @@ impl Stepper {
         }
         self.next = next;
         self.grid = Some(self.counted_by(r));
-        // A loop of the song comes back to what was already played a little early.
-        if let Some(last) = self.last.take() {
-            if last.written >= now && last.place == r.due(next).place {
-                self.next += 1;
-            }
+        // A loop of the song comes back to a beat that was already played a little early. The place
+        // in the pattern may be another one, if the loop is shorter than that. That step is still the
+        // last one, should there be a new chord for it.
+        let near = |other: u64| other.abs_diff(r.due(next).written) as f64 <= SAME * r.clock.sample_rate;
+        let covers = |last: &Due| last.written >= now && near(last.written);
+        self.last = self.last.filter(covers);
+        if self.last.is_some() {
+            self.next += 1;
         }
+    }
+
+    /// Time went by, up to `now`, and nobody asked: goes on from there. What was meant for `since`
+    /// or later is still remembered, as if it had been played to nobody.
+    pub fn wake(&mut self, r: &Reading, now: u64, since: u64) {
+        self.last = None;
+        self.seek(r, now);
+        while r.due(self.next).frame < now {
+            self.next += 1;
+        }
+        self.last = (1..=3).map(|back| r.due(self.next - back)).find(|d| d.step.on && d.at >= since);
     }
 
     fn counted_by(&self, r: &Reading) -> (u8, Grid, u64, bool) {

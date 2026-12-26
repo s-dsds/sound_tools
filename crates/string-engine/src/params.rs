@@ -464,8 +464,9 @@ fn starts(kind: Kind) -> &'static [(&'static str, f32)] {
         Kind::Roots => &[
             ("hand_place", 0.2), ("hand_hard", 0.2), ("hand_dig", 0.4), ("hand_mute", 0.15), ("strings_bright", 0.4),
             ("strings_sustain", 0.3), ("strings_action", 0.15), ("strings_sympathy", 0.0), ("pickup_tone", 0.35),
-            ("amp_model", 3.0), ("amp_cab", 5.0), ("amp_direct", 0.35), ("comp_on", 1.0), ("comp_amount", 0.3),
-            ("comp_speed", 0.25), ("room_mix", 0.0), ("master_weight", 0.35), ("master_width", 0.3), ("echo_tone", 0.35),
+            ("amp_model", 3.0), ("amp_cab", 5.0), ("amp_direct", 0.35), ("comp_on", 1.0), ("comp_amount", 0.2),
+            ("comp_speed", 0.25), ("room_mix", 0.0), ("echo_tone", 0.35), ("master_volume", -7.5), ("master_weight", 0.35),
+            ("master_width", 0.3),
         ],
     }
 }

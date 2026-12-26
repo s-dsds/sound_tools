@@ -69,9 +69,10 @@ pub fn spec(kind: Kind, strings: usize, string: usize) -> StringSpec {
         Kind::Upright => StringSpec::for_upright(strings, string),
         Kind::Roots => StringSpec::for_bass(strings, string),
         Kind::Offbeat | Kind::Wacka => {
-            // The same strings on a shorter neck, tuned to the same notes, are slacker.
+            // The same strings on a shorter neck, tuned to the same notes, are slacker. Off the test
+            // bench, with a hand holding the neck, they do not ring for as long.
             let long = StringSpec::for_guitar(strings, string);
-            StringSpec { length: kind.scale_length(), ..long }
+            StringSpec { length: kind.scale_length(), sustain: 0.6 * long.sustain, ..long }
         }
     }
 }

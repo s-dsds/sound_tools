@@ -1001,6 +1001,7 @@ version = "0.1.0"
 dependencies = [
  "amp-kit",
  "bass-fx",
+ "drum-synth",
  "dsp-kit",
  "serde_json",
  "string-model",

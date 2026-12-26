@@ -1,23 +1,16 @@
-//! Wacka: the funk guitars with a foot on the pedal.
+//! Wacka: the funk guitars of the seventies, most of them with a foot on the pedal.
+//!
+//! The hand runs in sixteenths, down on the eighths and up between them, whether it hits anything
+//! or not; what makes the groove is where the fingers press. In patterns with a drawn wah line the
+//! pedal opens where the chord is. Volumes are measured: a chord at a velocity of 0.8 is near
+//! -18 LUFS in all of them (`examples/preset-check`).
 
-use crate::kind::Kind;
-use crate::patch::{Grid, Patch};
+mod funk;
+mod grooves;
+mod leads;
+
+use crate::patch::Patch;
 
 pub fn all() -> Vec<Patch> {
-    vec![
-        // Hold a chord: the hand never stops, the foot opens where the chord is.
-        Patch::named(Kind::Wacka, "Wacka Chicka", "Funk")
-            .on(&["groove"])
-            .pick("wah_motion", "Groove")
-            .all(&[("wah_depth", 1.0), ("wah_foot", 45.0), ("groove_ghosts", 0.45), ("groove_vary", 0.1)])
-            .plays(
-                0,
-                "Wacka chicka",
-                Grid::Sixteenth,
-                "stab>*88%30 scratch<*50%35 scratch>*55%55 scratch<*50%70 |
-                 scratch>*60%25 scratch<*55%45 stab<*86%90 scratch<*45%60 |
-                 scratch>*55%30 stab<*72%75 scratch>*50%50 scratch<*50%35 |
-                 scratch>*60%25 scratch<*55%55 stab<*90%95 scratch<*45%50",
-            ),
-    ]
+    [grooves::all(), funk::all(), leads::all()].concat()
 }

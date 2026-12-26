@@ -311,6 +311,34 @@ fn the_display_is_told_what_is_played() {
 }
 
 #[test]
+fn a_stroke_too_short_to_ring_is_shown_too() {
+    for kind in Kind::ALL {
+        let mut t = Telemetry::default();
+        let mut shows = |p: &Stage| {
+            p.p.show(&mut t);
+            t.style
+        };
+        let name = if kind.is_guitar() { "scratch" } else { "ghost" };
+        let (short, short_key) = (style(kind, name), style_key(kind, name));
+        let other = style(kind, "slide");
+        let mut p = Stage::with(kind, &[]);
+        let key = kind.tuning()[0] + 5;
+        // Struck with its style key, which is up again at once: the pad stays lit for a moment.
+        p.on(short_key, 0.8).on(key, 0.8).seconds(0.02);
+        p.off(short_key).seconds(0.1);
+        assert_eq!(shows(&p), short, "{kind:?}, 0.12 s after it");
+        p.seconds(0.06);
+        assert_eq!(shows(&p), 0, "{kind:?}: over, and the next key plays the style that is set");
+        // Not for longer than until the next stroke.
+        p.off(key).seconds(0.3);
+        p.on(short_key, 0.8).on(key, 0.8).seconds(0.02);
+        p.off(short_key).off(key).seconds(0.03);
+        p.on(style_key(kind, "slide"), 0.8).on(key, 0.8).seconds(0.03);
+        assert_eq!(shows(&p), other, "{kind:?}");
+    }
+}
+
+#[test]
 fn a_drop_dives_and_opens_the_echo_for_a_while() {
     let kind = Kind::Roots;
     for key in [28, 33, 40] {

@@ -150,9 +150,8 @@ impl Hum {
     }
 }
 
-/// Mends the pull on the bridge where a string falls asleep. A string under a hand is not back in the
-/// middle by then, so its last bit of pull is gone from one frame to the next, and the box would thump.
-/// The strings run faster than the sound, so that step comes smeared over a dozen frames. For so long
+/// Mends the pull on the bridge where a string is cut off. All its pull is gone from one frame to the
+/// next, and the box would thump. (One that falls asleep fades by itself.) The strings run faster than the sound, so that step comes smeared over a dozen frames. For so long
 /// the pull just goes on the way it went, and from there the difference fades, too slowly to be heard.
 #[derive(Clone, Copy, Debug)]
 pub struct Mend {
@@ -178,9 +177,9 @@ impl Mend {
         self.coast == 0 && self.left == 0.0
     }
 
-    /// `slept`: a string fell asleep somewhere in `x`.
-    pub fn mend(&mut self, x: &mut [f32], slept: bool) {
-        let start = if slept { self.step(x) } else { usize::MAX };
+    /// `cut`: a string was cut off right before `x`.
+    pub fn mend(&mut self, x: &mut [f32], cut: bool) {
+        let start = if cut { self.step(x) } else { usize::MAX };
         for (i, x) in x.iter_mut().enumerate() {
             if i == start && self.coast == 0 {
                 self.coast = Self::COAST;

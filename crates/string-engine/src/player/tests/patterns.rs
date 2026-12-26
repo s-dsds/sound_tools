@@ -3,7 +3,7 @@
 use super::*;
 
 /// On stage with one pattern that runs with the song from beat 0.
-fn stage(kind: Kind, groove: Groove, values: &[(&str, f32)]) -> Stage {
+pub(super) fn stage(kind: Kind, groove: Groove, values: &[(&str, f32)]) -> Stage {
     let patch = values.iter().fold(plain(kind).groove(0, groove).with("groove_on", 1.0), |p, (key, v)| p.with(key, *v));
     let mut stage = Stage::new(&patch);
     stage.song = Some(0.0);
@@ -20,12 +20,12 @@ fn degrees(degrees: &[Degree]) -> Groove {
     g
 }
 
-fn frame(beat: f64, bpm: f64) -> f64 {
+pub(super) fn frame(beat: f64, bpm: f64) -> f64 {
     beat * 60.0 / bpm * RATE
 }
 
 /// The first strike of every stroke. Strings of one follow each other in a few ms.
-fn strokes(p: &Stage) -> Vec<u64> {
+pub(super) fn strokes(p: &Stage) -> Vec<u64> {
     let mut all: Vec<u64> = p.strikes().iter().map(|s| s.0).collect();
     all.dedup_by(|b, a| *b - *a < ms(20.0));
     all

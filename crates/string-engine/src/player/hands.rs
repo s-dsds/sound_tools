@@ -32,6 +32,8 @@ pub struct Course {
 
 /// Seconds a string takes to die that a finger leaves for another one.
 const LEFT: f32 = 0.08;
+/// The same for a note of a step that is to be on another chord after all.
+const MISTAKEN: f32 = 0.03;
 /// So long a finger rests on a node: what it damps needs a few swings to be gone.
 const NODE: f32 = 0.09;
 /// A slide leaves the first fret after so long, or it would not be heard as one.
@@ -145,9 +147,11 @@ impl Hands {
             at = chord;
         }
         let last = self.sweep(cx, &plan, at, u64::MAX);
+        // The step of a pattern is as long as it is from its chord on, not from the scratch.
+        let late = at - plan.at;
         let at = at.max(cx.now);
-        self.end(cx, &plan, at, last);
-        if !g.joins {
+        self.end(cx, &plan, at, last, late);
+        if g.joins.is_none() {
             self.put(at, Event::Stroke { style: g.style, up: g.up, place: cx.s.place + m.place });
             self.besides(cx, g, plan.over, at);
         }
@@ -163,6 +167,11 @@ impl Hands {
             }
             if p.rings[s] {
                 self.courses[s].holder = g.holder;
+                // Let go of with the old keys, and wanted by the new ones.
+                if let Some(l) = self.courses[s].leaves.filter(|l| *l >= cx.now) {
+                    self.call_off(s, l);
+                    self.touch(cx, g, s, cx.now);
+                }
                 continue;
             }
             // In the same place, and not on its way off the string.
@@ -194,8 +203,8 @@ impl Hands {
                     self.finish(cx, s, l.max(start));
                 }
             } else {
-                // Notes join up: the old one goes as the new one comes.
-                self.quiet(cx, s, at.max(start), LEFT);
+                // Notes join up: the old one goes as the new one comes, and what was a mistake at once.
+                self.quiet(cx, s, at.max(start), if g.known && g.joins.is_some() { MISTAKEN } else { LEFT });
             }
         }
     }
@@ -261,7 +270,7 @@ impl Hands {
         for i in 0..count {
             let s = if guitar { first + i } else { first.saturating_sub(i).max(to) };
             let t = at - (at - start) * (count - i) as u64 / count as u64;
-            if g.keep && self.sounds(s) || g.joins && t < cx.now {
+            if g.keep && self.sounds(s) || g.joins.is_some() && t < cx.now {
                 continue;
             }
             self.call_off(s, t);
@@ -293,11 +302,13 @@ impl Hands {
         let across = across.min(most as f64);
         // Slides and the like are of the whole hand: as far as the lowest finger can go.
         let room = shape.position() - 1;
+        // A step that goes on to another chord has its other strings struck one by one, too.
+        let from = if g.known && g.joins.is_some() { at.max(cx.now) } else { at };
         let mut last = at.max(cx.now);
         for (i, &s) in strings.iter().enumerate() {
             let u = if n > 1 { i as f64 / (n - 1) as f64 } else { 0.0 };
             // A swinging arm gets faster on its way.
-            let t = at + (across * u * (1.25 - 0.25 * u)).round() as u64;
+            let t = from + (across * u * (1.25 - 0.25 * u)).round() as u64;
             let past = t < cx.now;
             let t = t.max(cx.now);
             last = last.max(t);
@@ -307,7 +318,7 @@ impl Hands {
                 Some(fret) if p.rings[s] => self.refinger(cx, g, s, fret, room),
                 Some(fret) => self.pluck(cx, g, s, fret, room, weight, at, t, i as u32),
                 // Went by before the keys were all there: too late for a string that only clicks.
-                None if past && g.joins => {
+                None if past && g.joins.is_some() => {
                     if self.sings(s) {
                         self.quiet(cx, s, cx.now, LEFT);
                     }
@@ -366,7 +377,8 @@ impl Hands {
                 let there = if g.known { g.at } else { first + cx.frames(cx.s.slide) };
                 let leaves = first.max(t + cx.frames(REST));
                 let seconds = cx.seconds(there.saturating_sub(leaves)).max(0.03);
-                then = Some((leaves, Action::Stop { string, fret: to, how: Landing::Slide(seconds), noise: 0.8 * noise }));
+                let noise = cx.s.level(g.level) * noise;
+                then = Some((leaves, Action::Stop { string, fret: to, how: Landing::Slide(seconds), noise }));
             }
             (Into::Hammer { frets, after }, _) if below(frets) >= 1.0 || alone && fret >= 1 => {
                 // One finger can come down on an open string too.
@@ -374,7 +386,7 @@ impl Hands {
                 self.push(t, under(frets));
                 start = to - frets;
                 let lands = at.max(cx.now) + cx.frames(after);
-                let how = Landing::Hammer(0.55 + 0.35 * cx.s.level(g.level));
+                let how = Landing::Hammer((0.1 + 0.93 * cx.s.level(g.level)).min(0.9));
                 then = Some((lands.max(t + 1), Action::Stop { string, fret: to, how, noise: 0.5 * noise }));
             }
             // Nothing to slide from under the first fret but the open string.
@@ -459,7 +471,7 @@ impl Hands {
             }
             _ => {}
         }
-        if cx.s.vibrato > 0.0 && g.manner.grip == Grip::Press && g.manner.length == Length::Held && !g.joins {
+        if cx.s.vibrato > 0.0 && g.manner.grip == Grip::Press && g.manner.length == Length::Held && g.joins.is_none() {
             // A finger lands first and rocks then.
             self.queue.cancel(|frame, a| frame >= at && matches!(a, Action::Vibrato { .. }));
             let hz = cx.s.vib_rate;

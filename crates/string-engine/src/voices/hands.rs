@@ -5,10 +5,10 @@ use crate::kind::Kind;
 use crate::player::{Landing, Strike, Tool};
 use string_model::{Pluck, StringVoice, Tip, Touch};
 
-/// How hard the fingers of the left hand come down. The flat old strings of Roots must not clack.
-const LANDS: [f32; Kind::ALL.len()] = [0.6, 1.0, 1.0, 0.2];
+/// How hard the fingers of the left hand come down.
+const LANDS: [f32; Kind::ALL.len()] = [0.6, 1.0, 1.0, 0.4];
 /// How much of its foam lies on a string of Roots while it slides from fret to fret.
-const SLIDES: f64 = 0.25;
+const SLIDES: f64 = 0.2;
 /// Slower slides than this, falls and dives, are to ring.
 const QUICK: f32 = 0.25;
 /// How hard the right hand plucks along, softly, when the left hammers, pulls or slides a string that
@@ -17,6 +17,10 @@ const HELP: [f32; Kind::ALL.len()] = [0.4, 0.3, 0.32, 0.36];
 /// Loudness of the noises of fingers: on the bridge of the double bass in newtons, on the others in
 /// what a pickup gives.
 const HANDS: [f32; Kind::ALL.len()] = [1.5, 0.02, 0.02, 0.02];
+/// How firmly fingers lie on a dead string. On a guitar with all their weight they would be one more
+/// place that stops it, and the piece from there to the bridge would ring; on the thick strings of a
+/// bass so do any at all, and the damping alone makes them dead.
+const LIE: [f64; Kind::ALL.len()] = [0.0, 0.85, 0.85, 0.0];
 /// The skin of a finger that leaves the string: Hz, seconds, loudness as above.
 const SKIN: [(f64, f64, f32); Kind::ALL.len()] =
     [(900.0, 0.022, 60.0), (1500.0, 0.01, 0.2), (1500.0, 0.01, 0.2), (850.0, 0.02, 0.35)];
@@ -36,11 +40,12 @@ impl Voices {
         string.damp(None);
         string.touch(FINGERS, Touch::NONE);
         (c.hold, c.slide) = (Hold::Free, None);
+        // A finger that lands makes a whole note of a harmonic.
+        c.harmonic = 1.0;
         let to = f64::from(fret);
         match how {
             Landing::Set => {
                 string.touch(NODE, Touch::NONE);
-                c.harmonic = 1.0;
                 c.push = Ramp::default();
                 string.bend(self.bend.into());
                 string.stop(to);
@@ -56,7 +61,8 @@ impl Voices {
             Landing::Slide(seconds) => {
                 // What the hand's own knob says is in the string already.
                 let loud = if self.setup.noise > 0.0 { noise / self.setup.noise } else { 0.0 };
-                Self::help(self.kind, string, c.swing, from, 0.6);
+                // A note that was struck softly is not to get louder on its way.
+                Self::help(self.kind, string, c.swing, from, 0.3 + 0.3 * (c.struck / 0.5).min(1.0));
                 string.slide(to, seconds.into(), loud.into());
                 if self.kind == Kind::Roots && seconds < QUICK {
                     string.touch(FINGERS, Touch::foam(SLIDES));
@@ -86,7 +92,11 @@ impl Voices {
         if next == now {
             return;
         }
-        self.rigs[now].string(s).damp(Some(0.05));
+        // The bow may still be on its way off the string: nobody would come back to take it away.
+        self.courses[s].bow = None;
+        let left = self.rigs[now].string(s);
+        left.bow(None);
+        left.damp(Some(0.05));
         self.courses[s].rig = next;
         let string = self.rigs[next].string(s);
         if !string.is_idle() {
@@ -157,7 +167,7 @@ impl Voices {
             // A dead string is an open one with fingers lying where they last held it. Stopped short
             // it would only be another note.
             string.stop(0.0);
-            string.touch(FINGERS, Touch::fingers(whole * 2f64.powf(-f64::from(c.fret.max(2.0)) / 12.0), 1.0));
+            string.touch(FINGERS, Touch::fingers(whole * 2f64.powf(-f64::from(c.fret.max(2.0)) / 12.0), LIE[self.kind as usize]));
         }
         if strike.tool == Tool::Palm {
             string.strike(&touch::slap(strike));
@@ -175,6 +185,7 @@ impl Voices {
         }
         if c.hold == Hold::Free {
             self.lead = s;
+            c.struck = strike.strength;
         }
     }
 
@@ -193,6 +204,7 @@ impl Voices {
         v.go(0.05 * 14f32.powf(speed.clamp(0.0, 1.0)), steps);
         press.go(force, steps);
         c.bow = Some((v, press, place));
+        c.struck = 1.0;
         self.lead = s;
     }
 }

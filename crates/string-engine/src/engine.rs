@@ -78,12 +78,16 @@ impl Engine {
         let values = params::defaults(kind);
         // What the player looks up as it goes is made on first use: now.
         let _ = params::exposed(kind);
+        let mut player = Player::new(kind, sr);
+        // Keys count from the next step on. So do the beats of patterns, or the step on a beat would
+        // be struck before the chord that comes with it is known.
+        player.lag(STEP as u64);
         Self {
             kind,
             sample_rate: sr,
             values,
             sound: Sound::new(kind, &values),
-            player: Player::new(kind, sr),
+            player,
             voices: Voices::new(kind, sr, &Setup::new(kind, &values)),
             rack: Rack::new(kind, sr),
             bpm: 120.0,
@@ -165,7 +169,10 @@ impl Engine {
     /// Tempo, and the song position in beats at the start of the next block; None: not running.
     pub fn transport(&mut self, bpm: f64, beat: Option<f64>) {
         if bpm.is_finite() {
-            self.bpm = bpm.clamp(5.0, 999.0);
+            let bpm = bpm.clamp(5.0, 999.0);
+            // The first echo after a rest is to be on the new beat, not on its way there.
+            self.stale |= self.asleep && bpm != self.bpm;
+            self.bpm = bpm;
         }
         let beat = beat.filter(|b| b.is_finite());
         self.runs = beat.is_some();
@@ -231,19 +238,16 @@ impl Engine {
         if std::mem::take(&mut self.stale) {
             // Nothing sounds, so nothing has to glide: least of all the tape to its new speed.
             self.rack.reset();
+            self.voices.settle();
         }
-        self.catch_up();
-    }
-
-    /// The player did not hear the time go by.
-    fn catch_up(&mut self) {
-        self.player.transport(self.bpm, self.runs.then_some(self.beat));
+        self.player.wake();
     }
 
     fn step(&mut self) {
         self.used = 0;
         if self.asleep {
             self.beat += self.bpm * self.beats;
+            self.player.pass(STEP);
             return;
         }
         for (now, target) in self.wheels.iter_mut().zip([TONE, ECHO, TREMOLO]) {
@@ -258,7 +262,9 @@ impl Engine {
         let plays = !player.is_idle();
         voices.begin(tone, plays);
         // Between all_off and silence the player waits: what it does next is not to be cut off.
-        if !self.closing {
+        if self.closing {
+            player.pass(STEP);
+        } else {
             player.advance(STEP, |at, action| match action {
                 Action::Foot { to, seconds } => rack.foot(to, seconds),
                 Action::Splash { strength } => rack.splash(strength),
@@ -291,7 +297,6 @@ impl Engine {
         }
         if self.gate == 0.0 {
             self.clear();
-            self.catch_up();
         }
     }
 

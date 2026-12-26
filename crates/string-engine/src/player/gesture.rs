@@ -66,8 +66,9 @@ pub struct Gesture {
     pub holder: Holder,
     /// Strings it is not about ring on (double stops).
     pub keep: bool,
-    /// The same stroke again, with keys that came a moment later: what is right already stays.
-    pub joins: bool,
+    /// The same stroke again, with keys that came a moment later, and the frame it began at: what
+    /// it has struck already is not struck again.
+    pub joins: Option<u64>,
     /// The hand slides from where it is, in so many seconds, instead of being put there.
     pub slides: Option<f32>,
     /// Frames of a sixteenth.

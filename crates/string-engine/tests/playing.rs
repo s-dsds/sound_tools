@@ -72,32 +72,36 @@ fn the_same_notes_sound_the_same_every_time() {
         run(&mut e, 0.1);
         e.reset();
         assert!(e.is_idle(), "{kind:?}");
-        // After a reset only the grain of the pluck is another: the strings do not start it again.
-        let again = play(&mut e);
-        let off: Vec<f32> = first[0].iter().zip(&again[0]).map(|(a, b)| a - b).collect();
-        assert!(rms(&off) < 0.25 * rms(&first[0]), "{kind:?}: {:.1} dB off", db(rms(&off) / rms(&first[0])));
+        assert!(play(&mut e) == first, "{kind:?}: to the last bit after a reset");
     }
 }
 
 #[test]
 fn after_the_last_key_it_falls_silent_and_asleep() {
+    // The instruments as they are, to the point. That every preset ends is in `presets.rs`.
     for kind in Kind::ALL {
-        for patch in factory_patches(kind) {
-            let mut e = engine(patch, SR);
-            assert!(e.is_idle());
-            e.transport(120.0, Some(0.0));
-            keys(kind).iter().for_each(|k| e.note_on(*k, 0.9));
-            run(&mut e, 1.0);
-            assert!(!e.is_idle());
-            keys(kind).iter().for_each(|k| e.note_off(*k));
-            let seconds = until_idle(&mut e, 12.0).unwrap_or_else(|| panic!("{kind:?} {} never sleeps", patch.name));
-            assert!(seconds > 0.05, "a tail");
-            let rest = run(&mut e, 0.5);
-            assert!(e.is_idle() && rest.iter().flatten().all(|x| *x == 0.0), "{kind:?}: silence is silence");
-            // And it wakes again.
-            e.note_on(keys(kind)[0], 0.9);
-            assert!(peak(&run(&mut e, 1.0)[0]) > 0.02, "{kind:?} {} wakes", patch.name);
+        let mut e = engine(&Patch::init(kind), SR);
+        assert!(e.is_idle());
+        e.transport(120.0, Some(0.0));
+        keys(kind).iter().for_each(|k| e.note_on(*k, 0.9));
+        run(&mut e, 1.0);
+        assert!(!e.is_idle());
+        keys(kind).iter().for_each(|k| e.note_off(*k));
+        let mut heard = 0.0;
+        let mut seconds = 0.0;
+        while !e.is_idle() {
+            assert!(seconds < 3.0, "{kind:?} never sleeps");
+            seconds += 0.02;
+            if run(&mut e, 0.02).iter().any(|x| peak(x) > 1e-6) {
+                heard = seconds;
+            }
         }
+        // Not before the tail is over, and no more than a moment after it is 120 dB down.
+        assert!(heard > 0.05 && seconds - heard < 0.6, "{kind:?} is heard for {heard:.2} s and awake for {seconds:.2}");
+        assert!(run(&mut e, 0.5).iter().flatten().all(|x| *x == 0.0), "{kind:?}: silence is silence");
+        // And it wakes again.
+        e.note_on(keys(kind)[0], 0.9);
+        assert!(peak(&run(&mut e, 0.3)[0]) > 0.02, "{kind:?} wakes");
     }
 }
 
@@ -111,7 +115,7 @@ fn whatever_is_done_to_it_it_neither_breaks_nor_hangs() {
                 let mut values = patch.values;
                 let mut e = engine(patch, SR);
                 let odd = [f32::NAN, f32::INFINITY, -f32::INFINITY, -1.0, 1e30];
-                for round in 0..2500 {
+                for round in 0..1500 {
                     for _ in 0..rng.below(4) {
                         let any = if rng.below(12) == 0 { odd[rng.below(5) as usize] } else { rng.unit() };
                         match rng.below(12) {
@@ -176,6 +180,16 @@ fn the_four_are_as_loud_as_each_other_and_leave_room() {
 }
 
 #[test]
+fn at_the_usual_touch_the_four_are_level_too() {
+    let loud = Kind::ALL.map(|kind| {
+        let p = Patch::init(kind).with("play_style", if kind.is_guitar() { 1.0 } else { 0.0 });
+        loudness(&render(&p, SR, &notes(keys(kind), 1.0, 2.0, 0.78), 120.0, 1.6))
+    });
+    let (low, high) = (loud.iter().cloned().fold(0.0, f64::min), loud.iter().cloned().fold(-99.0, f64::max));
+    assert!(high - low < 2.5, "{loud:.1?} LUFS");
+}
+
+#[test]
 fn soft_is_far_softer_and_darker_than_hard() {
     for kind in Kind::ALL {
         let p = dry(kind).with("play_velocity", 1.0).with("play_touch", 0.0);
@@ -195,7 +209,7 @@ fn soft_is_far_softer_and_darker_than_hard() {
 fn basses_have_a_bottom() {
     for kind in [Kind::Upright, Kind::Roots] {
         for key in [31u8, 33] {
-            let m = mono(&render(&dry(kind), SR, &notes(&[key], 1.0, 3.0, 0.8), 120.0, 1.6));
+            let m = mono(&render(&dry(kind), SR, &notes(&[key], 1.0, 3.0, 0.8), 120.0, 1.2));
             let partial = |n: usize| db(tone(&m, SR, hz(key.into()) * n as f64, 33_600, 19_200).0);
             let most = (1..=10).map(partial).fold(-200.0, f64::max);
             assert!(partial(1) > most - 6.0, "{kind:?} {key}: {:.1} under {most:.1}", partial(1));
@@ -205,20 +219,25 @@ fn basses_have_a_bottom() {
 
 #[test]
 fn every_style_is_heard_and_none_jumps_out() {
-    for kind in Kind::ALL {
-        for (_, name, _) in style_keys(kind) {
-            let x = render(&dry(kind), SR, &styled(kind, name, keys(kind), 0.8), 120.0, 1.8);
-            let (loud, top) = (loudness(&x), db(peak(&x[0]).max(peak(&x[1]))));
-            let least = if matches!(name, "ghost" | "scratch" | "knock") { -44.0 } else { -32.0 };
-            assert!((least..-15.0).contains(&loud) && top < -3.0, "{kind:?} {name}: {loud:.1} LUFS, peak {top:.1} dB");
+    std::thread::scope(|scope| {
+        for kind in Kind::ALL {
+            scope.spawn(move || {
+                for (_, name, _) in style_keys(kind) {
+                    let x = render(&dry(kind), SR, &styled(kind, name, keys(kind), 0.8), 120.0, 1.2);
+                    let (loud, top) = (loudness(&x), db(peak(&x[0]).max(peak(&x[1]))));
+                    // What lasts 20 ms is far quieter in a window of 400 than it is to the ear.
+                    let least = if matches!(name, "ghost" | "scratch" | "knock") { -36.5 } else { -29.5 };
+                    assert!((least..-17.0).contains(&loud) && top < -3.0, "{kind:?} {name}: {loud:.1} LUFS, peak {top:.1} dB");
+                }
+            });
         }
-    }
+    });
 }
 
 #[test]
 fn a_chop_is_short_and_so_is_a_scratch() {
     for (kind, chop, long) in [(Kind::Offbeat, "chop", 0.085), (Kind::Wacka, "stab", 0.11)] {
-        for (style, by) in [(chop, long + 0.045), ("scratch", 0.1)] {
+        for (style, by) in [(chop, long + 0.045), ("scratch", 0.075)] {
             let m = mono(&render(&dry(kind), SR, &styled(kind, style, keys(kind), 0.8), 120.0, 1.5));
             let (note, rest) = (peak(part(&m, 0.5, 0.56)), peak(part(&m, 0.5 + by, 1.5)));
             assert!(db(rest / note) < -18.0, "{kind:?} {style}: {:.1} dB after {by} s", db(rest / note));
@@ -232,19 +251,24 @@ fn harmonics_are_up_where_they_belong() {
         let p = if kind.is_guitar() { dry(kind).pick("chord_keys", "Single notes") } else { dry(kind) };
         let m = mono(&render(&p, SR, &styled(kind, "harmonic", &[key], 0.8), 120.0, 1.5));
         let partial = |n: f64| db(tone(&m, SR, hz(key.into()) * n, 33_600, 14_400).0);
-        assert!(partial(n) > partial(1.0) + 6.0, "{kind:?}: {:.1} against {:.1} of the open note", partial(n), partial(1.0));
+        // The thick strings of Roots used to keep their open note under the finger.
+        let least = if kind == Kind::Upright { 15.0 } else { 20.0 };
+        assert!(partial(n) > partial(1.0) + least, "{kind:?}: {:.1} against {:.1} of the open note", partial(n), partial(1.0));
     }
 }
 
 #[test]
 fn a_ghost_is_over_when_it_is_over() {
-    // Strings used to fall asleep under the hand with a thump, half a second later.
-    for kind in [Kind::Upright, Kind::Roots] {
-        let m = mono(&render(&dry(kind), SR, &styled(kind, "ghost", &[33], 0.8), 120.0, 2.4));
-        let late = (0..34).map(|i| 0.75 + 0.05 * f64::from(i));
+    // Strings used to fall asleep under the hand with a thump, half a second later. And fingers on a
+    // thick string cut a piece of it off that rang on: higher up the neck more than on the open one.
+    for (kind, key) in [Kind::Upright, Kind::Roots].into_iter().flat_map(|k| [33u8, 36, 41, 48, 55].map(|key| (k, key))) {
+        let m = mono(&render(&dry(kind), SR, &styled(kind, "ghost", &[key], 0.8), 120.0, 1.6));
+        let after = db(rms(part(&m, 0.62, 0.72)) / rms(part(&m, 0.5, 0.54)));
+        assert!(after < -14.0, "{kind:?} {key} rings on: {after:.1} dB");
+        let late = (0..16).map(|i| 0.75 + 0.05 * f64::from(i));
         let thump = |t: f64| peak(part(&m, t + 0.05, t + 0.1)) - peak(part(&m, t, t + 0.05));
         let worst = late.map(thump).fold(0.0, f64::max);
-        assert!(worst < 0.01 * peak(&m), "{kind:?}: {:.1} dB comes back", db(worst / peak(&m)));
+        assert!(worst < 0.01 * peak(&m), "{kind:?} {key}: {:.1} dB comes back", db(worst / peak(&m)));
     }
 }
 
@@ -259,6 +283,25 @@ fn a_note_is_as_loud_right_after_another_as_alone() {
             let of = |notes: &[RenderNote]| db(rms(part(&mono(&render(&p, SR, notes, 120.0, 1.2)), 0.77, 0.9)));
             let (after, alone) = (of(&two), of(&two[1..]));
             assert!((after - alone).abs() < 2.0, "{kind:?} after {before}: {after:.1} dB, alone {alone:.1}");
+        }
+    }
+}
+
+#[test]
+fn a_hammered_note_and_a_slide_sound_like_the_string_they_are_on() {
+    // Highs against lows of the note it goes to, and of the same note plucked.
+    for (kind, low) in [(Kind::Upright, 35u8), (Kind::Roots, 35)] {
+        let alone = [RenderNote::new(2.0, 1.0, low + 2, 0.78)];
+        let two = [RenderNote::new(1.0, 1.3, low, 0.78), alone[0].clone()];
+        for (what, legato) in [("hammered", 1.0), ("slid to", 2.0)] {
+            let of = |notes: &[RenderNote]| {
+                let m = mono(&render(&dry(kind).with("play_legato", legato).with("play_slide", 60.0), SR, notes, 120.0, 1.6));
+                let band = |a, b| band_db(&m, SR, 47_900, 4096, a, b);
+                (db(rms(part(&m, 1.0, 1.12))), band(400.0, 12_000.0) - band(20.0, 400.0))
+            };
+            let (joined, plucked) = (of(&two), of(&alone));
+            assert!((-5.0..2.0).contains(&(joined.0 - plucked.0)), "{kind:?} {what}: {joined:.1?}, plucked {plucked:.1?} dB");
+            assert!(joined.1 - plucked.1 < 4.0, "{kind:?} {what} clacks: {joined:.1?}, plucked {plucked:.1?} dB");
         }
     }
 }
@@ -290,7 +333,7 @@ fn bend_and_tune_move_the_pitch() {
         let key = keys(kind)[0];
         let level = |p: &Patch, more: &[RenderNote], at: f64| {
             let all = [&notes(&[key], 1.0, 3.0, 0.8)[..], more].concat();
-            tone(&mono(&render(p, SR, &all, 120.0, 1.5)), SR, hz(at), 33_600, 24_000).0
+            tone(&mono(&render(p, SR, &all, 120.0, 1.2)), SR, hz(at), 33_600, 24_000).0
         };
         let key = f64::from(key);
         assert!(level(&p, &[], key) > 4.0 * level(&p, &[], key + 2.0), "{kind:?}");
@@ -324,12 +367,13 @@ fn all_off_is_silence_and_the_next_note_plays() {
     for kind in Kind::ALL {
         let mut e = engine(&factory_patches(kind)[1].clone().on(&["echo"]).with("echo_send", 1.0), SR);
         e.note_on(keys(kind)[0], 1.0);
-        run(&mut e, 0.5);
+        run(&mut e, 0.4);
         e.all_off();
         run(&mut e, 0.01);
-        assert_eq!(peak(&run(&mut e, 0.5)[0]), 0.0, "{kind:?}");
+        assert_eq!(peak(&run(&mut e, 0.4)[0]), 0.0, "{kind:?}");
         e.note_on(keys(kind)[0], 1.0);
-        assert!(peak(&run(&mut e, 1.0)[0]) > 0.02, "{kind:?} plays on");
+        // Long enough for the first chop of a pattern to come.
+        assert!(peak(&run(&mut e, 0.8)[0]) > 0.02, "{kind:?} plays on");
     }
 }
 

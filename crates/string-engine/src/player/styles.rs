@@ -117,7 +117,8 @@ pub struct Manner {
     pub whole: bool,
     /// A ghost: the Ghosts parameter sets how loud patterns play it.
     pub ghost: bool,
-    /// The styles a very soft and a very hard touch turn it into.
+    /// The styles a very soft and a very hard touch turn it into. The hard one must not be quieter:
+    /// hosts write notes at full velocity.
     pub soft: Option<u8>,
     pub hard: Option<u8>,
 }
@@ -164,7 +165,7 @@ const UPRIGHT: [Manner; STYLES] = {
         // Slap: straight out and back on the board, the palm lands beside it.
         Manner { hardness: 0.2, strength: 1.8, snap: 0.85, with: With::Clack(0.55), soft: Some(4), ..PLAIN },
         // Ghost.
-        Manner { strength: 0.55, place: 0.3, hardness: 0.15, snap: 0.15, grip: Grip::Dead(0.05), ghost: true, ..PLAIN },
+        Manner { strength: 0.9, place: 0.3, hardness: 0.15, snap: 0.15, grip: Grip::Dead(0.06), ghost: true, ..PLAIN },
         // Mute: the edge of the hand on the bridge, the thumb plays.
         Manner { means: Means::Pluck(Tool::Thumb), place: 0.1, palm: 0.6, strength: 1.5, ..PLAIN },
         // Harmonic: nearer to the bridge, where they speak.
@@ -188,7 +189,7 @@ const OFFBEAT: [Manner; STYLES] = [
     // Strum.
     Manner { strum: 1.6, soft: Some(2), ..PICKED },
     // Scratch.
-    Manner { strength: 0.75, strum: 0.8, grip: Grip::Dead(0.022), ghost: true, ..PICKED },
+    Manner { strength: 1.0, strum: 0.8, grip: Grip::Dead(0.022), ghost: true, ..PICKED },
     // Double: chk-a.
     Manner { into: Into::Scratch, length: Length::Chop(0.9), stroke: Stroke::Up, soft: Some(2), ..PICKED },
     // Line: under the palm, by the bridge.
@@ -200,7 +201,7 @@ const OFFBEAT: [Manner; STYLES] = [
     // Rake: the pick falls from string to string.
     Manner { strum: 9.0, stroke: Stroke::Down, ..PICKED },
     // Choke: heavy palm.
-    Manner { palm: 0.4, strength: 1.4, ..PICKED },
+    Manner { palm: 0.33, strength: 1.5, ..PICKED },
     // Harmonic.
     Manner { place: 0.15, strength: 0.9, grip: Grip::Node(12.0), ..PICKED },
     // Tremolo.
@@ -211,11 +212,11 @@ const OFFBEAT: [Manner; STYLES] = [
 
 const WACKA: [Manner; STYLES] = [
     // Stab.
-    Manner { length: Length::Chop(1.0), soft: Some(2), hard: Some(3), ..PICKED },
+    Manner { length: Length::Chop(1.0), soft: Some(2), ..PICKED },
     // Strum.
     Manner { strum: 1.5, soft: Some(2), ..PICKED },
     // Scratch: chicka.
-    Manner { strength: 0.8, strum: 0.8, grip: Grip::Dead(0.025), ghost: true, ..PICKED },
+    Manner { strength: 1.0, strum: 0.8, grip: Grip::Dead(0.025), ghost: true, ..PICKED },
     // Chuck: the whole arm, all strings.
     Manner { strength: 1.45, strum: 1.1, place: 0.05, grip: Grip::Dead(0.03), whole: true, stroke: Stroke::Down, ..PICKED },
     // Hammer: the ninth chord of every James Brown record.
@@ -246,7 +247,7 @@ const ROOTS: [Manner; STYLES] = [
     // Pick: felt.
     Manner { means: Means::Pluck(Tool::Felt), place: 0.2, hardness: 0.2, soft: Some(4), ..PLAIN },
     // Ghost.
-    Manner { strength: 0.85, place: 0.3, hardness: 0.2, grip: Grip::Dead(0.06), ghost: true, ..PLAIN },
+    Manner { strength: 1.5, place: 0.3, hardness: 0.2, grip: Grip::Dead(0.06), ghost: true, ..PLAIN },
     // Stop: short, but long enough to have a bottom.
     Manner { snap: 0.1, length: Length::Chop(1.8), soft: Some(4), ..PLAIN },
     // Slide.
@@ -421,7 +422,7 @@ mod tests {
     fn a_very_soft_touch_is_a_ghost_and_a_very_hard_one_digs() {
         let name = |k: Kind, style: &str, v: f32| k.styles()[touched(k, k.style_named(style).unwrap() as u8, v) as usize].key;
         assert_eq!([0.1, 0.5, 1.0].map(|v| name(Kind::Upright, "finger", v)), ["ghost", "finger", "dig"]);
-        assert_eq!([0.1, 0.5, 1.0].map(|v| name(Kind::Wacka, "stab", v)), ["scratch", "stab", "chuck"]);
+        assert_eq!([0.1, 0.5, 1.0].map(|v| name(Kind::Wacka, "stab", v)), ["scratch", "stab", "stab"]);
         assert_eq!([0.1, 0.5, 1.0].map(|v| name(Kind::Offbeat, "chop", v)), ["scratch", "chop", "chop"]);
         assert_eq!([0.1, 0.5, 1.0].map(|v| name(Kind::Roots, "finger", v)), ["ghost", "finger", "finger"]);
         // Who bows softly wants to bow softly.

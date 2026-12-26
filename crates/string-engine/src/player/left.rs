@@ -7,8 +7,8 @@ use super::random::Dice;
 use super::settings::{KeyMode, Legato, Settings, USUAL};
 use super::styles::{self, Again, Ending, Grip, Into, Manner, Means, With};
 use super::voicing::{double_stop, voice, Ask, Shape};
-use super::{cx, Player, Repeat, ROLLED, SETTLE, TOGETHER};
-use crate::kind::Kind;
+use super::{cx, Player, ROLLED, SETTLE, TOGETHER};
+use crate::kind::{Kind, MAX_STRINGS};
 use crate::patch::Stroke;
 use crate::telemetry::CHORD;
 
@@ -136,6 +136,10 @@ impl Player {
             return false;
         }
         let (_, m) = self.manner(velocity);
+        // Where a key means a chord it goes on as a line only if it is to be one.
+        if self.kind.is_guitar() && matches!(self.s.keys, KeyMode::OneFinger | KeyMode::InKey) && !(m.line && m.into == Into::Straight) {
+            return false;
+        }
         let plain = m.grip == Grip::Press && m.into == Into::Straight && m.again == Again::Once && m.with == With::Nothing;
         plain && !matches!(m.means, Means::Knock) && self.take_line_to(s, key, self.s.level(velocity))
     }
@@ -188,9 +192,10 @@ impl Player {
         let several = notes.count_ones() > 1;
         if !self.kind.is_guitar() {
             let chord = if several { Chord::recognize(notes, low % 12) } else { Chord::new(last.key, self.s.quality) };
-            // The root is under the lowest key, or is it.
+            // The root is under the lowest key, or is it; where the neck ends it is over it.
             let under = low - (low + 12 - chord.root) % 12;
-            self.grasp.root = if several { under.max(self.kind.range().0) } else { last.key };
+            let root = if under < self.kind.range().0 { under + 12 } else { under };
+            self.grasp.root = if several { root } else { last.key };
             self.grasp.chord = chord;
             let line = !pattern && !self.fingers_only && !(self.s.several && several);
             self.grasp.holds = if line { Holds::Note(last.key) } else { Holds::Chord };
@@ -199,7 +204,8 @@ impl Player {
         let one = |chord: Chord| (chord, None, Some(last.key));
         let (chord, top, low) = match self.s.keys {
             KeyMode::InKey => one(Chord::in_key(self.s.key, self.s.scale, last.key % 12, self.kind == Kind::Wacka)),
-            KeyMode::AsPlayed if several => (Chord::recognize(notes, low % 12), Some(high), None),
+            // An octave is two notes, though one by name. For a pattern it is a key and its chord.
+            KeyMode::AsPlayed if several || count > 1 && !pattern => (Chord::recognize(notes, low % 12), Some(high), None),
             KeyMode::AsPlayed | KeyMode::Single if !pattern => {
                 self.grasp.holds = Holds::Note(last.key);
                 (self.grasp.chord, self.grasp.root) = (Chord::new(last.key, self.s.quality), last.key);
@@ -208,7 +214,14 @@ impl Player {
             _ => one(Chord::new(last.key, self.s.quality)),
         };
         let ask = Ask { rings, ..self.ask(top, low) };
-        let pair = if top.is_some() && count == 2 { double_stop([low_of(&self.left), high], &ask) } else { None };
+        let lowest = low_of(&self.left);
+        let pair = match (top, count) {
+            (None, _) => None,
+            (_, 2) => double_stop([lowest, high], &ask),
+            // The same note three times: as far apart as fingers get.
+            _ if !several => double_stop([lowest, high], &ask).or_else(|| double_stop([lowest, lowest + 12], &ask)),
+            _ => None,
+        };
         let Some(shape) = pair.or_else(|| voice(&chord, &ask)) else { return };
         self.grasp = Grasp { holds: Holds::Chord, chord, root: low_root(self.kind, chord.root), shape };
         self.hand.holds(&shape);
@@ -240,7 +253,7 @@ impl Player {
         let holder = if self.s.keys == KeyMode::AsPlayed { Holder::Chord } else { Holder::Key(key) };
         let g = match self.stroke {
             // Keys that follow the first one within a moment strike with it, not after it.
-            Some(first) if joins => Gesture { joins: true, holder, ..first },
+            Some(first) if joins => Gesture { joins: first.joins.or(Some(first.at)), holder, ..first },
             _ => self.live(style, m, velocity, holder),
         };
         let g = self.over_shape(Gesture { shape: self.grasp.shape, ..g });
@@ -294,7 +307,7 @@ impl Player {
             until: None,
             holder,
             keep: false,
-            joins: false,
+            joins: None,
             slides: None,
             sixteenth: self.clock.frames(0.25),
             dice,
@@ -388,8 +401,10 @@ impl Player {
     /// The left hand moved while the right one has keys of its own: nothing is struck, but what
     /// rings goes with the fingers. `before`: the root until now.
     fn shift_what_rings(&mut self, before: u8) {
-        if let Some(repeat) = self.repeat {
-            self.repeat = Some(Repeat { first: self.over_grasp(repeat.first), ..repeat });
+        if let Some(mut repeat) = self.repeat {
+            repeat.first = self.over_grasp(repeat.first);
+            repeat.resume(self.frame, self.frames(TOGETHER));
+            self.repeat = Some(repeat);
             return;
         }
         let cx = cx!(self);
@@ -465,10 +480,14 @@ impl Player {
         }
         let notes = self.left.meant().fold(0u16, |m, k| m | 1 << (k.key % 12));
         let cx = cx!(self);
-        for (s, open) in self.kind.tuning().iter().enumerate() {
-            let c = self.hands.courses[s];
-            let note = (i32::from(*open) + self.hands.note(s) as i32).rem_euclid(12);
-            if c.holder == Holder::Chord && notes & 1 << note == 0 {
+        let open = |s: usize| self.kind.tuning().get(s).map(|k| i32::from(*k));
+        let chord = |s: &usize| self.hands.courses[*s].holder == Holder::Chord;
+        let sounds: [Option<i32>; MAX_STRINGS] =
+            std::array::from_fn(|s| Some(s).filter(chord).and_then(open).map(|open| open + self.hands.note(s) as i32));
+        // One key of an octave is that note and not the other. Of a chord all its octaves stay.
+        let one = if let Holds::Note(k) = self.grasp.holds { Some(i32::from(k)).filter(|k| sounds.contains(&Some(*k))) } else { None };
+        for (s, key) in sounds.iter().enumerate().filter_map(|(s, k)| Some((s, (*k)?))) {
+            if notes & 1 << key.rem_euclid(12) == 0 || one.is_some_and(|one| one != key) {
                 self.hands.release(&cx, s);
             }
         }

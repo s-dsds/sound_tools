@@ -16,11 +16,12 @@ const SHORTEST: f32 = 0.045;
 const SOFTENED: f32 = 0.06;
 
 impl Hands {
-    /// Plans the end of what was struck, if it has one by itself. `last`: the last strike.
-    pub(super) fn end(&mut self, cx: &Cx, p: &Plan, at: u64, last: u64) {
+    /// Plans the end of what was struck, if it has one by itself. `last`: the last strike; `late`:
+    /// how long after the start of its step the note was struck.
+    pub(super) fn end(&mut self, cx: &Cx, p: &Plan, at: u64, last: u64, late: u64) {
         let (g, m) = (p.g, &p.g.manner);
         let shortest = last + cx.frames(0.012);
-        let mut ends = g.until.map(|u| u.max(last + cx.frames(0.03)));
+        let mut ends = g.until.map(|u| (u + late).max(last + cx.frames(0.03)));
         let mut close = cx.s.release;
         if let Length::Chop(times) = m.length {
             let chop = (at + cx.frames(cx.s.chop * times)).max(shortest);
@@ -150,7 +151,8 @@ impl Hands {
         let is = self.courses[s].wire;
         // Right after the strike that is a finger late for it and not heard by itself.
         let ago = cx.seconds(cx.now - is.struck.unwrap_or(cx.now).min(cx.now));
-        let force = 0.3 * (ago / TOGETHER).min(1.0);
+        // In a pattern there was a whole stroke before it, and it is not to be another one.
+        let force = if g.known { 0.1 } else { 0.3 } * (ago / TOGETHER).min(1.0);
         let finger = if to > is.fret { Landing::Hammer(force) } else { Landing::Pull(force) };
         let (at, how) = match planned {
             Some((at, how @ Landing::Slide(_))) if is.fret > 0.0 && to > 0.0 => (at, how),

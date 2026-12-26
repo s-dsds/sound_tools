@@ -53,6 +53,7 @@ use groove::{Clock, Due, Reading, Stepper};
 use hands::Hands;
 use keys::Keys;
 use left::Grasp;
+use right::Repeat;
 use settings::{target, Motion, RightMode, Settings};
 use styles::Again;
 
@@ -63,6 +64,8 @@ const TOGETHER: f32 = 0.03;
 const ROLLED: f32 = 0.08;
 /// After letting go of some keys of a chord, the hand waits so long for the rest of them.
 const SETTLE: f32 = 0.06;
+/// The display names the style of a stroke for at least so long, however short its sound.
+const SHOWN: f32 = 0.15;
 /// A key this late still gets the step it was late for.
 const LATE: f32 = 0.06;
 
@@ -74,21 +77,6 @@ enum Slot {
     /// Picked with a key.
     Picked(u8),
     Stopped,
-}
-
-/// A stroke that goes on by itself.
-#[derive(Clone, Copy, Debug)]
-struct Repeat {
-    first: Gesture,
-    /// Frames from one to the next.
-    every: f64,
-    count: u32,
-}
-
-impl Repeat {
-    fn next(&self) -> u64 {
-        self.first.at + (f64::from(self.count + 1) * self.every).round() as u64
-    }
 }
 
 /// What a frame is decided for.
@@ -110,6 +98,8 @@ struct Seen {
     up: bool,
     place: f32,
     style: Option<u8>,
+    /// The frame of the last stroke.
+    struck: Option<u64>,
     groove: Option<(u8, u8)>,
 }
 
@@ -162,6 +152,8 @@ pub struct Player {
     slot: Slot,
     /// The step that sounds, and its notes.
     sounds: Option<(i64, [u8; MAX_STRINGS])>,
+    /// The number and the stroke of the last step, for keys that come a moment after it.
+    step: Option<(i64, Gesture)>,
     seen: Seen,
 }
 
@@ -221,6 +213,7 @@ impl Player {
             stepper: Stepper::default(),
             slot: Slot::Knob,
             sounds: None,
+            step: None,
             seen: Seen { place: from_nut(kind, &s, s.place), ..Seen::default() },
         }
     }
@@ -229,6 +222,7 @@ impl Player {
     pub fn reset(&mut self) {
         let new = Self::new(self.kind, self.sample_rate);
         let old = std::mem::replace(self, new);
+        self.clock.lag = old.clock.lag;
         self.set_grooves(&old.grooves);
         self.set_values(&old.values);
     }
@@ -243,10 +237,11 @@ impl Player {
         if (was.style, was.latch) != (self.s.style, self.s.latch) {
             self.latched = None;
         }
-        if (was.groove, was.slot) != (self.s.groove, self.s.slot) {
+        if (was.groove, was.slot, was.right) != (self.s.groove, self.s.slot, self.s.right) {
             self.slot = Slot::Knob;
         }
         self.moved = true;
+        self.bent |= was.bend != self.s.bend && self.bend != 0.0;
         if was.neck != self.s.neck {
             self.hand.position = self.s.neck.max(1);
         }
@@ -260,14 +255,44 @@ impl Player {
     }
 
     pub fn set_grooves(&mut self, grooves: &Grooves) {
+        let mut changed = 0;
         for (to, from) in self.grooves.iter_mut().zip(grooves) {
-            *to = from.sanitized();
+            let from = from.sanitized();
+            changed += usize::from(*to != from);
+            *to = from;
+        }
+        // Nobody edits two at once: this is another patch, and what was picked was of the old one.
+        if changed > 1 {
+            self.slot = Slot::Knob;
+        }
+    }
+
+    /// Frames that patterns are to be behind the song, for a caller that passes keys on up to that
+    /// much after the frame they were pressed at.
+    pub fn lag(&mut self, frames: u64) {
+        self.clock.lag = frames;
+    }
+
+    /// Time goes by, and nothing is wanted from the player: it was idle, or nobody would hear it.
+    pub fn pass(&mut self, frames: usize) {
+        self.frame += frames as u64;
+        self.seen.struck = None;
+    }
+
+    /// After a rest that was spent with [`pass`](Self::pass): patterns go on from now. Steps that
+    /// nobody was asked for are not made up for.
+    pub fn wake(&mut self) {
+        if let Some(slot) = self.pattern() {
+            let r = Reading { kind: self.kind, s: &self.s, clock: &self.clock, grooves: &self.grooves, slot };
+            self.stepper.wake(&r, self.frame, self.frame.saturating_sub(self.frames(LATE)));
         }
     }
 
     /// Tempo, and the song position in beats at the next frame; None: not running.
     pub fn transport(&mut self, bpm: f64, beat: Option<f64>) {
-        if self.clock.set(bpm, beat, self.frame) {
+        // A phrase that began with its key has a time of its own, whatever the song does.
+        let follows = !self.s.key_sync;
+        if self.clock.set(bpm, beat, self.frame, follows) && follows {
             if let Some(slot) = self.pattern() {
                 let r = Reading { kind: self.kind, s: &self.s, clock: &self.clock, grooves: &self.grooves, slot };
                 self.stepper.seek(&r, self.frame);
@@ -339,6 +364,8 @@ impl Player {
             self.hands.stop(&cx, s, 0.01);
         }
         self.hands.push(self.frame, Action::Throw { on: false });
+        // The wheels are still where they are, and whoever clears the strings forgets the vibrato.
+        self.moved = true;
     }
 
     pub fn pitch_bend(&mut self, bend: f32) {
@@ -374,7 +401,7 @@ impl Player {
             // What comes before it happens before it: a decision looks at strings as they are then.
             let until = next.as_ref().map_or(end, |n| n.0);
             while let Some((frame, event)) = self.hands.pop(until) {
-                self.see(&event);
+                self.see(frame, &event);
                 if let Event::Do(action) = event {
                     act(frame.saturating_sub(start) as usize, action);
                 }
@@ -452,10 +479,16 @@ impl Player {
     fn play(&mut self, g: Gesture) {
         let (cx, wheel) = (cx!(self), self.target(target::WAH));
         let at = self.hands.play(&cx, &g);
-        if g.joins {
+        if g.joins.is_some() {
             // Not another stroke, only more of the one there is.
             if let Some(r) = &mut self.repeat {
                 r.first = Gesture { shape: g.shape, over: g.over, holder: g.holder, ..r.first };
+            } else if g.manner.again != Again::Once {
+                // It was given up with the old keys.
+                let every = self.pulse(g.manner.again);
+                let mut r = Repeat { first: Gesture { at: at.min(g.at), joins: None, ..g }, every, count: 0, rests: true };
+                r.resume(self.frame, 0);
+                self.repeat = Some(r);
             }
             return;
         }
@@ -467,7 +500,7 @@ impl Player {
         self.repeat = None;
         if g.manner.again != Again::Once {
             let every = self.pulse(g.manner.again);
-            self.repeat = Some(Repeat { first: Gesture { at, ..g }, every, count: 0 });
+            self.repeat = Some(Repeat { first: Gesture { at, ..g }, every, count: 0, rests: false });
         }
         self.strokes = self.strokes.wrapping_add(1);
         (self.up, self.struck) = (g.up, at);
@@ -486,7 +519,9 @@ impl Player {
             Holder::Right(k) => any && right.holds(k),
             Holder::Pattern => any && pattern,
         };
-        if self.repeat.is_some_and(|r| !holds(r.first.holder)) {
+        // A tremolo of the right hand goes on over whatever the left one takes next.
+        let rolls = |h: Holder| holds(h) || matches!(h, Holder::Right(k) if right.holds(k));
+        if self.repeat.is_some_and(|r| !rolls(r.first.holder)) {
             self.repeat = None;
         }
         self.hands.release_all_but(&cx!(self), holds);
@@ -502,11 +537,11 @@ impl Player {
         }
     }
 
-    fn see(&mut self, event: &Event) {
+    fn see(&mut self, frame: u64, event: &Event) {
         let seen = &mut self.seen;
         match *event {
             Event::Stroke { style, up, place } => {
-                (seen.style, seen.up) = (Some(style), up);
+                (seen.style, seen.struck, seen.up) = (Some(style), Some(frame), up);
                 seen.place = from_nut(self.kind, &self.s, place);
                 seen.strokes = seen.strokes.wrapping_add(1);
             }
@@ -530,9 +565,11 @@ impl Player {
         }
         t.place = self.seen.place;
         (t.strokes, t.up) = (self.seen.strokes, self.seen.up);
-        // While nothing rings, the style the next key would be played in.
+        // While nothing rings, the style the next key would be played in. A scratch never rings, and is
+        // to be seen all the same.
         let rings = (0..MAX_STRINGS).any(|s| self.hands.sounds(s));
-        t.style = self.seen.style.filter(|_| rings).unwrap_or(self.style());
+        let now = |at: u64| self.frame < at + (f64::from(SHOWN) * self.sample_rate) as u64;
+        t.style = self.seen.style.filter(|_| rings || self.seen.struck.is_some_and(now)).unwrap_or(self.style());
         t.chord = self.chord();
         t.groove = self.seen.groove.filter(|_| self.pattern().is_some() && !self.left.is_empty());
     }
@@ -550,8 +587,10 @@ impl Player {
     /// Nothing is planned and nothing will be until something comes in.
     pub fn is_idle(&self) -> bool {
         let rocks = self.s.wah && self.s.motion == Motion::Beat;
-        let still = self.left.is_empty() || self.pattern().is_none() && !rocks;
-        still && self.hands.queue.is_empty() && self.repeat.is_none() && self.settle.is_none() && !self.bent && !self.moved
+        let alone = self.left.is_empty();
+        // A tremolo that is held waits for keys, too.
+        let still = alone || self.pattern().is_none() && !rocks && self.repeat.is_none();
+        still && self.hands.queue.is_empty() && self.settle.is_none() && !self.bent && !self.moved
     }
 }
 

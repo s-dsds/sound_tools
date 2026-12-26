@@ -1,22 +1,23 @@
 //! Roots: the bass guitars of roots reggae and dub.
+//!
+//! The number after the category is the volume that brings one A at velocity 0.8 to -18 LUFS, as
+//! `examples/preset-check` measures it: measure again after touching anything else. Sixteenths at 60
+//! to 90 bpm, the drop on the third beat. Patterns name degrees, so they fit any chord that is held,
+//! and most of a pattern is the holes in it.
+
+mod driven;
+mod dub;
+mod grooves;
+mod plain;
 
 use crate::kind::Kind;
-use crate::patch::{Grid, Patch};
+use crate::patch::Patch;
 
+/// The player's own first, then by what they are for.
 pub fn all() -> Vec<Patch> {
-    vec![
-        // Hold a key or a chord: a line with holes in it, which is what the sound system is for.
-        Patch::named(Kind::Roots, "Roots Rock", "Roots")
-            .on(&["groove"])
-            .all(&[("groove_feel", 8.0), ("groove_vary", 0.05)])
-            .plays(
-                0,
-                "Roots rock",
-                Grid::Sixteenth,
-                "finger:root*86=2.6 . . finger:root*70=0.9 finger:third*80=1.8 . finger:fifth*84=3.4 . \
-                 . . . . finger:low_seventh*76=1.7 . finger:root*84=1.8 . | \
-                 . . . . finger:fifth*80=1.7 . finger:fourth*78=1.7 . \
-                 finger:third*82=1.8 . finger:root*88=3.4 . . . ghost*45 .",
-            ),
-    ]
+    [grooves::all(), plain::all(), dub::all(), driven::all()].concat()
+}
+
+fn roots(name: &str, category: &str, volume: f32) -> Patch {
+    Patch::named(Kind::Roots, name, category).with("master_volume", volume)
 }

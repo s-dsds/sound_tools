@@ -12,3 +12,6 @@ bass-fx = { path = "../bass-fx" }
 string-model = { path = "../string-model" }
 amp-kit = { path = "../amp-kit" }
 serde_json = { workspace = true }
+
+[dev-dependencies]
+drum-synth = { path = "../drum-synth" }

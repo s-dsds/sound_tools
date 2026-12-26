@@ -1,7 +1,9 @@
 //! A stage to play on, and what must be true whatever is played.
 
+mod changes;
 mod keys;
 mod patterns;
+mod songs;
 mod strokes;
 mod wild;
 

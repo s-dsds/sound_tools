@@ -1,21 +1,24 @@
-//! Upright: the double bass.
+//! Upright: the double bass, from the club to the break.
+//!
+//! The number after the category is the volume that brings one A at velocity 0.8 to -18 LUFS, as
+//! `examples/preset-check` measures it: measure again after touching anything else. Patterns name
+//! degrees, so they fit any chord that is held; thirds stay off the strong beats unless the idiom is
+//! nothing without them, as a single key only guesses the chord.
+
+mod bowed;
+mod breaks;
+mod grooves;
+mod jazz;
 
 use crate::kind::Kind;
-use crate::patch::{Grid, Patch};
+use crate::patch::Patch;
 
+/// The player's own first, then by what they are for.
 pub fn all() -> Vec<Patch> {
-    vec![
-        // Hold a chord, or a key: four to the bar, with a ghost skipping in now and then.
-        Patch::named(Kind::Upright, "Walking", "Jazz")
-            .on(&["groove"])
-            .all(&[("groove_swing", 0.62), ("groove_feel", -4.0), ("groove_vary", 0.3), ("room_mix", 0.24)])
-            .plays(
-                0,
-                "Four on the floor",
-                Grid::Eighth,
-                "finger:walk*84=1.9 . finger:walk*74=1.8 . finger:walk*80=1.9 . finger:walk*76=1.7 ghost*45 |
-                 finger:walk*85=1.9 . finger:walk*72=1.8 ghost*40 finger:walk*82=1.9 . finger:walk*78=1.8 .",
-            )
-            .plays(1, "In two", Grid::Eighth, "finger:root*84=3.6 . . . finger:fifth*76=2.6 . . finger:below*60"),
-    ]
+    [grooves::all(), jazz::all(), breaks::all(), bowed::all()].concat()
+}
+
+/// A double bass with a little more ceiling than the one of the workshop: its thump is all peak.
+fn upright(name: &str, category: &str, volume: f32) -> Patch {
+    Patch::named(Kind::Upright, name, category).all(&[("master_volume", volume), ("master_clip", 0.25)])
 }

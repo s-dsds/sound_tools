@@ -23,10 +23,8 @@ use crate::player::Action;
 use crate::rack::{Mono, SILENCE, STEP};
 use crate::telemetry::Telemetry;
 use noise::{Bursts, Hum, Mend};
-use string_model::{Body, BodySettings, Bow, Rig, StringSpec, Touch};
+use string_model::{Body, Bow, Rig, StringSpec, Touch};
 
-/// Seconds in which the box of the double bass goes from one end of its knobs to the other.
-const CARVE: f32 = 0.08;
 const SEED: u32 = 0x9E37_79B9;
 /// What lies on a string: the slots of the model.
 const PALM: usize = 0;
@@ -91,6 +89,8 @@ struct Course {
     drift: f32,
     /// How far it swings, in metres.
     swing: f32,
+    /// How hard it was struck.
+    struck: f32,
 }
 
 const REST: Course = Course {
@@ -104,6 +104,7 @@ const REST: Course = Course {
     bow: None,
     drift: 0.0,
     swing: 0.0,
+    struck: 1.0,
 };
 
 pub struct Voices {
@@ -118,8 +119,6 @@ pub struct Voices {
     courses: [Course; MAX_STRINGS],
     /// The box of the double bass, or that of a hollow bass guitar.
     body: Option<Body>,
-    /// What the box is set to by now.
-    box_now: BodySettings,
     mend: Mend,
     bursts: Bursts,
     hum: Hum,
@@ -162,7 +161,6 @@ impl Voices {
                 Kind::Roots => Some(Body::hollow(sample_rate)),
                 _ => None,
             },
-            box_now: BodySettings::default(),
             mend: Mend::new(sample_rate),
             bursts: Bursts::new(sample_rate),
             hum: Hum::new(sample_rate),
@@ -183,7 +181,7 @@ impl Voices {
             side: SILENCE,
         };
         new.apply();
-        new.at_rest();
+        new.reset();
         new
     }
 
@@ -202,24 +200,11 @@ impl Voices {
                 rig.string(i).set(&self.setup.string);
             }
         }
-        if self.idle() {
-            self.carve(1.0);
+        if let Some(body) = &mut self.body {
+            body.set(&self.setup.body);
         }
         self.tune();
         self.listen(self.tone);
-    }
-
-    /// Takes the box towards what is set, by so much of each knob at most: it would jump there.
-    fn carve(&mut self, most: f64) {
-        let (now, to) = (&mut self.box_now, &self.setup.body);
-        if let Some(body) = self.body.as_mut().filter(|_| now != to) {
-            let go = |now: &mut f64, to: f64| *now += (to - *now).clamp(-most, most);
-            go(&mut now.size, to.size);
-            go(&mut now.wood, to.wood);
-            go(&mut now.air, to.air);
-            go(&mut now.distance, to.distance);
-            body.set(now);
-        }
     }
 
     fn listen(&mut self, tone: f32) {
@@ -230,6 +215,12 @@ impl Voices {
     }
 
     /// Hands on all strings, nothing sounds.
+    /// Whatever glides is where it goes. For when nothing sounds: nobody hears it jump.
+    pub fn settle(&mut self) {
+        self.listen(self.setup.tone);
+        self.blend = Ramp::still(self.setup.blend);
+        self.hollow = Ramp::still(f32::from(u8::from(setup::is_hollow(self.kind, self.setup.select))));
+    }
     fn at_rest(&mut self) {
         for rig in &mut self.rigs {
             for i in 0..rig.strings() {
@@ -240,6 +231,8 @@ impl Voices {
 
     /// Silence at once. The pitch wheel stays where it is.
     pub fn reset(&mut self) {
+        self.settle();
+        (self.lead, self.lowest) = (0, 0.0);
         self.rigs.iter_mut().for_each(Rig::reset);
         if let Some(body) = &mut self.body {
             body.reset();
@@ -302,7 +295,6 @@ impl Voices {
         if self.idle() && !plays {
             return;
         }
-        self.carve(f64::from(1.0 / (CARVE * self.rate)));
         // Without a tone knob, a wheel turns the pickup up.
         let open = |knob: f32| knob + (1.0 - knob) * tone;
         if self.kind != Kind::Upright && open(self.setup.tone) != self.tone {
@@ -359,7 +351,10 @@ impl Voices {
                 Hold::Loose => string.damp(if quiet { Some(LOOSE) } else { None }),
             }
         }
-        let lowest = (0..MAX_STRINGS).filter(|s| plays[*s]).map(|s| self.hz(s)).fold(f32::MAX, f32::min);
+        // What has all but died away under a louder note is not its bottom any more.
+        let widest = (0..MAX_STRINGS).filter(|s| plays[*s]).map(|s| self.courses[s].swing).fold(0.0, f32::max);
+        let heard = |s: &usize| plays[*s] && self.courses[*s].swing >= FAR * widest;
+        let lowest = (0..MAX_STRINGS).filter(heard).map(|s| self.hz(s)).fold(f32::MAX, f32::min);
         if lowest < f32::MAX {
             self.lowest = lowest;
         }
@@ -395,18 +390,15 @@ impl Voices {
         self.made = until;
         let n = until - from;
         let (mut heard, mut bridge) = (SILENCE, SILENCE);
-        let mut slept = std::mem::take(&mut self.cut);
-        let awake = |rig: &mut Rig| (0..rig.strings()).fold(0, |all, s| all | u32::from(!rig.string(s).is_idle()) << s);
         for rig in self.rigs.iter_mut().filter(|r| !r.is_idle()) {
             let (mut p, mut b) = (SILENCE, SILENCE);
-            let before = awake(rig);
             rig.process(&mut p[..n], &mut b[..n]);
-            slept |= before & !awake(rig) != 0;
             heard.iter_mut().zip(&p).for_each(|(y, x)| *y += x);
             bridge.iter_mut().zip(&b).for_each(|(y, x)| *y += x);
         }
+        let cut = std::mem::take(&mut self.cut);
         if self.body.is_some() {
-            self.mend.mend(&mut bridge[..n], slept);
+            self.mend.mend(&mut bridge[..n], cut);
         }
         if self.kind == Kind::Upright {
             self.bursts.add(&mut bridge[..n]);
@@ -451,7 +443,9 @@ impl Voices {
             Action::Touch { string, node } => {
                 let c = self.courses[usize::from(string)];
                 let at = self.kind.scale_length() * 2f64.powf(-f64::from(c.fret + node) / 12.0);
-                let touch = if node > 0.0 { Touch::brush(at) } else { Touch::NONE };
+                // A light finger leaves some of the open note on a thick string.
+                let weight = if self.kind == Kind::Roots { 0.2 } else { 0.12 };
+                let touch = if node > 0.0 { Touch { weight, ..Touch::brush(at) } } else { Touch::NONE };
                 if node > 0.0 {
                     // A node a quarter up the string leaves the fourth.
                     self.courses[usize::from(string)].harmonic = (1.0 / (1.0 - 2f32.powf(-node / 12.0))).round().clamp(1.0, 16.0);
@@ -475,7 +469,7 @@ impl Voices {
             }
             Action::Knock { place, strength } => {
                 if let Some(body) = self.body.as_mut().filter(|_| self.kind == Kind::Upright) {
-                    body.knock(place.into(), 0.7 * f64::from(strength), 0.25 + 0.45 * f64::from(place));
+                    body.knock(place.into(), 0.9 * f64::from(strength), 0.2 + 0.45 * f64::from(place));
                 }
             }
             // The rest is for the rack.
@@ -486,5 +480,10 @@ impl Voices {
 
 /// Swing of a string that is struck as hard as it takes, in metres.
 const WIDE: [f32; Kind::ALL.len()] = [0.0124, 0.0032, 0.0036, 0.0074];
+/// A string that swings less than this, against the one that swings most, is not heard beside it.
+const FAR: f32 = 0.05;
 /// How much of a hollow body is heard next to its pickup.
 const HOLLOW: f32 = 0.35;
+
+#[cfg(test)]
+mod tests;

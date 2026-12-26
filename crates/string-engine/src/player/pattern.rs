@@ -1,15 +1,16 @@
 //! Steps of a pattern, played on what the left hand holds.
 
 use super::chords::Chord;
+use super::fingering::on_string;
 use super::gesture::{direction, Gesture, Holder};
 use super::groove::{goes_up, Due};
 use super::left::Holds;
 use super::random::Dice;
 use super::settings::USUAL;
-use super::styles::{self, Into, Manner};
+use super::styles::{self, Grip, Into, Manner, Means};
 use super::voicing::{voice, Shape};
 use super::walk::{key_of, Ground};
-use super::{cx, Player, LATE};
+use super::{cx, Player, LATE, TOGETHER};
 use crate::kind::MAX_STRINGS;
 use crate::patch::{Degree, Part, Step, Stroke, GROOVES};
 use crate::player::settings::target;
@@ -18,6 +19,9 @@ use crate::player::settings::target;
 const GHOSTS: f32 = 0.3;
 /// Where walking lines and roots stop going up.
 const WALK_TOP: u8 = 55;
+
+/// So many frets a finger goes to put a bass note right that was struck a moment ago.
+const REACH: u8 = 7;
 
 /// The notes a gesture strikes, to compare two of them.
 type Notes = [u8; MAX_STRINGS];
@@ -33,7 +37,7 @@ impl Player {
         self.foot.step(&cx, &mut self.hands, wheel, due.at, due.step.wah);
         if due.step.on {
             self.sounds = None;
-            self.strike_step(due, due.at, false);
+            self.strike_step(due, due.at, None);
         }
     }
 
@@ -41,16 +45,21 @@ impl Player {
     pub(super) fn catch_up(&mut self) {
         let since = self.frame.saturating_sub(self.frames(LATE));
         let Some(due) = self.stepper.recent(since) else { return };
-        // Keys of one chord that come one after the other make one stroke.
-        let joins = self.stroke.is_some() && self.sounds.is_some_and(|s| s.0 == due.index);
-        let at = match self.stroke {
-            Some(g) if joins => g.at,
-            _ => due.at.max(self.frame),
-        };
-        self.strike_step(&due, at, joins);
+        // It may have been struck already: by the first key of this chord, or on the chord before it,
+        // as a pattern that runs ahead does. Two strokes for one beat are a mess, so it stays the one
+        // it is, and the left hand goes to the new notes.
+        let still = |began: u64| self.frame <= due.written.max(due.at).max(began) + self.frames(TOGETHER);
+        let struck = self.step.filter(|(i, g)| *i == due.index && g.joins.is_some_and(still));
+        self.strike_step(&due, due.at.max(self.frame), struck.map(|s| s.1));
     }
 
-    fn strike_step(&mut self, due: &Due, at: u64, joins: bool) {
+    /// `struck`: the stroke this step has had, which is not to be another one.
+    fn strike_step(&mut self, due: &Due, at: u64, struck: Option<Gesture>) {
+        if let Some(g) = struck {
+            self.step_goes_on(due, g);
+            return;
+        }
+        (self.stroke, self.step) = (None, None);
         let step = &due.step;
         let (style, manner) = (step.style, *styles::manner(self.kind, step.style));
         let Some(level) = self.level_of(step, &manner) else { return };
@@ -72,16 +81,34 @@ impl Player {
             until: Some(due.at + (f64::from(step.length) * due.length).round() as u64),
             holder: Holder::Pattern,
             keep: false,
-            joins,
+            joins: None,
             slides: None,
             sixteenth: self.clock.frames(0.25) * swung,
             dice: Dice::new(self.s.seed ^ 0x5EED, due.index),
         };
+        self.step_on(due, g);
+        let began = Some(self.frame);
+        self.step = self.stroke.map(|g| (due.index, Gesture { joins: began, ..g }));
+    }
+
+    fn step_on(&mut self, due: &Due, g: Gesture) {
         if self.kind.is_guitar() {
             self.step_on_guitar(due, g);
         } else {
             self.step_on_bass(due, g);
         }
+    }
+
+    /// The stroke of a step stays, its notes are others now. What it struck goes to them; strings it
+    /// has not struck yet are, and those that have no place in them go quiet.
+    fn step_goes_on(&mut self, due: &Due, g: Gesture) {
+        // Nothing of a dead stroke is of any chord.
+        self.stroke = None;
+        if !matches!(g.manner.grip, Grip::Dead(_)) && g.manner.means != Means::Knock {
+            self.step_on(due, g);
+        }
+        let g = *self.stroke.get_or_insert(g);
+        self.step = Some((due.index, g));
     }
 
     /// How hard a step is struck; None if ghosts are turned off and it is one.
@@ -124,9 +151,15 @@ impl Player {
             // It is known what comes: an octave over the root needs two strings above it.
             wish.above = wish.above.max(self.reach_of_pattern());
         }
-        let Some((s, fret)) = self.hand.find(self.kind, key, wish) else { return };
-        g.manner = self.finger(g.manner, due.index.rem_euclid(2) == 1);
-        g.joins = false;
+        // The string that was struck for this step is the one to stay on, if its finger gets there.
+        let on = g.joins.and_then(|_| {
+            let (s, was) = g.shape.played().next()?;
+            on_string(self.kind, s as u8, key).filter(|f| f.abs_diff(was) <= REACH).map(|f| (s as u8, f))
+        });
+        let Some((s, fret)) = on.or_else(|| self.hand.find(self.kind, key, wish)) else { return };
+        if g.joins.is_none() {
+            g.manner = self.finger(g.manner, due.index.rem_euclid(2) == 1);
+        }
         self.strike_at(g, s, fret, key);
         if at_root {
             self.hand.settle(self.kind);
@@ -154,7 +187,7 @@ impl Player {
         if step.part == Part::Note || g.manner.line && g.manner.into == Into::Straight {
             let key = key_of(&self.grasp.chord, self.grasp.root, step.degree, step.shift, self.kind.range());
             if !self.sounds_already(due.index, [key; MAX_STRINGS]) {
-                self.strike_line(Gesture { joins: false, ..g }, key);
+                self.strike_line(g, key);
             }
             return;
         }

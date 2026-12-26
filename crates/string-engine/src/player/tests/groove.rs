@@ -24,7 +24,7 @@ impl Setup {
             g.steps = [step("finger"); STEPS];
         }
         let mut clock = Clock::new(SR);
-        clock.set(120.0, Some(0.0), 0);
+        clock.set(120.0, Some(0.0), 0, true);
         Self { s: Settings::new(Kind::Roots, &patch.values), clock, grooves, stepper: Stepper::default(), now: 0 }
     }
     fn reading(&self) -> Reading<'_> {
@@ -44,7 +44,7 @@ impl Setup {
         out
     }
     fn jump(&mut self, bpm: f64, beat: f64) {
-        if self.clock.set(bpm, Some(beat), self.now) {
+        if self.clock.set(bpm, Some(beat), self.now, true) {
             let mut stepper = self.stepper;
             stepper.seek(&self.reading(), self.now);
             self.stepper = stepper;
@@ -104,7 +104,7 @@ fn a_loop_of_the_song_neither_drops_nor_doubles_a_step() {
                 all.extend(t.run(n));
                 left -= n;
                 if left > 0 {
-                    t.clock.set(120.0, Some((96_000 - left) as f64 / 24_000.0), t.now);
+                    t.clock.set(120.0, Some((96_000 - left) as f64 / 24_000.0), t.now, true);
                 }
             }
             assert_eq!(all.len(), 16 * (round + 1) + usize::from(feel < 0.0), "feel {feel}, round {round}");
@@ -166,7 +166,7 @@ fn a_phrase_counts_from_its_first_key() {
     assert_eq!(places(&t.run(7000)), [(1000, 0), (7000, 1)]);
     // Without a song that runs, Song counts like this too.
     let mut t = Setup::new();
-    t.clock.set(120.0, None, 0);
+    t.clock.set(120.0, None, 0, true);
     t.clock.start(0);
     assert_eq!(places(&t.run(7000)), [(0, 0), (6000, 1)]);
 }
@@ -175,7 +175,7 @@ fn a_phrase_counts_from_its_first_key() {
 fn a_song_that_stops_leaves_the_player_going() {
     let mut t = Setup::new();
     t.run(9000);
-    assert!(t.clock.set(120.0, None, t.now));
+    assert!(t.clock.set(120.0, None, t.now, true));
     t.stepper.seek(&Reading { kind: Kind::Roots, s: &t.s, clock: &t.clock, grooves: &t.grooves, slot: 0 }, 9000);
     assert_eq!(places(&t.run(10_000)), [(12_000, 2), (18_000, 3)]);
 }

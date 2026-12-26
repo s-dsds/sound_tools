@@ -97,8 +97,10 @@ pub struct Rack {
     /// How much of the dry sound goes around the desk.
     around: Turn,
     room: Reverb,
-    /// The walls as they are by now.
+    /// The walls as they are by now; None: nothing of the room is heard, and it is not worked out.
     walls: Option<ReverbSettings>,
+    /// How far its door is open for what goes in.
+    door: Turn,
     weight: Weight,
     output: Output,
     pedal: Pedal,
@@ -137,6 +139,7 @@ impl Rack {
             around: Turn::new(sr),
             room: Reverb::new(sr),
             walls: None,
+            door: Turn::new(sr),
             weight: Weight::new(sr),
             output: Output::new(sr),
             pedal: Pedal::at(PEDAL),
@@ -206,7 +209,7 @@ impl Rack {
             && self.echo.idle()
             && self.spring.idle()
             && self.desk.idle()
-            && self.room.idle()
+            && (self.walls.is_none() || self.room.idle())
             && self.weight.idle()
             && self.output.idle()
     }
@@ -256,25 +259,57 @@ impl Rack {
         self.sends(s, now, fresh, out);
 
         let [l, r] = out;
-        // Its first echoes jump along when its size changes in a hurry.
-        let walls = self.walls.filter(|_| !fresh).map_or(s.room, |now| {
-            let most = self.seconds / WALLS;
-            let go = |now: f32, to: f32| now + (to - now).clamp(-most, most);
-            ReverbSettings {
-                size: go(now.size, s.room.size),
-                decay: 3.0 * go(now.decay / 3.0, s.room.decay / 3.0),
-                damp: go(now.damp, s.room.damp),
-                ..s.room
-            }
-        });
-        self.walls = Some(walls);
-        self.room.set(&walls);
-        self.room.process(l, r);
+        if fresh {
+            self.walls = None;
+        }
+        self.room(&s.room, fresh, l, r);
         self.weight.set(&s.weight_now(now.pitch));
         self.weight.process(l, r);
         l.iter_mut().chain(r.iter_mut()).for_each(|x| *x *= self.trim.out);
         self.output.set(&s.output);
         self.output.process(l, r);
+    }
+
+    fn room(&mut self, s: &ReverbSettings, fresh: bool, l: &mut Mono, r: &mut Mono) {
+        if self.walls.is_none() && s.mix <= 0.0 {
+            return;
+        }
+        // Its first echoes jump along when its size changes in a hurry.
+        let most = self.seconds / WALLS;
+        let go = |now: f32, to: f32| now + (to - now).clamp(-most, most);
+        let walls = match self.walls {
+            Some(now) => ReverbSettings {
+                size: go(now.size, s.size),
+                decay: 3.0 * go(now.decay / 3.0, s.decay / 3.0),
+                damp: go(now.damp, s.damp),
+                ..*s
+            },
+            None => {
+                self.room.reset();
+                self.door.at = 0.0;
+                *s
+            }
+        };
+        // Closed, it has faded out within this step.
+        self.walls = Some(walls).filter(|w| w.mix > 0.0);
+        self.room.set(&walls);
+        let door = self.door.go(true, fresh);
+        if door == (1.0, 1.0) {
+            self.room.process(l, r);
+            return;
+        }
+        // It opens while something sounds: a note cut in the middle would crack in every echo.
+        let part = |x: &Mono| {
+            let mut x = *x;
+            x.iter_mut().zip(line(door)).for_each(|(x, open)| *x *= open);
+            x
+        };
+        let (dry, mut wet) = ([part(l), part(r)], [part(l), part(r)]);
+        let [a, b] = &mut wet;
+        self.room.process(a, b);
+        for ((x, wet), dry) in [l, r].into_iter().zip(&wet).zip(&dry) {
+            x.iter_mut().zip(wet).zip(dry).for_each(|((x, wet), dry)| *x += wet - dry);
+        }
     }
 
     /// What lies on the floor.

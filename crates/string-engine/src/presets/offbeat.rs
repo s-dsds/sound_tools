@@ -1,17 +1,15 @@
-//! Offbeat: the guitars of ska, rocksteady and reggae.
+//! Offbeat: the guitars of ska, rocksteady, reggae and dub.
+//!
+//! Skanks sit on the "and" of every beat (steps 3, 7, 11 and 15 of sixteen) and lie back a little;
+//! ska is played in eighths, on the way up, and pushes. Volumes are measured: a chord at a velocity
+//! of 0.8 is near -18 LUFS in all of them (`examples/preset-check`).
 
-use crate::kind::Kind;
-use crate::patch::{Grid, Patch};
+mod grooves;
+mod lines;
+mod skanks;
+
+use crate::patch::Patch;
 
 pub fn all() -> Vec<Patch> {
-    vec![
-        // Hold a chord: the chop between the beats, and a chk-a at the end of the bar.
-        Patch::named(Kind::Offbeat, "Skank", "Reggae")
-            .on(&["groove"])
-            .all(&[("groove_feel", 6.0), ("groove_vary", 0.1)])
-            .unit("echo", &[("send", 0.12), ("feedback", 0.4)])
-            .pick("echo_time", "1/8.")
-            .plays(0, "Skank", Grid::Sixteenth, ". . chop>*86 . . . chop>*80 . | . . chop>*86 . . . double*82 .")
-            .plays(1, "Ska", Grid::Eighth, ". chop<*88 . chop<*82 . chop<*88 . chop<*84"),
-    ]
+    [grooves::all(), skanks::all(), lines::all()].concat()
 }

@@ -34,8 +34,8 @@ impl<'a> Plan<'a> {
         let (start, at) = times(cx, g);
         let hit = |s: usize| (over.0..over.1).contains(&s) && (shape.fret(s).is_some() || sweeps(m));
         let rings = |s: usize| {
-            let this = courses[s].wire.rings && courses[s].wire.struck >= Some(g.at);
-            g.joins && this && shape.fret(s).is_some() && !matches!(m.grip, Grip::Dead(_))
+            let this = courses[s].wire.rings && g.joins.is_some_and(|began| courses[s].wire.struck >= Some(began));
+            this && shape.fret(s).is_some() && !matches!(m.grip, Grip::Dead(_))
         };
         Self { g, shape, over, struck: std::array::from_fn(hit), rings: std::array::from_fn(rings), start, at }
     }
@@ -43,6 +43,8 @@ impl<'a> Plan<'a> {
 
 fn times(cx: &Cx, g: &Gesture) -> (u64, u64) {
     match g.manner.into {
+        // Its graces are over.
+        _ if g.known && g.joins.is_some() => (g.at, g.at),
         Into::Rake { strings, gap } => {
             let grace = cx.frames(f32::from(strings) * gap);
             if g.known {
