@@ -177,7 +177,7 @@ impl Bank {
     /// alone, steady, is a whistle.
     pub fn wander(&mut self, groups: Range<usize>) {
         // New ground within some hundredths of a second.
-        let old = (-(BLOCK as f64) * self.dt / 0.012).exp() as f32;
+        let old = (-(BLOCK as f64) * self.dt / 0.01).exp() as f32;
         let new = (1.0 - old * old).sqrt() * 1.7 / 2_147_483_648.0;
         for j in groups {
             let at = j * LANES;
@@ -202,7 +202,9 @@ impl Bank {
                 a[l] += g.slope.0[l] * g.kick.0[l];
             }
         }
-        0.5 / a.iter().fold(0.0f32, |m, v| m.max(*v))
+        // Below the usual rates the highest modes turn too far in a frame for that much.
+        let rate = (1.0 / (44_000.0 * self.dt)).min(1.0) as f32;
+        0.5 * rate * rate / a.iter().fold(0.0f32, |m, v| m.max(*v))
     }
 
     /// Takes the struck point off these groups: they are not what the stick lands on.

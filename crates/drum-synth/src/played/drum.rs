@@ -4,6 +4,7 @@ use super::bank::{Heard, Lanes, LANES};
 use super::brush::Brush;
 use super::contact::{Contact, Hitter};
 use super::heads::{self, Build, Parts, SHARED};
+use super::mics::Thin;
 use super::Rig;
 use crate::dsp::{soft, Rng, BLOCK};
 
@@ -47,6 +48,7 @@ pub struct Drum {
     now_blow: [f32; 3],
     now_rim: [Lanes; 3],
     now_wires: [Lanes; 3],
+    thin: Thin,
     drive: Drive,
 }
 
@@ -79,7 +81,7 @@ impl Drum {
         let dt = (1.0 / rig.sample_rate) as f32;
         let give = rig.bank.give(parts.shared.start..parts.top.end);
         let blow = (play.hitter.speed > 0.0).then(|| Contact::new(play.hitter, give, dt));
-        let rim = play.rim.map(|(h, _)| Contact::new(h, 0.0, dt));
+        let rim = play.rim.map(|(h, _)| Contact::alone(h, dt));
         let rim_wait = play.rim.map_or(0, |(_, late)| (late / dt).max(0.0) as u32);
         let wires = match play.wires {
             Some((amount, strainer, pitch)) => {
@@ -97,7 +99,7 @@ impl Drum {
                 *a += m;
             }
         }
-        Self { now_blow, now_rim, now_wires, parts, under, blow, rim, rim_wait, brush: play.brush, ends: [0.0; LANES], wire: (WIRE * play.gain.0, WIRE * play.gain.1), wires, stretch: play.stretch, swing: 0.0, ratio: 1.0, dt, drive: Drive::new(play.drive) }
+        Self { now_blow, now_rim, now_wires, parts, under, blow, rim, rim_wait, brush: play.brush, ends: [0.0; LANES], wire: (WIRE * play.gain.0, WIRE * play.gain.1), wires, stretch: play.stretch, swing: 0.0, ratio: 1.0, dt, thin: Thin::new(22.0, rig.sample_rate), drive: Drive::new(play.drive) }
     }
 
     /// Once per control block: the tension follows the swing. Returns how loud it can still get.
@@ -139,7 +141,7 @@ impl Drum {
                 if self.rim_wait > 0 {
                     self.rim_wait -= 1;
                 } else {
-                    let force = rim.step(0.0);
+                    let force = rim.step_alone();
                     hoop[i] = [force * self.dt; LANES];
                     heard.add(i, self.now_rim.map(|w| w.iter().sum::<f32>() * force));
                     if rim.over() {
@@ -205,6 +207,7 @@ impl Drum {
             rig.bank.run(self.parts.bottom.clone(), Some(&taps), 0, n, &mut heard);
         }
         rig.mics.mix(&heard, 0, n, left, right);
+        self.thin.run(&mut left[..n], &mut right[..n]);
         for v in left[..n].iter_mut().chain(right[..n].iter_mut()) {
             *v = self.drive.tick(*v);
         }

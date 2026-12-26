@@ -36,9 +36,9 @@ const THINGS: [Thing; 6] = [
         solid: &[
             (512.0, 0.050, 5.0, 1.3),
             (1140.0, 0.042, 6.5, 1.0),
-            (1690.0, 0.034, 5.0, 0.7),
-            (2470.0, 0.026, 5.5, 0.45),
-            (3350.0, 0.020, 5.0, 0.3),
+            (1690.0, 0.034, 5.0, 1.0),
+            (2470.0, 0.028, 5.5, 0.8),
+            (3350.0, 0.020, 5.0, 0.4),
             (4720.0, 0.016, 5.0, 0.24),
             (6300.0, 0.012, 4.5, 0.17),
             (8300.0, 0.009, 4.0, 0.14),
@@ -47,7 +47,7 @@ const THINGS: [Thing; 6] = [
         mass: 0.026,
         spring: 2.4e6,
         speed: 2.6,
-        trim: 28.0,
+        trim: 29.7,
     },
     // Rim: the hoop and what it is bolted to.
     Thing {
@@ -198,7 +198,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
             };
             // The first is on time, the others as good as they can.
             let late = if i == 0 { 0.0 } else { 0.003 + 0.02 * mix(1.2, 0.35, v[PLACE]) * rng.unit() };
-            *p = Some((Contact::new(what, 0.0, dt), (late / dt) as u32));
+            *p = Some((Contact::alone(what, dt), (late / dt) as u32));
         }
     }
     let all = first..rig.bank.cut();
@@ -260,7 +260,7 @@ impl Knock {
                 match palm {
                     Some((_, wait)) if *wait > 0 => *wait -= 1,
                     Some((blow, _)) => {
-                        *t = blow.step(0.0);
+                        *t = blow.step_alone();
                         if blow.over() {
                             *palm = None;
                         }

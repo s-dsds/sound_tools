@@ -57,7 +57,8 @@ impl Wires {
                 let m = mass * vary(rng, 0.35);
                 // How long a strand touches when it hits: a tenth of a millisecond or so.
                 let touch = 1.15e-4 * vary(rng, 0.5);
-                let w = std::f32::consts::PI / touch;
+                // No quicker than the frames can follow.
+                let w = (std::f32::consts::PI / touch).min(1.05 / self.dt);
                 let own = 2.0 * std::f32::consts::PI * 57.0 * vary(rng, 0.6);
                 row.light.0[l] = 1.0 / m;
                 row.spring.0[l] = m * w * w;

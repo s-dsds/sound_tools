@@ -84,7 +84,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
     let all = struck.start..b.groups.end;
     // The two clapping together by the foot alone make far less sound than a stick, but a player
     // leans the microphone and the mix towards it.
-    let (near, far) = gains(if foot { 28.0 } else { 9.0 });
+    let (near, far) = gains(if foot { 28.0 } else { 11.0 });
     rig.bank.scale_heard(near, far);
     let now = [now[0] * near, now[1] * far, now[2] * far];
     rig.mics.start(v[MIC]);
@@ -101,7 +101,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
     let kick = speed(strike, 1.0);
     let foot_moves = match with {
         1 => Foot { gap: 0.0012, to: -0.7 * ragged - 1.0e-5, back: 0.0, speed: 0.9 * kick, stay: 1e9 },
-        2 => Foot { gap: 0.0012, to: -0.6 * ragged * kick, back: 0.006, speed: 1.1 * kick, stay: 0.012 },
+        2 => Foot { gap: 0.0012, to: -0.6 * ragged * (0.4 + 0.6 * kick), back: 0.006, speed: 1.1 * kick, stay: 0.012 },
         _ => Foot { gap, to: gap, back: gap, speed: 1.0, stay: 1e9 },
     };
     let blow = (!foot).then(|| {

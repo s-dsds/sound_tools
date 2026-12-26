@@ -30,7 +30,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
     // The air in the shell sloshes across and along it; a pillow takes most of that.
     let up = 22.0 / inches * pitch.sqrt();
     let inside = 0.45 * (1.0 - 0.6 * v[MUFFLE]) * (0.6 + 0.4 * front);
-    let long = 0.10 - 0.06 * v[MUFFLE];
+    let long = 0.15 - 0.09 * v[MUFFLE];
     let shell = [(205.0, 0.9), (292.0, 1.0), (412.0, 1.0), (505.0, 0.9), (690.0, 0.8), (860.0, 0.7), (1130.0, 0.6), (1480.0, 0.5)]
         .map(|(hz, level)| (hz * up, long * (400.0f32 / hz).powf(0.4), level * inside));
     let build = Build {

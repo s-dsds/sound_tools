@@ -101,7 +101,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
     let metal = bronze::build(&mut rig.bank, &plate);
     bronze::stick(&mut rig.bank, 30.0 * mix(1.0, 0.15, shoulder), 0.045);
     let all = metal.groups.start..rig.bank.cut();
-    let (near, far) = gains(9.0);
+    let (near, far) = gains(8.6);
     rig.bank.scale_heard(near, far);
     rig.mics.start(v[MIC]);
     let dt = (1.0 / rig.sample_rate) as f32;

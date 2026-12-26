@@ -116,8 +116,8 @@ impl Mics {
     }
 }
 
-/// Nobody leaves the lowest notes in the microphones over a cymbal: there is only the push of the
-/// stick in them.
+/// Takes out what is under a drum's or a cymbal's lowest note, where there is only the slow push of
+/// the blow, as everybody does who records them.
 pub struct Thin([[OnePoleLow; 2]; 2]);
 
 impl Thin {
