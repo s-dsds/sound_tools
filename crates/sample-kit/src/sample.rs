@@ -22,6 +22,11 @@ impl SampleData {
         &self.channels
     }
 
+    /// The channels themselves, for changing them without a copy.
+    pub fn into_channels(self) -> Vec<Vec<f32>> {
+        self.channels
+    }
+
     pub fn frames(&self) -> usize {
         self.channels.first().map_or(0, Vec::len)
     }
@@ -104,18 +109,39 @@ impl Peaks {
             level.push([lo, hi]);
             start = end;
         }
+        Self::from_base(level, frames)
+    }
+
+    /// The pyramid over a finished first level.
+    pub(crate) fn from_base(level: Vec<[f32; 2]>, frames: usize) -> Self {
         let mut levels = vec![level];
         while levels[levels.len() - 1].len() > 512 {
-            let prev = &levels[levels.len() - 1];
-            let next = prev
-                .chunks(Self::FACTOR)
-                .map(|c| {
-                    c.iter().fold([f32::MAX, f32::MIN], |acc, v| [acc[0].min(v[0]), acc[1].max(v[1])])
-                })
-                .collect();
+            let next = levels[levels.len() - 1].chunks(Self::FACTOR).map(Self::join).collect();
             levels.push(next);
         }
         Self { levels, frames }
+    }
+
+    fn join(entries: &[[f32; 2]]) -> [f32; 2] {
+        entries.iter().fold([f32::MAX, f32::MIN], |acc, v| [acc[0].min(v[0]), acc[1].max(v[1])])
+    }
+
+    pub(crate) fn base(&self) -> &[[f32; 2]] {
+        &self.levels[0]
+    }
+
+    /// Replaces the entries of the first level from `first` on, and what the other levels say of them.
+    pub(crate) fn replace_base(&mut self, first: usize, entries: &[[f32; 2]]) {
+        let (mut from, mut to) = (first, first + entries.len());
+        self.levels[0][from..to].copy_from_slice(entries);
+        for li in 1..self.levels.len() {
+            (from, to) = (from / Self::FACTOR, to.div_ceil(Self::FACTOR));
+            let (below, level) = self.levels.split_at_mut(li);
+            for i in from..to {
+                let children = &below[li - 1][i * Self::FACTOR..];
+                level[0][i] = Self::join(&children[..children.len().min(Self::FACTOR)]);
+            }
+        }
     }
 
     pub fn frames(&self) -> usize {

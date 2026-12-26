@@ -14,16 +14,16 @@ use crate::sample::SampleData;
 use std::borrow::Cow;
 
 /// Analysis frame length (rounded to a power of two) and how many frames overlap.
-const FRAME: f64 = 0.023;
-const OVERLAP: usize = 4;
+pub(crate) const FRAME: f64 = 0.023;
+pub(crate) const OVERLAP: usize = 4;
 /// Shortest time between two onsets.
-const MIN_GAP: f64 = 0.040;
+pub(crate) const MIN_GAP: f64 = 0.040;
 /// A slice starts this long before the attack it was found at.
-const PRE_ROLL: f64 = 0.0015;
+pub(crate) const PRE_ROLL: f64 = 0.0015;
 /// Frames on each side whose median the threshold follows (about 100 ms).
-const MEDIAN_FRAMES: usize = 18;
+pub(crate) const MEDIAN_FRAMES: usize = 18;
 /// Frames on each side an onset's score must be the highest of.
-const PEAK_FRAMES: usize = 2;
+pub(crate) const PEAK_FRAMES: usize = 2;
 /// Bins whose rises are multiplied together before taking one logarithm (each lane of four
 /// takes eight values between 10^-8 and 1). Divides every bin count (128 to 4096).
 const RISE_GROUP: usize = 32;
@@ -79,20 +79,7 @@ pub fn transients(sample: &SampleData, sensitivity: f32) -> Vec<usize> {
         if score[k] <= median + margin || !loud {
             continue;
         }
-        // The frame is centred on k · hop; the attack is in it.
-        let centre = k * hop;
-        let (from, to) = (centre.saturating_sub(n / 2), (centre + n / 2).min(mono.len()));
-        let plain = attack_start(&mono, from, to, n / 2);
-        // The high-passed signal, just where it is looked at.
-        let base = from.saturating_sub(n / 2);
-        high.clear();
-        high.extend((base..to).map(|i| mono[i] - if i == 0 { 0.0 } else { mono[i - 1] }));
-        let sharp = attack_start(&high, from - base, to - base, n / 2).map(|(at, contrast)| (at + base, contrast));
-        let attack = [plain, sharp]
-            .into_iter()
-            .flatten()
-            .max_by(|a, b| a.1.total_cmp(&b.1))
-            .map_or(centre.saturating_sub(n / 4), |(at, _)| at);
+        let attack = attack_near(&mono, &mut high, k * hop, n);
         let last = *onsets.last().unwrap_or(&0);
         let at = attack.saturating_sub(pre_roll);
         if at >= last + gap && at < mono.len() {
@@ -117,7 +104,11 @@ pub fn grid(frames: usize, parts: usize) -> Vec<usize> {
 /// or 160 BPM), the one nearer the middle of that range (112 BPM) is taken. None for an empty
 /// sample or one too short or long for any bar count.
 pub fn guess_bpm(sample: &SampleData) -> Option<f64> {
-    let seconds = sample.duration();
+    guess_bpm_of(sample.duration())
+}
+
+/// The same for a loop known only by its length in seconds.
+pub fn guess_bpm_of(seconds: f64) -> Option<f64> {
     if !(seconds > 0.0) || !seconds.is_finite() {
         return None;
     }
@@ -152,7 +143,7 @@ fn mono(sample: &SampleData) -> Cow<'_, [f32]> {
 /// dB over the louder of the two frames before (bins floored `floor_db` below the loudest bin
 /// of the whole sample), and its energy. The first frames are padded with silence before the
 /// sample; the last ends at its end (the sample cut off would look like an attack).
-fn flux(x: &[f32], n: usize, hop: usize, floor_db: f64) -> (Vec<f64>, Vec<f64>) {
+pub(crate) fn flux(x: &[f32], n: usize, hop: usize, floor_db: f64) -> (Vec<f64>, Vec<f64>) {
     let frames = x.len().saturating_sub(n / 2) / hop + 1;
     let bins = n / 2;
     let mut spectrum = Spectrum::new(n);
@@ -265,6 +256,23 @@ fn rise(power: &[f64], last: &[f64], before: &[f64], floor: f64, top: f64) -> f6
         decibels += (10.0 * ratio.log10()).max(0.0);
     }
     decibels / power.len() as f64
+}
+
+/// Where the attack found in the frame of `n` samples centred on `centre` begins, in the signal or
+/// its high frequencies, whichever shows it better. `high` is scratch space.
+pub(crate) fn attack_near(x: &[f32], high: &mut Vec<f32>, centre: usize, n: usize) -> usize {
+    let (from, to) = (centre.saturating_sub(n / 2), (centre + n / 2).min(x.len()));
+    let plain = attack_start(x, from, to, n / 2);
+    // The high-passed signal, just where it is looked at.
+    let base = from.saturating_sub(n / 2);
+    high.clear();
+    high.extend((base..to).map(|i| x[i] - if i == 0 { 0.0 } else { x[i - 1] }));
+    let sharp = attack_start(high, from - base, to - base, n / 2).map(|(at, contrast)| (at + base, contrast));
+    [plain, sharp]
+        .into_iter()
+        .flatten()
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .map_or(centre.saturating_sub(n / 4), |(at, _)| at)
 }
 
 /// The first sample of an attack in `x[from..to]`: the first clearly above the loudest of the
