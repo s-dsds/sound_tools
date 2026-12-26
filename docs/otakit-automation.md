@@ -12,6 +12,13 @@ OTAkit below is either **measured** (by running build 89 with a tracing build of
 **read from its built-in help**, and is marked as such. Names of OTAkit files and UI labels come
 from strings in the binary (`src/host/clap.rs`, `src/ui/otamation.rs`, "+ Courbe", "ÉCR.").
 
+> **Status, build 104 (2026-12-26): done** for instruments. Transport header, "+ Courbe", MIDI to the
+> plugin, ÉCR. from the editor, live controllers: checked in the running application. Still open:
+> parameters of plugins on the *master* ([otakit-plugin-effects.md](otakit-plugin-effects.md), part D), a
+> song position that means something ([otakit-song-position.md](otakit-song-position.md)), parameters that
+> change names and groups in the list ([otakit-parameter-changes.md](otakit-parameter-changes.md)).
+> The overview is [otakit-build104.md](otakit-build104.md). The rest of this page describes build 89.
+
 Contents:
 
 1. [What "done" looks like](#1-what-done-looks-like)

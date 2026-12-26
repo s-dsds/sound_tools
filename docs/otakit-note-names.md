@@ -13,6 +13,11 @@ the transport header fix, and the host trace used for verification below).
 I have not seen OTAkit's source. Statements about OTAkit are **measured** on build 89 through its
 headless plugin test, and marked as such. The two piano-roll pictures are **mockups**.
 
+> **Status, build 104 (2026-12-26): done.** Names are shown beside the keys and in the notes, and follow
+> `changed`. One remark: the roll opens on the highest named keys, which hides where one plays
+> ([otakit-playing-view.md](otakit-playing-view.md), part A). The overview is
+> [otakit-build104.md](otakit-build104.md). The rest of this page describes build 89.
+
 Contents:
 
 1. [What "done" looks like](#1-what-done-looks-like)

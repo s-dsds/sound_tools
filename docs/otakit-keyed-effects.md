@@ -5,6 +5,12 @@ For an agent working on OTAkit's plugin host. Two effect plugins in this repo, *
 decided by notes. This guide says what the host has to provide for that, what OTAkit build 89 does
 today, and how to check the result.
 
+> **Status, build 104 (2026-12-26): open.** What to build, with pictures and a checklist, is now in
+> [otakit-plugin-effects.md](otakit-plugin-effects.md). Worse than described below: on the master these two
+> plugins get an input of zeros and silence the whole song. This page remains the reference for what the two
+> plugins declare, their keys, and the parameters that work without notes. The overview is
+> [otakit-build104.md](otakit-build104.md).
+
 Companion guides: [parameter and controller automation](otakit-automation.md) and
 [key names in the piano roll](otakit-note-names.md). Both apply to these two plugins unchanged.
 
