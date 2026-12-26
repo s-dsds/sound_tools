@@ -153,8 +153,12 @@ How it is built: [docs/design/growl.md](docs/design/growl.md).
 ## Upright, Offbeat, Wacka and Roots
 
 Four instruments that are players as much as sounds, without a single sample: the strings, the body,
-the pickups, the pedals, the amps and the tape echo are all calculated. Each has its own window, and
-they share how they are played:
+the pickups, the pedals, the amps and the tape echo are all calculated. Each has its own colours and
+sounds; they share how they are played, and a window with three pages.
+
+![The Play page of Wacka](docs/wacka-editor.png)
+
+**Play** is the instrument itself:
 
 - **Hold a note or a chord, choose how it is struck.** The octave of coloured keys at the left end
   of the keyboard holds the twelve styles of the instrument: hold one for a moment, or turn on Latch
@@ -162,19 +166,46 @@ they share how they are played:
   Overlapping notes hammer or slide.
 - **The right hand** has the keys from C6 (84) up: they strike what the left hand holds. On the
   guitars down, up, scratched or only some of the strings; on the basses the root, fifth, octave or
-  a ghost of it. Set to Patterns they switch between grooves. A click on a string plays it, too.
-- **Grooves**: hold a key or a chord and the player plays a pattern, locked to the song. Eight per
-  sound, up to 32 steps, each with its style, note, length and loudness. Draw the bars, drag their
-  ends, right-click a step for the rest. The arrow beside the pattern's name has the patterns of all
-  presets. Swing, Feel, Ghosts and Vary keep it from sounding like a machine; Listen holds a chord
-  for you while you edit.
-- **What you see is what plays**: strings swing, fingers go where a player's would. Drag the hand to
-  strike elsewhere, up for more attack, and the palm (or the foam) for more mute.
-- **Presets**: your own are files in `~/.local/share/dsds/<name>/`. Edits can be undone.
+  a ghost of it. Set to Patterns they switch between grooves.
+- **The strings swing as they sound**, and can be played with the mouse: click one, slide along it, strum
+  across them. Drag the plectrum to strike elsewhere, up or down to go from thumb to nail to pick;
+  pull the palm in from the bridge to mute; drag the frame along the neck; click the pickups.
+- **Four pictures instead of rows of knobs**: how a note goes, the strings from years old to fresh, your
+  own touch, and the strum or the low end. The rest is under More.
 
-How they are built: [docs/design/strings.md](docs/design/strings.md).
+![The Rig page of Roots](docs/roots-rig.png)
 
-## Upright
+**Rig** is what stands behind it: up to 12 boxes and 24 cables, wired however you like.
+
+- 37 devices: pedals, amps, speakers, echoes, spaces, desk and tape. Drag one from the shelf onto a
+  cable to put it in between, drag from port to port for a new cable, pull a cable's arrow for its
+  level. A cable that leads back makes a feedback loop.
+- 25 whole rigs to start from, in the manner of Jamaica, the UK and the seventies, or clean. Save your own; all
+  four instruments can open them.
+- Every box shows what it is doing. Choose one to see it in large and drag the picture: the repeats of
+  the echo, the curve of the amp. Click the springs to kick them.
+- **Throw** sends what you play into the echoes while it is held. The mod wheel and key pressure can
+  take hold of any slider or cable: drag their handles onto it.
+
+![The Groove page of Roots](docs/roots-groove.png)
+
+**Groove** is what the player plays while you hold a key or a chord, locked to the song. Eight patterns
+per sound, up to 32 steps:
+
+- Click to put a note, drag it longer, pull its upper edge for force, right-click for the rest. On the
+  basses the rows are the notes of the chord, on the guitars which strings are struck.
+- The wah's foot is a line drawn over the pattern.
+- Pocket sets the swing and how late it sits; ghost notes, own ideas and loose hands keep it from
+  sounding like a machine.
+- The patterns of all other sounds are there to try, or to drag onto one of the letters A to H.
+
+The round button at the bottom holds a chord for you while you edit. **Presets** of your own are files in
+`~/.local/share/dsds/<name>/`. Edits can be undone.
+
+How they are built: [docs/design/strings.md](docs/design/strings.md) and
+[docs/design/strings-2.md](docs/design/strings-2.md).
+
+### Upright
 
 A jazz double bass: warm and woody for walking lines, close and dirty for funk, trip hop and
 drum'n'bass.
@@ -185,11 +216,11 @@ drum'n'bass.
   and a knock on the wood.
 - **Strings and body**: steel, gut or nylon; how close they are to the fingerboard, from clean to
   growling; the size of the box, how long the wood rings, the air out of the f-holes; a microphone at
-  any distance, mixed with the pickup under the bridge.
+  any distance. The microphone and the pickup go into the rig separately.
 - **Walking**: patterns are written in notes of the chord, with "walk" steps that find their own way
   to the next one. Hold one key and choose the chord, or hold a chord. Double stops are possible too.
 
-## Offbeat
+### Offbeat
 
 The guitar on the two and the four: reggae and ska skanks, rocksteady picking, bubbling bass-string
 lines, dub chords that vanish into the echo.
@@ -198,38 +229,28 @@ lines, dub chords that vanish into the echo.
 
 - **Styles** (C1 to B1): chop, strum, scratch, double, line, pluck, slide, rake, choke, harmonic,
   tremolo and splash, which kicks the spring tank.
-- **Chords**: as played puts the notes you hold on the neck as a guitarist would; one finger plays a
-  whole chord from one key; in key plays the chord that belongs there; or single notes. Neck Position
-  and Strings choose the voicing, Chop Length how short a chop is.
-- **Dub desk**: springs, a tape echo with a Throw button for the last hit of a bar, and the stepped
-  high-pass filter to click round in time.
+- **Chords**: your own puts the notes you hold on the neck as a guitarist would; one finger plays a
+  whole chord from one key; in key plays the chord that belongs there; or single notes. The frame on the
+  neck and the strings you choose make the voicing.
 
-## Wacka
+### Wacka
 
 The wah guitar of the seventies: chicka-wacka scratches, tight ninth-chord stabs, chicken picking.
 
-![The Wacka editor](docs/wacka-editor.png)
-
 - **Styles** (C1 to B1): stab, strum, scratch, chuck, hammer, slide, line, bend, shake, rake,
   harmonic and quack, one slow wow over the whole note. Chords work as in Offbeat.
-- **The foot**: four pedals, and five things that can move them. You (drag the shoe, or use the
-  wheel), your touch, the beat, the strokes of the hand (down closes, up opens), or a line drawn
-  into the groove.
-- **Pedals and amps**: compressor, fuzz before or after the wah, phaser, tremolo, and five amps with
-  seven cabinets.
+- **The foot**: four wahs, and five things that can move them. You (with the wheel), your touch, the
+  beat, the strokes of the hand (down closes, up opens), or the line drawn into the groove.
 
-## Roots
+### Roots
 
-The bass guitar of deep roots and dub: flatwounds, foam under the bridge, all weight and no hurry.
+The bass guitar of deep roots and dub: old flatwounds, a palm on the bridge, all weight and no hurry.
 
 ![The Roots editor](docs/roots-editor.png)
 
 - **Styles** (C0 to B0): finger, thumb, mute, pick, ghost, stop, slide, fall, hammer, harmonic,
   octave and drop, which dives into the floor and goes into the echo.
-- **Low end**: Weight fills in the octave below for big systems, the lows stay in the middle, and
-  the low pass takes off everything above. Drag the foam for shorter, fatter notes.
-- **Dub desk**: tape echo with Throw, springs and the stepped high-pass, as in Offbeat; "Echoes Only"
-  leaves the bass itself alone. A wah for the odd ones.
+- **Low end**: Weight fills in the octave below for big systems, while the lows stay in the middle.
 
 ## Build and install
 
@@ -285,8 +306,8 @@ cargo run --release -p string-engine --example instrument-render -- target/demo/
 | `crates/bass-fx` | Filters and effects for heavy bass. |
 | `crates/bass-engine` | The Growl sound: parameters, patches, voices, modulation, effect rack, factory presets, resampling. No plugin or UI code. |
 | `crates/string-model` | Plucked, bowed, slapped and muted strings, magnetic pickups and the body of the double bass. |
-| `crates/amp-kit` | Guitar and bass gear: wahs, fuzz, compressor, amps, cabinets, tremolo, springs, tape echo and the filters of a dub desk. |
-| `crates/string-engine` | The sound of Upright, Offbeat, Wacka and Roots: the player (fingerings, chords, styles, grooves), voices, rack, factory presets. No plugin or UI code. |
+| `crates/amp-kit` | Guitar and bass gear: 37 devices from wahs, fuzz, amps and cabinets to springs, tape echo and the filters of a dub desk. |
+| `crates/string-engine` | The sound of Upright, Offbeat, Wacka and Roots: the player (fingerings, chords, styles, grooves), voices, the rig of boxes and cables, factory presets. No plugin or UI code. |
 | `crates/string-shell` | The plugin around it: parameters, sound with undo, preset library, audio processor, and the editor with the four looks. |
 | `crates/plugin-kit` | CLAP plumbing shared by all plugins, on top of `clack`: parameters, host edits, host transport and song position, stereo in-place audio, editor window hosting, the tape view, the file browser. |
 | `crates/ui-kit` | Immediate-mode UI toolkit: `baseview` window, `femtovg` drawing, widgets. |
