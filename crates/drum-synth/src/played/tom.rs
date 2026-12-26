@@ -61,7 +61,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         stretch: 6.0 * v[BEND],
         tick: 0.0,
         sudden: (700.0, 4000.0),
-        gain: gains(5.5),
+        gain: gains(3.8),
         mic: v[MIC],
         drive: v[DRIVE],
     };

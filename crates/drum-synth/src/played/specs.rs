@@ -98,8 +98,8 @@ pub const WITH: [&str; 3] = ["Stick", "Brush tap", "Brush sweep"];
 
 pub const SNARE: [Spec; 16] = [
     tune("How tight the top head is; 0 is a medium 14-inch drum."),
-    decay(0.06, 2.0, 0.95, "How long the heads ring if nothing lies on them."),
-    percent("muffle", "Muffle", 0.4, "Tape or a wallet on the head: it takes the high rings first, then the note."),
+    decay(0.06, 2.0, 1.45, "How long the heads ring if nothing lies on them."),
+    percent("muffle", "Muffle", 0.44, "Tape or a wallet on the head: it takes the high rings first, then the note."),
     Spec {
         key: "depth",
         name: "Depth",
@@ -111,15 +111,15 @@ pub const SNARE: [Spec; 16] = [
     },
     percent("shell", "Shell", 0.3, "Wood, dry and warm, to bell metal, with a ring of its own."),
     percent("bottom", "Bottom head", 0.5, "How tight the lower head is against the upper: slack is fat, tight is crisp."),
-    percent("wires", "Wires", 0.75, "How many strands lie on the lower head; at 0 they are off."),
-    percent("strainer", "Strainer", 0.45, "How firmly the wires are pulled up: loose rattles on, tight stops at once."),
+    percent("wires", "Wires", 0.9, "How many strands lie on the lower head; at 0 they are off."),
+    percent("strainer", "Strainer", 0.38, "How firmly the wires are pulled up: loose rattles on, tight stops at once."),
     choice("with", "Hit with", &WITH, "A stick, or wire brushes tapped or drawn across the head."),
     percent("rim", "Rim", 0.0, "How much of the stick also lands on the hoop: all of it is a rim shot."),
     percent("tip", "Tip", 0.35, "How hard and light the stick is: a fat wooden one to a small nylon one."),
-    percent("place", "Place", 0.24, "Where the stick lands, from the middle to the edge."),
-    percent("bend", "Bend", 0.3, "How much a hard hit stretches the head, so that it starts sharp and falls."),
+    percent("place", "Place", 0.16, "Where the stick lands, from the middle to the edge."),
+    percent("bend", "Bend", 0.55, "How much a hard hit stretches the head, so that it starts sharp and falls."),
     mic(0.3),
-    drive(0.18),
+    drive(0.15),
     LEVEL,
 ];
 
