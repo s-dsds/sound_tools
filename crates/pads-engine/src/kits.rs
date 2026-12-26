@@ -113,7 +113,7 @@ const PLAYED: [Setup; 5] = [
         of: "One Drop",
         room: RoomKind::Wood,
         bus: BusSettings { room: 0.4, room_size: 0.25, room_decay: 0.45, room_damp: 0.45, glue: 0.3, grit: 0.4, clip: 0.0, humanize: 0.35 },
-        levels: [4.5, 6.0, -3.5, -1.5, 0.5, -1.5, 0.0, -1.5, -5.0, -1.0, -5.5, -1.0, 0.5, -4.0, 5.5, -9.5],
+        levels: [5.0, 6.0, -3.5, -1.5, -1.5, -3.0, 0.5, -3.0, -5.0, -2.5, -5.5, -2.5, -1.0, -4.0, 4.0, -9.5],
         places: STOOL,
     },
     Setup {

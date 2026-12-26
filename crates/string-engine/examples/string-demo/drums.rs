@@ -14,21 +14,18 @@ use feel::{Mark, Stroke, Written};
 use pads_engine::{kit_named, BusSettings, Controls, Engine, Kit};
 use std::sync::Arc;
 
-/// The pads of every ready-made kit.
+/// The pads of every ready-made kit that are played here.
 pub const KICK: usize = 0;
 pub const STICK: usize = 1;
 pub const SNARE: usize = 2;
-pub const CLAP: usize = 3;
 /// A timbale, a rim shot, or brushes drawn over the head: see the kit.
 pub const SNARE_2: usize = 4;
 pub const FLOOR: usize = 5;
 pub const CLOSED: usize = 6;
-pub const FLOOR_2: usize = 7;
 pub const PEDAL: usize = 8;
 pub const LOW: usize = 9;
 pub const OPEN: usize = 10;
 pub const MID: usize = 11;
-pub const HIGH_MID: usize = 12;
 pub const CRASH: usize = 13;
 pub const HIGH: usize = 14;
 pub const RIDE: usize = 15;
@@ -82,17 +79,6 @@ impl Drummer {
         let desk = Desk { kit: Arc::new(ready.map_or_else(Kit::new, |k| k.kit)), controls };
         let (rows, fills, throws) = (Vec::new(), Vec::new(), Vec::new());
         Self { desk, feel, rows, fills, broken: None, level, throws, tape: EchoSettings::default(), problem }
-    }
-    /// Turns the knobs of the room and the bus away from where the kit has them.
-    pub fn bus(mut self, change: impl FnOnce(&mut Controls)) -> Self {
-        change(&mut self.desk.controls);
-        self
-    }
-    /// A pad louder or softer than in the kit, in dB.
-    pub fn turned(mut self, pad: usize, db: f32) -> Self {
-        let p = &mut Arc::make_mut(&mut self.desk.kit).pads[pad];
-        *p = p.clone().with("level", p.get("level") + db);
-        self
     }
     /// What is played on a pad.
     pub fn on(mut self, pad: usize, marks: &[Marks]) -> Self {
