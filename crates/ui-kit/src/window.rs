@@ -7,6 +7,7 @@ use crate::geom::{Pos, Rect};
 use crate::input::{Input, Key};
 use crate::kept::Kept;
 use crate::paint::{Canvas, Fonts, Painter};
+use crate::pointer::{Pointer, Pointing};
 use crate::theme::Theme;
 use crate::ui::{Ui, UiState};
 use baseview::dpi::LogicalSize;
@@ -27,8 +28,6 @@ const REGULAR_FONT: &[u8] = include_bytes!("../assets/Inter-Regular.ttf");
 const BOLD_FONT: &[u8] = include_bytes!("../assets/Inter-SemiBold.ttf");
 /// How often [`App::poll`] runs.
 const POLL_INTERVAL: Duration = Duration::from_millis(33);
-const DOUBLE_CLICK_TIME: Duration = Duration::from_millis(350);
-const DOUBLE_CLICK_DISTANCE: f32 = 5.0;
 
 /// An editor. It describes its whole interface every frame.
 pub trait App: 'static {
@@ -231,7 +230,7 @@ pub fn open<A: App>(
                     size: ctx.size(),
                     started: now,
                     last_frame: now,
-                    last_press: None,
+                    pointer: Pointer::default(),
                     cursor: MouseCursor::Default,
                     drawing,
                     let_go,
@@ -279,7 +278,8 @@ struct State<A> {
     size: WindowSize,
     started: Instant,
     last_frame: Instant,
-    last_press: Option<(Instant, Pos)>,
+    /// Where the pointer and its button come in: a frame gets no more than one press or release.
+    pointer: Pointer,
     drawing: Arc<AtomicBool>,
     let_go: Arc<AtomicBool>,
     cursor: MouseCursor,
@@ -322,7 +322,7 @@ impl<A: App> WindowHandler for Handler<A> {
         s.drawing.store(true, Ordering::SeqCst);
         if s.let_go.swap(false, Ordering::SeqCst) {
             s.input.let_go();
-            s.last_press = None;
+            s.pointer.let_go(&mut s.input);
         }
         #[cfg(feature = "snapshot")]
         if s.scripted && s.frame >= 3 {
@@ -383,14 +383,15 @@ impl<A: App> WindowHandler for Handler<A> {
         swapped.map_err(|e| HandlerError::from_boxed(Box::new(e)))?;
 
         s.input.end_frame();
+        let more = s.pointer.next(&mut s.input);
         if s.ui.cursor != s.cursor {
             s.cursor = s.ui.cursor;
             let _ = self.ctx.set_mouse_cursor(s.cursor);
         }
         #[cfg(feature = "snapshot")]
-        let animate = (s.ui.redraw || s.snapshot.is_some()) && !s.closing;
+        let animate = (s.ui.redraw || more || s.snapshot.is_some()) && !s.closing;
         #[cfg(not(feature = "snapshot"))]
-        let animate = s.ui.redraw;
+        let animate = s.ui.redraw || more;
         if animate {
             self.ctx.request_redraw();
         }
@@ -432,21 +433,16 @@ impl<A: App> WindowHandler for Handler<A> {
         let status = match event {
             Event::Mouse(mouse) => match mouse {
                 MouseEvent::CursorMoved { position, modifiers } => {
-                    move_to(input, scale, position.x, position.y, modifiers);
+                    set_modifiers(input, modifiers);
+                    input.mouse_in = true;
+                    s.pointer.take(input, Pointing::Move(logical(scale, position.x, position.y)));
                     EventStatus::Captured
                 }
                 MouseEvent::ButtonPressed { button, modifiers } => {
                     set_modifiers(input, modifiers);
                     match button {
                         MouseButton::Left => {
-                            let now = Instant::now();
-                            input.double = s.last_press.is_some_and(|(at, pos)| {
-                                now.duration_since(at) < DOUBLE_CLICK_TIME && pos.distance(input.mouse) < DOUBLE_CLICK_DISTANCE
-                            });
-                            // A third quick press starts over instead of chaining doubles.
-                            s.last_press = (!input.double).then_some((now, input.mouse));
-                            input.pressed = true;
-                            input.down = true;
+                            s.pointer.take(input, Pointing::Press(Instant::now()));
                             let _ = self.ctx.focus();
                         }
                         MouseButton::Right => input.right_pressed = true,
@@ -458,8 +454,7 @@ impl<A: App> WindowHandler for Handler<A> {
                 MouseEvent::ButtonReleased { button, modifiers } => {
                     set_modifiers(input, modifiers);
                     if button == MouseButton::Left {
-                        // The button may have been taken out of the hand since: see `Waker::let_go`.
-                        input.released |= std::mem::take(&mut input.down);
+                        s.pointer.take(input, Pointing::Release);
                     }
                     if button == MouseButton::Middle {
                         input.middle_down = false;
@@ -543,8 +538,12 @@ impl<A: App> WindowHandler for Handler<A> {
     }
 }
 
+fn logical(scale: f32, x: f64, y: f64) -> Pos {
+    Pos::new(x as f32 / scale, y as f32 / scale)
+}
+
 fn move_to(input: &mut Input, scale: f32, x: f64, y: f64, modifiers: Modifiers) {
-    let pos = Pos::new(x as f32 / scale, y as f32 / scale);
+    let pos = logical(scale, x, y);
     input.mouse_delta = input.mouse_delta + (pos - input.mouse);
     input.mouse = pos;
     input.mouse_in = true;

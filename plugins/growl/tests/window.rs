@@ -132,17 +132,23 @@ impl Mouse {
     }
 
     fn drag(&self, instance: &mut Instance, from: (f32, f32), to: (f32, f32)) {
+        self.drag_slowly(instance, from, to, 1);
+    }
+
+    /// `slowly` times as slow: a press and a move that fall into one frame are not a drag, and on a busy
+    /// machine without a graphics card a frame can take long.
+    fn drag_slowly(&self, instance: &mut Instance, from: (f32, f32), to: (f32, f32), slowly: u64) {
         self.go(false, from);
-        pump(instance, 40);
+        pump(instance, 40 * slowly);
         self.button(BUTTON_PRESS_EVENT, from);
-        pump(instance, 50);
+        pump(instance, 50 * slowly);
         for step in 1..=8 {
             let u = step as f32 / 8.0;
             self.go(true, (from.0 + (to.0 - from.0) * u, from.1 + (to.1 - from.1) * u));
-            pump(instance, 30);
+            pump(instance, 30 * slowly);
         }
         self.button(BUTTON_RELEASE_EVENT, to);
-        pump(instance, 80);
+        pump(instance, 80 * slowly);
     }
 }
 
@@ -194,10 +200,10 @@ fn the_mouse_turns_a_knob_and_drags_the_wobble_onto_it() {
     let cutoff = FILTER.at(0, filter::CUTOFF);
     let knob = middle(spots::cutoff());
 
-    // The real pointer passing over the window can spoil a pretend drag: a few tries.
+    // The real pointer passing over the window can spoil a pretend drag: a few tries, each with more time.
     let before = param(&mut instance, cutoff);
-    let turned = (0..3).any(|_| {
-        mouse.drag(&mut instance, knob, (knob.0, knob.1 - 40.0));
+    let turned = [1, 3, 8].iter().any(|slowly| {
+        mouse.drag_slowly(&mut instance, knob, (knob.0, knob.1 - 40.0), *slowly);
         param(&mut instance, cutoff) > before
     });
     assert!(turned, "dragging the knob up opens the filter");
@@ -205,8 +211,8 @@ fn the_mouse_turns_a_knob_and_drags_the_wobble_onto_it() {
     let moves = |instance: &mut Instance| patch(instance).slots.iter().filter(|s| s.source == Source::Wobble && s.target == "filter1_cutoff").count();
     let had = moves(&mut instance);
     assert_eq!(had, 0, "nothing wobbles in the first sound's cutoff yet");
-    let connected = (0..3).any(|_| {
-        mouse.drag(&mut instance, middle(spots::tab(Tab::Wobble)), knob);
+    let connected = [1, 3, 8].iter().any(|slowly| {
+        mouse.drag_slowly(&mut instance, middle(spots::tab(Tab::Wobble)), knob, *slowly);
         moves(&mut instance) == 1
     });
     assert!(connected, "dropping the Wobble tab on the knob connects them");
@@ -222,14 +228,22 @@ fn what_the_mouse_holds_is_let_go_when_the_window_is_hidden() {
     let cutoff = FILTER.at(0, filter::CUTOFF);
     let knob = (spots::cutoff().center().x, spots::cutoff().center().y);
     let before = param(&mut instance, cutoff);
-    mouse.go(false, knob);
-    pump(&mut instance, 60);
-    mouse.button(BUTTON_PRESS_EVENT, knob);
-    pump(&mut instance, 60);
-    mouse.go(true, (knob.0, knob.1 - 30.0));
+    // A busy machine draws late, and the real pointer can pass over the window: some patience, a few tries.
+    let held = (0..3).any(|_| {
+        mouse.button(BUTTON_RELEASE_EVENT, knob);
+        mouse.go(false, knob);
+        pump(&mut instance, 60);
+        mouse.button(BUTTON_PRESS_EVENT, knob);
+        pump(&mut instance, 60);
+        mouse.go(true, (knob.0, knob.1 - 30.0));
+        (0..20).any(|_| {
+            pump(&mut instance, 50);
+            param(&mut instance, cutoff) > before
+        })
+    });
+    assert!(held, "the knob is held");
     pump(&mut instance, 100);
     let turned = param(&mut instance, cutoff);
-    assert!(turned > before, "the knob is held");
     gui.hide(&instance.plugin_handle()).unwrap();
     pump(&mut instance, 300);
     gui.show(&instance.plugin_handle()).unwrap();

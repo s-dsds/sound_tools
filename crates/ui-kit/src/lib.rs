@@ -12,6 +12,7 @@ pub mod geom;
 pub mod input;
 mod kept;
 pub mod paint;
+mod pointer;
 pub mod theme;
 pub mod ui;
 pub mod window;
