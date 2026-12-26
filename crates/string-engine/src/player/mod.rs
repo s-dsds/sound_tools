@@ -241,6 +241,8 @@ impl Player {
 
     /// The wah in the rig that the foot is on, and where it rests, 0..=1; None: there is none.
     pub fn stand_on(&mut self, pedal: Option<f32>) {
+        // One that is no number would never be where it was told to rest, and be told so for ever.
+        let pedal = pedal.map(|p| if p.is_finite() { p.clamp(0.0, 1.0) } else { 0.4 });
         let new = (pedal.is_some(), pedal.unwrap_or(self.s.pedal));
         if new != (self.s.wah, self.s.pedal) {
             (self.s.wah, self.s.pedal) = new;

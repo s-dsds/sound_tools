@@ -383,43 +383,54 @@ fn starts(kind: Kind, take: usize) -> Vec<(&'static str, f32)> {
             &[
                 // Deep: the flesh of the finger, a big box, a microphone close enough to catch its breath.
                 &[
-                    ("hand_place", 0.36), ("hand_hard", 0.32), ("strings_bright", 0.45), ("strings_action", 0.44), ("play_noise", 0.5),
-                    ("body_size", 0.52), ("body_air", 0.6), ("body_wood", 0.6), ("body_distance", 0.05), ("body_near", 0.8),
-                    ("body_blend", 0.3),
-                    ("master_volume", -4.3),
+                    ("hand_place", 0.42), ("hand_hard", 0.28), ("strings_bright", 0.4), ("strings_action", 0.44), ("play_noise", 0.5),
+                    ("body_size", 0.46), ("body_air", 0.6), ("body_wood", 0.6), ("body_distance", 0.05), ("body_near", 0.75),
+                    ("body_blend", 0.42), ("strings_sustain", 0.6), ("master_volume", -9.0),
                 ],
                 // Pickup: a third of it is the force under the bridge.
                 &[
                     ("hand_place", 0.45), ("hand_hard", 0.42), ("strings_action", 0.46), ("play_noise", 0.45), ("body_blend", 0.35),
-                    ("master_volume", -4.3),
+                    ("master_clip", 0.6), ("master_volume", -7.2),
                 ],
                 // Open mic: wood and fingers between 250 Hz and 3 kHz are what makes one real. A little more of the
                 // growl, and every note slaps; a little less, and none does.
                 &[
                     ("hand_place", 0.4), ("hand_hard", 0.4), ("strings_bright", 0.48), ("strings_action", 0.46), ("play_noise", 0.55),
-                    ("body_air", 0.42), ("body_blend", 0.6), ("master_volume", -4.3),
+                    ("body_air", 0.42), ("body_blend", 0.6), ("master_volume", -0.2),
                 ],
             ],
         ),
         Kind::Offbeat => (
             &[
                 ("play_legato", 0.0), ("play_neck", 5.0), ("play_wheel", 3.0), ("chord_strum", 9.0), ("hand_length", 85.0),
-                ("strings_action", 0.2), ("strings_sympathy", 0.0), ("pickup_select", 2.0), ("master_volume", -4.2),
+                ("strings_action", 0.2), ("strings_sympathy", 0.0), ("pickup_select", 2.0),
             ],
             &[
-                &[("hand_place", 0.62), ("hand_hard", 0.7), ("strings_bright", 0.5), ("pickup_tone", 0.85), ("pickup_cable", 0.75)],
-                &[("hand_place", 0.58), ("hand_hard", 0.62), ("strings_bright", 0.42), ("pickup_tone", 0.87), ("pickup_cable", 0.4)],
+                &[
+                    ("hand_place", 0.62), ("hand_hard", 0.7), ("strings_bright", 0.5), ("pickup_tone", 0.85),
+                    ("pickup_cable", 0.75), ("master_volume", -3.1),
+                ],
+                &[
+                    ("hand_place", 0.58), ("hand_hard", 0.62), ("strings_bright", 0.42), ("pickup_tone", 0.87),
+                    ("pickup_cable", 0.4), ("master_volume", 0.0),
+                ],
             ],
         ),
         Kind::Wacka => (
             &[
                 ("foot_motion", 1.0), ("foot_depth", 0.6), ("play_legato", 1.0), ("play_neck", 7.0), ("play_wheel", 2.0),
                 ("play_press", 2.0), ("chord_quality", 5.0), ("chord_strum", 8.0), ("hand_length", 110.0), ("strings_action", 0.25),
-                ("strings_sympathy", 0.0), ("pickup_select", 1.0), ("master_volume", -5.3),
+                ("strings_sympathy", 0.0), ("pickup_select", 1.0),
             ],
             &[
-                &[("hand_place", 0.55), ("hand_hard", 0.68), ("strings_bright", 0.55), ("pickup_tone", 1.0), ("pickup_cable", 0.75)],
-                &[("hand_place", 0.5), ("hand_hard", 0.6), ("strings_bright", 0.38), ("pickup_tone", 0.95), ("pickup_cable", 0.4)],
+                &[
+                    ("hand_place", 0.55), ("hand_hard", 0.68), ("strings_bright", 0.55), ("pickup_tone", 1.0),
+                    ("pickup_cable", 0.75), ("master_volume", -2.6),
+                ],
+                &[
+                    ("hand_place", 0.5), ("hand_hard", 0.6), ("strings_bright", 0.38), ("pickup_tone", 0.95),
+                    ("pickup_cable", 0.4), ("master_volume", -1.1),
+                ],
             ],
         ),
         Kind::Roots => (
@@ -432,12 +443,12 @@ fn starts(kind: Kind, take: usize) -> Vec<(&'static str, f32)> {
                 // never changed. They ring for long: what holds the note is the wood and a slow squeeze.
                 &[
                     ("hand_place", 0.3), ("hand_hard", 0.22), ("strings_bright", 0.42), ("strings_sustain", 0.75), ("pickup_tone", 0.5),
-                    ("master_volume", -5.8),
+                    ("master_volume", -4.2),
                 ],
                 // Wood: deep, but with something in it: the finger away from the neck, flat strings that are not quite dead.
                 &[
                     ("hand_place", 0.45), ("hand_hard", 0.6), ("strings_bright", 0.35), ("strings_sustain", 0.3), ("pickup_tone", 0.65),
-                    ("master_weight", 0.35), ("master_volume", -5.8),
+                    ("master_weight", 0.35), ("master_volume", -1.7),
                 ],
             ],
         ),

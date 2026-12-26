@@ -7,25 +7,21 @@ pub fn all(take: usize) -> Vec<Patch> {
     let upright = |name: &str, category: &str, volumes: [f32; 3]| upright(take, name, category, volumes);
     vec![
         // One long bow, the other strings ringing along with it. Hold two keys. The wheel leans on it.
-        upright("Tar Pit", "Bowed", [-5.4, -5.4, -5.4])
+        upright("Tar Pit", "Bowed", [-8.6, -5.1, -5.3])
             .pick("play_style", "Bow")
             .pick("bass_voices", "Several")
             .pick("bass_chord", "5")
             .pick("play_wheel", "Dig")
             .all(&[("hand_place", 0.3), ("hand_hard", 0.3), ("hand_dig", 0.5), ("hand_release", 900.0)])
-            .all(&[("strings_sustain", 1.0)])
-            .all(&[("strings_sympathy", 1.0), ("strings_drift", 0.35), ("strings_bright", 0.3)])
-            .all(&[("play_touch", 0.0), ("play_slide", 420.0)])
-            .all(&[("body_size", 0.65), ("body_air", 0.75)])
-            .all(&[("body_wood", 0.9)])
+            .all(&[("strings_sustain", 1.0), ("strings_sympathy", 1.0), ("strings_drift", 0.35), ("strings_bright", 0.3)])
+            .all(&[("play_touch", 0.0), ("play_slide", 420.0), ("body_size", 0.65), ("body_air", 0.75), ("body_wood", 0.9)])
             .all(&[("master_weight", 0.6), ("dub_lowpass", 2200.0), ("master_width", 0.7)])
             .unit("comp", &[("amount", 0.7), ("speed", 0.5)])
             .only("pickup", |p| {
                 p.all(&[("body_blend", 0.25)])
             })
             .only("open", |p| {
-                p.all(&[("amp_direct", 0.75)])
-                    .all(&[("body_blend", 0.6)])
+                p.all(&[("amp_direct", 0.75), ("body_blend", 0.6)])
             })
             .plays(
                 0,
@@ -42,17 +38,16 @@ pub fn all(take: usize) -> Vec<Patch> {
             )
             .plays(3, "Breathing", Grid::Eighth, "bow:root*66=5.5 . . . . . . . bow:root*74=5.5 . . . . . . ."),
         // Several players that do not quite agree, which is what makes it large. Chords welcome.
-        upright("Four Desks Back", "Bowed", [-4.5, -4.5, -4.5])
+        upright("Four Desks Back", "Bowed", [-8.3, -3.0, -2.9])
             .pick("play_style", "Bow")
             .pick("bass_voices", "Several")
             .pick("play_press", "Dig")
-            .all(&[("hand_place", 0.45), ("hand_hard", 0.4), ("hand_dig", 0.45)])
-            .all(&[("hand_release", 520.0), ("play_vibrato", 0.22), ("play_vib_rate", 5.2)])
-            .all(&[("play_touch", 0.0), ("play_slide", 160.0), ("play_human", 0.8)])
-            .all(&[("strings_bright", 0.6), ("strings_drift", 0.5)])
-            .all(&[("body_blend", 0.0), ("body_distance", 0.9), ("body_size", 0.35)])
-            .all(&[("master_width", 1.0)])
+            .all(&[("hand_place", 0.45), ("hand_hard", 0.4), ("hand_dig", 0.45), ("hand_release", 520.0)])
+            .all(&[("play_vibrato", 0.22), ("play_vib_rate", 5.2), ("play_touch", 0.0), ("play_slide", 160.0)])
+            .all(&[("play_human", 0.8), ("strings_bright", 0.6), ("strings_drift", 0.5), ("body_blend", 0.0)])
+            .all(&[("body_distance", 0.9), ("body_size", 0.35), ("master_width", 1.0)])
             .unit("comp", &[("amount", 0.5), ("speed", 0.4)])
+            .only("deep", |p| p.all(&[("body_distance", 0.5)]))
             .only("open", |p| {
                 p.all(&[("amp_on", 0.0), ("amp_cab", 0.0)])
             })
@@ -77,20 +72,18 @@ pub fn all(take: usize) -> Vec<Patch> {
             )
             .plays(3, "Whole bows", Grid::Eighth, "bow:root*76=15.6 . . . . . . . . . . . . . . ."),
         // High on the string, close, with all the rosin: it nearly has words.
-        upright("Rosin Song", "Bowed", [-0.5, -0.5, -0.5])
+        upright("Rosin Song", "Bowed", [-9.5, -3.5, -0.5])
             .pick("play_style", "Bow")
             .pick("strings_kind", "Gut")
             .all(&[("play_neck", 9.0), ("hand_place", 0.7), ("hand_hard", 0.7), ("hand_dig", 0.4), ("hand_release", 240.0)])
-            .all(&[("play_vibrato", 0.34), ("play_vib_rate", 5.6), ("play_legato", 2.0)])
-            .all(&[("play_slide", 140.0), ("play_touch", 0.0), ("play_noise", 0.8)])
-            .all(&[("strings_bright", 1.0), ("body_size", 0.25)])
+            .all(&[("play_vibrato", 0.34), ("play_vib_rate", 5.6), ("play_legato", 2.0), ("play_slide", 140.0)])
+            .all(&[("play_touch", 0.0), ("play_noise", 0.8), ("strings_bright", 1.0), ("body_size", 0.25)])
             .all(&[("body_distance", 0.15)])
             .only("pickup", |p| {
                 p.all(&[("body_blend", 0.1), ("comp_on", 1.0), ("comp_amount", 0.9), ("comp_speed", 0.6)])
             })
             .only("open", |p| {
-                p.all(&[("amp_direct", 0.8)])
-                    .all(&[("body_blend", 0.4)])
+                p.all(&[("amp_direct", 0.8), ("body_blend", 0.4)])
             })
             .plays(
                 0,
@@ -116,14 +109,14 @@ pub fn all(take: usize) -> Vec<Patch> {
             )
             .plays(3, "Long tone", Grid::Eighth, "bow:octave*78=15.5 . . . . . . . . . . . . . . ."),
         // Bells an octave up, over a pond. Every note hangs about to meet the next.
-        upright("Bell Buoy", "Odd", [-5.6, -5.6, -5.6])
+        upright("Bell Buoy", "Odd", [-9.3, -12.4, -5.3])
             .pick("play_style", "Harmonic")
             .pick("play_wheel", "Vibrato")
             .pick("bass_chord", "m9")
-            .all(&[("hand_place", 0.6), ("hand_hard", 0.75), ("hand_dig", 0.9)])
-            .all(&[("hand_release", 1200.0), ("strings_sustain", 1.0), ("strings_bright", 1.0)])
-            .all(&[("strings_sympathy", 0.9), ("play_touch", 0.0), ("body_blend", 0.6), ("body_size", 0.2)])
-            .all(&[("master_width", 0.9), ("master_clip", 0.3)])
+            .all(&[("hand_place", 0.6), ("hand_hard", 0.75), ("hand_dig", 0.9), ("hand_release", 1200.0)])
+            .all(&[("strings_sustain", 1.0), ("strings_bright", 1.0), ("strings_sympathy", 0.9), ("play_touch", 0.0)])
+            .all(&[("body_blend", 0.6), ("body_size", 0.2), ("master_width", 0.9), ("master_clip", 0.3)])
+            .only("pickup", |p| p.with("master_clip", 0.9))
             .only("open", |p| {
                 p.all(&[("amp_direct", 0.7)])
             })
@@ -154,21 +147,19 @@ pub fn all(take: usize) -> Vec<Patch> {
                 "harmonic:root*82=8 . . . . . . . | . . . . . . . . | harmonic:fifth*76=8 . . . . . . . | . . . . . . . .",
             ),
         // No strings: palms and knuckles on the box. The key says where; low is the belly, high the rib.
-        upright("Hands on the Box", "Odd", [-1.8, -1.8, -1.8])
+        upright("Hands on the Box", "Odd", [-5.5, -9.7, -1.8])
             .pick("play_style", "Knock")
             .pick("play_wheel", "Tone")
-            .all(&[("play_noise", 1.0), ("play_touch", 0.0), ("play_velocity", 1.0)])
-            .all(&[("hand_hard", 0.55), ("hand_dig", 0.0), ("strings_sympathy", 0.0)])
-            .all(&[("body_wood", 1.0), ("body_air", 0.9), ("body_size", 0.55)])
-            .all(&[("body_distance", 0.2)])
-            .all(&[("groove_swing", 0.2), ("groove_vary", 0.1), ("groove_ghosts", 0.9), ("master_clip", 0.3)])
+            .all(&[("play_noise", 1.0), ("play_touch", 0.0), ("play_velocity", 1.0), ("hand_hard", 0.55), ("hand_dig", 0.0)])
+            .all(&[("strings_sympathy", 0.0), ("body_wood", 1.0), ("body_air", 0.9), ("body_size", 0.55)])
+            .all(&[("body_distance", 0.2), ("groove_swing", 0.2), ("groove_vary", 0.1), ("groove_ghosts", 0.9)])
+            .all(&[("master_clip", 0.3)])
             .only("pickup", |p| {
-                p.all(&[("body_blend", 0.05), ("comp_on", 1.0), ("comp_amount", 0.6), ("comp_speed", 0.15)])
+                p.all(&[("body_blend", 0.05), ("comp_on", 1.0), ("comp_amount", 0.6), ("comp_speed", 0.15), ("master_clip", 1.0)])
             })
             .only("open", |p| {
                 p.unit("tape", &[("drive", 0.8), ("age", 0.2), ("bump", 0.4), ("wow", 0.05)])
-                    .all(&[("amp_direct", 0.8)])
-                    .all(&[("body_blend", 0.3)])
+                    .all(&[("amp_direct", 0.8), ("body_blend", 0.3)])
             })
             .plays(
                 0,
@@ -199,18 +190,16 @@ pub fn all(take: usize) -> Vec<Patch> {
                  finger:fifth*48=1.6 . knock:root*84 . knock:tenth*86 . . .",
             ),
         // The bow on the bridge, everything low taken away, and a tape that does not forget.
-        upright("Glass Moth", "Odd", [1.5, 1.5, 1.5])
+        upright("Glass Moth", "Odd", [5.7, 5.5, 5.5])
             .pick("play_style", "Bow")
             .pick("bass_voices", "Several")
             .pick("bass_chord", "m9")
             .pick("play_wheel", "Tone")
             .pick("play_press", "Vibrato")
-            .all(&[("hand_place", 1.0), ("hand_hard", 1.0), ("hand_dig", 0.2), ("hand_release", 1600.0)])
-            .all(&[("play_touch", 0.0), ("play_vibrato", 0.1), ("play_vib_rate", 7.5)])
-            .all(&[("strings_bright", 1.0), ("strings_sympathy", 1.0), ("play_slide", 700.0)])
-            .all(&[("play_noise", 1.0), ("play_neck", 5.0)])
-            .all(&[("body_blend", 0.8), ("body_size", 0.0), ("master_width", 1.0)])
-            .all(&[("dub_highpass", 4.0)])
+            .all(&[("hand_place", 1.0), ("hand_hard", 1.0), ("hand_dig", 0.2), ("hand_release", 1600.0), ("play_touch", 0.0)])
+            .all(&[("play_vibrato", 0.1), ("play_vib_rate", 7.5), ("strings_bright", 1.0), ("strings_sympathy", 1.0)])
+            .all(&[("play_slide", 700.0), ("play_noise", 1.0), ("play_neck", 5.0), ("body_blend", 0.8), ("body_size", 0.0)])
+            .all(&[("master_width", 1.0), ("dub_highpass", 4.0)])
             .only("open", |p| {
                 p.all(&[("amp_on", 0.0), ("amp_cab", 0.0)])
             })

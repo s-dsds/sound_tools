@@ -154,8 +154,12 @@ fn starts(kind: Kind, take: usize) -> Vec<(&'static str, f32)> {
         Kind::Upright => (
             &[("amp_model", 3.0), ("amp_cab", 5.0), ("amp_mid", 0.6), ("amp_treble", 0.4), ("comp_last", 1.0)],
             &[
-                // The microphone and a little of the pickup, and nothing behind them.
-                &[("amp_on", 0.0), ("amp_cab", 0.0), ("amp_direct", 0.0)],
+                // The microphone and a little of the pickup, onto a tape that rounds what a finger leaves on the lows.
+                &[
+                    ("amp_on", 0.0), ("amp_cab", 0.0), ("amp_direct", 0.0), ("tape_on", 1.0), ("tape_drive", 0.4), ("tape_age", 0.1),
+                    ("tape_bump", 0.25),
+                ],
+                // The two of them the other way round, and nothing behind them.
                 &[("amp_on", 0.0), ("amp_cab", 0.0), ("amp_direct", 0.0)],
                 &[("amp_drive", 0.25), ("amp_direct", 0.65)],
             ],

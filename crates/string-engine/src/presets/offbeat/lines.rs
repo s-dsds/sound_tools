@@ -17,12 +17,11 @@ pub fn all(take: usize) -> Vec<Patch> {
             .pick("strings_kind", "Flatwound")
             .pick("pickup_select", "Neck + Middle")
             .pick("play_wheel", "Tone")
-            .all(&[("play_neck", 3.0), ("hand_mute", 0.12), ("hand_place", 0.55), ("pickup_tone", 0.88)])
-            .all(&[("amp_treble", 0.72)])
+            .all(&[("play_neck", 3.0), ("hand_mute", 0.12), ("hand_place", 0.55), ("pickup_tone", 0.88), ("amp_treble", 0.72)])
             .all(&[("amp_drive", 0.45)])
             .unit("comp", &[("amount", 0.55), ("speed", 0.85)])
             .all(&[("groove_feel", 4.0), ("hand_hard", 0.88), ("master_clip", 0.35)])
-            .loud([-3.1, -3.1])
+            .loud([-2.3, -2.6])
             .plays(
                 0,
                 "Lion walk",
@@ -60,12 +59,10 @@ pub fn all(take: usize) -> Vec<Patch> {
             .pick("amp_model", "Tweed")
             .pick("play_wheel", "Vibrato")
             .all(&[("play_neck", 9.0), ("pickup_tone", 1.0), ("hand_place", 0.58), ("hand_length", 200.0)])
-            .all(&[("play_slide", 60.0)])
-            .all(&[("amp_drive", 0.38)])
+            .all(&[("play_slide", 60.0), ("amp_drive", 0.38)])
             .unit("comp", &[("amount", 0.55), ("speed", 0.45)])
-            .all(&[("amp_treble", 0.72), ("strings_sustain", 0.6)])
-            .all(&[("groove_swing", 0.2), ("strings_bright", 0.5)])
-            .loud([-2.5, -2.5])
+            .all(&[("amp_treble", 0.72), ("strings_sustain", 0.6), ("groove_swing", 0.2), ("strings_bright", 0.5)])
+            .loud([-1.2, -1.7])
             .plays(
                 0,
                 "Skylark",
@@ -87,7 +84,7 @@ pub fn all(take: usize) -> Vec<Patch> {
                 Grid::Sixteenth,
                 ". . . . . . . . | strum:fifth*78=0.9 strum:sixth*72=0.9 strum:octave*84=1.8 . slide:tenth*82=3.6 . . .",
             ),
-        // Wide water: nothing but springs, and a wrist that never rests.
+        // Wide water: the tremolo is the wave, and a wrist that never rests.
         preset("Reef Break", "Lines")
             .pick("chord_keys", "Single notes")
             .pick("play_style", "Tremolo")
@@ -95,12 +92,11 @@ pub fn all(take: usize) -> Vec<Patch> {
             .pick("pickup_select", "Middle + Bridge")
             .pick("amp_cab", "2x12 open")
             .pick("play_wheel", "Tremolo")
-            .all(&[("pickup_tone", 0.72), ("hand_place", 0.6), ("hand_hard", 0.9), ("hand_mute", 0.05)])
-            .all(&[("amp_drive", 0.55)])
+            .all(&[("pickup_tone", 0.72), ("hand_place", 0.6), ("hand_hard", 0.9), ("hand_mute", 0.05), ("amp_drive", 0.55)])
             .all(&[("amp_treble", 0.52)])
             .unit("comp", &[("amount", 0.7), ("speed", 0.8)])
             .all(&[("play_vibrato", 0.15), ("groove_feel", -2.0), ("master_clip", 0.35)])
-            .loud([-3.2, -3.2])
+            .loud([-2.0, -2.4])
             .plays(
                 0,
                 "Set wave",
@@ -128,13 +124,12 @@ pub fn all(take: usize) -> Vec<Patch> {
             .pick("strings_kind", "Flatwound")
             .pick("pickup_select", "Neck")
             .pick("play_wheel", "Tremolo")
-            .all(&[("play_neck", 2.0), ("pickup_tone", 0.75), ("hand_place", 0.4), ("hand_hard", 0.62)])
-            .all(&[("chord_strum", 34.0)])
+            .all(&[("play_neck", 2.0), ("pickup_tone", 0.75), ("hand_place", 0.4), ("hand_hard", 0.62), ("chord_strum", 34.0)])
             .all(&[("hand_release", 400.0)])
             .unit("trem", &[("hz", 4.6), ("depth", 0.62)])
-            .all(&[("amp_drive", 0.45), ("amp_sag", 0.5), ("amp_treble", 0.62)])
-            .all(&[("groove_feel", 8.0), ("play_velocity", 0.55), ("master_clip", 0.2)])
-            .loud([-2.4, -2.4])
+            .all(&[("amp_drive", 0.45), ("amp_sag", 0.5), ("amp_treble", 0.62), ("groove_feel", 8.0), ("play_velocity", 0.55)])
+            .all(&[("master_clip", 0.2)])
+            .loud([-1.6, -1.4])
             .plays(
                 0,
                 "Sway",
@@ -149,7 +144,7 @@ pub fn all(take: usize) -> Vec<Patch> {
                  rake>*80=6 . . . . .",
             )
             .plays(2, "One a bar", Grid::EighthTriplet, "rake>*84=12 . . . . . . . . . . ."),
-        // The pick falls from string to string; the echo catches what it drops. The chords of a key.
+        // The pick falls from string to string and leaves them ringing. The chords of a key.
         preset("Falling Water", "Slow")
             .pick("chord_keys", "In key")
             .pick("play_style", "Rake")
@@ -160,7 +155,8 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("strings_sustain", 0.7), ("amp_drive", 0.1)])
             .unit("comp", &[("amount", 0.55), ("speed", 0.4)])
             .unit("phaser", &[("rate", 0.1), ("depth", 0.5), ("feedback", 0.1), ("mix", 0.35)])
-            .loud([1.5, 1.5])
+            .with("master_clip", 0.6)
+            .loud([-5.8, -4.0])
             .plays(0, "Falls", Grid::Sixteenth, "rake>*82=8 . . . . . . . | rake>*76=8 . . . . . . harmonic:high*60=1")
             .plays(
                 1,
@@ -187,7 +183,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("strings_sustain", 0.9), ("strings_bright", 0.7)])
             .unit("comp", &[("amount", 0.8), ("speed", 0.6)])
             .all(&[("play_vibrato", 0.2)])
-            .loud([-6.5, -6.5])
+            .loud([-5.4, -4.8])
             .plays(0, "Toll", Grid::EighthTriplet, "harmonic*84=6 . . . . . | harmonic:high*72=3 . . harmonic:low*66=3 . .")
             .plays(
                 1,
@@ -206,11 +202,10 @@ pub fn all(take: usize) -> Vec<Patch> {
             .pick("trem_rate", "1/16")
             .pick("play_press", "Vibrato")
             .all(&[("pickup_tone", 1.0), ("play_bend", 12.0), ("play_slide", 420.0), ("amp_drive", 0.95)])
-            .all(&[("hand_release", 60.0)])
-            .all(&[("strings_sustain", 1.0)])
+            .all(&[("hand_release", 60.0), ("strings_sustain", 1.0)])
             .unit("comp", &[("amount", 0.9), ("speed", 0.8)])
             .unit("trem", &[("sync", 1.0), ("depth", 1.0), ("shape", 0.9)])
-            .loud([-4.4, -4.4])
+            .loud([-3.2, -3.7])
             .plays(0, "Alarm", Grid::Eighth, "slide:octave*88=2 . slide:fifth*84=2 . | slide:octave*88=2 . slide:fifth*84=2 .")
             .plays(
                 1,

@@ -191,6 +191,9 @@ fn volumes(patches: &[Patch], held: &Held) {
         for _ in 0..3 {
             let m = measure::measure(&p, held, bpm(&p));
             let more = (WANTED - m.note).min(CEILING - m.peak);
+            if more.abs() < 0.15 {
+                break;
+            }
             let now = f64::from(p.get("master_volume").unwrap_or_default());
             p.set("master_volume", (10.0 * (now + more)).round() as f32 / 10.0);
         }

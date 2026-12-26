@@ -4,7 +4,7 @@
 mod common;
 use common::*;
 use string_engine::rig::{Board, End, INPUTS};
-use string_engine::{render, Kind, Patch};
+use string_engine::{factory_take, render, Kind, Patch};
 
 /// The string as it comes out of one input, with nothing behind it.
 fn heard(patch: Patch, input: u8) -> [Vec<f32>; 2] {
@@ -35,7 +35,8 @@ fn an_instrument_without_microphones_is_heard_through_its_cable() {
 
 #[test]
 fn the_microphone_and_the_amp_under_it_make_each_other_bigger() {
-    let init = Patch::init(Kind::Upright);
+    // The first two takes have no amp.
+    let init = factory_take(Kind::Upright, 0, Kind::Upright.take_named("open").unwrap()).clone();
     let small = init.clone().with("body_size", 0.1).with("strings_kind", 1.0);
     let rigs = [init.clone(), small, init.clone().rigged("Round Fifteen"), init.rigged("Late Set")];
     let mut thin = Vec::new();

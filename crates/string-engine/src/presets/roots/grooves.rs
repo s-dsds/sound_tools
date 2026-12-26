@@ -7,14 +7,13 @@ pub fn all(take: usize) -> Vec<Patch> {
     let roots = |name: &str, category: &str, volumes: [f32; 2]| roots(take, name, category, volumes);
     vec![
         // A line with holes in it, which is what the sound system is for. 66 to 80 bpm.
-        roots("Roots Rock", "Grooves", [-1.9, -1.9])
+        roots("Roots Rock", "Grooves", [-4.6, -1.9])
             .on(&["groove"])
             .all(&[("groove_feel", 8.0), ("groove_vary", 0.05), ("groove_ghosts", 0.4)])
             .pick("play_wheel", "Vibrato")
             .only("round", |p| p.all(&[("hand_dig", 0.5), ("strings_sustain", 0.7), ("master_weight", 0.15)]))
             .only("wood", |p| {
-                p.all(&[("hand_dig", 0.5)])
-                    .all(&[("hand_place", 0.4), ("hand_hard", 0.6), ("pickup_tone", 0.65)])
+                p.all(&[("hand_dig", 0.5), ("hand_place", 0.4), ("hand_hard", 0.6), ("pickup_tone", 0.65)])
                     .all(&[("strings_bright", 0.3), ("master_weight", 0.45)])
                     .unit("amp", &[("cab", 6.0), ("drive", 0.64), ("bass", 0.65), ("mid", 0.7), ("treble", 0.5)])
                     .unit("amp", &[("direct", 0.2)])
@@ -59,10 +58,9 @@ pub fn all(take: usize) -> Vec<Patch> {
                  finger:fifth*86=1.7 . finger:fifth*72=0.8 . . . finger:fifth*82=2.6 . . . . . . . . .",
             ),
         // Four kicks to the bar and the bass between their feet. 70 to 76 bpm, or twice that.
-        roots("Steppers March", "Grooves", [-6.6, -6.6])
+        roots("Steppers March", "Grooves", [-4.2, -6.6])
             .on(&["groove"])
-            .all(&[("groove_feel", 0.0), ("groove_vary", 0.03)])
-            .all(&[("hand_release", 50.0)])
+            .all(&[("groove_feel", 0.0), ("groove_vary", 0.03), ("hand_release", 50.0)])
             .pick("play_wheel", "Tone")
             .pick("play_press", "Mute")
             .only("round", |p| {
@@ -73,8 +71,7 @@ pub fn all(take: usize) -> Vec<Patch> {
                     .all(&[("pickup_tone", 0.32)])
                     .pick("strings_kind", "Tapewound")
                     .pick("pickup_select", "Neck")
-                    .all(&[("hand_place", 0.05)])
-                    .all(&[("hand_dig", 0.75), ("hand_mute", 0.22)])
+                    .all(&[("hand_place", 0.05), ("hand_dig", 0.75), ("hand_mute", 0.22)])
                     .unit("amp", &[("cab", 7.0), ("drive", 0.5), ("bass", 0.7), ("mid", 0.35), ("direct", 0.2)])
                     .unit("comp", &[("amount", 0.65), ("speed", 0.6)])
                     .all(&[("master_weight", 0.8), ("dub_lowpass", 900.0)])
@@ -110,7 +107,7 @@ pub fn all(take: usize) -> Vec<Patch> {
                 "finger:root*88=2.6 . . . finger:root*82=2.6 . . . finger:root*86=2.6 . . . finger:low_seventh*82=2.6 . . .",
             ),
         // Nothing on the one: the drum has it on the three, and so has the bass. 62 to 74 bpm.
-        roots("Sunday One-Drop", "Grooves", [0.5, 0.5])
+        roots("Sunday One-Drop", "Grooves", [-0.2, 0.5])
             .on(&["groove"])
             .pick("play_style", "Mute")
             .all(&[("groove_feel", 14.0), ("groove_vary", 0.04), ("groove_ghosts", 0.45), ("groove_swing", 0.2)])
@@ -120,9 +117,8 @@ pub fn all(take: usize) -> Vec<Patch> {
                     .all(&[("strings_bright", 0.6), ("desk_drive", 0.7), ("desk_low", -3.0), ("desk_mid_hz", 160.0)])
             })
             .only("wood", |p| {
-                p.all(&[("hand_place", 0.42)])
-                    .all(&[("hand_mute", 0.0), ("hand_dig", 0.85), ("hand_hard", 0.62), ("pickup_tone", 0.45)])
-                    .all(&[("strings_bright", 0.3)])
+                p.all(&[("hand_place", 0.42), ("hand_mute", 0.0), ("hand_dig", 0.85), ("hand_hard", 0.62)])
+                    .all(&[("pickup_tone", 0.45), ("strings_bright", 0.3)])
                     .unit("amp", &[("cab", 6.0), ("drive", 0.71), ("bass", 0.65), ("direct", 0.2)])
                     .all(&[("master_weight", 0.6)])
             })
@@ -156,7 +152,7 @@ pub fn all(take: usize) -> Vec<Patch> {
                  . . . . . . mute:low_fifth*80=1.6 . thumb:root*78=5 . . . . . . .",
             ),
         // The slower ska: short phrases that answer themselves, a felt pick, a hollow bass. 80 to 96 bpm.
-        roots("Saturday Rocksteady", "Grooves", [2.7, 2.7])
+        roots("Saturday Rocksteady", "Grooves", [-2.1, 2.7])
             .on(&["groove"])
             .pick("play_style", "Pick")
             .pick("bass_chord", "Major")
@@ -168,8 +164,8 @@ pub fn all(take: usize) -> Vec<Patch> {
             .only("wood", |p| {
                 p.all(&[("amp_mid", 0.65)])
                     .pick("pickup_select", "Hollow body")
-                    .all(&[("hand_place", 0.45), ("hand_hard", 0.5), ("hand_dig", 0.6)])
-                    .all(&[("pickup_tone", 0.6), ("strings_bright", 0.25), ("strings_sustain", 0.15)])
+                    .all(&[("hand_place", 0.45), ("hand_hard", 0.5), ("hand_dig", 0.6), ("pickup_tone", 0.6)])
+                    .all(&[("strings_bright", 0.25), ("strings_sustain", 0.15)])
                     .unit("amp", &[("model", 1.0), ("cab", 5.0), ("drive", 0.5), ("bass", 0.65), ("direct", 0.2)])
                     .all(&[("master_weight", 0.15)])
             })
@@ -204,12 +200,11 @@ pub fn all(take: usize) -> Vec<Patch> {
                 "pick:root*86=2.6 . . . pick:root*78=1.5 . . . pick:fifth*84=2.6 . . . pick:low_fifth*80=1.5 . . .",
             ),
         // Rub-a-dub: as short as it goes, three against four. 78 to 92 bpm.
-        roots("Clothesline", "Grooves", [-11.7, -11.7])
+        roots("Clothesline", "Grooves", [-1.6, -11.7])
             .on(&["groove"])
             .pick("play_style", "Stop")
-            .all(&[("groove_feel", -2.0), ("groove_vary", 0.06), ("groove_ghosts", 0.6)])
-            .all(&[("hand_length", 75.0), ("hand_release", 25.0)])
-            .all(&[("play_neck", 5.0)])
+            .all(&[("groove_feel", -2.0), ("groove_vary", 0.06), ("groove_ghosts", 0.6), ("hand_length", 75.0)])
+            .all(&[("hand_release", 25.0), ("play_neck", 5.0)])
             .pick("play_press", "Dig")
             .only("round", |p| {
                 p.all(&[("hand_place", 0.4), ("hand_hard", 0.35), ("hand_dig", 0.8), ("pickup_tone", 0.6)])
@@ -250,20 +245,18 @@ pub fn all(take: usize) -> Vec<Patch> {
                 "stop:root*90 . . . . . stop:root*82 . . . . . . . . . |
                  . . . . . . . . stop:low_fifth*86 . . stop:low_seventh*84 . . . .",
             ),
-        // The B-side. Half of it is echo: play the wheel. 64 to 76 bpm.
-        roots("Version Side", "Grooves", [-0.7, -0.7])
+        // The B-side. Half of it is what is not played: that half is for the echo on the desk. 64 to 76 bpm.
+        roots("Version Side", "Grooves", [-4.8, -0.7])
             .on(&["groove"])
             .pick("play_wheel", "Tone")
-            .all(&[("groove_feel", 10.0), ("groove_vary", 0.0), ("groove_ghosts", 0.7)])
-            .all(&[("master_width", 0.5)])
+            .all(&[("groove_feel", 10.0), ("groove_vary", 0.0), ("groove_ghosts", 0.7), ("master_width", 0.5)])
             .only("round", |p| {
                 p.all(&[("hand_place", 0.5), ("hand_dig", 0.8), ("strings_sustain", 0.85), ("desk_drive", 0.55)])
                     .all(&[("master_weight", 0.3)])
             })
             .only("wood", |p| {
-                p.all(&[("hand_hard", 0.45), ("amp_direct", 0.2)])
-                    .all(&[("hand_dig", 0.8)])
-                    .all(&[("hand_place", 0.3), ("pickup_tone", 0.6), ("strings_sustain", 0.5)])
+                p.all(&[("hand_hard", 0.45), ("amp_direct", 0.2), ("hand_dig", 0.8), ("hand_place", 0.3)])
+                    .all(&[("pickup_tone", 0.6), ("strings_sustain", 0.5)])
                     .pick("pickup_select", "Hollow body")
                     .pick("strings_kind", "Tapewound")
                     .unit("comp", &[("amount", 0.55), ("speed", 0.4)])
@@ -292,12 +285,10 @@ pub fn all(take: usize) -> Vec<Patch> {
             )
             .plays(3, "Bare", Grid::Sixteenth, "drop:root*92=3 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . ."),
         // When the band went home and the box stayed on. Straight, hard, tight. 84 to 96 bpm.
-        roots("Plug-In Yard", "Grooves", [-7.3, -7.3])
+        roots("Plug-In Yard", "Grooves", [-5.9, -7.3])
             .on(&["groove"])
-            .all(&[("groove_feel", 0.0), ("groove_vary", 0.0), ("play_neck", 5.0), ("play_human", 0.0)])
-            .all(&[("play_noise", 0.0), ("play_velocity", 0.3), ("strings_drift", 0.0)])
-            .all(&[("hand_release", 15.0)])
-            .all(&[("master_width", 0.0)])
+            .all(&[("groove_feel", 0.0), ("groove_vary", 0.0), ("play_neck", 5.0), ("play_human", 0.0), ("play_noise", 0.0)])
+            .all(&[("play_velocity", 0.3), ("strings_drift", 0.0), ("hand_release", 15.0), ("master_width", 0.0)])
             .pick("play_wheel", "Tone")
             .only("round", |p| {
                 p.all(&[("hand_place", 0.4), ("pickup_tone", 0.65), ("pickup_hum", 0.0), ("comp_amount", 0.9)])
@@ -306,11 +297,11 @@ pub fn all(take: usize) -> Vec<Patch> {
             .only("wood", |p| {
                 p.pick("strings_kind", "Steel")
                     .pick("pickup_select", "Bridge")
-                    .all(&[("hand_place", 0.35), ("hand_hard", 0.5), ("hand_dig", 0.8)])
-                    .all(&[("pickup_tone", 0.9), ("pickup_hum", 0.0)])
+                    .all(&[("hand_place", 0.35), ("hand_hard", 0.5), ("hand_dig", 0.8), ("pickup_tone", 0.9)])
+                    .all(&[("pickup_hum", 0.0)])
                     .unit("comp", &[("amount", 0.9), ("speed", 1.0)])
-                    .all(&[("amp_on", 0.0), ("amp_cab", 0.0), ("tape_on", 0.0), ("master_weight", 0.75)])
-                    .all(&[("master_clip", 0.45), ("dub_lowpass", 1600.0)])
+                    .all(&[("amp_on", 0.0), ("amp_cab", 0.0), ("tape_on", 0.0), ("master_weight", 0.75), ("master_clip", 0.45)])
+                    .all(&[("dub_lowpass", 1600.0)])
             })
             .plays(
                 0,
@@ -343,13 +334,11 @@ pub fn all(take: usize) -> Vec<Patch> {
                  finger:root*88=2.5 . . finger:root*88=2.5 . . finger:low_seventh*88=1.5 .",
             ),
         // The same bass, at half the speed of the drums over it. 160 to 172 bpm.
-        roots("Half-Speed Pressure", "Grooves", [-8.5, -8.5])
+        roots("Half-Speed Pressure", "Grooves", [-4.7, -8.5])
             .on(&["groove"])
             .pick("play_wheel", "Tone")
-            .all(&[("groove_feel", 4.0), ("groove_vary", 0.0), ("groove_ghosts", 0.6)])
-            .all(&[("hand_release", 60.0)])
-            .all(&[("play_slide", 140.0)])
-            .all(&[("master_width", 0.15)])
+            .all(&[("groove_feel", 4.0), ("groove_vary", 0.0), ("groove_ghosts", 0.6), ("hand_release", 60.0)])
+            .all(&[("play_slide", 140.0), ("master_width", 0.15)])
             .only("round", |p| {
                 p.all(&[("hand_dig", 0.8), ("strings_sustain", 0.9), ("comp_amount", 0.75), ("comp_speed", 0.5)])
                     .all(&[("desk_drive", 0.7), ("master_weight", 0.6)])
@@ -358,8 +347,7 @@ pub fn all(take: usize) -> Vec<Patch> {
                 p.all(&[("hand_mute", 0.15), ("strings_bright", 0.2), ("hand_hard", 0.15), ("pickup_select", 1.0)])
                     .all(&[("amp_age", 0.4), ("tape_bump", 0.6)])
                     .pick("strings_kind", "Nickel")
-                    .all(&[("hand_dig", 0.95), ("hand_place", 0.3)])
-                    .all(&[("strings_sustain", 0.6), ("pickup_tone", 0.6)])
+                    .all(&[("hand_dig", 0.95), ("hand_place", 0.3), ("strings_sustain", 0.6), ("pickup_tone", 0.6)])
                     .unit("amp", &[("model", 3.0), ("cab", 7.0), ("drive", 0.8), ("bass", 0.6)])
                     .unit("amp", &[("mid", 0.6), ("direct", 0.3), ("sag", 0.5)])
                     .unit("comp", &[("amount", 0.8), ("speed", 0.8)])

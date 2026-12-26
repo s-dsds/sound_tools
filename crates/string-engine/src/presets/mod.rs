@@ -3,8 +3,8 @@
 //! ```ignore
 //! Patch::named(Kind::Roots, "Steppers", "Dub")
 //!     .all(&[("hand_mute", 0.2), ("amp_drive", 0.4)])
-//!     .unit("echo", &[("send", 0.2)])
-//!     .pick("echo_time", "1/8.")
+//!     .unit("tape", &[("drive", 0.5)])
+//!     .pick("tape_speed", "7.5 ips")
 //!     .plays(0, "Steppers", Grid::Sixteenth, "finger*90 . . finger:fifth*75 | . . mute:third=2 .")
 //! ```
 //!
