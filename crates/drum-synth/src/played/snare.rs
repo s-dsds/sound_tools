@@ -1,5 +1,6 @@
 //! The snare drum.
 
+use super::brush::Brush;
 use super::contact::Hitter;
 use super::drum::{Drum, Playing};
 use super::heads::{Build, Head, Near};
@@ -15,6 +16,20 @@ const SHELL_WOOD: [(f32, f32, f32); 6] =
 const SHELL_METAL: [(f32, f32, f32); 6] =
     [(520.0, 0.2, 0.5), (893.0, 0.35, 0.6), (1420.0, 0.4, 0.6), (2110.0, 0.35, 0.5), (3080.0, 0.28, 0.45), (4350.0, 0.2, 0.4)];
 
+/// The shell's modes, `metal` of the way from wood to metal, `up` times as high.
+pub fn shell(metal: f32, up: f32) -> [(f32, f32, f32); 6] {
+    std::array::from_fn(|i| {
+        let (w, m) = (SHELL_WOOD[i], SHELL_METAL[i]);
+        (blend(w.0, m.0, metal) * up, blend(w.1, m.1, metal), mix(w.2, m.2, metal))
+    })
+}
+
+/// The part of the stick that lands on the hoop, and when, for a blow that lands there too.
+pub fn on_the_hoop(rim: f32, with: &Hitter, rng: &mut Rng) -> Option<(Hitter, f32)> {
+    let what = Hitter { mass: 0.012, spring: 2.0e6, hardening: 5.0e10, loss: 0.05, speed: with.speed * rim, press: 0.0, hold: 0.0 };
+    (rim > 0.01).then(|| (what, 0.0006 * rng.unit()))
+}
+
 pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut Rng) -> Drum {
     let pitch = strike.pitch as f32;
     let hz = 168.0 * pitch;
@@ -22,7 +37,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
     let bottom = Head { weight: 0.11, hz: 210.0 * blend(0.75, 1.5, v[BOTTOM]) * pitch.powf(0.7), decay: v[DECAY] * 1.25, dull: 0.006, muffle: 0.02 };
     let (place, angle) = aim(strike, v[PLACE], rng);
     let hard = v[TIP];
-    let hitter = Hitter {
+    let mut hitter = Hitter {
         mass: mix(0.02, 0.012, hard),
         spring: blend(1.5e5, 1.5e6, hard),
         hardening: blend(2.0e9, 3.0e10, hard),
@@ -31,12 +46,23 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         press: 0.0,
         hold: 0.0,
     };
-    let metal = v[SHELL];
-    let mut shell = [(0.0, 0.0, 0.0); 6];
-    for (s, (w, m)) in shell.iter_mut().zip(SHELL_WOOD.iter().zip(&SHELL_METAL)) {
-        *s = (blend(w.0, m.0, metal), blend(w.1, m.1, metal), mix(w.2, m.2, metal));
-    }
-    let rim = v[RIM];
+    let shell = shell(v[SHELL], 1.0);
+    let with = v[WITH] as usize;
+    let dt = (1.0 / rig.sample_rate) as f32;
+    let brush = match with {
+        1 => {
+            // What lands with the wires is their holder, light and soft.
+            (hitter.mass, hitter.spring, hitter.hardening) = (0.011, 1.6e4, 5.0e7);
+            hitter.speed = speed(strike, 4.0);
+            Some(Brush::tapped(hitter.speed, 1.0 - hard, dt, rng))
+        }
+        2 => {
+            hitter.speed = 0.0;
+            // A hard stroke is a fast one, and a fast one a short one.
+            Some(Brush::drawn(speed(strike, 2.6), mix(0.42, 0.2, strike.velocity), 1.0 - hard, dt, rng))
+        }
+        _ => None,
+    };
     let build = Build {
         radius: 0.178,
         depth: v[DEPTH] * 0.0254,
@@ -51,13 +77,13 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         hoop: 0.5,
         near: Near { top: 1.0, bottom: 0.55, spot: 0.2, out: 0.7, up: 0.045 },
         shell: &shell,
+        air: None,
+        brush: with > 0,
     };
     let play = Playing {
         hitter,
-        rim: (rim > 0.01).then(|| {
-            let what = Hitter { mass: 0.012, spring: 2.0e6, hardening: 5.0e10, loss: 0.05, speed: hitter.speed * rim, press: 0.0, hold: 0.0 };
-            (what, 0.0006 * rng.unit())
-        }),
+        rim: if with == 0 { on_the_hoop(v[RIM], &hitter, rng) } else { None },
+        brush,
         wires: Some((v[WIRES], v[STRAINER], pitch)),
         stretch: 5.6 * v[BEND],
         gain: (db(v[LEVEL]) * 0.004, db(v[LEVEL]) * 0.05),

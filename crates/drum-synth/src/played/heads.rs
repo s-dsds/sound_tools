@@ -64,6 +64,11 @@ pub struct Build<'a> {
     pub near: Near,
     /// Modes of the shell: Hz, seconds, level.
     pub shell: &'a [(f32, f32, f32)],
+    /// The note of the air in a shell that is open below: Hz, seconds, level.
+    pub air: Option<(f32, f32, f32)>,
+    /// Whether the second input is not the hoop but eight places on the upper head, where the ends of
+    /// a brush lie.
+    pub brush: bool,
 }
 
 /// Where the modes are in the bank.
@@ -221,7 +226,13 @@ pub fn build(bank: &mut Bank, b: &Build, under: &mut [Lanes; SHARED * 2], rng: &
         let w = make.ring(&b.top, s.j);
         let mut mode = make.mode(s, w, make.heavy(&b.top, s.j).sqrt().recip(), 0.0, 1.0, many);
         // The hoop shakes the head from its edge, all shapes alike.
-        mode.tap = b.hoop * many.sqrt() * sign(rng_of(s)) / (make.heavy(&b.top, s.j) * make.area * 0.5).sqrt();
+        mode.tap = if b.brush {
+            let l = bank.room() % LANES;
+            let (out, way) = (0.25 + 0.6 * (l as f32 * 0.37).fract(), b.angle + 0.18 * (l as f32 - 3.5));
+            t.j(s.m, s.j * out) * (s.m as f32 * way).cos() / (make.heavy(&b.top, s.j) * make.area * s.norm).sqrt() * (many * LANES as f32).sqrt()
+        } else {
+            b.hoop * many.sqrt() * sign(rng_of(s)) / (make.heavy(&b.top, s.j) * make.area * 0.5).sqrt()
+        };
         bank.add(&mode);
     });
     for &(hz, seconds, level) in b.shell {
@@ -237,6 +248,12 @@ pub fn build(bank: &mut Bank, b: &Build, under: &mut [Lanes; SHARED * 2], rng: &
             left: n * 0.06,
             right: n * 0.06 * way,
         });
+    }
+    if let Some((hz, seconds, level)) = b.air {
+        // The middle of the head pumps it.
+        let pump = t.j(0, 2.405 * b.place);
+        let loud = AIR * 2.0 * PI * hz * level;
+        bank.add(&Mode { hz: f64::from(hz), loss: 6.91 / f64::from(seconds), at: 4.0 * level * pump, tap: 0.0, near: 0.05 * loud, left: 0.012 * loud, right: 0.012 * loud });
     }
     let top = first..bank.cut();
 

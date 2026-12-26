@@ -1,0 +1,217 @@
+//! The hi-hat: two plates, a foot that says how far they are apart, and what happens when they touch.
+
+use super::bank::{Heard, Lanes, LANES};
+use super::bronze::{self, Plate};
+use super::contact::{Contact, Hitter};
+use super::drum::Drive;
+use super::specs::hat::*;
+use super::{blend, mix, speed, Rig};
+use crate::dsp::{db, hash, Rng, BLOCK, SILENCE};
+use crate::voice::{Strike, Var};
+use crate::SOUND_PARAMS;
+use std::ops::Range;
+
+/// What a foot does: from `from` to `to` metres apart at `speed`, and back after `stay` seconds.
+#[derive(Clone, Copy)]
+struct Foot {
+    gap: f32,
+    to: f32,
+    back: f32,
+    speed: f32,
+    stay: f32,
+}
+
+pub struct Hat {
+    all: Range<usize>,
+    blow: Option<Contact>,
+    now: [f32; 3],
+    now_rim: [Lanes; 3],
+    foot: Foot,
+    /// The two are never quite even: metres on top of the gap at each of eight places.
+    uneven: Lanes,
+    /// Newtons per metre where they touch, newtons per metre per second, and how both plates give.
+    spring: f32,
+    drag: f32,
+    give: Lanes,
+    /// How deep they were in each other a frame ago.
+    deep: Lanes,
+    /// The foot's steady push, which nobody hears.
+    rest: Lanes,
+    touching: bool,
+    dt: f32,
+    drive: Drive,
+}
+
+pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut Rng) -> Hat {
+    let with = v[WITH] as usize;
+    let heavy = v[WEIGHT];
+    let open = v[OPEN];
+    let foot = with > 0;
+    // Pressed together the edges rub and the air between them is squeezed: that takes it all.
+    let shut = if with == 2 { 0.0 } else { (1.0 - open / 0.45).clamp(0.0, 1.0) };
+    let edge = v[EDGE];
+    let place = (mix(0.62, 0.985, edge) + 0.04 * strike.var(Var::Position)).min(0.99);
+    let which = hash((heavy * 50.0) as u32 ^ 0x4a7);
+    let top = Plate {
+        radius: 0.178,
+        thick: blend(0.0008, 0.0016, heavy),
+        pitch: strike.pitch as f32,
+        dome: 420.0,
+        decay: v[DECAY],
+        dull: blend(super::probe("CD", 0.00018), 0.09 * super::probe("CD", 0.00018), v[TONE]),
+        held: super::probe("HH", 60.0) * shut.powf(1.5),
+        uneven: 0.25,
+        which,
+        place,
+        angle: 0.8 * strike.vary * rng.noise(),
+        bell: 0.25,
+        modes: 190,
+        heard: 1.0,
+        rim: 1.0,
+    };
+    let bottom = Plate { thick: top.thick * 1.25, which: which ^ 0x91, pitch: top.pitch * 1.02, place: 0.5, modes: 170, heard: 0.7, rim: -1.0, ..top };
+    let a = bronze::build(&mut rig.bank, &top);
+    bronze::stick(&mut rig.bank, if foot { 0.0 } else { 2.0 }, 0.04);
+    let struck = a.groups.start..rig.bank.cut();
+    let now = rig.bank.at_once(struck.clone());
+    let give = rig.bank.give(struck.clone());
+    let b = bronze::build(&mut rig.bank, &bottom);
+    rig.bank.deaf(b.groups.clone());
+    let all = struck.start..b.groups.end;
+    let gain = db(v[LEVEL]);
+    rig.bank.scale_heard(gain * 0.004, gain * 0.05);
+    let now = [now[0] * gain * 0.004, now[1] * gain * 0.05, now[2] * gain * 0.05];
+    rig.mics.start(v[MIC]);
+    let dt = (1.0 / rig.sample_rate) as f32;
+
+    let spring = super::probe("HK", 700000.0);
+    let loose = v[SIZZLE];
+    // How far the edges are from even, until they are pressed so hard that they give in.
+    let ragged = (super::probe("HU", 0.00024) * (0.15 + loose)) * if foot { 0.5 } else { (open / 0.3).min(1.0) };
+    let uneven: Lanes = std::array::from_fn(|l| ragged * Rng::new(hash(which ^ l as u32)).unit());
+    // From pressed together with some newtons, over just touching, to a few millimetres apart.
+    let pressed = -2.0e-5 * ((0.12 - open) / 0.12).max(0.0);
+    let gap = pressed + super::probe("HG", 0.0045) * ((open - 0.12).max(0.0) / 0.88).powf(super::probe("HP", 2.2));
+    let kick = 0.25 + 0.75 * strike.velocity;
+    let foot_moves = match with {
+        1 => Foot { gap: 0.0012, to: -0.7 * ragged - 1.0e-5, back: 0.0, speed: 0.9 * kick, stay: 1e9 },
+        2 => Foot { gap: 0.0012, to: -0.6 * ragged, back: 0.006, speed: 1.1 * kick, stay: 0.012 },
+        _ => Foot { gap, to: gap, back: gap, speed: 1.0, stay: 1e9 },
+    };
+    let blow = (!foot).then(|| {
+        let shoulder = edge * (1.0 - v[TIP]);
+        let what = Hitter {
+            mass: mix(0.010, 0.026, shoulder),
+            spring: super::probe("CT", 4.5) * blend(2.5e5, 4.0e6, v[TIP]) * mix(1.0, 0.5, shoulder),
+            hardening: super::probe("CT", 4.5).powf(1.5) * blend(4.0e9, 1.0e11, v[TIP]) * mix(1.0, 0.3, shoulder),
+            loss: 0.05,
+            speed: speed(strike, mix(4.0, 6.0, edge)),
+            press: 0.0,
+            hold: 0.0,
+        };
+        Contact::new(what, give, dt)
+    });
+    let mut hat = Hat {
+        blow,
+        now,
+        now_rim: rig.bank.taps_at_once(all.clone()),
+        foot: foot_moves,
+        uneven,
+        spring,
+        drag: spring * mix(super::probe("HA", 3e-5), super::probe("HB", 4e-6), loose),
+        give: rig.bank.taps_give(all.clone()),
+        deep: [0.0; LANES],
+        rest: [0.0; LANES],
+        touching: true,
+        all,
+        dt,
+        drive: Drive::new(v[DRIVE]),
+    };
+    if !foot {
+        for l in 0..LANES {
+            hat.deep[l] = (-(gap + hat.uneven[l])).max(0.0);
+            hat.rest[l] = spring * hat.deep[l];
+        }
+    }
+    hat
+}
+
+impl Hat {
+    /// The pushes between the two in the next frame, at the eight places.
+    #[inline]
+    fn meet(&mut self, ahead: &Lanes) -> Lanes {
+        let f = &mut self.foot;
+        let step = f.speed * self.dt;
+        if f.gap > f.to {
+            f.gap = (f.gap - step).max(f.to);
+        } else if f.stay < 1.0 {
+            f.stay -= self.dt;
+            if f.stay <= 0.0 {
+                (f.to, f.stay) = (f.back, 0.0);
+                f.gap = (f.gap + step).min(f.back);
+            }
+        }
+        let mut out = [0.0f32; LANES];
+        for l in 0..LANES {
+            let deep = ahead[l] - f.gap - self.uneven[l];
+            // Spring and drag at the end of the frame, where the push has already moved both.
+            let stiff = self.spring + self.drag / self.dt;
+            let force = (stiff * deep - self.drag / self.dt * self.deep[l] + stiff * self.give[l] * self.rest[l]) / (1.0 + stiff * self.give[l]);
+            let force = if deep > 0.0 || self.rest[l] > 0.0 { force.max(0.0) } else { 0.0 };
+            self.deep[l] = (deep - self.give[l] * (force - self.rest[l])).max(0.0);
+            out[l] = self.rest[l] - force;
+            // The metal settles under the foot within some hundredths of a second.
+            let still = self.spring * (-f.gap - self.uneven[l]).max(0.0);
+            self.rest[l] += (still - self.rest[l]) * (self.dt * 70.0);
+        }
+        out
+    }
+
+    pub fn control(&mut self, rig: &mut Rig) -> f32 {
+        let mut level = rig.bank.moving();
+        let moving = self.foot.gap > self.foot.to || self.foot.stay > 0.0 && self.foot.stay < 1.0;
+        if self.blow.is_some() || moving {
+            level = level.max(1e-2);
+        }
+        // Too far apart for what is left of the swing: they will not meet again.
+        self.touching = moving || self.foot.gap < 0.0035;
+        if rig.mics.rings_on(level > SILENCE) {
+            level.max(1e-4)
+        } else {
+            0.0
+        }
+    }
+
+    pub fn run(&mut self, rig: &mut Rig, left: &mut [f32], right: &mut [f32]) {
+        let n = left.len().min(BLOCK);
+        let mut heard = Heard::SILENT;
+        for i in 0..n {
+            if self.blow.is_none() && !self.touching {
+                rig.bank.run(self.all.clone(), None, i, n, &mut heard);
+                break;
+            }
+            let mut push = 0.0;
+            if let Some(blow) = &mut self.blow {
+                let force = blow.step(rig.bank.ahead(self.all.clone()));
+                heard.add(i, self.now.map(|w| w * force));
+                push = force * self.dt;
+                if blow.over() {
+                    self.blow = None;
+                }
+            }
+            let mut taps = [0.0; LANES];
+            if self.touching {
+                taps = self.meet(&rig.bank.taps_ahead(self.all.clone()));
+                heard.add(i, self.now_rim.map(|w| w.iter().zip(&taps).map(|(w, f)| w * f).sum()));
+                for t in &mut taps {
+                    *t *= self.dt;
+                }
+            }
+            heard.add(i, rig.bank.step(self.all.clone(), push, &taps));
+        }
+        rig.mics.mix(&heard, 0, n, left, right);
+        for v in left[..n].iter_mut().chain(right[..n].iter_mut()) {
+            *v = self.drive.tick(*v);
+        }
+    }
+}
