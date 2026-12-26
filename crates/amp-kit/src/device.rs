@@ -29,6 +29,8 @@ pub(crate) trait Body: Send {
     fn kick(&mut self, _strength: f32) {}
     fn pitch(&mut self, _hz: f32) {}
     fn tempo(&mut self, _bpm: f64, _beat: f64) {}
+    fn hold(&mut self, _on: bool) {}
+    fn alone(&mut self, _on: bool) {}
 }
 
 /// One device of [`DEVICES`], ready to run. Making one allocates, nothing else does.
@@ -110,6 +112,18 @@ impl Device {
         self.body.pitch(hz);
     }
 
+    /// Closes the loop of an echo: what is in it goes round without fading, and nothing new gets in. Others do
+    /// not care. Stays until it is said otherwise.
+    pub fn hold(&mut self, on: bool) {
+        self.body.hold(on);
+    }
+
+    /// Echoes and spaces give only what they add, whatever Mix says: the dry sound fades out of them. Others do
+    /// not care. Stays until it is said otherwise.
+    pub fn alone(&mut self, on: bool) {
+        self.body.alone(on);
+    }
+
     /// The song: beats per minute, and where it is, in beats. For those with a [`Gesture::Tempo`], before
     /// every block or whenever it changes.
     pub fn tempo(&mut self, bpm: f64, beat: f64) {
@@ -131,7 +145,7 @@ pub(crate) struct Twin<U, F> {
 pub(crate) struct Whole<U, F>(U, F);
 
 macro_rules! bodies {
-    (mono: $($mono:ident),+; stereo: $($stereo:ident),+) => {
+    (mono: $($mono:ident),+; stereo: $($stereo:ident $(+ $alone:ident)?),+) => {
         $(impl<F: Fn(&mut $mono, &Values) + Send> Body for Twin<$mono, F> {
             fn set(&mut self, v: &Values) {
                 (self.set)(&mut self.one, v);
@@ -181,6 +195,9 @@ macro_rules! bodies {
             fn idle(&self) -> bool {
                 self.0.idle()
             }
+            $(fn $alone(&mut self, on: bool) {
+                self.0.$alone(on);
+            })?
         }
         impl Whole<$stereo, ()> {
             pub fn boxed(sr: f64, set: impl Fn(&mut $stereo, &Values) + Send + 'static) -> Box<dyn Body> {
@@ -189,7 +206,7 @@ macro_rules! bodies {
         })+
     };
 }
-bodies!(mono: Comp, Wah, Fuzz, Amp; stereo: Desk, Room, Plate, Tape, Console, Isolator, Phaser, Swirl);
+bodies!(mono: Comp, Wah, Fuzz, Amp; stereo: Desk, Room + alone, Plate + alone, Tape, Console, Isolator, Phaser, Swirl);
 
 /// Note lengths a device can follow, and last its own time.
 pub(crate) const TIMES: [&str; RATE_LABELS.len() + 1] = {
@@ -341,6 +358,12 @@ impl Body for Boxed {
     fn kick(&mut self, strength: f32) {
         self.0.kick(strength);
     }
+    fn hold(&mut self, on: bool) {
+        self.0.hold(on);
+    }
+    fn alone(&mut self, on: bool) {
+        self.0.alone(on);
+    }
     fn tempo(&mut self, bpm: f64, _beat: f64) {
         if self.2 != bpm {
             self.2 = bpm;
@@ -430,6 +453,8 @@ pub(crate) struct Sent<U, F> {
     clock: usize,
     bpm: f64,
     values: Values,
+    /// Nothing dry comes out.
+    alone: bool,
     /// The dry sound: it may still pass when nothing is left of the wet one.
     dry: Tail,
 }
@@ -440,9 +465,13 @@ pub(crate) trait Effect: Send {
     fn clear(&mut self);
     fn over(&self) -> bool;
     fn boot(&mut self, _strength: f32) {}
+    fn hold(&mut self, _on: bool) {}
 }
 
 impl Effect for Echo {
+    fn hold(&mut self, on: bool) {
+        Echo::hold(self, on);
+    }
     fn effect(&mut self, input: [&[f32]; 2], wet: [&mut [f32]; 2]) {
         self.process(input, wet);
     }
@@ -473,7 +502,7 @@ impl<U: Effect + 'static, F: Fn(&mut U, &Values, f64) + Send + 'static> Sent<U, 
     /// `set` gets the knobs and the tempo.
     pub fn boxed(unit: U, mix: usize, sr: f64, set: F) -> Box<dyn Body> {
         let gains = Glide::new(0.008, sr);
-        Box::new(Self { unit, set, mix, goal: 0.0, gains, clock: 0, bpm: 120.0, values: [0.0; KNOBS], dry: Tail::new() })
+        Box::new(Self { unit, set, mix, goal: 0.0, gains, clock: 0, bpm: 120.0, values: [0.0; KNOBS], alone: false, dry: Tail::new() })
     }
 }
 
@@ -482,7 +511,8 @@ impl<U: Effect, F> Steps for Sent<U, F> {
         &mut self.clock
     }
     fn steer(&mut self) {
-        self.gains.step(&blend(self.goal));
+        let [dry, wet] = blend(self.goal);
+        self.gains.step(&[if self.alone { 0.0 } else { dry }, wet]);
     }
     fn piece(&mut self, at: usize, l: &mut [f32], r: &mut [f32]) {
         let n = l.len();
@@ -519,6 +549,12 @@ impl<U: Effect, F: Fn(&mut U, &Values, f64) + Send> Body for Sent<U, F> {
     }
     fn kick(&mut self, strength: f32) {
         self.unit.boot(strength);
+    }
+    fn hold(&mut self, on: bool) {
+        self.unit.hold(on);
+    }
+    fn alone(&mut self, on: bool) {
+        self.alone = on;
     }
     fn tempo(&mut self, bpm: f64, _beat: f64) {
         if self.bpm != bpm {

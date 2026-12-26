@@ -20,6 +20,8 @@ pub struct TapeBox {
     /// The springs are turned off and emptied: they are half of the work.
     unheard: bool,
     dry: Tail,
+    /// Nothing dry comes out.
+    alone: bool,
 }
 
 impl TapeBox {
@@ -34,6 +36,7 @@ impl TapeBox {
             spring: Spring::new(sr),
             unheard: false,
             dry: Tail::new(),
+            alone: false,
         }
     }
 
@@ -57,6 +60,16 @@ impl TapeBox {
 
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32]) {
         self.steps(l, r);
+    }
+
+    /// See [`Echo::hold`]. The springs still hear the dry sound.
+    pub fn hold(&mut self, on: bool) {
+        self.echo.hold(on);
+    }
+
+    /// Gives only what it adds, whatever Mix says.
+    pub fn alone(&mut self, on: bool) {
+        self.alone = on;
     }
 
     /// Somebody hits the box.
@@ -87,7 +100,7 @@ impl Steps for TapeBox {
     fn steer(&mut self) {
         let [dry, wet] = blend(unit(self.target.mix));
         let springs = wet * unit(self.target.spring);
-        self.gains.step(&[dry, wet, springs]);
+        self.gains.step(&[if self.alone { 0.0 } else { dry }, wet, springs]);
         let unheard = springs == 0.0 && self.gains.now[2] == 0.0 && self.gains.was[2] == 0.0;
         if unheard && !self.unheard {
             self.spring.reset();

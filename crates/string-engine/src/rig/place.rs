@@ -25,6 +25,9 @@ pub struct Place {
     /// `open` and `beside` of the one before, as they were when it had to go.
     left: (f32, f32),
     pub on: bool,
+    /// An echo here is held; a wet device gives only what it adds.
+    pub held: bool,
+    pub alone: bool,
     /// Somebody heard the last step of it.
     pub awake: bool,
     /// The step it has just made, and the one before if a loop needs it.
@@ -100,6 +103,8 @@ impl Place {
             around: false,
             left: (1.0, 0.0),
             on: true,
+            held: false,
+            alone: false,
             awake: true,
             out: [SILENCE; 2],
             before: [SILENCE; 2],
@@ -153,6 +158,7 @@ impl Place {
     /// Everything where it should be, and silence.
     pub fn reset(&mut self) {
         if let Some(unit) = &mut self.unit {
+            unit.hold(self.held && self.on, self.alone);
             unit.reset();
         }
         (self.open, self.beside, self.cross) = (f32::from(u8::from(self.on)), self.wants_beside(), 1.0);
@@ -195,6 +201,8 @@ impl Place {
         self.beside = if (from, self.open) == (1.0, 1.0) { side } else { near(self.beside, side, most) };
         self.out = match &mut self.unit {
             Some(unit) => {
+                // One that is switched off has to end.
+                unit.hold(self.held && self.on, self.alone);
                 if from == 0.0 && self.open > 0.0 && !unit.keeps() {
                     unit.reset();
                 }

@@ -3,6 +3,7 @@
 //! * [`graph`]: a rig as plain data, and what its cables mean.
 //! * [`board`]: a rig with its knobs. [`shelf`]: the devices there are, and one of them running.
 //! * [`run`]: a rig at work. [`place`]: one box of it. [`change`]: another rig while it plays.
+//! * [`cut`](self::cut): what of it is the dry sound, for the pad that drops that.
 //! * [`names`]: what a parameter of a box is called, given the rig.
 //! * [`words`]: the short words of the presets ("amp_drive"), and the rig they stand for.
 //! * [`file`](self::file): whole rigs as small files. [`tidy`](self::tidy): where the boxes are drawn.
@@ -12,6 +13,7 @@
 
 pub mod board;
 pub mod change;
+mod cut;
 mod direct;
 pub mod file;
 pub mod graph;
