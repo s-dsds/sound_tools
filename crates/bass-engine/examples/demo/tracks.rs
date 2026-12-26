@@ -2,7 +2,8 @@
 //!
 //! One bass plays at a time and hands over to the next, as on a record; each brings its own sub.
 //! Macros move while it plays. The bass makes room for the kick twice: its own pump on the beat,
-//! and a duck on every kick, which also catches the ones between the beats.
+//! and a duck on every kick, which also catches the ones between the beats. At 174 there is no
+//! time for a pump, so there the duck does it alone, for the snare as well.
 
 use crate::drums::{bars, pad, play};
 use crate::loudness::{db, peak, Sound};
@@ -102,8 +103,8 @@ fn at(starts: &[f64], phrase: &[(f64, f64, u8, f32)]) -> Notes {
     starts.iter().flat_map(|s| phrase.iter().map(move |&(b, d, k, v)| (s + b, d, k, v))).collect()
 }
 
-/// The parts and the drums together, ready to be heard.
-fn mix(parts: Vec<Part>, drums: Sound, kicks: &[(f64, f32)], bpm: f64) -> Sound {
+/// The parts and the drums together, ready to be heard. `hits` push the parts down.
+fn mix(parts: Vec<Part>, drums: Sound, hits: &[(f64, f32)], bpm: f64) -> Sound {
     let frames = drums[0].len();
     let sounds = parallel(&parts, |p| p.render(bpm, frames));
     let [mut l, mut r] = drums;
@@ -114,7 +115,7 @@ fn mix(parts: Vec<Part>, drums: Sound, kicks: &[(f64, f32)], bpm: f64) -> Sound 
     // Shut as the kick lands, open again a tenth of a second later.
     let mut open = vec![1.0f32; frames];
     let (shut, back) = ((0.004 * RATE) as usize, (0.13 * RATE) as usize);
-    for &(beat, velocity) in kicks {
+    for &(beat, velocity) in hits {
         let hit = (beat * 60.0 / bpm * RATE) as usize;
         for (i, o) in open.iter_mut().enumerate().take(hit + back).skip(hit.saturating_sub(shut)) {
             let x = if i < hit { (hit - i) as f32 / shut as f32 } else { ((i - hit) as f32 / back as f32).powi(2) };
@@ -184,59 +185,92 @@ fn chain(lists: &[Vec<(f64, f32)>]) -> Vec<(f64, f32)> {
     all
 }
 
-/// 174 bpm, F minor: two bars of approach, a rolling reese, and from bar 9 everything bites.
+/// 174 bpm, F minor, nearly dry. A two-step roller where a reese calls and a second bass answers,
+/// eight bars of neuro doing the same, four bars at half the speed, and everything once more.
+/// Kick and snare both push the bass away: that gap is the only room this track has.
 pub fn dnb() -> Sound {
     const BPM: f64 = 174.0;
-    let mut drums = silence(BPM, 70.0);
+    const END: f64 = 104.0;
+    let mut drums = silence(BPM, END + 5.0);
     let kicks = chain(&[
-        bars("X--- ---- --x- ----  X--- ---- --x- --o-", 2..8), bars("X--- ---- --x- ----", 8..9),
-        bars("X--- ---- --x- ----  X-o- ---- --x- --o-", 9..15), bars("X--- ---- --x- ----", 15..16), vec![(64.0, 1.0)],
+        bars("X--- ---- --X- ----  X--- ---- --X- --o-", 2..9), bars("X--- ---- --X- ----", 9..10),
+        bars("X--- ---- --X- ----  X-o- ---- --X- --o-", 10..17), bars("X--- ---- ---- ----", 17..18),
+        bars("X--- --x- ---- ----  X--- ---- ---- -xo-", 18..22),
+        bars("X--- ---- --X- ----  X-o- ---- --X- --o-", 22..25), bars("X--- ---- --X- ----", 25..26),
+        vec![(END, 1.0)],
     ]);
     let snares = chain(&[
-        bars("---- ---- ---- ---- ---- ---- --.. o.ox", 0..2), bars("---- X--- ---- X---", 2..8), bars("---- X--- ---- X-xX", 8..9),
-        bars("---- X--- ---- X---", 9..15), bars("---- X--- ---- xXxX", 15..16),
+        bars("---- ---- ---- ---- ---- ---- --o- o.ox", 0..2),
+        bars("---- X--- ---- X---", 2..9), bars("---- X--- ---- X-xX", 9..10),
+        bars("---- X--- ---- X---", 10..17), bars("---- X--- ---- ----", 17..18), bars("---- ---- X--- ----", 18..21),
+        bars("---- ---- X--- o-xX", 21..22), bars("---- X--- ---- X---", 22..25), bars("---- X--- ---- xXxX", 25..26),
     ]);
-    let ghosts = bars("---. ---. -.-- ---.  ---- ---. -.-- -.-.", 2..16);
-    let kick = pad("Punchy kick", 0.85, 0.0, &[("tune", 1.0), ("decay", 0.2)]);
-    let snare = pad("Snare 2", 0.62, 0.0, &[("tune", 2.0), ("snare_decay", 0.28)]);
-    play(&mut drums, &kick, &kicks, BPM);
-    play(&mut drums, &snare, &snares, BPM);
-    play(&mut drums, &pad("Clap", 0.2, 0.0, &[]), &bars("---- X--- ---- X---", 9..15), BPM);
-    play(&mut drums, &pad("Snare 2", 0.4, 0.1, &[("tune", 4.0)]), &ghosts, BPM);
-    play(&mut drums, &pad("Closed hat", 0.27, -0.25, &[]), &chain(&[bars("x-o- x-o- x-o- x-o-", 0..2), bars("x-oo x-o- x-oo x-o.", 2..16)]), BPM);
-    play(&mut drums, &pad("Open hat", 0.22, 0.25, &[("decay", 0.05)]).choked(0.45), &bars("--x- --x- --x- --x-", 4..16), BPM);
-    play(&mut drums, &pad("Ride", 0.14, 0.35, &[]).choked(0.9), &bars("x--- o--- x--- o---", 9..16), BPM);
-    play(&mut drums, &pad("Crash", 0.4, -0.2, &[]), &[(8.0, 0.9), (36.0, 1.0), (64.0, 1.0)], BPM);
+    let fast = |pattern: &str, from: usize| chain(&[bars(pattern, from..17), bars(pattern, 22..25)]);
+    let ghosts = chain(&[fast("---- ---. -.-- ----  ---- ---. -.-- --.-", 2), bars("--.- ---- ---- .-.-", 18..22)]);
+    let claps = chain(&[fast("---- X--- ---- X---", 10), bars("---- ---- X--- ----", 18..22)]);
+    let hats = chain(&[
+        bars("x-o- x-o- x-o- x-o-", 0..2), bars("x-o- x-o- x-oo x-o-", 2..17),
+        bars("--x- --o- --x- .-o-", 18..22), bars("x-o- x-o- x-oo x-o-", 22..26),
+    ]);
+    let short = [("tune", 2.0), ("snare_decay", 0.22), ("decay", 0.2)];
+    play(&mut drums, &pad("Punchy kick", 0.95, 0.0, &[("tune", 1.0), ("decay", 0.18)]), &kicks, BPM);
+    play(&mut drums, &pad("Snare 2", 0.76, 0.0, &short), &snares, BPM);
+    play(&mut drums, &pad("Clap", 0.24, 0.0, &[]), &claps, BPM);
+    play(&mut drums, &pad("Snare 2", 0.4, 0.1, &[("tune", 4.0), ("snare_decay", 0.12)]), &ghosts, BPM);
+    play(&mut drums, &pad("Closed hat", 0.34, -0.2, &[]), &hats, BPM);
+    play(&mut drums, &pad("Open hat", 0.27, 0.25, &[("decay", 0.05)]).choked(0.4), &fast("--x- --x- --x- --x-", 6), BPM);
+    play(&mut drums, &pad("Ride", 0.17, 0.35, &[]).choked(0.45), &fast("x--- o--- x--- o---", 10), BPM);
+    let crashes = [(8.0, 0.9), (40.0, 1.0), (72.0, 0.7), (88.0, 1.0), (END, 1.0)];
+    play(&mut drums, &pad("Crash", 0.34, -0.2, &[]).choked(6.0), &crashes, BPM);
 
     const F: u8 = 29;
-    // The roller: two bars, the second one answers.
-    let roll = [
-        (0.0, 0.7, F, 1.0), (0.75, 0.7, F, 0.8), (1.5, 0.9, F, 0.9), (2.75, 0.6, F, 0.8), (3.5, 0.45, 32, 0.9),
-        (4.0, 1.4, F, 1.0), (5.5, 0.9, 27, 0.9), (6.75, 0.6, 24, 0.9), (7.5, 0.45, 27, 0.8),
+    // The notes leave the snares alone: nothing starts on beats two and four.
+    let call = [(0.0, 0.9, F, 1.0), (1.25, 0.6, F, 0.85), (2.0, 0.4, 32, 0.9), (2.5, 0.45, F, 0.95), (3.25, 0.65, F, 0.85)];
+    let answer = [(4.0, 0.9, F, 1.0), (5.25, 0.65, 27, 0.9), (6.0, 0.4, F, 0.85), (6.5, 0.45, 32, 1.0), (7.25, 0.65, 27, 0.9)];
+    let horn = [(4.0, 0.95, F, 1.0), (5.25, 1.2, 32, 1.0), (6.5, 0.45, F, 0.9), (7.25, 0.65, 27, 0.95)];
+
+    let intro = bass("Reese", vec![(0.0, 7.0, F, 0.85)]).set("sub_on", 0.0).turn("macro1", &[(0.0, 0.0), (7.0, 0.7)]).gain(0.6);
+    // Bars 3 to 10: the reese opens a little with every round; two answers take turns.
+    let reese = bass("Reese", at(&[8.0, 16.0, 24.0, 32.0], &call)).turn("macro1", &[(8.0, 0.1), (32.0, 0.45), (36.0, 0.7)]);
+    let grit = bass("Harbour Grit", at(&[8.0, 24.0], &answer));
+    let fog = bass("Foghorn", at(&[16.0], &horn));
+    let tear = bass("Break Tear", at(&[32.0], &answer[..4])).turn("macro2", &[(36.0, 0.0), (39.0, 0.5)]);
+
+    // Bars 11 to 18: the same talk with harder words.
+    let bite = [(0.0, 0.95, F, 1.0), (1.25, 0.65, F, 0.9), (2.0, 1.0, 32, 0.95), (3.25, 0.65, F, 0.9)];
+    let retort = [(4.0, 0.95, F, 1.0), (5.25, 1.2, 27, 0.95), (6.5, 0.45, 36, 0.9), (7.25, 0.65, F, 0.95)];
+    let neuro = bass("Neuro", at(&[40.0, 56.0], &bite)).turn("macro3", &[(40.0, 0.0), (60.0, 0.4)]);
+    let grid = bass("Grid Lock", at(&[48.0, 64.0], &bite));
+    let mouth = bass("Mouth Drill", at(&[40.0], &retort));
+    let throat = bass("Throat Cutter", at(&[48.0], &retort));
+    let wobble = bass("Rude Wobble", at(&[56.0], &retort));
+    let eater = bass("Phase Eater", vec![(68.0, 1.45, F, 1.0), (69.5, 0.45, 32, 0.95), (70.0, 0.9, 27, 1.0)]);
+
+    // Bars 19 to 22: half the speed, and room under the snare. Long notes, a falling sub to close.
+    let ice = bass("Black Ice", vec![(72.0, 3.4, F, 1.0), (76.0, 1.9, F, 0.95), (78.25, 1.5, 32, 0.9)])
+        .turn("macro2", &[(72.0, 0.3), (80.0, 0.9)]);
+    let step = bass("Tech Step", vec![(80.0, 1.9, F, 1.0), (82.5, 1.2, 27, 0.95)]).turn("macro2", &[(80.0, 0.0), (84.0, 0.4)]);
+    let drop = bass("Jungle Drop", vec![(84.0, 2.6, F, 1.0)]).turn("wheel", &[(85.0, 0.0), (86.6, 0.8)]);
+
+    // Bars 23 to 26: full speed, one bar each.
+    let last_neuro = bass("Neuro", at(&[88.0, 96.0], &bite)).set("macro3", 0.35);
+    let last_mouth = bass("Mouth Drill", at(&[88.0], &retort)).set("macro3", 0.2);
+    let last_fog = bass("Foghorn", at(&[96.0], &horn[..3])).set("macro4", 0.3);
+    let end = bass("Long Boom", vec![(END, 3.5, F, 1.0)]).set("macro1", 0.4);
+
+    // Hardly anything on top, and only where the bass is short of company.
+    let stab = over("Rave Stab", 0.2, at(&[24.0, 88.0], &[(0.5, 0.3, 53, 0.9), (1.75, 0.3, 53, 0.75), (6.0, 0.3, 56, 0.85)]));
+    let pull = over("Black Hole", 0.34, vec![(4.0, 4.0, 41, 1.0), (36.0, 3.9, 41, 1.0), (84.0, 3.9, 41, 1.0)]);
+    let zap = over("Laser Fill", 0.24, vec![(71.0, 0.3, 65, 1.0), (71.5, 0.3, 60, 0.9)]);
+    // The snare moves the bass less far than the kick: it lives higher up.
+    let hits = chain(&[kicks, snares.iter().map(|&(beat, v)| (beat, 0.5 * v)).collect()]);
+    let mut parts = vec![
+        intro, reese, grit, fog, tear, neuro, grid, mouth, throat, wobble, eater,
+        ice, step, drop, last_neuro, last_mouth, last_fog, end, stab, pull, zap,
     ];
-    let reese = bass("Reese", at(&[8.0, 16.0, 24.0], &roll))
-        .turn("macro1", &[(8.0, 0.1), (16.0, 0.35), (24.0, 0.3), (32.0, 0.95)])
-        .turn("macro3", &[(16.0, 0.0), (32.0, 0.6)])
-        .set("master_pump", 0.55).gain(0.92);
-    let intro = bass("Reese", vec![(0.0, 7.5, F, 0.8)]).set("sub_on", 0.0).turn("macro1", &[(0.0, 0.0), (7.5, 0.6)]).gain(0.55);
-    // Bar 9: a breath of the old bass, then the switch.
-    let turn = bass("Tear Sheet", vec![(32.0, 1.4, F, 1.0), (33.5, 0.9, 32, 0.9)]).set("master_pump", 0.5);
-
-    // The neuro half: a phrase of two bars handed around between four basses.
-    let neuro = bass("Neuro", at(&[36.0, 52.0], &[(0.0, 1.45, F, 1.0), (1.5, 0.9, F, 0.9), (2.5, 1.4, 32, 0.95)]))
-        .turn("macro3", &[(36.0, 0.1), (60.0, 0.5)])
-        .set("master_pump", 0.5).gain(1.14);
-    let throat = bass("Throat Cutter", at(&[40.0, 56.0], &[(0.0, 1.9, F, 1.0), (2.0, 0.45, F, 0.8), (2.5, 1.4, 27, 0.95)])).set("master_pump", 0.5).gain(1.14);
-    let eater = bass("Phase Eater", at(&[44.0], &[(0.0, 1.45, F, 1.0), (1.5, 0.9, 36, 0.9), (2.5, 1.4, 24, 0.95)])).set("master_pump", 0.5).gain(1.14);
-    let hydraulic = bass("Hydraulic", at(&[48.0], &[(0.0, 1.9, F, 1.0), (2.0, 1.9, 32, 0.95)])).set("master_pump", 0.5).gain(1.14);
-    let room = bass("Machine Room", at(&[60.0], &[(0.0, 1.4, F, 1.0), (1.5, 1.4, 32, 0.95), (3.0, 0.45, 41, 0.9)])).set("master_pump", 0.4).gain(1.14);
-    let last = bass("Long Boom", vec![(64.0, 4.0, F, 1.0)]).set("macro1", 0.4);
-
-    let chord = over("Warehouse Chord", 0.34, at(&[0.0, 8.0, 16.0, 24.0], &[(1.5, 0.4, 41, 0.9), (4.5, 0.4, 41, 0.7), (6.0, 0.4, 44, 0.8)]));
-    let stab = over("Rave Stab", 0.26, at(&[36.0, 44.0, 52.0], &[(0.0, 0.4, 41, 1.0), (0.75, 0.4, 41, 0.8), (7.5, 0.4, 44, 0.9)]));
-    let pull = over("Black Hole", 0.42, vec![(4.0, 4.0, 41, 1.0), (32.0, 4.0, 41, 1.0)]);
-    let zap = over("Laser Fill", 0.34, vec![(34.5, 0.4, 65, 1.0), (35.0, 0.4, 60, 0.9), (35.5, 0.4, 53, 1.0), (51.5, 0.4, 65, 0.9)]);
-    mix(vec![intro, reese, turn, neuro, throat, eater, hydraulic, room, last, chord, stab, pull, zap], drums, &kicks, BPM)
+    // Pushed down this often, they are quieter than elsewhere.
+    parts.iter_mut().for_each(|p| p.gain *= 1.2);
+    mix(parts, drums, &hits, BPM)
 }
 
 /// 140 bpm, half-time, a dark room: wobbles whose pattern changes with every phrase. The fast runs

@@ -4,7 +4,7 @@ use bass_engine::{Patch, RenderNote};
 
 pub fn tempo(p: &Patch) -> f64 {
     match p.category.as_str() {
-        "Sub & Roller" | "Reese" | "Neuro" => 174.0,
+        "Sub & Roller" | "Reese" | "Neuro" | "Jump-Up" => 174.0,
         _ => 140.0,
     }
 }
@@ -13,6 +13,12 @@ pub fn tempo(p: &Patch) -> f64 {
 type Line = &'static [(f64, f64, u8, f32)];
 
 const SUB: Line = &[(0.0, 1.4, 29, 0.95), (1.5, 0.4, 29, 0.7), (2.5, 1.4, 29, 0.9), (4.0, 1.4, 32, 0.95), (5.5, 0.9, 27, 0.8), (6.5, 1.4, 24, 0.95), (8.0, 1.4, 29, 0.95), (9.5, 0.4, 41, 0.7), (10.5, 1.4, 29, 0.9), (12.0, 3.8, 24, 0.95)];
+/// A two-step roller: gaps on the snares, an answer in every second bar.
+const ROLL: Line = &[(0.0, 0.9, 29, 1.0), (1.25, 0.6, 29, 0.85), (2.0, 0.4, 32, 0.9), (2.5, 0.45, 29, 0.95), (3.25, 0.65, 29, 0.85),
+    (4.0, 0.9, 29, 1.0), (5.25, 0.65, 27, 0.9), (6.0, 0.4, 29, 0.85), (6.5, 0.45, 32, 1.0), (7.25, 0.65, 27, 0.9),
+    (8.0, 0.9, 29, 1.0), (9.25, 0.6, 29, 0.85), (10.0, 0.4, 32, 0.9), (10.5, 0.45, 29, 0.95), (11.25, 0.65, 29, 0.85), (12.0, 3.8, 24, 1.0)];
+/// Tied notes, so that it slides.
+const SLIDE: Line = &[(0.0, 2.6, 29, 1.0), (2.5, 1.4, 36, 0.9), (4.0, 3.5, 24, 1.0), (8.0, 1.6, 29, 1.0), (9.5, 2.0, 32, 0.9), (12.0, 3.8, 29, 1.0)];
 const LONG: Line = &[(0.0, 7.9, 29, 0.95), (8.0, 3.95, 32, 0.9), (12.0, 3.8, 27, 0.95)];
 const NEURO: Line = &[(0.0, 2.9, 29, 0.95), (3.0, 0.9, 29, 0.8), (4.0, 1.4, 32, 0.9), (5.5, 2.4, 29, 0.95), (8.0, 2.9, 29, 0.95), (11.0, 0.9, 41, 0.8), (12.0, 1.9, 27, 0.9), (14.0, 1.8, 24, 0.95)];
 const BOUNCE: Line = &[(0.0, 0.4, 29, 1.0), (0.75, 0.4, 29, 0.7), (1.5, 0.9, 36, 0.95), (2.5, 0.4, 29, 0.8), (3.0, 0.9, 32, 0.95), (4.0, 0.4, 29, 1.0), (4.75, 0.4, 41, 0.7), (5.5, 0.9, 27, 0.95), (6.5, 1.4, 24, 0.95),
@@ -31,10 +37,13 @@ const ACID: Line = &[(0.0, 0.3, 29, 1.0), (0.25, 0.2, 29, 0.6), (0.5, 0.3, 41, 0
 fn line(p: &Patch) -> (Line, usize, f64) {
     // The line, how often, and how many beats of tail.
     match p.name.as_str() {
-        "Long Boom" | "Dub Weight" | "Tidal Sub" | "Undertow" => (SUB, 1, 1.0),
+        "Long Boom" | "Dub Weight" | "Tidal Sub" => (SUB, 1, 1.0),
+        "Pocket Roller" | "Deep Roller" | "Reese" | "Harbour Grit" | "Break Tear" => (ROLL, 1, 0.5),
+        "Jungle Drop" => (SLIDE, 1, 1.0),
+        "Black Ice" => (LONG, 1, 1.0),
         "Stepper" => (LONG, 1, 0.5),
         "Rubber Roller" | "Donk" => (BOUNCE, 1, 1.0),
-        "Foghorn" | "Night Shift" => (LONG, 1, 1.5),
+        "Night Shift" => (LONG, 1, 0.5),
         "Rave Stab" | "Warehouse Chord" => (STAB, 1, 4.0),
         "Reso Pluck" => (PLUCK, 1, 4.0),
         "Acid Line" => (ACID, 4, 1.0),
@@ -50,6 +59,7 @@ fn line(p: &Patch) -> (Line, usize, f64) {
             "Sub & Roller" => (SUB, 1, 0.5),
             "Reese" => (LONG, 1, 0.5),
             "Neuro" => (NEURO, 1, 0.5),
+            "Jump-Up" => (BOUNCE, 1, 0.5),
             "Classic Dubstep" => (HALF, 1, 1.0),
             _ => (GROWL, 1, 0.5),
         },

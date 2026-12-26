@@ -1,8 +1,10 @@
 //! Every factory preset against the promises of the bank: evenly loud, clean at the bottom, all
-//! macros alive. Rendered on all cores, so the whole bank takes a few seconds.
+//! macros alive, basses dry. Rendered on all cores, so the whole bank takes a few seconds.
 
 #[path = "common/loudness.rs"]
 mod loudness;
+#[path = "common/tight.rs"]
+mod tight;
 
 use bass_engine::params::{index_of, table};
 use bass_engine::patch::{Source, TableRef, MACROS, SLOTS};
@@ -13,8 +15,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::OnceLock;
 
 const SR: f64 = 48_000.0;
-const CATEGORIES: [(&str, usize); 7] =
-    [("Sub & Roller", 10), ("Reese", 10), ("Neuro", 12), ("Classic Dubstep", 12), ("Brostep", 14), ("Lead & Stab", 8), ("FX", 8)];
+const CATEGORIES: [(&str, usize); 8] = [
+    ("Sub & Roller", 10), ("Reese", 9), ("Neuro", 9), ("Jump-Up", 5), ("Classic Dubstep", 12), ("Brostep", 14), ("Lead & Stab", 8), ("FX", 8),
+];
 
 fn presets() -> &'static [Patch] {
     &factory_patches()[1..]
@@ -73,8 +76,13 @@ fn measures(check: impl Fn(&Patch, &Measures) -> Vec<String>) {
     report(presets().iter().zip(all).map(|(p, m)| check(p, m)).collect());
 }
 
+/// The drum and bass half of the bank.
+fn dnb(p: &Patch) -> bool {
+    matches!(p.category.as_str(), "Sub & Roller" | "Reese" | "Neuro" | "Jump-Up")
+}
+
 fn bpm(p: &Patch) -> f64 {
-    if matches!(p.category.as_str(), "Sub & Roller" | "Reese" | "Neuro") { 174.0 } else { 140.0 }
+    if dnb(p) { 174.0 } else { 140.0 }
 }
 
 /// F1, held for two bars, or four when it is about one long gesture.
@@ -180,7 +188,7 @@ fn wobbles_and_growls_move() {
     measures(|p, m| {
         let least = match p.category.as_str() {
             "Brostep" => 2.0,
-            "Classic Dubstep" | "Neuro" if p.name != "Donk" => 1.3,
+            "Classic Dubstep" | "Neuro" | "Jump-Up" if p.name != "Donk" => 1.3,
             "Reese" => 1.0,
             _ => 0.0,
         };
@@ -193,6 +201,67 @@ fn reeses_are_wide_over_the_split() {
     measures(|p, m| {
         if p.category == "Reese" && m.width < -10.0 { vec![format!("sides {:.1} dB", m.width)] } else { Vec::new() }
     });
+}
+
+/// Drums at 174 leave little room: a bass holds its fundamental, starts and stops at once, keeps its
+/// lows in the middle, is heard on a small speaker, and moves with the bar.
+#[test]
+fn drum_and_bass_sits_under_the_drums() {
+    report(all_cores(|p| {
+        let mut wrong = Vec::new();
+        if !dnb(p) {
+            return wrong;
+        }
+        let t = tight::measure(p);
+        // Two that die away like a drum, one that rests, one that lives in its echoes.
+        let boom = matches!(p.name.as_str(), "Jungle Drop" | "Long Boom");
+        if t.sub_range > 2.0 && !boom && p.name != "Stepper" {
+            wrong.push(format!("the fundamental moves by {:.1} dB", t.sub_range));
+        }
+        if t.attack > 16.0 {
+            wrong.push(format!("takes {:.0} ms to start", t.attack));
+        }
+        if t.release > 110.0 && !boom && p.name != "Dub Weight" {
+            wrong.push(format!("rings for {:.0} ms", t.release));
+        }
+        if t.alike[0] < 0.95 || t.alike[1] < 0.8 {
+            wrong.push(format!("{:.2} and {:.2} alike left and right under 200 Hz", t.alike[0], t.alike[1]));
+        }
+        if p.category != "Sub & Roller" && t.small_speaker < -13.0 {
+            wrong.push(format!("{:.1} dB on a small speaker", t.small_speaker));
+        }
+        if p.category == "Neuro" && t.in_time < 0.5 {
+            wrong.push(format!("moves past the bar: {:.2}", t.in_time));
+        }
+        wrong
+    }));
+}
+
+/// A bass is dry. Above it there may be a room, but never under 200 Hz.
+#[test]
+fn reverb_stays_out_of_the_basses() {
+    report(all_cores(|p| {
+        let mut wrong = Vec::new();
+        if p.get("reverb_on") != Some(1.0) {
+            return wrong;
+        }
+        let bass = dnb(p) || matches!(p.category.as_str(), "Classic Dubstep" | "Brostep");
+        // Quiet enough not to touch the clipper, so that the difference is the reverb alone.
+        let quiet = p.clone().with("master_clip", 0.0).with("master_volume", p.get("master_volume").unwrap() - 12.0);
+        let notes = [(0.0, 0.9, 29), (1.5, 0.9, 32)].map(|(beat, beats, key)| RenderNote { beat, beats, key, velocity: 0.9 });
+        let play = |p: &Patch| render(p, SR, &notes, bpm(p), 1.6);
+        let (wet, dry) = (play(&quiet), play(&quiet.clone().with("reverb_on", 0.0)));
+        let room: Sound = std::array::from_fn(|i| wet[i].iter().zip(&dry[i]).map(|(a, b)| a - b).collect());
+        let added = |power: fn(&Sound) -> f32| loudness::db(power(&room)) - loudness::db(power(&dry));
+        let (high, low) = (added(loudness::power_over_200), added(loudness::power_under_200));
+        if bass && high > -20.0 {
+            wrong.push(format!("reverb {high:.0} dB over 200 Hz"));
+        }
+        if low > -20.0 {
+            wrong.push(format!("reverb {low:.0} dB under 200 Hz"));
+        }
+        wrong
+    }));
 }
 
 /// Turning a macro from 0 to 100 % is heard: the difference is at most 26 dB under the sound.

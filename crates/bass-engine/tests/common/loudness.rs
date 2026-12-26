@@ -14,17 +14,32 @@ pub fn peak(sound: &Sound) -> f32 {
     sound.iter().flatten().fold(0.0, |m, x| m.max(x.abs()))
 }
 
+/// Level of both sides together, as an amplitude: everything, over 200 Hz, under 200 Hz.
+#[allow(dead_code)] // Only the demo compares wet and dry.
+pub fn power(sound: &Sound) -> f32 {
+    rms(&sound[0]).hypot(rms(&sound[1]))
+}
+#[allow(dead_code)]
+pub fn power_over_200(sound: &Sound) -> f32 {
+    rms(&high(&sound[0])).hypot(rms(&high(&sound[1])))
+}
+#[allow(dead_code)]
+pub fn power_under_200(sound: &Sound) -> f32 {
+    let under = |x: &[f32]| Biquad::new('l', 200.0, 0.7, 48_000.0).run(&Biquad::new('l', 200.0, 0.7, 48_000.0).run(x));
+    rms(&under(&sound[0])).hypot(rms(&under(&sound[1])))
+}
+
 /// The larger of the two sides' averages.
 pub fn dc(sound: &Sound) -> f32 {
     sound.iter().map(|x| (x.iter().sum::<f32>() / x.len() as f32).abs()).fold(0.0, f32::max)
 }
 
 /// A second-order filter: b0 b1 b2 a1 a2.
-struct Biquad([f64; 5]);
+pub struct Biquad([f64; 5]);
 
 impl Biquad {
     /// Low-, high- or band-pass from the usual cookbook.
-    fn new(kind: char, hz: f64, q: f64, sr: f64) -> Self {
+    pub fn new(kind: char, hz: f64, q: f64, sr: f64) -> Self {
         let w = std::f64::consts::TAU * hz / sr;
         let (s, c) = w.sin_cos();
         let alpha = s / (2.0 * q);
@@ -36,7 +51,7 @@ impl Biquad {
         let a0 = 1.0 + alpha;
         Self([b0 / a0, b1 / a0, b2 / a0, -2.0 * c / a0, (1.0 - alpha) / a0])
     }
-    fn run(&self, x: &[f32]) -> Vec<f32> {
+    pub fn run(&self, x: &[f32]) -> Vec<f32> {
         let [b0, b1, b2, a1, a2] = self.0;
         let (mut z1, mut z2) = (0.0f64, 0.0f64);
         x.iter()

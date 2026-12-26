@@ -1,17 +1,23 @@
 //! Growl to listen to: every factory preset playing a phrase, and three short tracks.
 //!
 //! `cargo run --release -p bass-engine --example growl-demo -- [--out DIR] [--only TEXT]
-//! [--tracks | --presets | --measure]`
+//! [--tracks | --presets | --measure | --tight | --space | --knobs]`
 //!
 //! Writes `presets/NN-name.wav`, `dnb.wav`, `dubstep.wav` and `brostep.wav` into
 //! `target/demo/growl/` (24-bit, 48 kHz). `--only` keeps presets and tracks whose name or category
 //! contains the text. `--measure` prints a table instead: loudness, low end, width, movement, CPU
-//! (`--quick`: without the CPU).
+//! (`--quick`: without the CPU). `--tight` prints what counts under drums at 174 (see
+//! `tests/common/tight.rs`), `--space` how much reverb and echo there is,
+//! `--knobs` how much the macros and the wheel change.
 
 mod drums;
+mod knobs;
 #[path = "../../tests/common/loudness.rs"]
 mod loudness;
 mod phrases;
+mod space;
+#[path = "../../tests/common/tight.rs"]
+mod tight;
 mod tracks;
 
 use bass_engine::{factory_patches, render, Patch, RenderNote};
@@ -31,13 +37,14 @@ fn main() {
 
 fn run() -> Result<(), String> {
     let mut out = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/demo/growl");
-    let (mut only, mut measure, mut presets, mut tracks, mut time) = (String::new(), false, true, true, true);
+    let (mut only, mut table) = (String::new(), None);
+    let (mut presets, mut tracks, mut time) = (true, true, true);
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--out" => out = PathBuf::from(args.next().ok_or("--out needs a folder")?),
             "--only" => only = args.next().ok_or("--only needs a text")?.to_lowercase(),
-            "--measure" => measure = true,
+            "--measure" | "--tight" | "--space" | "--knobs" => table = Some(arg),
             "--quick" => time = false,
             "--tracks" => presets = false,
             "--presets" => tracks = false,
@@ -47,8 +54,13 @@ fn run() -> Result<(), String> {
     let wanted = |text: &str| text.to_lowercase().contains(&only);
     let patches: Vec<(usize, &Patch)> =
         factory_patches().iter().enumerate().skip(1).filter(|(_, p)| wanted(&p.name) || wanted(&p.category)).collect();
-    if measure {
-        print_measures(&patches, time);
+    if let Some(table) = table {
+        match table.as_str() {
+            "--space" => space::print(&patches),
+            "--tight" => print_tight(&patches),
+            "--knobs" => knobs::print(&patches),
+            _ => print_measures(&patches, time),
+        }
         return Ok(());
     }
     let folder = out.join("presets");
@@ -126,6 +138,21 @@ fn print_measures(patches: &[(usize, &Patch)], time: bool) {
             loudness::mids(&sound),
             loudness::width(&sound),
             loudness::movement(&sound),
+        );
+    }
+}
+
+fn print_tight(patches: &[(usize, &Patch)]) {
+    println!(
+        "{:18} {:>5} {:>4} {:>4} {:>5} {:>6} | {:>4} {:>4} {:>4} {:>4} {:>4} {:>4} {:>4} | {:>5} {:>5} {:>5} {:>5} | {:>5}",
+        "preset", "sub±", "att", "rel", "crest", "small", "<62", "-120", "-250", "-600", "-2k", "-6k", "6k-", "-120", "-200", "-800", "800-", "time"
+    );
+    for ((_, p), t) in patches.iter().zip(parallel(patches, |(_, p)| tight::measure(p))) {
+        let bands: Vec<String> = t.bands.iter().map(|b| format!("{b:4.0}")).collect();
+        let alike: Vec<String> = t.alike.iter().map(|a| format!("{a:5.2}")).collect();
+        println!(
+            "{:18} {:5.1} {:4.0} {:4.0} {:5.1} {:6.1} | {} | {} | {:5.2}",
+            p.name, t.sub_range, t.attack, t.release, t.crest, t.small_speaker, bands.join(" "), alike.join(" "), t.in_time
         );
     }
 }

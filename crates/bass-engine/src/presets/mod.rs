@@ -7,6 +7,7 @@
 mod brostep;
 mod dubstep;
 mod fx;
+mod jump;
 mod lead;
 mod neuro;
 mod reese;
@@ -16,7 +17,9 @@ use crate::patch::{Curve, Patch, Point, Slot, Source, Steps};
 use std::sync::LazyLock;
 
 static PATCHES: LazyLock<Vec<Patch>> = LazyLock::new(|| {
-    let banks = [sub::all(), reese::all(), neuro::all(), dubstep::all(), brostep::all(), lead::all(), fx::all()];
+    let banks = [
+        sub::all(), reese::all(), neuro::all(), jump::all(), dubstep::all(), brostep::all(), lead::all(), fx::all(),
+    ];
     std::iter::once(Patch::init()).chain(banks.into_iter().flatten()).collect()
 });
 
@@ -81,6 +84,16 @@ impl Patch {
     /// The same with both filters left for the sound: the split throws away what is under the sub.
     fn sub_owns_lows(self) -> Self {
         self.with("master_sub_only", 1.0).with("master_split_freq", 112.0)
+    }
+    /// Two layers, as a drum'n'bass bass is built: up to `hz` there is nothing but the sub with
+    /// `harmonics` of its own, in the middle and still, and the rest starts above it. The shelf
+    /// takes out what the distortions make down there: driven, detuned waves grow a fundamental
+    /// again, and it beats against the sub.
+    fn layered(self, harmonics: f32, hz: f32) -> Self {
+        self.sub_owns_lows()
+            .with("master_split_freq", hz)
+            .with("sub_harmonics", harmonics)
+            .unit("eq", &[("low_freq", 0.9 * hz), ("low", -18.0)])
     }
     /// Macro `n` moves the whole lane through the speeds, up to four times as fast.
     fn lane_speed(self, n: usize) -> Self {
