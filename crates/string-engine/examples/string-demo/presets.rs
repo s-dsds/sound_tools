@@ -15,6 +15,7 @@ fn bpm(p: &Patch) -> f64 {
     let usual = match p.kind {
         Kind::Upright | Kind::Wacka => 104.0,
         Kind::Offbeat => 76.0,
+        // Nobody plays the effect: it is not in the list below.
         Kind::Roots | Kind::Dubwise => 74.0,
     };
     TABLE.iter().find(|(word, _)| about.contains(word)).map_or(usual, |t| t.1)
@@ -43,10 +44,8 @@ fn two_chords(p: &Patch, half: f64) -> String {
 fn by_hand(kind: Kind) -> &'static str {
     match kind {
         Kind::Upright => "A1=1.8 . C2=1.8 . E2=1.8 . G2 E2 | D2=1.8 . F2=1.8 . A2=1.8 . C3 A2 | D2=6",
-        Kind::Roots => "G1=1.8 . G1 Bb1=1.8 . D2=1.8 . . | C2=1.8 . C2 Eb2=1.8 . G2=1.8 . . | G1=6",
+        Kind::Roots | Kind::Dubwise => "G1=1.8 . G1 Bb1=1.8 . D2=1.8 . . | C2=1.8 . C2 Eb2=1.8 . G2=1.8 . . | G1=6",
         Kind::Offbeat => ". G3+Bb3+D4 . G3+Bb3+D4 . G3+Bb3+D4 . G3+Bb3+D4 | . G3+C4+Eb4 . G3+C4+Eb4 . G3+C4+Eb4 . G3+C4+Eb4",
-        // Hears notes, plays none.
-        Kind::Dubwise => "",
         Kind::Wacka => "G#3+D4+F#4 . . G#3+D4+F#4 . G#3+D4+F#4 . . | G3+C#4+B4 . . G3+C#4+B4 . G3+C#4+B4 . . | G#3+D4+F#4",
     }
 }

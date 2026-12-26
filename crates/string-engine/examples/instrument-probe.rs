@@ -73,7 +73,7 @@ fn hardest(kind: Kind) -> &'static str {
         Kind::Upright | Kind::Dubwise => "slap",
         Kind::Offbeat => "splash",
         Kind::Wacka => "chuck",
-        Kind::Roots => "drop",
+        Kind::Roots | Kind::Dubwise => "drop",
     }
 }
 
