@@ -4,7 +4,10 @@
 **Goal:** insert a CLAP effect on a track, a drum voice, a group or the master; send it notes when it
 wants some; draw curves for its parameters.
 **Reference plugins:** Repeater (`com.dsds.repeater`) and Glitch (`com.dsds.glitch`), two effects that
-are played from the keyboard.
+are played from the keyboard, and Dubwise (`com.dsds.dubwise`), one that is not: stereo in and out, no note port, a latency
+of 32 frames, a tail that changes with its knobs (`clap.tail`), and pads that want to be recorded and drawn as curves
+(`desk_drop`, `desk_hold`, `desk_kick`, `throw`). It is the one to begin with: it works on the master today, and part B is all
+that is missing for it on a track.
 
 Overview of all gaps: [otakit-build104.md](otakit-build104.md). What the two plugins declare, their
 keys and the parameters that work without notes: [otakit-keyed-effects.md](otakit-keyed-effects.md).
