@@ -360,6 +360,7 @@ cargo run --release -p string-engine --example effect-render -- "Dub Station" sk
 | `crates/string-engine` | The sound of Upright, Offbeat, Wacka and Roots: the player (fingerings, chords, styles, grooves), voices, the rig of boxes and cables, factory presets in their takes. The rig alone is Dubwise. No plugin or UI code. |
 | `crates/string-shell` | The plugin around it: parameters, sound with undo, preset library, audio processor, and the editor with the five looks. |
 | `crates/plugin-kit` | CLAP plumbing shared by all plugins, on top of `clack`: parameters, host edits, host transport and song position, stereo in-place audio, editor window hosting, the tape view, the file browser. |
+| `crates/plugin-host` | The other side of CLAP, for a DAW: finding and scanning plugins, loading them, parameters, state, notes, song position, editors, and a processor for the audio thread. Knows nothing of tracks or clips. |
 | `crates/ui-kit` | Immediate-mode UI toolkit: `baseview` window, `femtovg` drawing, widgets. |
 | `plugins/scratch` | The Scratch plugin: parameters, saved state, audio processor, editor. |
 | `plugins/repeater` | The Repeater plugin: parameters, saved state, audio processor, editor. |
