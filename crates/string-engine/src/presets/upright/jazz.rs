@@ -92,7 +92,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             )
             .plays(3, "Breath", Grid::Eighth, "thumb:root*82=14 . . . . . . . . . . . . . . ."),
         // Hooked under the string so that it barks on the board. The wheel digs further in.
-        upright("Growl Street", "Jazz", [-10.4, -15.6, -5.3])
+        upright("Growl Street", "Jazz", [-10.4, -16.5, -5.3])
             .pick("play_style", "Dig")
             .pick("play_wheel", "Dig")
             .all(&[("hand_place", 0.62), ("hand_hard", 0.78), ("hand_dig", 0.62), ("strings_action", 0.55)])
@@ -135,7 +135,7 @@ pub fn all(take: usize) -> Vec<Patch> {
                 "dig:root*86=3.6 . . . . . ghost*55 . | . . dig:root*74=0.8 dig:octave*84=1.4 . . . .",
             ),
         // Strings of sheep, a big box, and a player who breathes with it.
-        upright("Gut Feeling", "Jazz", [-7.3, -6.6, -0.7])
+        upright("Gut Feeling", "Jazz", [-7.3, -7.5, -0.7])
             .pick("strings_kind", "Gut")
             .all(&[("hand_place", 0.42), ("strings_sustain", 0.25), ("strings_drift", 0.3), ("body_size", 0.55)])
             .all(&[("body_wood", 0.5), ("body_air", 0.4), ("master_clip", 0.3), ("master_width", 0.65), ("groove_swing", 0.7)])
@@ -173,7 +173,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             )
             .plays(3, "In one", Grid::Eighth, "finger:root*86=5 . . . . . . . | finger:low_fifth*82=5 . . . . . . ."),
         // The pickup under the bridge and nothing else: rubber, wire, notes for days.
-        upright("Wire Walker", "Jazz", [-4.1, -12.2, -3.9])
+        upright("Wire Walker", "Jazz", [-4.1, -12.8, -3.9])
             .all(&[("body_blend", 1.0), ("hand_place", 0.78), ("hand_hard", 0.62), ("hand_dig", 0.75), ("hand_release", 220.0)])
             .all(&[("strings_sustain", 1.0), ("strings_action", 0.25), ("play_slide", 150.0), ("play_vibrato", 0.08)])
             .all(&[("play_neck", 3.0), ("master_width", 0.7), ("master_clip", 0.3), ("groove_vary", 0.1)])
@@ -211,7 +211,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             )
             .plays(3, "Horizon", Grid::Sixteenth, "slide:root*82=15 . . . . . . . . . . . . . . ."),
         // A small box in a dead room: every note is over before the drummer hits the next one.
-        upright("Dry Socket", "Slap & Funk", [-3.5, -8.1, -2.5])
+        upright("Dry Socket", "Slap & Funk", [-3.5, -8.9, -2.5])
             .pick("strings_kind", "Nylon")
             .pick("play_wheel", "Mute")
             .all(&[("hand_place", 0.45), ("hand_hard", 0.5), ("hand_dig", 0.95), ("hand_mute", 0.38), ("play_neck", 5.0)])
@@ -296,7 +296,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             )
             .plays(3, "Two and", Grid::Sixteenth, "dig:root*86=1.4 . . . . . finger:root*80=0.7 . . . ghost*60 . . . . ."),
         // Pulled off the board and thrown back at it, with the hand after it.
-        upright("Slap Cat", "Slap & Funk", [-5.3, -11.2, -0.2])
+        upright("Slap Cat", "Slap & Funk", [-5.3, -12.4, -0.2])
             .pick("strings_kind", "Gut")
             .pick("play_style", "Slap")
             .pick("bass_chord", "6")

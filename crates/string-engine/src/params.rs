@@ -389,8 +389,8 @@ fn starts(kind: Kind, take: usize) -> Vec<(&'static str, f32)> {
                 ],
                 // Pickup: a third of it is the force under the bridge.
                 &[
-                    ("hand_place", 0.45), ("hand_hard", 0.42), ("strings_action", 0.46), ("play_noise", 0.45), ("body_blend", 0.35),
-                    ("master_clip", 0.6), ("master_volume", -7.2),
+                    ("hand_place", 0.45), ("hand_hard", 0.42), ("strings_action", 0.42), ("play_noise", 0.27), ("body_blend", 0.33),
+                    ("master_clip", 0.6), ("master_volume", -7.0),
                 ],
                 // Open mic: wood and fingers between 250 Hz and 3 kHz are what makes one real. A little more of the
                 // growl, and every note slaps; a little less, and none does.

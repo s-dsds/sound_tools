@@ -51,8 +51,8 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("wah_pedal", 0.45), ("wah_depth", 0.85), ("wah_reso", 0.6), ("wah_heel", 380.0), ("wah_toe", 2600.0)])
             .all(&[("hand_release", 300.0), ("chord_strum", 16.0), ("strings_sustain", 0.75), ("groove_ghosts", 0.45)])
             .all(&[("groove_feel", 6.0)])
-            .with("master_clip", 0.9)
-            .loud([-13.8, -12.4])
+            .with("master_clip", 1.0)
+            .loud([-14.1, -12.6])
             .plays(
                 0,
                 "Tide",

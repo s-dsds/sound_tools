@@ -147,7 +147,7 @@ pub fn all(take: usize) -> Vec<Patch> {
                 "harmonic:root*82=8 . . . . . . . | . . . . . . . . | harmonic:fifth*76=8 . . . . . . . | . . . . . . . .",
             ),
         // No strings: palms and knuckles on the box. The key says where; low is the belly, high the rib.
-        upright("Hands on the Box", "Odd", [-2.0, -11.5, -1.8])
+        upright("Hands on the Box", "Odd", [-2.0, -11.8, -1.8])
             .pick("play_style", "Knock")
             .pick("play_wheel", "Tone")
             .all(&[("play_noise", 1.0), ("play_touch", 0.0), ("play_velocity", 1.0), ("hand_hard", 0.55), ("hand_dig", 0.0)])
@@ -190,8 +190,8 @@ pub fn all(take: usize) -> Vec<Patch> {
                 "knock:root*90 . . finger:root*50=2 knock:tenth*84 . . .
                  finger:fifth*48=1.6 . knock:root*84 . knock:tenth*86 . . .",
             ),
-        // The bow on the bridge, everything low taken away, and a tape that does not forget.
-        upright("Glass Moth", "Odd", [3.5, 3.5, 3.5])
+        // The bow on the bridge, everything low taken away, and a tape that takes the edge off.
+        upright("Glass Moth", "Odd", [4.2, 4.2, 4.2])
             .pick("play_style", "Bow")
             .pick("bass_voices", "Several")
             .pick("bass_chord", "m9")
@@ -202,6 +202,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("play_slide", 700.0), ("play_noise", 1.0), ("play_neck", 5.0), ("body_blend", 0.8), ("body_size", 0.0)])
             .all(&[("master_width", 1.0), ("dub_highpass", 4.0)])
             .with("master_clip", 0.3)
+            .unit("tape", &[("drive", 0.6)])
             .only("open", |p| {
                 p.all(&[("amp_on", 0.0), ("amp_cab", 0.0)])
             })
