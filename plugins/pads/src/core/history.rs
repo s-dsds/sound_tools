@@ -184,9 +184,10 @@ impl Core {
     /// as one undo step that brings all of it back. The keys, the view, the volume and the trims stay.
     pub fn take_ready_kit(&self, ready: Option<&ReadyKit>) {
         let before = self.bus();
-        let kit = ready.map_or_else(Document::empty, Document::from_ready);
         self.end_gesture();
         let was = self.doc();
+        // An empty kit wants nothing: it stands where the last one stood.
+        let kit = ready.map_or_else(|| Document { room: was.room, ..Document::empty() }, Document::from_ready);
         self.edit(|doc| doc.take_kit(kit));
         let Some(ready) = ready else { return };
         if !Arc::ptr_eq(&was, &self.doc()) {

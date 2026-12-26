@@ -300,7 +300,7 @@ fn a_ready_made_kit_brings_its_room_and_bus_and_one_undo_brings_all_of_it_back()
     assert_eq!((core.doc().kit_name.as_str(), core.params.get(params::ROOM)), ("Break Room", 0.77));
     core.take_ready_kit(None);
     assert!(core.doc().pads.iter().all(|p| p.is_empty()));
-    assert_eq!(core.params.get(params::ROOM), 0.77, "an empty kit wants nothing of the bus");
+    assert_eq!((core.doc().room, core.params.get(params::ROOM)), (ready.kit.room, 0.77), "an empty kit wants nothing of the room");
 }
 
 const FACTORY: &str = "Dry Seventies";
