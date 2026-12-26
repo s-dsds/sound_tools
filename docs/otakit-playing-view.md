@@ -122,9 +122,9 @@ What the host can do, for all plugins:
 1. **Take the focus back** when the user clicks anywhere in OTAkit's own area
    (`XSetInputFocus` on its window if the focus is on a child), and when an editor is closed. With a
    window manager this may partly happen by itself; not measured.
-2. **Accept keys that a plugin hands on**: `KeyPress` events sent with `XSendEvent` to OTAkit's window
-   carry the mark `send_event`. Treat them like the others. Whether this already works is not measured.
-3. The same for the letters that play notes (Q S D F … on the on-screen keyboard).
+2. **Nothing special for keys over an editor**: they now arrive at OTAkit's window as normal `KeyPress`
+   events, both the space bar and the letters that play notes (Q S D F … on the on-screen keyboard).
+   Plugins by others may instead send theirs with `XSendEvent`, marked `send_event`: treat those alike.
 
 On X11 a key goes to the window under the pointer if that lies inside the focused one, which explains
 line 2 of the table: the host has the focus and still gets nothing.
