@@ -1,0 +1,10 @@
+[package]
+name = "hum-song"
+description = "The song of Hum as plain data: machines, cables, patterns, the arrangement, the sample pool."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { workspace = true, features = ["rc"] }
