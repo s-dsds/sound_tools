@@ -1,6 +1,7 @@
 //! Sounds rendered offline.
 
 use crate::engine::Engine;
+use crate::params::{index_of, table};
 use crate::patch::Patch;
 
 /// A note of an offline rendering. Times are in beats from the start. Style keys and right hand
@@ -72,4 +73,55 @@ pub fn render(patch: &Patch, sample_rate: f64, notes: &[RenderNote], bpm: f64, s
     }
     engine.process(&mut left[done..], &mut right[done..]);
     [left, right]
+}
+
+/// Somebody turns something while an effect is at work: from `at` seconds on the parameter with this key has
+/// this value, in the units of its table.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Move {
+    pub at: f64,
+    pub key: String,
+    pub value: f32,
+}
+
+impl Move {
+    pub fn new(at: f64, key: &str, value: f32) -> Self {
+        Self { at, key: key.to_owned(), value }
+    }
+}
+
+/// Sends `input` through the effect `patch`, with the song running from beat 0 at `bpm`, for `seconds`; the
+/// input may end before. What comes out is moved back by the effect's latency, as a host would do.
+///
+/// # Panics
+/// If there is no parameter for a move.
+pub fn effect(patch: &Patch, sample_rate: f64, input: [&[f32]; 2], bpm: f64, moves: &[Move], seconds: f64) -> [Vec<f32>; 2] {
+    let mut engine = engine(patch, sample_rate);
+    let (sr, late) = (engine.sample_rate(), engine.latency());
+    let frames = if seconds.is_finite() { (seconds.clamp(0.0, LONGEST) * sr) as usize } else { 0 };
+    let mut out = input.map(|x| {
+        let mut x = x[..x.len().min(frames)].to_vec();
+        x.resize(frames + late, 0.0);
+        x
+    });
+    let mut moves: Vec<&Move> = moves.iter().collect();
+    moves.sort_by(|a, b| a.at.total_cmp(&b.at));
+    engine.transport(if bpm.is_finite() { bpm.clamp(10.0, 999.0) } else { 120.0 }, Some(0.0));
+    let (mut values, mut done) = (patch.values, 0);
+    let mut run = |engine: &mut Engine, to: usize| {
+        let [l, r] = &mut out;
+        engine.process(&mut l[done..to], &mut r[done..to]);
+        done = to;
+    };
+    for m in moves {
+        let i = index_of(&m.key).unwrap_or_else(|| panic!("no parameter {:?}", m.key));
+        run(&mut engine, ((m.at.max(0.0) * sr) as usize).min(frames));
+        values[i] = table(patch.kind)[i].spec.sanitize(m.value);
+        engine.set_values(&values);
+    }
+    run(&mut engine, frames + late);
+    for x in &mut out {
+        x.drain(..late);
+    }
+    out
 }

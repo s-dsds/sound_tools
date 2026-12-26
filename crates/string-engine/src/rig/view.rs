@@ -5,7 +5,8 @@ use super::graph::{BOXES, CABLES};
 /// One box.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct BoxView {
-    /// Peaks of the last 10 ms or so, before and after it. What goes past an echo is not counted as its own.
+    /// Peaks that fall in about 30 ms, before and after it. What goes past an echo is not counted as its own, and
+    /// one that is held hears nothing.
     pub input: f32,
     pub output: f32,
     /// How much a compressor holds back now, in dB, 0 or less. Seen from outside: against the most it has
