@@ -2,7 +2,7 @@
 
 use crate::loudness::Sound;
 use crate::RATE;
-use drum_synth::{factory_kit, factory_sounds, render, Hit, Sound as Drum};
+use drum_synth::{factory_sounds, kits, render, Hit, Sound as Drum};
 
 /// A drum of the track: its sound, how loud, and where from left (-1) to right.
 pub struct Pad {
@@ -19,10 +19,10 @@ impl Pad {
     }
 }
 
-/// A sound of the default kit or of the factory list by name.
+/// A sound of the drum machine these tracks were made with, or of the factory list, by name.
 pub fn pad(name: &str, gain: f32, pan: f32, tweaks: &[(&str, f32)]) -> Pad {
-    let kit = factory_kit();
-    let sound = kit.iter().copied().chain(factory_sounds()).find(|s| s.0 == name).unwrap_or_else(|| panic!("no drum {name}")).1;
+    let kit = kits().iter().filter(|k| k.name == "Synthetic").flat_map(|k| k.sounds);
+    let sound = kit.chain(factory_sounds()).find(|s| s.0 == name).unwrap_or_else(|| panic!("no drum {name}")).1;
     Pad { sound: tweaks.iter().fold(sound, |s, &(key, v)| s.with(key, v)), gain, pan, ring: 16.0 }
 }
 
