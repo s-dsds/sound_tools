@@ -164,8 +164,9 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 const NO_PAD: u16 = u16::MAX;
 
 impl Core {
-    /// A core holding the default document (the factory kit), or, with the environment variable
-    /// `PADS_FILL_BANKS` set to anything but "" or "0", the factory kit copied onto every bank.
+    /// A core holding the default document (the first ready-made kit) with the bus set as that kit
+    /// wants it, or, with the environment variable
+    /// `PADS_FILL_BANKS` set to anything but "" or "0", that kit copied onto every bank.
     /// The variable is a test aid for hosts whose test notes fall outside bank A; it is read
     /// once here and only changes the starting kit, which any loaded state replaces.
     pub fn new() -> Arc<Self> {
@@ -176,7 +177,13 @@ impl Core {
                 *pad = bank[i % pads_engine::BANK_PADS].clone();
             }
         }
-        Self::with_document(doc)
+        let core = Self::with_document(doc);
+        if let Some(ready) = pads_engine::kits::kits().first() {
+            for (i, v) in params::BUS.into_iter().zip(params::bus_values(&ready.bus)) {
+                core.params.set(i, v);
+            }
+        }
+        core
     }
 
     /// A core holding `doc`.
@@ -402,7 +409,7 @@ impl Core {
         })
     }
 
-    /// Replaces the kit (its name and pads) with a kit file's, or the kit of a saved plugin
+    /// Replaces the kit (its name, pads and room) with a kit file's, or the kit of a saved plugin
     /// state, as one undo step. The keys, the view and the parameters stay. A kit without a
     /// name takes the file's.
     pub fn load_kit(&self, path: &Path) -> Result<(), KitError> {
@@ -415,10 +422,7 @@ impl Core {
         } else {
             kit.kit_name
         };
-        self.edit(move |doc| {
-            doc.kit_name = clean_name(&name);
-            doc.pads = kit.pads;
-        });
+        self.edit(move |doc| doc.take_kit(Document { kit_name: clean_name(&name), ..kit }));
         self.recheck(&self.doc());
         Ok(())
     }

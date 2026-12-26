@@ -273,7 +273,35 @@ fn kit_files_round_trip_and_loading_one_can_be_undone() {
     assert_eq!(core.doc(), before);
 }
 
-const FACTORY: &str = crate::doc::FACTORY_KIT_NAME;
+#[test]
+fn a_ready_made_kit_brings_its_room_and_bus_and_one_undo_brings_all_of_it_back() {
+    let core = Core::new();
+    let first = crate::params::bus_values(&pads_engine::kits::kits()[0].bus);
+    let bus = |core: &Core| params::BUS.map(|i| core.params.get(i));
+    assert_eq!(bus(&core), first, "a new instance has the bus of its kit");
+    core.param_set(params::GLUE, 0.9);
+    let mine = bus(&core);
+    core.param_set(params::VOLUME, -9.0);
+    let ready = pads_engine::kit_named("Break Room").unwrap();
+    core.take_ready_kit(Some(&ready));
+    assert_eq!((core.doc().kit_name.as_str(), core.doc().room), ("Break Room", ready.kit.room));
+    assert_eq!(bus(&core), params::bus_values(&ready.bus));
+    assert_eq!(core.params.get(params::VOLUME), -9.0);
+    // An edit after it is a step of its own, which leaves the bus alone.
+    core.edit(|d| d.pads[0].set("level", -3.0));
+    core.param_set(params::ROOM, 0.77);
+    assert!(core.undo());
+    assert_eq!(core.params.get(params::ROOM), 0.77);
+    assert!(core.undo());
+    assert_eq!((core.doc().kit_name.as_str(), bus(&core)), (FACTORY, mine));
+    assert!(core.redo());
+    assert_eq!((core.doc().kit_name.as_str(), core.params.get(params::ROOM)), ("Break Room", 0.77));
+    core.take_ready_kit(None);
+    assert!(core.doc().pads.iter().all(|p| p.is_empty()));
+    assert_eq!(core.params.get(params::ROOM), 0.77, "an empty kit wants nothing of the bus");
+}
+
+const FACTORY: &str = "Dry Seventies";
 
 impl Core {
     fn take_pending_kit_for_test(&self) -> Option<Arc<Kit>> {

@@ -316,8 +316,8 @@ impl Core {
         let mut trimmed = false;
         loop {
             let pinned: usize = {
-                let live: HashSet<&Path> = std::iter::once(&history.doc).chain(&history.redo).flat_map(|d| d.sample_paths()).collect();
-                let only_undo: HashSet<&Path> = history.undo.iter().flat_map(|d| d.sample_paths()).filter(|p| !live.contains(p)).collect();
+                let live: HashSet<&Path> = std::iter::once(&history.doc).chain(history.redo.iter().map(|s| &s.doc)).flat_map(|d| d.sample_paths()).collect();
+                let only_undo: HashSet<&Path> = history.undo.iter().flat_map(|s| s.doc.sample_paths()).filter(|p| !live.contains(p)).collect();
                 only_undo.into_iter().filter_map(|p| pool.get(p).and_then(SampleStatus::data)).map(|d| size(d)).sum()
             };
             if pinned <= budget || history.undo.pop_front().is_none() {

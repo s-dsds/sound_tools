@@ -1,6 +1,7 @@
 use super::*;
 use crate::params::{self, DEFS};
 use drum_synth::Model;
+use pads_engine::{factory_kit, factory_pad_names};
 use plugin_kit::Params;
 use crate::pool::SampleStatus;
 use sample_kit::{Peaks, SampleData};
@@ -39,7 +40,7 @@ fn json(bytes: &[u8]) -> serde_json::Value {
 fn the_factory_document_names_bank_a_and_leaves_the_other_banks_empty() {
     let doc = Document::default();
     assert_eq!(doc, Document::factory());
-    assert_eq!((doc.kit_name.as_str(), doc.base_key, doc.pads.len()), (FACTORY_KIT_NAME, 36, PADS));
+    assert_eq!((doc.kit_name.as_str(), doc.base_key, doc.pads.len()), ("Dry Seventies", 36, PADS));
     for (i, name) in factory_pad_names().iter().enumerate() {
         assert_eq!(doc.pads[i].name, *name);
         assert_eq!(doc.pads[i].layer_count(), 1, "{name}");
@@ -163,15 +164,43 @@ fn empty_pads_and_empty_slots_are_not_written() {
 }
 
 #[test]
-fn a_state_without_pads_is_the_factory_kit_and_a_list_replaces_it_whole() {
+fn a_state_without_pads_is_the_drum_machine_it_was_made_with_and_a_list_replaces_it_whole() {
     let none = br#"{"format":"dsds.pads","version":1}"#;
     let (values, doc) = load_state(none).unwrap();
     assert!(values.is_empty());
-    assert_eq!(doc, Document::factory());
+    assert_eq!(doc, Document::synthetic());
+    assert_ne!(doc.pads, Document::factory().pads);
+    assert_eq!((doc.kit_name.as_str(), doc.room), ("Factory", RoomKind::Smooth));
     let listed = br#"{"format":"dsds.pads","version":1,"doc":{"pads":[{"index":40,"name":"Only"}]}}"#;
     let doc = load_state(listed).unwrap().1;
     assert!(doc.pads.iter().enumerate().all(|(i, p)| (i == 40) != p.is_blank()));
     assert_eq!((doc.kit_name.as_str(), doc.base_key), ("", DEFAULT_BASE_KEY));
+}
+
+#[test]
+fn a_project_from_before_the_played_kits_is_what_it_was() {
+    // Saved by the last version without them, from its factory kit with a few changes.
+    let before = include_bytes!("../../tests/data/before-played-kits.json");
+    let (values, doc) = load_state(before).unwrap();
+    let mut was = Document::synthetic();
+    was.kit_name = "Old project".into();
+    was.pads[2].set("level", -4.5);
+    assert_eq!(doc, was);
+    let p = Params::new(&DEFS);
+    p.set(params::GRIT, 0.7);
+    p.load(&values);
+    assert_eq!((p.get(params::ROOM), p.get(params::GLUE), p.get(params::GRIT)), (0.35, 0.25, 0.0), "no tape then");
+}
+
+#[test]
+fn every_ready_made_kit_survives_saving_with_its_room() {
+    for ready in pads_engine::kits::kits() {
+        let doc = Document::from_ready(&ready);
+        assert_eq!(doc.kit_name, ready.name);
+        assert_eq!(build_kit(&doc, &SamplePool::new()), ready.kit, "{}", ready.name);
+        assert_eq!(round_trip(&doc), doc, "{}", ready.name);
+        assert_eq!(load_kit(&save_kit(&doc)).unwrap().room, ready.kit.room, "{}", ready.name);
+    }
 }
 
 #[test]
@@ -251,7 +280,7 @@ fn one_badly_typed_value_costs_only_itself() {
 
     let high = load_state(br#"{"format":"dsds.pads","version":1,"doc":{"base_key":300,"pads":7}}"#).unwrap().1;
     assert_eq!(high.base_key, MAX_BASE_KEY, "brought into range");
-    assert_eq!(high.pads, Document::factory().pads, "pads that are no list: as if absent");
+    assert_eq!(high.pads, Document::synthetic().pads, "pads that are no list: as if absent");
 }
 
 #[test]

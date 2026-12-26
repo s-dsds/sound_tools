@@ -12,6 +12,8 @@
 mod browser_panel;
 mod colors;
 mod controls;
+mod glyphs;
+mod kits;
 mod layers;
 mod pad_strip;
 mod pads;
@@ -106,6 +108,7 @@ enum Overlay {
     None,
     Browser(Box<browser_panel::Panel>),
     Settings,
+    Kits,
 }
 
 /// A file the kit plays, as last looked at.
@@ -130,6 +133,7 @@ pub struct Editor {
     /// The files the kit plays, refreshed with the document.
     files: HashMap<PathBuf, FileInfo>,
     sounds: Vec<(&'static str, Sound)>,
+    offers: Vec<kits::Offer>,
     telemetry: Telemetry,
     /// Each pad's flash, 0..=1, falling after a hit.
     glow: [f32; PADS],
@@ -139,7 +143,7 @@ pub struct Editor {
     level: [f32; 2],
     reduction: f32,
     /// The master parameter values drawn last.
-    drawn: [u64; params::MASTER],
+    drawn: [u64; params::CONTROLS.len()],
     /// The last host note looked at.
     followed: u64,
     hint: String,
@@ -180,12 +184,13 @@ impl Editor {
             revision: None,
             files: HashMap::new(),
             sounds: drum_synth::factory_sounds(),
+            offers: kits::offers(),
             telemetry: Telemetry::default(),
             glow: [0.0; PADS],
             bank_glow: [0.0; BANKS],
             level: [0.0; 2],
             reduction: 0.0,
-            drawn: [0; params::MASTER],
+            drawn: [0; params::CONTROLS.len()],
             followed,
             hint: String::new(),
             overlay: Overlay::None,
@@ -227,6 +232,11 @@ impl Editor {
     /// Opens the settings.
     pub fn show_settings(&mut self) {
         self.overlay = Overlay::Settings;
+    }
+
+    /// Opens the ready-made kits.
+    pub fn show_kits(&mut self) {
+        self.overlay = Overlay::Kits;
     }
 
     /// Shows layer slot `slot` of the selected pad.
@@ -333,8 +343,8 @@ impl Editor {
         }
     }
 
-    fn master_values(&self) -> [u64; params::MASTER] {
-        std::array::from_fn(|i| self.core.params.get(i).to_bits())
+    fn master_values(&self) -> [u64; params::CONTROLS.len()] {
+        params::CONTROLS.map(|i| self.core.params.get(i).to_bits())
     }
 
     fn file(&self, path: &Path) -> Option<&FileInfo> {
@@ -451,6 +461,7 @@ impl Editor {
         match self.overlay {
             Overlay::Browser(_) => self.browser_panel(ui, a.right),
             Overlay::Settings => self.settings(ui, a.right),
+            Overlay::Kits => self.kits_panel(ui, a.right),
             Overlay::None => {
                 let pad = self.selected();
                 match self.layer_slot(pad) {

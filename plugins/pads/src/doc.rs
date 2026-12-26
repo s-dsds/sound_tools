@@ -16,8 +16,8 @@
 use crate::pool::SamplePool;
 use drum_synth::Sound;
 use pads_engine::{
-    factory_kit, factory_pad_names, layer_index, pad_index, Kit, Layer, Pad, Source, BANK_PADS, CHOKE_GROUPS, LAYERS,
-    LAYER_PARAMS, LAYER_SPECS, PADS, PAD_PARAMS, PAD_SPECS,
+    layer_index, pad_index, Kit, Layer, Pad, ReadyKit, RoomKind, Source, BANK_PADS, CHOKE_GROUPS, LAYERS, LAYER_PARAMS,
+    LAYER_SPECS, PADS, PAD_PARAMS, PAD_SPECS,
 };
 use plugin_kit::browser::is_audio_file;
 use std::collections::BTreeSet;
@@ -34,8 +34,8 @@ pub const DEFAULT_BASE_KEY: u8 = 36;
 pub const MAX_BASE_KEY: u8 = (128 - PADS) as u8;
 /// File extension of kit files, without the dot.
 pub const KIT_EXTENSION: &str = "padskit";
-/// Name of the factory kit.
-pub const FACTORY_KIT_NAME: &str = "Factory";
+/// What the kit of a project from before the played kits is called when it does not say.
+pub const FIRST_KIT_NAME: &str = "Factory";
 
 // ---- sources and layers -------------------------------------------------------------------
 
@@ -228,13 +228,15 @@ pub struct Document {
     pub kit_name: String,
     /// Always [`PADS`] long: bank A is pads 0..16, bank B 16..32, and so on.
     pub pads: Vec<PadDoc>,
+    /// What the room it stands in is made of.
+    pub room: RoomKind,
     /// Key of pad 1; pad `n` sits `n − 1` keys above it.
     pub base_key: u8,
     pub view: View,
 }
 
 impl Default for Document {
-    /// The factory kit.
+    /// The first ready-made kit.
     fn default() -> Self {
         Self::factory()
     }
@@ -280,28 +282,47 @@ fn numbered(stem: &str, n: usize) -> String {
 }
 
 impl Document {
-    /// The engine's factory kit, its pads named, from C2.
+    /// The kit a new instance starts with: the first of the ready-made ones, from C2.
     pub fn factory() -> Self {
-        let kit = factory_kit();
-        let names = factory_pad_names();
-        let pads = kit
-            .pads
-            .iter()
-            .enumerate()
-            .map(|(i, pad)| {
-                let mut doc = PadDoc::from_pad(pad);
-                if let Some(name) = names.get(i) {
-                    doc.name = (*name).to_owned();
-                }
-                doc
-            })
-            .collect();
-        Self { kit_name: FACTORY_KIT_NAME.to_owned(), pads, base_key: DEFAULT_BASE_KEY, view: View::default() }
+        pads_engine::kits::kits().first().map_or_else(Self::empty, Self::from_ready)
+    }
+
+    /// The drum machine every project had before there were played kits.
+    pub fn synthetic() -> Self {
+        let kit = pads_engine::kit_named("Synthetic").map_or_else(Self::empty, |k| Self::from_ready(&k));
+        Self { kit_name: FIRST_KIT_NAME.to_owned(), ..kit }
+    }
+
+    /// A ready-made kit, its pads named, from C2.
+    pub fn from_ready(ready: &ReadyKit) -> Self {
+        let mut doc = Self::empty();
+        doc.kit_name = clean_name(ready.name);
+        doc.room = ready.kit.room;
+        for (to, pad) in doc.pads.iter_mut().zip(&ready.kit.pads) {
+            *to = PadDoc::from_pad(pad);
+        }
+        for (pad, name) in doc.pads.iter_mut().zip(ready.pads) {
+            pad.name = name.to_owned();
+        }
+        doc
     }
 
     /// No pads filled, an unnamed kit.
     pub fn empty() -> Self {
-        Self { kit_name: String::new(), pads: vec![PadDoc::new(); PADS], base_key: DEFAULT_BASE_KEY, view: View::default() }
+        Self {
+            kit_name: String::new(),
+            pads: vec![PadDoc::new(); PADS],
+            room: RoomKind::default(),
+            base_key: DEFAULT_BASE_KEY,
+            view: View::default(),
+        }
+    }
+
+    /// Takes the kit of `other`: its name, its pads and its room. The keys and the view stay.
+    pub fn take_kit(&mut self, other: Document) {
+        self.kit_name = other.kit_name;
+        self.pads = other.pads;
+        self.room = other.room;
     }
 
     /// Repairs anything out of range. Call after loading and after edits.
@@ -319,7 +340,7 @@ impl Document {
 
     /// Whether `other` holds the same kit and keys, whatever its [`View`].
     pub fn same_kit(&self, other: &Document) -> bool {
-        self.kit_name == other.kit_name && self.base_key == other.base_key && self.pads == other.pads
+        self.kit_name == other.kit_name && self.base_key == other.base_key && self.room == other.room && self.pads == other.pads
     }
 
     // ---- keys and labels ----------------------------------------------------------------------
@@ -609,6 +630,7 @@ impl PadDoc {
 /// their file is loading, missing or unreadable.
 pub fn build_kit(doc: &Document, pool: &SamplePool) -> Kit {
     let mut kit = Kit::new();
+    kit.room = doc.room;
     for (pad, p) in kit.pads.iter_mut().zip(&doc.pads) {
         *pad = Pad { values: p.values, layers: std::array::from_fn(|i| p.layers[i].as_ref().map(|l| build_layer(l, pool))) };
     }
