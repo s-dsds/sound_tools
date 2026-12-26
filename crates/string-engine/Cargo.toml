@@ -14,4 +14,5 @@ amp-kit = { path = "../amp-kit" }
 serde_json = { workspace = true }
 
 [dev-dependencies]
-drum-synth = { path = "../drum-synth" }
+pads-engine = { path = "../pads-engine" }
+sample-kit = { path = "../sample-kit" }

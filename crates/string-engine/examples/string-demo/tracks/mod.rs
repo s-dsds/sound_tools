@@ -8,7 +8,7 @@ mod jungle;
 mod ska;
 
 use crate::band::Part;
-use crate::drums::Kit;
+use crate::drums::Drummer;
 use crate::sound::{add, fade, frames, gain, loudness, master, silence, Sound, RATE};
 
 pub struct Track {
@@ -27,13 +27,9 @@ pub struct Track {
     pub sections: Vec<(f64, &'static str)>,
     /// First beat and name of each chord, for those who read along.
     pub chords: Vec<(f64, &'static str)>,
-    pub kit: Kit,
+    pub kit: Drummer,
     pub parts: Vec<Part>,
 }
-
-/// The ride of the kit rings on four clear tones, which under eight bars of eighths become one long
-/// whistle in the way of the instruments: less of them here, and more of the wash.
-const RIDE: &[(&str, f32)] = &[("ping", 0.3), ("wash", 0.75), ("decay", 1.8), ("stick", 0.65)];
 
 pub struct Mixed {
     pub mix: Sound,

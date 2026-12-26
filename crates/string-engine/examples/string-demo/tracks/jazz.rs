@@ -2,9 +2,9 @@
 //! chords, each a beat early: the fourth beat then already leads into the next root, which is how
 //! walking lines work. Then it takes a chorus by hand, and ends with the bow.
 
-use super::{Track, RIDE};
+use super::Track;
 use crate::band::Part;
-use crate::drums::{Kit, Time};
+use crate::drums::{Drummer, Feel, Time, CRASH, KICK, LOW, PEDAL, RIDE, SNARE, SNARE_2};
 use string_engine::Kind;
 
 const BPM: f64 = 140.0;
@@ -92,41 +92,38 @@ pub fn track() -> Track {
         .plays_in(bar(25), 0.5, 0.0, &format!("rake:{C9}*66=3.8 . . . . . . ."))
         .plays_in(bar(26), 0.5, 0.0, "rake:E3+A3+C4+G4*70=17");
 
-    let eighths = Time { steps: 2, swing: SWING };
-    let thirds = Time { steps: 3, swing: 0.0 };
-    let kit = Kit::new(-24.5)
-        .room(0.35, 0.8, 0.22)
-        .pad(
-            "Ride",
-            0.85,
-            0.3,
-            RIDE,
-            &[
-                eighths.bars(4, 8, "x- xo x- xo"),
-                thirds.bars(8, 14, "x-- x-o x-- x-o"),
-                eighths.bars(14, 16, "x- xo x- xo"),
-                eighths.bars(16, 22, "o- o. o- o."),
-                eighths.bars(24, 25, "x- xo x- --"),
-            ],
-        )
-        .pad("Pedal hat", 0.5, -0.25, &[], &[eighths.bars(0, 25, "-- x- -- x-")])
-        .pad(
-            "Brush snare",
-            0.55,
-            -0.05,
-            &[],
-            &[
-                eighths.bars(0, 4, "o- x. o- x-"),
-                eighths.bars(4, 8, ".- -- .- -o | -- -- .- --"),
-                thirds.bars(8, 14, "--- --. --- o-- | --o --- --. ---"),
-                eighths.bars(14, 16, "-- -o -- -- | -o -- xo xx"),
-                eighths.bars(16, 24, "o- o. o- o-"),
-                eighths.bars(24, 25, "-- -- -- xx"),
-            ],
-        )
-        // Felt more than heard.
-        .pad("Soft kick", 0.3, 0.0, &[("tune", 4.0), ("decay", 0.2)], &[eighths.bars(4, 16, ".- .- .- .-"), vec![(bar(26), 0.5)]])
-        .pad("Dark crash", 0.28, 0.2, &[], &[vec![(bar(8), 0.4), (bar(26), 0.45)]]);
+    // Two and four are where the ride leans, and where the foot closes the hat.
+    let t = Time { steps: 2, swing: SWING, accents: &[0.5, 0.25, 0.68, 0.36] };
+    let kit = Drummer::new("Walking Brushes", Feel::SWINGING, -21.5)
+        .on(RIDE, &[
+            t.bars(4, 8, "h- hh h- hh"),
+            t.bars(8, 14, "h- hh h- hh | h- hh h- h- | hh h- h- hh"),
+            t.bars(14, 15, "h- hh h- hh"),
+            t.bars(24, 25, "h- hh h- --"),
+        ])
+        .on(PEDAL, &[t.bars(0, 25, "-- x- -- x-")])
+        // One hand draws circles on the snare all the way; the other taps when it is not at the ride.
+        .on(SNARE_2, &[
+            t.bars(0, 4, "x- x- x- x-"),
+            t.bars(4, 14, "o- x- o- x-"),
+            t.bars(14, 15, "o- x- o- --"),
+            t.bars(16, 22, "x- x- x- x-"),
+            t.bars(22, 25, "o- o- o- o-"),
+        ])
+        .on(SNARE, &[
+            t.bars(0, 4, "o- x. o- x. | o- x. oo x."),
+            t.bars(4, 8, "-- -- -- -o | -- -- -. --"),
+            t.bars(8, 14, "-- -. -- -- | -o -- -- -. | -- -- -o --"),
+            t.bars(15, 16, "x- -o xo xx"),
+            t.bars(16, 22, "o- o. o- o. | o- oo o- o."),
+            t.bars(24, 25, "-- -- -- xx"),
+        ])
+        .on(LOW, &[t.bars(15, 16, "-- x- -- --")])
+        .fills(&[(bar(15), bar(16))])
+        // Felt more than heard, but for a word now and then.
+        .on(KICK, &[t.bars(0, 4, ".- -- .- --"), t.bars(4, 15, ".- .- .- .- | .- .- .- .o"), t.bars(16, 22, ".- -- .- --")])
+        .hits(KICK, &[(bar(26), 0.4)])
+        .hits(CRASH, &[(bar(8), 0.35), (bar(26), 0.35)]);
 
     let mut names = Vec::new();
     for chorus in 0..6 {

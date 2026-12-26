@@ -1,9 +1,9 @@
 //! 153 bpm, Bb: one finger skanks, one hand holds roots and the double bass walks. The second time
 //! round a guitar takes the tune where the horns would be.
 
-use super::{Track, RIDE};
+use super::Track;
 use crate::band::Part;
-use crate::drums::{Kit, Time};
+use crate::drums::{Drummer, Feel, Time, CLOSED, CRASH, FLOOR, HIGH, KICK, MID, OPEN, RIDE, SNARE, STICK};
 use string_engine::Kind;
 
 const BPM: f64 = 153.0;
@@ -49,44 +49,51 @@ pub fn track() -> Track {
         )
         .plays_in(bar(18), 0.5, 0.0, "Bb4*88=1");
 
-    let t = Time { steps: 4, swing: 0.0 };
-    let kit = Kit::new(-20.5)
-        .room(0.3, 0.55, 0.16)
-        .pad(
-            "Kick",
-            0.62,
-            0.0,
-            &[("tune", 4.0), ("decay", 0.18)],
+    // The hat and later the ride are loud where the skank is.
+    let t = Time { steps: 4, swing: 0.0, accents: &[0.42, 0.15, 0.78, 0.18] };
+    let kit = Drummer::new("Two-Tone", Feel::DRIVING, -17.0)
+        .on(
+            KICK,
             &[
-                t.bars(2, 14, "x--- x--- x--- x---"),
-                t.bars(14, 16, "X--- ---- ---- --x-"),
-                t.bars(16, 18, "x--- x--- x--- x---"),
-                vec![(bar(18), 1.0)],
-            ],
-        )
-        .pad(
-            "Tight snare",
-            0.5,
-            0.05,
-            &[("tune", 2.0)],
-            &[
-                // Two beats of a roll, and off.
-                t.bars(1, 2, "---- ---- X-xx X-X-"),
-                t.bars(2, 9, "---- X--- ---- X--- | ---- X--- ---- X-.o"),
-                t.bars(9, 10, "---- X--- ---- XxXx"),
-                t.bars(10, 14, "---- X--- ---- X--- | ---- X--- --.- X-.o"),
+                t.bars(2, 14, "---- X--- ---- X--- | ---- X--- ---- X-x-"),
                 t.bars(14, 16, "X--- ---- ---- --X- | X--- ---- --X- --X-"),
-                t.bars(16, 17, "---- X--- ---- X---"),
-                t.bars(17, 18, "---- X--- X-xx X-X-"),
-                vec![(bar(18), 1.0)],
+                t.bars(16, 18, "X--- X--- X--- X---"),
             ],
         )
-        .pad("Closed hat", 0.3, -0.3, &[], &[t.bars(2, 10, "o-x- o-x- o-x- o-x-")])
-        .pad("Ride", 0.26, 0.3, RIDE, &[t.bars(10, 14, "x--- x-o- x--- x-o-"), t.bars(16, 18, "x--- x-o- x--- x-o-")])
-        .choked(0.95)
-        .pad("Open hat", 0.16, -0.3, &[("decay", 0.05)], &[t.bars(4, 14, "---- ---- ---- ---- | ---- ---- ---- --x-")])
-        .choked(0.4)
-        .pad("Crash", 0.28, -0.15, &[], &[vec![(bar(2), 0.8), (bar(10), 0.8), (bar(18), 0.9)]]);
+        .hits(KICK, &[(bar(2), 0.9), (bar(10), 0.9), (bar(18), 1.0)])
+        .on(STICK, &[t.bars(2, 5, "---- X--- ---- X---"), t.bars(5, 6, "---- X--- ---- ----")])
+        .on(
+            SNARE,
+            &[
+                // A press roll, and off.
+                t.bars(1, 2, "---- ---- BBBB X-X-"),
+                t.bars(5, 6, "---- ---- ---- X-xX"),
+                t.bars(6, 9, "---- X--- ---- X--- | ---- X--- ---. X-.."),
+                t.bars(9, 10, "---- X--- X-x- ----"),
+                t.bars(10, 14, "---- X--- ---- X--- | ---- X-.- --.- X-.o"),
+                t.bars(14, 16, "X--- ---- ---- --X- | X--- ---- --X- --X-"),
+                t.bars(16, 17, "---- X--- --.- X--."),
+                t.bars(17, 18, "---- X--- BBBB X-X-"),
+            ],
+        )
+        .hits(SNARE, &[(bar(18), 1.0)])
+        .on(HIGH, &[t.bars(9, 10, "---- ---- -x-x ----")])
+        .on(MID, &[t.bars(9, 10, "---- ---- ---- X-x-")])
+        .on(FLOOR, &[t.bars(9, 10, "---- ---- ---- -x-X")])
+        .fills(&[
+            (bar(1) + 2.0, bar(2)),
+            (bar(5) + 3.0, bar(6)),
+            (bar(9) + 2.0, bar(10)),
+            (bar(14), bar(16)),
+            (bar(17) + 2.0, bar(18)),
+        ])
+        .on(
+            CLOSED,
+            &[t.bars(2, 4, "h-h- h-h- h-h- h-h-"), t.bars(4, 10, "h-h- h-h- h-h- h-h- | h-h- h-h- h-h- h---")],
+        )
+        .on(OPEN, &[t.bars(4, 10, "---- ---- ---- ---- | ---- ---- ---- --x-")])
+        .on(RIDE, &[t.bars(10, 14, "h-h- h-h- h-h- h-h-"), t.bars(16, 18, "h-h- h-h- h-h- h-h-")])
+        .hits(CRASH, &[(bar(2), 0.75), (bar(10), 0.8), (bar(16), 0.8), (bar(18), 0.9)]);
 
     let mut chords = vec![(0.0, "")];
     for chorus in 0..4 {

@@ -1,9 +1,9 @@
 //! 170 bpm, A minor: a double bass under a chopped break. It leads all the way; the drums leave it
 //! the bottom octave (their kick is tuned up and short) and the guitar only answers now and then.
 
-use super::{Track, RIDE};
+use super::Track;
 use crate::band::Part;
-use crate::drums::{Kit, Time};
+use crate::drums::{Break, Drummer, Feel, Time, CLOSED, CRASH, KICK, OPEN, SNARE};
 use string_engine::Kind;
 
 const BPM: f64 = 170.0;
@@ -69,66 +69,42 @@ pub fn track() -> Track {
         .plays(bar(23), ". . A3*84=1 . . . . . . . . . . . . . | . . . . . . . . . . A3*80=1 . . . . .")
         .plays(bar(26), ". . . . . . A3*84=1 . . . . . . . . .");
 
-    let t = Time { steps: 4, swing: 0.12 };
-    let kick = "X--x ---- --x- ---- | X--- --x- --xx ---- | X--x ---- --x- ---- | X-x- ---- --x- ----";
-    let snare = "---- X--. -.-- X--. | ---- X-.- .--. X-.x | ---- X--. -.-- X--. | ---- X--. ---. --X.";
-    let kit = Kit::new(-19.0)
-        .room(0.2, 0.45, 0.2)
-        .crunch(0.35)
-        .pad(
-            "Punchy kick",
-            0.8,
-            0.0,
-            &[("tune", 5.0), ("decay", 0.15)],
-            &[
-                t.bars(4, 11, kick),
-                t.bars(11, 12, "X--x ---- --x- x---"),
-                t.bars(12, 19, "X--- ---- ---- --x- | X--- --x- ---- ----"),
-                t.bars(19, 20, "X--- ---- ---- ----"),
-                t.bars(20, 27, kick),
-                t.bars(27, 28, "X--x --x- x-x- ----"),
-                vec![(bar(28), 1.0)],
-            ],
+    let t = Time { steps: 4, swing: 0.12, accents: &[0.7, 0.19, 0.48, 0.26] };
+    // Two bars, played a good deal slower than they are heard.
+    let loop_ = Break::new(vec![
+        (KICK, t.bars(0, 2, "X--x ---- --x- ---- | X--- --x- --xx ----")),
+        (SNARE, t.bars(0, 2, "---- X--. -.-- X--. | ---- X-.- .--. X-.x")),
+        (CLOSED, t.bars(0, 2, "h-h- h-h- h-h- h-h- | h-h- h-h- h-h- h---")),
+        (OPEN, t.bars(0, 2, "---- ---- ---- ---- | ---- ---- ---- --x-")),
+    ]);
+    let chopped = loop_
+        // First as it was played, then in pieces.
+        .chop(4, "1 . . . . . . . | 9 . . . . . . .")
+        .and_then(|b| b.chop(6, "1 2 3 1 2 3 7 8 | 9 . 11 . 6 3 3/3 16"))
+        .and_then(|b| b.chop(8, "1 . . . . . 7 3/3 | 1 2 3 4 1 2 15 16 | 9 . 11 12 13 14 11 12 | 1 . 7 3/3 7 3 3/3/3 3/3"))
+        .and_then(|b| b.chop(20, "1 . . . . 6 7 . | 9 . 11 . 14 . 15 16 | 1 2 3 1/1 2 3 7 8 | 9 . 11 12 3/3 14 15 -"))
+        .and_then(|b| b.chop(24, "1 2 3 4 1 6 7 . | 9 . 11 6 3 . 15 16 | 1 2 3 1 2 3 1 3 | 7 3/3 7 3/3 7/7 3/3 3/3/3 3/3/3"))
+        .and_then(|b| b.chop(28, "- . . . . . . ."));
+    let kit = Drummer::new("Break Room", Feel::EAGER, -16.0)
+        .chopped(chopped)
+        .on(
+            KICK,
+            &[t.bars(12, 19, "X--- ---- ---- --x- | X--- --x- ---- ----"), t.bars(19, 20, "X--- ---- ---- ----")],
         )
-        .pad(
-            "Snare",
-            0.62,
-            0.05,
-            &[("tune", 3.0), ("decay", 0.22), ("snare_decay", 0.26), ("ring", 0.5)],
+        .hits(KICK, &[(bar(28), 1.0)])
+        .on(
+            SNARE,
             &[
                 t.bars(2, 3, "---- ---- ---. ----"),
                 t.bars(3, 4, "---- ---. ---. o.xX"),
-                t.bars(4, 11, snare),
-                t.bars(11, 12, "---- X-.X --X. X.XX"),
                 t.bars(12, 19, "---- ---- X--- -.-- | ---. ---- X--- ---."),
                 // The roll that stops short: a beat of nothing before the break comes back.
                 t.bars(19, 20, "---- .... ooxX ----"),
-                t.bars(20, 27, snare),
-                t.bars(27, 28, "---- X-.X --X. XxXX"),
-                vec![(bar(28), 1.0)],
             ],
         )
-        .pad(
-            "Loose closed hat",
-            0.3,
-            -0.25,
-            &[],
-            &[t.bars(0, 4, "o-.- o-.- o-.- o-.."), t.bars(12, 19, "x-.- o-.- x-.- o-.."), t.bars(19, 20, "x-.- o-.- ---- ----")],
-        )
-        .pad("Ride", 0.26, 0.25, RIDE, &[t.bars(4, 12, "x-o- x-o- x-o- x-oo"), t.bars(20, 28, "x-o- x-o- x-o- x-oo")])
-        .choked(0.9)
-        .pad(
-            "Open hat",
-            0.2,
-            -0.2,
-            &[("decay", 0.05)],
-            &[
-                t.bars(6, 12, "---- ---- ---- ---- | ---- --x- ---- ----"),
-                t.bars(20, 27, "---- ---- ---- --x- | ---- ---- ---- ----"),
-            ],
-        )
-        .choked(0.4)
-        .pad("Crash", 0.3, -0.15, &[], &[vec![(bar(4), 0.8), (bar(12), 0.7), (bar(20), 0.9), (bar(28), 0.9)]]);
+        .hits(SNARE, &[(bar(28), 1.0)])
+        .on(CLOSED, &[t.bars(0, 4, "h-hh h-h- h-hh h-h."), t.bars(12, 19, "h-hh h-h- h-hh h-h."), t.bars(19, 20, "h-h. h--- ---- ----")])
+        .hits(CRASH, &[(bar(4), 0.8), (bar(12), 0.7), (bar(20), 0.85), (bar(28), 0.9)]);
 
     Track {
         name: "jungle-upright",

@@ -4,7 +4,7 @@
 
 use super::Track;
 use crate::band::Part;
-use crate::drums::{Kit, Time};
+use crate::drums::{Drummer, Feel, Time, CLOSED, CRASH, FLOOR, HIGH, KICK, LOW, OPEN, SNARE_2, STICK};
 use string_engine::Kind;
 
 const BPM: f64 = 72.0;
@@ -71,55 +71,64 @@ pub fn track() -> Track {
         .plays(bar(14), ". . splash:G3*88=1")
         .click("echo_throw", &[(bar(14), 1.0), (bar(14) + 1.0, 0.0)]);
 
-    let t = Time { steps: 4, swing: 0.1 };
+    let t = Time { steps: 4, swing: 0.1, accents: &[0.72, 0.2, 0.46, 0.26] };
     let drop = "---- X--- ---- X---";
-    let kit = Kit::new(-20.5)
-        .room(0.4, 0.9, 0.16)
-        .pad(
-            "Kick",
-            0.8,
-            0.0,
-            &[("tune", 3.0), ("decay", 0.22)],
-            &[t.bars(2, 10, drop), t.bars(12, 14, "X--- X--- X--- X---"), vec![(bar(14), 1.0)]],
-        )
-        .pad(
-            "Side stick",
-            0.55,
-            0.1,
-            &[],
+    let kit = Drummer::new("One Drop", Feel::LAID_BACK, -17.5)
+        .on(KICK, &[t.bars(2, 10, drop), t.bars(12, 14, "X--- X--- X--- X---")])
+        .hits(KICK, &[(bar(2), 0.8), (bar(14), 1.0)])
+        .on(
+            STICK,
             &[
-                t.bars(2, 6, "---- X--- ---- X--- | ---- X--- ---. X--."),
-                t.bars(6, 10, "---- X--- --.- X--- | ---- X--. ---- X-.x"),
+                t.bars(2, 5, "---- X--- ---- X--- | ---- X--- ---. X--."),
+                t.bars(5, 6, "---- X--- ---- ----"),
+                t.bars(6, 7, "---- X--- --.- X---"),
+                t.bars(7, 8, "---- X--. ---- ----"),
+                t.bars(8, 10, "---- X--- --.- X--- | ---- X--. ---- X-.x"),
                 t.bars(10, 12, "---- X--- ---- ---- | ---- ---- ---- X---"),
-                t.bars(12, 14, "---- X--- --.- X--."),
+                t.bars(12, 13, "---- X--- --.- X--."),
+                t.bars(13, 14, "---- X--- ---- ----"),
             ],
         )
-        .throw("Side stick", &[(bar(8) + 2.0, bar(9)), (bar(10), bar(12)), (bar(13) + 2.0, bar(14))], 0.75, BPM)
-        .pad(
-            "Closed hat",
-            0.26,
-            -0.25,
-            &[],
-            &[t.bars(2, 6, "x-o- x-o- x-o- x-oo"), t.bars(6, 8, "x-oo x-o- x-oo x-o-"), t.bars(8, 14, "x-o. x-o- x-o. x-oo")],
-        )
-        .pad("Open hat", 0.2, -0.25, &[("decay", 0.05)], &[t.bars(2, 10, "---- ---- ---- ---- | ---- ---- ---- --x-")])
-        .choked(0.45)
-        // High and tight, as the timbales of the time.
-        .pad(
-            "Piccolo snare",
-            0.5,
-            -0.05,
-            &[("tune", 4.0)],
+        .throw(STICK, &[(bar(8) + 2.0, bar(9)), (bar(10), bar(12)), (bar(13), bar(13) + 2.0)], 0.75, BPM)
+        // High and tight, as the timbales of the time, and down the drums from there.
+        .on(
+            SNARE_2,
             &[
-                t.bars(1, 2, "---- ---- ---- X-xx"),
-                t.bars(5, 6, "---- ---- ---- --xx"),
-                t.bars(7, 8, "---- ---- ---- .xoX"),
-                t.bars(13, 14, "---- ---- ---- X-xX"),
+                t.bars(1, 2, "---- ---- F-xx X---"),
+                t.bars(5, 6, "---- ---- ---- F-xx"),
+                t.bars(7, 8, "---- ---- --xx X-x-"),
+                t.bars(13, 14, "---- ---- F-xx --xx"),
             ],
         )
-        .pad("High tom", 0.45, 0.25, &[], &[t.bars(1, 2, "---- ---- X-x- ----")])
-        .pad("Floor tom", 0.5, 0.35, &[], &[t.bars(1, 2, "---- ---- ---X ----"), t.bars(11, 12, "---- ---- ---- --xX")])
-        .pad("Dark crash", 0.3, -0.2, &[], &[vec![(bar(2), 0.8), (bar(8), 0.7), (bar(12), 0.7), (bar(14), 0.9)]]);
+        .on(HIGH, &[t.bars(1, 2, "---- ---- ---- -x--"), t.bars(7, 8, "---- ---- ---- -x--"), t.bars(13, 14, "---- ---- ---- X---")])
+        .on(LOW, &[t.bars(1, 2, "---- ---- ---- --X-")])
+        .on(
+            FLOOR,
+            &[
+                t.bars(1, 2, "---- ---- ---- ---X"),
+                t.bars(7, 8, "---- ---- ---- ---X"),
+                t.bars(11, 12, "---- ---- ---- --xX"),
+                t.bars(13, 14, "---- ---- ---- ---X"),
+            ],
+        )
+        .fills(&[
+            (bar(1) + 2.0, bar(2)),
+            (bar(5) + 3.0, bar(6)),
+            (bar(7) + 2.5, bar(8)),
+            (bar(11) + 3.4, bar(12)),
+            (bar(13) + 2.0, bar(14)),
+        ])
+        // It opens before the one of every other bar, and the next stroke closes it.
+        .on(
+            CLOSED,
+            &[
+                t.bars(2, 8, "h-h- h-hh h-h- h-h- | h-h- h-hh h-h- h---"),
+                t.bars(8, 10, "h-h. h-h- h-h. h-h- | h-h. h-h- h-h. h---"),
+                t.bars(10, 14, "h-h. h-h- h-h. h-hh"),
+            ],
+        )
+        .on(OPEN, &[t.bars(2, 10, "---- ---- ---- ---- | ---- ---- ---- --x-")])
+        .hits(CRASH, &[(bar(2), 0.7), (bar(8), 0.55), (bar(12), 0.6), (bar(14), 0.85)]);
 
     Track {
         name: "roots-dub",
