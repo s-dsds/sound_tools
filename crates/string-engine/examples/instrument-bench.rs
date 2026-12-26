@@ -38,6 +38,13 @@ fn takes(patch: &Patch, mut play: impl FnMut(&mut Engine, usize)) -> Vec<Take> {
         let slow = reference();
         let start = Instant::now();
         for i in 0..blocks {
+            if patch.kind.is_effect() {
+                // It works on what is there: something like a snare on every beat.
+                let loud = 0.5 * (-((i % 375) as f32) / 60.0).exp();
+                for (k, (l, r)) in l.iter_mut().zip(&mut r).enumerate() {
+                    (*l, *r) = (loud * ((i * 7 + k * k) as f32).sin(), loud * ((i + 3 * k * k) as f32).sin());
+                }
+            }
             let block = Instant::now();
             play(&mut e, i);
             e.process(&mut l, &mut r);
@@ -53,6 +60,9 @@ fn takes(patch: &Patch, mut play: impl FnMut(&mut Engine, usize)) -> Vec<Take> {
 fn main() {
     let mut scenes: Vec<(String, Vec<Take>)> = Vec::new();
     let mut show = |what: &str, takes: Vec<Take>| scenes.push((what.to_owned(), takes));
+    for desk in factory_patches(Kind::Dubwise) {
+        show(&format!("Dubwise {}", desk.name), takes(desk, |_, _| {}));
+    }
     for kind in Kind::INSTRUMENTS {
         let init = Patch::init(kind);
         let name = |what: &str| format!("{} {what}", kind.name());
