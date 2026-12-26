@@ -1,4 +1,4 @@
-//! Five amps.
+//! Nine amps.
 //!
 //! ```text
 //! in ─ gain ─ first tube ─ tone stack ─ gain, bright cap ─ second tube ─ power tubes ─ transformer ─ out
@@ -44,11 +44,14 @@ struct Voice {
     /// Transformer: the frequency under which it loses, how early its iron is full, its top end.
     iron: (f64, f64),
     top: f64,
+    /// Hz of a broad bell behind the amp, for stacks without a mid control; 0 if it has one.
+    middle: f64,
     /// Loudness that is taken back, in dB per tenth of the Drive knob: measured with `amp-probe amp`.
     makeup: Makeup,
 }
 
-const VOICES: [Voice; 5] = [
+const MODELS: usize = AmpModel::ALL.len();
+const VOICES: [Voice; MODELS] = [
     // Black panel: the first tube hardly works, the power tubes do. Lows tighten as it is driven.
     Voice {
         thin: [30.0, 90.0],
@@ -62,6 +65,7 @@ const VOICES: [Voice; 5] = [
         sag: 0.8,
         iron: (38.0, 1.2),
         top: 11_000.0,
+        middle: 0.0,
         makeup: [11.9, 6.9, 2.0, -2.6, -6.8, -10.6, -13.7, -15.9, -17.3, -17.9, -18.2],
     },
     // Tweed: everything breaks up, soon and softly, and the supply is weak.
@@ -77,6 +81,7 @@ const VOICES: [Voice; 5] = [
         sag: 1.0,
         iron: (55.0, 2.0),
         top: 7500.0,
+        middle: 0.0,
         makeup: [2.4, -2.0, -5.9, -9.6, -12.5, -14.6, -16.1, -16.9, -17.4, -17.7, -17.8],
     },
     // British: more in front, harder at the back, the lows kept out of it.
@@ -92,6 +97,7 @@ const VOICES: [Voice; 5] = [
         sag: 0.55,
         iron: (55.0, 1.2),
         top: 9000.0,
+        middle: 0.0,
         makeup: [6.9, 1.3, -3.9, -8.4, -12.2, -14.8, -16.5, -17.5, -18.0, -18.3, -18.5],
     },
     // Flip-top: a bass amp. All of the lows, much iron, round shoulders.
@@ -107,6 +113,7 @@ const VOICES: [Voice; 5] = [
         sag: 0.7,
         iron: (13.0, 2.6),
         top: 6500.0,
+        middle: 520.0,
         makeup: [11.1, 6.5, 2.0, -2.2, -5.9, -9.1, -11.6, -13.2, -14.2, -14.8, -15.1],
     },
     // Solid state: clean until it is not.
@@ -122,7 +129,72 @@ const VOICES: [Voice; 5] = [
         sag: 0.12,
         iron: (6.0, 0.0),
         top: 16_000.0,
+        middle: 0.0,
         makeup: [22.6, 16.8, 11.0, 5.3, -0.5, -6.2, -11.4, -15.1, -17.2, -18.3, -18.9],
+    },
+    // Bass tower: three hundred watts of American valves. Stiff, tight, and it growls when it is pushed.
+    Voice {
+        thin: [20.0, 42.0],
+        first: [-3.0, 21.0],
+        second: [-4.0, 18.0],
+        power: [-4.0, 8.0],
+        lean: 0.32,
+        bright: (1800.0, 2.0),
+        block: 0.45,
+        cross: 0.07,
+        sag: 0.35,
+        iron: (16.0, 1.5),
+        top: 8500.0,
+        middle: 800.0,
+        makeup: [12.7, 7.3, 2.0, -2.8, -7.0, -10.3, -12.4, -13.5, -14.3, -14.7, -15.0],
+    },
+    // Bass house: a British valve head as it drove the houses of joy: soft, wide, never quite clean.
+    Voice {
+        thin: [9.0, 20.0],
+        first: [-1.0, 21.0],
+        second: [-3.0, 15.0],
+        power: [-1.0, 8.0],
+        lean: 0.36,
+        bright: (1200.0, 0.0),
+        block: 0.55,
+        cross: 0.09,
+        sag: 0.9,
+        iron: (18.0, 3.0),
+        top: 5200.0,
+        middle: 0.0,
+        makeup: [3.0, -1.3, -5.2, -8.4, -10.8, -12.5, -13.5, -14.1, -14.4, -14.6, -14.7],
+    },
+    // Jazz combo: one power tube, which never hands over to another. Round, close, dark.
+    Voice {
+        thin: [22.0, 50.0],
+        first: [-6.0, 12.0],
+        second: [-6.0, 16.0],
+        power: [-4.0, 7.0],
+        lean: 0.46,
+        bright: (1500.0, 0.0),
+        block: 0.3,
+        cross: 0.0,
+        sag: 0.9,
+        iron: (42.0, 2.0),
+        top: 5600.0,
+        middle: 0.0,
+        makeup: [16.8, 11.7, 6.7, 1.8, -2.8, -7.1, -10.7, -13.6, -15.8, -17.1, -17.7],
+    },
+    // Chime: small British one without feedback around its power tubes: rings at the top, soon gives in.
+    Voice {
+        thin: [60.0, 150.0],
+        first: [0.0, 21.0],
+        second: [-1.0, 19.0],
+        power: [0.0, 8.0],
+        lean: 0.3,
+        bright: (2200.0, 5.0),
+        block: 0.8,
+        cross: 0.2,
+        sag: 0.9,
+        iron: (58.0, 1.4),
+        top: 13_000.0,
+        middle: 0.0,
+        makeup: [3.5, -1.0, -5.2, -8.9, -11.9, -14.3, -16.0, -17.0, -17.6, -17.9, -18.0],
     },
 ];
 
@@ -156,9 +228,13 @@ struct State {
 }
 
 /// Guitar and bass amplifier, without its speakers.
+#[derive(Clone)]
 pub struct Amp {
     sr: f64,
     target: AmpSettings,
+    /// How tired the tubes are: as asked for, and on its way there.
+    old: f32,
+    age: f64,
     playing: AmpModel,
     /// 1, except around a change of model.
     present: f64,
@@ -166,7 +242,7 @@ pub struct Amp {
     knobs: Knobs,
     net: Linear,
     /// Gain that makes up for each tone stack.
-    gains: [f64; 5],
+    gains: [f64; MODELS],
     over: Over4,
     s: State,
     tail: Tail,
@@ -201,6 +277,8 @@ impl Amp {
         Self {
             sr,
             target: AmpSettings::default(),
+            old: 0.0,
+            age: 0.0,
             playing: AmpModel::BlackPanel,
             present: 1.0,
             now: None,
@@ -215,6 +293,12 @@ impl Amp {
 
     pub fn set(&mut self, settings: &AmpSettings) {
         self.target = *settings;
+    }
+
+    /// 0..=1: new tubes, or tired ones, which lean over sooner, lose their top and let the supply give way.
+    /// (Not in [`AmpSettings`], so that whoever has no use for it need not know.)
+    pub fn set_age(&mut self, age: f32) {
+        self.old = age;
     }
 
     /// How far the supply has given way, 0..=1: for drawing.
@@ -238,7 +322,7 @@ impl Amp {
             power: db(at(v.power)),
             bright: db(v.bright.1 * (1.0 - drive)),
             thin: rate(1.0 / (std::f64::consts::TAU * at(v.thin)), fast),
-            sag: v.sag * unit(s.sag),
+            sag: v.sag * (unit(s.sag) + 0.35 * self.age),
             level: db(between(&v.makeup, drive) + clamp(s.level, -24.0, 24.0)),
         }
     }
@@ -250,6 +334,8 @@ impl Amp {
         let wanted = Knobs { bass: unit(s.bass), mid: unit(s.mid), treble: unit(s.treble) };
         let fast = self.sr * OVER as f64;
         let fresh = self.now.is_none();
+        let share = if fresh { 1.0 } else { 1.0 - (-(n as f64) / (4.0 * LAG * self.sr)).exp() };
+        self.age = dsp_kit::smooth::follow(self.age, unit(self.old), share, 1e-3);
         if fresh {
             self.playing = s.model;
             self.present = 1.0;
@@ -286,7 +372,7 @@ impl Amp {
             }
         }
         self.over.down(four, x, Lin::new(level_from, level_to, n));
-        if self.playing == AmpModel::FlipTop {
+        if VOICES[self.playing as usize].middle > 0.0 {
             self.middle(x);
         }
         self.s.flush();
@@ -318,7 +404,8 @@ impl Amp {
         let (mut first, mut second, mut power) = (lin(|s| s.first), lin(|s| s.second), lin(|s| s.power));
         let (mut bright, mut thin, mut sag) = (lin(|s| s.bright), lin(|s| s.thin), lin(|s| s.sag));
         let pole = |hz: f64| rate(1.0 / (std::f64::consts::TAU * hz), fast);
-        let (bright_c, dc_c, top_c) = (pole(v.bright.0), pole(7.0), pole(v.top));
+        let (bright_c, dc_c, top_c) = (pole(v.bright.0), pole(7.0), pole(v.top * (1.0 - 0.5 * self.age)));
+        let lean = v.lean * (1.0 + 0.6 * self.age);
         let slow = |seconds: f64| rate(seconds, self.sr);
         let (drift, fill, drain, droop, recover) = (slow(0.022), slow(0.003), slow(0.06), slow(0.014), slow(0.13));
         let iron_c = std::f64::consts::TAU * v.iron.0 / self.sr;
@@ -332,9 +419,9 @@ impl Amp {
             let y = if TUBES {
                 // More current through the cathode resistor: the grid sits lower.
                 let bias = s.bias;
-                let y = each(u, |u| tube(u - bias, 0.4 * v.lean));
+                let y = each(u, |u| tube(u - bias, 0.4 * lean));
                 let current = 0.25 * (y[0].abs() + y[1].abs() + y[2].abs() + y[3].abs());
-                s.bias += (0.5 * v.lean * current - s.bias) * drift;
+                s.bias += (0.5 * lean * current - s.bias) * drift;
                 y
             } else {
                 each(u, chip)
@@ -355,7 +442,7 @@ impl Amp {
                     over += if u > 0.9 { limit(u - 0.9, 4.0) } else { 0.0 };
                 }
                 s.charge += if over > 0.0 { (0.25 * v.block * over - s.charge) * fill } else { -s.charge * drain };
-                each(u, |u| tube(-u, 1.4 * v.lean))
+                each(u, |u| tube(-u, 1.4 * lean))
             } else {
                 each(u, |u| chip(-u))
             };
@@ -397,7 +484,7 @@ impl Amp {
     /// The passive two-knob stack has no mid control: a broad bell after the amp does it.
     fn middle(&mut self, x: &mut [f32]) {
         let gain = 10f64.powf(18.0 * (self.knobs.mid - 0.5) / 40.0);
-        let g = warp(520.0, self.sr);
+        let g = warp(VOICES[self.playing as usize].middle, self.sr);
         let k = 1.0 / (0.8 * gain);
         let a = 1.0 / (1.0 + g * (g + k));
         for x in x {

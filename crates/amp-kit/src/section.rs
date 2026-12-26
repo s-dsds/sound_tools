@@ -32,6 +32,12 @@ impl Coefs {
         Self::new(Pair(hz.map(|hz| warp(hz, sr))), Pair::of(1.0 / q), [Pair::ZERO, Pair::ZERO, Pair::of(1.0)])
     }
 
+    /// Leaves all loudness alone and turns phases as a crossover of twice this order does.
+    pub fn turn(hz: f64, q: f64, sr: f64) -> Self {
+        let k = Pair::of(1.0 / q);
+        Self::new(Pair::of(warp(hz, sr)), k, [Pair::of(1.0), k * -2.0, Pair::ZERO])
+    }
+
     pub fn bell(hz: [f64; 2], q: f64, db: [f64; 2], sr: f64) -> Self {
         let gain = Pair(db.map(|v| 10f64.powf(v / 40.0)));
         let k = Pair::of(1.0) / (gain * q);
@@ -75,6 +81,18 @@ impl Coefs {
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Section {
     s: [Pair; 2],
+}
+
+/// Runs a row of sections over some frames, a few at a time: the processor can then work on several frames at
+/// once, which takes half as long as all sections for one frame after the other.
+#[inline(always)]
+pub(crate) fn in_row(sections: &mut [Section], c: &[Coefs], frames: &mut [Pair]) {
+    const GROUP: usize = 3;
+    for (s, c) in sections.chunks_mut(GROUP).zip(c.chunks(GROUP)) {
+        for y in frames.iter_mut() {
+            *y = s.iter_mut().zip(c).fold(*y, |v, (s, c)| s.tick(c, v));
+        }
+    }
 }
 
 impl Section {

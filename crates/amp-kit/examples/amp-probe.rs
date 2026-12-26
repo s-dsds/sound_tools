@@ -206,7 +206,7 @@ fn amp() {
 fn loudness() {
     println!("loudness against without, by drive; then the middle between the ends");
     for &model in AmpModel::ALL {
-        let inputs = if model == AmpModel::FlipTop {
+        let inputs = if matches!(model, AmpModel::FlipTop | AmpModel::BassTower | AmpModel::BassHouse) {
             [("E1", note(41.2, 0.45, 1.0)), ("A1", note(55.0, 0.45, 1.0)), ("D2", note(73.4, 0.45, 1.0))]
         } else {
             [("chord", a7(SR, 1.0)), ("chop", a7(SR, 0.1)), ("single", note(220.0, 0.4, 0.6))]

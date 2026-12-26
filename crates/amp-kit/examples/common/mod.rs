@@ -115,3 +115,33 @@ pub fn write_wav(path: &std::path::Path, l: &[f32], r: &[f32], sr: f64) {
     }
     std::fs::write(path, f).expect("write the wav");
 }
+
+/// Reads a WAV of 16, 24 or 32 bit or float, mono or stereo: both sides and the sample rate.
+pub fn read_wav(path: &std::path::Path) -> ([Vec<f32>; 2], f64) {
+    let f = std::fs::read(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let u16_at = |i: usize| u16::from_le_bytes([f[i], f[i + 1]]);
+    let u32_at = |i: usize| u32::from_le_bytes([f[i], f[i + 1], f[i + 2], f[i + 3]]);
+    let (mut at, mut format) = (12, (1, 2, 48_000, 16));
+    loop {
+        let (id, len) = (&f[at..at + 4], u32_at(at + 4) as usize);
+        let body = at + 8;
+        if id == b"fmt " {
+            // The long form of the header has the true kind of numbers further in.
+            let kind = if u16_at(body) == 0xFFFE { u16_at(body + 24) } else { u16_at(body) };
+            format = (kind, usize::from(u16_at(body + 2)), u32_at(body + 4), usize::from(u16_at(body + 14)));
+        } else if id == b"data" {
+            let (kind, channels, rate, bits) = format;
+            let one = |b: &[u8]| match (kind, bits) {
+                (3, 32) => f32::from_le_bytes([b[0], b[1], b[2], b[3]]),
+                (_, 16) => f32::from(i16::from_le_bytes([b[0], b[1]])) / 32_768.0,
+                (_, 24) => (i32::from_le_bytes([0, b[0], b[1], b[2]]) >> 8) as f32 / 8_388_608.0,
+                (_, 32) => i32::from_le_bytes([b[0], b[1], b[2], b[3]]) as f32 / 2_147_483_648.0,
+                _ => panic!("a kind of WAV nobody taught me: {format:?}"),
+            };
+            let data = &f[body..(body + len).min(f.len())];
+            let side = |c: usize| data.chunks_exact(channels * bits / 8).map(|v| one(&v[c.min(channels - 1) * bits / 8..])).collect();
+            return ([side(0), side(1)], f64::from(rate));
+        }
+        at = body + len + len % 2;
+    }
+}

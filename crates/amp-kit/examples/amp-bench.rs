@@ -1,5 +1,9 @@
-//! What each unit costs, as a share of one core at 48 kHz in blocks of 32 frames, settings moving.
-//! `cargo run --release -p amp-kit --example amp-bench`
+//! What each unit costs, as a share of one core of 4 GHz at 48 kHz in blocks of 32 frames, settings moving.
+//! `cargo run --release -p amp-kit --example amp-bench -- [name part]`
+//!
+//! Nobody has the machine to himself, and not all cores are alike. So all is timed against a loop whose cycles
+//! are known, the fastest run of the one against the fastest of the other. Keep it on one core (`taskset -c 2`),
+//! or the two may have met different ones.
 
 mod common;
 use amp_kit::*;
@@ -8,21 +12,47 @@ use std::time::Instant;
 
 const SR: f64 = 48_000.0;
 
-/// Runs a second of plucked notes through `step` in blocks, ten times; prints the best.
+/// Seconds that one core of 4 GHz needs for what [`reference`] does: seven cycles a round, since each waits
+/// for a multiplication and an addition.
+const ROUNDS: u32 = 100_000;
+const FAIR: f64 = ROUNDS as f64 * 7.0 / 4.0e9;
+
+/// Seconds it takes here and now.
+fn reference() -> f64 {
+    let start = Instant::now();
+    let mut x = std::hint::black_box(1.0f64);
+    for i in 0..ROUNDS {
+        x = x * 0.999_999 + f64::from(i & 7) * 1e-6;
+    }
+    std::hint::black_box(x);
+    start.elapsed().as_secs_f64()
+}
+
+/// Runs a second of plucked notes through `step` in blocks, thirty times; prints the best. Each quarter of the
+/// second counts by itself: a neighbour on the other half of the core slows this down and not the reference, and
+/// is seldom away for a whole second.
 fn cost(name: &str, mut step: impl FnMut(usize, &mut [f32], &mut [f32])) {
+    let wanted = std::env::args().nth(1).unwrap_or_default();
+    if !name.contains(&wanted) {
+        return;
+    }
     let mut input = vec![0.0; 48_000];
     (0..4).for_each(|i| pluck(&mut input, 0.25 * f64::from(i), 110.0, 0.4, 0.2, 0.5, SR));
-    let mut best = f64::MAX;
-    for _ in 0..10 {
+    let (mut best, mut fair) = ([f64::MAX; 4], f64::MAX);
+    for _ in 0..30 {
         let (mut l, mut r) = (input.clone(), input.clone());
-        let start = Instant::now();
-        for (i, (l, r)) in l.chunks_mut(32).zip(r.chunks_mut(32)).enumerate() {
-            step(i, l, r);
+        for (part, (l, r)) in l.chunks_mut(12_000).zip(r.chunks_mut(12_000)).enumerate() {
+            fair = fair.min(reference());
+            let start = Instant::now();
+            for (i, (l, r)) in l.chunks_mut(32).zip(r.chunks_mut(32)).enumerate() {
+                step(375 * part + i, l, r);
+            }
+            let took = start.elapsed().as_secs_f64();
+            best[part] = best[part].min(took);
         }
-        best = best.min(start.elapsed().as_secs_f64());
         assert!(l.iter().chain(&r).all(|v| v.is_finite()));
     }
-    println!("{name:24} {:6.3} %  ({:5.1} ns a frame)", 100.0 * best, best * 1e9 / 48_000.0);
+    println!("{name:24} {:6.3} %", 100.0 * best.iter().sum::<f64>() * FAIR / fair);
 }
 
 /// Something that never stands still, 0..=1.
@@ -163,6 +193,18 @@ fn main() {
     send!("Spring", Spring, i => SpringSettings { mix: moving(i), ..Default::default() });
     stereo!("Desk", Desk, i => DeskSettings { highpass: 100.0 + 500.0 * moving(i / 40), lowpass: 9000.0 });
     stereo!("Weight", Weight, i => WeightSettings { amount: moving(i), pitch: 110.0 });
+    println!("devices, as they come, then with every knob on its way:");
+    for spec in DEVICES {
+        let mut d = Device::of(spec, SR);
+        cost(&format!("the {}", spec.key), |_, l, r| d.process(l, r));
+        let mut d = Device::of(spec, SR);
+        cost(&format!("the {}, moving", spec.key), |i, l, r| {
+            for (knob, k) in spec.knobs.iter().enumerate().filter(|(_, k)| !k.is_stepped()) {
+                d.turn(knob, k.from_normalized(0.3 + 0.4 * moving(i)));
+            }
+            d.process(l, r);
+        });
+    }
     println!("whole racks:");
     for (name, pedals, model, kind) in [
         ("skank", false, AmpModel::BlackPanel, CabKind::Open2x12),

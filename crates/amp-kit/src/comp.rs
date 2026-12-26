@@ -19,6 +19,7 @@ const QUICK: [f64; 2] = [0.16, 0.045];
 const LAZY: [f64; 2] = [1.1, 0.35];
 
 /// Optical compressor.
+#[derive(Clone)]
 pub struct Comp {
     sr: f64,
     target: CompSettings,

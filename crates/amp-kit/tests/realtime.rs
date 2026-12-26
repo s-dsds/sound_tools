@@ -42,15 +42,18 @@ fn setting_processing_and_resetting_never_allocate() {
     for round in 0..60 {
         for u in &mut units {
             u.set(&mut || rng.unit());
-            l.iter_mut().chain(&mut r).enumerate().for_each(|(i, v)| *v = (i % 40) as f32 / 40.0 - 0.5);
+            // Both sides alike at first, then not: units with one channel wake their second one there.
+            let apart = if round % 20 > 9 { 7 } else { 0 };
+            l.iter_mut().enumerate().for_each(|(i, v)| *v = (i % 40) as f32 / 40.0 - 0.5);
+            r.iter_mut().enumerate().for_each(|(i, v)| *v = ((i + apart) % 40) as f32 / 40.0 - 0.5);
             u.process(&mut l, &mut r);
             if round == 40 {
                 u.reset();
             }
         }
         wah.set(&WahSettings { model: WahModel::from_index(round / 3), ..Default::default() });
-        amp.set(&AmpSettings { model: AmpModel::from_index(round / 3 % 5), ..Default::default() });
-        cab.set(&CabSettings { kind: CabKind::from_index(round / 3 % 8), ..Default::default() });
+        amp.set(&AmpSettings { model: AmpModel::from_index(round / 3 % 9), ..Default::default() });
+        cab.set(&CabSettings { kind: CabKind::from_index(round / 3 % 12), ..Default::default() });
         switch.mono(round % 9 > 4, &mut l, |x| wah.process(x));
         amp.process(&mut l);
         let input = l;

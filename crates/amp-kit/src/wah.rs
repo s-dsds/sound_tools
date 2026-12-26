@@ -66,6 +66,7 @@ fn tune(s: &WahSettings, model: WahModel, pedal: f64, sr: f64) -> Tune {
 }
 
 /// Wah pedal with four characters.
+#[derive(Clone)]
 pub struct Wah {
     sr: f64,
     target: WahSettings,

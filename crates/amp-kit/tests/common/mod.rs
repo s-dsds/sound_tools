@@ -200,8 +200,28 @@ fn send(l: &mut [f32], r: &mut [f32], mut f: impl FnMut([&[f32]; 2], [&mut [f32]
     }
 }
 
-/// How many there are in [`one`].
-pub const UNITS: usize = 25;
+/// Devices from the table: every knob from the same source, over its whole range.
+impl Unit for Device {
+    fn set(&mut self, r: &mut dyn FnMut() -> f32) {
+        for (i, knob) in self.spec().knobs.iter().enumerate() {
+            let v = r();
+            self.turn(i, if v.is_finite() { knob.from_normalized(v) } else { v });
+        }
+    }
+    fn process(&mut self, l: &mut [f32], r: &mut [f32]) {
+        Device::process(self, l, r);
+    }
+    fn reset(&mut self) {
+        Device::reset(self);
+    }
+    fn idle(&self) -> bool {
+        Device::idle(self)
+    }
+}
+
+/// How many there are by hand in [`one`]; the devices of the table come after them.
+const BY_HAND: usize = 33;
+pub const UNITS: usize = BY_HAND + DEVICES.len();
 
 /// Unit number `i`, and its name.
 pub fn one(i: usize, sr: f64) -> (String, Box<dyn Unit>) {
@@ -217,10 +237,121 @@ pub fn one(i: usize, sr: f64) -> (String, Box<dyn Unit>) {
         7 => ("cab Off".into(), Box::new((Cab::new(sr), 0))),
         8..=11 => (format!("wah {:?}", WahModel::from_index(wah)), Box::new((Wah::new(sr), wah))),
         12..=16 => (format!("amp {:?}", AmpModel::from_index(amp)), Box::new((Amp::new(sr), amp))),
-        _ => (format!("cab {:?}", CabKind::from_index(i - 17)), Box::new((Cab::new(sr), i - 17))),
+        17..=24 => (format!("cab {:?}", CabKind::from_index(i - 17)), Box::new((Cab::new(sr), i - 17))),
+        25..=28 => (format!("amp {:?}", AmpModel::from_index(i - 20)), Box::new((Amp::new(sr), i - 20))),
+        29..=32 => (format!("cab {:?}", CabKind::from_index(i - 21)), Box::new((Cab::new(sr), i - 21))),
+        _ => {
+            let spec = &DEVICES[i - BY_HAND];
+            (format!("the {}", spec.key), Box::new(Device::of(spec, sr)))
+        }
     }
 }
 
 pub fn all(sr: f64) -> Vec<(String, Box<dyn Unit>)> {
     (0..UNITS).filter(|i| *i != 7).map(|i| one(i, sr)).collect()
+}
+
+/// Power per line of a spectrum of `x` (a power of two long), under a Hann window.
+pub fn power(x: &[f32]) -> Vec<f64> {
+    let n = x.len();
+    assert!(n.is_power_of_two());
+    let mut v: Vec<[f64; 2]> = vec![[0.0; 2]; n];
+    let bits = n.trailing_zeros();
+    for (i, x) in x.iter().enumerate() {
+        let hann = 0.5 - 0.5 * (TAU * i as f64 / n as f64).cos();
+        v[i.reverse_bits() >> (usize::BITS - bits)][0] = f64::from(*x) * hann;
+    }
+    let mut len = 2;
+    while len <= n {
+        for part in v.chunks_mut(len) {
+            let (a, b) = part.split_at_mut(len / 2);
+            for (k, (a, b)) in a.iter_mut().zip(b).enumerate() {
+                let (s, c) = (-TAU * k as f64 / len as f64).sin_cos();
+                let t = [b[0] * c - b[1] * s, b[0] * s + b[1] * c];
+                (*a, *b) = ([a[0] + t[0], a[1] + t[1]], [a[0] - t[0], a[1] - t[1]]);
+            }
+        }
+        len *= 2;
+    }
+    v[..n / 2].iter().map(|[a, b]| a * a + b * b).collect()
+}
+
+/// How far the highest single line between two frequencies stands above its surroundings (a third of an
+/// octave), in dB: average over windows, each as loud as the others.
+pub fn highest_line(x: &[f32], from: f64, to: f64, sr: f64) -> (f64, f64) {
+    const N: usize = 4096;
+    let at = |hz: f64| (hz * N as f64 / sr) as usize;
+    let mut sum = vec![0.0; N / 2];
+    for start in (0..=x.len() - N).step_by(N / 4) {
+        let p = power(&x[start..start + N]);
+        let whole: f64 = p[at(from)..at(to)].iter().sum();
+        sum.iter_mut().zip(&p).for_each(|(s, p)| *s += p / whole.max(1e-30));
+    }
+    let mut best = (0.0, 0.0);
+    for i in at(from)..at(to) {
+        let mut near = sum[(i as f64 * 0.84) as usize..(i as f64 * 1.19) as usize + 4].to_vec();
+        near.sort_by(f64::total_cmp);
+        let over = 0.5 * db(sum[i] / near[near.len() / 2]);
+        if over > best.0 {
+            best = (over, i as f64 * sr / N as f64);
+        }
+    }
+    best
+}
+
+/// Echo density (Abel and Huang, "A simple, robust measure of reverberation echo density", AES 2006): the
+/// share of samples outside one standard deviation, against that of noise. 1 is as dense as it gets.
+pub fn density(x: &[f32], at: usize, sr: f64) -> f64 {
+    let half = (0.012 * sr) as usize;
+    let window: Vec<(f64, f64)> = (0..2 * half)
+        .map(|i| {
+            let w = 0.5 - 0.5 * (TAU * i as f64 / (2 * half) as f64).cos();
+            (w, (at + i).checked_sub(half).and_then(|i| x.get(i)).map_or(0.0, |v| f64::from(*v)))
+        })
+        .collect();
+    let whole: f64 = window.iter().map(|(w, _)| w).sum();
+    let size = (window.iter().map(|(w, x)| w * x * x).sum::<f64>() / whole).sqrt();
+    window.iter().filter(|(_, x)| x.abs() > size).map(|(w, _)| w).sum::<f64>() / whole / 0.3173
+}
+
+/// Seconds for 60 dB, from what is left after each moment, between 5 and 35 dB down.
+pub fn t60(x: &[f32], sr: f64) -> f64 {
+    let mut left: Vec<f64> = x.iter().rev().scan(0.0, |s, v| Some({ *s += f64::from(*v).powi(2); *s })).collect();
+    left.reverse();
+    let when = |down: f64| left.iter().position(|v| 0.5 * db(v / left[0]) < -down).unwrap_or(left.len()) as f64 / sr;
+    2.0 * (when(35.0) - when(5.0))
+}
+
+/// The part of `x` between two frequencies an octave or so apart: two poles each, run twice.
+pub fn only(x: &[f32], hz: f64, sr: f64) -> Vec<f32> {
+    let mut y = x.to_vec();
+    let g = (std::f64::consts::PI * hz / sr).tan();
+    for _ in 0..2 {
+        let (mut a, mut b) = (0.0, 0.0);
+        let k = 0.7;
+        for v in &mut y {
+            let band = (a + (f64::from(*v) - b) * g) / (1.0 + g * (g + k));
+            let low = b + band * g;
+            (a, b) = (2.0 * band - a, 2.0 * low - b);
+            *v = (band * k) as f32;
+        }
+    }
+    y
+}
+
+/// A device with some knobs turned: `("room", &[("size", 0.3)])`.
+pub fn device(key: &str, knobs: &[(&str, f32)], sr: f64) -> Device {
+    let mut d = Device::new(key, sr).unwrap_or_else(|| panic!("no device called {key}"));
+    for (name, value) in knobs {
+        let knob = d.spec().knob(name).unwrap_or_else(|| panic!("{key} has no {name}"));
+        d.turn(knob, *value);
+    }
+    d
+}
+
+/// What a device makes of a sound, both sides fed alike.
+pub fn through(d: &mut Device, x: &[f32]) -> [Vec<f32>; 2] {
+    let (mut l, mut r) = (x.to_vec(), x.to_vec());
+    l.chunks_mut(64).zip(r.chunks_mut(64)).for_each(|(l, r)| d.process(l, r));
+    [l, r]
 }

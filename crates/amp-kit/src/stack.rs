@@ -1,4 +1,4 @@
-//! The tone controls of the five amps, as circuits.
+//! The tone controls of the amps, as circuits.
 
 use crate::circuit::{Linear, Net, GND, IN};
 use crate::AmpModel;
@@ -80,7 +80,17 @@ pub(crate) fn stack(model: AmpModel, k: &Knobs, sr: f64) -> Linear {
         AmpModel::SolidState => {
             Parts { source: 600.0, slope: 56e3, treble: (330.0 * PF, 250e3), bass: (100.0 * NF, 250e3), mid: (47.0 * NF, 15e3) }
         }
-        AmpModel::FlipTop => return two_knobs(k, sr),
+        // The small ones let more of the middle through; the bass one has its dip lower.
+        AmpModel::JazzCombo => {
+            Parts { source: 38e3, slope: 100e3, treble: (180.0 * PF, 250e3), bass: (68.0 * NF, 250e3), mid: (33.0 * NF, 50e3) }
+        }
+        AmpModel::Chime => {
+            Parts { source: 1.3e3, slope: 100e3, treble: (100.0 * PF, 1e6), bass: (22.0 * NF, 1e6), mid: (22.0 * NF, 25e3) }
+        }
+        AmpModel::BassHouse => {
+            Parts { source: 1.3e3, slope: 56e3, treble: (470.0 * PF, 250e3), bass: (100.0 * NF, 1e6), mid: (47.0 * NF, 25e3) }
+        }
+        AmpModel::FlipTop | AmpModel::BassTower => return two_knobs(k, sr),
     };
     usual(&parts, k, sr)
 }

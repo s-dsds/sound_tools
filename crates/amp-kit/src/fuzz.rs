@@ -33,6 +33,7 @@ struct Sound {
 }
 
 /// Fuzz pedal.
+#[derive(Clone)]
 pub struct Fuzz {
     sr: f64,
     target: FuzzSettings,

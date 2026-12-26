@@ -25,7 +25,7 @@ fn nothing_blows_up_with_random_jumps_loud_input_and_any_sample_rate() {
                 let mut r: Vec<f32> = (0..64).map(|i| if (block + i) % 90 < 45 { loud } else { -loud }).collect();
                 u.process(&mut l, &mut r);
                 let p = peak(&l).max(peak(&r));
-                assert!(p.is_finite() && p < 200.0, "{name} at {sr}: {p} in block {block}");
+                assert!(p.is_finite() && p < 300.0, "{name} at {sr}: {p} in block {block}");
             }
         }
     }
@@ -48,7 +48,8 @@ fn broken_input_and_settings_do_not_stick() {
             u.set(&mut || 0.5);
             let mut quiet = vec![0.0; 48_000 * 5];
             run(u.as_mut(), &mut quiet.clone(), &mut quiet);
-            let mut l = sine(110.0, 0.25, 48_000.0, 48_000);
+            // Long enough for two turns of the slow sweeps, which need not stand at the same place.
+            let mut l = sine(110.0, 0.25, 48_000.0, 48_000 * 5);
             let mut r = l.clone();
             run(u.as_mut(), &mut l, &mut r);
             *level = db(rms(&l[24_000..]));

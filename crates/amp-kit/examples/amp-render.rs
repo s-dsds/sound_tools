@@ -3,6 +3,8 @@
 //! `cargo run --release -p amp-kit --example amp-render -- <directory> [name part]`
 
 mod common;
+#[path = "common/rigs.rs"]
+mod rigs;
 use amp_kit::*;
 use common::*;
 use std::path::{Path, PathBuf};
@@ -239,13 +241,48 @@ fn fuzzed(dir: &Path) {
     }
 }
 
+/// Four bars for each instrument, and all rigs made for it.
+fn rigged(dir: &Path) {
+    let step = 60.0 / 78.0 / 4.0;
+    let bar = 16.0 * step;
+    let mut rng = Rng(31);
+    let mut parts: [Vec<f32>; 4] = std::array::from_fn(|_| frames(2.0 * bar + 2.0));
+    let [upright, offbeat, wacka, roots] = &mut parts;
+    for (i, key) in [28.0, 35.0, 33.0, 35.0, 28.0, 31.0, 33.0, 34.0].into_iter().enumerate() {
+        pluck(upright, i as f64 * 4.0 * step, midi(key), 0.42, 0.5, 0.25, SR);
+    }
+    for (at, key, length) in [(0.0, 28.0, 0.6), (5.0, 28.0, 0.2), (7.0, 31.0, 0.3), (10.0, 33.0, 0.3), (12.0, 28.0, 0.7)] {
+        for start in [0.0, bar] {
+            pluck(roots, start + at * step, midi(key), 0.45, length, 0.05, SR);
+        }
+    }
+    for i in 0..8 {
+        let notes = if i / 4 % 2 == 0 { [440.0, 523.25, 659.26, 880.0] } else { [392.0, 493.88, 587.33, 783.99] };
+        chord(offbeat, (i as f64 * 4.0 + 2.0) * step, &notes, 0.2, 0.08, 0.009, i % 2 == 1, SR);
+    }
+    for i in 0..32 {
+        let (t, up) = (i as f64 * step, i % 2 == 1);
+        match i % 16 {
+            0 | 7 | 10 => chord(wacka, t, &[261.63, 329.63, 392.0, 466.16], 0.2, 0.11, 0.008, up, SR),
+            _ => scratch(wacka, t, if i % 8 == 4 { 0.5 } else { 0.3 }, up, &mut rng, SR),
+        }
+    }
+    for rig in &rigs::RIGS {
+        let x = &parts[rig.instrument as usize];
+        let (mut l, mut r) = (x.clone(), x.clone());
+        rigs::play(rig.chain, &mut l, &mut r, SR, |_, _, _| {});
+        println!("{:20} for {:?}: {:+.1} dB against dry", rig.name, rig.instrument, db(rms(&l) / rms(x)));
+        save(dir, &format!("rig_{}", rig.key), [&l, &r], 10_000);
+    }
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let dir = PathBuf::from(args.next().unwrap_or_else(|| "amp-render".into()));
     let only = args.next().unwrap_or_default();
     std::fs::create_dir_all(&dir).expect("make the directory");
-    let all: [(&str, fn(&Path)); 6] =
-        [("tank", tank), ("skank", skank), ("wacka", wacka), ("roots", roots), ("dub", dub), ("fuzz", fuzzed)];
+    let all: [(&str, fn(&Path)); 7] =
+        [("tank", tank), ("skank", skank), ("wacka", wacka), ("roots", roots), ("dub", dub), ("fuzz", fuzzed), ("rig", rigged)];
     for (name, f) in all {
         if name.contains(&only) {
             f(&dir);

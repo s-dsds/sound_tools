@@ -45,7 +45,7 @@ struct Speakers {
     level: (f64, f64),
 }
 
-const SPEAKERS: [Speakers; 7] = [
+const SPEAKERS: [Speakers; CabKind::ALL.len() - 1] = [
     // 1x12 open: small, woody, honest.
     Speakers {
         bottom: (98.0, 1.1),
@@ -123,6 +123,50 @@ const SPEAKERS: [Speakers; 7] = [
         cable: 28.0,
         level: (42.0, 400.0),
     },
+    // 1x12 jazz: a heavy cone in a nearly closed little box, round and dark.
+    Speakers {
+        bottom: (78.0, 0.9),
+        back: (150.0, 0.5),
+        bells: [(190.0, 0.9, 1.5), (480.0, 0.9, -1.0), (900.0, 1.2, 1.0), (1700.0, 1.8, 2.0), (2500.0, 2.4, 1.5), (3600.0, 3.0, -2.0)],
+        top: 3700.0,
+        neighbour: (0.0, 0.0),
+        edge: -9.0,
+        cable: 90.0,
+        level: (120.0, 1500.0),
+    },
+    // 2x12 chime: light cones and strong magnets: they answer at once and ring softly at the top.
+    Speakers {
+        bottom: (86.0, 0.85),
+        back: (150.0, -2.0),
+        bells: [(200.0, 1.0, 1.0), (560.0, 1.1, -2.0), (1300.0, 1.6, 2.0), (2300.0, 2.2, 4.0), (3900.0, 2.6, 4.5), (5300.0, 3.0, 1.0)],
+        top: 6000.0,
+        neighbour: (0.38, 0.22),
+        edge: -11.0,
+        cable: 98.0,
+        level: (150.0, 1600.0),
+    },
+    // 4x15: a wardrobe of the sound systems: deep, broad, and it still says the notes.
+    Speakers {
+        bottom: (36.0, 0.85),
+        back: (100.0, 3.0),
+        bells: [(58.0, 0.9, 1.5), (210.0, 0.9, -1.0), (420.0, 1.0, -2.5), (900.0, 1.4, 1.5), (1700.0, 1.8, 2.0), (2600.0, 2.5, -2.0)],
+        top: 2700.0,
+        neighbour: (0.45, 0.3),
+        edge: -8.0,
+        cable: 38.0,
+        level: (45.0, 600.0),
+    },
+    // 1x18 folded: the way out is longer than the box is tall. Pushes from 38 to 130 Hz, honks a little, then ends.
+    Speakers {
+        bottom: (37.0, 1.1),
+        back: (170.0, 7.0),
+        bells: [(48.0, 1.2, 2.0), (82.0, 1.5, 2.0), (130.0, 2.0, 1.0), (260.0, 1.4, -3.0), (480.0, 1.6, 2.0), (1000.0, 1.6, -1.5)],
+        top: 1500.0,
+        neighbour: (0.0, 0.0),
+        edge: -6.0,
+        cable: 31.0,
+        level: (42.0, 300.0),
+    },
 ];
 
 /// Frames between new filters while a microphone moves.
@@ -137,7 +181,9 @@ struct Tuning {
     level: f64,
 }
 
-fn tune(kind: CabKind, mic: f64, sr: f64) -> Tuning {
+/// `age`: a cone that has been played for years is soft. It rings less, stops earlier and gently, and
+/// its edge gives, so that it goes a little deeper.
+fn tune(kind: CabKind, mic: f64, age: f64, sr: f64) -> Tuning {
     let Some(s) = (kind as usize).checked_sub(1).map(|i| &SPEAKERS[i]) else {
         return Tuning { c: [Coefs::FLAT; SECTIONS], level: 1.0 };
     };
@@ -146,17 +192,18 @@ fn tune(kind: CabKind, mic: f64, sr: f64) -> Tuning {
     // The right one hears peaks of its own: another spot of paper.
     const OTHER: [f64; BELLS] = [1.0, 1.0, 1.04, 0.955, 1.05, 0.96];
     let mut c = [Coefs::FLAT; SECTIONS];
-    c[0] = Coefs::high(s.bottom.0, s.bottom.1, sr);
-    c[1] = Coefs::low_shelf(s.back.0, s.back.1, sr);
+    c[0] = Coefs::high(s.bottom.0 * (1.0 - 0.08 * age), s.bottom.1, sr);
+    c[1] = Coefs::low_shelf(s.back.0, s.back.1 + 1.2 * age, sr);
     for (i, (hz, q, gain)) in s.bells.into_iter().enumerate() {
         // Off the middle the cone rings less at its highest peaks.
         let duller = if hz > 1500.0 { place.map(|p| 1.0 - 0.55 * p) } else { [1.0; 2] };
+        let (gain, q) = if hz > 1200.0 { (gain * (1.0 - 0.6 * age), q * (1.0 - 0.4 * age)) } else { (gain, q) };
         c[2 + i] = Coefs::bell([hz, hz * OTHER[i]], q, duller.map(|d| gain * if gain > 0.0 { d } else { 1.0 }), sr);
     }
     c[BELLS + 2] = Coefs::high_shelf(2300.0f64.min(0.8 * s.top), place.map(|p| s.edge * p.powf(1.2) + 2.0 * (1.0 - p)), sr);
     // Four poles that end the sound: steep, with a small shoulder.
-    let top = place.map(|p| s.top * (1.12 - 0.36 * p));
-    c[BELLS + 3] = Coefs::low(top, 1.15, sr);
+    let top = place.map(|p| s.top * (1.12 - 0.36 * p) * (1.0 - 0.28 * age));
+    c[BELLS + 3] = Coefs::low(top, 1.15 - 0.4 * age, sr);
     c[BELLS + 4] = Coefs::low(top.map(|t| t * 1.12), 0.62, sr);
     let mut t = Tuning { c, level: 1.0 };
     // Loudness with the microphones where they usually are, whatever the cabinet.
@@ -184,8 +231,8 @@ struct Bank {
 }
 
 impl Bank {
-    fn new(kind: CabKind, mic: f64, sr: f64) -> Self {
-        Self { kind, tuning: tune(kind, mic, sr), s: [Section::default(); SECTIONS], dull: Pair::ZERO }
+    fn new(kind: CabKind, mic: f64, age: f64, sr: f64) -> Self {
+        Self { kind, tuning: tune(kind, mic, age, sr), s: [Section::default(); SECTIONS], dull: Pair::ZERO }
     }
 
     fn run(&mut self, line: &Line, x: &[f32], y: &mut [Pair], to: Option<Tuning>, sr: f64) {
@@ -243,9 +290,11 @@ impl Bank {
 pub struct Cab {
     sr: f64,
     target: CabSettings,
+    old: f32,
     /// Direct at the end of the last block.
     now: Option<f64>,
     mic: f64,
+    age: f64,
     playing: Bank,
     /// The cabinet before, and how far the one playing has taken over from it.
     leaving: Option<(Bank, f64)>,
@@ -264,9 +313,11 @@ impl Cab {
         Self {
             sr,
             target: CabSettings::default(),
+            old: 0.0,
             now: None,
             mic: 0.35,
-            playing: Bank::new(CabKind::Off, 0.35, sr),
+            age: 0.0,
+            playing: Bank::new(CabKind::Off, 0.35, 0.0, sr),
             leaving: None,
             line: Line::new((0.002 * sr) as usize + MAX_BLOCK),
             cable: Line::new((0.002 * sr) as usize + MAX_BLOCK),
@@ -279,6 +330,12 @@ impl Cab {
 
     pub fn set(&mut self, settings: &CabSettings) {
         self.target = *settings;
+    }
+
+    /// 0..=1: new speakers, or some that have been played for decades. (Not in [`CabSettings`], so that
+    /// whoever has no use for it need not know.)
+    pub fn set_age(&mut self, age: f32) {
+        self.old = age;
     }
 
     /// `amp` is what the amp gives, `cable` the instrument as it went into the amp (it is mixed in
@@ -303,25 +360,26 @@ impl Cab {
         }
         let x = &x[..n];
 
-        let mic = unit(self.target.mic);
+        let (mic, age) = (unit(self.target.mic), unit(self.old));
         let to = unit(self.target.direct);
         let fresh = self.now.is_none();
         if fresh {
-            self.mic = mic;
-            self.playing = Bank::new(self.target.kind, mic, self.sr);
+            (self.mic, self.age) = (mic, age);
+            self.playing = Bank::new(self.target.kind, mic, age, self.sr);
             self.leaving = None;
         }
         let from = self.now.replace(to).unwrap_or(to);
-        let moved = dsp_kit::smooth::follow(self.mic, mic, 1.0 - (-(n as f64) / (LAG * self.sr)).exp(), 1e-3);
-        let moving = moved != self.mic;
-        self.mic = moved;
+        let share = 1.0 - (-(n as f64) / (LAG * self.sr)).exp();
+        let moved = [(self.mic, mic), (self.age, age)].map(|(now, to)| dsp_kit::smooth::follow(now, to, share, 1e-3));
+        let moving = moved != [self.mic, self.age];
+        [self.mic, self.age] = moved;
         if self.leaving.is_none() && self.playing.kind != self.target.kind {
-            let next = Bank::new(self.target.kind, self.mic, self.sr);
+            let next = Bank::new(self.target.kind, self.mic, self.age, self.sr);
             self.leaving = Some((std::mem::replace(&mut self.playing, next), 0.0));
         }
 
         let sr = self.sr;
-        let tuning = |bank: &Bank| moving.then(|| tune(bank.kind, moved, sr));
+        let tuning = |bank: &Bank| moving.then(|| tune(bank.kind, moved[0], moved[1], sr));
         let mut y = [Pair::ZERO; MAX_BLOCK];
         let to_now = tuning(&self.playing);
         self.playing.run(&self.line, x, &mut y[..n], to_now, sr);

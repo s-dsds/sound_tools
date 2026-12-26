@@ -313,19 +313,46 @@ fn speaker(s: &CabSettings, hz: f64) -> f64 {
 #[test]
 fn speakers_take_away_what_is_not_guitar_and_not_bass() {
     let at = |kind: CabKind, hz: f64| speaker(&CabSettings { kind, ..Default::default() }, hz);
-    for kind in [CabKind::Open1x12, CabKind::Open2x12, CabKind::Open4x10, CabKind::Closed4x12] {
+    for kind in [CabKind::Open1x12, CabKind::Open2x12, CabKind::Open4x10, CabKind::Closed4x12, CabKind::Chime2x12] {
         assert!(at(kind, 10_000.0) < -18.0, "{kind:?} fizzes: {:.0}", at(kind, 10_000.0));
         assert!(at(kind, 35.0) < -10.0, "{kind:?} rumbles: {:.0}", at(kind, 35.0));
         assert!(at(kind, 2800.0) > -3.0, "{kind:?} speaks: {:.0}", at(kind, 2800.0));
     }
     // Huge, not boomy: the low E is there, and nothing between it and 200 Hz stands out by much.
-    for kind in [CabKind::Bass1x15, CabKind::Bass8x10, CabKind::Scoop2x18] {
+    for kind in [CabKind::Bass1x15, CabKind::Bass8x10, CabKind::Scoop2x18, CabKind::Wall4x15, CabKind::Folded1x18] {
         let lows: Vec<f64> = [41.2, 55.0, 73.4, 98.0, 130.8, 196.0].map(|hz| at(kind, hz)).to_vec();
         let most = lows.iter().copied().fold(-99.0, f64::max);
         assert!(lows[0] > -6.0 && most < 6.0, "{kind:?}: {lows:.1?}");
         assert!(at(kind, 9000.0) < -20.0, "{kind:?}: {:.0}", at(kind, 9000.0));
     }
     assert!(at(CabKind::Closed4x12, 110.0) > at(CabKind::Open1x12, 110.0) + 1.0, "a closed box has a chest");
+}
+
+#[test]
+fn old_speakers_are_softer_and_old_tubes_give_in_sooner() {
+    let peaks = |age: f32, kind: CabKind| {
+        let mut u = Cab::new(SR);
+        u.set(&CabSettings { kind, ..Default::default() });
+        u.set_age(age);
+        // Once round, so that the filters are there.
+        u.process(&[0.0; 64], &[0.0; 64], &mut [0.0; 64], &mut [0.0; 64]);
+        move |hz: f32| u.curve(hz, 0)
+    };
+    for kind in [CabKind::Open2x12, CabKind::Chime2x12, CabKind::Bass8x10] {
+        let (new, old) = (peaks(0.0, kind), peaks(1.0, kind));
+        assert!(old(7000.0) < new(7000.0) - 5.0, "{kind:?}: {:.1} and {:.1}", old(7000.0), new(7000.0));
+        assert!((old(800.0) - new(800.0)).abs() < 1.5, "{kind:?} keeps its middle");
+    }
+    let third = |age: f32| {
+        let mut u = Amp::new(SR);
+        u.set(&AmpSettings { drive: 0.3, ..Default::default() });
+        u.set_age(age);
+        let mut x = sine(220.0, 0.25, SR, 48_000);
+        each(&mut x, |_, x| u.process(x));
+        let x = &x[24_000..];
+        db((tone(x, 440.0, SR).0 + tone(x, 660.0, SR).0) / tone(x, 220.0, SR).0)
+    };
+    assert!(third(1.0) > third(0.0) + 1.5, "{:.1} and {:.1}", third(1.0), third(0.0));
 }
 
 #[test]
