@@ -44,9 +44,10 @@ impl<'a> Act<'a> {
     }
 }
 
-/// The colours without a ground of its own: the pictures of the Rig page stand in wells there.
+/// The colours without a ground of their own, where the pictures of the Rig page stand in wells, and all in
+/// the one colour that light has here.
 pub fn bare(t: &Theme) -> Theme {
-    Theme { well: t.bg.alpha(0.0), ..*t }
+    Theme { well: t.bg.alpha(0.0), accent2: t.accent, ..*t }
 }
 
 macro_rules! of_sort {

@@ -100,7 +100,7 @@ impl Desk {
             let look = Look { on, kept, idle, light: self.glows(ctx, pad), hot: it.hovered, turn: self.turn(ctx) };
             face(ui, rect, pad, &look);
             if locks && (kept || idle.is_none()) {
-                lock_sign(ui, small, kept, on, latch.hovered);
+                lock_sign(ui, small, kept, on && index != DROP, latch.hovered);
             }
         }
     }
@@ -206,14 +206,16 @@ fn kick_sign(p: &mut Painter, c: Pos, ink: Color, look: &Look) {
     p.polyline(&points, 2.4, ink);
 }
 
-/// A small lock: closed while the pad stays on.
-fn lock_sign(ui: &mut Ui, rect: Rect, kept: bool, on: bool, hot: bool) {
+/// A small lock: closed while the pad stays on. `bright`: it lies on a pad that is lit.
+fn lock_sign(ui: &mut Ui, rect: Rect, kept: bool, bright: bool, hot: bool) {
     let t = ui.theme;
     let c = rect.center();
-    let lit = kept && !hot;
-    let ink = if on { if kept { t.bg } else { t.bg.alpha(0.5) } } else if hot { t.text } else { t.text_faint };
-    // On the dark pad of Drop the lock is not dark too.
-    let ink = if on && ui.theme.bg == t.bg && !lit && hot { t.text } else { ink };
+    let ink = match (bright, kept) {
+        (true, _) => t.bg.alpha(if kept || hot { 1.0 } else { 0.5 }),
+        (false, true) => t.accent,
+        (false, false) if hot => t.text,
+        _ => t.text_faint,
+    };
     ui.p.rrect(Rect::new(c.x - 6.0, c.y - 1.0, 12.0, 9.0), 2.0, ink);
     let up = if kept { 0.0 } else { 3.0 };
     ui.p.arc(Pos::new(c.x, c.y - 2.0 - up), 4.0, PI, TAU, 1.8, ink);

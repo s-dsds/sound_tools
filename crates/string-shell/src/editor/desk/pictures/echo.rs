@@ -103,11 +103,13 @@ fn floor(p: &mut Painter, rect: Rect, act: &Act, v: &View, seen: f32) {
     let name = RATE_LABELS.get(time).map_or_else(|| format!("{:.0} ms", set.get("free")), |l| (*l).to_owned());
     let strong = Text::new(13.0, s.ink(t.text).alpha(seen)).bold().align(Align::Center);
     let half = 0.5 * p.text_width(&name, strong) + 7.0;
+    let mut free = v.x0;
     for (beats, word) in MARKS {
         let x = v.x(beats);
         p.vline(x, v.floor, v.floor + 4.0, t.text_faint.alpha(seen));
         let wide = 0.5 * p.text_width(word, Text::new(10.0, t.text_faint));
-        if (x - here).abs() > half + wide && x + wide < rect.right() {
+        if (x - here).abs() > half + wide && x - wide >= free && x + wide < rect.right() {
+            free = x + wide + 6.0;
             caption(p, Pos::new(x, v.floor + 12.0), word, Align::Center, t.text_faint.alpha(seen));
         }
     }
@@ -139,7 +141,11 @@ fn tunnel(p: &mut Painter, rect: Rect, act: &Act, v: &View, seen: f32) {
     }
     let mut body = upper.clone();
     body.extend(upper.iter().rev().map(|at| Pos::new(at.x, 2.0 * v.axis - at.y)));
-    p.polygon(&body, s.accent().alpha(0.26 * seen));
+    p.polygon(&body, s.accent().alpha(0.22 * seen));
+    // Brighter in the middle.
+    let core = |at: &Pos, side: f32| Pos::new(at.x, v.axis + 0.42 * side * (v.axis - at.y));
+    let body: Vec<Pos> = upper.iter().map(|at| core(at, -1.0)).chain(upper.iter().rev().map(|at| core(at, 1.0))).collect();
+    p.polygon(&body, s.accent().alpha(0.34 * seen));
     p.line(Pos::new(v.x0, v.axis), Pos::new(v.x0 + 0.93 * v.w, v.axis), 1.0, s.accent().alpha(0.5 * seen));
 
     for (n, x, loud) in &rings {
@@ -194,7 +200,7 @@ fn circle(p: &mut Painter, rect: Rect, act: &Act, seen: f32) {
     widgets::glow(p, head, 18.0 + 26.0 * light, s.accent().alpha((0.3 + 0.7 * light) * seen));
     p.circle_stroke(head, 9.0 + 5.0 * light, 2.4, shining(s.accent(), light).alpha(seen));
     p.text(Pos::new(c.x, c.y - 8.0), "Held", Text::new(15.0, t.text.alpha(seen)).bold().align(Align::Center));
-    let words = if s.m.sounds { "going round" } else { "nothing on the tape" };
+    let words = if levels.iter().any(|v| *v > 1e-3) { "going round" } else { "nothing on the tape" };
     p.text(Pos::new(c.x, c.y + 11.0), words, Text::new(11.0, t.text_dim.alpha(seen)).align(Align::Center));
 }
 

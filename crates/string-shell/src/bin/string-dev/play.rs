@@ -124,14 +124,19 @@ impl Performance {
 }
 
 /// What the engine tells while it plays `notes`, from the start until `seconds` are over, with the pitch
-/// wheel at `wheel`.
-pub fn play(core: &Core, notes: &[RenderNote], bpm: f64, seconds: f64, wheel: f32) -> Vec<Telemetry> {
+/// wheel at `wheel`. `turns`: parameters to turn on the way, and when.
+pub fn play(core: &Core, notes: &[RenderNote], bpm: f64, (seconds, turns): (f64, &[(usize, f64, f64)]), wheel: f32) -> Vec<Telemetry> {
     let mut it = Performance::new(core, notes, bpm);
     it.player.engine.pitch_bend(wheel);
     let mut told = Vec::new();
     while told.len() < (seconds * REPORTS).ceil().max(1.0) as usize {
         let next = ((told.len() + 1) as f64 / REPORTS).min(seconds.max(0.01));
         while (it.done as f64) < next * SAMPLE_RATE {
+            let now = it.done as f64 / SAMPLE_RATE;
+            for (index, value, _) in turns.iter().filter(|(.., at)| (now..now + PART as f64 / SAMPLE_RATE).contains(at)) {
+                core.param_set(*index, *value);
+                it.player.receive(core);
+            }
             it.part();
         }
         told.push(it.player.engine.telemetry());

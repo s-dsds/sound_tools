@@ -120,7 +120,14 @@ impl super::Page for Desk {
             let Some(model) = ctx.doc.rig.device(place) else { continue };
             match cast.seats[place] {
                 Some(Seat::Picture(rect)) => self.picture(ui, ctx, rect, place, &model),
-                Some(Seat::Disc(c)) => self.disc(ui, ctx, c, place, &model),
+                Some(Seat::Disc(c)) => {
+                    let all: Vec<usize> = cast.sharers(c).collect();
+                    if all.len() == 1 {
+                        self.disc(ui, ctx, c, place, &model);
+                    } else if all[0] == place {
+                        self.discs(ui, ctx, c, &all);
+                    }
+                }
                 None => {}
             }
         }
@@ -247,13 +254,35 @@ impl Desk {
         ui.p.circle(c, 3.0, if on { t.accent.alpha(0.4 + 0.6 * light) } else { t.text_faint });
         let name = names::box_name(&ctx.doc.rig, place).unwrap_or_else(|| model.name.to_owned());
         let style = Text::new(10.0, if on { t.text_dim } else { t.text_faint }).align(Align::Center);
-        widgets::text_in(&mut ui.p, Rect::new(c.x - 32.0, c.y + r + 3.0, 64.0, 13.0), &name, style);
+        widgets::text_in(&mut ui.p, Rect::new(c.x - 52.0, c.y + r + 3.0, 104.0, 13.0), &name, style);
         if it.hovered {
             ui.set_cursor(MouseCursor::Hand);
             ctx.say(format!("{name}: {}  \u{b7}  Click: turn it {}  \u{b7}  All its knobs are on the Rig page", model.hint, if on { "off" } else { "on" }));
         }
         if it.clicked {
             ctx.set(box_at(place, 0), if on { 0.0 } else { 1.0 });
+        }
+    }
+
+    /// Several of them, one behind the other or side by side: how, the Rig page shows.
+    fn discs(&mut self, ui: &mut Ui, ctx: &mut Ctx, c: Pos, all: &[usize]) {
+        let t = ui.theme;
+        let r = cast::DISC;
+        let loud = all.iter().map(|place| self.alive.boxes[*place].output).fold(0.0, f32::max);
+        let light = super::rig::alive::glow(loud);
+        let it = ui.interact(Ui::id_n(Ui::id("desk-disc"), all[0]), Rect::new(c.x - r, c.y - r, 2.0 * r, 2.0 * r));
+        ui.p.circle_stroke(c, r + 4.0, 1.4, t.accent.alpha(0.20 + 0.35 * light));
+        ui.p.circle(c, r, if it.hovered { t.control_hover } else { t.panel });
+        ui.p.circle_stroke(c, r, 1.6, t.accent.mix(t.text, 0.4 * light).alpha(0.35 + 0.65 * light));
+        ui.p.text(c, &all.len().to_string(), Text::new(12.0, t.text).bold().align(Align::Center));
+        ui.p.text(Pos::new(c.x, c.y + r + 13.0), "boxes", Text::new(10.0, t.text_dim).align(Align::Center));
+        if it.hovered {
+            ui.set_cursor(MouseCursor::Hand);
+            let names: Vec<_> = all.iter().filter_map(|place| names::box_name(&ctx.doc.rig, *place)).collect();
+            ctx.say(format!("{}  \u{b7}  Click: to the Rig page, where each of them is", names.join(", ")));
+        }
+        if it.clicked {
+            ctx.wish = Some(super::Wish::Page(Tab::Rig));
         }
     }
 

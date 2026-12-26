@@ -2,7 +2,7 @@
 //!
 //! string-dev --kind upright|offbeat|wacka|roots|dubwise [--snapshot OUT.png] [--preset NAME]
 //!   [--file PRESET] [--rig WIRES] [--presets DIR] [--list] [--set PARAM=VALUE]... [--play NOTES] [--bpm BPM]
-//!   [--at SECONDS] [--wheel BEND] [--pretend CHORD] [--groove] [--page play|rig|groove|desk]
+//!   [--at SECONDS] [--then PARAM=VALUE@SECONDS]... [--wheel BEND] [--pretend CHORD] [--groove] [--page play|rig|groove|desk]
 //!   [--open presets] [--do ACTS] [--live] [--cost] [--tell]
 //!
 //! `--rig "in > phaser > tape_echo*0.4 > out | in > out"` wires devices, by their keys, before anything is set;
@@ -14,7 +14,8 @@
 //! `--play "45@0=2*80 57+60+64@2"` plays notes through a real engine: keys, the beat they start at
 //! (0), the beats they are held (1), how hard in percent (80). The song runs at `--bpm` (100). The
 //! window shows how it looks `--at` seconds from the start (0.3), having watched all that came
-//! before, with the pitch wheel at `--wheel` (0, -1 to 1); `--tell` prints it instead. `--pretend Am7`
+//! before, with the pitch wheel at `--wheel` (0, -1 to 1); `--then desk_hold=1@1.2` turns something on the
+//! way; `--tell` prints it instead. `--pretend Am7`
 //! shows made-up hands and strings instead. `--groove` puts a pattern in slot A and turns it on.
 //!
 //! User presets are looked for in `--presets`, by default a folder under the system's temporary
@@ -81,6 +82,7 @@ fn main() {
     let (mut kind, mut snapshot, mut preset, mut file, mut list) = (Kind::Upright, None, None, None, false);
     let mut folder = std::env::temp_dir().join("string-dev-presets");
     let mut wires = None;
+    let mut turns: Vec<(String, f64, f64)> = Vec::new();
     let (mut sets, mut notes): (Vec<(String, f64)>, Vec<RenderNote>) = (Vec::new(), Vec::new());
     let (mut at, mut bpm, mut wheel, mut tell, mut timed) = (0.3, 100.0, 0.0, false, false);
     let (
@@ -103,6 +105,12 @@ fn main() {
                 let v = value("PARAM=VALUE");
                 let (key, number) = v.split_once('=').expect("--set needs PARAM=VALUE");
                 sets.push((key.to_owned(), number.parse().expect("--set needs a number")));
+            }
+            "--then" => {
+                let v = value("PARAM=VALUE@SECONDS");
+                let (key, v) = v.split_once('=').expect("--then needs PARAM=VALUE@SECONDS");
+                let (number, when) = v.split_once('@').expect("--then needs PARAM=VALUE@SECONDS");
+                turns.push((key.to_owned(), number.parse().expect("a number"), when.parse().expect("seconds")));
             }
             "--play" => notes = play::score(&value("notes")),
             "--pretend" => chord = Some(value("a chord name")),
@@ -154,17 +162,18 @@ fn main() {
             p.grooves[0] = play::groove(kind);
         });
     }
+    let index = |key: &str| core.params.index_of_key(key).unwrap_or_else(|| panic!("no parameter {key}"));
     for (key, value) in sets {
-        let index = core.params.index_of_key(&key).unwrap_or_else(|| panic!("no parameter {key}"));
-        core.param_set(index, value);
+        core.param_set(index(&key), value);
     }
+    let turns: Vec<(usize, f64, f64)> = turns.iter().map(|(key, value, when)| (index(key), *value, *when)).collect();
     let stop = Arc::new(AtomicBool::new(false));
     let (mut engine, mut told) = (None, Vec::new());
     match (&chord, alive) {
         (Some(chord), false) => {
             told = (1..=19).map(|k| play::pretend(kind, chord, f64::from(k) / play::REPORTS, pattern)).collect();
         }
-        (None, false) if !notes.is_empty() => told = play::play(&core, &notes, bpm, at, wheel),
+        (None, false) if !notes.is_empty() => told = play::play(&core, &notes, bpm, (at, &turns), wheel),
         (None, false) => {}
         (chord, true) => {
             let (core, stop, chord) = (core.clone(), Arc::clone(&stop), chord.clone());

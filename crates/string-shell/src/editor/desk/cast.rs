@@ -1,5 +1,5 @@
 //! Who is on the stage: the boxes that make the sound of a rig, in the order it goes through them, the echo
-//! first and largest. At most five are pictures; what else is wired in stands between them as a small disc, so
+//! first and largest. At most five are pictures; what else is wired in between two of them is one small disc, so
 //! that no beam of light leads anywhere it does not.
 
 use string_engine::rig::{Category, End, Model, BOXES};
@@ -60,6 +60,7 @@ impl Sort {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Seat {
     Picture(Rect),
+    /// Shared by all between the same two pictures.
     Disc(Pos),
 }
 
@@ -73,6 +74,8 @@ pub struct Cast {
     pub axis: f32,
     /// In the order of the sound.
     pub order: Vec<usize>,
+    /// For each of them the how manieth it is on the stage: those that share a disc are one.
+    steps: Vec<isize>,
     pub seats: [Option<Seat>; BOXES],
     /// How many lanes of light there are over the pictures and under them.
     pub lanes: [usize; 2],
@@ -110,7 +113,8 @@ impl Cast {
 
         let column = |x: f32| Rect::new(x, stage.y + 30.0, COLUMN, stage.h - 58.0);
         let (into, out) = (column(stage.x + 24.0), column(stage.right() - 24.0 - COLUMN));
-        let mut it = Self { stage, into, out, axis: 0.0, order, seats: [None; BOXES], lanes: [0; 2] };
+        let mut it = Self { stage, into, out, axis: 0.0, order, seats: [None; BOXES], steps: Vec::new(), lanes: [0; 2] };
+        it.steps = it.steps(shown);
         it.lanes = it.count(rig);
 
         let top = stage.y + AIR + if it.lanes[0] > 0 { 26.0 + LANE * it.lanes[0] as f32 } else { 0.0 };
@@ -120,17 +124,13 @@ impl Cast {
 
         let count = best.len();
         // Before each picture, and after the last: who stands there as a disc.
-        let mut between: Vec<Vec<usize>> = vec![Vec::new(); count + 1];
+        let mut between = vec![false; count + 1];
         let mut passed = 0;
         for i in 0..it.order.len() {
-            if shown(i) {
-                passed += 1;
-            } else {
-                between[passed].push(i);
-            }
+            if shown(i) { passed += 1 } else { between[passed] = true }
         }
         let gap: f32 = [0.0, 112.0, 100.0, 84.0, 68.0, 58.0][count];
-        let gaps: Vec<f32> = between.iter().map(|discs| if discs.is_empty() { gap } else { gap.max(40.0) + DISCS }).collect();
+        let gaps: Vec<f32> = between.iter().map(|disc| if *disc { gap.max(40.0) + DISCS } else { gap }).collect();
         let mut first = true;
         let sizes: Vec<(f32, f32)> = (0..it.order.len())
             .filter(|i| shown(*i))
@@ -144,41 +144,59 @@ impl Cast {
         let room = out.x - into.right() - gaps.iter().sum::<f32>();
         let unit = room.max(60.0) / sizes.iter().map(|s| s.0).sum::<f32>().max(1.0);
         let (mut x, mut k) = (into.right(), 0);
-        for i in 0..=it.order.len() {
-            // In front of each picture its discs.
-            let picture = i < it.order.len() && shown(i);
-            if picture || i == it.order.len() {
-                let discs = &between[k];
-                for (n, d) in discs.iter().enumerate() {
-                    // The first on the axis, others below and above it in turn.
-                    let step = (n as f32 / 2.0).ceil() * if n % 2 == 1 { 1.0 } else { -1.0 };
-                    let far = (0.5 * high - DISC - 8.0).max(0.0) / (discs.len() as f32 / 2.0).ceil().max(1.0);
-                    let at = Pos::new(x + 0.5 * gap.max(40.0) + 4.0, it.axis + step * far.min(76.0));
-                    it.seats[it.order[*d]] = Some(Seat::Disc(at));
-                }
+        for i in 0..it.order.len() {
+            it.seats[it.order[i]] = Some(if shown(i) {
                 x += gaps[k];
-            }
-            if picture {
                 let (w, h) = (sizes[k].0 * unit, sizes[k].1 * high);
-                it.seats[it.order[i]] = Some(Seat::Picture(Rect::new(x, it.axis - 0.5 * h, w, h)));
+                let rect = Rect::new(x, it.axis - 0.5 * h, w, h);
                 x += w;
                 k += 1;
-            }
+                Seat::Picture(rect)
+            } else {
+                Seat::Disc(Pos::new(x + 0.5 * gaps[k], it.axis))
+            });
         }
         it
+    }
+
+    fn steps(&self, shown: impl Fn(usize) -> bool) -> Vec<isize> {
+        let mut step = -1;
+        (0..self.order.len())
+            .map(|i| {
+                step += isize::from(i == 0 || shown(i) || shown(i - 1));
+                step
+            })
+            .collect()
     }
 
     /// Where something stands in the order of the sound: the way in before all, the way out after them.
     fn rank(&self, end: End) -> Option<isize> {
         match end {
             End::Input(_) => Some(-1),
-            End::Box(b) => self.order.iter().position(|place| *place == usize::from(b)).map(|i| i as isize),
-            End::Output => Some(self.order.len() as isize),
+            End::Box(b) => self.order.iter().position(|place| *place == usize::from(b)).map(|i| self.steps[i]),
+            End::Output => Some(self.steps.last().map_or(0, |last| last + 1)),
         }
+    }
+
+    /// Who shares the disc at a place, in the order of the sound; it is drawn by the first of them.
+    pub fn sharers(&self, at: Pos) -> impl Iterator<Item = usize> + '_ {
+        self.order.iter().copied().filter(move |place| self.seats[*place] == Some(Seat::Disc(at)))
+    }
+
+    /// Whether a cable stays inside one disc.
+    fn is_inside(&self, from: End, to: End) -> bool {
+        let disc = |end: End| match end {
+            End::Box(b) => self.seats[usize::from(b)].filter(|seat| matches!(seat, Seat::Disc(_))),
+            _ => None,
+        };
+        disc(from).is_some() && disc(from) == disc(to)
     }
 
     pub fn route(&self, from: End, to: End) -> Option<Route> {
         let (a, b) = (self.rank(from)?, self.rank(to)?);
+        if self.is_inside(from, to) {
+            return None;
+        }
         Some(match b - a {
             // Straight through is the dry way: it goes over the stage, for all to see.
             _ if self.order.is_empty() => Route::Direct,
@@ -245,7 +263,7 @@ mod tests {
                 };
                 assert!(rect.y >= STAGE.y && rect.bottom() <= STAGE.bottom(), "{:?}: {rect:?}", board.rig.name);
                 assert!(rect.w >= 26.0 && rect.h >= 26.0, "{:?}: {rect:?}", board.rig.name);
-                for other in &taken {
+                for other in taken.iter().filter(|other| !(matches!(seat, Seat::Disc(_)) && **other == rect)) {
                     let over = rect.intersect(other);
                     assert!(over.w <= 0.0 || over.h <= 0.0, "{:?}: {rect:?} on {other:?}", board.rig.name);
                 }
@@ -266,6 +284,8 @@ mod tests {
         let pictures: Vec<&str> = cast.order.iter().filter(|i| cast.picture(**i).is_some()).map(|i| rig.device(*i).unwrap().key).collect();
         assert_eq!(pictures, ["tape_echo", "spring", "big_knob", "plate", "room"]);
         assert_eq!(cast.seats.iter().flatten().count(), 8);
+        // Two of the three others stand between the same two pictures.
+        assert_eq!(cast.sharers(Pos::new(-1.0, -1.0)).count(), 0);
         assert!(cast.seats[usize::from(alone)].is_none(), "nothing goes into it, and nothing comes out");
     }
 
