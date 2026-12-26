@@ -28,7 +28,11 @@ fn moves(ctx: &Ctx, hand: usize) -> Option<(String, String)> {
             Some(match c.to {
                 End::Output if matches!(c.from, End::Input(_)) => ("Dry".to_owned(), "level".to_owned()),
                 End::Output => (ctx.end_name(c.from), "out".to_owned()),
-                to => (ctx.end_name(to), "in".to_owned()),
+                to => {
+                    let ways_in = rig.cables.iter().flatten().filter(|other| other.to == to).count();
+                    let of = if ways_in > 1 { format!("from {}", ctx.end_name(c.from)) } else { "in".to_owned() };
+                    (ctx.end_name(to), of)
+                }
             })
         }
     }

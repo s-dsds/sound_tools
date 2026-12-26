@@ -62,15 +62,19 @@ macro_rules! of_sort {
     };
 }
 
-/// Whether there is room for more than a sign of what it is.
-fn is_large(rect: Rect) -> bool {
-    rect.w >= 130.0 && rect.h >= 90.0
+/// Whether there is room for more than a sign of what it is. Some pictures of the Rig page are two side by side.
+fn is_large(rect: Rect, model: &Model) -> bool {
+    rig::has_room(rect) && rect.h >= 90.0 && (is_single(model) || rect.w >= 300.0)
+}
+
+fn is_single(model: &Model) -> bool {
+    sort(model) == Sort::Sweep || matches!(model.key, "console" | "wah")
 }
 
 /// What a picture takes of the room there is: some look stretched if they are higher than wide.
 pub fn room(rect: Rect, model: &Model) -> Rect {
     match sort(model) {
-        Sort::Sweep | Sort::Other if is_large(rect) => rect.centered(rect.w, rect.h.min(0.85 * rect.w)),
+        Sort::Sweep | Sort::Other if is_large(rect, model) => rect.centered(rect.w, rect.h.min(if is_single(model) { 0.85 } else { 0.45 } * rect.w)),
         Sort::Sweep | Sort::Other => {
             let w = rect.w.min(2.3 * rect.h);
             rect.centered(w, (w / 2.3).max(20.0).min(rect.h))
@@ -81,7 +85,7 @@ pub fn room(rect: Rect, model: &Model) -> Rect {
 
 pub fn draw(p: &mut Painter, rect: Rect, act: &Act) {
     of_sort!(act, draw(p, rect, act), {
-        if is_large(rect) {
+        if is_large(rect, act.s.model) {
             rig::large(p, rect, &act.s);
         } else {
             rig::small(p, rect, &act.s);
@@ -90,7 +94,7 @@ pub fn draw(p: &mut Painter, rect: Rect, act: &Act) {
 }
 
 pub fn dots(rect: Rect, act: &Act) -> Vec<Dot> {
-    of_sort!(act, dots(rect, act), if is_large(rect) { rig::dots(rect, &act.at_rest()) } else { Vec::new() })
+    of_sort!(act, dots(rect, act), if is_large(rect, act.s.model) { rig::dots(rect, &act.at_rest()) } else { Vec::new() })
 }
 
 /// What the knobs are to be when dot `which` is pulled to a place.
@@ -209,6 +213,18 @@ mod tests {
                 }
             }
         });
+    }
+
+    #[test]
+    fn what_is_shown_large_has_the_room_it_needs() {
+        for model in models() {
+            for w in 60..400 {
+                let rect = Rect::new(0.0, 0.0, w as f32, 300.0);
+                let taken = room(rect, &model);
+                assert!(!is_large(taken, &model) || rig::has_room(taken), "{} at {w}", model.key);
+                assert!(rect.contains(taken.center()) && taken.w <= rect.w);
+            }
+        }
     }
 
     #[test]

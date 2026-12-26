@@ -14,6 +14,11 @@ const LANE: f32 = 17.0;
 /// Radius of a disc, and the room between two pictures that have any.
 pub const DISC: f32 = 13.0;
 const DISCS: f32 = 74.0;
+/// From a picture to the line on which the ends of its beams are pulled, and from one end to the next.
+pub const BESIDE: f32 = 21.0;
+pub const ASIDE: f32 = 15.0;
+/// In which a beam gets from its lane to its end.
+pub const TURN: f32 = 46.0;
 /// Width of the beams at both ends of the stage.
 const COLUMN: f32 = 44.0;
 
@@ -130,7 +135,10 @@ impl Cast {
             if shown(i) { passed += 1 } else { between[passed] = true }
         }
         let gap: f32 = [0.0, 112.0, 100.0, 84.0, 68.0, 58.0][count];
-        let gaps: Vec<f32> = between.iter().map(|disc| if *disc { gap.max(40.0) + DISCS } else { gap }).collect();
+        let mut gaps: Vec<f32> = between.iter().map(|disc| if *disc { gap.max(40.0) + DISCS } else { gap }).collect();
+        for (k, i) in (0..it.order.len()).filter(|i| shown(*i)).enumerate().filter(|(_, i)| sorts[*i].is_sent()) {
+            gaps[k] = gaps[k].max(it.approach(rig, End::Box(it.order[i] as u8)));
+        }
         let mut first = true;
         let sizes: Vec<(f32, f32)> = (0..it.order.len())
             .filter(|i| shown(*i))
@@ -157,6 +165,13 @@ impl Cast {
             });
         }
         it
+    }
+
+    /// Room for all that arrives before an echo or a room, ends to pull side by side and beams that come up to them.
+    fn approach(&self, rig: &Rig, to: End) -> f32 {
+        let routes: Vec<Route> = rig.cables.iter().flatten().filter(|c| c.to == to).filter_map(|c| self.route(c.from, c.to)).collect();
+        let ends = BESIDE + ASIDE * routes.len().clamp(1, 3) as f32 - ASIDE;
+        ends + if routes.iter().any(|r| *r != Route::Direct) { TURN + 6.0 } else { 24.0 }
     }
 
     fn steps(&self, shown: impl Fn(usize) -> bool) -> Vec<isize> {
@@ -303,6 +318,21 @@ mod tests {
         rig.connect(End::Box(place), End::Output, 1.0);
         let rect = Cast::of(&rig, STAGE).picture(0).unwrap();
         assert!(rect.w > 850.0 && rect.h > 400.0, "{rect:?}");
+    }
+
+    #[test]
+    fn what_arrives_at_an_echo_stays_off_the_picture_before_it() {
+        for board in all() {
+            let cast = Cast::of(&board.rig, STAGE);
+            let open = std::array::from_fn(|i| board.rig.cables[i].map_or(0.0, |c| c.gain));
+            let ways = super::super::ways::ways(&board.rig, &cast, &open, &[false; CABLES]);
+            for way in ways.iter().filter(|way| way.track.is_some()) {
+                let end = way.end().unwrap();
+                for other in cast.order.iter().filter_map(|i| cast.picture(*i)).filter(|r| r.x < end.x) {
+                    assert!(end.x - 9.0 > other.right(), "{:?}: {end:?} on {other:?}", board.rig.name);
+                }
+            }
+        }
     }
 
     #[test]

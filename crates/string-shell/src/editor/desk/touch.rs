@@ -55,7 +55,13 @@ pub fn parts(rect: Rect, model: &Model, mixes: bool) -> Parts {
 pub fn mix_of(ctx: &Ctx, place: usize, model: &Model) -> Option<usize> {
     let k = model.knob("mix").filter(|_| sort(model).is_sent())?;
     let index = box_at(place, k + 1);
-    (ctx.value(index) < 0.995 || !ctx.doc.rig.around(place)).then_some(index)
+    if ctx.value(index) < 0.995 {
+        return Some(index);
+    }
+    // All of it is wet. As if every cable were open: some wait to be thrown at.
+    let mut rig = ctx.doc.rig;
+    rig.cables.iter_mut().flatten().filter(|c| c.gain <= 0.0).for_each(|c| c.gain = 1.0);
+    (!rig.around(place)).then_some(index)
 }
 
 impl Desk {

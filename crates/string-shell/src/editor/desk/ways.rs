@@ -1,7 +1,7 @@
 //! The ways of the sound as beams of light: as wide as they are open, as bright as what goes through them, and
 //! the light takes its time. The end of one that leads into an echo or a room is pulled up and down.
 
-use super::cast::{Cast, Route, Seat, DISC};
+use super::cast::{Cast, Route, Seat, ASIDE, BESIDE, DISC, TURN};
 use super::past::{Of, Past};
 use super::{Desk, Mood};
 use crate::core::Nudge;
@@ -14,8 +14,6 @@ use ui_kit::{Color, Interaction, MouseCursor, Painter, Pos, Rect, Shade, Theme, 
 
 /// How far light gets in a second, in pixels: seen to move, and yet there with the sound.
 const SPEED: f32 = 2600.0;
-/// Between a picture and the line on which the ends of its beams are pulled.
-const BESIDE: f32 = 21.0;
 /// Radius of such an end.
 const END: f32 = 7.5;
 /// Longest piece of a beam that is of one brightness.
@@ -105,8 +103,7 @@ fn sway(path: &mut Vec<Pos>, to: Pos) {
 }
 
 fn route(cast: &Cast, way: Route, a: Pos, b: Pos, lane: usize) -> Vec<Pos> {
-    // Room for a beam to leave its lane.
-    let turn = 46.0;
+    let turn = TURN;
     let mut path = vec![a];
     match way {
         Route::Direct if (a.y - b.y).abs() < 0.5 => straight(&mut path, b),
@@ -157,7 +154,7 @@ pub fn ways(rig: &Rig, cast: &Cast, open: &[f32; CABLES], dry: &[bool; CABLES]) 
             End::Box(b) => match cast.seats[usize::from(b)] {
                 Some(Seat::Picture(r)) if is_sent(rig, c.to) => {
                     let line = Track::beside(r);
-                    aside = 15.0 * arrived[usize::from(b)].min(2) as f32;
+                    aside = ASIDE * arrived[usize::from(b)].min(2) as f32;
                     arrived[usize::from(b)] += 1;
                     track = Some(line);
                     Pos::new(line.x - aside, line.y(open[cable]))

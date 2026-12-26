@@ -149,7 +149,7 @@ pub fn small(p: &mut Painter, rect: Rect, scene: &Scene) {
 }
 
 /// Whether there is room for one of the large pictures; without it nothing is drawn nor to be dragged.
-fn has_room(rect: Rect) -> bool {
+pub fn has_room(rect: Rect) -> bool {
     rect.w >= 160.0 && rect.h >= 60.0
 }
 
