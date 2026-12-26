@@ -108,7 +108,8 @@ mod tests {
     #[test]
     fn a_tail_is_as_long_as_its_longest_way() {
         let mut b = Board::EMPTY;
-        let echo = b.put("tape_echo", (0.0, 0.0), &[("feedback", 0.45), ("mix", 1.0)]).unwrap();
+        let dotted = RATE_BEATS.iter().position(|beats| *beats == 1.5).unwrap() as f32;
+        let echo = b.put("tape_echo", (0.0, 0.0), &[("time", dotted), ("feedback", 0.45), ("mix", 1.0)]).unwrap();
         let tank = b.put("spring", (0.0, 0.0), &[("decay", 3.0), ("mix", 1.0)]).unwrap();
         b.rig.connect(End::Input(0), End::Output, 1.0);
         assert_eq!(seconds(&b, [0.0; 2]), Some(0.0));
