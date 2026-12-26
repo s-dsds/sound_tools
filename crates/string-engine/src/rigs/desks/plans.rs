@@ -374,12 +374,12 @@ pub const PLANS: &[Plan] = &[
         about: "The echoes go round through a cut and a slow deep phaser: let them run and they start to sing. For one track.",
         boxes: &[
             ("cut", "isolator", "low=0 mid=0.55 highpass=250_Hz"),
-            ("echo", "buckets", "time=1/4. feedback=0.1 tone=0.5 wear=0.4 duck=0.3 width=0.5 mix=1"),
+            ("echo", "buckets", "time=1/4. feedback=0.1 tone=0.3 wear=0.4 duck=0.4 width=0.5 mix=1"),
             ("phase", "phaser", "voice=Deep_Twin rate=0.06 depth=0.9 feedback=0.4 width=0.6"),
             ("plate", "plate", "decay=2.6 damper=0.5 lowcut=400 mix=1"),
         ],
         cables: "in > out | in > cut > echo*0.68 > phase > out | phase > plate*0.4 > out*0.4 | phase > echo*0.5",
-        hands: [("cut > echo", 1.2), ("phase > echo", 1.15)],
+        hands: [("cut > echo", 1.2), ("phase > echo", 1.85)],
         values: &[],
     },
     Plan {
