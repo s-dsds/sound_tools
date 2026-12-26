@@ -1,0 +1,156 @@
+//! What hits: a stick, a beater, a finger. It is a small mass that meets the drum through a spring
+//! that hardens as it is squeezed and gives back a little less than it took. The drum moves under
+//! it, so how long it stays, how sharp the blow is and whether it touches twice come out by themselves.
+
+/// One thing that hits.
+#[derive(Clone, Copy, Debug)]
+pub struct Hitter {
+    /// Kilograms at the point that lands.
+    pub mass: f32,
+    /// Newtons per metre when barely touching, and how fast that grows with the squeeze (N/m²).
+    pub spring: f32,
+    pub hardening: f32,
+    /// Seconds per metre: how much stiffer it is going in than coming out.
+    pub loss: f32,
+    /// Metres per second when it lands.
+    pub speed: f32,
+    /// Newtons that keep pressing it on, and how long (seconds) before they let go.
+    pub press: f32,
+    pub hold: f32,
+}
+
+/// A blow going on.
+#[derive(Clone, Copy, Debug)]
+pub struct Contact {
+    what: Hitter,
+    /// How far it has come since it first touched, and how fast it goes.
+    z: f32,
+    v: f32,
+    /// How deep the spring was squeezed a frame ago.
+    squeeze: f32,
+    dt: f32,
+    /// How far spring and drum give way in a frame per newton.
+    give: f32,
+    left: f32,
+    /// Seconds since it touched, and since it last did.
+    age: f32,
+    away: f32,
+    over: bool,
+}
+
+/// A stick that has been off the drum for so long (seconds) is back in the hand.
+const GONE: f32 = 0.012;
+
+impl Contact {
+    /// `drum_gives`: see [`super::bank::Bank::give`].
+    pub fn new(what: Hitter, drum_gives: f32, dt: f32) -> Self {
+        let give = drum_gives + dt * dt / what.mass;
+        Self { what, z: 0.0, v: what.speed, squeeze: 0.0, dt, give, left: what.hold, age: 0.0, away: 0.0, over: false }
+    }
+
+    pub fn over(&self) -> bool {
+        self.over
+    }
+
+    /// Whether it is lying on the drum rather than just hitting it.
+    pub fn resting(&self) -> bool {
+        self.age > 0.03 && !self.over
+    }
+
+    /// The force of the next frame, given where the drum will be at its end if left alone. The
+    /// squeeze is taken at the end of the frame, where the force has already acted, so however
+    /// hard the spring it cannot blow up.
+    #[inline]
+    pub fn step(&mut self, drum: f32) -> f32 {
+        if self.over {
+            return 0.0;
+        }
+        let w = &self.what;
+        let press = if self.left > 0.0 { w.press } else { 0.0 };
+        self.left -= self.dt;
+        self.v += press * self.dt / w.mass;
+        let next = self.z + self.v * self.dt;
+        let free = next - drum;
+        let force = if free > 0.0 {
+            let rate = (free - self.squeeze) / self.dt;
+            let d = (1.0 + w.loss * rate).clamp(0.1, 4.0) * self.give;
+            // free - e = give * force(e), force(e) = spring e + hardening e²: a quadratic in e.
+            let (a, b) = (d * w.hardening, 1.0 + d * w.spring);
+            let e = if a > 1e-6 * b { 2.0 * free / (b + (b * b + 4.0 * a * free).sqrt()) } else { free / b };
+            self.squeeze = e;
+            self.away = 0.0;
+            ((free - e) / self.give).max(0.0)
+        } else {
+            self.squeeze = 0.0;
+            self.away += self.dt;
+            0.0
+        };
+        self.v -= force * self.dt / w.mass;
+        self.z += self.v * self.dt;
+        self.age += self.dt;
+        if self.away > GONE && self.v <= 0.0 && self.left <= 0.0 || self.away > 0.1 {
+            self.over = true;
+        }
+        force
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const WOOD: Hitter = Hitter { mass: 0.015, spring: 1.0e5, hardening: 5.0e8, loss: 0.05, speed: 3.0, press: 0.0, hold: 0.0 };
+
+    /// Hits a wall that does not move; (length of the touch in seconds, impulse, highest force).
+    fn wall(what: Hitter, rate: f32) -> (f32, f32, f32) {
+        let mut c = Contact::new(what, 0.0, 1.0 / rate);
+        let (mut time, mut impulse, mut top) = (0.0, 0.0, 0.0f32);
+        while !c.over() {
+            let f = c.step(0.0);
+            time += if f > 0.0 { 1.0 / rate } else { 0.0 };
+            impulse += f / rate;
+            top = top.max(f);
+        }
+        (time, impulse, top)
+    }
+
+    #[test]
+    fn a_harder_blow_is_shorter_and_sharper() {
+        let soft = wall(Hitter { speed: 0.5, ..WOOD }, 48_000.0);
+        let hard = wall(Hitter { speed: 5.0, ..WOOD }, 48_000.0);
+        assert!(hard.0 < 0.75 * soft.0, "{} s, {} s", hard.0, soft.0);
+        assert!(hard.2 > 10.0 * soft.2, "{} N, {} N", hard.2, soft.2);
+        assert!((0.0002..0.002).contains(&hard.0), "{} s", hard.0);
+    }
+
+    #[test]
+    fn it_comes_back_slower_than_it_went_and_never_faster() {
+        for speed in [0.2, 1.0, 6.0] {
+            let (_, impulse, _) = wall(Hitter { speed, ..WOOD }, 48_000.0);
+            let back = impulse / WOOD.mass - speed;
+            assert!(back > 0.3 * speed && back < speed, "in at {speed}, out at {back} m/s");
+        }
+    }
+
+    #[test]
+    fn the_blow_is_the_same_at_any_sample_rate() {
+        let (a, b) = (wall(WOOD, 44_100.0), wall(WOOD, 192_000.0));
+        assert!((a.1 / b.1 - 1.0).abs() < 0.05 && (a.2 / b.2 - 1.0).abs() < 0.1, "{a:?} {b:?}");
+    }
+
+    #[test]
+    fn a_spring_as_hard_as_steel_stays_calm() {
+        let what = Hitter { spring: 1.0e9, hardening: 1.0e13, ..WOOD };
+        let (_, impulse, top) = wall(what, 44_100.0);
+        assert!(impulse.is_finite() && impulse <= 2.0 * what.mass * what.speed + 1e-6 && top.is_finite());
+    }
+
+    #[test]
+    fn pressed_on_it_stays_until_it_is_let_go() {
+        let mut c = Contact::new(Hitter { press: 20.0, hold: 0.05, ..WOOD }, 0.0, 1.0 / 48_000.0);
+        let forces: Vec<f32> = (0..2300).map(|_| c.step(0.0)).collect();
+        assert!(c.resting());
+        let late = &forces[1900..2300];
+        assert!((late.iter().sum::<f32>() / 400.0 - 20.0).abs() < 4.0, "{}", late.iter().sum::<f32>() / 400.0);
+    }
+}

@@ -1,0 +1,55 @@
+//! The kick: a large drum, a pedal and what was put in the shell to keep it quiet.
+
+use super::contact::Hitter;
+use super::drum::{Drum, Playing};
+use super::heads::{Build, Head, Near};
+use super::specs::kick::*;
+use super::{aim, blend, mix, speed, Rig};
+use crate::dsp::{db, Rng};
+use crate::voice::Strike;
+use crate::SOUND_PARAMS;
+
+pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut Rng) -> Drum {
+    let inches = v[SIZE];
+    let radius = inches * 0.0127;
+    let pitch = strike.pitch as f32;
+    let hz = 52.0 * (22.0 / inches).powf(0.9) * pitch;
+    let top = Head { weight: 0.5, hz, decay: v[DECAY], dull: 0.007, muffle: v[MUFFLE] };
+    let front = v[FRONT];
+    let (place, angle) = aim(strike, v[PLACE], rng);
+    let soft = 1.0 - v[BEATER];
+    let hitter = Hitter {
+        mass: mix(0.085, 0.13, soft),
+        spring: blend(3.0e6, 2.0e4, soft),
+        hardening: blend(3.0e10, 6.0e7, soft),
+        loss: mix(0.04, 0.16, soft),
+        speed: speed(strike, 3.6),
+        press: 55.0 * v[BURY] * (0.3 + 0.7 * strike.velocity),
+        hold: 0.16 * v[BURY],
+    };
+    let build = Build {
+        radius,
+        depth: 0.38,
+        top,
+        bottom: (front > 0.08).then_some(Head { weight: 0.32, hz: hz * 0.95, decay: v[DECAY] * 1.2, dull: 0.007, muffle: v[MUFFLE] * 0.5 }),
+        closed: front,
+        place,
+        angle,
+        spot: mix(0.02, 0.034, soft),
+        top_modes: 96,
+        bottom_modes: 0,
+        hoop: 0.0,
+        near: Near { top: 0.8, bottom: 0.9, spot: 2.0 * v[SLAP], out: 0.35, up: 0.12 },
+        shell: &[],
+    };
+    let play = Playing {
+        hitter,
+        rim: None,
+        wires: None,
+        stretch: 2.2 * v[BEND],
+        gain: (db(v[LEVEL]) * 0.004, db(v[LEVEL]) * 0.05),
+        mic: v[MIC],
+        drive: v[DRIVE],
+    };
+    Drum::start(rig, &build, &play, rng)
+}

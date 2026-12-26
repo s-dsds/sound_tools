@@ -96,7 +96,7 @@ pub const WITH: [&str; 3] = ["Stick", "Brush tap", "Brush sweep"];
 
 pub const SNARE: [Spec; 16] = [
     tune("How tight the top head is; 0 is a medium 14-inch drum."),
-    decay(0.06, 1.5, 0.35, "How long the heads ring if nothing lies on them."),
+    decay(0.06, 2.0, 0.6, "How long the heads ring if nothing lies on them."),
     percent("muffle", "Muffle", 0.45, "Tape or a wallet on the head: it takes the high rings first, then the note."),
     Spec {
         key: "depth",

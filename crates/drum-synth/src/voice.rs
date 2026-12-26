@@ -7,8 +7,9 @@
 //! from the hit and not from the host, the output is the same whatever block sizes the host uses.
 
 use crate::dsp::{ceiling, db, hash, Fade, Modes, Rng, BLOCK, SILENCE};
+use crate::played::{Played, Rig};
 use crate::{clap, cymbal, hat, kick, perc, snare, tom};
-use crate::{Hit, Model, Sound};
+use crate::{Family, Hit, Model, Sound};
 use dsp_kit::filter::{Svf, SvfCoefs};
 
 /// Longest a hit may last, whatever its settings.
@@ -18,7 +19,7 @@ const VARY_CENTS: f32 = 6.0;
 /// Largest random level change of a hit at full variation, in dB.
 const VARY_DB: f32 = 1.0;
 
-/// What the models share: the sample rate, the mode bank and the noise source.
+/// What the synthetic models share: the sample rate, the mode bank and the noise source.
 pub(crate) struct Core {
     pub sample_rate: f64,
     pub modes: Modes,
@@ -53,6 +54,12 @@ pub(crate) struct Strike {
 }
 
 impl Strike {
+    /// A hit without variation, for tests.
+    #[cfg(test)]
+    pub fn plain(velocity: f32) -> Self {
+        Self { velocity, pitch: 1.0, vary: 0.0, vars: [0.0; 4], rng: Rng::new(1) }
+    }
+
     pub fn var(&self, v: Var) -> f32 {
         self.vars[v as usize]
     }
@@ -67,10 +74,11 @@ enum Engine {
     Cymbal(cymbal::Cymbal),
     Clap(clap::Clap),
     Perc(perc::Perc),
+    Played(Played),
 }
 
 impl Engine {
-    fn control(&mut self, core: &mut Core) -> f32 {
+    fn control(&mut self, core: &mut Core, rig: &mut Rig) -> f32 {
         match self {
             Engine::Silent => 0.0,
             Engine::Kick(e) => e.control(core),
@@ -80,10 +88,14 @@ impl Engine {
             Engine::Cymbal(e) => e.control(core),
             Engine::Clap(e) => e.control(core),
             Engine::Perc(e) => e.control(core),
+            Engine::Played(e) => e.control(rig),
         }
     }
 
-    fn run(&mut self, core: &mut Core, out: &mut [f32]) {
+    /// Adds the next frames of a synthetic model to `left`, or writes those of a played one; says
+    /// whether the right channel is different.
+    fn run(&mut self, core: &mut Core, rig: &mut Rig, left: &mut [f32], right: &mut [f32]) -> bool {
+        let out = left;
         match self {
             Engine::Silent => {}
             Engine::Kick(e) => e.run(core, out),
@@ -93,6 +105,24 @@ impl Engine {
             Engine::Cymbal(e) => e.run(core, out),
             Engine::Clap(e) => e.run(core, out),
             Engine::Perc(e) => e.run(core, out),
+            Engine::Played(e) => {
+                e.run(rig, out, right);
+                return true;
+            }
+        }
+        false
+    }
+}
+
+/// The filter that keeps everything over 20 kHz out, for one channel.
+#[derive(Clone, Copy, Default)]
+struct Limiter([Svf; 2]);
+
+impl Limiter {
+    fn run(&mut self, [a, b]: &[SvfCoefs; 2], x: &mut [f32]) {
+        let [fa, fb] = &mut self.0;
+        for v in x {
+            *v = fb.tick(b, fa.tick(a, *v).low).low;
         }
     }
 }
@@ -113,13 +143,15 @@ fn trim(model: Model) -> f32 {
 /// Plays one hit of a sound. Create once (allocation happens here only), reuse for hit after hit.
 pub struct Voice {
     core: Core,
+    /// What the played models work with; on the heap, made once.
+    rig: Rig,
     engine: Engine,
     fade: Fade,
     /// Above 48 kHz, everything over 20 kHz is filtered out, so that noise, which spreads its
     /// power up to Nyquist, has as much in the audible band as at 44.1 or 48 kHz and the same
     /// hit is as loud at any rate.
     limit: Option<[SvfCoefs; 2]>,
-    limit_filter: [Svf; 2],
+    limit_filter: [Limiter; 2],
     gain: f32,
     active: bool,
     /// Frames into the current control block.
@@ -133,12 +165,13 @@ impl Voice {
         let sample_rate = if sample_rate.is_finite() && sample_rate >= 1000.0 { sample_rate } else { 48_000.0 };
         Self {
             core: Core { sample_rate, modes: Modes::new(), noise: Rng::new(0) },
+            rig: Rig::new(sample_rate),
             engine: Engine::Silent,
             fade: Fade::default(),
             // A 4th-order Butterworth: flat to 16 kHz, steep above.
             limit: (sample_rate > 50_000.0)
                 .then(|| [SvfCoefs::new(21_000.0, 0.541, sample_rate), SvfCoefs::new(21_000.0, 1.307, sample_rate)]),
-            limit_filter: [Svf::default(); 2],
+            limit_filter: [Limiter::default(); 2],
             gain: 0.0,
             active: false,
             pos: 0,
@@ -164,6 +197,8 @@ impl Voice {
         let mut draw = || draws.noise() * vary;
         let cents = draw() * VARY_CENTS;
         let level = draw() * VARY_DB;
+        // A played drum is never out of tune with itself, and its hits differ in force, not in gain.
+        let (cents, level) = if model.family() == Family::Played { (0.25 * cents, 0.0) } else { (cents, level) };
         let vars = [draw(), draw(), draw(), draw()];
         let semitones = f64::from(sound.values[0] + tune) + f64::from(cents) / 100.0;
         let strike = Strike {
@@ -186,16 +221,11 @@ impl Voice {
             Model::Cymbal => Engine::Cymbal(cymbal::Cymbal::start(core, v, &strike)),
             Model::Clap => Engine::Clap(clap::Clap::start(core, v, &strike)),
             Model::Perc => Engine::Perc(perc::Perc::start(core, v, &strike)),
-            Model::PlayedKick => Engine::Kick(kick::Kick::start(core, &Sound::new(Model::Kick).values, &strike)),
-            Model::PlayedSnare => Engine::Snare(snare::Snare::start(core, &Sound::new(Model::Snare).values, &strike)),
-            Model::PlayedTom => Engine::Tom(tom::Tom::start(core, &Sound::new(Model::Tom).values, &strike)),
-            Model::PlayedHat => Engine::Hat(hat::Hat::start(core, &Sound::new(Model::Hat).values, &strike)),
-            Model::PlayedCymbal => Engine::Cymbal(cymbal::Cymbal::start(core, &Sound::new(Model::Cymbal).values, &strike)),
-            Model::Stick | Model::HandDrum => Engine::Perc(perc::Perc::start(core, &Sound::new(Model::Perc).values, &strike)),
+            _ => Engine::Played(Played::start(&mut self.rig, model, v, &strike)),
         };
         self.gain = db(level + trim(model));
         self.fade = Fade::default();
-        self.limit_filter = [Svf::default(); 2];
+        self.limit_filter = [Limiter::default(); 2];
         self.active = velocity > 0.0;
         self.pos = 0;
         self.blocks_left = (MAX_SECONDS * core.sample_rate / BLOCK as f64) as u32;
@@ -218,19 +248,20 @@ impl Voice {
                 return;
             }
             let len = (BLOCK - self.pos).min(n - i);
-            let out = &mut left[i..i + len];
-            out.fill(0.0);
-            self.engine.run(&mut self.core, out);
-            if let Some([a, b]) = &self.limit {
-                let [fa, fb] = &mut self.limit_filter;
-                for v in out.iter_mut() {
-                    *v = fb.tick(b, fa.tick(a, *v).low).low;
+            let (l, r) = (&mut left[i..i + len], &mut right[i..i + len]);
+            l.fill(0.0);
+            let stereo = self.engine.run(&mut self.core, &mut self.rig, l, r);
+            if let Some(limit) = &self.limit {
+                self.limit_filter[0].run(limit, l);
+                if stereo {
+                    self.limit_filter[1].run(limit, r);
                 }
             }
-            for v in out.iter_mut() {
-                *v = ceiling(*v * self.gain * self.fade.next());
+            for (l, r) in l.iter_mut().zip(r) {
+                let gain = self.gain * self.fade.next();
+                *l = ceiling(*l * gain);
+                *r = if stereo { ceiling(*r * gain) } else { *l };
             }
-            right[i..i + len].copy_from_slice(out);
             self.pos = (self.pos + len) % BLOCK;
             i += len;
         }
@@ -238,9 +269,9 @@ impl Voice {
 
     fn control(&mut self) {
         for f in &mut self.limit_filter {
-            f.flush();
+            f.0.iter_mut().for_each(Svf::flush);
         }
-        let bound = self.engine.control(&mut self.core) * self.gain * self.fade.gain();
+        let bound = self.engine.control(&mut self.core, &mut self.rig) * self.gain * self.fade.gain();
         self.blocks_left = self.blocks_left.saturating_sub(1);
         // NaN fails this test too and ends the hit.
         if !(bound >= SILENCE) || self.blocks_left == 0 {
