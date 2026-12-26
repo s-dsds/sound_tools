@@ -690,6 +690,7 @@ dependencies = [
 name = "pads-engine"
 version = "0.1.0"
 dependencies = [
+ "amp-kit",
  "drum-synth",
  "dsp-kit",
  "sample-kit",

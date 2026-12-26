@@ -1,5 +1,6 @@
 use super::*;
-use crate::kit::{factory_pad_names, Pad, Source, LAYER_PARAMS};
+use crate::kits::factory_pad_names;
+use crate::kit::{Pad, Source, LAYER_PARAMS};
 use drum_synth::{Model, Sound};
 use std::f64::consts::TAU;
 
@@ -714,7 +715,7 @@ fn choke_groups_silence_the_pads_cut_by_the_hitting_pad() {
 
 #[test]
 fn the_factory_closed_and_pedal_hats_cut_the_open_hat() {
-    use crate::kit::factory_pads::{CLOSED_HAT, OPEN_HAT, PEDAL_HAT};
+    use crate::kits::factory_pads::{CLOSED_HAT, OPEN_HAT, PEDAL_HAT};
     for closer in [CLOSED_HAT, PEDAL_HAT] {
         let mut e = engine(factory_kit());
         e.note_on(OPEN_HAT, 1.0);
@@ -1443,4 +1444,41 @@ fn a_layer_whose_sample_is_not_loaded_steals_no_voice() {
     let out = left(&render(&mut e, 1000));
     assert_eq!(e.telemetry().voices, VOICES);
     assert!((out[999] - 0.64).abs() < 1e-4, "{}", out[999]);
+}
+
+#[test]
+fn a_played_drum_keeps_six_hits_ringing_and_a_synthesized_one_all_of_them() {
+    let ring = |sound: Sound| {
+        let mut e = engine(one_pad(Pad::new().with_layer(Layer::synth(sound))));
+        for _ in 0..12 {
+            e.note_on(0, 0.8);
+            render(&mut e, 2400);
+        }
+        // What fades is gone after a quarter of a second.
+        render(&mut e, 14_400);
+        e.telemetry().voices
+    };
+    let long = |m: Model| Sound::new(m).with("decay", 60.0);
+    assert_eq!(ring(long(Model::PlayedCymbal)), 6);
+    assert_eq!(ring(long(Model::Cymbal)), 12);
+}
+
+#[test]
+fn grit_does_nothing_at_zero_and_what_the_tape_holds_back_is_heard() {
+    let play = |grit: f32, block: usize| {
+        let mut e = Engine::new(SR, MAX_BLOCK);
+        e.controls = Controls { grit, ..dry() };
+        e.note_on(0, 1.0);
+        e.note_on(6, 0.6);
+        render_all(&mut e, 48_000, block).swap_remove(0)
+    };
+    let (none, some) = (play(0.0, 256), play(0.6, 256));
+    assert!(none != some);
+    for (grit, all) in [(0.0, &none), (0.6, &some)] {
+        let cut = play(grit, 31);
+        let off = cut.iter().zip(all).position(|(a, b)| a != b);
+        assert_eq!(off, None, "with {grit} the blocks matter");
+    }
+    let peak = |x: &[[f32; 2]]| x.iter().flatten().fold(0.0f32, |m, v| m.max(v.abs()));
+    assert!(peak(&some) < 1.3 * peak(&none));
 }

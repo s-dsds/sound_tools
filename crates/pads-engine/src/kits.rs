@@ -1,0 +1,250 @@
+//! The ready-made kits: the drums of [`drum_synth::kits`] on the pads of bank A, balanced and placed
+//! as seen from the stool, and what each wants of the room and the main bus.
+//!
+//! A played kit stands in a room of wood; its drums ring over each other, only the hats choke each
+//! other. *Synthetic* is what every project was made with before there were others, and stays as it was.
+
+use crate::engine::Controls;
+use crate::kit::{Kit, Layer, Pad, BANK_PADS};
+use crate::rooms::RoomKind;
+
+/// Pads of every ready-made kit in bank A, a General MIDI drum map from key 36.
+pub(crate) mod factory_pads {
+    pub const CLOSED_HAT: usize = 6;
+    pub const PEDAL_HAT: usize = 8;
+    pub const OPEN_HAT: usize = 10;
+}
+
+/// What a kit wants of the room and the main bus: the [`Controls`] that belong to its sound.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BusSettings {
+    pub room: f32,
+    pub room_size: f32,
+    pub room_decay: f32,
+    pub room_damp: f32,
+    pub glue: f32,
+    pub grit: f32,
+    pub clip: f32,
+    pub humanize: f32,
+}
+
+impl BusSettings {
+    /// `controls` with these settings; the volume and the trims stay.
+    pub fn on(&self, controls: Controls) -> Controls {
+        let Self { room, room_size, room_decay, room_damp, glue, grit, clip, humanize } = *self;
+        Controls { room, room_size, room_decay, room_damp, glue, grit, clip, humanize, ..controls }
+    }
+}
+
+/// What the engine starts with, and what was all there was before the played kits.
+impl Default for BusSettings {
+    fn default() -> Self {
+        let Controls { room, room_size, room_decay, room_damp, glue, grit, clip, humanize, .. } = Controls::default();
+        Self { room, room_size, room_decay, room_damp, glue, grit, clip, humanize }
+    }
+}
+
+/// A ready-made kit.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReadyKit {
+    pub name: &'static str,
+    /// One sentence about it.
+    pub about: &'static str,
+    /// Names of the pads of bank A.
+    pub pads: [&'static str; BANK_PADS],
+    pub kit: Kit,
+    pub bus: BusSettings,
+}
+
+/// Per pad: level (dB), pan, room send.
+type Mix = [(f32, f32, f32); BANK_PADS];
+
+/// How a kit of [`drum_synth::kits`] is set up here.
+struct Setup {
+    /// Its name there.
+    of: &'static str,
+    room: RoomKind,
+    bus: BusSettings,
+    mix: Mix,
+}
+
+const SYNTHETIC: Setup = Setup {
+    of: "Synthetic",
+    room: RoomKind::Smooth,
+    bus: BusSettings { room: 0.2, room_size: 0.4, room_decay: 0.8, room_damp: 0.5, glue: 0.0, grit: 0.0, clip: 0.0, humanize: 0.0 },
+    // Each model peaks near -6 dBFS at full velocity; hats and cymbals sit under the kick and snare,
+    // and panned toms lose what the pan law adds.
+    mix: [
+        (0.0, 0.0, 0.25),    // kick
+        (-3.0, 0.0, 0.5),    // side stick
+        (0.0, 0.0, 0.6),     // snare
+        (-2.0, 0.05, 0.55),  // clap
+        (-1.0, 0.0, 0.6),    // snare 2
+        (-2.0, 0.4, 0.55),   // floor tom
+        (-7.0, -0.3, 0.3),   // closed hat
+        (-2.0, 0.3, 0.55),   // floor tom 2
+        (-8.0, -0.3, 0.3),   // pedal hat
+        (-1.5, 0.15, 0.55),  // low tom
+        (-6.0, -0.3, 0.35),  // open hat
+        (-1.0, 0.0, 0.55),   // mid tom
+        (-1.5, -0.15, 0.55), // high-mid tom
+        (-6.0, -0.4, 0.45),  // crash
+        (-2.0, -0.3, 0.55),  // high tom
+        (-7.0, 0.4, 0.4),    // ride
+    ],
+};
+
+/// The played kits, the default first.
+const PLAYED: [Setup; 5] = [
+    Setup {
+        of: "Dry Seventies",
+        room: RoomKind::Wood,
+        bus: BusSettings { room: 0.1, room_size: 0.12, room_decay: 0.3, room_damp: 0.6, glue: 0.25, grit: 0.25, clip: 0.0, humanize: 0.35 },
+        mix: PLAYED_MIX,
+    },
+    Setup {
+        of: "One Drop",
+        room: RoomKind::Wood,
+        bus: BusSettings { room: 0.18, room_size: 0.25, room_decay: 0.45, room_damp: 0.6, glue: 0.3, grit: 0.4, clip: 0.0, humanize: 0.35 },
+        mix: PLAYED_MIX,
+    },
+    Setup {
+        of: "Break Room",
+        room: RoomKind::Wood,
+        bus: BusSettings { room: 0.4, room_size: 0.35, room_decay: 0.55, room_damp: 0.45, glue: 0.6, grit: 0.55, clip: 0.1, humanize: 0.4 },
+        mix: PLAYED_MIX,
+    },
+    Setup {
+        of: "Walking Brushes",
+        room: RoomKind::Wood,
+        bus: BusSettings { room: 0.25, room_size: 0.4, room_decay: 0.6, room_damp: 0.5, glue: 0.0, grit: 0.1, clip: 0.0, humanize: 0.45 },
+        mix: PLAYED_MIX,
+    },
+    Setup {
+        of: "Two-Tone",
+        room: RoomKind::Wood,
+        bus: BusSettings { room: 0.22, room_size: 0.25, room_decay: 0.4, room_damp: 0.4, glue: 0.35, grit: 0.3, clip: 0.0, humanize: 0.35 },
+        mix: PLAYED_MIX,
+    },
+];
+
+const PLAYED_MIX: Mix = [
+    (0.0, 0.0, 0.2),      // kick
+    (-3.0, -0.08, 0.5),   // side stick
+    (0.0, -0.05, 0.6),    // snare
+    (-3.0, 0.1, 0.6),     // clap
+    (0.0, 0.05, 0.6),     // snare 2
+    (-1.0, 0.45, 0.5),    // floor tom
+    (-7.0, -0.35, 0.35),  // closed hat
+    (-1.0, 0.35, 0.5),    // floor tom 2
+    (-8.0, -0.35, 0.35),  // pedal hat
+    (-1.0, 0.2, 0.5),     // low tom
+    (-7.0, -0.35, 0.4),   // open hat
+    (-1.0, 0.05, 0.5),    // mid tom
+    (-1.0, -0.1, 0.5),    // high-mid tom
+    (-6.0, -0.45, 0.5),   // crash
+    (-1.0, -0.25, 0.5),   // high tom
+    (-7.0, 0.45, 0.45),   // ride
+];
+
+impl Setup {
+    fn build(&self) -> Option<ReadyKit> {
+        let from = drum_synth::kits().iter().find(|k| k.name == self.of)?;
+        let mut kit = Kit::new();
+        kit.room = self.room;
+        for (i, ((_, sound), &(level, pan, send))) in from.sounds.iter().zip(&self.mix).enumerate() {
+            use factory_pads::*;
+            // The model's own velocity response sets loudness and brightness.
+            let layer = Layer::synth(*sound).with("vel_level", 1.0);
+            let mut pad = Pad::new().with_layer(layer).with("level", level).with("pan", pan).with("send", send);
+            if matches!(i, CLOSED_HAT | PEDAL_HAT | OPEN_HAT) {
+                pad = pad.with("cut", 1.0).with("cut_by", 1.0);
+            }
+            kit.pads[i] = pad;
+        }
+        Some(ReadyKit { name: from.name, about: from.about, pads: from.sounds.map(|s| s.0), kit, bus: self.bus })
+    }
+}
+
+/// Every ready-made kit: the default first, *Synthetic* last. Built on each call; not for the audio
+/// thread.
+pub fn kits() -> Vec<ReadyKit> {
+    PLAYED.iter().chain([&SYNTHETIC]).filter_map(Setup::build).collect()
+}
+
+/// The ready-made kit of this name.
+pub fn kit_named(name: &str) -> Option<ReadyKit> {
+    PLAYED.iter().chain([&SYNTHETIC]).find(|s| s.of == name)?.build()
+}
+
+/// The kit a new instance starts with: the first of [`kits`].
+pub fn factory_kit() -> Kit {
+    PLAYED[0].build().map_or_else(Kit::new, |k| k.kit)
+}
+
+/// The drum machine that was the factory kit before there were played ones. Projects from then that
+/// say nothing about their pads mean this one.
+pub fn synthetic_kit() -> Kit {
+    SYNTHETIC.build().map_or_else(Kit::new, |k| k.kit)
+}
+
+/// Names of the pads of a ready-made kit in bank A.
+pub fn factory_pad_names() -> [&'static str; BANK_PADS] {
+    drum_synth::factory_kit().map(|(name, _)| name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use drum_synth::Family;
+
+    #[test]
+    fn every_kit_of_the_drum_synth_is_here_the_default_first() {
+        let here = kits();
+        let there = drum_synth::kits();
+        assert_eq!(here.len(), there.len());
+        assert_eq!(here[0].name, there[0].name);
+        assert_eq!(here.last().unwrap().name, "Synthetic");
+        for k in there {
+            let mine = kit_named(k.name).unwrap_or_else(|| panic!("{} is missing", k.name));
+            assert!(!mine.about.is_empty());
+            for (i, (_, sound)) in k.sounds.iter().enumerate() {
+                let layer = mine.kit.pads[i].layers[0].as_ref().unwrap();
+                assert_eq!(layer.source, crate::Source::Synth(*sound), "{} pad {i}", k.name);
+            }
+        }
+        assert_eq!(here[0].kit, factory_kit());
+        assert_eq!(kit_named("nothing"), None);
+    }
+
+    #[test]
+    fn the_kits_are_in_range_named_and_their_hats_choke() {
+        for k in kits() {
+            for (i, name) in k.pads.iter().enumerate() {
+                assert!(!name.is_empty() && !k.pads[..i].contains(name), "{} {name}", k.name);
+                let pad = &k.kit.pads[i];
+                assert!(matches!(&pad.layers[0], Some(l) if l.source.is_synth() && !l.mute), "{} {name}", k.name);
+                assert!(pad.layers[1..].iter().all(Option::is_none), "{} {name}", k.name);
+                assert_eq!(*pad, pad.sanitized(), "{} {name}", k.name);
+                let hat = name.ends_with("hat");
+                assert_eq!((pad.get("cut") != 0.0, pad.get("cut_by") != 0.0), (hat, hat), "{} {name}", k.name);
+            }
+            assert!(k.kit.pads[BANK_PADS..].iter().all(Pad::is_empty));
+            let c = k.bus.on(Controls::default());
+            assert_eq!(c, c.clamped(), "{}", k.name);
+        }
+    }
+
+    #[test]
+    fn played_kits_stand_in_wood_and_the_drum_machine_where_it_was() {
+        for k in kits() {
+            let played = k.name != "Synthetic";
+            assert_eq!(k.kit.room == RoomKind::Wood, played, "{}", k.name);
+            for pad in &k.kit.pads[..BANK_PADS] {
+                let Some(Layer { source: crate::Source::Synth(s), .. }) = &pad.layers[0] else { panic!() };
+                assert_eq!(s.model.family() == Family::Played, played, "{}", k.name);
+            }
+        }
+        assert_eq!(SYNTHETIC.bus, BusSettings::default());
+    }
+}
