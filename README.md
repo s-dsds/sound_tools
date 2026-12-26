@@ -120,7 +120,7 @@ the physics of real drums and tuned against recordings of real ones.
 - **Slicing**: cut a loop at its transients (with a sensitivity) or on an even grid, and put the
   slices on consecutive pads. "Exclusive" makes the slices cut each other, like a chopped break.
 - **Main bus**: a drum room (of wood for played drums, or a smooth one), glue compression, Grit (the
-  kit printed to tape through a desk), a soft clipper, humanize and volume, all automatable. Level, pan, tune and decay of the 16 pads of bank A are automatable too.
+  kit printed hot to tape), a soft clipper, humanize and volume, all automatable. Level, pan, tune and decay of the 16 pads of bank A are automatable too.
 - **Kits**: "New kit" in the kit menu has six ready-made ones, each with its room and bus: Dry
   Seventies, One Drop, Break Room, Walking Brushes, Two-Tone and Synthetic, the drum machine that
   projects from before the others keep. Everything is saved with the project; kits can also be saved

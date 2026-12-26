@@ -30,7 +30,7 @@ fn param_hint(index: usize) -> &'static str {
         params::ROOM_DECAY => "Room decay: how long the room rings.",
         params::ROOM_DAMP => "Room damping: how much faster the top of the room's tail dies away.",
         params::GLUE => "Glue: bus compression on the main output; the kit holds together and gets denser.",
-        params::GRIT => "Grit: the kit printed to tape through a desk; a low hump, rounder peaks, less top as it goes up. Off at 0.",
+        params::GRIT => "Grit: the kit printed hot to tape; rounder peaks, a low hump and a kick with more tone in it. Off at 0.",
         params::CLIP => "Clip: soft clipping on the main output; louder and rounder, never over full scale.",
         params::HUMANIZE => "Humanize: how much each hit varies in level, pitch and timing.",
         _ => "",

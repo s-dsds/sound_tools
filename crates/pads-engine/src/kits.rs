@@ -56,8 +56,10 @@ pub struct ReadyKit {
     pub bus: BusSettings,
 }
 
-/// Per pad: level (dB), pan, room send.
-type Mix = [(f32, f32, f32); BANK_PADS];
+/// Per pad: level (dB).
+type Levels = [f32; BANK_PADS];
+/// Per pad: pan, room send.
+type Places = [(f32, f32); BANK_PADS];
 
 /// How a kit of [`drum_synth::kits`] is set up here.
 struct Setup {
@@ -65,7 +67,8 @@ struct Setup {
     of: &'static str,
     room: RoomKind,
     bus: BusSettings,
-    mix: Mix,
+    levels: Levels,
+    places: Places,
 }
 
 const SYNTHETIC: Setup = Setup {
@@ -74,77 +77,86 @@ const SYNTHETIC: Setup = Setup {
     bus: BusSettings { room: 0.2, room_size: 0.4, room_decay: 0.8, room_damp: 0.5, glue: 0.0, grit: 0.0, clip: 0.0, humanize: 0.0 },
     // Each model peaks near -6 dBFS at full velocity; hats and cymbals sit under the kick and snare,
     // and panned toms lose what the pan law adds.
-    mix: [
-        (0.0, 0.0, 0.25),    // kick
-        (-3.0, 0.0, 0.5),    // side stick
-        (0.0, 0.0, 0.6),     // snare
-        (-2.0, 0.05, 0.55),  // clap
-        (-1.0, 0.0, 0.6),    // snare 2
-        (-2.0, 0.4, 0.55),   // floor tom
-        (-7.0, -0.3, 0.3),   // closed hat
-        (-2.0, 0.3, 0.55),   // floor tom 2
-        (-8.0, -0.3, 0.3),   // pedal hat
-        (-1.5, 0.15, 0.55),  // low tom
-        (-6.0, -0.3, 0.35),  // open hat
-        (-1.0, 0.0, 0.55),   // mid tom
-        (-1.5, -0.15, 0.55), // high-mid tom
-        (-6.0, -0.4, 0.45),  // crash
-        (-2.0, -0.3, 0.55),  // high tom
-        (-7.0, 0.4, 0.4),    // ride
+    levels: [0.0, -3.0, 0.0, -2.0, -1.0, -2.0, -7.0, -2.0, -8.0, -1.5, -6.0, -1.0, -1.5, -6.0, -2.0, -7.0],
+    places: [
+        (0.0, 0.25),    // kick
+        (0.0, 0.5),     // side stick
+        (0.0, 0.6),     // snare
+        (0.05, 0.55),   // clap
+        (0.0, 0.6),     // snare 2
+        (0.4, 0.55),    // floor tom
+        (-0.3, 0.3),    // closed hat
+        (0.3, 0.55),    // floor tom 2
+        (-0.3, 0.3),    // pedal hat
+        (0.15, 0.55),   // low tom
+        (-0.3, 0.35),   // open hat
+        (0.0, 0.55),    // mid tom
+        (-0.15, 0.55),  // high-mid tom
+        (-0.4, 0.45),   // crash
+        (-0.3, 0.55),   // high tom
+        (0.4, 0.4),     // ride
     ],
 };
 
-/// The played kits, the default first.
+/// The played kits, the default first. Their levels are set by the loudness of a hard stroke, as
+/// `examples/kit-levels.rs` measures it: the snare the loudest, the kick beside it, a closed hat some
+/// thirteen decibels under them.
 const PLAYED: [Setup; 5] = [
     Setup {
         of: "Dry Seventies",
         room: RoomKind::Wood,
         bus: BusSettings { room: 0.1, room_size: 0.12, room_decay: 0.3, room_damp: 0.6, glue: 0.25, grit: 0.25, clip: 0.0, humanize: 0.35 },
-        mix: PLAYED_MIX,
+        levels: [2.0, 1.5, 1.0, 2.0, -5.5, -2.5, -4.0, -1.5, -6.5, -1.5, -8.5, -2.0, -1.0, -4.0, 7.0, -12.5],
+        places: STOOL,
     },
     Setup {
         of: "One Drop",
         room: RoomKind::Wood,
         bus: BusSettings { room: 0.18, room_size: 0.25, room_decay: 0.45, room_damp: 0.6, glue: 0.3, grit: 0.4, clip: 0.0, humanize: 0.35 },
-        mix: PLAYED_MIX,
+        levels: [4.5, 1.0, -4.5, 2.0, 0.5, -1.0, -2.0, -1.0, -6.5, 0.0, -6.5, -0.5, 1.5, -4.5, 6.0, -11.5],
+        places: STOOL,
     },
     Setup {
         of: "Break Room",
         room: RoomKind::Wood,
         bus: BusSettings { room: 0.4, room_size: 0.35, room_decay: 0.55, room_damp: 0.45, glue: 0.6, grit: 0.55, clip: 0.1, humanize: 0.4 },
-        mix: PLAYED_MIX,
+        levels: [5.5, 1.0, -4.0, 2.5, -8.5, -3.0, -5.5, -2.0, -7.0, -2.0, -8.5, -2.0, 0.5, -4.5, 4.5, -11.5],
+        places: STOOL,
     },
     Setup {
         of: "Walking Brushes",
         room: RoomKind::Wood,
         bus: BusSettings { room: 0.25, room_size: 0.4, room_decay: 0.6, room_damp: 0.5, glue: 0.0, grit: 0.1, clip: 0.0, humanize: 0.45 },
-        mix: PLAYED_MIX,
+        levels: [-1.5, 1.5, 2.0, 2.5, 12.0, -7.5, -5.0, -7.5, -5.0, -6.0, -9.0, -4.5, -0.5, -7.5, 4.0, -9.0],
+        places: STOOL,
     },
     Setup {
         of: "Two-Tone",
         room: RoomKind::Wood,
         bus: BusSettings { room: 0.22, room_size: 0.25, room_decay: 0.4, room_damp: 0.4, glue: 0.35, grit: 0.3, clip: 0.0, humanize: 0.35 },
-        mix: PLAYED_MIX,
+        levels: [4.5, 1.0, -2.5, 0.0, -9.0, -2.0, -3.5, -2.0, -4.0, -2.0, -7.5, 0.0, 3.0, -5.5, 8.0, -11.5],
+        places: STOOL,
     },
 ];
 
-const PLAYED_MIX: Mix = [
-    (0.0, 0.0, 0.2),      // kick
-    (-3.0, -0.08, 0.5),   // side stick
-    (0.0, -0.05, 0.6),    // snare
-    (-3.0, 0.1, 0.6),     // clap
-    (0.0, 0.05, 0.6),     // snare 2
-    (-1.0, 0.45, 0.5),    // floor tom
-    (-7.0, -0.35, 0.35),  // closed hat
-    (-1.0, 0.35, 0.5),    // floor tom 2
-    (-8.0, -0.35, 0.35),  // pedal hat
-    (-1.0, 0.2, 0.5),     // low tom
-    (-7.0, -0.35, 0.4),   // open hat
-    (-1.0, 0.05, 0.5),    // mid tom
-    (-1.0, -0.1, 0.5),    // high-mid tom
-    (-6.0, -0.45, 0.5),   // crash
-    (-1.0, -0.25, 0.5),   // high tom
-    (-7.0, 0.45, 0.45),   // ride
+/// As seen from the stool, the hat on the left; the kick hardly reaches the walls.
+const STOOL: Places = [
+    (0.0, 0.2),     // kick
+    (-0.08, 0.5),   // side stick
+    (-0.05, 0.6),   // snare
+    (0.1, 0.6),     // clap
+    (0.05, 0.6),    // snare 2
+    (0.45, 0.5),    // floor tom
+    (-0.35, 0.35),  // closed hat
+    (0.35, 0.5),    // floor tom 2
+    (-0.35, 0.35),  // pedal hat
+    (0.2, 0.5),     // low tom
+    (-0.35, 0.4),   // open hat
+    (0.05, 0.5),    // mid tom
+    (-0.1, 0.5),    // high-mid tom
+    (-0.45, 0.5),   // crash
+    (-0.25, 0.5),   // high tom
+    (0.45, 0.45),   // ride
 ];
 
 impl Setup {
@@ -152,11 +164,11 @@ impl Setup {
         let from = drum_synth::kits().iter().find(|k| k.name == self.of)?;
         let mut kit = Kit::new();
         kit.room = self.room;
-        for (i, ((_, sound), &(level, pan, send))) in from.sounds.iter().zip(&self.mix).enumerate() {
+        for (i, ((_, sound), (level, &(pan, send)))) in from.sounds.iter().zip(self.levels.iter().zip(&self.places)).enumerate() {
             use factory_pads::*;
             // The model's own velocity response sets loudness and brightness.
             let layer = Layer::synth(*sound).with("vel_level", 1.0);
-            let mut pad = Pad::new().with_layer(layer).with("level", level).with("pan", pan).with("send", send);
+            let mut pad = Pad::new().with_layer(layer).with("level", *level).with("pan", pan).with("send", send);
             if matches!(i, CLOSED_HAT | PEDAL_HAT | OPEN_HAT) {
                 pad = pad.with("cut", 1.0).with("cut_by", 1.0);
             }
