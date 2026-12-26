@@ -70,7 +70,7 @@ fn ladder(patch: &Patch, key: u8) {
 
 fn hardest(kind: Kind) -> &'static str {
     match kind {
-        Kind::Upright | Kind::Dubwise => "slap",
+        Kind::Upright => "slap",
         Kind::Offbeat => "splash",
         Kind::Wacka => "chuck",
         Kind::Roots | Kind::Dubwise => "drop",

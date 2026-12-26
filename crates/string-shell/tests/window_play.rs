@@ -12,6 +12,7 @@ use clack_host::events::io::EventBuffer;
 use common::{peak, Rig};
 use pretend::{click, nothing, seen, undos};
 use std::ffi::CString;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use string_engine::params::{chord, hand, master, pickup, play, strings, CHORD, HAND, MASTER, PICKUP, PLAY, STRINGS};
@@ -187,15 +188,21 @@ fn a_click_on_a_string_plays_what_a_finger_there_would() {
     }
 }
 
-/// Plays `script` on the Play page to a real player, in its time; the strings held after every frame, each
-/// with its fret.
+/// Plays `script` on the Play page to a real player, in its time; the strings held after every block, each with
+/// its fret. After every block and not every frame: a busy machine draws fewer frames than a chop is long.
 fn held(kind: Kind, values: &[(usize, f64)], script: Vec<Act>) -> Vec<Vec<(usize, u8)>> {
     let core = new(kind, values);
-    let frames = Arc::new(Mutex::new(Vec::new()));
+    let blocks = Arc::new(Mutex::new(Vec::new()));
     let mut engine = Engine::new(kind, 48_000.0, 256);
     engine.set_values(&std::array::from_fn(|i| if i < core.params.len() { core.params.get(i) as f32 } else { 0.0 }));
-    let (seen, begun, mut played) = (Arc::clone(&frames), Instant::now(), 0);
-    pretend::play_to(&core, Tab::Play, script, |_, _| std::thread::sleep(Duration::from_millis(8)), move |core, sent| {
+    // The time a frame begins, as the window counts it, is the player's too.
+    let (begun, now) = (Instant::now(), Arc::new(AtomicU64::new(0)));
+    let (seen, clock, mut played) = (Arc::clone(&blocks), Arc::clone(&now), 0);
+    let host = move |_: &Core, _| {
+        std::thread::sleep(Duration::from_millis(8));
+        now.store(begun.elapsed().as_millis() as u64, Ordering::Relaxed);
+    };
+    pretend::play_to(&core, Tab::Play, script, host, move |core, sent| {
         for command in sent {
             match command {
                 Command::NoteOn { key, velocity, string: Some(string) } => engine.note_on_string(key, velocity, string),
@@ -204,18 +211,21 @@ fn held(kind: Kind, values: &[(usize, f64)], script: Vec<Act>) -> Vec<Vec<(usize
                 _ => {}
             }
         }
-        let due = begun.elapsed().as_millis() * 48 / 256;
-        (played..due).for_each(|_| engine.process(&mut [0.0; 256], &mut [0.0; 256]));
+        let due = clock.load(Ordering::Relaxed) * 48 / 256;
+        for _ in played..due {
+            engine.process(&mut [0.0; 256], &mut [0.0; 256]);
+            let strings = engine.telemetry().strings;
+            let strings = strings.iter().enumerate().filter(|(_, s)| s.held);
+            seen.lock().unwrap().push(strings.map(|(i, s)| (i, s.fret.round() as u8)).collect());
+        }
         played = due;
-        let tel = engine.telemetry();
-        core.store_telemetry(&tel);
-        let strings = tel.strings.iter().enumerate().filter(|(_, s)| s.held);
-        seen.lock().unwrap().push(strings.map(|(i, s)| (i, s.fret.round() as u8)).collect());
+        core.store_telemetry(&engine.telemetry());
     });
     core.shutdown();
-    let mut frames = std::mem::take(&mut *frames.lock().unwrap());
-    frames.retain(|held: &Vec<_>| !held.is_empty());
-    frames
+    let mut blocks = std::mem::take(&mut *blocks.lock().unwrap());
+    blocks.retain(|held: &Vec<_>| !held.is_empty());
+    blocks.dedup();
+    blocks
 }
 
 #[test]
