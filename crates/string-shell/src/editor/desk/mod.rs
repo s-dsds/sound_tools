@@ -11,6 +11,7 @@
 mod cast;
 mod ends;
 mod hands;
+mod laid;
 mod pads;
 mod past;
 mod pictures;
@@ -27,6 +28,8 @@ use string_engine::params::{box_at, desk, rig as throw, DESK, RIG};
 use string_engine::rig::graph::LOUDEST;
 use string_engine::rig::{names, Dropped, Handle, Model, BOXES, CABLES, HANDS};
 use ui_kit::{Align, MouseCursor, Pos, Rect, Shade, Text, Theme, Ui};
+
+pub use laid::Laid;
 
 pub const THROW: usize = RIG.at(throw::THROW);
 pub const INPUT: usize = DESK.at(desk::INPUT);
@@ -312,8 +315,7 @@ impl Desk {
         };
         ui.p.text(c, head, Text::new(20.0, t.text).bold().align(Align::Center));
         ui.p.text(Pos::new(c.x, c.y + 24.0), more, Text::new(12.0, t.text_dim).align(Align::Center));
-        let y = stage.center().y + 40.0;
-        let [sounds, rig] = [-1.0, 1.0].map(|side| Rect::new(c.x + side * 82.0 - 75.0, y, 150.0, 30.0));
+        let [sounds, rig] = offers(stage);
         if widgets::small_button(ui, Ui::id("desk-sounds"), sounds, "Take a whole desk", true) {
             ctx.wish = Some(super::Wish::Presets);
         }
@@ -323,6 +325,12 @@ impl Desk {
         ctx.hover(ui, sounds, "Opens the presets: echoes, springs, rooms, whole desks.");
         ctx.hover(ui, rig, "Opens the Rig page, where boxes and cables are.");
     }
+}
+
+/// The two buttons on a stage with nobody on it: to the presets, and to the Rig page.
+fn offers(stage: Rect) -> [Rect; 2] {
+    let c = stage.center();
+    [-1.0, 1.0].map(|side| Rect::new(c.x + side * 82.0 - 75.0, c.y + 40.0, 150.0, 30.0))
 }
 
 /// What stands under a disc, on dark: beams may pass there.

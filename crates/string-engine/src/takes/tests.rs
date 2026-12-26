@@ -4,7 +4,7 @@ use crate::rig::{row, Board, Category, DeviceBox, End, Grip, Handle, Rig, BOXES,
 
 /// Every way between two takes of every sound.
 fn ways() -> impl Iterator<Item = (Kind, usize, usize, usize)> {
-    Kind::ALL.into_iter().flat_map(|kind| {
+    Kind::INSTRUMENTS.into_iter().flat_map(|kind| {
         let takes = kind.takes().len();
         (0..factory_patches(kind).len())
             .flat_map(move |i| (0..takes).flat_map(move |a| (0..takes).map(move |b| (kind, i, a, b))))
@@ -17,7 +17,7 @@ fn wet(rig: &Rig) -> bool {
 
 #[test]
 fn takes_have_keys_and_names_of_their_own() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let takes = kind.takes();
         assert!((2..=4).contains(&takes.len()));
         for (i, take) in takes.iter().enumerate() {
@@ -58,7 +58,7 @@ fn no_factory_sound_has_an_echo_or_a_room() {
 
 #[test]
 fn work_on_a_sound_survives_another_take() {
-    for kind in Kind::ALL {
+    for kind in Kind::INSTRUMENTS {
         let mut mine = factory_take(kind, 1, 0).clone();
         mine.name = "Mine".into();
         mine.grooves[5] = mine.grooves[0];
@@ -190,7 +190,7 @@ fn nothing_one_can_build_breaks_it() {
     };
     let keys: Vec<_> = crate::rig::models().map(|m| m.key).collect();
     for round in 0..400 {
-        let kind = Kind::ALL[roll(Kind::ALL.len())];
+        let kind = Kind::INSTRUMENTS[roll(Kind::INSTRUMENTS.len())];
         let takes = kind.takes().len();
         let mut mine = factory_take(kind, roll(factory_patches(kind).len()), roll(takes)).clone();
         let mut board = mine.board();

@@ -11,8 +11,10 @@ use ui_kit::{Align, Color, Interaction, MouseCursor, Pos, Rect, Text, Ui};
 const SELECT: usize = PICKUP.at(pickup::SELECT);
 const HEIGHT: usize = PICKUP.at(pickup::HEIGHT);
 const TONE: usize = PICKUP.at(pickup::TONE);
+const LEAD: usize = PICKUP.at(pickup::CABLE);
 const BLEND: usize = BODY.at(body::BLEND);
 const DISTANCE: usize = BODY.at(body::DISTANCE);
+const NEAR: usize = BODY.at(body::NEAR);
 
 /// How wide a coil is drawn, against the part of the string that it hears.
 const DRAWN: f32 = 0.62;
@@ -123,13 +125,14 @@ pub struct Pickups {
     bars: Vec<(Rect, bool, bool)>,
     pluses: Vec<(usize, Pos, bool)>,
     chosen: usize,
-    knob: Rect,
+    /// The tone, and the cable that leads away from it.
+    knobs: [Rect; 2],
 }
 
 impl Pickups {
     pub fn touch(ui: &mut Ui, b: &Board, ctx: &mut Ctx, free: bool) -> Self {
         let chosen = ctx.value(SELECT) as usize;
-        let knob = Rect::new(b.stage.right() - 59.0, b.stage.bottom() - 132.0, 54.0, 58.0);
+        let knobs = [138.0, 72.0].map(|up| Rect::new(b.stage.right() - 59.0, b.stage.bottom() - up, 54.0, 58.0));
         let names = ctx.kind.pickup_names();
         let pick = |ctx: &mut Ctx, entry: usize| ctx.choose(SELECT, entry);
         let mut pluses = Vec::new();
@@ -180,11 +183,11 @@ impl Pickups {
             }
             bars.push((rect, on, it.hovered || it.held));
         }
-        Self { bars, pluses, chosen, knob }
+        Self { bars, pluses, chosen, knobs }
     }
 
     pub fn hot(&self, ui: &Ui) -> bool {
-        self.bars.iter().any(|b| b.2) || self.pluses.iter().any(|p| p.2) || ui.hovers(self.knob)
+        self.bars.iter().any(|b| b.2) || self.pluses.iter().any(|p| p.2) || self.knobs.iter().any(|k| ui.hovers(*k))
     }
 
     /// Behind the strings.
@@ -255,7 +258,8 @@ impl Pickups {
             ui.p.line(Pos::new(at.x - 3.5, at.y), Pos::new(at.x + 3.5, at.y), 1.5, color);
             ui.p.line(Pos::new(at.x, at.y - 3.5), Pos::new(at.x, at.y + 3.5), 1.5, color);
         }
-        ctx.knob(ui, TONE, self.knob, "Tone");
+        ctx.knob(ui, TONE, self.knobs[0], "Tone");
+        ctx.knob(ui, LEAD, self.knobs[1], "Cable");
     }
 
     pub fn typed(&self, ui: &mut Ui, ctx: &mut Ctx) {
@@ -268,6 +272,8 @@ impl Pickups {
 
 // ---- the double bass ----------------------------------------------------------------------------------
 
+/// How far out the ring before the microphone is that says how much weight what is near gets.
+const RING: (f32, f32) = (25.0, 72.0);
 /// Where the microphone goes, from far away to close by; the cable of the mix.
 const FAR: f32 = 210.0;
 const CLOSE: f32 = 560.0;
@@ -276,8 +282,11 @@ const CABLE: (f32, f32) = (664.0, 1128.0);
 pub struct Microphone {
     at: Pos,
     mix: Pos,
+    /// The handle on the ring before it.
+    ring: Pos,
     it: Interaction,
     blend: Interaction,
+    near: Interaction,
 }
 
 impl Microphone {
@@ -285,18 +294,21 @@ impl Microphone {
         let y = b.stage.bottom() - 40.0;
         let at = |ctx: &Ctx| Pos::new(CLOSE - (CLOSE - FAR) * ctx.position(DISTANCE) as f32, y);
         let mix = |ctx: &Ctx| Pos::new(CABLE.0 + (CABLE.1 - CABLE.0) * ctx.position(BLEND) as f32, b.stage.bottom() - 13.0);
-        let (mut it, mut blend) = (Interaction::default(), Interaction::default());
+        let ring = |ctx: &Ctx| Pos::new(at(ctx).x + 18.0 + RING.0 + (RING.1 - RING.0) * ctx.position(NEAR) as f32, y);
+        let (mut it, mut blend, mut near) = (Interaction::default(), Interaction::default(), Interaction::default());
         if free {
+            let start = at(ctx).x + 18.0 + RING.0;
+            near = ctx.dot(ui, "near", [NEAR], ring(ctx), |to| [(to.x - start) / (RING.1 - RING.0)]);
             blend = ctx.dot(ui, "blend", [BLEND], mix(ctx), |to| [(to.x - CABLE.0) / (CABLE.1 - CABLE.0)]);
             let here = at(ctx);
             it = ui.interact(Ui::id("microphone"), Rect::new(here.x - 34.0, y - 15.0, 62.0, 30.0));
             ctx.pull_dot(ui, [DISTANCE], it, here, |to| [(CLOSE - to.x) / (CLOSE - FAR)]);
         }
-        Self { at: at(ctx), mix: mix(ctx), it, blend }
+        Self { at: at(ctx), mix: mix(ctx), ring: ring(ctx), it, blend, near }
     }
 
     pub fn hot(&self) -> bool {
-        [self.it, self.blend].iter().any(|it| it.hovered || it.held)
+        [self.it, self.blend, self.near].iter().any(|it| it.hovered || it.held)
     }
 
     pub fn paint(&self, ui: &mut Ui, b: &Board, ctx: &Ctx) {
@@ -312,11 +324,14 @@ impl Microphone {
         }
         // What it hears comes from the body.
         let level = if ctx.playing { ctx.tel.peak[0].max(ctx.tel.peak[1]).clamp(0.0, 1.0).sqrt() } else { 0.0 };
+        let mouth = Pos::new(self.at.x + 18.0, y);
+        let reach = self.ring.x - mouth.x;
         for k in 0..4 {
-            let r = 14.0 + 13.0 * k as f32;
-            let alpha = (0.55 - 0.12 * k as f32) * (0.35 + 0.65 * mic) * (0.55 + 0.45 * level);
-            ui.p.arc(Pos::new(self.at.x + 18.0, y), r, -0.62, 0.62, 1.6, t.accent.alpha(alpha));
+            let r = 14.0 + (reach - 14.0) * k as f32 / 3.0;
+            let alpha = (0.55 - 0.08 * k as f32) * (0.35 + 0.65 * mic) * (0.55 + 0.45 * level);
+            ui.p.arc(mouth, r, -0.55, 0.55, 1.6, t.accent.alpha(alpha));
         }
+        widgets::handle(ui, self.ring, 5.0, self.near.hovered || self.near.held);
         // A capsule in its basket, and the body of the microphone behind it.
         let lit = t.text_dim.mix(t.text, if hot { 0.9 } else { 0.55 });
         let tube = Rect::new(self.at.x - 32.0, y - 7.0, 34.0, 14.0);
@@ -327,8 +342,15 @@ impl Microphone {
             ui.p.vline(basket.x + 4.5 * k as f32 + 1.0, basket.y + 3.0, basket.bottom() - 3.0, t.bg.alpha(0.45));
         }
         ui.p.rrect_stroke(basket, 10.0, if hot { 2.0 } else { 1.0 }, if hot { t.accent } else { Color::WHITE.alpha(0.35) });
-        let word = if hot { format!("Distance {}", ctx.value_text(DISTANCE)) } else { "Microphone".to_owned() };
-        ui.p.text(Pos::new(self.at.x - 4.0, y - 21.0), &word, Text::new(10.5, if hot { t.text } else { t.text_dim }).align(Align::Center));
+        let close = self.near.hovered || self.near.held;
+        let word = if close {
+            format!("Proximity {}", ctx.value_text(NEAR))
+        } else if hot {
+            format!("Distance {}", ctx.value_text(DISTANCE))
+        } else {
+            "Microphone".to_owned()
+        };
+        ui.p.text(Pos::new(self.at.x - 4.0, y - 21.0), &word, Text::new(10.5, if hot || close { t.text } else { t.text_dim }).align(Align::Center));
 
         // From the microphone along the floor to the pickup under the bridge.
         let floor = self.mix.y;
@@ -356,6 +378,7 @@ impl Microphone {
 
     pub fn typed(&self, ui: &mut Ui, ctx: &mut Ctx) {
         ctx.typed_over(ui, DISTANCE, Rect::new(self.at.x - 45.0, self.at.y - 11.0, 90.0, 22.0));
+        ctx.typed_over(ui, NEAR, Rect::new(self.ring.x - 45.0, self.ring.y - 11.0, 90.0, 22.0));
         ctx.typed_over(ui, BLEND, Rect::new(self.mix.x - 45.0, self.mix.y - 15.0, 90.0, 22.0));
     }
 }

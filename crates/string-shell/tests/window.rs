@@ -11,7 +11,7 @@ use std::ffi::CString;
 use std::time::Duration;
 use string_engine::params::{box_at, hand, play, rig, HAND, PLAY, RIG};
 use string_engine::patch::{Groove, Step};
-use string_engine::rig::BOXES;
+use string_engine::rig::{End, BOXES};
 use string_engine::{Kind, Patch};
 use string_shell::editor::{spots, Tab, WIDTH};
 use x11rb::connection::Connection;
@@ -225,7 +225,6 @@ fn the_mouse_moves_the_hand_picks_a_style_and_draws_a_step() {
     }
 }
 
-/// Plays for `milliseconds` while the host's event loop runs; the highest peak heard.
 #[test]
 fn a_box_is_switched_off_and_dragged_into_another_place() {
     let _alone = one_window();
@@ -260,6 +259,7 @@ fn a_box_is_switched_off_and_dragged_into_another_place() {
     gui.destroy(&instance.plugin_handle());
 }
 
+/// Plays for `milliseconds` while the host's event loop runs; the highest peak heard.
 fn listen(rig: &mut Rig, milliseconds: u64) -> f32 {
     let mut top = 0.0f32;
     for _ in 0..milliseconds.div_ceil(5) {
@@ -299,7 +299,14 @@ fn what_the_mouse_holds_is_let_go_when_the_window_is_hidden() {
     for i in [0, 4, 8, 12] {
         four.steps[i] = Step { on: true, velocity: 0.9, length: 0.5, ..Step::OFF };
     }
-    let mut rig = Rig::with(&Patch::init(kind).with("groove_on", 1.0).groove(0, four));
+    let mut patch = Patch::init(kind).with("groove_on", 1.0).groove(0, four);
+    // An echo that only hears what is thrown into it.
+    let mut board = patch.board();
+    let echo = End::Box(board.put("tape_echo", (3.0, 1.5), &[]).unwrap());
+    board.rig.connect(End::Input(0), echo, 0.0).unwrap();
+    board.rig.connect(echo, End::Output, 1.0).unwrap();
+    patch.set_board(&board);
+    let mut rig = Rig::with(&patch);
     let Some((gui, mouse)) = open(&mut rig.instance, "Roots hiding test".to_owned()) else { return };
 
     let (key, along) = (middle(spots::key(kind, 40)), middle(spots::key(kind, 45)));

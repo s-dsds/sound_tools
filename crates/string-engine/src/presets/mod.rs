@@ -177,7 +177,7 @@ mod tests {
 
     #[test]
     fn a_sound_has_the_same_name_place_and_patterns_in_every_take() {
-        for kind in Kind::ALL {
+        for kind in Kind::INSTRUMENTS {
             let takes = factory_takes(kind);
             assert_eq!(takes.len(), kind.takes().len());
             for (i, take) in takes.iter().enumerate() {

@@ -62,9 +62,9 @@ fn drawn(kind: Kind) -> Vec<usize> {
     all.extend([play::TOUCH, play::VELOCITY, play::SOFT, play::HARD, play::NECK].map(|i| PLAY.at(i)));
     all.extend([strings::KIND, strings::BRIGHT, strings::SUSTAIN, strings::ACTION].map(|i| STRINGS.at(i)));
     if kind == Kind::Upright {
-        all.extend([body::BLEND, body::DISTANCE, body::SIZE, body::WOOD, body::AIR].map(|i| BODY.at(i)));
+        all.extend([body::BLEND, body::DISTANCE, body::NEAR, body::SIZE, body::WOOD, body::AIR].map(|i| BODY.at(i)));
     } else {
-        all.extend([pickup::SELECT, pickup::TONE, pickup::HEIGHT].map(|i| PICKUP.at(i)));
+        all.extend([pickup::SELECT, pickup::TONE, pickup::CABLE, pickup::HEIGHT].map(|i| PICKUP.at(i)));
     }
     if kind.is_guitar() {
         all.extend([chord::STRUM, chord::DIRECTION, chord::ACCENT, chord::STRINGS].map(|i| CHORD.at(i)));

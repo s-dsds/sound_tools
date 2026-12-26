@@ -2,7 +2,7 @@
 
 use super::play::cards;
 use super::play::stage::{self, Board};
-use super::{areas, bottom, groove, keys, play, rig, top, Areas, Tab, HEIGHT, WIDTH};
+use super::{areas, bottom, desk, groove, keys, play, rig, top, Areas, Tab, HEIGHT, WIDTH};
 use string_engine::patch::{Groove, Step};
 use string_engine::Kind;
 use ui_kit::{Pos, Rect};
@@ -25,6 +25,11 @@ pub fn undo(back: bool) -> Rect {
 /// The volume.
 pub fn volume() -> Rect {
     top::volume(at().top, Kind::Roots).unwrap_or_default()
+}
+
+/// The button of take `i`.
+pub fn take_of(kind: Kind, i: usize) -> Rect {
+    top::take(at().top, kind, i)
 }
 
 /// The round button that holds a chord.
@@ -50,6 +55,13 @@ pub fn style(i: usize) -> Rect {
 /// The button that throws everything into the echoes, on the Rig page of a rig that has one.
 pub fn throw() -> Rect {
     rig::grips::parts(rig::large::parts(rig::parts(at().page).large).side, true).throw.unwrap_or_default()
+}
+
+// ---- the Desk page of the effect ------------------------------------------------------------------------
+
+/// Where a rig is there.
+pub fn desk(of: &string_engine::Rig) -> desk::Laid {
+    desk::Laid::new(of, areas(Rect::new(0.0, 0.0, WIDTH, HEIGHT), Kind::Dubwise).page)
 }
 
 // ---- the Rig page --------------------------------------------------------------------------------------
@@ -79,7 +91,7 @@ pub fn save_rig() -> Rect {
     rig::shelf::parts(rig::parts(at().page).shelf, Kind::Roots).save
 }
 
-/// Category `i` of the devices, and device `i` of the one that is shown.
+/// Category `i` of the devices of an instrument, and device `i` of the one that is shown.
 pub fn category(i: usize) -> Rect {
     rig::shelf::category_cell(rig::shelf::parts(rig::parts(at().page).shelf, Kind::Roots).categories, Kind::Roots, i)
 }

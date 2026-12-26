@@ -31,6 +31,7 @@ mod top;
 mod widgets;
 
 pub use ctx::Ctx;
+pub use desk::Laid as OnDesk;
 pub use rig::Laid;
 
 use crate::core::Core;

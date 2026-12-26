@@ -16,7 +16,7 @@ const NAMES: [&str; 4] = ["Throw", "Drop", "Hold", "Kick"];
 const DOES: [&str; 4] = ["all of it into the echo", "only what echoes is left", "round and round", "a boot on the springs"];
 const HINTS: [&str; 4] = [
     "Throw: while it is held, everything goes into the echoes. Flick it on the last hit of a bar.",
-    "Drop: while it is held, the dry sound is gone. Echoes and springs ring on.",
+    "Drop: while it is held, nothing new gets in and the dry sound is gone. Echoes ring on.",
     "Hold: while it is held, the echoes go round without fading and take in nothing new.",
     "Kick: a boot against every spring in the rig. A press on the springs themselves is softer further up.",
 ];
@@ -64,6 +64,18 @@ impl Desk {
         (0..self.rounds.len()).any(|i| ctx.is_on(box_at(i, 0)) && ctx.doc.rig.device(i).is_some_and(|m| is(sort(&m))))
     }
 
+    /// What is left when the dry sound goes: that depends on what is in the rig.
+    fn drops(&self, ctx: &Ctx) -> (&'static str, &'static str) {
+        if self.is_on(ctx, &|sort| sort == Sort::Echo) {
+            (DOES[1], HINTS[1])
+        } else if self.is_on(ctx, &Sort::is_sent) {
+            ("only what rings is left", "Drop: while it is held, nothing new gets in and the dry sound is gone. What rings rings out.")
+        } else {
+            // Without an echo or a room there is nothing to hear any more.
+            ("silence", "Drop: while it is held, nothing gets through. There is no echo and no room in this rig that would ring on.")
+        }
+    }
+
     fn is_echo(&self, ctx: &Ctx, place: usize) -> bool {
         ctx.doc.rig.device(place).is_some_and(|m| sort(&m) == Sort::Echo)
     }
@@ -73,6 +85,7 @@ impl Desk {
             let index = PADS[pad];
             let idle = idle(ctx, cast, self.throws(), pad);
             let locks = index != KICK;
+            let (does, hint) = if index == DROP { self.drops(ctx) } else { (DOES[pad], HINTS[pad]) };
             // The lock lies on the pad: it is asked first.
             let small = lock(rect);
             let latch = if locks { ui.interact(Ui::id_n(Ui::id("desk-lock"), pad), small) } else { Default::default() };
@@ -96,18 +109,11 @@ impl Desk {
                 let keep = if locks { "  \u{b7}  Right click, or the lock: stays on" } else { "" };
                 match idle {
                     Some(why) => ctx.say(format!("{}: {why}", NAMES[pad])),
-                    None => ctx.say(format!("{}{keep}", HINTS[pad])),
+                    None => ctx.say(format!("{hint}{keep}")),
                 }
             }
             let on = ctx.is_on(index);
             let kept = on && ctx.momentary != Some(index);
-            let does = match pad {
-                1 if self.is_on(ctx, &|sort| sort == Sort::Echo) => DOES[1],
-                1 if self.is_on(ctx, &Sort::is_sent) => "only what rings is left",
-                // Without an echo or a room there is nothing to hear any more.
-                1 => "nothing gets in",
-                _ => DOES[pad],
-            };
             let look = Look { on, kept, idle, does, light: self.glows(ctx, pad), hot: it.hovered, turn: self.turn(ctx) };
             face(ui, rect, pad, &look);
             if locks && (kept || idle.is_none()) {

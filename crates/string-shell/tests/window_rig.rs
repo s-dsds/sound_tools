@@ -161,9 +161,9 @@ fn a_cable_let_go_of_in_the_open_asks_for_a_device() {
     let Some(core) = bass(start) else { return };
     let from = at(&core).port(End::Box(2), true).unwrap();
     let mut script = drag(&[from, Pos::new(from.x + 40.0, from.y + 150.0)]);
-    script.extend([Act::Wait, Act::Type("spring".into()), Act::Wait, Act::Key(Key::Enter), Act::Wait, Act::Wait]);
+    script.extend([Act::Wait, Act::Type("wah".into()), Act::Wait, Act::Key(Key::Enter), Act::Wait, Act::Wait]);
     play(&core, Tab::Rig, script, nothing);
-    assert_eq!(device(&core, 4), Some("spring"));
+    assert_eq!(device(&core, 4), Some("wah"));
     assert!(has(&core, End::Box(2), End::Box(4)) && has(&core, End::Box(2), OUT));
     assert_eq!(steps_back(&core, &start), 1);
     core.shutdown();
@@ -339,7 +339,7 @@ fn the_handle_of_the_wheel_is_dragged_onto_what_it_moves() {
     let rig = (playing::TARGETS.len() - 1) as f64;
     assert_ne!(before, rig);
     let mut script = on(at(&core).place(1).unwrap()).to_vec();
-    script.extend(drag(&[spots::grip(0).center(), Pos::new(900.0, 540.0), spots::box_knob(1).center()]));
+    script.extend(drag(&[spots::grip(0, false).center(), Pos::new(900.0, 540.0), spots::box_knob(1).center()]));
     play(&core, Tab::Rig, script, nothing);
     let on = core.board().rig.hands[0].map(|grip| grip.on);
     assert_eq!(on, Some(Handle::Knob { place: 1, knob: 1 }));
@@ -349,7 +349,7 @@ fn the_handle_of_the_wheel_is_dragged_onto_what_it_moves() {
 
     let cable = start.rig.between(End::Box(1), End::Box(2)).unwrap();
     let arrow = at(&core).arrow(cable).unwrap();
-    play(&core, Tab::Rig, drag(&[spots::grip(1).center(), Pos::new(900.0, 400.0), arrow]), nothing);
+    play(&core, Tab::Rig, drag(&[spots::grip(1, false).center(), Pos::new(900.0, 400.0), arrow]), nothing);
     assert_eq!(core.board().rig.hands[1], Some(Grip { on: Handle::Cable(cable as u8), to: 0.0 }));
     assert_eq!(steps_back(&core, &start), 1);
     core.shutdown();
@@ -372,6 +372,27 @@ fn the_large_picture_is_dragged_and_turns_the_knobs() {
     play(&core, Tab::Rig, script, nothing);
     assert_ne!(core.params.get(knob("drive")), before);
     assert_eq!(undos(&core), steps + 1, "one step");
+    core.shutdown();
+}
+
+#[test]
+fn an_echo_in_an_instrument_still_works_and_can_go_but_the_shelf_has_no_other() {
+    let start = board();
+    let Some(core) = bass(start) else { return };
+    // Its lamp, and then out of the window with it.
+    let lamp = at(&core).lamp(3).unwrap();
+    play(&core, Tab::Rig, on(lamp).to_vec(), nothing);
+    assert_eq!(core.params.get(box_at(3, 0)), 0.0);
+    assert!(core.undo());
+    let hold = at(&core).place(3).map(|r| Pos::new(r.x + 20.0, r.bottom() - 10.0)).unwrap();
+    play(&core, Tab::Rig, drag(&[hold, spots::device(3).center()]), nothing);
+    assert_eq!(device(&core, 3), None);
+    assert_eq!(steps_back(&core, &start), 1);
+    // Nothing is found under its name: Enter takes nothing.
+    let mut script = drag(&[at(&core).port(End::Box(2), true).unwrap(), nowhere()]);
+    script.extend([Act::Wait, Act::Type("tape echo".into()), Act::Wait, Act::Key(Key::Enter), Act::Wait, Act::Wait]);
+    play(&core, Tab::Rig, script, nothing);
+    assert_eq!(core.board(), start);
     core.shutdown();
 }
 
@@ -450,7 +471,7 @@ fn the_rig_may_change_under_the_hand_at_any_time() {
     let place = laid.place(1).map(|r| Pos::new(r.center().x, r.bottom() - 8.0)).unwrap();
     let arrow = laid.arrow(1).unwrap();
     let far = Pos::new(700.0, 330.0);
-    for from in [port, place, arrow, spots::device(2).center(), spots::grip(0).center(), nowhere()] {
+    for from in [port, place, arrow, spots::device(2).center(), spots::grip(0, false).center(), nowhere()] {
         for when in [2, 3, 5] {
             core.edit_rig("Start", |b| *b = start);
             // The boxes go, and later come others.
