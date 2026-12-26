@@ -100,41 +100,41 @@ const SYNTHETIC: Setup = Setup {
 
 /// The played kits, the default first. Their levels are set by the loudness of a hard stroke, as
 /// `examples/kit-levels.rs` measures it: the snare the loudest, the kick beside it, a closed hat some
-/// thirteen decibels under them.
+/// ten decibels under them.
 const PLAYED: [Setup; 5] = [
     Setup {
         of: "Dry Seventies",
         room: RoomKind::Wood,
-        bus: BusSettings { room: 0.1, room_size: 0.12, room_decay: 0.3, room_damp: 0.6, glue: 0.25, grit: 0.25, clip: 0.0, humanize: 0.35 },
-        levels: [2.0, 1.5, 1.0, 2.0, -5.5, -2.5, -4.0, -1.5, -6.5, -1.5, -8.5, -2.0, -1.0, -4.0, 7.0, -12.5],
+        bus: BusSettings { room: 0.12, room_size: 0.12, room_decay: 0.3, room_damp: 0.5, glue: 0.25, grit: 0.35, clip: 0.0, humanize: 0.35 },
+        levels: [3.5, 1.5, 1.0, 2.0, -5.5, -3.0, -1.0, -2.0, -4.5, -2.0, -6.5, -2.5, -2.0, -3.0, 6.5, -10.5],
         places: STOOL,
     },
     Setup {
         of: "One Drop",
         room: RoomKind::Wood,
-        bus: BusSettings { room: 0.18, room_size: 0.25, room_decay: 0.45, room_damp: 0.6, glue: 0.3, grit: 0.4, clip: 0.0, humanize: 0.35 },
-        levels: [4.5, 1.0, -4.5, 2.0, 0.5, -1.0, -2.0, -1.0, -6.5, 0.0, -6.5, -0.5, 1.5, -4.5, 6.0, -11.5],
+        bus: BusSettings { room: 0.22, room_size: 0.25, room_decay: 0.45, room_damp: 0.6, glue: 0.3, grit: 0.4, clip: 0.0, humanize: 0.35 },
+        levels: [4.5, 1.0, -4.5, 2.0, 0.5, -1.5, 0.5, -1.5, -4.5, -1.0, -5.0, -1.0, 0.5, -4.0, 5.5, -9.5],
         places: STOOL,
     },
     Setup {
         of: "Break Room",
         room: RoomKind::Wood,
-        bus: BusSettings { room: 0.4, room_size: 0.35, room_decay: 0.55, room_damp: 0.45, glue: 0.6, grit: 0.55, clip: 0.1, humanize: 0.4 },
-        levels: [5.5, 1.0, -4.0, 2.5, -8.5, -3.0, -5.5, -2.0, -7.0, -2.0, -8.5, -2.0, 0.5, -4.5, 4.5, -11.5],
+        bus: BusSettings { room: 0.55, room_size: 0.35, room_decay: 0.6, room_damp: 0.4, glue: 0.6, grit: 0.65, clip: 0.1, humanize: 0.4 },
+        levels: [2.5, 1.0, -4.0, 2.5, -8.5, -3.5, -2.0, -2.5, -5.0, -2.5, -6.5, -2.0, 0.5, -3.5, 4.0, -9.5],
         places: STOOL,
     },
     Setup {
         of: "Walking Brushes",
         room: RoomKind::Wood,
-        bus: BusSettings { room: 0.25, room_size: 0.4, room_decay: 0.6, room_damp: 0.5, glue: 0.0, grit: 0.1, clip: 0.0, humanize: 0.45 },
-        levels: [-1.5, 1.5, 2.0, 2.5, 12.0, -7.5, -5.0, -7.5, -5.0, -6.0, -9.0, -4.5, -0.5, -7.5, 4.0, -9.0],
+        bus: BusSettings { room: 0.35, room_size: 0.4, room_decay: 0.6, room_damp: 0.5, glue: 0.0, grit: 0.1, clip: 0.0, humanize: 0.45 },
+        levels: [-3.0, 1.5, 2.0, 2.5, 12.0, -7.5, -3.0, -8.0, -4.0, -6.0, -8.0, -4.5, -0.5, -7.5, 4.0, -9.5],
         places: STOOL,
     },
     Setup {
         of: "Two-Tone",
         room: RoomKind::Wood,
-        bus: BusSettings { room: 0.22, room_size: 0.25, room_decay: 0.4, room_damp: 0.4, glue: 0.35, grit: 0.3, clip: 0.0, humanize: 0.35 },
-        levels: [4.5, 1.0, -2.5, 0.0, -9.0, -2.0, -3.5, -2.0, -4.0, -2.0, -7.5, 0.0, 3.0, -5.5, 8.0, -11.5],
+        bus: BusSettings { room: 0.35, room_size: 0.25, room_decay: 0.45, room_damp: 0.35, glue: 0.35, grit: 0.4, clip: 0.0, humanize: 0.35 },
+        levels: [3.0, 1.0, -2.5, 0.0, -9.0, -2.0, -0.5, -2.5, -2.0, -2.5, -5.5, -0.5, 2.5, -4.5, 7.0, -9.5],
         places: STOOL,
     },
 ];
