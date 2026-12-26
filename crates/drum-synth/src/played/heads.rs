@@ -251,10 +251,10 @@ pub fn build(bank: &mut Bank, b: &Build, under: &mut [Lanes; SHARED * 2], rng: &
         };
         bank.add(&mode);
     });
-    for &(hz, seconds, level) in b.shell {
+    // Turn about, so that they do not all start the same way: the shell is late.
+    for (&(hz, seconds, level), way) in b.shell.iter().zip([1.0f32, -1.0].into_iter().cycle()) {
         let n = AIR * 2.0 * PI * hz * 0.02 * level * b.near.lift(hz);
         let at = b.knock * level;
-        let way = sign(hz as u32);
         bank.add(&Mode {
             hz: f64::from(hz),
             loss: 6.91 / f64::from(seconds),

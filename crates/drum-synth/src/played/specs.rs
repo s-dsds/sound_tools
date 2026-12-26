@@ -145,7 +145,7 @@ pub const TOM: [Spec; 13] = [
     percent("shell", "Shell", 0.15, "Wood, dry and warm, to metal, with a ring of its own."),
     percent("rim", "Rim", 0.0, "How much of the stick also lands on the hoop."),
     percent("tip", "Tip", 0.35, "How hard and light the stick is: a felt mallet, a fat wooden one, a thin one."),
-    percent("place", "Place", 0.38, "Where the stick lands, from the middle to the edge."),
+    percent("place", "Place", 0.4, "Where the stick lands, from the middle to the edge."),
     percent("bend", "Bend", 0.35, "How much a hard hit stretches the head, so that it starts sharp and falls."),
     mic(0.25),
     drive(0.25),
