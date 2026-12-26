@@ -4,13 +4,13 @@ use super::*;
 use dsp_kit::rates::RATE_BEATS;
 
 /// Seconds of one echo, by its knobs and the tempo.
-fn seconds(s: &Scene) -> f32 {
+pub fn seconds(s: &Scene) -> f32 {
     let beats = RATE_BEATS.get(s.get("time") as usize);
     beats.map_or(1e-3 * s.get("free"), |b| *b as f32 * 60.0 / s.bpm.clamp(5.0, 999.0))
 }
 
 /// Which heads play: multiples of the time.
-fn heads(s: &Scene) -> &'static [usize] {
+pub fn heads(s: &Scene) -> &'static [usize] {
     if s.model.key != "three_heads" {
         return &[1];
     }
@@ -41,7 +41,7 @@ fn seconds_of(stride: f32) -> f32 {
 }
 
 /// Loudness of the echo that comes after `n` times the time, 0..=1.
-fn level(s: &Scene, n: usize) -> f32 {
+pub fn level(s: &Scene, n: usize) -> f32 {
     let feedback = s.get("feedback").clamp(0.0, 1.0);
     let heads = heads(s);
     // What a head plays goes round again through all of them.

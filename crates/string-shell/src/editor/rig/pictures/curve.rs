@@ -7,11 +7,11 @@ use dsp_kit::spec::Shape;
 use std::f32::consts::TAU;
 
 /// Where the stepped knob cuts, in Hz; 0 is off. The device has them only as the words on its scale.
-pub(super) fn contact(s: &Scene) -> f32 {
+pub fn contact(s: &Scene) -> f32 {
     contacts(s).get(s.get("highpass") as usize).copied().unwrap_or(0.0)
 }
 
-fn contacts(s: &Scene) -> Vec<f32> {
+pub fn contacts(s: &Scene) -> Vec<f32> {
     let Some(Shape::Choice(labels)) = s.model.knob("highpass").map(|k| s.model.knobs[k].shape) else { return Vec::new() };
     let hz = |label: &str| {
         let (number, unit) = label.split_once(' ')?;
@@ -21,7 +21,7 @@ fn contacts(s: &Scene) -> Vec<f32> {
 }
 
 /// The contact next to a frequency; off below all of them.
-pub(super) fn nearest(s: &Scene, hz: f32) -> f32 {
+pub fn nearest(s: &Scene, hz: f32) -> f32 {
     let off = |v: f32| ((if v > 0.0 { v } else { 35.0 }).ln() - hz.max(1.0).ln()).abs();
     let all = contacts(s);
     (0..all.len()).min_by(|a, b| off(all[*a]).total_cmp(&off(all[*b]))).unwrap_or(0) as f32

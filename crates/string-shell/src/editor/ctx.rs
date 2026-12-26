@@ -56,6 +56,8 @@ pub struct Ctx {
     pub(super) typing: Option<Typing>,
     /// A parameter that is on while the button is down.
     pub(super) momentary: Option<usize>,
+    /// The page asks for another one.
+    pub(super) wish: Option<super::Wish>,
 }
 
 /// Whether the engine's report is of something that sounds or moves.
@@ -84,6 +86,7 @@ impl Ctx {
             off: Pos::default(),
             typing: None,
             momentary: None,
+            wish: None,
             core,
         }
     }

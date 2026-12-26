@@ -1,9 +1,12 @@
 //! The editors in a standalone window, without a host. For development and screenshots.
 //!
 //! string-dev --kind upright|offbeat|wacka|roots|dubwise [--snapshot OUT.png] [--preset NAME]
-//!   [--file PRESET] [--presets DIR] [--list] [--set PARAM=VALUE]... [--play NOTES] [--bpm BPM]
-//!   [--at SECONDS] [--wheel BEND] [--pretend CHORD] [--groove] [--page play|rig|groove]
+//!   [--file PRESET] [--rig WIRES] [--presets DIR] [--list] [--set PARAM=VALUE]... [--play NOTES] [--bpm BPM]
+//!   [--at SECONDS] [--wheel BEND] [--pretend CHORD] [--groove] [--page play|rig|groove|desk]
 //!   [--open presets] [--do ACTS] [--live] [--cost] [--tell]
+//!
+//! `--rig "in > phaser > tape_echo*0.4 > out | in > out"` wires devices, by their keys, before anything is set;
+//! `spring#2` is another of the same kind. An effect hears a struck chord for each note of `--play`.
 //!
 //! `--preset "One Drop"` starts with a preset by name (any case; part of a name will do),
 //! `--list` prints the presets and ends, `--set wah_pedal=0.5` sets a parameter by its key.
@@ -77,6 +80,7 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let (mut kind, mut snapshot, mut preset, mut file, mut list) = (Kind::Upright, None, None, None, false);
     let mut folder = std::env::temp_dir().join("string-dev-presets");
+    let mut wires = None;
     let (mut sets, mut notes): (Vec<(String, f64)>, Vec<RenderNote>) = (Vec::new(), Vec::new());
     let (mut at, mut bpm, mut wheel, mut tell, mut timed) = (0.3, 100.0, 0.0, false, false);
     let (
@@ -93,6 +97,7 @@ fn main() {
             "--preset" => preset = Some(value("a preset name")),
             "--file" => file = Some(PathBuf::from(value("a file"))),
             "--presets" => folder = PathBuf::from(value("a folder")),
+            "--rig" => wires = Some(value("boxes and cables")),
             "--list" => list = true,
             "--set" => {
                 let v = value("PARAM=VALUE");
@@ -139,6 +144,9 @@ fn main() {
     }
     if let Some(file) = file {
         core.load_file(Path::new(&file)).expect("cannot load the file");
+    }
+    if let Some(wires) = wires {
+        core.edit_rig("Rig", |b| *b = play::wired(&wires));
     }
     if pattern {
         core.edit(|p| {

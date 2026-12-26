@@ -8,11 +8,11 @@
 mod bars;
 mod cloud;
 mod cone;
-mod curve;
+pub(in crate::editor) mod curve;
 mod drive;
 mod hump;
 mod reels;
-mod repeats;
+pub(in crate::editor) mod repeats;
 mod springs;
 mod squeeze;
 mod sweep;
@@ -62,12 +62,12 @@ impl<'a> Scene<'a> {
     }
 
     /// The knob `key` at `value`, for a list of [`Turned`].
-    fn turned(&self, key: &str, value: f32) -> Option<(usize, f32)> {
+    pub fn turned(&self, key: &str, value: f32) -> Option<(usize, f32)> {
         self.model.knob(key).map(|k| (k, value))
     }
 
     /// The same at 0..=1 of its way.
-    fn turned_to(&self, key: &str, share: f32) -> Option<(usize, f32)> {
+    pub fn turned_to(&self, key: &str, share: f32) -> Option<(usize, f32)> {
         self.model.knob(key).map(|k| (k, self.model.knobs[k].from_normalized(share.clamp(0.0, 1.0))))
     }
 
@@ -76,16 +76,16 @@ impl<'a> Scene<'a> {
         if self.on { color } else { color.mix(self.t.panel, 0.55).mix(self.t.text_faint, 0.35) }
     }
 
-    fn accent(&self) -> Color {
+    pub fn accent(&self) -> Color {
         self.ink(self.t.accent)
     }
 
-    fn second(&self) -> Color {
+    pub fn second(&self) -> Color {
         self.ink(self.t.accent2)
     }
 
     /// How bright it is with sound coming out, 0..=1.
-    fn light(&self) -> f32 {
+    pub fn light(&self) -> f32 {
         if self.on { super::alive::glow(self.m.output) } else { 0.0 }
     }
 }
@@ -186,30 +186,30 @@ pub fn tap(rect: Rect, scene: &Scene, at: Pos) -> Option<usize> {
 
 /// Frequencies along a line, 20 Hz to 20 kHz, every octave as wide as the next.
 #[derive(Clone, Copy)]
-struct Scale {
-    x: f32,
-    w: f32,
+pub(in crate::editor) struct Scale {
+    pub x: f32,
+    pub w: f32,
 }
 
-const LOWEST: f32 = 20.0;
-const OCTAVES: f32 = 9.966;
+pub(in crate::editor) const LOWEST: f32 = 20.0;
+pub(in crate::editor) const OCTAVES: f32 = 9.966;
 
 impl Scale {
-    fn new(rect: Rect) -> Self {
+    pub fn new(rect: Rect) -> Self {
         Self { x: rect.x, w: rect.w.max(1.0) }
     }
 
-    fn x(self, hz: f32) -> f32 {
+    pub fn x(self, hz: f32) -> f32 {
         self.x + self.w * ((hz.max(1.0) / LOWEST).log2() / OCTAVES).clamp(0.0, 1.0)
     }
 
-    fn hz(self, x: f32) -> f32 {
+    pub fn hz(self, x: f32) -> f32 {
         LOWEST * (((x - self.x) / self.w).clamp(0.0, 1.0) * OCTAVES).exp2()
     }
 
     /// A curve of decibels over it: `db` gives them for a frequency. 0 dB lies at `zero`, and one of them
     /// is `per` pixels high; nothing leaves `rect`.
-    fn curve(self, rect: Rect, zero: f32, per: f32, points: usize, db: impl Fn(f32) -> f32) -> Vec<Pos> {
+    pub fn curve(self, rect: Rect, zero: f32, per: f32, points: usize, db: impl Fn(f32) -> f32) -> Vec<Pos> {
         (0..=points)
             .map(|i| {
                 let x = self.x + self.w * i as f32 / points as f32;
@@ -231,11 +231,11 @@ impl Scale {
 }
 
 /// Gain in decibels of a filter that lets through what is above `hz`, 12 dB per octave.
-fn high_pass(f: f32, hz: f32) -> f32 {
+pub(in crate::editor) fn high_pass(f: f32, hz: f32) -> f32 {
     -10.0 * (1.0 + (hz / f.max(1.0)).powi(4)).log10()
 }
 
-fn low_pass(f: f32, hz: f32) -> f32 {
+pub(in crate::editor) fn low_pass(f: f32, hz: f32) -> f32 {
     -10.0 * (1.0 + (f / hz.max(1.0)).powi(4)).log10()
 }
 
@@ -259,7 +259,7 @@ fn age_for(end: impl Fn(f32) -> f32, x: f32) -> f32 {
 }
 
 /// A hump of `db` around `hz`, about `wide` octaves to each side.
-fn hump(f: f32, hz: f32, db: f32, wide: f32) -> f32 {
+pub(in crate::editor) fn hump(f: f32, hz: f32, db: f32, wide: f32) -> f32 {
     let off = (f / hz.max(1.0)).log2() / wide;
     db * (-off * off).exp()
 }
@@ -274,7 +274,7 @@ fn high_shelf(f: f32, hz: f32, db: f32) -> f32 {
 }
 
 /// The place 0..=1 at which something that only rises gets to `wanted`: for what has no simple way back.
-fn found(wanted: f32, mut rising: impl FnMut(f32) -> f32) -> f32 {
+pub(in crate::editor) fn found(wanted: f32, mut rising: impl FnMut(f32) -> f32) -> f32 {
     if rising(1.0) <= wanted {
         return 1.0;
     }
@@ -305,7 +305,7 @@ fn halves(rect: Rect, share: f32) -> (Rect, Rect) {
     (left, right)
 }
 
-fn caption(p: &mut Painter, at: Pos, text: &str, align: Align, color: Color) {
+pub(in crate::editor) fn caption(p: &mut Painter, at: Pos, text: &str, align: Align, color: Color) {
     p.text(at, text, Text::new(10.0, color).align(align));
 }
 

@@ -11,18 +11,20 @@
 //! What is in the hand lives in [`Page`]; the rig itself only in the sound (`ctx.doc`), and it changes
 //! only through `ctx.edit_rig`: so undo, a preset or the host may change it under the page at any time.
 
-mod alive;
+pub(super) mod alive;
 mod canvas;
 mod chooser;
 mod edit;
 pub(super) mod grips;
 mod hand;
 pub(super) mod large;
-mod pictures;
+pub(super) mod pictures;
 mod seats;
 pub(super) mod shelf;
 mod view;
 mod wires;
+
+pub(super) use canvas::scene;
 
 use super::{widgets, Ctx};
 use chooser::{Chooser, Purpose, Said};

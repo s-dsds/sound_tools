@@ -107,7 +107,9 @@ impl Page {
             } else if let Some(which) = nearest(mouse) {
                 self.pulled = Some(Pulled { place, which, at: dots[which].at });
                 if it.double {
-                    self.set_back(ctx, rect, place, model, which);
+                    let scene = scene(ctx, t, &self.alive, place.into(), model);
+                    let back = turned_back(model, rect, |to| pictures::pull(rect, &scene, which, to));
+                    turn(ctx, place, model, &back);
                 }
             }
         }
@@ -119,7 +121,7 @@ impl Page {
                 pulled.at = Pos::new(pulled.at.x + fine * it.delta.x, pulled.at.y + fine * it.delta.y);
                 self.pulled = Some(pulled);
                 let turned = pictures::pull(rect, &scene(ctx, t, &self.alive, place.into(), model), pulled.which, pulled.at);
-                self.turn(ctx, place, model, &turned);
+                turn(ctx, place, model, &turned);
             }
         }
         if it.released {
@@ -159,33 +161,6 @@ impl Page {
         let at = Rect::new(x, y, w.min(rect.w - 8.0), 18.0);
         ui.p.rrect(at, 5.0, t.panel.mix(Color::BLACK, 0.2).alpha(0.92));
         ui.p.text_in(at, dot.hint, style.align(Align::Center));
-    }
-
-    /// Turns knobs as a picture says.
-    fn turn(&self, ctx: &mut Ctx, place: u8, model: &Model, turned: &[(usize, f32)]) {
-        for (knob, value) in turned {
-            let Some(spec) = model.knobs.get(*knob) else { continue };
-            let index = box_at(place.into(), knob + 1);
-            let to = f64::from(spec.to_normalized(*value)).clamp(0.0, 1.0);
-            if (to - ctx.value(index)).abs() > 1e-6 {
-                ctx.grab(index);
-                ctx.drag(index, to);
-            }
-        }
-    }
-
-    /// The knobs behind a dot go back to where they were in the carton.
-    fn set_back(&self, ctx: &mut Ctx, rect: Rect, place: u8, model: &Model, which: usize) {
-        let theme = &ctx.look.theme;
-        // Whatever a pull somewhere else would turn is what the dot is for.
-        let scene = scene(ctx, theme, &self.alive, place.into(), model);
-        let mut knobs: Vec<usize> = Vec::new();
-        for to in [Pos::new(rect.x, rect.y), Pos::new(rect.right(), rect.bottom())] {
-            knobs.extend(pictures::pull(rect, &scene, which, to).into_iter().map(|(knob, _)| knob));
-        }
-        knobs.dedup();
-        let back: Vec<(usize, f32)> = knobs.into_iter().filter_map(|k| model.knobs.get(k).map(|spec| (k, spec.default))).collect();
-        self.turn(ctx, place, model, &back);
     }
 
     fn knobs(&mut self, ui: &mut Ui, rect: Rect, ctx: &mut Ctx, place: u8, model: &Model) {
@@ -242,6 +217,30 @@ impl Page {
             widgets::text_in(&mut ui.p, Rect::new(words.x, words.y + 19.0 * i as f32, words.w, 16.0), line, Text::new(11.5, t.text_dim));
         }
     }
+}
+
+/// Turns knobs as a picture says.
+pub fn turn(ctx: &mut Ctx, place: u8, model: &Model, turned: &[(usize, f32)]) {
+    for (knob, value) in turned {
+        let Some(spec) = model.knobs.get(*knob) else { continue };
+        let index = box_at(place.into(), knob + 1);
+        let to = f64::from(spec.to_normalized(*value)).clamp(0.0, 1.0);
+        if (to - ctx.value(index)).abs() > 1e-6 {
+            ctx.grab(index);
+            ctx.drag(index, to);
+        }
+    }
+}
+
+/// The knobs behind a dot as they were in the carton. Whatever pulling it somewhere else would turn is what
+/// the dot is for.
+pub fn turned_back(model: &Model, rect: Rect, pull: impl Fn(Pos) -> pictures::Turned) -> pictures::Turned {
+    let mut knobs: Vec<usize> = Vec::new();
+    for to in [Pos::new(rect.x, rect.y), Pos::new(rect.right(), rect.bottom())] {
+        knobs.extend(pull(to).into_iter().map(|(knob, _)| knob));
+    }
+    knobs.dedup();
+    knobs.into_iter().filter_map(|k| model.knobs.get(k).map(|spec| (k, spec.default))).collect()
 }
 
 fn first_up(text: &str) -> String {

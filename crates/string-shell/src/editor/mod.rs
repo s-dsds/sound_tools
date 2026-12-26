@@ -20,6 +20,7 @@
 mod bottom;
 mod control;
 mod ctx;
+mod desk;
 mod groove;
 mod keys;
 mod play;
@@ -73,14 +74,16 @@ pub enum Tab {
     Play,
     Rig,
     Groove,
+    /// Of the effect: the pads, and the rig to play on.
+    Desk,
 }
 
 impl Tab {
-    pub const ALL: [Self; 3] = [Self::Play, Self::Rig, Self::Groove];
+    pub const ALL: [Self; 4] = [Self::Play, Self::Rig, Self::Groove, Self::Desk];
 
     /// The pages of a window. The first one is there when it opens.
     pub const fn of(kind: Kind) -> &'static [Self] {
-        if kind.is_effect() { &[Self::Rig] } else { &Self::ALL }
+        if kind.is_effect() { &[Self::Desk, Self::Rig] } else { &[Self::Play, Self::Rig, Self::Groove] }
     }
 
     pub const fn name(self) -> &'static str {
@@ -88,6 +91,7 @@ impl Tab {
             Self::Play => "Play",
             Self::Rig => "Rig",
             Self::Groove => "Groove",
+            Self::Desk => "Desk",
         }
     }
 
@@ -96,8 +100,16 @@ impl Tab {
             Self::Play => "The instrument, and how it is played.",
             Self::Rig => "The amps and effects behind it, and how they are wired.",
             Self::Groove => "The pattern the player plays while you hold a key or a chord.",
+            Self::Desk => "The sound on its way through the boxes, and the pads: to play a mix on.",
         }
     }
+}
+
+/// Where a page would like to go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wish {
+    Page(Tab),
+    Presets,
 }
 
 struct Areas {
@@ -119,6 +131,8 @@ pub struct Editor {
     tab: Tab,
     /// Not in an effect: it has no strings.
     play: Option<play::Page>,
+    /// Only in an effect.
+    desk: Option<Box<desk::Desk>>,
     rig: rig::Page,
     groove: groove::Page,
     browser: Option<Box<presets::Browser>>,
@@ -139,6 +153,7 @@ impl Editor {
         Self {
             tab: Tab::of(kind)[0],
             play: (!kind.is_effect()).then(|| play::Page::new(kind)),
+            desk: kind.is_effect().then(Box::default),
             rig: rig::Page::default(),
             groove: groove::Page::default(),
             browser: None,
@@ -184,9 +199,10 @@ impl Editor {
 
     /// The page that is shown.
     fn page(&mut self) -> (&mut dyn Page, &mut Ctx) {
-        let page: &mut dyn Page = match (self.tab, &mut self.play) {
-            (Tab::Play, Some(play)) => play,
-            (Tab::Groove, _) => &mut self.groove,
+        let page: &mut dyn Page = match (self.tab, &mut self.play, &mut self.desk) {
+            (Tab::Play, Some(play), _) => play,
+            (Tab::Desk, _, Some(desk)) => &mut **desk,
+            (Tab::Groove, ..) => &mut self.groove,
             _ => &mut self.rig,
         };
         (page, &mut self.ctx)
@@ -195,8 +211,9 @@ impl Editor {
     /// All there are.
     fn pages(&mut self) -> (impl Iterator<Item = &mut dyn Page>, &mut Ctx) {
         let play = self.play.as_mut().map(|play| play as &mut dyn Page);
+        let desk = self.desk.as_mut().map(|desk| &mut **desk as &mut dyn Page);
         let others: [&mut dyn Page; 2] = [&mut self.rig, &mut self.groove];
-        (play.into_iter().chain(others), &mut self.ctx)
+        (play.into_iter().chain(desk).chain(others), &mut self.ctx)
     }
 
     fn follow(&mut self) {
@@ -291,6 +308,11 @@ impl App for Editor {
         } else {
             let (page, ctx) = self.page();
             page.frame(ui, at.page, ctx);
+            match self.ctx.wish.take() {
+                Some(Wish::Page(tab)) => self.show(tab),
+                Some(Wish::Presets) => self.show_presets(true),
+                None => {}
+            }
         }
         self.bottom_bar(ui, at.bottom);
         if self.browser.is_none() {

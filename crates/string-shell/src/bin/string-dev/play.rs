@@ -3,6 +3,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use string_engine::patch::{Degree, Groove, Part, Step, Stroke};
+use string_engine::rig::{Board, End};
 use string_engine::{Kind, RenderNote, Telemetry};
 use string_shell::core::Core;
 use string_shell::processor::Player;
@@ -12,6 +13,29 @@ const SAMPLE_RATE: f64 = 48_000.0;
 const PART: usize = 64;
 /// Reports in a second: as often as the window is drawn while something moves.
 pub const REPORTS: f64 = 30.0;
+
+/// Reads a rig: `in > phaser > tape_echo*0.4 > out | in > out`.
+pub fn wired(text: &str) -> Board {
+    let mut board = Board::EMPTY;
+    let mut places: Vec<(String, End)> = vec![("in".into(), End::Input(0)), ("out".into(), End::Output)];
+    for line in text.split('|') {
+        let mut before = None;
+        for word in line.split('>').map(str::trim).filter(|word| !word.is_empty()) {
+            let (name, gain) = word.split_once('*').map_or((word, 1.0), |(name, gain)| (name, gain.parse().expect("a gain")));
+            let end = places.iter().find(|p| p.0 == name).map(|p| p.1).unwrap_or_else(|| {
+                let device = name.split('#').next().unwrap_or(name);
+                let place = board.put(device, (places.len() as f32 - 1.0, 1.0), &[]).unwrap_or_else(|| panic!("no device {device}"));
+                places.push((name.to_owned(), End::Box(place)));
+                End::Box(place)
+            });
+            if let Some(from) = before {
+                board.rig.connect(from, end, gain);
+            }
+            before = Some(end);
+        }
+    }
+    board
+}
 
 /// Reads notes: `45@0=2*80 57+60+64@2.5=0.5`: keys, the beat they start at, how long they are held
 /// in beats (1) and how hard they are struck in percent (80).
@@ -36,13 +60,30 @@ struct Performance {
     events: Vec<(usize, bool, u8, f32)>,
     bpm: f64,
     done: usize,
+    /// What an effect hears: chords, as soon as their keys go down.
+    plucked: Vec<Pluck>,
+}
+
+/// A chord on a guitar, or near enough for an echo: when it was struck, its key and how hard.
+struct Pluck {
+    at: usize,
+    hz: f64,
+    loud: f64,
+}
+
+impl Pluck {
+    fn sound(&self, frame: usize) -> f64 {
+        let t = frame.saturating_sub(self.at) as f64 / SAMPLE_RATE;
+        let tones = (1..=6).map(|n| (std::f64::consts::TAU * self.hz * f64::from(n) * t).sin() / f64::from(n)).sum::<f64>();
+        0.3 * self.loud * tones * (-t / 0.07).exp() * (t / 0.002).min(1.0)
+    }
 }
 
 impl Performance {
     fn new(core: &Core, notes: &[RenderNote], bpm: f64) -> Self {
         let player = Player::new(core, SAMPLE_RATE, PART);
         core.transport.set_bpm(bpm, false);
-        let mut it = Self { player, events: Vec::new(), bpm, done: 0 };
+        let mut it = Self { player, events: Vec::new(), bpm, done: 0, plucked: Vec::new() };
         it.add(notes, 0.0);
         it
     }
@@ -59,7 +100,10 @@ impl Performance {
 
     fn part(&mut self) {
         while let Some((_, on, key, velocity)) = self.events.pop_if(|e| e.0 <= self.done) {
-            if on {
+            if on && self.player.engine.kind().is_effect() {
+                let hz = 440.0 * ((f64::from(key) - 69.0) / 12.0).exp2();
+                self.plucked.push(Pluck { at: self.done, hz, loud: velocity.into() });
+            } else if on {
                 self.player.key_on(key, velocity);
             } else {
                 self.player.key_off(key);
@@ -68,6 +112,12 @@ impl Performance {
         // As the player does, but at a tempo of our own: there is no host here.
         self.player.engine.transport(self.bpm, Some(self.done as f64 / SAMPLE_RATE * self.bpm / 60.0));
         let (mut l, mut r) = ([0.0f32; PART], [0.0f32; PART]);
+        let done = self.done;
+        self.plucked.retain(|p| done - p.at < SAMPLE_RATE as usize);
+        for (i, (l, r)) in l.iter_mut().zip(&mut r).enumerate() {
+            let x: f64 = self.plucked.iter().map(|p| p.sound(done + i)).sum();
+            (*l, *r) = (x as f32, 0.8 * x as f32);
+        }
         self.player.engine.process(&mut l, &mut r);
         self.done += PART;
     }
@@ -98,6 +148,11 @@ pub fn tell(told: &[Telemetry], kind: Kind) {
             let held = if s.held { '*' } else { ' ' };
             let damped = if s.damped > 0.5 { 'd' } else { ' ' };
             print!(" |{held}{:4.2} at {:5.2}{:+5.2} x{} {damped}", s.level, s.fret, s.bend, s.hits);
+        }
+        if kind.is_effect() {
+            let boxes: Vec<String> = t.rig.boxes.iter().filter(|b| b.input + b.output > 1e-4).map(|b| format!("{:.2}>{:.2}", b.input, b.output)).collect();
+            println!(" in {:.2} | {} | {:?}", t.input[0], boxes.join(" "), t.pads);
+            continue;
         }
         let style = kind.styles()[usize::from(t.style)].key;
         let way = if t.up { "up" } else { "down" };
