@@ -90,6 +90,9 @@ impl Mouse {
     }
 
     fn button(&self, response_type: u8, at: (f32, f32)) {
+        // With the place right before it: when another window opens or closes over this one, the real
+        // pointer comes in between, and the press would count where that is.
+        self.go(response_type == BUTTON_RELEASE_EVENT, at);
         let (event_x, event_y) = self.place(at);
         let event = ButtonPressEvent {
             response_type,
@@ -152,6 +155,12 @@ impl Mouse {
     }
 }
 
+/// The tests take turns: a window under another one is not drawn, and gets the real pointer when that one goes.
+fn one_window() -> std::sync::MutexGuard<'static, ()> {
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    TURN.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// Opens the window of `instance`; None where nothing can be seen.
 fn open(instance: &mut Instance, title: &str) -> Option<(PluginGui, Mouse)> {
     if !cfg!(target_os = "linux") || std::env::var_os("DISPLAY").is_none_or(|d| d.is_empty()) {
@@ -194,6 +203,7 @@ fn open(instance: &mut Instance, title: &str) -> Option<(PluginGui, Mouse)> {
 
 #[test]
 fn the_mouse_turns_a_knob_and_drags_the_wobble_onto_it() {
+    let _alone = one_window();
     let mut instance = new_instance();
     let Some((gui, mouse)) = open(&mut instance, "Growl window test") else { return };
     let middle = |r: ui_kit::Rect| (r.center().x, r.center().y);
@@ -223,6 +233,7 @@ fn the_mouse_turns_a_knob_and_drags_the_wobble_onto_it() {
 
 #[test]
 fn what_the_mouse_holds_is_let_go_when_the_window_is_hidden() {
+    let _alone = one_window();
     let mut instance = new_instance();
     let Some((gui, mouse)) = open(&mut instance, "Growl hiding test") else { return };
     let cutoff = FILTER.at(0, filter::CUTOFF);

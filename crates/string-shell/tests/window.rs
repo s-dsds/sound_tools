@@ -52,6 +52,9 @@ impl Mouse {
     }
 
     fn button(&self, response_type: u8, at: (f32, f32)) {
+        // With the place right before it: when another window opens or closes over this one, the real
+        // pointer comes in between, and the press would count where that is.
+        self.go(response_type == BUTTON_RELEASE_EVENT, at);
         let (event_x, event_y) = self.place(at);
         let event = ButtonPressEvent {
             response_type,
@@ -108,6 +111,12 @@ impl Mouse {
     }
 }
 
+/// The tests take turns: a window under another one is not drawn, and gets the real pointer when that one goes.
+fn one_window() -> std::sync::MutexGuard<'static, ()> {
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    TURN.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// Opens the window of an instrument with a title of its own; None where nothing can be seen.
 fn open(instance: &mut Instance, title: String) -> Option<(PluginGui, Mouse)> {
     if !cfg!(target_os = "linux") || std::env::var_os("DISPLAY").is_none_or(|d| d.is_empty()) {
@@ -149,6 +158,7 @@ fn open(instance: &mut Instance, title: String) -> Option<(PluginGui, Mouse)> {
 
 #[test]
 fn the_mouse_moves_the_hand_picks_a_style_and_draws_a_step() {
+    let _alone = one_window();
     for kind in [Kind::Upright, Kind::Wacka] {
         let mut instance = new_instance(kind);
         let Some((gui, mouse)) = open(&mut instance, format!("{} window test", kind.name())) else { return };
@@ -203,8 +213,29 @@ fn listen(rig: &mut Rig, milliseconds: u64) -> f32 {
     top
 }
 
+/// The same until something is heard, but for no longer than 8 s: on a busy machine without a graphics
+/// card a frame can take long, and the window acts on the mouse when it draws.
+fn wait_for_sound(rig: &mut Rig) -> f32 {
+    let begun = std::time::Instant::now();
+    let mut top = 0.0;
+    while top <= 0.05 && begun.elapsed() < Duration::from_secs(8) {
+        top = listen(rig, 20);
+    }
+    println!("heard {top:.2} after {:.2} s", begun.elapsed().as_secs_f32());
+    top
+}
+
+/// Until a parameter is there, but for no longer than 8 s.
+fn wait_for(rig: &mut Rig, index: usize, value: f64) {
+    let begun = std::time::Instant::now();
+    while param(&mut rig.instance, index) != Some(value) && begun.elapsed() < Duration::from_secs(8) {
+        listen(rig, 20);
+    }
+}
+
 #[test]
 fn what_the_mouse_holds_is_let_go_when_the_window_is_hidden() {
+    let _alone = one_window();
     let kind = Kind::Roots;
     // A pattern goes on for as long as a key is held.
     let mut four = Groove::empty();
@@ -219,7 +250,7 @@ fn what_the_mouse_holds_is_let_go_when_the_window_is_hidden() {
     mouse.go(false, string);
     listen(&mut rig, 60);
     mouse.button(BUTTON_PRESS_EVENT, string);
-    let held = listen(&mut rig, 700);
+    let held = wait_for_sound(&mut rig);
     assert!(held > 0.05, "a string held with the mouse plays: {held}");
     gui.hide(&rig.instance.plugin_handle()).unwrap();
     listen(&mut rig, 4000);
@@ -234,7 +265,7 @@ fn what_the_mouse_holds_is_let_go_when_the_window_is_hidden() {
     mouse.button(BUTTON_RELEASE_EVENT, along);
     listen(&mut rig, 60);
     mouse.button(BUTTON_PRESS_EVENT, along);
-    let again = listen(&mut rig, 700);
+    let again = wait_for_sound(&mut rig);
     assert!(again > 0.05, "a new press plays again: {again}");
     mouse.button(BUTTON_RELEASE_EVENT, along);
 
@@ -250,6 +281,7 @@ fn what_the_mouse_holds_is_let_go_when_the_window_is_hidden() {
             listen(&mut rig, 100);
         }
     }
+    wait_for(&mut rig, throw, 1.0);
     assert_eq!(param(&mut rig.instance, throw), Some(1.0), "held down");
     gui.hide(&rig.instance.plugin_handle()).unwrap();
     listen(&mut rig, 500);

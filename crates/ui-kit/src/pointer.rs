@@ -3,6 +3,7 @@
 //! A frame knows one place of the pointer. If a press, a quick pull and the release all came before
 //! it, the press would count where the pointer is by now, and miss the knob it was on. So a press or a
 //! release is the last thing that happens in a frame, and what comes after it waits for the next one.
+//! A pull has a frame before the release that ends it: with the button up already it would move nothing.
 
 use crate::geom::Pos;
 use crate::input::Input;
@@ -33,7 +34,7 @@ pub(crate) struct Pointer {
 impl Pointer {
     /// Something happened: it goes into `input`, or waits for a later frame.
     pub fn take(&mut self, input: &mut Input, what: Pointing) {
-        if !self.full {
+        if self.later.is_empty() && self.fits(input, what) {
             return self.apply(input, what);
         }
         match (self.later.back_mut(), what) {
@@ -46,11 +47,17 @@ impl Pointer {
     pub fn next(&mut self, input: &mut Input) -> bool {
         self.full = false;
         let more = !self.later.is_empty();
-        while !self.full {
-            let Some(what) = self.later.pop_front() else { break };
+        while let Some(what) = self.later.front().copied().filter(|what| self.fits(input, *what)) {
+            self.later.pop_front();
             self.apply(input, what);
         }
         more
+    }
+
+    /// Whether the coming frame can still take this in.
+    fn fits(&self, input: &Input, what: Pointing) -> bool {
+        let pulled = input.down && input.mouse_delta != Pos::default();
+        !self.full && !(pulled && what == Pointing::Release)
     }
 
     /// The button is taken out of the hand: what waited is forgotten, but for the place.
@@ -120,10 +127,33 @@ mod tests {
             seen,
             [
                 ((50.0, 60.0), true, false, true, false),
+                ((50.0, 20.0), false, false, true, false),
                 ((50.0, 20.0), false, true, false, false),
                 ((90.0, 20.0), false, false, false, false),
             ]
         );
+    }
+
+    #[test]
+    fn the_last_bit_of_a_pull_comes_before_the_release() {
+        let (mut pointer, mut input) = (Pointer::default(), Input::default());
+        for what in [to(5.0, 5.0), Press(Instant::now())] {
+            pointer.take(&mut input, what);
+        }
+        input.end_frame();
+        assert!(!pointer.next(&mut input));
+        for what in [to(5.0, 9.0), Release, to(8.0, 9.0), to(9.0, 9.0)] {
+            pointer.take(&mut input, what);
+        }
+        assert!(input.down && !input.released && input.mouse_delta.y == 4.0);
+        input.end_frame();
+        assert!(pointer.next(&mut input), "there is more to draw");
+        assert!(input.released && !input.down && input.mouse.x == 5.0);
+        input.end_frame();
+        assert!(pointer.next(&mut input));
+        assert!(!input.released && input.mouse.x == 9.0);
+        input.end_frame();
+        assert!(!pointer.next(&mut input));
     }
 
     #[test]
