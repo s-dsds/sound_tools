@@ -1,29 +1,27 @@
-//! What the window costs while it runs: the time its thread spends in our own code, without the graphics
-//! driver, told every four seconds. Linux only: elsewhere it tells nothing.
+//! What the window costs while it runs: the time our own code takes for a frame, without the graphics
+//! driver, told every four seconds.
+//!
+//! By the clock on the wall. What Linux tells of the time a thread has run is only brought up to date now
+//! and then, and misses much of a short frame. The clock can only say too much: when others run in between.
 
 use std::time::Instant;
 use string_shell::editor::Editor;
 use ui_kit::{App, Shortcut, Ui};
+
+/// Frames a second of a window in which everything moves.
+const FULL: f64 = 30.0;
 
 pub struct Timed {
     editor: Editor,
     /// Off, it is the editor and nothing else.
     on: bool,
     begun: Instant,
-    frames: u32,
-    /// Nanoseconds in our frames, and those times the clock of the core in GHz: billions of cycles.
-    ours: u64,
-    cycles: f64,
-    thread: u64,
+    /// Milliseconds of every frame, and the sum of the clocks of the cores in GHz.
+    frames: Vec<f64>,
+    clocks: f64,
 }
 
-/// Nanoseconds this thread has run.
-fn ran() -> u64 {
-    let text = std::fs::read_to_string("/proc/thread-self/schedstat").unwrap_or_default();
-    text.split(' ').next().and_then(|n| n.parse().ok()).unwrap_or(0)
-}
-
-/// The clock of the core this thread is on, in GHz.
+/// The clock of the core this thread is on, in GHz; 0 where nobody tells.
 fn clock() -> f64 {
     let stat = std::fs::read_to_string("/proc/thread-self/stat").unwrap_or_default();
     let core = stat.rsplit(')').next().and_then(|rest| rest.split_whitespace().nth(36)).unwrap_or("0").to_owned();
@@ -33,7 +31,20 @@ fn clock() -> f64 {
 
 impl Timed {
     pub fn new(editor: Editor, on: bool) -> Self {
-        Self { editor, on, begun: Instant::now(), frames: 0, ours: 0, cycles: 0.0, thread: ran() }
+        Self { editor, on, begun: Instant::now(), frames: Vec::new(), clocks: 0.0 }
+    }
+
+    fn tell(&mut self) {
+        let n = self.frames.len() as f64;
+        let mean = self.frames.iter().sum::<f64>() / n;
+        self.frames.sort_by(f64::total_cmp);
+        let middle = self.frames[self.frames.len() / 2];
+        println!(
+            "{:.0} frames a second at {:.1} GHz; ours: {middle:.2} ms in the middle, {mean:.2} ms on average; at {FULL} frames {:.1} % and {:.1} % of this core",
+            n / self.begun.elapsed().as_secs_f64(), self.clocks / n, FULL * middle / 10.0, FULL * mean / 10.0,
+        );
+        (self.begun, self.clocks) = (Instant::now(), 0.0);
+        self.frames.clear();
     }
 }
 
@@ -42,21 +53,12 @@ impl App for Timed {
         if !self.on {
             return self.editor.frame(ui);
         }
-        let before = ran();
+        let before = Instant::now();
         self.editor.frame(ui);
-        let took = ran() - before;
-        self.frames += 1;
-        self.ours += took;
-        self.cycles += took as f64 * clock();
-        let seconds = self.begun.elapsed().as_secs_f64();
-        if seconds > 4.0 {
-            let of = |ns: f64| 100.0 * ns / (1e9 * seconds);
-            println!(
-                "{:.0} frames a second, {:.2} ms each of ours at {:.1} GHz: {:.1} % of a core at 4 GHz; the thread with the driver {:.1} % as it is",
-                f64::from(self.frames) / seconds, self.ours as f64 / 1e6 / f64::from(self.frames), self.cycles / self.ours.max(1) as f64,
-                of(self.cycles / 4.0), of((ran() - self.thread) as f64),
-            );
-            (self.begun, self.frames, self.ours, self.cycles, self.thread) = (Instant::now(), 0, 0, 0.0, ran());
+        self.frames.push(before.elapsed().as_secs_f64() * 1e3);
+        self.clocks += clock();
+        if self.begun.elapsed().as_secs_f64() > 4.0 {
+            self.tell();
         }
     }
 
