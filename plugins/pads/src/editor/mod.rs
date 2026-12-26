@@ -33,7 +33,7 @@ use plugin_kit::Edit;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use ui_kit::{App, Key, Rect, Text, Ui};
+use ui_kit::{App, Key, Rect, Shortcut, Text, Ui};
 
 pub use browser_panel::kits_dir;
 pub use pads::pad_rect;
@@ -492,6 +492,10 @@ impl Drop for Editor {
 }
 
 impl App for Editor {
+    fn own_keys(&self) -> &'static [Shortcut] {
+        Shortcut::UNDO_AND_REDO
+    }
+
     fn poll(&mut self) -> bool {
         let followed = self.core.last_note().map_or(0, |n| n.serial);
         let expired = self.notice.as_ref().is_some_and(|n| n.until < self.time + 0.05);

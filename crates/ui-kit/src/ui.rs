@@ -1,7 +1,7 @@
 //! The per-frame UI context: interaction and the standard widgets.
 
 use crate::geom::{Pos, Rect};
-use crate::input::{Input, Key};
+use crate::input::{Input, Key, KeySet};
 use crate::paint::{Align, Color, Painter, Text};
 use crate::theme::Theme;
 use baseview::MouseCursor;
@@ -25,6 +25,8 @@ pub(crate) struct UiState {
     pub(crate) redraw: bool,
     /// Some drop target already took this frame's dropped files.
     drop_taken: bool,
+    /// What [`Ui::own_keys`] was asked for in this frame.
+    pub(crate) own_keys: KeySet,
 }
 
 impl Default for UiState {
@@ -42,6 +44,7 @@ impl Default for UiState {
             cursor: MouseCursor::Default,
             redraw: false,
             drop_taken: false,
+            own_keys: KeySet::default(),
         }
     }
 }
@@ -217,6 +220,7 @@ impl<'a> Ui<'a> {
         st.cursor = MouseCursor::Default;
         st.redraw = false;
         st.drop_taken = false;
+        st.own_keys = KeySet::default();
         Self { p, input, theme, bounds, st }
     }
 
@@ -234,6 +238,16 @@ impl<'a> Ui<'a> {
     /// Asks for another frame right after this one (animations).
     pub fn request_redraw(&mut self) {
         self.st.redraw = true;
+    }
+
+    /// Keys that a page on top uses, such as Escape to close it. To be asked for in every frame the page
+    /// is open; a [`Key::Char`] is not to be had.
+    ///
+    /// A window inside a host leaves the keys to the host while no text field and no menu is open. These
+    /// come to us all the same, with or without Shift, as long as the pointer is over the window. The host
+    /// does not get them then, but it keeps all others, the space bar above all.
+    pub fn own_keys(&mut self, keys: &'static [Key]) {
+        keys.iter().for_each(|key| self.st.own_keys.add(*key));
     }
 
     pub fn set_cursor(&mut self, cursor: MouseCursor) {
@@ -653,6 +667,10 @@ impl<'a> Ui<'a> {
     /// Draws overlays (the open menu). Called by the window after the app's frame.
     pub(crate) fn finish(&mut self) {
         self.st.tidy(self.input.down);
+        // What the user just did may have closed the page that asked for these keys. It takes a frame
+        // without it to know, and to give them back.
+        let acted = self.input.pressed || self.input.released || !self.input.keys.is_empty();
+        self.st.redraw |= acted && self.st.own_keys != KeySet::default();
         let Some(menu) = self.st.menu.take() else { return };
         if !menu.tree.is_empty() {
             self.finish_tree(menu);

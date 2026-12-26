@@ -111,9 +111,11 @@ Measured (hidden display, no window manager):
 | editor, after a click on one of its knobs | anywhere | **nothing** |
 | editor, then a click on an empty spot of OTAkit | beside | **nothing**: the focus stays with the editor |
 
-The first cause is ours: our editors take the focus at every click and drop keys they have no use for.
-We will change that: focus only while a text field is open, and unused keys handed on to the parent
-window.
+The first cause was ours: our editors took the focus at every click and dropped keys they had no use for.
+That is changed since (26 December, after this was measured): they listen for keys and take the focus only
+while a text field or a menu is open, and give it back afterwards. Else X11 hands the keys to OTAkit's window
+by itself, except Ctrl+Z and Ctrl+Y, and Escape while one of our pages is open, with the pointer over the
+editor. Tried with real key events in a window of our own, not yet in OTAkit.
 
 What the host can do, for all plugins:
 

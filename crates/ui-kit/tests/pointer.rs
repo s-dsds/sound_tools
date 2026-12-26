@@ -119,11 +119,19 @@ impl Rig {
         Some(Self { window, conn, root, id, seen, scale: f32::from(geometry.width) / 400.0 })
     }
 
-    /// Sends one event and gives the window time to draw a frame with it.
+    /// Sends one event and gives the window time to draw a frame with it, which may be long on a busy
+    /// machine.
     fn send(&self, event: impl Into<[u8; 32]>) {
+        let drawn = self.seen().frames;
         self.conn.send_event(false, self.id, EventMask::NO_EVENT, event).unwrap();
         self.conn.flush().unwrap();
         std::thread::sleep(Duration::from_millis(40));
+        for _ in 0..200 {
+            if self.seen().frames > drawn {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
 
     fn pointer(&self, response_type: u8, x: f32, y: f32, button: u8, held: bool) -> ButtonPressEvent {

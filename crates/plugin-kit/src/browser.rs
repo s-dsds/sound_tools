@@ -199,6 +199,7 @@ impl Browser {
         let mut bar = inner.take_top(28.0);
         let button_w = if rect.w < NARROW { 52.0 } else { 70.0 };
         if self.show_close {
+            ui.own_keys(&[Key::Escape]);
             if ui.button(Ui::id("browser-close"), bar.take_right(button_w), "Close") || ui.input.key(Key::Escape) {
                 action = BrowserAction::Close;
             }
@@ -232,6 +233,7 @@ impl Browser {
 
         let mut enter = None;
         let input = ui.input;
+        ui.own_keys(&[Key::Up, Key::Down, Key::Enter]);
         if input.key(Key::Down) {
             if let Some(path) = self.step(1) {
                 action = BrowserAction::Highlight(path);

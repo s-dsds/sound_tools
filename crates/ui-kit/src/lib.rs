@@ -11,6 +11,9 @@
 pub mod geom;
 pub mod input;
 mod kept;
+mod keyboard;
+#[cfg(target_os = "linux")]
+mod keyboard_x11;
 pub mod paint;
 mod pointer;
 pub mod theme;
@@ -21,6 +24,7 @@ pub use baseview;
 pub use baseview::MouseCursor;
 pub use geom::{Pos, Rect};
 pub use input::{Input, Key};
+pub use keyboard::Shortcut;
 pub use paint::{Align, Color, Painter, Shade, Text};
 pub use theme::Theme;
 pub use ui::{DropState, Interaction, KnobStyle, MenuItem, Slide, Ui};

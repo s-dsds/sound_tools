@@ -25,7 +25,7 @@ use plugin_kit::Edit;
 use std::sync::Arc;
 use string_engine::params::PARAMS;
 use string_engine::{Kind, Patch, Telemetry};
-use ui_kit::{Align, App, Key, Rect, Text, Ui};
+use ui_kit::{Align, App, Key, Rect, Shortcut, Text, Ui};
 
 pub const WIDTH: f32 = 1180.0;
 pub const HEIGHT: f32 = 740.0;
@@ -421,6 +421,10 @@ impl Drop for Editor {
 }
 
 impl App for Editor {
+    fn own_keys(&self) -> &'static [Shortcut] {
+        Shortcut::UNDO_AND_REDO
+    }
+
     fn poll(&mut self) -> bool {
         let tel = self.core.telemetry.load();
         self.revision != Some(self.core.revision())

@@ -38,6 +38,7 @@ impl Editor {
         let mut inner = area.inset(18.0);
         let mut head = inner.take_top(28.0);
         let close = head.take_right(70.0);
+        ui.own_keys(&[ui_kit::Key::Escape]);
         if ui.button(Ui::id("settings-close"), close, "Close") || (ui.input.key(ui_kit::Key::Escape) && !ui.editing_text()) {
             self.overlay = Overlay::None;
         }

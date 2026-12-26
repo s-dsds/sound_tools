@@ -75,6 +75,7 @@ pub fn frame(ui: &mut Ui, rect: Rect, settings: &Settings, cues: usize, moves: u
     ui.panel(rect);
     let mut inner = rect.inset(12.0);
     let mut bar = inner.take_top(28.0);
+    ui.own_keys(&[Key::Escape]);
     let close = ui.button(Ui::id("settings-close"), bar.take_right(70.0), "Close") || ui.input.key(Key::Escape);
     ui.p.text_in(bar, "Settings", Text::new(t.font_large, t.text).bold());
     inner.take_top(8.0);

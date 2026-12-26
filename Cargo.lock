@@ -1221,6 +1221,7 @@ dependencies = [
  "femtovg",
  "keyboard-types",
  "png",
+ "raw-window-handle",
  "x11rb",
 ]
 

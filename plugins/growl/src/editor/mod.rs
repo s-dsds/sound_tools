@@ -40,7 +40,7 @@ use bass_engine::patch::{Fx, LFOS};
 use bass_engine::{Patch, Source, Telemetry};
 use plugin_kit::Edit;
 use std::sync::Arc;
-use ui_kit::{Align, App, Key, Rect, Text, Ui};
+use ui_kit::{Align, App, Key, Rect, Shortcut, Text, Ui};
 
 pub const WIDTH: f32 = 1280.0;
 pub const HEIGHT: f32 = 800.0;
@@ -448,6 +448,9 @@ impl Editor {
     }
 
     fn middle(&mut self, ui: &mut Ui, a: &Areas) {
+        if !matches!(self.overlay, Overlay::None) {
+            ui.own_keys(&[Key::Escape]);
+        }
         match self.overlay {
             Overlay::Presets(_) => {
                 let area = Rect::new(a.page.x, a.page.y, a.page.w, a.dock.bottom() - a.page.y);
@@ -492,6 +495,10 @@ impl Drop for Editor {
 }
 
 impl App for Editor {
+    fn own_keys(&self) -> &'static [Shortcut] {
+        Shortcut::UNDO_AND_REDO
+    }
+
     fn poll(&mut self) -> bool {
         let tel = self.core.telemetry.load();
         self.revision != Some(self.core.revision())

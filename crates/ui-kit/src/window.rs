@@ -6,6 +6,7 @@
 use crate::geom::{Pos, Rect};
 use crate::input::{Input, Key};
 use crate::kept::Kept;
+use crate::keyboard::{Keys, Shortcut};
 use crate::paint::{Canvas, Fonts, Painter};
 use crate::pointer::{Pointer, Pointing};
 use crate::theme::Theme;
@@ -37,6 +38,13 @@ pub trait App: 'static {
     /// outside of user input, to get a new frame.
     fn poll(&mut self) -> bool {
         false
+    }
+
+    /// The keys this app needs even while the host has the keyboard, that is while no text field and
+    /// no menu is open. The host does not get them as long as the pointer is over the window. Asked
+    /// once, when the window opens; for keys that only a page uses there is [`Ui::own_keys`].
+    fn own_keys(&self) -> &'static [Shortcut] {
+        &[]
     }
 }
 
@@ -191,6 +199,7 @@ pub fn open<A: App>(
         settings = settings.with_min_size(LogicalSize::new(f64::from(w), f64::from(h)));
     }
     settings.parent = options.parent.clone();
+    let embedded = options.parent.is_some();
 
     let theme = options.theme.clone();
     #[cfg(feature = "snapshot")]
@@ -216,6 +225,7 @@ pub fn open<A: App>(
 
             let (drawing, let_go) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
             let app = make_app(Waker { window: ctx.waker(), drawing: Arc::clone(&drawing), let_go: Arc::clone(&let_go) });
+            let keys = Keys::new(&ctx, embedded, app.own_keys());
             let timer = ctx.create_timer(POLL_INTERVAL).ok();
             let now = Instant::now();
             Ok(Handler {
@@ -231,6 +241,7 @@ pub fn open<A: App>(
                     started: now,
                     last_frame: now,
                     pointer: Pointer::default(),
+                    keys,
                     cursor: MouseCursor::Default,
                     drawing,
                     let_go,
@@ -280,6 +291,8 @@ struct State<A> {
     last_frame: Instant,
     /// Where the pointer and its button come in: a frame gets no more than one press or release.
     pointer: Pointer,
+    /// Whether we have the keyboard or the host.
+    keys: Keys,
     drawing: Arc<AtomicBool>,
     let_go: Arc<AtomicBool>,
     cursor: MouseCursor,
@@ -382,6 +395,7 @@ impl<A: App> WindowHandler for Handler<A> {
         let _ = unsafe { self.gl.make_not_current() };
         swapped.map_err(|e| HandlerError::from_boxed(Box::new(e)))?;
 
+        s.keys.after_frame(&self.ctx, &s.ui, s.input.pressed);
         s.input.end_frame();
         let more = s.pointer.next(&mut s.input);
         if s.ui.cursor != s.cursor {
@@ -414,8 +428,11 @@ impl<A: App> WindowHandler for Handler<A> {
         if self.state.try_borrow().is_ok_and(|s| s.closing) {
             return;
         }
-        // Not before the first frame: see `Waker::drawing`.
-        let changed = self.state.try_borrow_mut().is_ok_and(|mut s| s.drawing.load(Ordering::SeqCst) && s.app.poll());
+        let changed = self.state.try_borrow_mut().is_ok_and(|mut s| {
+            s.keys.tick();
+            // Not before the first frame: see `Waker::drawing`.
+            s.drawing.load(Ordering::SeqCst) && s.app.poll()
+        });
         if changed {
             self.ctx.request_redraw();
         }
@@ -443,7 +460,7 @@ impl<A: App> WindowHandler for Handler<A> {
                     match button {
                         MouseButton::Left => {
                             s.pointer.take(input, Pointing::Press(Instant::now()));
-                            let _ = self.ctx.focus();
+                            s.keys.pressed(&self.ctx);
                         }
                         MouseButton::Right => input.right_pressed = true,
                         MouseButton::Middle => input.middle_down = true,
@@ -493,11 +510,12 @@ impl<A: App> WindowHandler for Handler<A> {
                             if text == " " {
                                 input.keys.push(Key::Space);
                             }
-                            if let Some(c) = text.chars().next().filter(|_| text.chars().count() == 1) {
+                            let typed = text.chars().next().filter(|_| text.chars().count() == 1);
+                            if let Some(c) = s.keys.letter(key.code).filter(|_| shortcut).or(typed) {
                                 input.keys.push(Key::Char(c.to_ascii_lowercase()));
                             }
                             if !shortcut {
-                                input.text.push_str(text);
+                                input.text.push_str(&s.keys.typed(text, key.modifiers));
                             }
                         }
                         keyboard_types::Key::Named(named) => {

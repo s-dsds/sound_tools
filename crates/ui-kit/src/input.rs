@@ -22,6 +22,33 @@ pub enum Key {
     Char(char),
 }
 
+/// Some of the keys that have a name. A [`Key::Char`] is never among them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct KeySet(u16);
+
+impl KeySet {
+    const NAMED: [Key; 12] = [
+        Key::Enter, Key::Escape, Key::Backspace, Key::Delete, Key::Left, Key::Right, Key::Up, Key::Down, Key::Tab, Key::Space,
+        Key::Home, Key::End,
+    ];
+
+    pub fn add(&mut self, key: Key) {
+        if let Some(place) = Self::NAMED.iter().position(|named| *named == key) {
+            self.0 |= 1 << place;
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn without(self, others: Self) -> Self {
+        Self(self.0 & !others.0)
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn iter(self) -> impl Iterator<Item = Key> {
+        Self::NAMED.into_iter().enumerate().filter(move |(place, _)| self.0 & (1 << place) != 0).map(|(_, key)| key)
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Input {
     /// Pointer position in logical pixels.
