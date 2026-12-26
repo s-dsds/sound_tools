@@ -3,6 +3,7 @@
 mod changes;
 mod keys;
 mod patterns;
+mod pointed;
 mod songs;
 mod strokes;
 mod wild;

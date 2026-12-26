@@ -401,6 +401,45 @@ fn the_display_shows_what_happens() {
 }
 
 #[test]
+fn a_string_that_is_pointed_at_is_the_one_that_is_seen_to_swing_and_to_bend() {
+    for kind in Kind::ALL {
+        let single = if kind.is_guitar() { ("chord_keys", 3.0) } else { ("play_legato", 0.0) };
+        let mut e = engine(&dry(kind).with("play_style", if kind.is_guitar() { 1.0 } else { 0.0 }).with(single.0, single.1), SR);
+        // The same key on every string that has it, one after the other.
+        let key = kind.tuning()[2] + 3;
+        let struck = |e: &string_engine::Engine| e.telemetry().strings.map(|s| s.hits);
+        for string in 0..3u8 {
+            let before = struck(&e);
+            e.note_on_string(key, 0.8, string);
+            run(&mut e, 0.1);
+            let (after, t) = (struck(&e), e.telemetry());
+            let hit: Vec<usize> = (0..after.len()).filter(|s| after[*s] != before[*s]).collect();
+            assert_eq!(hit, [usize::from(string)], "{kind:?}");
+            let s = &t.strings[usize::from(string)];
+            assert!(s.held && s.level > 0.05 && s.bend == 0.0, "{kind:?} {s:?}");
+            assert_eq!(f32::from(kind.tuning()[usize::from(string)]) + s.fret, f32::from(key));
+            e.pitch_bend(1.0);
+            run(&mut e, 0.1);
+            assert_eq!(e.telemetry().strings[usize::from(string)].bend, 2.0, "{kind:?}");
+            e.note_off(key);
+            assert!(until_idle(&mut e, 12.0).is_some(), "{kind:?}: a key that comes up ends it");
+            // The wheel is still up, but there is nothing for it to pull; nor is there when it goes back.
+            assert!(e.telemetry().strings.iter().all(|s| s.bend == 0.0), "{kind:?} at rest");
+            e.pitch_bend(0.0);
+            run(&mut e, 0.1);
+        }
+        // What is no string and no key does no harm, and no number is a usual touch.
+        for (key, velocity, string) in [(key, f32::NAN, 200), (255, 0.8, 255), (0, f32::INFINITY, 0), (128, -1.0, 6)] {
+            e.note_on_string(key, velocity, string);
+            run(&mut e, 0.05);
+            assert_eq!(e.is_idle(), key != kind.tuning()[2] + 3, "{kind:?} {key} on {string}");
+            e.note_off(key);
+            assert!(until_idle(&mut e, 12.0).is_some());
+        }
+    }
+}
+
+#[test]
 fn the_pedal_is_seen_and_heard() {
     let p = dry(Kind::Wacka).pick("wah_motion", "Pedal").with("wah_pedal", 0.0).with("play_style", 1.0);
     let of = |wheel: f32| {

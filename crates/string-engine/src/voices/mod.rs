@@ -19,6 +19,7 @@ mod setup;
 mod touch;
 
 pub use setup::Setup;
+pub(crate) use setup::{is_hollow, pickup};
 
 use crate::kind::{Kind, MAX_STRINGS};
 use crate::player::Action;
@@ -85,6 +86,8 @@ struct Course {
     /// A slide as it looks: from, to, 0..=1 of the way, and that per step.
     slide: Option<(f32, f32, f32, f32)>,
     push: Ramp,
+    /// Semitones it is pulled by in this step, all together; 0 at rest.
+    pulled: f32,
     palm: f32,
     /// Which harmonic a finger on a node leaves, 1: none.
     harmonic: f32,
@@ -103,6 +106,7 @@ const REST: Course = Course {
     fret: 0.0,
     slide: None,
     push: Ramp { at: 0.0, to: 0.0, by: 0.0 },
+    pulled: 0.0,
     palm: 0.0,
     harmonic: 1.0,
     bow: None,
@@ -237,13 +241,15 @@ impl Voices {
         }
     }
 
-    /// Hands on all strings, nothing sounds.
-    /// Whatever glides is where it goes. For when nothing sounds: nobody hears it jump.
+    /// Whatever glides is where it goes: tone, blend and the hollow box. For when nothing sounds: nobody hears
+    /// it jump, but the next note would be heard to fade over.
     pub fn settle(&mut self) {
         self.listen(self.setup.tone);
         self.blend = Ramp::still(self.setup.blend);
         self.hollow = Ramp::still(f32::from(u8::from(setup::is_hollow(self.kind, self.setup.select))));
     }
+
+    /// Hands on all strings, nothing sounds.
     fn at_rest(&mut self) {
         for rig in &mut self.rigs {
             for i in 0..rig.strings() {
@@ -257,9 +263,7 @@ impl Voices {
         self.within = self.kind.scale_length();
         self.settle();
         (self.lead, self.lowest) = (0, 0.0);
-        // Twice, as the first does not quite make a string new that was damped until it slept
-        // (string-model, December 26): the start of its next note was up to 16 % off.
-        (0..2).for_each(|_| self.rigs.iter_mut().for_each(Rig::reset));
+        self.rigs.iter_mut().for_each(Rig::reset);
         if let Some(body) = &mut self.body {
             body.reset();
         }
@@ -308,8 +312,11 @@ impl Voices {
 
     /// Swings, as the picture shows them.
     pub fn show(&self, t: &mut Telemetry) {
+        // Then no step has looked at them since they came to rest.
+        let rest = self.idle();
         for (s, view) in t.strings.iter_mut().enumerate().take(self.kind.tuning().len()) {
             view.fret = self.shown_fret(s);
+            view.bend = if rest { 0.0 } else { self.courses[s].pulled };
             view.level = (self.courses[s].swing / WIDE[self.kind as usize]).clamp(0.0, 1.0);
             view.damped = view.damped.max(self.courses[s].palm);
         }
@@ -351,7 +358,9 @@ impl Voices {
             }
             c.swing = if string.is_idle() { 0.0 } else { string.swing() as f32 };
             let rocks = if c.fret > 0.0 { rock } else { 0.0 };
-            string.bend(f64::from(self.bend + c.push.step() + rocks));
+            let pulled = self.bend + c.push.step() + rocks;
+            string.bend(pulled.into());
+            c.pulled = if string.is_idle() { 0.0 } else { pulled };
             if let Some((speed, press, place)) = &mut c.bow {
                 let (speed, press) = (speed.step(), press.step());
                 if speed == 0.0 {

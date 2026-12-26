@@ -40,9 +40,9 @@ const NODE: f32 = 0.09;
 /// A slide leaves the first fret after so long, or it would not be heard as one.
 pub(super) const REST: f32 = 0.012;
 /// Seconds for each fret of a bend.
-pub(super) const BEND: f32 = 0.09;
+pub const BEND: f32 = 0.09;
 /// A bend starts so long after the strike.
-pub(super) const PUSHES: f32 = 0.03;
+pub const PUSHES: f32 = 0.03;
 /// From the scratch to the chop of a double, which is a sixteenth unless that is too fast or slow.
 const CHKA: (f32, f32) = (0.055, 0.18);
 
@@ -329,7 +329,8 @@ impl Hands {
         }
     }
 
-    /// The hand goes over the strings, in `most` frames at the longest; the frame of its last strike.
+    /// The hand goes over the strings and is over them within `most` frames after `at`; the frame of its last
+    /// strike.
     pub(super) fn sweep(&mut self, cx: &Cx, p: &Plan, at: u64, most: u64) -> u64 {
         let (g, m, shape) = (p.g, &p.g.manner, &p.shape);
         let sweeps = sweeps(m);
@@ -346,12 +347,14 @@ impl Hands {
         let across = across(cx.kind, cx.s, m, n, cx.s.level(g.level));
         // No two are the same.
         let across = f64::from(across * (1.0 + 0.3 * cx.s.human * g.dice.miss(TIME))) * cx.sample_rate;
-        let across = across.min(most as f64);
         // Slides and the like are of the whole hand: as far as the lowest finger can go.
         let room = shape.position() - 1;
         // A step that goes on to another chord has its other strings struck one by one, too.
         let from = if g.known && g.joins.is_some() { at.max(cx.now) } else { at };
         let mut last = at.max(cx.now);
+        // But not beyond its time: a scratch that began anew would come down on the chord that follows it.
+        let Some(left) = most.checked_sub(from - at) else { return last };
+        let across = across.min(left as f64);
         for (i, &s) in strings.iter().enumerate() {
             let u = if n > 1 { i as f64 / (n - 1) as f64 } else { 0.0 };
             let t = from + (across * on_the_way(u)).round() as u64;

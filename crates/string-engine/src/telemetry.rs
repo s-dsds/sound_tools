@@ -12,6 +12,12 @@ pub const CHORD: usize = 16;
 pub struct StringView {
     /// Where the left hand stops it, in frets from the nut; moves smoothly in slides. 0 is open.
     pub fret: f32,
+    /// What it is pulled up or let down by at this moment, in semitones: by a finger that bends it or rocks
+    /// on it (vibrato) and by the pitch wheel, all together. `fret` and `bend` together say how high it sounds
+    /// (a harmonic is higher), so the finger of a Bend is at the lower fret it pushes up from. Whatever goes to other frets is not in
+    /// here but in `fret`: slides, falls, dives and the Shake of a chord. Tuners that slipped (Drift) are in
+    /// neither. 0 for a string at rest, wherever the wheel is.
+    pub bend: f32,
     /// Whether a finger or a chord holds it (an open string of a chord too).
     pub held: bool,
     /// How far it swings, 0..=1.

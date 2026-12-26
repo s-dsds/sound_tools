@@ -328,3 +328,65 @@ fn the_foot_follows_the_line_of_the_pattern() {
     assert_eq!(feet.iter().map(|f| f.1).collect::<Vec<_>>(), [1.0, 0.25, 0.75, 0.0, 1.0, 0.25, 0.75]);
     assert!(feet.iter().enumerate().all(|(i, f)| f.0.abs_diff((i as u64 + 1) * 12_000) <= 1), "also on steps that rest");
 }
+
+/// From a frame on: the strings struck as notes, and those of them that were struck dead after that, in ms.
+fn notes_and_scratched_over(p: &Stage, from: u64) -> (Vec<u8>, Vec<(u8, u64)>) {
+    let (mut stopped, mut notes, mut over) = ([false; MAX_STRINGS], Vec::new(), Vec::new());
+    for (t, a) in &p.out {
+        match *a {
+            Action::Stop { string, .. } => stopped[string as usize] = true,
+            Action::Damp { string, .. } => stopped[string as usize] = false,
+            Action::Strike { string, .. } if *t >= from => match (stopped[string as usize], notes.contains(&string)) {
+                (true, false) => notes.push(string),
+                (false, true) => over.push((string, (*t - from) / ms(1.0))),
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+    notes.sort_unstable();
+    (notes, over)
+}
+
+/// A double on beat 1 and nothing else.
+fn double(bpm: f64, values: &[(&str, f32)]) -> Stage {
+    let mut p = stage(Kind::Offbeat, pattern(Kind::Offbeat, Grid::Sixteenth, ". . . . double . . . . . . . . . . ."), values);
+    p.bpm = bpm;
+    p
+}
+
+#[test]
+fn a_key_that_comes_late_in_a_double_does_not_bring_its_scratch_down_on_the_chord() {
+    // The scratch is over and the chord is about to come up, as another key makes it another chord.
+    let mut p = double(240.0, &[("chord_strum", 60.0), ("groove_feel", -30.0)]);
+    let on = frame(1.0, 240.0) as u64 - ms(30.0);
+    p.on(57, 0.78).until(on + ms(50.0)).on(62, 0.78).seconds(0.2);
+    let (notes, over) = notes_and_scratched_over(&p, on);
+    assert!(notes.len() == 2 && over.is_empty(), "strings {notes:?} play the chord, struck dead after that: {over:?}");
+}
+
+#[test]
+fn a_double_is_first_a_scratch_and_then_a_chord_whenever_its_keys_come() {
+    let mut joined = 0;
+    for bpm in [90.0, 170.0, 240.0, 300.0] {
+        for (strum, feel) in [1.0, 9.0, 60.0, 200.0].into_iter().flat_map(|s| [-40.0, -25.0, 0.0, 20.0].map(|f| (s, f))) {
+            for late in (0..100).step_by(3) {
+                let mut p = double(bpm, &[("chord_strum", strum), ("groove_feel", feel)]);
+                let on = (frame(1.0, bpm) + f64::from(feel) * 48.0) as u64;
+                p.chord(&[57, 60, 64]).until(on + ms(f64::from(late)));
+                let strokes = p.p.strokes;
+                p.let_go(&[57, 60, 64]).chord(&[58, 62, 65]);
+                if p.p.strokes != strokes {
+                    // So late that it is a stroke of its own.
+                    continue;
+                }
+                joined += 1;
+                p.seconds(0.4);
+                let (notes, over) = notes_and_scratched_over(&p, on);
+                let who = format!("{bpm} a minute, strum {strum} ms, feel {feel} ms, keys {late} ms late");
+                assert!(notes.len() >= 3 && over.is_empty(), "{who}: {notes:?}, dead after that {over:?}");
+            }
+        }
+    }
+    assert!(joined > 1000, "{joined}");
+}

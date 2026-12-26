@@ -10,8 +10,12 @@ use crate::player::settings::{KeyMode, Settings, USUAL};
 use crate::player::styles::{self, Grip, Length, Manner, Means};
 use crate::player::{Action, Player};
 use crate::rig::STEP;
-use crate::voices::{Setup, Voices};
+use crate::voices::{is_hollow, pickup, Setup, Voices};
 use dsp_kit::filter::{Svf, SvfCoefs};
+
+mod low;
+pub use crate::player::hands::{BEND, PUSHES};
+pub use low::{weight, BoxView, WeightView};
 
 /// Points of a [`NoteShape`].
 pub const POINTS: usize = 64;
@@ -80,6 +84,28 @@ pub fn strum(kind: Kind, values: &Values, velocity: f32) -> [Option<f32>; MAX_ST
         }
     }
     out
+}
+
+/// One coil of a pickup.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CoilView {
+    /// The middle of it, in metres from the bridge.
+    pub place: f32,
+    /// How much of the string it hears, in metres.
+    pub width: f32,
+    /// How loud it is, against the others of this instrument.
+    pub gain: f32,
+}
+
+/// The coils that hear the strings with this entry of `Kind::pickup_names`, the one farther from the bridge
+/// first unless they share a case. None: it has only one, or none under the strings, as the double bass.
+/// Up the neck, where little of a string is left, they come along towards the bridge; that is not in here.
+pub fn coils(kind: Kind, select: usize) -> [Option<CoilView>; 2] {
+    if kind == Kind::Upright || select >= kind.pickup_names().len() {
+        return [None; 2];
+    }
+    let view = |c: string_model::Coil| CoilView { place: c.place as f32, width: c.width as f32, gain: c.gain as f32 };
+    pickup(kind, select, 0.5, 0.5).coils.map(|c| Some(view(c)).filter(|c| c.gain > 0.0))
 }
 
 /// An instrument of its own to try sounds on. Building one takes a while: keep it.
@@ -255,6 +281,26 @@ mod tests {
             assert!(views.iter().enumerate().all(|(v, t)| (t.style == ghost) == (v < 30)), "{kind:?}: {views:?}");
             assert_eq!(touch(kind, &values, USUAL).db, 0.0);
             assert!(touch(kind, &values, f32::NAN).db.is_finite());
+        }
+    }
+
+    #[test]
+    fn every_pickup_of_the_list_has_its_coils_and_nothing_else_has_any() {
+        for kind in Kind::ALL {
+            for select in 0..kind.pickup_names().len() {
+                let coils = coils(kind, select);
+                assert_eq!(coils[0].is_some(), kind != Kind::Upright, "{kind:?} {select}");
+                // Where the name has two, there are two; a humbucker is two in one case.
+                let name = kind.pickup_names()[select];
+                assert_eq!(coils[1].is_some(), name.contains('+') || name == "Humbucker", "{kind:?} {name}");
+                for c in coils.iter().flatten() {
+                    let half = 0.5 * kind.scale_length() as f32;
+                    assert!(c.place > 0.02 && c.place < half && c.width > 0.0 && c.gain > 0.0, "{kind:?} {name}: {c:?}");
+                }
+            }
+            for select in [kind.pickup_names().len(), usize::MAX] {
+                assert_eq!(super::coils(kind, select), [None; 2]);
+            }
         }
     }
 

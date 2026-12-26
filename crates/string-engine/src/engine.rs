@@ -194,6 +194,12 @@ impl Engine {
         self.wake();
         self.player.note_on(key, velocity);
     }
+    /// The same on this string, 0 the lowest, if one note is meant and it can be played there; otherwise just
+    /// the note. See [`Player::note_on_string`]. It ends with [`note_off`](Self::note_off) as any other.
+    pub fn note_on_string(&mut self, key: u8, velocity: f32, string: u8) {
+        self.wake();
+        self.player.note_on_string(key, velocity, string);
+    }
     pub fn note_off(&mut self, key: u8) {
         self.player.note_off(key);
     }

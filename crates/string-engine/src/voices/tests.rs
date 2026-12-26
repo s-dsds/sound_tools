@@ -288,3 +288,58 @@ fn a_dead_stroke_is_noise_and_short_wherever_the_hand_is() {
         }
     }
 }
+
+/// What the display says of the string struck last.
+fn seen(b: &Bench) -> crate::telemetry::StringView {
+    let mut t = Telemetry::default();
+    b.player.show(&mut t);
+    b.voices.show(&mut t);
+    t.strings[b.voices.lead]
+}
+
+#[test]
+fn a_bend_is_seen_from_the_fret_it_starts_at_up_to_the_note() {
+    use crate::look::{BEND, PUSHES};
+    let single = [("chord_keys", 3.0), ("play_neck", 5.0)];
+    let mut b = Bench::new(Kind::Wacka, &single);
+    b.on(style_key(Kind::Wacka, "bend")).on(64).seconds(0.02);
+    let before = seen(&b);
+    assert_eq!(before.bend, 0.0, "it begins a moment after the stroke");
+    b.seconds(f64::from(PUSHES + 0.5 * BEND * 2.0) - 0.02);
+    let half = seen(&b);
+    assert!((0.7..1.1).contains(&half.bend), "{half:?}");
+    b.seconds(0.2);
+    let after = seen(&b);
+    assert_eq!((after.fret, after.bend), (before.fret, 1.75), "not quite a whole tone");
+    // The two together are what sounds: two frets under the key and up from there.
+    let sounds = f32::from(Kind::Wacka.tuning()[b.voices.lead]) + after.fret + after.bend;
+    assert!((sounds - 63.75).abs() < 1e-3 && (b.voices.lead() / hz(sounds) - 1.0).abs() < 1e-3, "{sounds}");
+}
+
+#[test]
+fn vibrato_and_the_wheel_are_seen_together_and_slides_are_not() {
+    for kind in [Kind::Upright, Kind::Roots] {
+        let mut b = Bench::new(kind, &[("play_vibrato", 1.0), ("play_legato", 2.0)]);
+        b.on(36).seconds(0.6);
+        let mut between = (f32::MAX, f32::MIN);
+        for _ in 0..40 {
+            let bend = seen(b.seconds(0.01)).bend;
+            between = (between.0.min(bend), between.1.max(bend));
+        }
+        let (low, high) = between;
+        assert!(high > 0.05 && low < -0.05 && (high + low).abs() < 0.1 * high, "{kind:?} rocks around the note: {low} {high}");
+        b.player.pitch_bend(0.5);
+        let middle = (0..40).map(|_| seen(b.seconds(0.01)).bend).sum::<f32>() / 40.0;
+        assert!((middle - 1.0).abs() < 0.05, "{kind:?}: half of two semitones up, and still rocking: {middle}");
+        // Nobody rocks on an open string, but the wheel pulls it too.
+        let mut b = Bench::new(kind, &[("play_vibrato", 1.0)]);
+        b.player.pitch_bend(-1.0);
+        b.on(28).seconds(0.6);
+        assert!((0..20).all(|_| seen(b.seconds(0.01)).bend == -2.0), "{kind:?}");
+        // On its way from one note to the other it is the fret that moves.
+        let mut b = Bench::new(kind, &[("play_legato", 2.0)]);
+        b.on(34).seconds(0.4).on(41);
+        let way: Vec<_> = (0..30).map(|_| seen(b.seconds(0.005))).collect();
+        assert!(way.iter().all(|s| s.bend == 0.0) && way.iter().any(|s| s.fret.fract() != 0.0), "{kind:?}: {way:?}");
+    }
+}

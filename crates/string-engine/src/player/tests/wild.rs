@@ -49,6 +49,8 @@ fn random_patch(kind: Kind, rng: &mut Rng) -> Patch {
 #[derive(Clone, Debug)]
 enum Doing {
     On(u8, f32),
+    /// The same, pointed at a string.
+    OnString(u8, f32, u8),
     Off(u8),
     Choke(u8),
     Bend(f32),
@@ -100,6 +102,18 @@ fn random_play(kind: Kind, rng: &mut Rng, patch: &Patch, count: usize) -> Vec<(u
     out
 }
 
+/// Most of the notes pointed at some string, or at one that is not there.
+fn pointed(rng: &mut Rng, mut play: Vec<(u64, Doing)>) -> Vec<(u64, Doing)> {
+    for (_, doing) in &mut play {
+        if let Doing::On(key, velocity) = *doing {
+            if rng.below(4) > 0 {
+                *doing = Doing::OnString(key, velocity, rng.below(8) as u8);
+            }
+        }
+    }
+    play
+}
+
 fn perform(patch: &Patch, play: &[(u64, Doing)], mut block: impl FnMut() -> usize) -> Stage {
     let mut stage = Stage::new(patch);
     for (at, doing) in play {
@@ -109,6 +123,7 @@ fn perform(patch: &Patch, play: &[(u64, Doing)], mut block: impl FnMut() -> usiz
         }
         match doing {
             Doing::On(key, velocity) => stage.p.note_on(*key, *velocity),
+            Doing::OnString(key, velocity, string) => stage.p.note_on_string(*key, *velocity, *string),
             Doing::Off(key) => stage.p.note_off(*key),
             Doing::Choke(key) => stage.p.choke(*key),
             Doing::Bend(v) => stage.p.pitch_bend(*v),
@@ -192,12 +207,15 @@ fn whatever_is_played_ends_when_all_keys_are_up() {
         for seed in seeds(60) {
             let mut rng = Rng(seed * 7919);
             let patch = random_patch(kind, &mut rng);
-            let play = random_play(kind, &mut rng, &patch, 150);
+            let mut play = random_play(kind, &mut rng, &patch, 150);
+            if seed % 3 == 0 {
+                play = pointed(&mut rng, play);
+            }
             // Without help first: every key comes up by itself.
             survives(&format!("{kind:?} seed {seed}"), &patch, &play, |patch, play| {
                 let mut stage = perform(patch, play, || 512);
                 let up = |key: u8| play.iter().filter(|p| matches!(p.1, Doing::Off(k) | Doing::Choke(k) if k == key)).count();
-                let down = |key: u8| play.iter().filter(|p| matches!(p.1, Doing::On(k, _) if k == key)).count();
+                let down = |key: u8| play.iter().filter(|p| matches!(p.1, Doing::On(k, _) | Doing::OnString(k, ..) if k == key)).count();
                 if (0..128).all(|key| up(key) == down(key)) {
                     stage.seconds(4.0).assert_silent("every key is up");
                 }
@@ -213,7 +231,10 @@ fn the_size_of_blocks_changes_nothing() {
         for seed in seeds(12) {
             let mut rng = Rng(seed * 104_729);
             let patch = random_patch(kind, &mut rng).with("groove_on", (seed % 2) as f32);
-            let play = random_play(kind, &mut rng, &patch, 60);
+            let mut play = random_play(kind, &mut rng, &patch, 60);
+            if seed % 3 == 0 {
+                play = pointed(&mut rng, play);
+            }
             survives(&format!("{kind:?} seed {seed}"), &patch, &play, keeps_no_block);
         }
     }
@@ -255,7 +276,7 @@ fn rings_as_held(patch: &Patch, play: &[(u64, Doing)]) {
     let mut held = Vec::new();
     for (_, doing) in play {
         match doing {
-            Doing::On(key, _) if *key >= kind.range().0 => {
+            Doing::On(key, _) | Doing::OnString(key, ..) if *key >= kind.range().0 => {
                 held.retain(|k| k != key);
                 held.push(*key);
             }
@@ -289,7 +310,10 @@ fn a_line_ends_on_the_key_that_is_held() {
                 let spec = &table(kind)[crate::params::index_of(key).unwrap()].spec;
                 patch.set(key, spec.sanitize(spec.min + (spec.max - spec.min) * rng.unit()));
             }
-            let play = random_line(kind, &mut rng);
+            let mut play = random_line(kind, &mut rng);
+            if seed % 3 == 0 {
+                play = pointed(&mut rng, play);
+            }
             survives(&format!("{kind:?} seed {seed}"), &patch, &play, rings_as_held);
         }
     }

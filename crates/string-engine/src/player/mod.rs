@@ -323,6 +323,20 @@ impl Player {
     }
 
     pub fn note_on(&mut self, key: u8, velocity: f32) {
+        self.press(key, velocity, None);
+    }
+
+    /// The same with a wish: on this string, 0 the lowest, as somebody pointed at it. It is followed where the
+    /// key is one note and the string has it; the hand then goes there, however far that is, and a note that
+    /// rings on another string is left and not hammered from. Without a wish the next note is free again.
+    /// The wish says nothing for a key that means a chord or is one of a chord, while a pattern plays or the
+    /// right hand has keys of its own, for keys that are no notes, and for strings that have no such key.
+    pub fn note_on_string(&mut self, key: u8, velocity: f32, string: u8) {
+        let there = self.is_note(key) && fingering::on_string(self.kind, string, key).is_some();
+        self.press(key, velocity, there.then_some(string));
+    }
+
+    fn press(&mut self, key: u8, velocity: f32, string: Option<u8>) {
         let velocity = if velocity.is_finite() { velocity.clamp(0.0, 1.0) } else { 0.8 };
         let first = self.kind.style_key();
         let (low, high) = self.kind.range();
@@ -333,13 +347,13 @@ impl Player {
                     self.latched = Some(k - first);
                 }
             }
-            k if self.is_top(k) => self.press_left(k, velocity),
+            k if self.is_top(k) => self.press_left(k, velocity, string),
             k if (RIGHT_KEY..RIGHT_KEY + RIGHT_KEYS as u8).contains(&k) => {
                 if self.s.right != RightMode::Off {
                     self.press_right(k, velocity);
                 }
             }
-            k if (low..=high).contains(&k) => self.press_left(k, velocity),
+            k if (low..=high).contains(&k) => self.press_left(k, velocity, string),
             _ => {}
         }
     }

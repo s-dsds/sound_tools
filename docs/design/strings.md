@@ -443,6 +443,7 @@ impl Engine {
     pub fn set_values(&mut self, values: &Values);      // every block, cheap when nothing changed
     pub fn set_grooves(&mut self, grooves: &Grooves);   // copies, no allocation
     pub fn note_on(&mut self, key: u8, velocity: f32);  // now: the caller splits blocks at events
+    pub fn note_on_string(&mut self, key: u8, velocity: f32, string: u8);  // a wish: there, if one note is meant
     pub fn note_off(&mut self, key: u8);
     pub fn choke(&mut self, key: u8);
     pub fn all_notes_off(&mut self);
@@ -538,8 +539,8 @@ Different from the above, or not said there:
 - **Tremolo, roll and shake** go in the note length of the song that is nearest to what a wrist does
   (80 ms on guitars, 115 on basses, 105 for the shake), and follow the left hand while they last.
 - **Scratches** go over all chosen strings once, however many keys follow. A Chuck goes over all
-  six. The scratch of a Double is over before the chord comes, whatever Strum Time says, and in a
-  pattern the length of the step counts from the chord.
+  six. The scratch of a Double is over before the chord comes, whatever Strum Time says and
+  however late a key changes the chord, and in a pattern the length of the step counts from the chord.
 - **Bends** of a chord are a semitone and of all its strings alike; of a single note a whole tone.
   Going on to the fret the finger is on lets the bend down.
 - **Clusters** of more than six different notes are thinned before a shape is looked for.
@@ -587,8 +588,9 @@ Things that are the way they are for a reason:
 - **A bow is taken off** the string that a new note leaves for the other rig, or it would drone on.
 - **Harmonics** count as the note they sound for Weight and for what the picture shows, until a finger
   lands. Weight goes by the lowest string that swings at least 1/20 of the widest.
-- **`reset`** leaves an engine to the bit like a new one: whatever glides jumps (`Voices::settle`). It
-  resets the rigs twice, as one reset does not quite do it for a string that was damped until it slept.
+- **`reset`** leaves an engine to the bit like a new one: whatever glides jumps. `Voices::settle` does that for
+  the tone knob, the blend of microphone and pickup and the hollow box, also when an engine wakes up to other
+  values than it went to sleep with; without it the first note would fade over to them.
 - **The wah pedal** in Touch goes back to its rest after the stroke's own movement, not during it.
 - **Trims** (`master.rs`): `cable` brings the strings to the 0.1..0.5 amp-kit wants, `out` makes
   the four alike. After a change to strengths, amp or pickups, measure again.
@@ -597,6 +599,19 @@ For the window: `Telemetry::hits` (the last 8 strokes: velocity, style, age) and
 each string of the last strum was met) come from the audio thread. `look.rs` is for any other thread:
 `touch` is the loudness and the style of a velocity, `strum` the times of a strum to come, and
 `Look::note` plays one note to say how its lows and highs go. Keep one `Look`, and ask when a value changes.
+
+- **A click on a string** is `note_on_string(key, velocity, string)`, 0 the lowest. The wish is followed when
+  the key is one note and the string has it. The hand goes there, also out of the set of strings, and a
+  note that rings on another string is left instead of hammered from. Otherwise (a key that means a chord,
+  a pattern, no such fret, no such string) it is a plain `note_on`.
+- **`StringView::bend`** is what a string is pulled by now, in semitones: Bend, vibrato and the pitch wheel
+  together. `fret` + `bend` is how high it sounds, so the finger of a Bend stays at the lower fret. Slides,
+  falls, dives and the Shake of a chord are in `fret`. A string at rest says 0.
+- **Numbers that belong to others** are read, not copied: `look::coils(kind, select)` (place, width and gain,
+  from the table that sets the pickups) and `look::BEND` and `PUSHES` (the timing of a bend). Those of the box
+  and of Weight are private to string-model and amp-kit, so `look.rs` measures them on the real thing:
+  `BoxView::new(kind, values)` is the box by frequency and where it breathes (half a millisecond and more:
+  one for each change of a value), `look::weight()` what Weight lifts and adds under a note (one for all sounds).
 
 Tuning: `instrument-probe` prints level, loudness, length, brightness and partials of every style
 (`hand`: left hand against right, spread keys, ringing times; `ladder`: soft to hard; `key=value`

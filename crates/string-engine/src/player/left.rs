@@ -65,7 +65,8 @@ impl Player {
         (style, *styles::manner(self.kind, style))
     }
 
-    pub(super) fn press_left(&mut self, key: u8, velocity: f32) {
+    /// `string`: the one it is to be on, if that matters and it has the key.
+    pub(super) fn press_left(&mut self, key: u8, velocity: f32, string: Option<u8>) {
         let now = self.frame;
         let first = self.left.last().is_none();
         if first {
@@ -86,7 +87,7 @@ impl Player {
         let as_played = self.kind.is_guitar() && self.s.keys == KeyMode::AsPlayed;
         // On a guitar two keys are a chord, but a line played with fingers that stick is a line.
         let line = !(joins || pattern || self.fingers_only || self.s.legato == Legato::Off) && (!as_played || self.follows(key));
-        if line && self.goes_on(key, velocity) {
+        if line && self.goes_on(key, velocity, string) {
             return;
         }
         // A bass has one root at a time too, but fingers that hold a chord for a pattern come together.
@@ -105,7 +106,7 @@ impl Player {
         } else if self.fingers_only {
             self.shift_what_rings(root);
         } else {
-            self.strike_keys(key, velocity, joins);
+            self.strike_keys(key, velocity, joins, string);
         }
     }
 
@@ -128,8 +129,11 @@ impl Player {
     }
 
     /// An overlapping note goes on from the one that rings, if it is one and can.
-    fn goes_on(&mut self, key: u8, velocity: f32) -> bool {
+    fn goes_on(&mut self, key: u8, velocity: f32, string: Option<u8>) -> bool {
         let Some((s, from)) = self.line else { return false };
+        if string.is_some_and(|wanted| wanted != s) {
+            return false;
+        }
         // The same key again is meant to be struck again.
         let another = from != key && self.hands.courses[s as usize].holder == Holder::Key(from);
         if self.s.several || !another || !self.hands.sings(s as usize) {
@@ -233,7 +237,7 @@ impl Player {
     }
 
     /// The left hand's keys strike, as nobody else does.
-    fn strike_keys(&mut self, key: u8, velocity: f32, joins: bool) {
+    fn strike_keys(&mut self, key: u8, velocity: f32, joins: bool, string: Option<u8>) {
         let (style, m) = self.manner(velocity);
         let chord = self.grasp.holds == Holds::Chord && self.kind.is_guitar();
         if let Some(first) = self.stroke.as_mut().filter(|g| joins && chord && matches!(g.manner.grip, Grip::Dead(_))) {
@@ -245,7 +249,7 @@ impl Player {
             // A line through a chord follows its lowest key.
             let lower = |other: u8| self.left.meant().any(|k| k.key != key && k.key < other && k.at >= self.group);
             if !(joins && self.kind.is_guitar() && lower(key)) {
-                self.strike_note(key, velocity);
+                self.strike_note(key, velocity, string);
             }
             return;
         }
@@ -351,7 +355,7 @@ impl Player {
     }
 
     /// Strikes a single note.
-    fn strike_note(&mut self, key: u8, velocity: f32) {
+    fn strike_note(&mut self, key: u8, velocity: f32, string: Option<u8>) {
         let (style, m) = self.manner(velocity);
         let mut wish = self.wish(&m);
         if self.s.several {
@@ -366,6 +370,10 @@ impl Player {
             // It may be the first of a chord: better on a string the chord will want it on.
             let (first, last) = self.s.strings;
             wish.taken |= !(((1u16 << last) - (1u16 << first)) as u8);
+        }
+        if let Some(s) = string {
+            // Even one that another key holds: a string has one note at a time.
+            wish.taken = !(1 << s);
         }
         let found = self.hand.find(self.kind, key, wish);
         let keep = self.s.several && found.is_some();

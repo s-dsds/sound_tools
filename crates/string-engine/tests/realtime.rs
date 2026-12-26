@@ -94,7 +94,11 @@ fn playing_never_allocates() {
             match rng.below(12) {
                 0..=3 => {
                     let key = kind.style_key() + rng.below(u64::from(RIGHT_KEY + 12 - kind.style_key())) as u8;
-                    player.note_on(key, rng.unit());
+                    if round % 3 == 0 {
+                        player.note_on_string(key, rng.unit(), (round / 3 % 9) as u8);
+                    } else {
+                        player.note_on(key, rng.unit());
+                    }
                 }
                 4..=7 => player.note_off(rng.below(128) as u8),
                 8 => {
@@ -156,7 +160,10 @@ fn the_engine_never_allocates_either() {
         e.set_values(&patch.values);
         for round in 0..3_000 {
             match rng.below(12) {
-                0..=3 => e.note_on(kind.style_key() + rng.below(u64::from(RIGHT_KEY + 12 - kind.style_key())) as u8, rng.unit()),
+                pick @ 0..=3 => {
+                    let key = kind.style_key() + rng.below(u64::from(RIGHT_KEY + 12 - kind.style_key())) as u8;
+                    if pick == 0 { e.note_on_string(key, rng.unit(), (round % 9) as u8) } else { e.note_on(key, rng.unit()) }
+                }
                 4..=6 => e.note_off(rng.below(128) as u8),
                 7 | 8 => {
                     let i = exposed(kind)[rng.below(exposed(kind).len() as u64) as usize];
