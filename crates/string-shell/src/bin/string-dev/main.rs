@@ -3,16 +3,20 @@
 //! string-dev --kind upright|offbeat|wacka|roots|dubwise [--snapshot OUT.png] [--preset NAME]
 //!   [--file PRESET] [--presets DIR] [--list] [--set PARAM=VALUE]... [--play NOTES] [--bpm BPM]
 //!   [--at SECONDS] [--wheel BEND] [--pretend CHORD] [--groove] [--page play|rig|groove]
-//!   [--open presets] [--do ACTS] [--live] [--cost] [--tell]
+//!   [--open presets] [--do ACTS] [--live] [--cost] [--tell] [--in TRACK|FILE.wav] [--desk MOVES]
 //!
 //! `--preset "One Drop"` starts with a preset by name (any case; part of a name will do),
 //! `--list` prints the presets and ends, `--set wah_pedal=0.5` sets a parameter by its key.
 //!
 //! `--play "45@0=2*80 57+60+64@2"` plays notes through a real engine: keys, the beat they start at
-//! (0), the beats they are held (1), how hard in percent (80). The song runs at `--bpm` (100). The
-//! window shows how it looks `--at` seconds from the start (0.3), having watched all that came
-//! before, with the pitch wheel at `--wheel` (0, -1 to 1); `--tell` prints it instead. `--pretend Am7`
+//! (0), the beats they are held (1), how hard in percent (80). The song runs at `--bpm` (100, and 76 with the
+//! built-in song). The window shows how it looks `--at` seconds from the start (0.3), having watched all
+//! that came before, with the pitch wheel at `--wheel` (0, -1 to 1); `--tell` prints it instead. `--pretend Am7`
 //! shows made-up hands and strings instead. `--groove` puts a pattern in slot A and turns it on.
+//!
+//! An effect gets a sound instead of notes, over and over: `--in` names a track of a built-in song (mix, drums,
+//! bass, skank, snare, click, noise) or a WAV of 48 kHz. `--desk "throw 1..2, drop 4..6, hand1 0..3 0..1"` is what
+//! somebody does to it meanwhile, in seconds. As above, `--at` is when one looks, and `--live` lets it run.
 //!
 //! User presets are looked for in `--presets`, by default a folder under the system's temporary
 //! folder, so trying things out never touches the real ones.
@@ -26,7 +30,13 @@
 //! what the window costs.
 
 mod cost;
+#[path = "../../../../string-engine/examples/common/moves.rs"]
+mod moves;
 mod play;
+#[path = "../../../../string-engine/examples/common/song.rs"]
+mod song;
+#[path = "../../../../string-engine/examples/common/wav.rs"]
+mod wav;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -76,9 +86,10 @@ fn acts(text: &str) -> Vec<Act> {
 fn main() {
     let mut args = std::env::args().skip(1);
     let (mut kind, mut snapshot, mut preset, mut file, mut list) = (Kind::Upright, None, None, None, false);
+    let (mut given, mut desk) = (None::<String>, String::new());
     let mut folder = std::env::temp_dir().join("string-dev-presets");
     let (mut sets, mut notes): (Vec<(String, f64)>, Vec<RenderNote>) = (Vec::new(), Vec::new());
-    let (mut at, mut bpm, mut wheel, mut tell, mut timed) = (0.3, 100.0, 0.0, false, false);
+    let (mut at, mut bpm, mut wheel, mut tell, mut timed) = (0.3, None, 0.0, false, false);
     let (
         mut page, mut opened, mut script, mut alive, mut chord, mut pattern,
     ) = (None, String::new(), Vec::new(), false, None::<String>, false);
@@ -109,11 +120,13 @@ fn main() {
             "--open" => opened = value("presets"),
             "--do" => script = acts(&value("what to do")),
             "--live" => alive = true,
+            "--in" => given = Some(value("a track or a file")),
+            "--desk" => desk = value("what happens at the desk"),
             "--cost" => timed = true,
             "--tell" => tell = true,
             "--wheel" => wheel = value("-1 to 1").parse().expect("--wheel needs a number"),
             "--at" => at = value("a time").parse().expect("--at needs seconds"),
-            "--bpm" => bpm = value("a tempo").parse().expect("--bpm needs a number"),
+            "--bpm" => bpm = Some(value("a tempo").parse().expect("--bpm needs a number")),
             other => panic!("unknown argument {other}"),
         }
     }
@@ -150,16 +163,21 @@ fn main() {
         let index = core.params.index_of_key(&key).unwrap_or_else(|| panic!("no parameter {key}"));
         core.param_set(index, value);
     }
+    // An effect with nothing going in is no sight, so while it runs it gets the song.
+    let given = given.or_else(|| (kind.is_effect() && alive).then(|| "mix".to_owned())).filter(|_| kind.is_effect());
+    let own = given.as_ref().is_some_and(|name| song::TRACKS.contains(&name.as_str()));
+    let bpm = bpm.unwrap_or(if own { song::BPM } else { 100.0 });
+    let mut tape = given.map(|name| play::Tape::new(&name, &desk).unwrap_or_else(|e| panic!("{e}")));
     let stop = Arc::new(AtomicBool::new(false));
     let (mut engine, mut told) = (None, Vec::new());
     match (&chord, alive) {
         (Some(chord), false) => {
             told = (1..=19).map(|k| play::pretend(kind, chord, f64::from(k) / play::REPORTS, pattern)).collect();
         }
-        (None, false) if !notes.is_empty() => told = play::play(&core, &notes, bpm, at, wheel),
+        (None, false) if !notes.is_empty() || tape.is_some() => told = play::play(&core, &notes, tape.take(), bpm, at, wheel),
         (None, false) => {}
         (chord, true) => {
-            let (core, stop, chord) = (core.clone(), Arc::clone(&stop), chord.clone());
+            let (core, stop, chord, tape) = (core.clone(), Arc::clone(&stop), chord.clone(), tape.take());
             engine = Some(std::thread::spawn(move || match chord {
                 Some(chord) => {
                     let start = Instant::now();
@@ -168,7 +186,7 @@ fn main() {
                         std::thread::sleep(Duration::from_millis(11));
                     }
                 }
-                None => play::live(&core, &notes, bpm, &stop),
+                None => play::live(&core, &notes, tape, bpm, &stop),
             }));
         }
     }

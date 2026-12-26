@@ -1035,6 +1035,7 @@ dependencies = [
  "clack-host",
  "clack-plugin",
  "clap-sys",
+ "drum-synth",
  "dsp-kit",
  "plugin-kit",
  "serde",

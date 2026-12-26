@@ -9,7 +9,7 @@ license.workspace = true
 [features]
 default = []
 # Standalone editor window for development and screenshots.
-dev = ["ui-kit/snapshot"]
+dev = ["ui-kit/snapshot", "dep:drum-synth"]
 
 [[bin]]
 name = "string-dev"
@@ -20,6 +20,8 @@ ui-kit = { path = "../ui-kit" }
 string-engine = { path = "../string-engine" }
 dsp-kit = { path = "../dsp-kit" }
 plugin-kit = { path = "../plugin-kit", features = ["gui"] }
+# Something for the effect to work on in string-dev.
+drum-synth = { path = "../drum-synth", optional = true }
 clack-plugin = { workspace = true }
 clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "note-ports", "note-name", "gui", "latency", "tail"] }
 serde = { workspace = true }
