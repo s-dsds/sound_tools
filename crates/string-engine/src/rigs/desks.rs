@@ -1,4 +1,5 @@
-//! The factory sounds of the effect. Written like the rigs of the shop: see the module above.
+//! The factory sounds of the effect. Written like the rigs of the shop: see the module above. The sounds
+//! themselves are in [`plans`].
 //!
 //! What goes into echoes and springs has cables of its own beside the dry sound, for that is what the pads of
 //! the desk work on: Throw opens the way into the echoes, Drop closes the dry one.
@@ -92,21 +93,8 @@ const START: Plan = Plan {
     values: &[],
 };
 
-const PLANS: &[Plan] = &[
-    Plan {
-        name: "Dub Station",
-        group: Group::Desks,
-        about: "Echo into springs behind the big knob, and the dry sound past it all. For a skank, or anything with holes in it.",
-        boxes: &[
-            ("cut", "big_knob", "highpass=250_Hz"),
-            ("echo", "tape_echo", "time=1/8. feedback=0.55 tone=0.4 wear=0.45 duck=0.25 width=0.5 mix=1"),
-            ("tank", "spring", "decay=2.4 drip=0.55 tone=0.45 mix=1"),
-        ],
-        cables: "in > out | in > cut > echo*0.25 > out*0.8 | cut > tank*0.3 > out*0.5 | echo > tank*0.35",
-        hands: [("cut > echo", 1.2), ("echo.feedback", 0.88)],
-        values: &[],
-    },
-];
+mod plans;
+use plans::PLANS;
 
 #[cfg(test)]
 mod tests {

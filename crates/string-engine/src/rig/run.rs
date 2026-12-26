@@ -15,11 +15,11 @@ use super::cut::{self, Cut};
 use super::graph::{self, End, Grip, Handle, Plan, Rig, BOXES, CABLES, HANDS, INPUTS};
 use super::pedal::Pedal;
 use super::place::Place;
+use super::ring::round;
 use super::shelf::{Now, Unit};
 use super::view::RigView;
 use super::{add, near, peak, quiet, Knobs, Stereo, FADE, KNOBS, SILENCE, STEP};
 use bass_fx::parts::soft;
-use dsp_kit::rates::RATE_BEATS;
 
 /// Where the pedal is before a foot has been on it.
 const PEDAL: f32 = 0.4;
@@ -513,7 +513,7 @@ impl Runner {
     fn step(&mut self, now: &Now) {
         for (place, view) in self.places.iter().zip(&mut self.view.boxes) {
             let Some(unit) = &place.unit else { continue };
-            view.seconds = round(unit, now.bpm);
+            view.seconds = round(unit.model(), |k| unit.value(k), now.bpm);
             view.turn = match (unit.foot(), view.seconds) {
                 (Some(k), _) => unit.value(k),
                 (_, 0.0) => 0.0,
@@ -560,18 +560,4 @@ impl Runner {
         }
         view
     }
-}
-
-/// Seconds in which something in the box goes round once; 0: nothing does.
-fn round(unit: &Unit, bpm: f64) -> f32 {
-    let model = unit.model();
-    let value = |key: &str| model.knob(key).map(|k| unit.value(k));
-    // A length in the time of the song, or one of its own.
-    if let Some(time) = value("time") {
-        return match RATE_BEATS.get(time as usize) {
-            Some(beats) => (60.0 * beats / bpm) as f32,
-            None => value("free").map(|ms| 0.001 * ms).or(value("hz").map(|hz| 1.0 / hz)).unwrap_or(0.0),
-        };
-    }
-    value("rate").map_or(0.0, |hz| 1.0 / hz.max(0.01))
 }

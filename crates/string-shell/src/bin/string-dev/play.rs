@@ -1,8 +1,12 @@
-//! What the engine is given to play, and what it tells while it does.
+//! What the engine is given to play, or the sound an effect is given, and what it tells while it does.
 
+use crate::{moves, song, wav};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
+use string_engine::params::index_of;
 use string_engine::patch::{Degree, Groove, Part, Step, Stroke};
+use string_engine::render::Move;
 use string_engine::rig::{Board, End};
 use string_engine::{Kind, RenderNote, Telemetry};
 use string_shell::core::Core;
@@ -53,37 +57,44 @@ pub fn score(text: &str) -> Vec<RenderNote> {
     all
 }
 
-/// An engine that plays a score in a running song.
+/// What an effect gets: a sound, over and over, and what somebody does at the desk in the first round of it.
+pub struct Tape {
+    sound: wav::Sound,
+    /// The last first.
+    moves: Vec<Move>,
+}
+
+impl Tape {
+    /// A track of the built-in song by its name, or a WAV of the right sample rate.
+    pub fn new(name: &str, what: &str) -> Result<Self, String> {
+        let sound = match song::track(name, SAMPLE_RATE, 32.0 * 60.0 / song::BPM) {
+            Some(sound) => sound,
+            None => match wav::read(Path::new(name))? {
+                (sound, SAMPLE_RATE) if !sound[0].is_empty() => sound,
+                (_, rate) => return Err(format!("{name} is empty or has {rate} Hz: here it must be {SAMPLE_RATE}")),
+            },
+        };
+        let mut moves = moves::read(what)?;
+        moves.sort_by(|a, b| b.at.total_cmp(&a.at));
+        Ok(Self { sound, moves })
+    }
+}
+
+/// An engine that plays a score in a running song, or has a tape running through it.
 struct Performance {
     player: Player,
     /// Frame, on, key, velocity; the last first.
     events: Vec<(usize, bool, u8, f32)>,
     bpm: f64,
     done: usize,
-    /// What an effect hears: chords, as soon as their keys go down.
-    plucked: Vec<Pluck>,
-}
-
-/// A chord on a guitar, or near enough for an echo: when it was struck, its key and how hard.
-struct Pluck {
-    at: usize,
-    hz: f64,
-    loud: f64,
-}
-
-impl Pluck {
-    fn sound(&self, frame: usize) -> f64 {
-        let t = frame.saturating_sub(self.at) as f64 / SAMPLE_RATE;
-        let tones = (1..=6).map(|n| (std::f64::consts::TAU * self.hz * f64::from(n) * t).sin() / f64::from(n)).sum::<f64>();
-        0.3 * self.loud * tones * (-t / 0.07).exp() * (t / 0.002).min(1.0)
-    }
+    tape: Option<Tape>,
 }
 
 impl Performance {
-    fn new(core: &Core, notes: &[RenderNote], bpm: f64) -> Self {
+    fn new(core: &Core, notes: &[RenderNote], tape: Option<Tape>, bpm: f64) -> Self {
         let player = Player::new(core, SAMPLE_RATE, PART);
         core.transport.set_bpm(bpm, false);
-        let mut it = Self { player, events: Vec::new(), bpm, done: 0, plucked: Vec::new() };
+        let mut it = Self { player, events: Vec::new(), bpm, done: 0, tape };
         it.add(notes, 0.0);
         it
     }
@@ -98,12 +109,27 @@ impl Performance {
         self.events.sort_by_key(|e| std::cmp::Reverse((e.0, e.1)));
     }
 
-    fn part(&mut self) {
+    fn part(&mut self, core: &Core) {
+        let (mut l, mut r) = ([0.0f32; PART], [0.0f32; PART]);
+        if let Some(tape) = &mut self.tape {
+            let now = self.done as f64 / SAMPLE_RATE;
+            let mut moved = false;
+            while let Some(m) = tape.moves.pop_if(|m| m.at <= now) {
+                if let Some(i) = index_of(&m.key) {
+                    core.param_set(i, f64::from(m.value));
+                    moved = true;
+                }
+            }
+            if moved {
+                self.player.receive(core);
+            }
+            let long = tape.sound[0].len();
+            for (to, from) in [&mut l, &mut r].into_iter().zip(&tape.sound) {
+                to.iter_mut().enumerate().for_each(|(i, x)| *x = from[(self.done + i) % long]);
+            }
+        }
         while let Some((_, on, key, velocity)) = self.events.pop_if(|e| e.0 <= self.done) {
-            if on && self.player.engine.kind().is_effect() {
-                let hz = 440.0 * ((f64::from(key) - 69.0) / 12.0).exp2();
-                self.plucked.push(Pluck { at: self.done, hz, loud: velocity.into() });
-            } else if on {
+            if on {
                 self.player.key_on(key, velocity);
             } else {
                 self.player.key_off(key);
@@ -111,33 +137,21 @@ impl Performance {
         }
         // As the player does, but at a tempo of our own: there is no host here.
         self.player.engine.transport(self.bpm, Some(self.done as f64 / SAMPLE_RATE * self.bpm / 60.0));
-        let (mut l, mut r) = ([0.0f32; PART], [0.0f32; PART]);
-        let done = self.done;
-        self.plucked.retain(|p| done - p.at < SAMPLE_RATE as usize);
-        for (i, (l, r)) in l.iter_mut().zip(&mut r).enumerate() {
-            let x: f64 = self.plucked.iter().map(|p| p.sound(done + i)).sum();
-            (*l, *r) = (x as f32, 0.8 * x as f32);
-        }
         self.player.engine.process(&mut l, &mut r);
         self.done += PART;
     }
 }
 
-/// What the engine tells while it plays `notes`, from the start until `seconds` are over, with the pitch
-/// wheel at `wheel`. `turns`: parameters to turn on the way, and when.
-pub fn play(core: &Core, notes: &[RenderNote], bpm: f64, (seconds, turns): (f64, &[(usize, f64, f64)]), wheel: f32) -> Vec<Telemetry> {
-    let mut it = Performance::new(core, notes, bpm);
+/// What the engine tells while it plays `notes` or the tape, from the start until `seconds` are over, with the pitch
+/// wheel at `wheel`.
+pub fn play(core: &Core, notes: &[RenderNote], tape: Option<Tape>, bpm: f64, seconds: f64, wheel: f32) -> Vec<Telemetry> {
+    let mut it = Performance::new(core, notes, tape, bpm);
     it.player.engine.pitch_bend(wheel);
     let mut told = Vec::new();
     while told.len() < (seconds * REPORTS).ceil().max(1.0) as usize {
         let next = ((told.len() + 1) as f64 / REPORTS).min(seconds.max(0.01));
         while (it.done as f64) < next * SAMPLE_RATE {
-            let now = it.done as f64 / SAMPLE_RATE;
-            for (index, value, _) in turns.iter().filter(|(.., at)| (now..now + PART as f64 / SAMPLE_RATE).contains(at)) {
-                core.param_set(*index, *value);
-                it.player.receive(core);
-            }
-            it.part();
+            it.part(core);
         }
         told.push(it.player.engine.telemetry());
     }
@@ -145,19 +159,21 @@ pub fn play(core: &Core, notes: &[RenderNote], bpm: f64, (seconds, turns): (f64,
 }
 
 /// Prints reports, a line each: level, fret and hits of the strings (the lowest first, `*` held),
-/// then what else moves.
+/// then what else moves. Of an effect: what goes in, what the pads do, and what comes out of each box.
 pub fn tell(told: &[Telemetry], kind: Kind) {
     for (i, t) in told.iter().enumerate() {
         print!("{:6.3} s  {:5.1} dB ", (i + 1) as f64 / REPORTS, 20.0 * t.peak[0].max(t.peak[1]).max(1e-6).log10());
+        if kind.is_effect() {
+            let level = |x: f32| 20.0 * x.max(1e-6).log10();
+            print!("in {:5.1} {:?}", level(t.input[0].max(t.input[1])), t.pads);
+            t.rig.boxes.iter().for_each(|b| print!(" {:6.1}", level(b.output)));
+            println!();
+            continue;
+        }
         for s in &t.strings[..kind.tuning().len()] {
             let held = if s.held { '*' } else { ' ' };
             let damped = if s.damped > 0.5 { 'd' } else { ' ' };
             print!(" |{held}{:4.2} at {:5.2}{:+5.2} x{} {damped}", s.level, s.fret, s.bend, s.hits);
-        }
-        if kind.is_effect() {
-            let boxes: Vec<String> = t.rig.boxes.iter().filter(|b| b.input + b.output > 1e-4).map(|b| format!("{:.2}>{:.2}", b.input, b.output)).collect();
-            println!(" in {:.2} | {} | {:?}", t.input[0], boxes.join(" "), t.pads);
-            continue;
         }
         let style = kind.styles()[usize::from(t.style)].key;
         let way = if t.up { "up" } else { "down" };
@@ -166,10 +182,10 @@ pub fn tell(told: &[Telemetry], kind: Kind) {
 }
 
 /// Plays `notes` in real time, without sound, over and over in whole bars, together with what the
-/// window sends, until `stop`.
-pub fn live(core: &Core, notes: &[RenderNote], bpm: f64, stop: &AtomicBool) {
+/// window sends, until `stop`. An effect has its tape instead.
+pub fn live(core: &Core, notes: &[RenderNote], tape: Option<Tape>, bpm: f64, stop: &AtomicBool) {
     let bars = (notes.iter().map(|n| n.beat + n.beats).fold(0.0, f64::max) / 4.0).ceil() * 4.0;
-    let mut it = Performance::new(core, notes, bpm);
+    let mut it = Performance::new(core, notes, tape, bpm);
     let (start, mut round) = (Instant::now(), 1.0);
     while !stop.load(Ordering::Relaxed) {
         if !notes.is_empty() && it.done as f64 / SAMPLE_RATE * bpm / 60.0 >= round * bars - 1.0 {
@@ -178,7 +194,7 @@ pub fn live(core: &Core, notes: &[RenderNote], bpm: f64, stop: &AtomicBool) {
         }
         it.player.receive(core);
         for _ in 0..8 {
-            it.part();
+            it.part(core);
         }
         core.store_telemetry(&it.player.engine.telemetry());
         let due = start + Duration::from_secs_f64(it.done as f64 / SAMPLE_RATE);
