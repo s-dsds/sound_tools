@@ -154,6 +154,17 @@ impl Engine {
         if self.kind.is_effect() { STEP } else { 0 }
     }
 
+    /// Seconds an effect goes on after the last sound, as its knobs stand, rather too many than too few. None: it
+    /// does not end, as an echo that is held. For an instrument too: nobody asks it.
+    pub fn tail(&self) -> Option<f64> {
+        match &self.source {
+            Source::Line(line) if !line.settings.hold => {
+                self.rig.rig().tail(&params::knobs(&self.values), line.settings.hands, self.bpm)
+            }
+            _ => None,
+        }
+    }
+
     /// Tells whoever plays; an effect has nobody.
     fn tell(&mut self, what: impl FnOnce(&mut Player)) {
         if let Source::Band(band) = &mut self.source {

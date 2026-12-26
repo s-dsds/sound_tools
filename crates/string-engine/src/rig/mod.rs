@@ -4,6 +4,7 @@
 //! * [`board`]: a rig with its knobs. [`shelf`]: the devices there are, and one of them running.
 //! * [`run`]: a rig at work. [`place`]: one box of it. [`change`]: another rig while it plays.
 //! * [`cut`](self::cut): what of it is the dry sound, for the pad that drops that.
+//! * [`ring`](self::ring): how long it goes on after the last sound.
 //! * [`names`]: what a parameter of a box is called, given the rig.
 //! * [`words`]: the short words of the presets ("amp_drive"), and the rig they stand for.
 //! * [`file`](self::file): whole rigs as small files. [`tidy`](self::tidy): where the boxes are drawn.
@@ -21,6 +22,7 @@ mod mixer;
 pub mod names;
 mod pedal;
 mod place;
+mod ring;
 pub mod run;
 pub mod shelf;
 mod sweep;

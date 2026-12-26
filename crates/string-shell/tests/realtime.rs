@@ -339,3 +339,48 @@ fn processing_neither_allocates_nor_frees_whatever_the_host_sends() {
         rig.processor = Some(processor);
     }
 }
+
+#[test]
+fn an_effect_neither_allocates_nor_frees_whatever_somebody_does_at_the_desk() {
+    let kind = Kind::Dubwise;
+    let core = Core::with_folder(kind, None);
+    let mut player = Player::new(&core, SR, 512);
+    let (factory, shown) = (factory_patches(kind), string_engine::params::exposed(kind));
+    let pads = ["desk_drop", "desk_hold", "desk_kick", "throw", "desk_hand1", "desk_hand2"];
+    let before = counted();
+    let (mut loudest, mut tails) = (0.0f32, 0.0);
+    for round in 0..(2 * factory.len()).max(shown.len() / 4 + 1) {
+        core.load_patch(factory[round % factory.len()].clone());
+        if round % 3 == 2 {
+            rebuild(&core, round);
+        }
+        for step in 0..6 {
+            let pad = string_engine::params::index_of(pads[(round + step) % pads.len()]).unwrap();
+            for index in [pad, shown[(4 * round + step) % shown.len()]] {
+                let value = if index == pad { (step % 2) as f32 } else { table(kind)[index].spec.from_normalized((step * 5 % 7) as f32 / 6.0) };
+                core.param_edit(index, Edit::Begin);
+                core.param_edit(index, Edit::Value(f64::from(value)));
+                core.param_edit(index, Edit::End);
+            }
+            let (mut l, mut r) = ([0.0f32; 1024], [0.0f32; 1024]);
+            for i in 0..1024 {
+                l[i] = 0.3 * (i as f32 * 0.07).sin();
+                r[i] = if i == 5 { f32::NAN } else { l[i] };
+            }
+            let litter = audio(|| {
+                let litter = player.receive(&core);
+                player.render(&core, &mut l, &mut r, 0);
+                core.store_telemetry(&player.engine.telemetry());
+                tails += player.engine.tail().unwrap_or(0.0);
+                litter
+            });
+            loudest = l.iter().fold(loudest, |m, v| m.max(v.abs()));
+            if litter {
+                core.sweep();
+            }
+        }
+        assert_eq!(counted(), before, "round {round}: {} allocations or frees", counted() - before);
+    }
+    assert!(loudest > 0.2 && tails > 1.0, "{loudest} {tails}");
+    core.shutdown();
+}

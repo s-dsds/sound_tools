@@ -7,13 +7,13 @@
 use crate::core::{Command, Core, Holder, News, Sheet, DEFAULT_BPM, MAILBOX_LIMIT};
 use crate::params;
 use crate::sound::Sound;
-use crate::{MainThread, Shared};
+use crate::{MainThread, Shared, LATENCY};
 use clack_extensions::params::PluginAudioProcessorParams;
 use clack_plugin::events::event_types::NoteExpressionType;
 use clack_plugin::events::spaces::CoreEventSpace;
 use clack_plugin::events::Match;
 use clack_plugin::prelude::*;
-use clack_extensions::tail::{PluginTailImpl, TailLength};
+use clack_extensions::tail::{HostTail, PluginTailImpl, TailLength};
 use clack_plugin::process::audio::SampleType;
 use plugin_kit::transport::HostTransport;
 use plugin_kit::DenormalGuard;
@@ -499,9 +499,19 @@ pub struct Processor<'a> {
     player: Player,
     /// Right channel when the host gives a mono output.
     spare: Vec<f32>,
+    /// How long an effect rings on, as the host knows it, and whom to tell when that changes.
+    tail: TailLength,
+    listener: Option<HostTail>,
+    audio_host: HostAudioProcessorHandle<'a>,
 }
 
 impl Processor<'_> {
+    /// What the engine says about its tail, in frames, with the ones it is late.
+    fn tail(&self) -> TailLength {
+        let frames = |seconds: f64| (seconds * self.player.engine.sample_rate()).ceil() as u32 + LATENCY;
+        self.player.engine.tail().map_or(TailLength::Infinite, |seconds| TailLength::Finite(frames(seconds)))
+    }
+
     /// Applies a host event, and has the host come back for the key names if they changed.
     fn event(&mut self, event: &UnknownEvent, at: usize) {
         if self.player.event(self.core, event, at) == Some(params::RIGHT_KEYS) {
@@ -517,6 +527,12 @@ impl Processor<'_> {
             ProcessStatus::Continue
         });
         self.spare = spare;
+        let tail = self.tail();
+        if tail != std::mem::replace(&mut self.tail, tail) {
+            if let Some(listener) = self.listener {
+                listener.changed(&mut self.audio_host);
+            }
+        }
         self.core.edits.drain_into(&self.core.params, events.output, 0);
         result
     }
@@ -539,18 +555,23 @@ impl Processor<'_> {
 
 impl<'a> PluginAudioProcessor<'a, Shared<'a>, MainThread<'a>> for Processor<'a> {
     fn activate(
-        _host: HostAudioProcessorHandle<'a>,
+        host: HostAudioProcessorHandle<'a>,
         _main_thread: &MainThread<'a>,
         shared: &'a Shared<'a>,
         config: PluginAudioConfiguration,
     ) -> Result<Self, PluginError> {
         let core: &Core = &shared.core;
-        Ok(Self {
+        let mut it = Self {
             host: shared.host,
             core,
             player: Player::new(core, config.sample_rate, config.max_frames_count as usize),
             spare: plugin_kit::audio::spare_channel(config.max_frames_count),
-        })
+            tail: TailLength::Infinite,
+            listener: shared.host.get_extension(),
+            audio_host: host,
+        };
+        it.tail = it.tail();
+        Ok(it)
     }
 
     fn deactivate(self, _: &MainThread<'a>) {
@@ -598,7 +619,7 @@ impl<'a> PluginAudioProcessor<'a, Shared<'a>, MainThread<'a>> for Processor<'a> 
 
 impl PluginTailImpl for Processor<'_> {
     fn get(&self) -> TailLength {
-        TailLength::Infinite
+        self.tail
     }
 }
 
