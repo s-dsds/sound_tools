@@ -110,6 +110,13 @@ fn aim(strike: &Strike, place: f32, rng: &mut Rng) -> (f32, f32) {
     (out, 0.5 * strike.vary * rng.noise())
 }
 
+/// Gains of the close and the far microphones, which hear pascals: the Level control, and `trim` dB
+/// that make a hard hit of the model peak around -6 dBFS.
+fn gains(level: f32, trim: f32) -> (f32, f32) {
+    let g = crate::dsp::db(level + trim);
+    (g * 0.004, g * 0.05)
+}
+
 fn mix(a: f32, b: f32, t: f32) -> f32 {
     crate::dsp::lerp(a, b, t)
 }
@@ -140,9 +147,4 @@ mod look {
             println!("{hz:8.1} Hz {t:7.3} s  at {:8.2} tap {:8.2} near {:8.4} left {:8.4} right {:8.4}", w[0], w[1], w[2], w[3], w[4]);
         }
     }
-}
-
-// PROBE
-pub(crate) fn probe(name: &str, usual: f32) -> f32 {
-    std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(usual)
 }

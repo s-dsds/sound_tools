@@ -205,7 +205,7 @@ pub const CYMBAL: [Spec; 13] = [
     decay(0.3, 12.0, 4.0, "How long the low part rings; the high part is always gone sooner."),
     percent("weight", "Weight", 0.35, "Thin (dark, opens at once) to heavy (a clear ping, slow to open)."),
     percent("place", "Place", 0.0, "Where it is hit: the edge, the bow, the bell."),
-    percent("tip", "Stick", 0.4, "Shoulder of a stick, wooden tip, nylon tip."),
+    percent("tip", "Stick", 0.1, "Shoulder of a stick, wooden tip, nylon tip."),
     percent("bloom", "Bloom", 0.55, "How far a hard hit sets the high part going after the low one."),
     percent("trash", "Trash", 0.1, "Hammered even and smooth, to bent and nasty."),
     percent("tone", "Tone", 0.5, "Old and dull to new and bright."),

@@ -6,8 +6,8 @@ use super::bank::{Heard, Lanes, Mode, LANES};
 use super::contact::{Contact, Hitter};
 use super::drum::Drive;
 use super::specs::stick::*;
-use super::{blend, mix, speed, Rig};
-use crate::dsp::{db, Rng, BLOCK, SILENCE};
+use super::{blend, gains, mix, speed, Rig};
+use crate::dsp::{Rng, BLOCK, SILENCE};
 use crate::voice::{Strike, Var};
 use crate::SOUND_PARAMS;
 use std::f32::consts::PI;
@@ -25,6 +25,8 @@ struct Thing {
     mass: f32,
     spring: f32,
     speed: f32,
+    /// dB.
+    trim: f32,
 }
 
 const THINGS: [Thing; 6] = [
@@ -43,8 +45,9 @@ const THINGS: [Thing; 6] = [
         ],
         hollow: &[(196.0, 0.09, 2.6, 0.5), (318.0, 0.075, 3.0, 0.9), (436.0, 0.065, 3.2, 1.0), (640.0, 0.05, 3.0, 0.8), (870.0, 0.04, 2.6, 0.6)],
         mass: 0.026,
-        spring: 1.6e6,
+        spring: 3.5e6,
         speed: 2.6,
+        trim: 28.0,
     },
     // Rim: the hoop and what it is bolted to.
     Thing {
@@ -62,6 +65,7 @@ const THINGS: [Thing; 6] = [
         mass: 0.02,
         spring: 2.4e6,
         speed: 3.4,
+        trim: 16.0,
     },
     // Two sticks against each other.
     Thing {
@@ -79,6 +83,7 @@ const THINGS: [Thing; 6] = [
         mass: 0.022,
         spring: 2.0e6,
         speed: 2.6,
+        trim: 22.0,
     },
     // Clave: a short bar of very hard wood over a cupped hand. The overtones of a bar are 2.76 and 5.4.
     Thing {
@@ -87,6 +92,7 @@ const THINGS: [Thing; 6] = [
         mass: 0.05,
         spring: 6.0e6,
         speed: 1.8,
+        trim: 24.0,
     },
     // Woodblock: a slot of air under a thin lip of wood.
     Thing {
@@ -95,6 +101,7 @@ const THINGS: [Thing; 6] = [
         mass: 0.018,
         spring: 9.0e5,
         speed: 3.0,
+        trim: 29.0,
     },
     // Cowbell: two bent sheets of steel; the two lowest notes are its name, the rest its bite.
     Thing {
@@ -113,6 +120,7 @@ const THINGS: [Thing; 6] = [
         mass: 0.024,
         spring: 1.2e6,
         speed: 3.0,
+        trim: 22.0,
     },
 ];
 
@@ -194,15 +202,15 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         }
     }
     let all = first..rig.bank.cut();
-    let gain = db(v[LEVEL]);
-    rig.bank.scale_heard(gain * 0.004, gain * 0.05);
+    let (near, far) = gains(v[LEVEL], THINGS.get(kind).map_or(38.0, |t| t.trim));
+    rig.bank.scale_heard(near, far);
     rig.mics.start(v[MIC]);
     Knock { now: rig.bank.at_once(all.clone()), now_palms: rig.bank.taps_at_once(all.clone()), all, blow, palms, dt, drive: Drive::new(v[DRIVE]) }
 }
 
 fn note(rig: &mut Rig, hz: f32, seconds: f32, at: f32, loud: f32, rng: &mut Rng) {
     // Small things send low notes badly.
-    let n = 2.6e-2 * hz.powf(0.9) * loud;
+    let n = 1.3e-2 * hz * (hz / 1000.0).sqrt() * loud;
     let way = if crate::dsp::hash(hz as u32 / 40) & 1 == 0 { 1.0 } else { -1.0 };
     let wide = 0.25 * rng.noise();
     rig.bank.add(&Mode {

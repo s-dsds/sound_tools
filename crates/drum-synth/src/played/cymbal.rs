@@ -5,8 +5,8 @@ use super::bronze::{self, Plate};
 use super::contact::{Contact, Hitter};
 use super::drum::Drive;
 use super::specs::cymbal::*;
-use super::{blend, mix, speed, Rig};
-use crate::dsp::{db, hash, Rng, BLOCK, SILENCE};
+use super::{blend, gains, mix, speed, Rig};
+use crate::dsp::{hash, Rng, BLOCK, SILENCE};
 use crate::voice::{Strike, Var};
 use crate::SOUND_PARAMS;
 use std::ops::Range;
@@ -72,13 +72,15 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
     let out = (1.0 - 0.86 * place).clamp(0.1, 0.99);
     let edge = (1.0 - 3.5 * place).clamp(0.0, 1.0);
     let tip = v[TIP];
+    // The shoulder of the stick lands with a length of soft wood, the tip on a point.
+    let shoulder = (1.0 - tip / 0.35).clamp(0.0, 1.0);
     let plate = Plate {
         radius,
         thick: blend(0.00065, 0.0022, heavy) * (radius / 0.22).powf(0.35),
         pitch: strike.pitch as f32,
         dome: 330.0 * (0.22 / radius) * mix(0.8, 1.25, heavy),
         decay: v[DECAY],
-        dull: blend(super::probe("CD", 0.00018), 0.09 * super::probe("CD", 0.00018), tone),
+        dull: blend(0.00014, 0.09 * 0.00014, tone),
         held: 0.0,
         uneven: v[TRASH],
         // The same cymbal every time, another one for other settings.
@@ -88,21 +90,20 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         bell: 0.6,
         modes: 378,
         heard: 1.0,
+        spot: 5.0 * mix(1.0, 0.1, shoulder),
         rim: if v[RIVETS] > 0.01 { 1.0 } else { 0.0 },
     };
     let metal = bronze::build(&mut rig.bank, &plate);
-    // The shoulder of the stick lands along the edge, the tip on a point.
-    let shoulder = edge * (1.0 - tip);
-    bronze::stick(&mut rig.bank, 5.0 * mix(1.0, 0.45, edge), 0.045);
+    bronze::stick(&mut rig.bank, 30.0 * mix(1.0, 0.15, shoulder), 0.045);
     let all = metal.groups.start..rig.bank.cut();
-    let gain = db(v[LEVEL]);
-    rig.bank.scale_heard(gain * 0.004, gain * 0.05);
+    let (near, far) = gains(v[LEVEL], 9.0);
+    rig.bank.scale_heard(near, far);
     rig.mics.start(v[MIC]);
     let dt = (1.0 / rig.sample_rate) as f32;
     let hitter = Hitter {
         mass: mix(0.011, 0.034, shoulder),
-        spring: super::probe("CT", 4.5) * blend(2.5e5, 4.0e6, tip) * mix(1.0, 0.5, shoulder),
-        hardening: super::probe("CT", 4.5).powf(1.5) * blend(4.0e9, 1.0e11, tip) * mix(1.0, 0.3, shoulder),
+        spring: 0.6 * blend(2.5e5, 4.0e6, tip) * blend(1.0, 0.17, shoulder),
+        hardening: 0.46 * blend(4.0e9, 1.0e11, tip) * blend(1.0, 0.012, shoulder),
         loss: 0.05,
         speed: speed(strike, mix(4.0, 7.5, edge)),
         press: 0.0,
@@ -115,7 +116,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         now,
         blow: Some(blow),
         slopes: [0.0; LANES],
-        stiff: metal.stiff * super::probe("CS", 12.0) * v[BLOOM] * v[BLOOM],
+        stiff: metal.stiff * 4.0 * v[BLOOM] * v[BLOOM],
         most: rig.bank.most_pull(all.clone()),
         bent: v[BLOOM] > 0.01,
         rivets,

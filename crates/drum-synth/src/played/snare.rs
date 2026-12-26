@@ -5,8 +5,8 @@ use super::contact::Hitter;
 use super::drum::{Drum, Playing};
 use super::heads::{Build, Head, Near};
 use super::specs::snare::*;
-use super::{aim, blend, mix, speed, Rig};
-use crate::dsp::{db, Rng};
+use super::{aim, blend, gains, mix, speed, Rig};
+use crate::dsp::Rng;
 use crate::voice::Strike;
 use crate::SOUND_PARAMS;
 
@@ -86,7 +86,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         brush,
         wires: Some((v[WIRES], v[STRAINER], pitch)),
         stretch: 5.6 * v[BEND],
-        gain: (db(v[LEVEL]) * 0.004, db(v[LEVEL]) * 0.05),
+        gain: gains(v[LEVEL], 1.0),
         mic: v[MIC],
         drive: v[DRIVE],
     };
