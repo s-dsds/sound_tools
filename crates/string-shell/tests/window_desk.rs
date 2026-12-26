@@ -99,16 +99,18 @@ fn the_echo_is_pulled_sideways_for_its_time_and_up_for_its_repeats() {
     let view = laid(&core).picture(place(&core, "tape_echo")).unwrap();
     let at = Pos::new(view.x + 0.6 * view.w, view.center().y);
     play(&core, Tab::Desk, drag(at, (90.0, -30.0)), nothing);
-    let longer = core.params.get(time) - before.0[time];
-    assert!(longer != 0.0 && longer.fract() == 0.0, "another note value");
+    // Knobs of boxes are 0..=1 to the host; this one has 22 steps, slowest first.
+    let step = |v: f64| 21.0 * v;
+    let longer = step(before.0[time]) - step(core.params.get(time));
+    assert!(longer > 0.9 && (longer - longer.round()).abs() < 1e-4, "a longer note value, {longer} steps on");
     assert!(core.params.get(again) > before.0[again] + 0.05);
     one_step(&core, &before);
     play(&core, Tab::Desk, drag(at, (-60.0, 0.0)), nothing);
-    assert!((core.params.get(time) - before.0[time]) * longer < 0.0, "and to the other side a shorter one");
+    assert!(core.params.get(time) > before.0[time] + 0.04, "and to the other side a shorter one");
     one_step(&core, &before);
     // Up and out of the window: as far as it goes, and no further.
     play(&core, Tab::Desk, drag(at, (4000.0, -4000.0)), nothing);
-    assert_eq!(core.params.get(again), f64::from(core.board().rig.device(place(&core, "tape_echo")).unwrap().knobs[1].max));
+    assert_eq!(core.params.get(again), 1.0);
     one_step(&core, &before);
     core.shutdown();
 }

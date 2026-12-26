@@ -168,7 +168,7 @@ fn tunnel(p: &mut Painter, rect: Rect, act: &Act, v: &View, seen: f32) {
         p.line(Pos::new(x, top(v, RUNS)), Pos::new(x, top(v, 1.0)), 3.0, s.ink(t.danger).alpha((0.55 + 0.45 * hot) * seen));
         if hot > 0.0 {
             let (at, align) = if x + 90.0 < rect.right() { (x + 15.0, Align::Left) } else { (x - 15.0, Align::Right) };
-            caption(p, Pos::new(at, top(v, 0.97)), "feeds itself", align, t.danger.alpha(hot * seen));
+            caption(p, Pos::new(at, top(v, 0.97)), "feeds itself", align, t.danger.mix(Color::WHITE, 0.3).alpha(hot * seen));
         }
     }
 }

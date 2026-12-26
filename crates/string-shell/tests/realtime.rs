@@ -114,8 +114,10 @@ fn rebuild(core: &Core, round: usize) {
     match round % 6 {
         0 => core.edit_rig("Rig", |board| *board = shop[round % shop.len()].board),
         1 => core.edit_rig("Exchange", |board| {
-            let place = (0..BOXES).find(|p| board.rig.device(*p).is_some()).unwrap();
-            board.exchange(place, models().nth(round * 7 % models().count()).unwrap().key);
+            // A dry sound may have no box at all.
+            if let Some(place) = (0..BOXES).find(|p| board.rig.device(*p).is_some()) {
+                board.exchange(place, models().nth(round * 7 % models().count()).unwrap().key);
+            }
         }),
         2 => core.edit_rig("New box", |board| {
             let at = board.put(models().nth(round * 5 % models().count()).unwrap().key, (0.0, 0.0), &[]);
@@ -125,8 +127,9 @@ fn rebuild(core: &Core, round: usize) {
             }
         }),
         3 => core.edit_rig("Remove box", |board| {
-            let place = (0..BOXES).rev().find(|p| board.rig.device(*p).is_some());
-            board.rig.remove(place.unwrap() as u8);
+            if let Some(place) = (0..BOXES).rev().find(|p| board.rig.device(*p).is_some()) {
+                board.rig.remove(place as u8);
+            }
         }),
         4 => drop(core.undo()),
         _ => core.edit_rig("Everything", |board| *board = full_board(round)),

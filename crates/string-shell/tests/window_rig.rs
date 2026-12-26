@@ -248,17 +248,17 @@ fn a_double_click_opens_a_list_to_find_a_device_in() {
         script.extend([Act::Type(text.into()), Act::Wait, Act::Key(then), Act::Wait, Act::Wait]);
         script
     };
-    play(&core, Tab::Rig, find(nowhere(), "plate", Key::Enter), nothing);
-    assert_eq!((device(&core, 4), cables(&core).len()), (Some("plate"), 4));
+    play(&core, Tab::Rig, find(nowhere(), "fuzz", Key::Enter), nothing);
+    assert_eq!((device(&core, 4), cables(&core).len()), (Some("fuzz"), 4));
     assert_eq!(steps_back(&core, &start), 1);
-    play(&core, Tab::Rig, find(nowhere(), "plate", Key::Escape), nothing);
+    play(&core, Tab::Rig, find(nowhere(), "fuzz", Key::Escape), nothing);
     assert_eq!(core.board(), start);
 
     // On a cable beside its arrow, it goes in between.
     let laid = at(&core);
     let cable = start.rig.between(End::Box(2), OUT).unwrap();
     let (a, b) = (laid.port(End::Box(2), true).unwrap(), laid.arrow(cable).unwrap());
-    play(&core, Tab::Rig, find(Pos::new(0.5 * (a.x + b.x), a.y), "plate", Key::Enter), nothing);
+    play(&core, Tab::Rig, find(Pos::new(0.5 * (a.x + b.x), a.y), "fuzz", Key::Enter), nothing);
     assert!(has(&core, End::Box(2), End::Box(4)) && has(&core, End::Box(4), OUT), "{:?}", cables(&core));
     assert_eq!(steps_back(&core, &start), 1);
 
