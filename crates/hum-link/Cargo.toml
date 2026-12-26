@@ -1,0 +1,11 @@
+[package]
+name = "hum-link"
+description = "What the rest of Hum sees of its engine: one trait, the plain types it speaks, and a stand-in for tests."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+hum-song = { path = "../hum-song" }
+sample-kit = { path = "../sample-kit" }
