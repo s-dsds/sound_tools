@@ -1,5 +1,5 @@
-//! Every factory preset of the four instruments against the promises of the banks: evenly loud, clean,
-//! over when it is over, and with patterns that play. Rendered on all cores, so it takes a few seconds.
+//! Every factory preset of the four instruments, in every take, against the promises of the banks: evenly loud, clean,
+//! over when it is over, and with patterns that play. Rendered on all cores, so it takes half a minute.
 //! `examples/preset-check` prints the numbers behind it.
 
 mod common;
@@ -7,7 +7,7 @@ use common::*;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::OnceLock;
 use string_engine::render::engine;
-use string_engine::{factory_patches, render, Kind, Patch, RenderNote};
+use string_engine::{factory_patches, factory_takes, render, Kind, Patch, RenderNote};
 
 /// Where one key (guitars: one chord) at velocity 0.8 should be, loudest 0.4 s, and how far off it may be.
 const LOUD: f64 = -18.0;
@@ -16,7 +16,8 @@ const OFF: f64 = 1.5;
 const LOUD_UPRIGHT: std::ops::RangeInclusive<f64> = -19.5..=-17.0;
 /// What a knock on the box has to reach: it is nothing but a peak.
 const LOUD_KNOCK: f64 = -23.5;
-/// The most the clipper may have to do on such a one, but for those that are dirty by design.
+/// The most the clipper may have to do on such a one, but for those that are dirty by design and the first
+/// round's take, where it was all that stood between a pickup and the ceiling.
 const CLIP_UPRIGHT: f32 = 0.3;
 const DIRTY: [&str; 6] = ["Dusty Loop", "Half-Time Crawl", "Night Bus Roller", "Splinter", "Dusty Crate", "Valve Upright"];
 /// Bass guitar that is meant to be felt more than heard.
@@ -25,6 +26,8 @@ const SUBS: [&str; 4] = ["Steppers March", "Half-Speed Pressure", "Heavyweight",
 const MIDDLE: f64 = -26.0;
 /// The same for one played with the soft of the thumb and foam under the strings.
 const MIDDLE_FOAM: f64 = -28.5;
+/// In the round take the second and third partial are what carries the tune: how much there is from 100 Hz on.
+const MIDDLE_ROUND: f64 = -9.0;
 /// Peaks of anything that was tried.
 const PEAK: f64 = -3.0;
 /// The tempo patterns are tried at: only their notes count here, so it may be fast, but a
@@ -33,9 +36,13 @@ const FAST: f64 = 360.0;
 /// The tempo of everything else, the one `preset-check` measures at: slow, where sweeps and echoes take longest.
 const SLOW: f64 = 60.0;
 
-/// Without the first of each, which is the instrument as it is.
+/// In all takes, without the first of each, which is the instrument as it is.
 fn presets() -> Vec<&'static Patch> {
-    Kind::INSTRUMENTS.into_iter().flat_map(|k| &factory_patches(k)[1..]).collect()
+    Kind::INSTRUMENTS.into_iter().flat_map(factory_takes).flat_map(|take| &take[1..]).collect()
+}
+
+fn take(p: &Patch) -> &'static str {
+    p.kind.takes()[usize::from(p.take)].key
 }
 
 struct Tried {
@@ -94,8 +101,10 @@ fn tried() -> &'static [(&'static Patch, Tried)] {
                 let take = || Some(next.fetch_add(1, Ordering::Relaxed)).and_then(|i| Some((i, attempt(all.get(i)?))));
                 std::iter::from_fn(take).collect::<Vec<_>>()
             };
-            let count = std::thread::available_parallelism().map_or(4, |n| n.get());
-            let threads: Vec<_> = (0..count).map(|_| s.spawn(work)).collect();
+            // As many as the tests may have, when somebody says so.
+            let told = std::env::var("RUST_TEST_THREADS").ok().and_then(|n| n.parse().ok());
+            let count = told.unwrap_or_else(|| std::thread::available_parallelism().map_or(4, |n| n.get()));
+            let threads: Vec<_> = (0..count.max(1)).map(|_| s.spawn(work)).collect();
             threads.into_iter().flat_map(|t| t.join().unwrap()).collect()
         });
         done.sort_by_key(|d| d.0);
@@ -106,7 +115,7 @@ fn tried() -> &'static [(&'static Patch, Tried)] {
 /// Fails with everything that is wrong with any preset, not just the first thing.
 fn check(wrong: impl Fn(&Patch, &Tried) -> Option<String>) {
     let lines: Vec<String> =
-        tried().iter().filter_map(|(p, t)| wrong(p, t).map(|w| format!("{} {}: {w}", p.kind.name(), p.name))).collect();
+        tried().iter().filter_map(|(p, t)| wrong(p, t).map(|w| format!("{} {} ({}): {w}", p.kind.name(), p.name, take(p)))).collect();
     assert!(lines.is_empty(), "{} presets:\n{}", lines.len(), lines.join("\n"));
 }
 
@@ -121,33 +130,38 @@ fn presets_are_evenly_loud() {
         (!good.contains(&t.note)).then(|| format!("a note is at {:.1} LUFS, not within {good:?}", t.note))
     });
     // The instruments as they are, against each other: one changes them in the middle of a song.
-    let inits = Kind::INSTRUMENTS.map(|k| attempt(&factory_patches(k)[0]).note);
+    let inits: Vec<f64> = Kind::INSTRUMENTS.into_iter().flat_map(factory_takes).map(|take| attempt(&take[0]).note).collect();
     let (low, high) = inits.iter().fold((f64::MAX, f64::MIN), |(low, high), x| (low.min(*x), high.max(*x)));
-    assert!(high - low < 1.0, "the four alone: {inits:.1?} LUFS");
+    assert!(high - low < 1.0, "the four alone, take by take: {inits:.1?} LUFS");
 }
 
 #[test]
 fn the_peaks_of_a_double_bass_are_left_alone() {
     check(|p, _| {
         let clip = p.get("master_clip").unwrap();
-        (p.kind == Kind::Upright && !DIRTY.contains(&p.name.as_str()) && clip > CLIP_UPRIGHT).then(|| format!("clipped {clip}"))
+        let mild = p.kind == Kind::Upright && take(p) != "pickup";
+        (mild && !DIRTY.contains(&p.name.as_str()) && clip > CLIP_UPRIGHT).then(|| format!("clipped {clip}"))
     });
 }
 
 #[test]
 fn a_roots_bass_is_followed_on_a_small_radio() {
     let wrong = |p: &Patch| {
-        let least = if p.name == "Foam and Thumb" { MIDDLE_FOAM } else { MIDDLE };
-        let middle = |x: &[Vec<f32>; 2]| between(x, 250.0, 1000.0) - between(x, 25.0, 16_000.0);
+        let (from, least) = match (take(p), p.name.as_str()) {
+            ("round", _) => (100.0, MIDDLE_ROUND),
+            (_, "Foam and Thumb") => (250.0, MIDDLE_FOAM),
+            _ => (250.0, MIDDLE),
+        };
+        let middle = |x: &[Vec<f32>; 2]| between(x, from, 1000.0) - between(x, 25.0, 16_000.0);
         let playing = p.clone().with("groove_on", 1.0).with("groove_slot", 0.0);
         let line = middle(&render(&playing, SR, &notes(keys(p.kind), 0.0, 8.0, 0.8), 80.0, 6.0));
         let still = p.clone().with("groove_on", 0.0);
         // A long low note has less of it.
         let note = middle(&render(&still, SR, &notes(keys(p.kind), 0.1, 1.2, 0.8), SLOW, 1.4));
         let good = line >= least && note >= least - 2.5;
-        (!good).then(|| format!("{}: a line has {line:.1} dB between 250 and 1000 Hz, a note {note:.1}", p.name))
+        (!good).then(|| format!("{} ({}): a line has {line:.1} dB between {from} and 1000 Hz, a note {note:.1}", p.name, take(p)))
     };
-    let all = factory_patches(Kind::Roots).iter().filter(|p| !SUBS.contains(&p.name.as_str()));
+    let all = factory_takes(Kind::Roots).iter().flatten().filter(|p| !SUBS.contains(&p.name.as_str()));
     let lines: Vec<String> = all.filter_map(wrong).collect();
     assert!(lines.is_empty(), "{lines:#?}");
 }
@@ -160,11 +174,7 @@ fn nothing_breaks_and_nothing_hits_the_ceiling() {
 
 #[test]
 fn every_tail_ends() {
-    check(|p, t| {
-        // A preset may be about its echo.
-        let most = if p.get("echo_on") == Some(1.0) { 25.0 } else { 12.0 };
-        t.rests.is_none_or(|s| s > most).then(|| format!("busy for {:?} s after the key is up, {most} at most", t.rests))
-    });
+    check(|_, t| t.rests.is_none_or(|s| s > 12.0).then(|| format!("busy for {:?} s after the key is up", t.rests)));
 }
 
 #[test]

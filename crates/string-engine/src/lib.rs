@@ -38,7 +38,7 @@ pub use engine::Engine;
 pub use file::PatchError;
 pub use kind::Kind;
 pub use patch::{Grooves, Patch};
-pub use presets::factory_patches;
+pub use presets::{factory_patches, factory_takes};
 pub use render::{render, RenderNote};
 pub use rig::{Board, Rig, RigChange};
 pub use takes::{factory_take, Take};

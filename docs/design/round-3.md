@@ -58,6 +58,20 @@ Never a sine: the second and third partial are what a small speaker plays. Roots
 sounds and new lines for them: long notes, holes on the one, short pick-ups into the chord, octave drops, minor
 pentatonic with the low seventh. All of them written by us.
 
+As it was built:
+
+- `Kind::take_named(key)` finds one for the window and for files, `takes::origin(&patch)` the factory sound a patch
+  came from, `factory_takes(kind)` all sounds in all takes. A preset is written once; `only("round", ...)` holds the words one
+  take needs, `loud([...])` a volume for each. `in_take` takes the rig along box by box: what the user has put in, taken out
+  or turned stays, the rest moves to the other take.
+- A file without a `take` was saved before there were any: it is taken for the second round's sound (Worn, Open mic, Wood), which it is.
+- Two parameters are new, at the end of their blocks. *Cable* (`pickup_cable`): how short the cable behind the pickup is, 0 the
+  long old one of the second round, 1 the resonances of the first; it is what Bright and Worn differ in most. *Proximity*
+  (`body_near`): what a close microphone adds below 200 Hz.
+- Round is not over the neck pickup but over the split one, 14 cm from the bridge: at the neck the third partial is all but gone, and
+  what is left is the sine it must not be. A desk that is turned up at 240 Hz makes up for the thumb. Foam is only on some sounds: the
+  notes have to hold.
+
 ## Dry instruments
 
 No factory sound of an instrument has an echo, springs, a plate or a room any more, and the shelf of its Rig page does not

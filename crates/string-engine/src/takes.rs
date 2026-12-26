@@ -104,7 +104,7 @@ impl Patch {
             if from.values[i] != to.values[i] {
                 let spec = &params::table(self.kind)[i].spec;
                 let volume = i == MASTER.at(master::VOLUME);
-                new.values[i] = spec.sanitize(if volume { self.values[i] + to.values[i] - from.values[i] } else { to.values[i] });
+                new.values[i] = spec.sanitize(if volume { to.values[i] + (self.values[i] - from.values[i]) } else { to.values[i] });
             }
         }
         new.set_board(&board);

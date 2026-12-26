@@ -40,6 +40,11 @@ pub fn dry_take(kind: Kind, take: usize) -> Patch {
     if kind == Kind::Upright { p } else { p.with("pickup_hum", 0.0) }
 }
 
+/// Every take of every instrument.
+pub fn every_take() -> Vec<(Kind, usize)> {
+    Kind::INSTRUMENTS.into_iter().flat_map(|kind| (0..kind.takes().len()).map(move |take| (kind, take))).collect()
+}
+
 /// Every factory sound of an instrument in all its takes, with the name of the take.
 pub fn all_takes(kind: Kind) -> impl Iterator<Item = (&'static str, &'static Patch)> {
     let sounds = string_engine::factory_patches(kind).len();

@@ -156,6 +156,10 @@ impl Patch {
         let text = |field: &str, or: &str| value.get(field).and_then(Value::as_str).unwrap_or(or).to_owned();
         let take = value.get("take").map_or(kind.take_before(), |t| t.as_str().and_then(|t| kind.take_named(t)).unwrap_or(0));
         let mut patch = Patch::recorded(kind, take, &text("name", "Untitled"), &text("category", ""));
+        if value.get("take").is_none() && kind != Kind::Upright {
+            // Worn is not quite what was heard then: its cable is shorter.
+            patch.set("pickup_cable", 0.0);
+        }
         if value.get("origin").is_some() || takes::origin(&patch).is_none() {
             patch.origin = Name::new(&text("origin", ""));
         }

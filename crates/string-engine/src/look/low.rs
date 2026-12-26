@@ -199,7 +199,7 @@ mod tests {
     fn view(kind: Kind, values: &[(&str, f32)]) -> BoxView {
         BoxView::new(kind, &values.iter().fold(Patch::init(kind), |p, (key, v)| p.with(key, *v)).values).unwrap()
     }
-    const MIDDLE: [(&str, f32); 3] = [("body_size", 0.5), ("body_wood", 0.5), ("body_air", 0.5)];
+    const MIDDLE: [(&str, f32); 4] = [("body_size", 0.5), ("body_wood", 0.5), ("body_air", 0.5), ("body_near", 0.0)];
 
     /// How loud a tone on the bridge is in front of a box, at the rate of a song.
     fn hum(settings: &BodySettings, hz: f64) -> f64 {
@@ -215,7 +215,7 @@ mod tests {
     #[test]
     fn the_box_is_drawn_as_it_sounds() {
         for (size, wood, air) in [(0.5f32, 0.5f32, 0.5f32), (0.2, 0.9, 0.1), (0.9, 0.3, 0.8)] {
-            let view = view(Kind::Upright, &[("body_size", size), ("body_wood", wood), ("body_air", air)]);
+            let view = view(Kind::Upright, &[("body_size", size), ("body_wood", wood), ("body_air", air), ("body_near", 0.0)]);
             let settings = BodySettings { size: size.into(), wood: wood.into(), air: air.into(), distance: 0.0, near: 0.0 };
             // A few tones beside each other, as a sixth of an octave is one here.
             let heard = |hz: f64| (-4..=4).map(|i| hum(&settings, hz * 2f64.powf(f64::from(i) / 48.0)).powi(2)).sum::<f64>().sqrt();

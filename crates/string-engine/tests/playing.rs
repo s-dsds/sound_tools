@@ -466,3 +466,13 @@ fn values_that_are_not_numbers_are_the_defaults() {
     e.note_on(33, 0.8);
     assert!(run(&mut e, 0.3).iter().flatten().all(|x| x.is_finite()));
 }
+
+#[test]
+fn a_foot_on_a_pedal_that_is_no_number_does_not_hold_everything_up() {
+    let mut patch = Patch::init(Kind::Wacka).pick("wah_motion", "Pedal").with("wah_on", 1.0);
+    let wah = patch.board().rig.find(|m| m.key == "wah").unwrap();
+    patch.values[string_engine::params::box_at(wah, 2)] = f32::NAN;
+    let mut e = engine(&patch, SR);
+    e.note_on(57, 0.8);
+    assert!(run(&mut e, 0.1).iter().flatten().all(|x| x.is_finite()));
+}

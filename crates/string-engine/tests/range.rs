@@ -44,7 +44,7 @@ fn each<T: Copy + Send>(all: &[T], check: impl Fn(T) + Sync) {
 
 #[test]
 fn every_key_sounds_and_about_as_loud_as_its_neighbours() {
-    each(&Kind::INSTRUMENTS, |kind| {
+    each(&every_take(), |(kind, take)| {
         // One key and chords; those that reach over the end of the neck are of fewer keys.
         let ways: &[(&[u8], f32)] = if kind.is_guitar() {
             &[(&[0], 0.0), (&[0, 4, 7], 0.0), (&[0, 3, 7, 10], 0.0)]
@@ -52,10 +52,11 @@ fn every_key_sounds_and_about_as_loud_as_its_neighbours() {
             &[(&[0], 0.0)]
         };
         for (above, mode) in ways {
-            let patch = if kind.is_guitar() { dry(kind).with("chord_keys", *mode) } else { dry(kind) };
+            let patch = dry_take(kind, take);
+            let patch = if kind.is_guitar() { patch.with("chord_keys", *mode) } else { patch };
             let heard = along(&patch, above);
             for pair in heard.windows(2) {
-                assert!((pair[1].1 - pair[0].1).abs() < 5.0 && pair[1].1 > -40.0, "{kind:?} {above:?}: {heard:.1?}");
+                assert!((pair[1].1 - pair[0].1).abs() < 5.0 && pair[1].1 > -40.0, "{kind:?} {take} {above:?}: {heard:.1?}");
             }
         }
     });
@@ -63,10 +64,10 @@ fn every_key_sounds_and_about_as_loud_as_its_neighbours() {
 
 #[test]
 fn a_harder_touch_is_louder_and_brighter_and_never_something_else() {
-    each(&Kind::INSTRUMENTS, |kind| {
-        let patch = dry(kind);
+    each(&every_take(), |(kind, take)| {
+        let patch = dry_take(kind, take);
         // How loud: the hands are asked, not a compressor, nor a wah that opens with the level.
-        let bare = (kind == Kind::Wacka).then(|| dry(kind).with("comp_on", 0.0).with("wah_on", 0.0));
+        let bare = (kind == Kind::Wacka).then(|| patch.clone().with("comp_on", 0.0).with("wah_on", 0.0));
         for style in kind.styles() {
             // Most of the highs of a dead note are the skin on the string, which is there at any touch.
             let patch = if style.key == "ghost" { patch.clone().with("play_noise", 0.0) } else { patch.clone() };
@@ -79,25 +80,26 @@ fn a_harder_touch_is_louder_and_brighter_and_never_something_else() {
                 })
                 .to_vec();
             let louder = ladder.windows(2).all(|w| w[1].1 > w[0].1 - 0.5) && ladder[4].1 > ladder[1].1;
-            assert!(louder, "{kind:?} {}: {ladder:.2?}", style.key);
+            assert!(louder, "{kind:?} {take} {}: {ladder:.2?}", style.key);
             // A knock is as bright as the place it is on, slides and hammers have the finger's noise in it.
             // All six strings of a splash and a bass that dives get as much more of the lows, and the foot
-            // opens a quack the same way whatever the touch: about even. A choked chord drives the amp, which
-            // holds its highs back (0.2 dB), and a slapped string has all its highs at any force.
-            let even = if ["splash", "drop", "quack", "choke", "slap"].contains(&style.key) { 1.0 } else { 0.0 };
+            // opens a quack the same way whatever the touch: about even. A choked chord and a line under the palm
+            // drive the amp, which holds its highs back (0.2 dB), and a slapped string has all its highs at any
+            // force.
+            let even = if ["splash", "drop", "quack", "choke", "line", "slap"].contains(&style.key) { 1.0 } else { 0.0 };
             let brighter = ladder[4].2 > ladder[1].2 - even || ["bow", "knock", "slide", "hammer"].contains(&style.key);
-            assert!(brighter, "{kind:?} {}: {ladder:.2?}", style.key);
+            assert!(brighter, "{kind:?} {take} {}: {ladder:.2?}", style.key);
         }
     });
 }
 
 #[test]
 fn a_soft_slide_is_soft() {
-    each(&Kind::INSTRUMENTS, |kind| {
-        let heard = |style: &str, v: f32| loudness(&render(&dry(kind), SR, &styled(kind, style, keys(kind), v), 120.0, 1.6));
+    each(&every_take(), |(kind, take)| {
+        let heard = |style: &str, v: f32| loudness(&render(&dry_take(kind, take), SR, &styled(kind, style, keys(kind), v), 120.0, 1.6));
         let plain = kind.styles()[0].key;
         let (slid, struck) = (heard("slide", 0.8) - heard("slide", 0.35), heard(plain, 0.8) - heard(plain, 0.35));
-        assert!(slid > 0.6 * struck, "{kind:?}: {slid:.1} dB between a soft and a usual slide, {struck:.1} of a plain stroke");
+        assert!(slid > 0.6 * struck, "{kind:?} {take}: {slid:.1} dB between a soft and a usual slide, {struck:.1} of a plain stroke");
     });
 }
 
@@ -129,13 +131,14 @@ fn the_wheel_always_moves_the_foot() {
 
 #[test]
 fn every_pickup_hears_the_top_of_the_neck() {
-    each(&[Kind::Offbeat, Kind::Wacka, Kind::Roots], |kind| {
+    let electric = every_take().into_iter().filter(|(kind, _)| *kind != Kind::Upright).collect::<Vec<_>>();
+    each(&electric, |(kind, take)| {
         for (i, name) in kind.pickup_names().iter().enumerate() {
-            let patch = dry(kind).with("pickup_select", i as f32);
+            let patch = dry_take(kind, take).with("pickup_select", i as f32);
             let (_, top) = kind.range();
             let heard = |key: u8| loudness(&render(&patch, SR, &notes(&[key], 1.0, 1.0, 0.8), 120.0, 1.0));
             let (middle, top) = (heard(top - 12), heard(top));
-            assert!(top > middle - 11.0, "{kind:?}, {name}: the highest note is at {top:.1} LUFS, the one an octave down at {middle:.1}");
+            assert!(top > middle - 11.0, "{kind:?} {take}, {name}: the highest note is at {top:.1} LUFS, the one an octave down at {middle:.1}");
         }
     });
 }
