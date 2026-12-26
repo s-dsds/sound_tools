@@ -169,3 +169,31 @@ fn a_played_voice_is_stereo_only_as_far_as_the_pair_above_is_turned_up() {
     let (l, r) = render(&s.with("mic", 1.0), Hit::default(), SR, 0.3);
     assert!(l != r, "the pair is two");
 }
+
+/// A pool hands a voice whatever is played next: what it rang with before must not be heard in it.
+#[test]
+fn a_voice_that_played_something_else_sounds_like_a_new_one() {
+    let on = |voice: &mut Voice, name: &str, seconds: f64| {
+        voice.start(&sound(name), Hit { velocity: 1.0, ..Hit::default() });
+        let (mut l, mut r) = ([0.0f32; 256], [0.0f32; 256]);
+        let mut out = Vec::new();
+        while voice.active() && out.len() < 2 * (seconds * SR) as usize {
+            voice.render(&mut l, &mut r);
+            out.extend(l.iter().zip(&r).flat_map(|(l, r)| [*l, *r]));
+        }
+        out
+    };
+    let pairs = [("Open hat", "Dry hat"), ("Crash", "Seventies snare"), ("Crash", "Open tom"), ("Ride", "Dead floor tom"), ("Seventies kick", "Seventies snare")];
+    for (before, then) in pairs {
+        let new = on(&mut Voice::new(SR), then, 1.0);
+        // Once after the first has rung out, once while it still rings: a voice that is taken away.
+        for rung in [true, false] {
+            let mut voice = Voice::new(SR);
+            on(&mut voice, before, if rung { 30.0 } else { 0.05 });
+            assert_eq!(voice.active(), !rung, "{before}");
+            let again = on(&mut voice, then, 1.0);
+            let same = again.len() == new.len() && again.iter().zip(&new).all(|(a, b)| a == b);
+            assert!(same, "{then} after {before} ({}) is not the {then} of a new voice", if rung { "rung out" } else { "cut off" });
+        }
+    }
+}

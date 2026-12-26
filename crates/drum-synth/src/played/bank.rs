@@ -112,12 +112,12 @@ impl Bank {
     }
 
     pub fn clear(&mut self) {
-        let used = self.used();
-        self.groups[..used].fill(Group::default());
-        self.w[..used * LANES].fill(0.0);
-        self.r[..used * LANES].fill(0.0);
-        self.stray[..used * LANES].fill(0.0);
-        self.astray[..used * LANES].fill(0.0);
+        // All of it, not what is in use: modes that died were moved past the end with what they were made of.
+        self.groups.fill(Group::default());
+        self.w.fill(0.0);
+        self.r.fill(0.0);
+        self.stray.fill(0.0);
+        self.astray.fill(0.0);
         self.dice = std::array::from_fn(|l| crate::dsp::hash(l as u32 + 1));
         self.quarter = 0;
         self.len = 0;
