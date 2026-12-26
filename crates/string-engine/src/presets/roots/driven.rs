@@ -54,8 +54,8 @@ pub fn all(take: usize) -> Vec<Patch> {
             .unit("fuzz", &[("gain", 0.85), ("tone", 0.55), ("starve", 0.25)])
             .all(&[("groove_feel", 6.0), ("groove_vary", 0.0)])
             .only("round", |p| {
-                p.all(&[("hand_hard", 0.3), ("strings_sustain", 0.9), ("comp_on", 0.0), ("amp_cab", 5.0), ("desk_mid", 3.0)])
-                    .all(&[("master_weight", 0.4)])
+                p.all(&[("hand_hard", 0.3), ("strings_sustain", 0.9), ("comp_on", 0.0), ("amp_cab", 5.0)])
+                    .all(&[("desk_low", -2.0), ("desk_mid", 5.0), ("master_weight", 0.3)])
             })
             .only("wood", |p| {
                 p.pick("strings_kind", "Nickel")
@@ -104,7 +104,8 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("hand_release", 35.0), ("play_velocity", 0.9), ("groove_swing", 0.15), ("groove_vary", 0.05)])
             .all(&[("groove_ghosts", 0.8)])
             .only("round", |p| {
-                p.all(&[("hand_place", 0.45), ("hand_hard", 0.4), ("pickup_tone", 0.9), ("comp_on", 0.0), ("desk_mid", 3.0)])
+                p.all(&[("hand_place", 0.45), ("hand_hard", 0.4), ("pickup_tone", 0.9), ("comp_on", 0.0)])
+                    .all(&[("desk_mid", 3.0)])
             })
             .only("wood", |p| {
                 p.pick("strings_kind", "Steel")

@@ -7,7 +7,7 @@ pub fn all(take: usize) -> Vec<Patch> {
     let upright = |name: &str, category: &str, volumes: [f32; 3]| upright(take, name, category, volumes);
     vec![
         // One long bow, the other strings ringing along with it. Hold two keys. The wheel leans on it.
-        upright("Tar Pit", "Bowed", [-8.6, -5.1, -5.3])
+        upright("Tar Pit", "Bowed", [-8.2, -5.1, -5.3])
             .pick("play_style", "Bow")
             .pick("bass_voices", "Several")
             .pick("bass_chord", "5")
@@ -38,7 +38,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             )
             .plays(3, "Breathing", Grid::Eighth, "bow:root*66=5.5 . . . . . . . bow:root*74=5.5 . . . . . . ."),
         // Several players that do not quite agree, which is what makes it large. Chords welcome.
-        upright("Four Desks Back", "Bowed", [-8.3, -3.0, -2.9])
+        upright("Four Desks Back", "Bowed", [-8.1, -3.0, -2.9])
             .pick("play_style", "Bow")
             .pick("bass_voices", "Several")
             .pick("play_press", "Dig")
@@ -72,7 +72,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             )
             .plays(3, "Whole bows", Grid::Eighth, "bow:root*76=15.6 . . . . . . . . . . . . . . ."),
         // High on the string, close, with all the rosin: it nearly has words.
-        upright("Rosin Song", "Bowed", [-9.5, -3.5, -0.5])
+        upright("Rosin Song", "Bowed", [-8.5, -3.5, -0.5])
             .pick("play_style", "Bow")
             .pick("strings_kind", "Gut")
             .all(&[("play_neck", 9.0), ("hand_place", 0.7), ("hand_hard", 0.7), ("hand_dig", 0.4), ("hand_release", 240.0)])
@@ -109,7 +109,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             )
             .plays(3, "Long tone", Grid::Eighth, "bow:octave*78=15.5 . . . . . . . . . . . . . . ."),
         // Bells an octave up, over a pond. Every note hangs about to meet the next.
-        upright("Bell Buoy", "Odd", [-9.3, -12.4, -5.3])
+        upright("Bell Buoy", "Odd", [-9.1, -12.4, -5.3])
             .pick("play_style", "Harmonic")
             .pick("play_wheel", "Vibrato")
             .pick("bass_chord", "m9")
@@ -147,7 +147,7 @@ pub fn all(take: usize) -> Vec<Patch> {
                 "harmonic:root*82=8 . . . . . . . | . . . . . . . . | harmonic:fifth*76=8 . . . . . . . | . . . . . . . .",
             ),
         // No strings: palms and knuckles on the box. The key says where; low is the belly, high the rib.
-        upright("Hands on the Box", "Odd", [-5.5, -9.7, -1.8])
+        upright("Hands on the Box", "Odd", [-2.0, -11.5, -1.8])
             .pick("play_style", "Knock")
             .pick("play_wheel", "Tone")
             .all(&[("play_noise", 1.0), ("play_touch", 0.0), ("play_velocity", 1.0), ("hand_hard", 0.55), ("hand_dig", 0.0)])
@@ -157,6 +157,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .only("pickup", |p| {
                 p.all(&[("body_blend", 0.05), ("comp_on", 1.0), ("comp_amount", 0.6), ("comp_speed", 0.15), ("master_clip", 1.0)])
             })
+            .only("deep", |p| p.with("tape_drive", 0.8))
             .only("open", |p| {
                 p.unit("tape", &[("drive", 0.8), ("age", 0.2), ("bump", 0.4), ("wow", 0.05)])
                     .all(&[("amp_direct", 0.8), ("body_blend", 0.3)])
@@ -190,7 +191,7 @@ pub fn all(take: usize) -> Vec<Patch> {
                  finger:fifth*48=1.6 . knock:root*84 . knock:tenth*86 . . .",
             ),
         // The bow on the bridge, everything low taken away, and a tape that does not forget.
-        upright("Glass Moth", "Odd", [5.7, 5.5, 5.5])
+        upright("Glass Moth", "Odd", [3.5, 3.5, 3.5])
             .pick("play_style", "Bow")
             .pick("bass_voices", "Several")
             .pick("bass_chord", "m9")
@@ -200,6 +201,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("play_vibrato", 0.1), ("play_vib_rate", 7.5), ("strings_bright", 1.0), ("strings_sympathy", 1.0)])
             .all(&[("play_slide", 700.0), ("play_noise", 1.0), ("play_neck", 5.0), ("body_blend", 0.8), ("body_size", 0.0)])
             .all(&[("master_width", 1.0), ("dub_highpass", 4.0)])
+            .with("master_clip", 0.3)
             .only("open", |p| {
                 p.all(&[("amp_on", 0.0), ("amp_cab", 0.0)])
             })

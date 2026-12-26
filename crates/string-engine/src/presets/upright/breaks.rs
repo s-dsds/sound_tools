@@ -7,7 +7,7 @@ pub fn all(take: usize) -> Vec<Patch> {
     let upright = |name: &str, category: &str, volumes: [f32; 3]| upright(take, name, category, volumes);
     vec![
         // Close, squeezed, and heavier than wood should be; gone when the finger is. 160 to 172 bpm.
-        upright("Basement Jungle", "Drum & Bass", [-12.8, -10.5, -6.9])
+        upright("Basement Jungle", "Drum & Bass", [-12.4, -14.5, -6.9])
             .pick("play_wheel", "Tone")
             .all(&[("hand_place", 0.28), ("hand_hard", 0.4), ("hand_dig", 0.7), ("hand_release", 35.0)])
             .all(&[("strings_action", 0.42), ("strings_sustain", 0.55), ("strings_sympathy", 0.0), ("play_slide", 70.0)])
@@ -17,7 +17,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("groove_vary", 0.05), ("groove_ghosts", 0.55)])
             .only("deep", |p| p.all(&[("strings_sustain", 0.75)]))
             .only("pickup", |p| {
-                p.all(&[("strings_bright", 0.55), ("body_blend", 0.3), ("comp_amount", 0.85), ("master_clip", 0.5)])
+                p.all(&[("strings_bright", 0.55), ("body_blend", 0.3), ("comp_amount", 0.85), ("master_clip", 1.0)])
             })
             .only("open", |p| {
                 p.all(&[("amp_direct", 0.5), ("strings_bright", 0.4), ("body_blend", 0.8), ("comp_amount", 0.45)])
@@ -54,7 +54,7 @@ pub fn all(take: usize) -> Vec<Patch> {
                  . . . . . . finger:root*86=3.6 . . . . . finger:low_seventh*84=3.4 . . .",
             ),
         // Long notes that sing over a rolling break; pressure rocks the hand. 170 to 176 bpm.
-        upright("Silk Roller", "Drum & Bass", [-10.8, -15.0, -6.8])
+        upright("Silk Roller", "Drum & Bass", [-9.8, -15.7, -6.8])
             .with("master_clip", 0.3)
             .pick("bass_chord", "m9")
             .all(&[("hand_place", 0.36), ("hand_hard", 0.55), ("hand_dig", 0.6), ("hand_release", 160.0)])
@@ -99,7 +99,7 @@ pub fn all(take: usize) -> Vec<Patch> {
                  finger:low_seventh*82=11 . . . . . . . . . . . finger:low_fifth*78=3.6 . . .",
             ),
         // Slides in the dark, an amplifier at its limit. For half-time, 165 to 176 bpm.
-        upright("Night Bus Roller", "Drum & Bass", [-11.3, -9.7, -7.4])
+        upright("Night Bus Roller", "Drum & Bass", [-11.1, -9.7, -7.4])
             .pick("play_style", "Slide")
             .pick("play_wheel", "Tone")
             .pick("play_press", "Dig")
@@ -140,7 +140,7 @@ pub fn all(take: usize) -> Vec<Patch> {
                 "fall:root*92=12 . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .",
             ),
         // Four burning loudspeakers and the wood still in there. Play it short, play it hard.
-        upright("Splinter", "Drum & Bass", [-8.8, -6.5, -4.2])
+        upright("Splinter", "Drum & Bass", [-8.5, -6.5, -4.2])
             .pick("play_wheel", "Dig")
             .pick("play_press", "Mute")
             .all(&[("hand_place", 0.6), ("hand_hard", 0.7), ("hand_dig", 0.75), ("hand_release", 30.0)])
@@ -181,7 +181,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             )
             .plays(3, "Punch", Grid::Sixteenth, "dig:root*92=1.6 . . . . . . . . . dig:root*86=0.7 . . . . ."),
         // Bought for the sleeve. No highs, no width, a motor that is tired.
-        upright("Dusty Crate", "Downtempo", [-11.1, -7.5, -9.1])
+        upright("Dusty Crate", "Downtempo", [-10.8, -7.5, -9.1])
             .pick("strings_kind", "Gut")
             .pick("play_wheel", "Tone")
             .all(&[("hand_place", 0.55), ("hand_hard", 0.5), ("hand_dig", 0.7), ("hand_release", 60.0), ("strings_drift", 1.0)])
@@ -224,7 +224,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             )
             .plays(3, "Run-out groove", Grid::Sixteenth, "finger:root*86=3.4 . . . . . . . . . . . ghost*52 . . ."),
         // The box in a sound system: dry wood in the middle and nothing round it.
-        upright("Dub Cellar", "Downtempo", [-11.6, -11.2, -6.4])
+        upright("Dub Cellar", "Downtempo", [-10.7, -14.1, -6.4])
             .pick("play_wheel", "Tone")
             .pick("bass_chord", "Minor")
             .all(&[("hand_place", 0.22), ("hand_hard", 0.3), ("hand_dig", 0.72), ("hand_release", 90.0)])
@@ -234,7 +234,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("master_weight", 0.65), ("groove_feel", 9.0), ("groove_vary", 0.05), ("groove_ghosts", 0.6)])
             .only("deep", |p| p.all(&[("hand_place", 0.32), ("strings_sustain", 0.65)]))
             .only("pickup", |p| {
-                p.all(&[("body_blend", 0.4), ("comp_amount", 0.5), ("master_clip", 0.6)])
+                p.all(&[("body_blend", 0.4), ("comp_amount", 0.5), ("master_clip", 1.0)])
             })
             .only("open", |p| {
                 p.all(&[("amp_direct", 0.55), ("body_blend", 0.7), ("comp_amount", 0.35)])
@@ -267,7 +267,7 @@ pub fn all(take: usize) -> Vec<Patch> {
                 "finger:root*88=3 . . . . . . . . . . . . . . . | . . . . . . . . . . finger:low_fifth*82=1.5 . . . . .",
             ),
         // A tall man with a small amplifier, too loud for the room. Soft is warm, hard spits.
-        upright("Valve Upright", "Downtempo", [-1.4, 0.3, 2.8])
+        upright("Valve Upright", "Downtempo", [-0.9, 0.1, 2.8])
             .with("master_clip", 0.35)
             .pick("strings_kind", "Nylon")
             .pick("play_wheel", "Dig")
