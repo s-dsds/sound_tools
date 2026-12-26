@@ -140,7 +140,7 @@ impl Page {
                 ctx.begin_gesture();
                 self.hand = Hand::Level { cable };
             }
-            Under::Cable(cable, _) if double => self.chooser = Some(Chooser::new(Purpose::Between { cable }, mouse)),
+            Under::Cable(cable, _) if double => self.chooser = Some(Chooser::new(ctx.kind, Purpose::Between { cable }, mouse)),
             // Pulling at a cable takes out its nearer plug.
             Under::Cable(cable, along) => {
                 let Some(c) = view.rig.cables[cable] else { return };
@@ -162,7 +162,7 @@ impl Page {
                 };
             }
             Under::Nothing if double => {
-                self.chooser = Some(Chooser::new(Purpose::New { at: view.scale.cell(mouse) }, mouse));
+                self.chooser = Some(Chooser::new(ctx.kind, Purpose::New { at: view.scale.cell(mouse) }, mouse));
             }
             Under::Nothing => {
                 if !ui.input.shift {
@@ -294,7 +294,7 @@ impl Page {
                 None if view.canvas.contains(mouse) && view.under(mouse) == Under::Nothing => {
                     let port = view.seats.port(cord.fixed, cord.from);
                     if port.is_some_and(|port| port.distance(mouse) > 40.0) {
-                        self.chooser = Some(Chooser::new(Purpose::Wire { cord, at: view.scale.cell(mouse) }, mouse));
+                        self.chooser = Some(Chooser::new(ctx.kind, Purpose::Wire { cord, at: view.scale.cell(mouse) }, mouse));
                     }
                 }
                 None => {}
@@ -392,7 +392,7 @@ impl Page {
         let Some(picked) = ui.menu_result(Self::menu_id()) else { return };
         let at = self.menu_at;
         match (self.menu_on, picked) {
-            (MenuOn::Box(place), 0) => self.chooser = Some(Chooser::new(Purpose::Instead { place }, at)),
+            (MenuOn::Box(place), 0) => self.chooser = Some(Chooser::new(ctx.kind, Purpose::Instead { place }, at)),
             (MenuOn::Box(_), 1) => {
                 let part = edit::cut_out(&ctx.board(), self.chosen);
                 self.paste(ctx, &part, "Duplicate");
@@ -406,10 +406,10 @@ impl Page {
             (MenuOn::Box(_), 3) => self.reset(ctx),
             (MenuOn::Box(place), 4) => ctx.edit_rig("Solo", |b| edit::solo(&mut b.rig, place)),
             (MenuOn::Box(_), _) => self.remove(ctx),
-            (MenuOn::Cable(cable), 0) => self.chooser = Some(Chooser::new(Purpose::Between { cable }, at)),
+            (MenuOn::Cable(cable), 0) => self.chooser = Some(Chooser::new(ctx.kind, Purpose::Between { cable }, at)),
             (MenuOn::Cable(cable), 4) => ctx.edit_rig("Unplug", |b| b.rig.cables[cable] = None),
             (MenuOn::Cable(cable), i) => ctx.edit_rig("Cable level", |b| set_gain(b, cable, [1.0, 1.0, 0.5, 0.0][i.min(3)])),
-            (MenuOn::Ground, 0) => self.chooser = Some(Chooser::new(Purpose::New { at: view.scale.cell(at) }, at)),
+            (MenuOn::Ground, 0) => self.chooser = Some(Chooser::new(ctx.kind, Purpose::New { at: view.scale.cell(at) }, at)),
             (MenuOn::Ground, 1) => self.paste_copied(ctx),
             (MenuOn::Ground, 2) => self.choose_all(view),
             (MenuOn::Ground, 3) => self.tidy(ctx),

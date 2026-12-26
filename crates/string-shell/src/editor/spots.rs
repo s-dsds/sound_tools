@@ -24,7 +24,7 @@ pub fn undo(back: bool) -> Rect {
 
 /// The volume.
 pub fn volume() -> Rect {
-    top::volume(at().top)
+    top::volume(at().top, Kind::Roots).unwrap_or_default()
 }
 
 /// The round button that holds a chord.
@@ -47,9 +47,9 @@ pub fn style(i: usize) -> Rect {
     play::styles::chip(play::parts(at().page).styles, i)
 }
 
-/// The button that throws everything into the echoes, on the Rig page.
+/// The button that throws everything into the echoes, on the Rig page of a rig that has one.
 pub fn throw() -> Rect {
-    rig::parts(at().page).throw
+    rig::grips::parts(rig::large::parts(rig::parts(at().page).large).side, true).throw.unwrap_or_default()
 }
 
 // ---- the Rig page --------------------------------------------------------------------------------------
@@ -66,26 +66,26 @@ pub fn boxes(kind: Kind, of: &string_engine::Rig) -> rig::Laid {
 
 /// Field for searching the shelf.
 pub fn search() -> Rect {
-    rig::shelf::parts(rig::parts(at().page).shelf).search
+    rig::shelf::parts(rig::parts(at().page).shelf, Kind::Roots).search
 }
 
 /// Row `i` of the whole rigs, as long as the list has not been scrolled.
 pub fn whole_rig(i: usize) -> Rect {
-    rig::shelf::line(rig::shelf::parts(rig::parts(at().page).shelf).rigs, i)
+    rig::shelf::line(rig::shelf::parts(rig::parts(at().page).shelf, Kind::Roots).rigs, i)
 }
 
 /// The button to save the rig.
 pub fn save_rig() -> Rect {
-    rig::shelf::parts(rig::parts(at().page).shelf).save
+    rig::shelf::parts(rig::parts(at().page).shelf, Kind::Roots).save
 }
 
 /// Category `i` of the devices, and device `i` of the one that is shown.
 pub fn category(i: usize) -> Rect {
-    rig::shelf::category_cell(rig::shelf::parts(rig::parts(at().page).shelf).categories, i)
+    rig::shelf::category_cell(rig::shelf::parts(rig::parts(at().page).shelf, Kind::Roots).categories, Kind::Roots, i)
 }
 
 pub fn device(i: usize) -> Rect {
-    rig::shelf::tile(rig::shelf::parts(rig::parts(at().page).shelf).devices, i)
+    rig::shelf::tile(rig::shelf::parts(rig::parts(at().page).shelf, Kind::Roots).devices, i)
 }
 
 /// The large picture of the chosen box, and its knob `i`.
@@ -102,9 +102,9 @@ pub fn exchange() -> Rect {
     rig::large::exchange(rig::large::parts(rig::parts(at().page).large).head)
 }
 
-/// The handle of the wheel (0) or the pressure (1).
-pub fn grip(hand: usize) -> Rect {
-    rig::grips::parts(rig::large::parts(rig::parts(at().page).large).side).chips[hand]
+/// The handle of the wheel (0) or the pressure (1), in a rig with an echo to throw something into or without.
+pub fn grip(hand: usize, throws: bool) -> Rect {
+    rig::grips::parts(rig::large::parts(rig::parts(at().page).large).side, throws).chips[hand]
 }
 
 /// The button that tidies the rig.

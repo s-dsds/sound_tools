@@ -73,7 +73,7 @@ impl Page {
         let other = exchange(rect);
         head = Rect::new(rect.x, rect.y, other.x - rect.x, rect.h);
         if widgets::small_button(ui, Ui::id("rig-exchange"), other, "Exchange", false) {
-            self.chooser = Some(Chooser::new(Purpose::Instead { place }, Pos::new(other.x - 220.0, other.y - 200.0)));
+            self.chooser = Some(Chooser::new(ctx.kind, Purpose::Instead { place }, Pos::new(other.x - 220.0, other.y - 200.0)));
         }
         ctx.hover(ui, other, "Puts another device in its place; knobs of the same name stay as they are.");
         head.take_right(12.0);

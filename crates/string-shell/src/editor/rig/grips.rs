@@ -8,7 +8,7 @@ use crate::core::Nudge;
 use crate::editor::{widgets, Ctx};
 use string_engine::params::{box_at, play, rig, PLAY, RIG};
 use string_engine::rig::graph::LOUDEST;
-use string_engine::rig::{names, Category, End, Grip, Handle, HANDS};
+use string_engine::rig::{names, Grip, Handle, HANDS};
 use ui_kit::{Align, MouseCursor, Pos, Rect, Text, Ui};
 
 pub const THROW: usize = RIG.at(rig::THROW);
@@ -104,40 +104,58 @@ pub fn let_go(ctx: &mut Ctx, hand: usize) {
 }
 
 pub struct Parts {
-    pub throw: Rect,
+    /// Only where there is an echo to throw something into.
+    pub throw: Option<Rect>,
     pub chips: [Rect; 2],
 }
 
-pub fn parts(column: Rect) -> Parts {
+pub fn parts(column: Rect, throws: bool) -> Parts {
+    if !throws {
+        return Parts { throw: None, chips: [0, 1].map(|i| column.row(i, 2, 8.0)) };
+    }
     let mut room = column;
     let mut low = room.take_bottom(2.0 * 30.0 + 6.0);
     room.take_bottom(8.0);
     let first = low.take_top(30.0);
     low.take_top(6.0);
-    Parts { throw: room, chips: [first, low] }
+    Parts { throw: Some(room), chips: [first, low] }
+}
+
+/// Whether something can be thrown into an echo here.
+fn throws(ctx: &Ctx) -> bool {
+    ctx.doc.rig.thrown().contains(&true)
+}
+
+/// A chip as high as this has its name under its sign.
+const HIGH: f32 = 50.0;
+
+/// The sign on a chip, by which it is taken.
+fn tag_at(chip: Rect) -> Pos {
+    let c = chip.center();
+    if chip.h > HIGH { Pos::new(c.x, c.y - 9.0) } else { Pos::new(chip.x + 16.0, c.y) }
+}
+
+/// Falling bars, as the echoes have them.
+fn throw_pad(ui: &mut Ui, ctx: &mut Ctx, rect: Rect) {
+    ctx.momentary(ui, THROW, rect, "");
+    let (t, on) = (ui.theme, ctx.is_on(THROW));
+    let c = rect.center();
+    for i in 0..5 {
+        let h = 0.38 * rect.h * 0.66f32.powi(i);
+        let bar = Rect::new(c.x - 29.0 + 13.0 * i as f32, c.y + 8.0 - h, 6.0, h);
+        ui.p.rrect(bar, 2.0, if on { t.bg } else { t.accent }.alpha(1.0 - 0.12 * i as f32));
+    }
+    let style = Text::new(13.0, if on { t.bg } else { t.text }).bold().align(Align::Center);
+    ui.p.text(Pos::new(c.x, c.y + 26.0), "Throw", style);
 }
 
 impl Page {
     /// The column at the right of the large picture: always there.
     pub(super) fn side(&mut self, ui: &mut Ui, column: Rect, ctx: &mut Ctx) {
-        let at = parts(column);
-        ctx.momentary(ui, THROW, at.throw, "");
+        let at = parts(column, throws(ctx));
         let t = ui.theme;
-        // Falling bars, as the echoes have them: pale if there is no echo to throw anything into.
-        let plan = ctx.doc.rig.plan();
-        let echo = |end: End| matches!(end, End::Box(i) if ctx.doc.rig.device(i.into()).is_some_and(|m| m.category == Category::Echoes));
-        let live = ctx.doc.rig.cables.iter().zip(&plan.late).any(|(c, late)| c.is_some_and(|c| !late && echo(c.to)));
-        let on = ctx.is_on(THROW);
-        let ink = if on { t.bg } else if live { t.accent } else { t.text_faint };
-        let c = at.throw.center();
-        for i in 0..5 {
-            let h = 0.38 * at.throw.h * 0.66f32.powi(i);
-            ui.p.rrect(Rect::new(c.x - 29.0 + 13.0 * i as f32, c.y + 8.0 - h, 6.0, h), 2.0, ink.alpha(1.0 - 0.12 * i as f32));
-        }
-        let style = Text::new(13.0, if on { t.bg } else if live { t.text } else { t.text_dim }).bold().align(Align::Center);
-        ui.p.text(Pos::new(c.x, c.y + 26.0), "Throw", style);
-        if !live {
-            ctx.hover(ui, at.throw, "Throws everything into the echoes while it is held: there is no echo in this rig yet.");
+        if let Some(rect) = at.throw {
+            throw_pad(ui, ctx, rect);
         }
         for (hand, chip) in at.chips.into_iter().enumerate() {
             let it = ui.interact(Ui::id_n(Ui::id("rig-grip"), hand), chip);
@@ -146,9 +164,13 @@ impl Page {
             }
             let held = self.hand == (Hand::Grip { hand });
             ui.p.rrect(chip, 7.0, if it.hovered || held { t.control_hover } else { t.control });
-            let c = Pos::new(chip.x + 16.0, chip.center().y);
-            canvas::tag(&mut ui.p, t, c, sign(ctx, hand), moves_rig(ctx, hand) && ctx.doc.rig.hands[hand].is_some());
-            ui.p.text_in(Rect::new(chip.x + 30.0, chip.y, chip.w - 34.0, chip.h), name(ctx, hand), Text::new(11.5, t.text));
+            canvas::tag(&mut ui.p, t, tag_at(chip), sign(ctx, hand), moves_rig(ctx, hand) && ctx.doc.rig.hands[hand].is_some());
+            let style = Text::new(11.5, t.text);
+            if chip.h > HIGH {
+                ui.p.text_in(Rect::new(chip.x, chip.center().y + 6.0, chip.w, 16.0), name(ctx, hand), style.align(Align::Center));
+            } else {
+                ui.p.text_in(Rect::new(chip.x + 30.0, chip.y, chip.w - 34.0, chip.h), name(ctx, hand), style);
+            }
             if it.hovered {
                 ui.set_cursor(MouseCursor::Hand);
                 let now = moved(ctx, hand).filter(|_| moves_rig(ctx, hand));
@@ -189,8 +211,8 @@ impl Page {
     /// The thread from a handle in the hand to the pointer.
     pub(super) fn grip_line(&self, ui: &mut Ui, column: Rect, ctx: &Ctx) {
         let Hand::Grip { hand } = self.hand else { return };
-        let (t, chip) = (ui.theme, parts(column).chips[hand]);
-        let (from, to) = (Pos::new(chip.x + 16.0, chip.center().y), ui.input.mouse);
+        let (t, chip) = (ui.theme, parts(column, throws(ctx)).chips[hand]);
+        let (from, to) = (tag_at(chip), ui.input.mouse);
         let bow = Pos::new(0.5 * (from.x + to.x), 0.5 * (from.y + to.y) + 0.12 * from.distance(to));
         let points: Vec<Pos> = (0..=24)
             .map(|i| {

@@ -3,11 +3,12 @@
 //!
 //! ```text
 //! cargo run --release -p string-engine --example string-demo -- [tracks] [tours] [--presets]
-//!     [--only TEXT] [--out FOLDER] [--stems] [--check] [--tab]
+//!     [--only TEXT] [--take KEY] [--out FOLDER] [--stems] [--check] [--tab] [key=value ...]
 //! ```
 //!
 //! Without words: tracks and tours, to target/demo/strings/. `--check` measures the tracks (balance,
 //! bass against drums, notes against chords), `--tab` prints what the hands do; neither writes files.
+//! `--only` takes several parts of names with a comma between them, `--take` leaves only one take of the presets, and `key=value` turns something in them first.
 
 mod band;
 mod check;
@@ -27,7 +28,7 @@ use std::sync::Mutex;
 use tracks::Track;
 
 /// Others want to use the machine, too.
-const THREADS: usize = 4;
+const THREADS: usize = 3;
 
 /// `work` for every number below `n`, on some threads; the results in order.
 fn parallel<T: Send>(n: usize, work: impl Fn(usize) -> T + Sync) -> Vec<T> {
@@ -53,6 +54,8 @@ struct Options {
     tours: bool,
     presets: bool,
     only: String,
+    take: Option<String>,
+    sets: Vec<(String, f32)>,
     out: PathBuf,
     stems: bool,
     check: bool,
@@ -62,7 +65,7 @@ struct Options {
 fn options() -> Result<Options, String> {
     let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/demo/strings");
     let (tracks, tours, presets, stems, check, tab) = (false, false, false, false, false, false);
-    let mut o = Options { tracks, tours, presets, only: String::new(), out, stems, check, tab };
+    let mut o = Options { tracks, tours, presets, only: String::new(), take: None, sets: Vec::new(), out, stems, check, tab };
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or(format!("{arg} needs something after it"));
@@ -71,10 +74,15 @@ fn options() -> Result<Options, String> {
             "tours" => o.tours = true,
             "presets" => o.presets = true,
             "only" => o.only = value()?.to_lowercase(),
+            "take" => o.take = Some(value()?),
             "out" => o.out = value()?.into(),
             "stems" => o.stems = true,
             "check" => o.check = true,
             "tab" => o.tab = true,
+            set if set.contains('=') => {
+                let (key, v) = set.split_once('=').unwrap_or_default();
+                o.sets.push((key.into(), v.parse().map_err(|_| format!("{v:?} is no number"))?));
+            }
             _ => return Err(format!("{arg:?} means nothing here: see the top of the example")),
         }
     }
@@ -97,7 +105,7 @@ fn report(file: &str, sound: &Sound) -> String {
 }
 
 fn run(o: &Options) -> Result<(), String> {
-    let wanted = |name: &str| name.to_lowercase().contains(&o.only);
+    let wanted = |name: &str| o.only.split(',').any(|part| name.to_lowercase().contains(part));
     if o.tracks {
         let all: Vec<Track> = Track::all()?.into_iter().filter(|t| wanted(t.name)).collect();
         if o.tab {
@@ -129,12 +137,13 @@ fn run(o: &Options) -> Result<(), String> {
         }
     }
     if o.presets {
-        let all: Vec<_> = presets::list().into_iter().filter(|(_, p)| wanted(&format!("{}/{}", p.kind.key(), p.name))).collect();
+        let all: Vec<_> = presets::list(o.take.as_deref()).into_iter().filter(|(_, p)| wanted(&format!("{}/{}", p.kind.key(), p.name))).collect();
         println!("\npresets: seconds and loudness as written, then tempo and the loudness the preset has by itself");
         let lines = parallel(all.len(), |i| {
             let (n, p) = all[i];
-            let (sound, bpm, own) = presets::render_one(p)?;
-            let name = format!("presets/{}/{n:02}-{}.wav", p.kind.key(), presets::slug(&p.name));
+            let (sound, bpm, own) = presets::render_one(&o.sets.iter().fold(p.clone(), |p, (key, v)| p.with(key, *v)))?;
+            let take = p.kind.takes()[usize::from(p.take)].key;
+            let name = format!("presets/{}/{take}/{n:02}-{}.wav", p.kind.key(), presets::slug(&p.name));
             write_wav(&o.out.join(&name), &sound)?;
             Ok::<_, String>(format!("{}  {bpm:4.0} bpm  own {own:6.1}", report(&name, &sound)))
         });

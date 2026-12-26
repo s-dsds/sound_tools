@@ -311,16 +311,19 @@ impl Core {
         self.replace(patch, preset);
     }
 
-    /// Goes to the init sound, as one undo step.
+    /// Goes to the init sound, in the take one is in, as one undo step.
     pub fn init(&self) {
-        self.load_patch(Patch::init(self.kind));
+        // It is the first of the factory's.
+        self.load_patch(self.factory_sound(0).unwrap_or_else(|| Patch::init(self.kind)));
     }
 
-    /// Loads a preset as one undo step. On an error the sound stays as it is.
+    /// Loads a preset as one undo step; one of the factory's in the take one is in. On an error the sound
+    /// stays as it is.
     pub fn load_preset(&self, id: &PresetId) -> Result<(), PresetError> {
         let patch = match id {
-            PresetId::Factory(index) => factory_patches(self.kind).get(*index).cloned().ok_or(PresetError::NotFound)?,
+            PresetId::Factory(index) => self.factory_sound(*index).ok_or(PresetError::NotFound)?,
             PresetId::User(path) => {
+                self.liked();
                 let mut patch = Patch::from_json(self.kind, &read_file(path)?).map_err(PresetError::Format)?;
                 patch.name = name_in(patch.name, path);
                 patch

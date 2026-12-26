@@ -17,14 +17,14 @@ pub const REPORTS: f64 = 30.0;
 /// Reads a rig: `in > phaser > tape_echo*0.4 > out | in > out`.
 pub fn wired(text: &str) -> Board {
     let mut board = Board::EMPTY;
-    let mut places: Vec<(String, End)> = vec![("in".into(), End::Input(0)), ("out".into(), End::Output)];
+    let mut places: Vec<(String, End)> = vec![("in".into(), End::Input(0)), ("strings".into(), End::Input(0)), ("out".into(), End::Output)];
     for line in text.split('|') {
         let mut before = None;
         for word in line.split('>').map(str::trim).filter(|word| !word.is_empty()) {
             let (name, gain) = word.split_once('*').map_or((word, 1.0), |(name, gain)| (name, gain.parse().expect("a gain")));
             let end = places.iter().find(|p| p.0 == name).map(|p| p.1).unwrap_or_else(|| {
                 let device = name.split('#').next().unwrap_or(name);
-                let place = board.put(device, (places.len() as f32 - 1.0, 1.0), &[]).unwrap_or_else(|| panic!("no device {device}"));
+                let place = board.put(device, (places.len() as f32 - 2.0, 1.0), &[]).unwrap_or_else(|| panic!("no device {device}"));
                 places.push((name.to_owned(), End::Box(place)));
                 End::Box(place)
             });

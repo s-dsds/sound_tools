@@ -1,4 +1,4 @@
-//! The bar at the top: the name, the preset, undo, the pages, the chord, the output.
+//! The bar at the top: the name, the preset and its takes, undo, the pages, the chord, the output.
 
 use super::{widgets, Editor, Tab};
 use crate::params::VOLUME;
@@ -8,22 +8,25 @@ use ui_kit::{Align, MouseCursor, Pos, Rect, Text, Ui};
 
 /// The lowest level on the meter, in dB.
 const FLOOR: f32 = -48.0;
-/// Bars of the meter; the last of them light up at the ceiling.
-const BARS: usize = 28;
+/// The last bars of the meter light up at the ceiling.
 const HOT: usize = 3;
 /// How long the meter remembers that the output hit the ceiling.
 const CLIP_SECONDS: f64 = 1.5;
 
 /// Where everything is, for a bar that starts at 0, 0.
 const NAME: Rect = Rect::new(20.0, 11.0, 108.0, 30.0);
-const PRESET: Rect = Rect::new(130.0, 11.0, 300.0, 30.0);
-const UNDO: Rect = Rect::new(446.0, 13.0, 28.0, 26.0);
-const REDO: Rect = Rect::new(474.0, 13.0, 28.0, 26.0);
-const TABS: Rect = Rect::new(530.0, 11.0, 272.0, 30.0);
+const PRESET: Rect = Rect::new(130.0, 11.0, 444.0, 30.0);
+const UNDO: Rect = Rect::new(584.0, 13.0, 28.0, 26.0);
+const REDO: Rect = Rect::new(612.0, 13.0, 28.0, 26.0);
+const TABS: Rect = Rect::new(652.0, 11.0, 232.0, 30.0);
 const MOST_TABS: usize = 3;
-const CHORD: Rect = Rect::new(815.0, 8.0, 140.0, 36.0);
-const METER: Rect = Rect::new(970.0, 12.0, 138.0, 28.0);
+const CHORD: Rect = Rect::new(890.0, 8.0, 112.0, 36.0);
+const METER: Rect = Rect::new(1008.0, 12.0, 103.0, 28.0);
 const VOLUME_BAR: Rect = Rect::new(1130.0, 12.0, 90.0, 28.0);
+/// From one bar of the meter to the next.
+const BAR: f32 = 5.0;
+/// Width of the button of a take.
+const TAKE: f32 = 64.0;
 
 fn at(area: Rect, part: Rect) -> Rect {
     Rect { x: area.x + part.x, y: area.y + part.y, ..part }
@@ -34,12 +37,20 @@ pub(super) fn tab(area: Rect, kind: Kind, tab: Tab) -> Rect {
     at(area, TABS).column(Tab::of(kind).iter().position(|t| *t == tab).unwrap_or(0), MOST_TABS, 4.0)
 }
 
+/// The buttons of the takes stand at the right end of the box with the preset, which gets what is left.
+pub(super) fn take(area: Rect, kind: Kind, i: usize) -> Rect {
+    let count = kind.takes().len();
+    let all = at(area, PRESET);
+    Rect::new(all.right() - TAKE * (count - i.min(count)) as f32, all.y, TAKE, all.h)
+}
+
 pub(super) fn undo(area: Rect, back: bool) -> Rect {
     at(area, if back { UNDO } else { REDO })
 }
 
-pub(super) fn volume(area: Rect) -> Rect {
-    at(area, VOLUME_BAR)
+/// An effect has it at its way out.
+pub(super) fn volume(area: Rect, kind: Kind) -> Option<Rect> {
+    (!kind.is_effect()).then(|| at(area, VOLUME_BAR))
 }
 
 /// How full the meter is (0..=1) at a peak level.
@@ -77,7 +88,12 @@ impl Editor {
         ui.p.rect(area, t.panel);
         let name = self.ctx.kind.name().to_uppercase();
         ui.p.text_in(at(area, NAME), &name, Text::new(22.0, t.accent).bold());
-        self.preset_box(ui, at(area, PRESET));
+        let mut presets = at(area, PRESET);
+        if let Some(now) = self.ctx.core.take() {
+            presets.w = take(area, self.ctx.kind, 0).x - presets.x - 8.0;
+            self.takes(ui, area, now);
+        }
+        self.preset_box(ui, presets);
         for back in [true, false] {
             self.undo_button(ui, undo(area, back), back);
         }
@@ -87,8 +103,40 @@ impl Editor {
         if !self.ctx.kind.is_effect() {
             self.chord(ui, at(area, CHORD));
         }
-        self.meter(ui, at(area, METER));
-        self.volume(ui, volume(area));
+        let mut meter = at(area, METER);
+        if let Some(volume) = volume(area, self.ctx.kind) {
+            self.volume(ui, volume);
+        } else {
+            (meter.x, meter.w) = (meter.x - 41.0, meter.w + 150.0);
+        }
+        self.meter(ui, meter);
+    }
+
+    /// The takes of the sound: another one while it plays.
+    fn takes(&mut self, ui: &mut Ui, area: Rect, now: usize) {
+        let (t, kind) = (ui.theme, self.ctx.kind);
+        let [first, last] = [0, kind.takes().len() - 1].map(|i| take(area, kind, i));
+        ui.p.rrect(Rect::new(first.x, first.y, last.right() - first.x, first.h), t.radius, t.bg);
+        for (i, one) in kind.takes().iter().enumerate() {
+            let rect = take(area, kind, i);
+            let it = ui.interact(Ui::id_n(Ui::id("take"), i), rect);
+            let on = i == now;
+            if on {
+                ui.p.rrect(rect.inset(3.0), t.radius - 2.0, t.accent.mix(t.panel, 0.74));
+                ui.p.rrect(Rect::new(rect.x + 14.0, rect.bottom() - 6.0, rect.w - 28.0, 2.0), 1.0, t.accent);
+            } else if it.hovered {
+                ui.p.rrect(rect.inset(3.0), t.radius - 2.0, t.control);
+            }
+            let style = Text::new(11.5, if on || it.hovered { t.text } else { t.text_dim }).align(Align::Center);
+            ui.p.text_in(rect, one.name, Text { bold: on, ..style });
+            if it.hovered {
+                ui.set_cursor(MouseCursor::Hand);
+            }
+            if it.clicked && self.ctx.core.set_take(i) {
+                self.ctx.reload();
+            }
+            self.ctx.hover(ui, rect, &format!("{}: {}", one.name, one.about));
+        }
     }
 
     fn preset_box(&mut self, ui: &mut Ui, area: Rect) {
@@ -184,15 +232,16 @@ impl Editor {
     /// As many bars as it is loud, in the shape of the wave.
     fn meter(&mut self, ui: &mut Ui, area: Rect) {
         let t = ui.theme;
-        let full = meter(self.level.shown) * BARS as f32;
+        let bars = ((area.w + 2.0) / BAR) as usize;
+        let full = meter(self.level.shown) * bars as f32;
         let swing = |part: &[f32]| part.iter().filter(|v| v.is_finite()).fold(0.0f32, |most, v| most.max(v.abs()));
         let scope = &self.ctx.tel.scope;
         let whole = swing(scope).max(0.01);
-        for i in 0..BARS {
-            let part = swing(&scope[i * SCOPE / BARS..(i + 1) * SCOPE / BARS]);
+        for i in 0..bars {
+            let part = swing(&scope[i * SCOPE / bars..(i + 1) * SCOPE / bars]);
             // Whole pixels: a wave that hardly moves is not painted again.
             let h = if self.ctx.playing { (4.0 + 15.0 * part / whole).round() } else { 4.0 };
-            let hot = i >= BARS - HOT;
+            let hot = i + HOT >= bars;
             let color = if hot && self.level.clipped.is_some() {
                 t.danger
             } else if (i as f32) < full {
@@ -200,7 +249,7 @@ impl Editor {
             } else {
                 t.border
             };
-            ui.p.rrect(Rect::new(area.x + 5.0 * i as f32, area.center().y - 0.5 * h, 3.0, h), 1.0, color);
+            ui.p.rrect(Rect::new(area.x + BAR * i as f32, area.center().y - 0.5 * h, 3.0, h), 1.0, color);
         }
         let level = match self.level.shown > 1e-4 {
             true => format!("Output {:.1} dB", 20.0 * self.level.shown.log10()),
@@ -253,6 +302,15 @@ mod tests {
             assert!(pair[0].right() <= pair[1].x, "{pair:?}");
         }
         assert!(parts.iter().all(|r| r.bottom() <= super::super::TOP_H) && VOLUME_BAR.right() <= super::super::WIDTH - 20.0);
-        assert!(METER.w >= 5.0 * BARS as f32 - 2.0);
+    }
+
+    #[test]
+    fn the_takes_leave_room_for_the_name() {
+        let area = Rect::new(0.0, 0.0, 1240.0, 52.0);
+        for kind in Kind::INSTRUMENTS {
+            let takes: Vec<Rect> = (0..kind.takes().len()).map(|i| take(area, kind, i)).collect();
+            assert!(takes[0].x - PRESET.x > 230.0 && takes[takes.len() - 1].right() < UNDO.x, "{kind:?}");
+            assert!(takes.windows(2).all(|two| two[0].right() <= two[1].x));
+        }
     }
 }

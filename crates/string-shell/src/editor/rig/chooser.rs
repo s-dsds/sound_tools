@@ -5,6 +5,7 @@ use super::edit::Cord;
 use super::pictures::{self, Scene};
 use crate::editor::widgets;
 use string_engine::rig::{models, Category, Model};
+use string_engine::Kind;
 use ui_kit::{Align, Color, Key, MouseCursor, Painter, Pos, Rect, Text, Theme, Ui};
 
 const W: f32 = 292.0;
@@ -29,6 +30,7 @@ pub enum Purpose {
 }
 
 pub struct Chooser {
+    kind: Kind,
     pub purpose: Purpose,
     near: Pos,
     search: String,
@@ -53,11 +55,17 @@ pub fn finds(search: &str, model: &Model) -> bool {
     search.split_whitespace().all(|word| text.contains(&word.to_lowercase()))
 }
 
+/// Whether devices of a category are offered: echoes and rooms belong into the effect. In a rig that has one all
+/// the same it stays, and works.
+pub fn offers(kind: Kind, category: Category) -> bool {
+    kind.is_effect() || !matches!(category, Category::Echoes | Category::Spaces)
+}
+
 /// Devices for a search, those of one category first; and of these, whose name begins with it before all
 /// others.
-pub fn found(search: &str, first: Option<Category>) -> Vec<Model> {
+pub fn found(kind: Kind, search: &str, first: Option<Category>) -> Vec<Model> {
     let wanted = search.trim().to_lowercase();
-    let mut all: Vec<Model> = models().filter(|m| finds(search, m)).collect();
+    let mut all: Vec<Model> = models().filter(|m| offers(kind, m.category) && finds(search, m)).collect();
     let rank = |m: &Model| {
         let begins = !wanted.is_empty() && m.name.to_lowercase().split(' ').any(|word| word.starts_with(&wanted));
         (!begins, Some(m.category) != first)
@@ -84,8 +92,8 @@ fn row(p: &mut Painter, t: &Theme, rect: Rect, model: &Model, hot: bool, aside: 
 }
 
 impl Chooser {
-    pub fn new(purpose: Purpose, near: Pos) -> Self {
-        Self { purpose, near, search: String::new(), mark: 0, fresh: true }
+    pub fn new(kind: Kind, purpose: Purpose, near: Pos) -> Self {
+        Self { kind, purpose, near, search: String::new(), mark: 0, fresh: true }
     }
 
     fn title(&self) -> &'static str {
@@ -100,7 +108,7 @@ impl Chooser {
     pub fn rect(&self, page: Rect) -> Rect {
         let x = (self.near.x + 12.0).min(page.right() - W - 10.0).max(page.x + 10.0);
         let y = (self.near.y - 40.0).min(page.bottom() - H - 10.0).max(page.y + 10.0);
-        let rows = found(&self.search, None).len().max(1) as f32;
+        let rows = found(self.kind, &self.search, None).len().max(1) as f32;
         Rect::new(x.round(), y.round(), W, (HEAD + rows * ROW + 4.0).min(H))
     }
 
@@ -114,7 +122,7 @@ impl Chooser {
             return Said::Close;
         }
         let first = now.map(|m| m.category);
-        let mut all = found(&self.search, first);
+        let mut all = found(self.kind, &self.search, first);
         if self.fresh {
             // The press that opened it also takes the focus from every field.
             self.fresh = ui.input.pressed;
@@ -141,7 +149,7 @@ impl Chooser {
         }
         inner.take_top(8.0);
         if before != self.search {
-            all = found(&self.search, first);
+            all = found(self.kind, &self.search, first);
             self.mark = 0;
             ui.set_scroll(Ui::id(LIST), 0.0);
             // Its height follows.
@@ -166,7 +174,7 @@ impl Chooser {
     fn list(&mut self, ui: &mut Ui, view: Rect, all: &[Model], now: Option<&Model>) -> Said {
         let t = ui.theme;
         if all.is_empty() {
-            ui.p.text_in(Rect::new(view.x, view.y, view.w, 40.0), "Nothing is called that", Text::new(11.5, t.text_dim).align(Align::Center));
+            ui.p.text_in(Rect::new(view.x, view.y, view.w, 40.0), if self.kind.is_effect() { "Nothing is called that" } else { "Nothing here is called that" }, Text::new(11.5, t.text_dim).align(Align::Center));
             return Said::Nothing;
         }
         let id = Ui::id(LIST);
@@ -206,22 +214,32 @@ impl Chooser {
 mod tests {
     use super::*;
 
+    const FX: Kind = Kind::Dubwise;
+
     #[test]
     fn a_few_letters_find_a_device() {
-        assert_eq!(found("wah", None)[0].key, "wah");
-        assert_eq!(found("three", None)[0].key, "three_heads");
-        assert!(found("seventies desk", None).iter().any(|m| m.key == "console"), "words from what is written about it");
-        assert_eq!(found("", None).len(), models().count());
-        assert!(found("no such thing", None).is_empty());
-        let amps = found("", Some(Category::Amps));
+        assert_eq!(found(FX, "wah", None)[0].key, "wah");
+        assert_eq!(found(FX, "three", None)[0].key, "three_heads");
+        assert!(found(FX, "seventies desk", None).iter().any(|m| m.key == "console"), "words from what is written about it");
+        assert_eq!(found(FX, "", None).len(), models().count());
+        assert!(found(FX, "no such thing", None).is_empty());
+        let amps = found(FX, "", Some(Category::Amps));
         assert!(amps[0].category == Category::Amps && amps.len() == models().count());
+    }
+
+    #[test]
+    fn an_instrument_is_offered_no_echo_and_no_room() {
+        for kind in Kind::INSTRUMENTS {
+            assert!(found(kind, "spring", None).is_empty() && !found(kind, "", None).is_empty());
+            assert!(found(kind, "", None).iter().all(|m| !matches!(m.category, Category::Echoes | Category::Spaces)));
+        }
     }
 
     #[test]
     fn it_opens_within_the_page() {
         let page = Rect::new(0.0, 52.0, 1240.0, 580.0);
         for near in [Pos::new(0.0, 0.0), Pos::new(1240.0, 700.0), Pos::new(600.0, 300.0)] {
-            let r = Chooser::new(Purpose::New { at: (1.0, 1.0) }, near).rect(page);
+            let r = Chooser::new(FX, Purpose::New { at: (1.0, 1.0) }, near).rect(page);
             assert!(r.x >= 0.0 && r.right() <= 1240.0 && r.y >= 52.0 && r.bottom() <= 632.0);
         }
     }

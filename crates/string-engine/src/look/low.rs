@@ -79,7 +79,7 @@ impl BoxView {
         let breath = moved.zip(places(FINE)).fold((0.0, FROM), |most, (by, hz)| if by > most.0 { (by, hz) } else { most }).1;
         let mut points = levels(&own);
         let usual = usual.get_or_init(|| {
-            let middle = BodySettings { size: 0.5, wood: 0.5, air: 0.5, distance: 0.0 };
+            let middle = BodySettings { size: 0.5, wood: 0.5, air: 0.5, distance: 0.0, near: 0.0 };
             levels(&ring(&mut body, &middle, OCTAVES)).into_iter().fold(0.0, f32::max)
         });
         points.iter_mut().for_each(|x| *x /= usual);
@@ -216,7 +216,7 @@ mod tests {
     fn the_box_is_drawn_as_it_sounds() {
         for (size, wood, air) in [(0.5f32, 0.5f32, 0.5f32), (0.2, 0.9, 0.1), (0.9, 0.3, 0.8)] {
             let view = view(Kind::Upright, &[("body_size", size), ("body_wood", wood), ("body_air", air)]);
-            let settings = BodySettings { size: size.into(), wood: wood.into(), air: air.into(), distance: 0.0 };
+            let settings = BodySettings { size: size.into(), wood: wood.into(), air: air.into(), distance: 0.0, near: 0.0 };
             // A few tones beside each other, as a sixth of an octave is one here.
             let heard = |hz: f64| (-4..=4).map(|i| hum(&settings, hz * 2f64.powf(f64::from(i) / 48.0)).powi(2)).sum::<f64>().sqrt();
             let places = [45.0, 62.0, 80.0, 110.0, 160.0, 350.0, 700.0, 1200.0];

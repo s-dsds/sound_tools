@@ -19,13 +19,14 @@ mod library;
 mod mailbox;
 mod publish;
 mod rigs;
+mod takes;
 
 use crate::names::RightKeys;
 use crate::params;
 use plugin_kit::transport::LiveTransport;
 use plugin_kit::{Edits, Latest, Params};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::thread::JoinHandle;
 use string_engine::rig::BOXES;
@@ -63,6 +64,8 @@ pub struct Core {
     history: Mutex<History>,
     /// What the audio thread picks up before a block.
     mail: Mutex<publish::Mail>,
+    /// The take that was chosen last: see [`Core::set_take`].
+    liked: AtomicUsize,
     commands: Mutex<Vec<Command>>,
     library: Mutex<library::Library>,
     /// Where the user's presets are, if anywhere.
@@ -142,6 +145,7 @@ impl Core {
             peaks: [AtomicU32::new(0), AtomicU32::new(0)],
             mail: Mutex::new(publish::Mail::new(&patch)),
             used: publish::uses(&patch.rig),
+            liked: AtomicUsize::new(usize::from(patch.take)),
             history: Mutex::new(History::new(patch, preset)),
             commands: Mutex::new(Vec::with_capacity(MAILBOX_LIMIT + 8)),
             library: Mutex::new(library::Library::new(kind)),

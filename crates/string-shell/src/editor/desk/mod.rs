@@ -269,8 +269,7 @@ impl Desk {
         ui.p.circle_stroke(c, r, 1.6, if on { t.accent.mix(t.text, 0.4 * light).alpha(0.35 + 0.65 * light) } else { t.text_faint });
         ui.p.circle(c, 3.0, if on { t.accent.alpha(0.4 + 0.6 * light) } else { t.text_faint });
         let name = names::box_name(&ctx.doc.rig, place).unwrap_or_else(|| model.name.to_owned());
-        let style = Text::new(10.0, if on { t.text_dim } else { t.text_faint }).align(Align::Center);
-        widgets::text_in(&mut ui.p, Rect::new(c.x - 52.0, c.y + r + 3.0, 104.0, 13.0), &name, style);
+        label(ui, Pos::new(c.x, c.y + r + 12.0), &name, on);
         if it.hovered {
             ui.set_cursor(MouseCursor::Hand);
             ctx.say(format!("{name}: {}  \u{b7}  Click: turn it {}  \u{b7}  All its knobs are on the Rig page", model.hint, if on { "off" } else { "on" }));
@@ -291,7 +290,7 @@ impl Desk {
         ui.p.circle(c, r, if it.hovered { t.control_hover } else { t.panel });
         ui.p.circle_stroke(c, r, 1.6, t.accent.mix(t.text, 0.4 * light).alpha(0.35 + 0.65 * light));
         ui.p.text(c, &all.len().to_string(), Text::new(12.0, t.text).bold().align(Align::Center));
-        ui.p.text(Pos::new(c.x, c.y + r + 13.0), "boxes", Text::new(10.0, t.text_dim).align(Align::Center));
+        label(ui, Pos::new(c.x, c.y + r + 14.0), "boxes", true);
         if it.hovered {
             ui.set_cursor(MouseCursor::Hand);
             let names: Vec<_> = all.iter().filter_map(|place| names::box_name(&ctx.doc.rig, *place)).collect();
@@ -324,6 +323,16 @@ impl Desk {
         ctx.hover(ui, sounds, "Opens the presets: echoes, springs, rooms, whole desks.");
         ctx.hover(ui, rig, "Opens the Rig page, where boxes and cables are.");
     }
+}
+
+/// What stands under a disc, on dark: beams may pass there.
+fn label(ui: &mut Ui, at: Pos, name: &str, on: bool) {
+    let t = ui.theme;
+    let style = Text::new(10.5, if on { t.text } else { t.text_dim }).align(Align::Center);
+    let shown = widgets::fit(&ui.p, name, style, 100.0);
+    let w = ui.p.text_width(&shown, style) + 12.0;
+    ui.p.rrect(Rect::new(at.x - 0.5 * w, at.y - 8.0, w, 16.0), 5.0, t.bg.alpha(0.90));
+    ui.p.text(at, &shown, style);
 }
 
 /// The dark behind it all: a little lighter where the sound goes.

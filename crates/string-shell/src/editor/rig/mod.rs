@@ -70,7 +70,6 @@ pub(super) struct Parts {
     pub shelf: Rect,
     pub canvas: Rect,
     pub large: Rect,
-    pub throw: Rect,
 }
 
 pub(super) fn parts(area: Rect) -> Parts {
@@ -78,8 +77,7 @@ pub(super) fn parts(area: Rect) -> Parts {
     let shelf = room.take_left(shelf::W);
     let low = room.take_bottom(LARGE_H + 4.0);
     let large = Rect::new(low.x + 12.0, low.y, low.w - 24.0, LARGE_H);
-    let throw = grips::parts(large::parts(large).side).throw;
-    Parts { shelf, canvas: room, large, throw }
+    Parts { shelf, canvas: room, large }
 }
 
 /// Where a rig is drawn on a canvas, for tests.

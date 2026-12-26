@@ -6,7 +6,7 @@ pub mod measures;
 
 #[allow(unused_imports)]
 pub use measures::{db, keys, loudness, mono, notes, part, peak, rms, style_keys, SR};
-use string_engine::{Engine, Kind, Patch, RenderNote};
+use string_engine::{factory_take, Engine, Kind, Patch, RenderNote};
 
 /// Runs on for a while. Left and right.
 pub fn run(e: &mut Engine, seconds: f64) -> [Vec<f32>; 2] {
@@ -29,15 +29,22 @@ pub fn until_idle(e: &mut Engine, most: f64) -> Option<f64> {
     Some(seconds)
 }
 
-/// Without chance, hum, room and tape machine, through new speakers: what is measured is the note.
+/// Without chance, hum and tape machine, through new speakers: what is measured is the note.
 pub fn dry(kind: Kind) -> Patch {
-    let p = Patch::init(kind).with("play_human", 0.0).with("room_mix", 0.0).with("tape_on", 0.0).with("amp_age", 0.0);
-    match kind {
-        Kind::Upright => p,
-        Kind::Offbeat => p.with("pickup_hum", 0.0).with("spring_on", 0.0),
-        Kind::Wacka | Kind::Roots => p.with("pickup_hum", 0.0),
-        Kind::Dubwise => p,
-    }
+    dry_take(kind, 0)
+}
+
+/// The same in one of the takes of the instrument.
+pub fn dry_take(kind: Kind, take: usize) -> Patch {
+    let p = factory_take(kind, 0, take).clone().with("play_human", 0.0).with("tape_on", 0.0).with("amp_age", 0.0);
+    if kind == Kind::Upright { p } else { p.with("pickup_hum", 0.0) }
+}
+
+/// Every factory sound of an instrument in all its takes, with the name of the take.
+pub fn all_takes(kind: Kind) -> impl Iterator<Item = (&'static str, &'static Patch)> {
+    let sounds = string_engine::factory_patches(kind).len();
+    let takes = kind.takes().iter().enumerate();
+    takes.flat_map(move |(t, take)| (0..sounds).map(move |i| (take.name, factory_take(kind, i, t))))
 }
 
 /// How loud a sound is between two frequencies, in dB. Steep below, as what is there in a bass is so much

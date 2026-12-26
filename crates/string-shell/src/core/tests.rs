@@ -14,6 +14,7 @@ mod meanwhile;
 mod own_rigs;
 mod presets;
 mod rigs;
+mod takes;
 
 const KIND: Kind = Kind::Roots;
 const PLACE: usize = HAND.at(hand::PLACE);

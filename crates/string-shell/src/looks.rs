@@ -124,7 +124,7 @@ pub static ROOTS: Look = look(
 /// The lamp behind the needles of an old desk: between amber and green, on dark felt.
 pub static DUBWISE: Look = look(
     Kind::Dubwise,
-    theme([0x0d0d09, 0x17170f, 0x313022], [0xf4f0e4, 0x9b9882, 0x83806b], [0xccd45a, 0xf0a65c, 0xff5b45]),
+    theme([0x0d0d09, 0x17170f, 0x313022], [0xf4f0e4, 0xb2af9a, 0x959280], [0xccd45a, 0xf0a65c, 0xff5b45]),
     0xe6e3bc,
     "What goes in comes out, and what echoes and rings beside it is made here",
 );

@@ -48,8 +48,8 @@ pub(super) const NAME_LEN: usize = 48;
 /// What the sound was when it was loaded or saved.
 pub(super) struct Origin {
     pub(super) preset: Option<PresetId>,
-    doc: Arc<Patch>,
-    values: Values,
+    pub(super) doc: Arc<Patch>,
+    pub(super) values: Values,
 }
 
 /// The sound at some moment, apart from its parameter values.
@@ -112,7 +112,7 @@ pub(super) fn clean(kind: Kind, patch: &mut Patch) {
 }
 
 /// Splits a patch into the shared part, with default values, and its values.
-fn split(kind: Kind, mut patch: Patch) -> (Patch, Values) {
+pub(super) fn split(kind: Kind, mut patch: Patch) -> (Patch, Values) {
     clean(kind, &mut patch);
     let values = std::mem::replace(&mut patch.values, params::defaults(kind));
     (patch, values)
@@ -130,7 +130,7 @@ pub(super) fn clean_name(name: &mut String) {
 
 /// Whether two sounds are the same, leaving out their parameter values.
 fn same(a: &Patch, b: &Patch) -> bool {
-    std::ptr::eq(a, b) || a.name == b.name && a.category == b.category && a.rig == b.rig && a.grooves == b.grooves
+    std::ptr::eq(a, b) || a.name == b.name && a.category == b.category && a.take == b.take && a.origin == b.origin && a.rig == b.rig && a.grooves == b.grooves
 }
 
 /// Whether the same device stands at a place, or nothing in both.
@@ -165,8 +165,15 @@ impl History {
         }
     }
 
+    /// What the step being gathered is called, if nobody said yet.
+    pub(super) fn name_step(&mut self, label: &'static str) {
+        if let Some(gesture) = self.gesture.as_mut().filter(|g| g.before.label.is_empty()) {
+            gesture.before.label = label;
+        }
+    }
+
     /// Makes the changes gathered an undo step, unless something still holds the gesture open.
-    fn close(&mut self, core: &Core) {
+    pub(super) fn close(&mut self, core: &Core) {
         if self.gesture.as_ref().is_some_and(|g| g.explicit || !g.open.is_empty()) {
             return;
         }
@@ -308,8 +315,8 @@ impl Core {
             history.gather().nudge = what;
         }
         let (result, changed) = self.edit_locked(&mut history, change);
-        if let Some(gesture) = history.gesture.as_mut().filter(|g| changed && g.before.label.is_empty()) {
-            gesture.before.label = label;
+        if changed {
+            history.name_step(label);
         }
         // One that changed nothing leaves nothing open.
         history.close(self);
@@ -400,7 +407,7 @@ impl Core {
     ///
     /// `before` is what the values were when `patch` was made. Only those that differ from it are
     /// set: the host may have automated others since, and that must not be undone.
-    fn apply(&self, history: &mut History, patch: Patch, before: &Values, origin: Option<Arc<Origin>>) -> bool {
+    pub(super) fn apply(&self, history: &mut History, patch: Patch, before: &Values, origin: Option<Arc<Origin>>) -> bool {
         let (doc, new) = split(self.kind, patch);
         let changed: Vec<(usize, f64)> =
             new.iter().zip(before).enumerate().filter(|(_, (new, old))| new != old).map(|(i, (new, _))| (i, f64::from(*new))).collect();
@@ -431,7 +438,7 @@ impl Core {
     }
 
     /// What follows every change, once the sound is unlocked.
-    fn after_change(&self) {
+    pub(super) fn after_change(&self) {
         self.notify_main_thread();
         self.touch();
     }
@@ -459,7 +466,7 @@ impl Core {
         self.notify_host();
     }
 
-    fn finish(&self, history: &mut History) {
+    pub(super) fn finish(&self, history: &mut History) {
         if let Some(gesture) = &mut history.gesture {
             gesture.explicit = false;
             for index in gesture.open.drain(..) {

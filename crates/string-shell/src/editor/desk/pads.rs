@@ -59,9 +59,9 @@ impl Desk {
         }
     }
 
-    /// Whether anything echoes or rings here.
-    fn is_wet(&self, ctx: &Ctx) -> bool {
-        (0..self.rounds.len()).any(|i| ctx.is_on(box_at(i, 0)) && ctx.doc.rig.device(i).is_some_and(|m| sort(&m).is_sent()))
+    /// Whether a box of a kind is there, and on.
+    fn is_on(&self, ctx: &Ctx, is: &dyn Fn(Sort) -> bool) -> bool {
+        (0..self.rounds.len()).any(|i| ctx.is_on(box_at(i, 0)) && ctx.doc.rig.device(i).is_some_and(|m| is(sort(&m))))
     }
 
     fn is_echo(&self, ctx: &Ctx, place: usize) -> bool {
@@ -101,8 +101,13 @@ impl Desk {
             }
             let on = ctx.is_on(index);
             let kept = on && ctx.momentary != Some(index);
-            // Without an echo or a room behind it there is nothing left to hear.
-            let does = if index == DROP && !self.is_wet(ctx) { "nothing gets in" } else { DOES[pad] };
+            let does = match pad {
+                1 if self.is_on(ctx, &|sort| sort == Sort::Echo) => DOES[1],
+                1 if self.is_on(ctx, &Sort::is_sent) => "only what rings is left",
+                // Without an echo or a room there is nothing to hear any more.
+                1 => "nothing gets in",
+                _ => DOES[pad],
+            };
             let look = Look { on, kept, idle, does, light: self.glows(ctx, pad), hot: it.hovered, turn: self.turn(ctx) };
             face(ui, rect, pad, &look);
             if locks && (kept || idle.is_none()) {

@@ -223,7 +223,7 @@ impl Voices {
     fn listen(&mut self, tone: f32) {
         self.tone = tone;
         let s = &self.setup;
-        let mut pickup = setup::pickup(self.kind, s.select, tone, s.height);
+        let mut pickup = setup::pickup(self.kind, s.select, tone, s.height, s.cable);
         pickup.coils.iter_mut().for_each(|c| c.place = c.place.min(self.within));
         self.rigs.iter_mut().for_each(|r| r.set_pickup(&pickup));
     }
@@ -233,7 +233,7 @@ impl Voices {
     fn reach(&mut self) {
         let highest = self.courses.iter().filter(|c| c.hold == Hold::Free).map(|c| c.fret).fold(0.0, f32::max);
         let within = REACH * self.kind.scale_length() * 2f64.powf(-f64::from(highest) / 12.0);
-        let pickup = setup::pickup(self.kind, self.setup.select, 0.5, 0.5);
+        let pickup = setup::pickup(self.kind, self.setup.select, 0.5, 0.5, 0.0);
         let far = pickup.coils.iter().map(|c| c.place).fold(0.0, f64::max);
         if within.min(far) != self.within.min(far) {
             self.within = within;

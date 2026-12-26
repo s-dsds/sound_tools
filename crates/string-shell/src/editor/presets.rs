@@ -167,7 +167,7 @@ impl Browser {
             ui.p.text_in(view, text, Text::new(12.5, t.text_dim).align(Align::Center));
             return;
         }
-        ctx.hover(ui, view, "Click to load; the keyboard below plays it. Every load can be undone.");
+        ctx.hover(ui, view, "Click to load, and listen. Every load can be undone.");
         let current = ctx.core.preset();
         let id = Ui::id("preset-list");
         // Down the columns, as in a printed list.
@@ -233,6 +233,13 @@ impl Browser {
                         Err(e) => ctx.notify(format!("Cannot delete {}: {e}", preset.name), true),
                     }
                 }
+            }
+            let about = match preset.id {
+                PresetId::Factory(index) => string_engine::presets::about(ctx.kind, index),
+                PresetId::User(_) => "",
+            };
+            if !about.is_empty() {
+                ctx.hover(ui, visible, &format!("{}: {about}  \u{b7}  Click to load; undo brings yours back", preset.name));
             }
             if preset.is_user() {
                 let hint = if asked { "Click once more: the file is deleted for good." } else { "Deletes this preset of yours." };

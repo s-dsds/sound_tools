@@ -3,21 +3,21 @@
 use crate::kind::Kind;
 use crate::patch::{Grid, Patch};
 
-fn preset(name: &str, chord: &str) -> Patch {
-    let patch = Patch::named(Kind::Offbeat, name, "Grooves").on(&["groove"]);
+fn preset(take: usize, name: &str, chord: &str) -> Patch {
+    let patch = Patch::recorded(Kind::Offbeat, take, name, "Grooves").on(&["groove"]);
     patch.pick("chord_keys", "One finger").pick("chord_quality", chord)
 }
 
-pub fn all() -> Vec<Patch> {
+pub fn all(take: usize) -> Vec<Patch> {
+    let preset = |name: &str, category: &str| preset(take, name, category);
     vec![
         // The one everybody means. About 76 bpm.
         preset("Roots Skank", "Minor")
             .all(&[("groove_feel", 7.0), ("groove_vary", 0.1), ("groove_ghosts", 0.35), ("hand_length", 95.0)])
             .all(&[("chord_strum", 10.0)])
             .unit("comp", &[("amount", 0.4), ("speed", 0.6)])
-            .unit("echo", &[("send", 0.1), ("feedback", 0.35)])
-            .pick("echo_time", "1/8.")
-            .all(&[("amp_drive", 0.4), ("spring_mix", 0.16), ("master_clip", 0.2), ("master_volume", 1.4)])
+            .all(&[("amp_drive", 0.4), ("master_clip", 0.2)])
+            .loud([1.4, 1.4])
             .plays(0, "Skank", Grid::Sixteenth, ". . chop>*88 . . . chop>*82 . | . . chop>*88 . . . double*84 .")
             .plays(
                 1,
@@ -60,11 +60,12 @@ pub fn all() -> Vec<Patch> {
             .pick("strings_kind", "Steel")
             .pick("dub_highpass", "150 Hz")
             .pick("play_wheel", "Tone")
-            .all(&[("pickup_tone", 0.92), ("hand_length", 70.0), ("chord_strum", 7.0), ("hand_place", 0.7), ("amp_treble", 0.7)])
+            .all(&[("pickup_tone", 0.92), ("hand_length", 70.0), ("chord_strum", 7.0), ("hand_place", 0.7)])
+            .all(&[("amp_treble", 0.7)])
             .all(&[("groove_feel", 4.0), ("groove_vary", 0.12), ("groove_ghosts", 0.55), ("groove_swing", 0.12)])
             .unit("comp", &[("amount", 0.6), ("speed", 0.9)])
-            .all(&[("spring_mix", 0.08), ("room_mix", 0.16), ("room_size", 0.25), ("amp_drive", 0.55), ("master_clip", 0.95)])
-            .all(&[("master_volume", -6.6)])
+            .all(&[("amp_drive", 0.55), ("master_clip", 0.95)])
+            .loud([-6.6, -6.6])
             .plays(0, "Rockers", Grid::Sixteenth, ". . double*86 . . . double*82 . | . . double*88 . . . chop>*86 chop<*64")
             .plays(
                 1,
@@ -94,9 +95,11 @@ pub fn all() -> Vec<Patch> {
             .pick("pickup_select", "Middle + Bridge")
             .pick("amp_model", "British")
             .pick("play_wheel", "Dig")
-            .all(&[("pickup_tone", 1.0), ("hand_length", 62.0), ("chord_strum", 5.0), ("hand_hard", 0.92), ("amp_drive", 0.45)])
+            .all(&[("pickup_tone", 1.0), ("hand_length", 62.0), ("chord_strum", 5.0), ("hand_hard", 0.92)])
+            .all(&[("amp_drive", 0.45)])
             .all(&[("groove_feel", -5.0), ("groove_vary", 0.05), ("groove_ghosts", 0.4), ("amp_treble", 0.72)])
-            .all(&[("amp_bass", 0.15), ("spring_on", 0.0), ("room_mix", 0.2), ("master_clip", 0.2), ("master_volume", 2.3)])
+            .all(&[("amp_bass", 0.15), ("master_clip", 0.2)])
+            .loud([2.3, 2.3])
             .plays(0, "Runner", Grid::Eighth, ". chop<*90 . chop<*84 | . chop<*90 . chop<*86")
             .plays(
                 1,
@@ -126,9 +129,10 @@ pub fn all() -> Vec<Patch> {
             .pick("amp_cab", "1x12 open")
             .pick("play_wheel", "Tremolo")
             .all(&[("pickup_tone", 0.88), ("hand_length", 130.0), ("chord_strum", 14.0), ("hand_place", 0.45)])
-            .all(&[("hand_mute", 0.06), ("amp_drive", 0.4), ("amp_treble", 0.62), ("spring_mix", 0.12), ("room_mix", 0.26)])
-            .all(&[("room_size", 0.22), ("groove_feel", 5.0), ("groove_swing", 0.2), ("groove_vary", 0.1), ("play_neck", 3.0)])
-            .all(&[("amp_mic", 0.12), ("master_volume", 0.1)])
+            .all(&[("hand_mute", 0.06), ("amp_drive", 0.4), ("amp_treble", 0.62)])
+            .all(&[("groove_feel", 5.0), ("groove_swing", 0.2), ("groove_vary", 0.1), ("play_neck", 3.0)])
+            .all(&[("amp_mic", 0.12)])
+            .loud([0.1, 0.1])
             .plays(
                 0,
                 "Stroll",
@@ -153,16 +157,14 @@ pub fn all() -> Vec<Patch> {
         // Slow and close, after midnight. About 72 bpm.
         preset("Lovers Lane", "maj7")
             .pick("pickup_select", "Neck + Middle")
-            .pick("echo_time", "1/4")
             .pick("play_press", "Tremolo")
             .all(&[("pickup_tone", 0.72), ("hand_length", 170.0), ("hand_hard", 0.62), ("hand_place", 0.42)])
             .all(&[("chord_strum", 16.0)])
             .unit("comp", &[("amount", 0.55), ("speed", 0.75)])
             .unit("phaser", &[("rate", 0.16), ("depth", 0.45), ("feedback", 0.1), ("mix", 0.4)])
-            .unit("echo", &[("send", 0.16), ("feedback", 0.3), ("tone", 0.3)])
-            .all(&[("amp_drive", 0.42), ("amp_treble", 0.6), ("spring_mix", 0.2), ("spring_decay", 2.6), ("room_mix", 0.18)])
+            .all(&[("amp_drive", 0.42), ("amp_treble", 0.6)])
             .all(&[("groove_feel", 11.0), ("groove_vary", 0.08), ("play_slide", 120.0), ("master_clip", 0.28)])
-            .all(&[("master_volume", 1.7)])
+            .loud([1.7, 1.7])
             .plays(0, "Slow dance", Grid::Sixteenth, ". . chop>*80 . . . chop>*76 . | . . chop>*80 . . . slide:high>*78=1.8 .")
             .plays(
                 1,
@@ -175,13 +177,12 @@ pub fn all() -> Vec<Patch> {
             .plays(3, "Fingertips", Grid::Sixteenth, ". . . . pluck*84=1.6 . . . | . . . . pluck*84=1.6 . . pluck:high*66=0.8"),
         // The engineer plays too: chords come and go, the echo stays. About 70 bpm.
         preset("Dub Station", "Minor")
-            .pick("echo_time", "1/8.")
             .pick("dub_highpass", "250 Hz")
             .pick("play_press", "Tone")
             .unit("comp", &[("amount", 0.45), ("speed", 0.7)])
-            .unit("echo", &[("send", 0.36), ("feedback", 0.62), ("tone", 0.35), ("wear", 0.55), ("duck", 0.3), ("width", 0.6)])
-            .all(&[("spring_mix", 0.3), ("spring_decay", 3.0), ("spring_drip", 0.65), ("amp_drive", 0.48), ("hand_length", 80.0)])
-            .all(&[("groove_feel", 8.0), ("groove_vary", 0.06), ("master_clip", 0.95), ("master_volume", -9.0)])
+            .all(&[("amp_drive", 0.48), ("hand_length", 80.0)])
+            .all(&[("groove_feel", 8.0), ("groove_vary", 0.06), ("master_clip", 0.95)])
+            .loud([-9.0, -9.0])
             .plays(
                 0,
                 "Come and go",
@@ -203,11 +204,10 @@ pub fn all() -> Vec<Patch> {
             .pick("amp_model", "British")
             .pick("amp_cab", "4x12 closed")
             .pick("play_wheel", "Mute")
-            .pick("echo_time", "1/16")
             .all(&[("pickup_tone", 0.9), ("hand_length", 85.0), ("amp_drive", 0.5), ("amp_bass", 0.35), ("amp_mid", 0.6)])
             .unit("phaser", &[("rate", 0.22), ("depth", 0.75), ("feedback", 0.3), ("mix", 0.45)])
-            .unit("echo", &[("send", 0.14), ("feedback", 0.3), ("tone", 0.3)])
-            .all(&[("groove_feel", 3.0), ("groove_vary", 0.06), ("spring_mix", 0.14), ("master_volume", 4.1)])
+            .all(&[("groove_feel", 3.0), ("groove_vary", 0.06)])
+            .loud([4.1, 4.1])
             .plays(
                 0,
                 "March",
@@ -233,13 +233,13 @@ pub fn all() -> Vec<Patch> {
         preset("Pick and Skank", "m7")
             .pick("amp_model", "Solid state")
             .pick("pickup_select", "Neck + Middle")
-            .pick("echo_time", "1/16.")
             .pick("play_wheel", "Mute")
-            .all(&[("pickup_tone", 0.9), ("hand_length", 75.0), ("hand_mute", 0.1), ("hand_place", 0.66), ("chord_strum", 8.0)])
+            .all(&[("pickup_tone", 0.9), ("hand_length", 75.0), ("hand_mute", 0.1), ("hand_place", 0.66)])
+            .all(&[("chord_strum", 8.0)])
             .unit("comp", &[("amount", 0.6), ("speed", 0.85)])
-            .unit("echo", &[("send", 0.16), ("feedback", 0.25), ("width", 0.8)])
-            .all(&[("groove_feel", 3.0), ("groove_vary", 0.08), ("spring_on", 0.0), ("room_mix", 0.14), ("amp_drive", 0.52)])
-            .all(&[("master_clip", 0.42), ("master_volume", -0.7)])
+            .all(&[("groove_feel", 3.0), ("groove_vary", 0.08), ("amp_drive", 0.52)])
+            .all(&[("master_clip", 0.42)])
+            .loud([-0.7, -0.7])
             .plays(
                 0,
                 "Weave",

@@ -23,6 +23,7 @@ pub struct Setup {
     pub select: usize,
     pub tone: f32,
     pub height: f32,
+    pub cable: f32,
     /// A piece of foam under the strings.
     pub mute: f32,
 }
@@ -54,11 +55,13 @@ impl Setup {
                 wood: wide(&BODY, body::WOOD),
                 air: wide(&BODY, body::AIR),
                 distance: wide(&BODY, body::DISTANCE),
+                near: wide(&BODY, body::NEAR),
             },
             blend: get(&BODY, body::BLEND),
             select: get(&PICKUP, pickup::SELECT) as usize,
             tone: get(&PICKUP, pickup::TONE),
             height: get(&PICKUP, pickup::HEIGHT),
+            cable: get(&PICKUP, pickup::CABLE),
             mute: get(&HAND, hand::MUTE),
         }
     }
@@ -90,26 +93,29 @@ pub fn is_hollow(kind: Kind, select: usize) -> bool {
     kind == Kind::Roots && select == 4
 }
 
-/// The pickups, in the order of `Kind::pickup_names`. `tone`: the knob. Their resonances are those at
-/// the far end of a long cable into an old amp, which are lower than on paper, and hardly a peak.
-pub fn pickup(kind: Kind, select: usize, tone: f32, height: f32) -> PickupSettings {
+/// The pickups, in the order of `Kind::pickup_names`. `tone`: the knob. They ring somewhere between where they
+/// do at the far end of a long old cable, which is lower than on paper and hardly a peak, and where they do
+/// behind a short one.
+pub fn pickup(kind: Kind, select: usize, tone: f32, height: f32, cable: f32) -> PickupSettings {
     let coil = |place: f64, width: f64, gain: f64| Coil { place, width, gain };
     let one = |c: Coil| [c, Coil::NONE];
-    let (coils, resonance, peak) = match (kind, select) {
+    let (coils, long, short) = match (kind, select) {
         // The split coil of the first electric basses; a fat one under the end of the neck; two thin
         // ones; the one by the bridge; a wide one on a hollow body, nearly half way up the string.
-        (Kind::Roots, 0) => (one(coil(0.140, 0.030, 1.0)), 2400.0, 1.0),
-        (Kind::Roots, 1) => (one(coil(0.235, 0.045, 0.9)), 1500.0, 0.8),
-        (Kind::Roots, 2) => ([coil(0.155, 0.022, 0.65), coil(0.062, 0.022, 0.65)], 3200.0, 1.15),
-        (Kind::Roots, 3) => (one(coil(0.062, 0.022, 1.25)), 3300.0, 1.2),
-        (Kind::Roots, _) => (one(coil(0.300, 0.050, 0.85)), 1900.0, 0.8),
-        (_, 0) => (one(coil(0.158, 0.022, 1.0)), 3200.0, 1.25),
-        (_, 1) => ([coil(0.158, 0.022, 0.62), coil(0.098, 0.022, 0.62)], 3500.0, 1.2),
-        (_, 2) => (one(coil(0.098, 0.022, 1.05)), 3200.0, 1.25),
-        (_, 3) => ([coil(0.098, 0.022, 0.68), coil(0.045, 0.022, 0.72)], 3600.0, 1.2),
-        (_, 4) => (one(coil(0.045, 0.022, 1.35)), 3400.0, 1.3),
-        (_, _) => ([coil(0.048, 0.020, 0.85), coil(0.066, 0.020, 0.85)], 2300.0, 1.05),
+        (Kind::Roots, 0) => (one(coil(0.140, 0.030, 1.0)), (2400.0, 1.0), (3000.0, 1.4)),
+        (Kind::Roots, 1) => (one(coil(0.235, 0.045, 0.9)), (1500.0, 0.8), (2000.0, 1.0)),
+        (Kind::Roots, 2) => ([coil(0.155, 0.022, 0.65), coil(0.062, 0.022, 0.65)], (3200.0, 1.15), (4200.0, 1.6)),
+        (Kind::Roots, 3) => (one(coil(0.062, 0.022, 1.25)), (3300.0, 1.2), (4300.0, 1.7)),
+        (Kind::Roots, _) => (one(coil(0.300, 0.050, 0.85)), (1900.0, 0.8), (2600.0, 1.0)),
+        (_, 0) => (one(coil(0.158, 0.022, 1.0)), (3200.0, 1.25), (4100.0, 2.0)),
+        (_, 1) => ([coil(0.158, 0.022, 0.62), coil(0.098, 0.022, 0.62)], (3500.0, 1.2), (4400.0, 1.9)),
+        (_, 2) => (one(coil(0.098, 0.022, 1.05)), (3200.0, 1.25), (4100.0, 2.0)),
+        (_, 3) => ([coil(0.098, 0.022, 0.68), coil(0.045, 0.022, 0.72)], (3600.0, 1.2), (4600.0, 1.9)),
+        (_, 4) => (one(coil(0.045, 0.022, 1.35)), (3400.0, 1.3), (4300.0, 2.1)),
+        (_, _) => ([coil(0.048, 0.020, 0.85), coil(0.066, 0.020, 0.85)], (2300.0, 1.05), (2700.0, 1.4)),
     };
+    let between = |a: f64, b: f64| a * (b / a).powf(cable.into());
+    let (resonance, peak) = (between(long.0, short.0), between(long.1, short.1));
     PickupSettings { coils, height: height.into(), resonance, peak, tone: tone.into() }
 }
 
@@ -121,7 +127,7 @@ mod tests {
     fn every_pickup_in_the_list_is_somewhere_on_the_string() {
         for kind in Kind::INSTRUMENTS {
             for i in 0..kind.pickup_names().len() {
-                let p = pickup(kind, i, 0.5, 0.5);
+                let p = pickup(kind, i, 0.5, 0.5, 0.0);
                 for c in p.coils.iter().filter(|c| c.gain != 0.0) {
                     assert!(c.place > 0.02 && c.place < 0.5 * kind.scale_length(), "{kind:?} {i}");
                 }

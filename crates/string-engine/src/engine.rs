@@ -100,7 +100,7 @@ impl Engine {
         let values = params::defaults(kind);
         // What the player looks up as it goes is made on first use: now.
         let _ = params::exposed(kind);
-        let board = rig::words::start(kind);
+        let board = rig::words::start(kind, 0);
         let mut rig = Runner::new(sr);
         rig.change(&mut RigChange::whole(&board.rig, &values, sr), true);
         let source = if kind.is_effect() {

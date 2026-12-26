@@ -14,11 +14,11 @@ use crate::kind::Kind;
 use crate::patch::Patch;
 
 /// The player's own first, then by what they are for.
-pub fn all() -> Vec<Patch> {
-    [grooves::all(), jazz::all(), breaks::all(), bowed::all()].concat()
+pub fn all(take: usize) -> Vec<Patch> {
+    [grooves::all(take), jazz::all(take), breaks::all(take), bowed::all(take)].concat()
 }
 
 /// A double bass with a little more ceiling than the one of the workshop: its thump is all peak.
-fn upright(name: &str, category: &str, volume: f32) -> Patch {
-    Patch::named(Kind::Upright, name, category).all(&[("master_volume", volume), ("master_clip", 0.25)])
+fn upright(take: usize, name: &str, category: &str, volumes: [f32; 3]) -> Patch {
+    Patch::recorded(Kind::Upright, take, name, category).loud(volumes).with("master_clip", 0.25)
 }

@@ -61,7 +61,7 @@ fn playing_setting_and_resetting_never_allocate() {
         let _ = (string.is_idle(), string.swing(), string.node(3), string.length(), string.stopped_at(), string.sliding());
         rig.set_sympathy(x);
         rig.set_pickup(&PickupSettings { coils: [Coil::at(0.05 + 0.1 * x), Coil::at(0.1)], height: x, tone: x, ..Default::default() });
-        upright.set(&BodySettings { size: x, wood: x, air: x, distance: x });
+        upright.set(&BodySettings { size: x, wood: x, air: x, distance: x, near: x });
         if round % 9 == 0 {
             upright.knock(x, 0.8, x);
         }

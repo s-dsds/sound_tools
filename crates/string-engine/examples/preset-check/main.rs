@@ -3,9 +3,12 @@
 //! ```text
 //! cargo run --release -p string-engine --example preset-check -- <kind|all> [name part ...] [options]
 //!
+//!   --take KEY    that take of the instrument ("worn"), or all of them; else the first
+//!   --volumes     the volume every sound needs in every take, to be written into the source
 //!   --wav DIR     one WAV and spectrogram each: a held note, soft, hard, pattern A, some styles
 //!   --styles      how loud every style is against the preset's own
 //!   --keys        how loud the preset is over the range: keys on basses, chords moved up on guitars
+//!   --partials    single notes up the neck: partials 1 to 8, how they start, whether they hold (basses)
 //!   --slots       one line for each pattern: loudness, peak, notes a bar
 //!   --tab [A..H]  the patterns as guitar tab (all slots, or only those named)
 //!   --chord 33+36+40   what is held for patterns (basses: 33 = one A, its chord from "Chord")
@@ -37,15 +40,17 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use string_engine::kind::Kind;
 use string_engine::params::groove::SLOTS;
-use string_engine::{factory_patches, render, Patch, RenderNote};
+use string_engine::{factory_patches, factory_take, render, Patch, RenderNote};
 
 /// Renders going on at once: others use this machine too.
-const THREADS: usize = 6;
+const THREADS: usize = 3;
 
 #[derive(Default)]
 struct Options {
     kinds: Vec<Kind>,
     names: Vec<String>,
+    take: Option<String>,
+    volumes: bool,
     sets: Vec<(String, f32)>,
     wav: Option<PathBuf>,
     tab: Option<Vec<usize>>,
@@ -53,6 +58,7 @@ struct Options {
     bpm: Option<f64>,
     styles: bool,
     keys: bool,
+    partials: bool,
     slots: bool,
     no_cpu: bool,
 }
@@ -65,8 +71,11 @@ fn options() -> Options {
         match arg.as_str() {
             "all" => o.kinds = Kind::INSTRUMENTS.to_vec(),
             "--wav" => o.wav = Some(args.next().expect("--wav needs a directory").into()),
+            "--take" => o.take = args.next(),
+            "--volumes" => o.volumes = true,
             "--styles" => o.styles = true,
             "--keys" => o.keys = true,
+            "--partials" => o.partials = true,
             "--slots" => o.slots = true,
             "--no-cpu" => o.no_cpu = true,
             "--bpm" => o.bpm = Some(args.next().and_then(|a| a.parse().ok()).expect("--bpm needs a number")),
@@ -170,6 +179,31 @@ fn styles(patches: &[Patch], held: &Held) {
     }
 }
 
+/// What a note is to be at, in LUFS, and the highest peak of anything the table measures.
+const WANTED: f64 = -18.0;
+const CEILING: f64 = -3.4;
+
+/// One line for each sound: instrument, name, and what its volume has to be in each take.
+fn volumes(patches: &[Patch], held: &Held) {
+    let needed = spread(patches, |p| {
+        let mut p = p.clone();
+        // What clips behind the volume makes it take a few rounds.
+        for _ in 0..3 {
+            let m = measure::measure(&p, held, bpm(&p));
+            let more = (WANTED - m.note).min(CEILING - m.peak);
+            let now = f64::from(p.get("master_volume").unwrap_or_default());
+            p.set("master_volume", (10.0 * (now + more)).round() as f32 / 10.0);
+        }
+        p.get("master_volume").unwrap_or_default()
+    });
+    let mut names: Vec<(Kind, &str)> = Vec::new();
+    patches.iter().filter(|p| p.take == 0).for_each(|p| names.push((p.kind, &p.name)));
+    for (kind, name) in names {
+        let own = patches.iter().zip(&needed).filter(|(p, _)| p.kind == kind && p.name == name);
+        println!("{}|{name}|{}", kind.key(), own.map(|(_, v)| format!("{v:.1}")).collect::<Vec<_>>().join(", "));
+    }
+}
+
 /// Semitones from the usual key or chord.
 const MOVES: [i8; 10] = [-5, -2, 0, 3, 5, 7, 10, 12, 17, 22];
 
@@ -178,6 +212,19 @@ fn over_keys(patches: &[Patch], held: &Held) {
     println!("{:22}{}", "", MOVES.iter().map(|m| format!("{:>8}", format!("{m:+}"))).collect::<String>());
     for (p, row) in patches.iter().zip(spread(patches, |p| MOVES.map(|m| measure::note(p, held, m)))) {
         println!("{:22}{}", p.name, row.iter().map(|v| format!("{v:8.1}")).collect::<String>());
+    }
+}
+
+fn partials(patches: &[Patch]) {
+    const KEYS: [u8; 7] = [28, 31, 33, 36, 38, 40, 43];
+    println!("dB against the strongest partial of 0.1 to 0.7 s; ms to 90 % of the first peak; dB after 1 and 2 s against 0.25");
+    for p in patches {
+        println!("{} ({})", p.name, p.kind.takes()[usize::from(p.take)].name);
+        println!("  {:>4}{} | {:>5} {:>5} {:>5} | {:>5}", "key", (1..=8).map(|n| format!("{n:>6}")).collect::<String>(), "rise", "1 s", "2 s", "ends");
+        for (key, n) in KEYS.iter().zip(spread(&KEYS, |key| measure::note_of(p, *key))) {
+            let partials: String = n.partials.iter().map(|v| format!("{v:6.1}")).collect();
+            println!("  {key:>4}{partials} | {:5.1} {:5.1} {:5.1} | {:5.2}", n.rise, n.held[0], n.held[1], n.ends);
+        }
     }
 }
 
@@ -258,7 +305,15 @@ fn main() {
     }
     let mut patches: Vec<Patch> = Vec::new();
     for kind in &o.kinds {
-        for p in factory_patches(*kind) {
+        let takes = kind.takes().iter().enumerate();
+        let wanted = |t: usize, key: &str| match o.take.as_deref() {
+            _ if o.volumes => true,
+            None => t == 0,
+            Some(take) => take == key || take == "all",
+        };
+        let sounds = 0..factory_patches(*kind).len();
+        let all = takes.filter(|(t, take)| wanted(*t, take.key)).flat_map(|(t, _)| sounds.clone().map(move |i| factory_take(*kind, i, t)));
+        for p in all {
             let name = p.name.to_lowercase();
             if o.names.is_empty() || o.names.iter().any(|n| name.contains(n.as_str())) {
                 patches.push(o.sets.iter().fold(p.clone(), |p, (key, value)| p.with(key, *value)));
@@ -270,10 +325,14 @@ fn main() {
         tabs(&patches, &o, &held, wanted);
         return;
     }
-    if o.styles {
+    if o.volumes {
+        volumes(&patches, &held);
+    } else if o.styles {
         styles(&patches, &held);
     } else if o.keys {
         over_keys(&patches, &held);
+    } else if o.partials {
+        partials(&patches);
     } else if o.slots {
         slots(&patches, &o, &held);
     } else {

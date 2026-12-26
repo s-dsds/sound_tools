@@ -83,11 +83,14 @@ pub struct BodySettings {
     pub air: f64,
     /// Of the microphone. At 0 it is right on the f-hole.
     pub distance: f64,
+    /// How much a microphone that listens in one direction makes of the lows that close to the wood: none to
+    /// as much as there is a hand away from it.
+    pub near: f64,
 }
 
 impl Default for BodySettings {
     fn default() -> Self {
-        Self { size: 0.5, wood: 0.5, air: 0.5, distance: 0.25 }
+        Self { size: 0.5, wood: 0.5, air: 0.5, distance: 0.25, near: 0.0 }
     }
 }
 
@@ -106,13 +109,20 @@ struct Shape {
     /// Echoes from floor and wall: frames they are late, and how much of them is heard.
     taps: [f32; 3],
     bounce: f32,
+    /// What a frame adds of the slow part.
+    near: f32,
 }
+
+/// So near the box the front of a wave is round, and there the difference between two places grows as it gets
+/// slower: 6 dB an octave from about here (Hz) down, until the microphone itself gives up.
+const NEAR: f64 = 220.0;
+const NEAR_ENDS: f64 = 75.0;
 
 impl Shape {
     /// `longest`: frames an echo can be late.
     fn new(rows: &[Row; NAMED], s: &BodySettings, rate: f64, longest: usize) -> Self {
         let none = [0.0; MODES];
-        let mut new = Self { cos: none, sin: none, gain: none, left: none, right: none, taps: [1.0; 3], bounce: 0.0 };
+        let mut new = Self { cos: none, sin: none, gain: none, left: none, right: none, taps: [1.0; 3], bounce: 0.0, near: 0.0 };
         let mut seed = 0x51ed_2701u32;
         let mut random = || {
             seed ^= seed << 13;
@@ -157,6 +167,7 @@ impl Shape {
         // Up from the floor, and from either side.
         new.taps = [ms(1.6 + 3.2 * s.distance), ms(4.3 + 7.1 * s.distance), ms(5.6 + 8.9 * s.distance)];
         new.bounce = (0.55 * s.distance) as f32;
+        new.near = (s.near * TAU * NEAR / rate) as f32;
         new
     }
 
@@ -179,6 +190,7 @@ impl Shape {
             self.taps[i] = a.taps[i] + b.taps[i] * share;
         }
         self.bounce = a.bounce + b.bounce * share;
+        self.near = a.near + b.near * share;
     }
 }
 
@@ -205,6 +217,8 @@ pub struct Body {
     dull: [f32; 3],
     block: [f32; 2],
     block_follow: f32,
+    slow: [f32; 2],
+    slow_leak: f32,
     // Under the bridge.
     piezo: Piezo,
     quiet: usize,
@@ -255,6 +269,8 @@ impl Body {
             dull: [0.0; 3],
             block: [0.0; 2],
             block_follow: coef(1.0 / (TAU * 18.0), rate) as f32,
+            slow: [0.0; 2],
+            slow_leak: 1.0 - coef(1.0 / (TAU * NEAR_ENDS), rate) as f32,
             piezo: Piezo {
                 low: 0.0,
                 low_follow: coef(1.0 / (TAU * 32.0), rate),
@@ -270,7 +286,7 @@ impl Body {
     /// Glides there within a tenth of a second while it rings. Cheap when nothing changed.
     pub fn set(&mut self, s: &BodySettings) {
         let c = |v: f64| crate::clean(v, 0.0, 1.0, 0.5);
-        let s = BodySettings { size: c(s.size), wood: c(s.wood), air: c(s.air), distance: c(s.distance) };
+        let s = BodySettings { size: c(s.size), wood: c(s.wood), air: c(s.air), distance: c(s.distance), near: c(s.near) };
         if s != self.settings {
             self.settings = s;
             self.goal = Shape::new(&self.rows, &s, self.rate, self.past.len() - 2);
@@ -343,6 +359,10 @@ impl Body {
             }
             self.at = (self.at + 1) & mask;
             self.past[self.at] = 0.5 * (l + r);
+            for (v, slow) in [&mut l, &mut r].into_iter().zip(&mut self.slow) {
+                *slow = *slow * self.slow_leak + *v;
+                *v += *slow * self.now.near;
+            }
             for (d, tap) in self.dull.iter_mut().zip(self.now.taps) {
                 let whole = tap as usize;
                 let back = |frames: usize| self.past[self.at.wrapping_sub(frames) & mask];
@@ -408,6 +428,7 @@ impl Body {
         self.past.fill(0.0);
         self.dull = [0.0; 3];
         self.block = [0.0; 2];
+        self.slow = [0.0; 2];
         self.piezo.low = 0.0;
         self.piezo.honk = [[0.0; 2]; 2];
         self.piezo.top = 0.0;

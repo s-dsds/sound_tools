@@ -1,6 +1,7 @@
-//! The shelf at the left: whole rigs to try with one click, and the devices to drag from it.
+//! The shelf at the left: whole rigs to try with one click, and the devices to drag from it. The effect has no
+//! list of rigs, its rigs are its presets; the instruments have no echoes and rooms, those are in the effect.
 
-use super::chooser::finds;
+use super::chooser::{finds, offers};
 use super::hand::Hand;
 use super::pictures::{self, Scene};
 use super::{edit, Page};
@@ -9,6 +10,7 @@ use crate::editor::{widgets, Ctx};
 use string_engine::rig::{model, models, row, Board, Category, End, Model};
 use string_engine::rigs::desks::{self, Desk};
 use string_engine::rigs::{rigs, Group, RigPreset};
+use string_engine::Kind;
 use ui_kit::{Align, Key, MouseCursor, Pos, Rect, Text, Ui};
 
 pub const W: f32 = 200.0;
@@ -58,7 +60,7 @@ impl Whole {
     }
 
     /// The one of that name: those of the effect first if it is one.
-    fn named(kind: string_engine::Kind, name: &str) -> Option<Self> {
+    fn named(kind: Kind, name: &str) -> Option<Self> {
         let desk = desks::named(name).filter(|_| kind.is_effect()).map(Self::desk);
         desk.or_else(|| string_engine::rigs::named(name).map(Self::rig))
     }
@@ -70,22 +72,35 @@ pub struct Parts {
     pub rigs: Rect,
     pub categories: Rect,
     pub devices: Rect,
+    /// A quiet line under them.
+    pub elsewhere: Rect,
 }
 
-pub fn parts(area: Rect) -> Parts {
+pub fn parts(area: Rect, kind: Kind) -> Parts {
     let mut room = area.inset_xy(10.0, 0.0);
     room.take_top(12.0);
     let search = room.take_top(28.0);
-    room.take_top(8.0);
-    let mut head = room.take_top(20.0);
-    let save = head.take_right(52.0);
-    room.take_top(4.0);
-    let rigs = room.take_top(164.0);
+    let (mut save, mut rigs) = (Rect::default(), Rect::default());
+    if !kind.is_effect() {
+        room.take_top(8.0);
+        save = room.take_top(20.0).take_right(52.0);
+        room.take_top(4.0);
+        rigs = room.take_top(164.0);
+    }
     room.take_top(10.0 + 20.0);
     let categories = room.take_top(84.0);
     room.take_top(8.0);
     room.take_bottom(6.0);
-    Parts { search, save, rigs, categories, devices: room }
+    let elsewhere = if kind.is_effect() { Rect::default() } else { room.take_bottom(36.0) };
+    Parts { search, save, rigs, categories, devices: room, elsewhere }
+}
+
+/// Where what is not on the shelf of an instrument is.
+const ELSEWHERE: &str = "Echo, springs and rooms are in Dubwise";
+
+/// The categories on the shelf.
+fn categories(kind: Kind) -> Vec<Category> {
+    Category::ALL.into_iter().filter(|c| offers(kind, *c)).collect()
 }
 
 /// Row `i` of the rigs, if nothing is scrolled.
@@ -98,9 +113,10 @@ fn line_at(rigs: Rect, i: usize, offset: f32) -> Rect {
     Rect::new(r.x, r.y - offset, r.w, r.h)
 }
 
-/// The button of a category.
-pub fn category_cell(rect: Rect, i: usize) -> Rect {
-    rect.row(i / 3, 2, 4.0).column(i % 3, 3, 4.0)
+/// The button of category `i` of those on the shelf: in two rows.
+pub fn category_cell(rect: Rect, kind: Kind, i: usize) -> Rect {
+    let columns = categories(kind).len().div_ceil(2);
+    rect.row(i / columns, 2, 4.0).column(i % columns, columns, 4.0)
 }
 
 /// Tile `i` of the devices, if nothing is scrolled.
@@ -110,7 +126,7 @@ pub fn tile(rect: Rect, i: usize) -> Rect {
 }
 
 /// Rigs for an instrument: what fits comes first, by group; the user's own before all.
-fn lines<'a>(own: &'a [OwnRig], kind: string_engine::Kind, search: &str) -> Vec<Line<'a>> {
+fn lines<'a>(own: &'a [OwnRig], kind: Kind, search: &str) -> Vec<Line<'a>> {
     let words: Vec<String> = search.split_whitespace().map(str::to_lowercase).collect();
     let has = |text: String| words.iter().all(|w| text.to_lowercase().contains(w.as_str()));
     let mut lines = Vec::new();
@@ -119,20 +135,10 @@ fn lines<'a>(own: &'a [OwnRig], kind: string_engine::Kind, search: &str) -> Vec<
         lines.push(Line::Group("Your own"));
         lines.extend(mine.into_iter().map(Line::Own));
     }
-    if kind.is_effect() {
-        for group in desks::Group::ALL {
-            let here = |d: &&Desk| d.group == group && has(format!("{} {} {}", d.name(), group.name(), d.about));
-            let mut these = desks::desks().iter().filter(here).peekable();
-            if these.peek().is_some() {
-                lines.push(Line::Group(group.name()));
-                lines.extend(these.map(|d| Line::Shop(Whole::desk(d))));
-            }
-        }
-    }
     for fits in [true, false] {
         for group in Group::ALL {
             let here = |r: &&RigPreset| {
-                r.group == group && (r.fits.kind(kind) && !kind.is_effect()) == fits && has(format!("{} {} {}", r.name(), group.name(), r.about))
+                r.group == group && r.fits.kind(kind) == fits && has(format!("{} {} {}", r.name(), group.name(), r.about))
             };
             let mut these = rigs().iter().filter(here).peekable();
             // What is made for other instruments is only shown when it is looked for.
@@ -155,12 +161,14 @@ impl Page {
         let t = ui.theme;
         ui.p.rect(area, t.panel);
         ui.p.vline(area.right() - 1.0, area.y, area.bottom(), t.border.alpha(0.6));
-        let at = parts(area);
+        let at = parts(area, ctx.kind);
         ui.text_field(Ui::id(SEARCH), at.search, &mut self.shelf.search, 30);
         if self.shelf.search.is_empty() && !ui.is_editing(Ui::id(SEARCH)) {
-            ui.p.text_in(at.search.inset_xy(10.0, 0.0), "Find a rig or a device", Text::new(11.5, t.text_faint));
+            ui.p.text_in(at.search.inset_xy(10.0, 0.0), if ctx.kind.is_effect() { "Find a device" } else { "Find a rig or a device" }, Text::new(11.5, t.text_faint));
         }
-        if self.shelf.saving.is_some() {
+        if ctx.kind.is_effect() {
+            self.shelf.saving = None;
+        } else if self.shelf.saving.is_some() {
             self.save_as(ui, &at, ctx);
         } else {
             self.rigs(ui, &at, ctx);
@@ -179,7 +187,7 @@ impl Page {
             self.shelf.replace = None;
             ui.set_focus(Ui::id(NAME));
         }
-        ctx.hover(ui, at.save, "Saves this rig with all its knobs as one of your own, for the instruments and for Dubwise.");
+        ctx.hover(ui, at.save, "Saves this rig with all its knobs as one of your own, for all the instruments.");
         let own = ctx.core.own_rigs();
         let lines = lines(&own, ctx.kind, &self.shelf.search);
         let id = Ui::id("rig-list");
@@ -270,7 +278,7 @@ impl Page {
         let save = widgets::small_button(ui, Ui::id("rig-save-now"), buttons.column(0, 2, 8.0), if asked { "Replace" } else { "Save" }, true);
         let leave = widgets::small_button(ui, Ui::id("rig-save-not"), buttons.column(1, 2, 8.0), "Leave it", false);
         room.take_top(8.0);
-        let words = if asked { "There is one of that name already." } else { "Boxes, cables and knobs, for the instruments and for Dubwise." };
+        let words = if asked { "There is one of that name already." } else { "Boxes, cables and knobs, for all the instruments." };
         for (i, line) in wrapped(ui, words, room.w).into_iter().enumerate() {
             let style = Text::new(11.0, if asked { t.danger } else { t.text_dim });
             ui.p.text_in(Rect::new(room.x, room.y + 15.0 * i as f32, room.w, 15.0), &line, style);
@@ -302,8 +310,8 @@ impl Page {
         let t = ui.theme;
         let searching = !self.shelf.search.trim().is_empty();
         ui.p.text_in(Rect::new(at.categories.x, at.categories.y - 22.0, at.categories.w, 18.0), "Devices", Text::new(12.0, t.text).bold());
-        for (i, category) in Category::ALL.into_iter().enumerate() {
-            let cell = category_cell(at.categories, i);
+        for (i, category) in categories(ctx.kind).into_iter().enumerate() {
+            let cell = category_cell(at.categories, ctx.kind, i);
             let it = ui.interact(Ui::id_n(Ui::id("rig-category"), i), cell);
             let on = self.shelf.category == category && !searching;
             ui.p.rrect(cell, 7.0, if on { t.accent.mix(t.panel, 0.78) } else if it.hovered { t.control } else { t.bg });
@@ -325,7 +333,11 @@ impl Page {
             }
         }
         let is_here = |m: &Model| if searching { finds(&self.shelf.search, m) } else { m.category == self.shelf.category };
-        let shown: Vec<Model> = models().filter(is_here).collect();
+        let shown: Vec<Model> = models().filter(|m| offers(ctx.kind, m.category) && is_here(m)).collect();
+        for (i, line) in wrapped(ui, ELSEWHERE, at.elsewhere.w).iter().enumerate().filter(|_| at.elsewhere.h > 0.0) {
+            let row = Rect::new(at.elsewhere.x, at.elsewhere.y + 6.0 + 15.0 * i as f32, at.elsewhere.w, 15.0);
+            ui.p.text_in(row, line, Text::new(11.0, t.text_faint));
+        }
         if shown.is_empty() {
             let (line, style) = (Rect::new(at.devices.x, at.devices.y, at.devices.w, 30.0), Text::new(11.0, t.text_dim));
             ui.p.text_in(line, "No device is called that", style.align(Align::Center));
@@ -423,7 +435,6 @@ pub fn about(ctx: &Ctx) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use string_engine::Kind;
 
     fn names(lines: &[Line]) -> Vec<String> {
         lines.iter().map(|line| match line {
@@ -450,11 +461,24 @@ mod tests {
     }
 
     #[test]
+    fn echoes_and_rooms_are_on_the_shelf_of_the_effect_alone() {
+        for kind in Kind::INSTRUMENTS {
+            assert_eq!(categories(kind), [Category::Pedals, Category::Amps, Category::Speakers, Category::Desk]);
+        }
+        assert_eq!(categories(Kind::Dubwise), Category::ALL);
+    }
+
+    #[test]
     fn the_shelf_has_room_for_all_its_parts() {
-        let area = Rect::new(0.0, 52.0, W, 580.0);
-        let at = parts(area);
-        assert!(at.devices.h > 3.0 * TILE_H && at.devices.bottom() < area.bottom() && at.rigs.h >= 7.0 * ROW);
-        assert!(tile(at.devices, 1).right() <= at.devices.right() - 5.0, "beside the scroll bar");
+        for kind in Kind::ALL {
+            let area = Rect::new(0.0, 52.0, W, 580.0);
+            let at = parts(area, kind);
+            assert!(at.devices.h > 3.0 * TILE_H && at.devices.bottom() < area.bottom());
+            assert!(kind.is_effect() || at.rigs.h >= 7.0 * ROW && at.elsewhere.y >= at.devices.bottom());
+            assert!(tile(at.devices, 1).right() <= at.devices.right() - 5.0, "beside the scroll bar");
+            let cells: Vec<Rect> = (0..categories(kind).len()).map(|i| category_cell(at.categories, kind, i)).collect();
+            assert!(cells.iter().all(|c| c.right() <= at.categories.right() + 0.1 && c.bottom() <= at.categories.bottom() + 0.1));
+        }
         assert!(Category::ALL.into_iter().all(|c| typical(c).is_some_and(|m| m.category == c)));
     }
 }

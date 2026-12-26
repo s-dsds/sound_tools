@@ -238,14 +238,23 @@ impl Runner {
                 }
             }
         }
-        let soft = |e: End| matches!(e, End::Box(i) if soft[usize::from(i)]);
+        // Where nothing arrives but what has been faded on its way in, there is nothing left to fade.
+        let mut done = soft;
+        for _ in 0..BOXES {
+            for i in (0..BOXES).filter(|i| self.places[*i].came) {
+                let into = || new.iter().flatten().filter(|w| w.to == End::Box(i as u8));
+                let faded = |w: &Wire| matches!(w.from, End::Box(a) if done[usize::from(a)]);
+                done[i] |= into().next().is_some() && into().all(faded);
+            }
+        }
+        let is = |list: [bool; BOXES], e: End| matches!(e, End::Box(i) if list[usize::from(i)]);
         let gone = |e: End| matches!(e, End::Box(i) if !self.places[usize::from(i)].there);
         let jumps = self.wires.map(|w| {
             w.is_some_and(|w| match w.cable {
                 None => gone(w.to),
                 // One that has been there all the time only gets another gain.
                 Some(_) if w.gain > 0.0 || w.late => false,
-                Some(_) => if came(w.from) { soft(w.from) || came(w.to) } else { came(w.to) && !soft(w.to) },
+                Some(_) => if came(w.from) { is(done, w.from) || came(w.to) } else { came(w.to) && !is(soft, w.to) },
             })
         });
         for (w, jumps) in self.wires.iter_mut().zip(jumps) {

@@ -11,7 +11,7 @@
 //!   [`rigs`]: whole ones to start from. [`master`]: what comes after the rig.
 //! * [`effect`]: what an effect has instead of player, voices and master.
 //! * [`engine`]: notes in, sound out. [`mod@render`]: the same offline.
-//! * [`presets`]: the factory sounds.
+//! * [`presets`]: the factory sounds. [`takes`]: each of them recorded in two or three ways.
 //! * [`telemetry`]: what the editor shows of it. [`look`]: what it draws of a sound nobody plays yet.
 //!
 //! See docs/design/strings.md.
@@ -30,6 +30,7 @@ pub mod render;
 pub mod rig;
 pub mod rigs;
 mod scope;
+pub mod takes;
 pub mod telemetry;
 pub mod voices;
 
@@ -40,4 +41,5 @@ pub use patch::{Grooves, Patch};
 pub use presets::factory_patches;
 pub use render::{render, RenderNote};
 pub use rig::{Board, Rig, RigChange};
+pub use takes::{factory_take, Take};
 pub use telemetry::Telemetry;

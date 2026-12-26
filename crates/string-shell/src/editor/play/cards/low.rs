@@ -22,8 +22,8 @@ const POINTS: usize = 120;
 const UNDER: f32 = 33.0;
 
 /// How high the picture shows the loudest place of a box with its knobs in the middle; others go up to 1.85
-/// times as high.
-const LOUDEST: f32 = 0.53;
+/// times as high, and with a microphone right in front of it 2.8 times.
+const LOUDEST: f32 = 0.36;
 /// How much higher than the breath of the box its wood is, where that is drawn.
 const TIMBER: f32 = 4.8;
 
@@ -39,13 +39,19 @@ fn ramp(x: f32, from: f32, to: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// What is very loud comes closer to the top of the picture, and does not go through it.
+fn under_the_top(level: f32) -> f32 {
+    let over = (level - 0.7).max(0.0);
+    level - over + 0.3 * (1.0 - (-over / 0.3).exp())
+}
+
 impl Low<'_> {
     /// The strings and what holds them, without Weight.
     fn plain(&self, hz: f32) -> f32 {
         match &self.end.body {
             // A solid one passes everything on, the bottom and the top a little less.
             None => 0.62 * hz * hz / (hz * hz + 38.0 * 38.0) * (1.0 - 0.45 * ramp(hz, 200.0, 1800.0)),
-            Some(body) => LOUDEST * body.at(hz),
+            Some(body) => under_the_top(LOUDEST * body.at(hz)),
         }
     }
 
@@ -234,13 +240,13 @@ mod tests {
     #[test]
     fn the_box_has_room_in_the_picture_and_its_handles_too() {
         for size in [0.0, 0.5, 1.0f32] {
-            for (wood, air) in [(0.0, 0.0), (0.5, 0.5), (1.0, 1.0), (0.0, 1.0)] {
+            for (wood, air, near) in [(0.0, 0.0, 0.0), (0.5, 0.5, 0.0), (1.0, 1.0, 0.0), (0.0, 1.0, 0.0), (0.5, 0.5, 0.8), (0.6, 0.6, 1.0)] {
                 let mut values = defaults(Kind::Upright);
-                (values[SIZE], values[WOOD], values[AIR]) = (size, wood, air);
+                (values[SIZE], values[WOOD], values[AIR], values[BODY.at(body::NEAR)]) = (size, wood, air, near);
                 let body = BoxView::new(Kind::Upright, &values).unwrap();
                 let (breath, end) = (body.breath, LowEnd { weight: look::weight(), body: Some(body) });
                 let most = frequencies().map(|hz| Low { end: &end, weight: 1.0 }.at(hz)).fold(0.0, f32::max);
-                assert!((0.3..=1.0).contains(&most), "{size} {wood} {air}: {most}");
+                assert!((0.2..=1.1).contains(&most), "{size} {wood} {air} {near}: {most}");
                 assert!(breath > UNDER && TIMBER * breath < TO, "{size}: {breath}");
             }
         }
