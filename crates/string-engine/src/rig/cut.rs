@@ -6,10 +6,12 @@
 //! stay as open as they are, so what is thrown is heard, and what is sent all the time goes on softly.
 
 use super::graph::{End, Rig, BOXES, CABLES, INPUTS};
+use super::Knobs;
+use amp_kit::Category;
 
 /// As bits: cable 0, box 0 and so on.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Cut {
+pub(super) struct Cut {
     /// These cables close.
     pub cables: u32,
     /// These boxes give only what they add.
@@ -27,8 +29,48 @@ fn bit(e: End) -> u16 {
     }
 }
 
+/// What Drop does to a rig, for a picture of it: made of the same as the sound.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Dropped {
+    /// These cables close.
+    pub cables: [bool; CABLES],
+    /// These boxes echo or ring and are in the way of the dry sound: they give only what they add.
+    pub boxes: [bool; BOXES],
+}
+
+impl Rig {
+    /// What Drop closes with the knobs like this. If there is no way past an echo or a space, the cables of the
+    /// inputs, but for a throw.
+    pub fn dropped(&self, knobs: &Knobs) -> Dropped {
+        let cut = of(self, &self.plan().late, knobs);
+        let input = |i: usize| cut.inputs && self.cables[i].is_some_and(|c| matches!(c.from, End::Input(_)));
+        Dropped {
+            cables: std::array::from_fn(|i| cut.cables >> i & 1 == 1 || input(i)),
+            boxes: std::array::from_fn(|i| cut.alone >> i & 1 == 1),
+        }
+    }
+
+    /// The cables that Throw opens: those that lead into an echo, but for the way back in a loop.
+    pub fn thrown(&self) -> [bool; CABLES] {
+        let late = self.plan().late;
+        let echo = |e: End| matches!(e, End::Box(b) if self.device(b.into()).is_some_and(|m| m.category == Category::Echoes));
+        std::array::from_fn(|i| !late[i] && self.cables[i].is_some_and(|c| echo(c.to)))
+    }
+}
+
+/// What to close with the knobs like this.
+pub(super) fn of(rig: &Rig, late: &[bool; CABLES], knobs: &Knobs) -> Cut {
+    let (mut wet, mut mixed) = (0, 0);
+    for (i, knobs) in knobs.iter().enumerate() {
+        let Some(model) = rig.device(i).filter(|m| matches!(m.category, Category::Echoes | Category::Spaces)) else { continue };
+        wet |= u16::from(knobs[0] >= 0.5) << i;
+        mixed |= u16::from(model.knob("mix").is_none_or(|k| knobs[k + 1] < 0.995)) << i;
+    }
+    cut(rig, late, wet, mixed)
+}
+
 /// `wet`: the boxes that echo or ring and are on. `mixed`: those of them that let dry sound through as well.
-pub fn cut(rig: &Rig, late: &[bool; CABLES], wet: u16, mixed: u16) -> Cut {
+fn cut(rig: &Rig, late: &[bool; CABLES], wet: u16, mixed: u16) -> Cut {
     let all = || rig.cables.iter().zip(late).enumerate().filter_map(|(i, (c, late))| c.map(|c| (i, bit(c.from), bit(c.to), *late)));
     // From the output back to all that is heard, leaving out some cables.
     let heard = |without: u32| {
@@ -92,7 +134,7 @@ mod tests {
             board.rig.connect(from, to, 1.0).unwrap();
         }
         let bits = |is: &dyn Fn(&char) -> bool| names.iter().enumerate().filter(|(_, n)| is(n)).fold(0, |all, (i, _)| all | 1 << i);
-        let cut = cut(&board.rig, &board.rig.plan().late, bits(&|n| n.is_uppercase()), bits(&|n| mixed.contains(*n)));
+        let cut = super::cut(&board.rig, &board.rig.plan().late, bits(&|n| n.is_uppercase()), bits(&|n| mixed.contains(*n)));
         let closed = cables.split(' ').enumerate().filter(|(i, _)| cut.cables >> i & 1 == 1).map(|(_, c)| c.to_owned()).collect();
         (closed, names.iter().enumerate().filter(|(i, _)| cut.alone >> i & 1 == 1).map(|(_, n)| *n).collect(), cut.inputs)
     }

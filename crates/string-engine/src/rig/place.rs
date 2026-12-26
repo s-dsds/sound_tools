@@ -188,6 +188,11 @@ impl Place {
         !self.awake || (bridged || still(&self.unit)) && still(&self.old) && self.out.iter().chain(&self.before).all(quiet)
     }
 
+    /// It is an echo, and its loop is closed.
+    pub fn holds(&self) -> bool {
+        self.held && self.on && self.unit.as_ref().is_some_and(|u| u.model().category == amp_kit::Category::Echoes)
+    }
+
     /// One step. `most`: how far a fade gets in it.
     pub fn run(&mut self, x: &Stereo, now: &Now, most: f32) {
         if !std::mem::replace(&mut self.awake, true) {

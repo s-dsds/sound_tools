@@ -11,14 +11,13 @@
 //! Nothing allocates, frees or panics after [`Runner::new`] but [`RigChange::new`].
 
 use super::change::RigChange;
-use super::cut::{cut, Cut};
+use super::cut::{self, Cut};
 use super::graph::{self, End, Grip, Handle, Plan, Rig, BOXES, CABLES, HANDS, INPUTS};
 use super::pedal::Pedal;
 use super::place::Place;
 use super::shelf::{Now, Unit};
 use super::view::RigView;
 use super::{add, near, peak, quiet, Knobs, Stereo, FADE, KNOBS, SILENCE, STEP};
-use amp_kit::Category;
 use bass_fx::parts::soft;
 use dsp_kit::rates::RATE_BEATS;
 
@@ -139,7 +138,7 @@ impl Runner {
             most: (step / FADE).min(1.0) as f32,
             inputs: [0.0; INPUTS],
             view: RigView::default(),
-            fall: (-step / 0.01).exp() as f32,
+            fall: (-step / 0.03).exp() as f32,
             open: [0.0; BOXES],
         }
     }
@@ -199,12 +198,12 @@ impl Runner {
     /// The new cables join the old ones.
     fn rewire(&mut self) {
         self.wires.iter_mut().flatten().for_each(|w| w.cable = None);
-        let echoes = |e: End| matches!(e, End::Box(b) if self.rig.device(b.into()).is_some_and(|m| m.category == Category::Echoes));
+        let thrown = self.rig.thrown();
         for (i, cable) in self.rig.cables.iter().enumerate() {
             let Some(c) = cable else { continue };
             let late = self.plan.late[i];
             let same = |w: &&mut Wire| w.cable.is_none() && w.late == late && w.ends() == (c.from, c.to);
-            let throws = !late && echoes(c.to);
+            let throws = thrown[i];
             if let Some(w) = self.wires.iter_mut().flatten().find(same) {
                 (w.cable, w.throws, w.jumps) = (Some(i as u8), throws, false);
             } else if let Some(free) = self.wires.iter_mut().find(|w| w.is_none()) {
@@ -371,6 +370,14 @@ impl Runner {
         self.thrown = on;
     }
 
+    /// Nothing sounds, and nothing is worked out until it does: the levels of the window go down.
+    pub fn rest(&mut self) {
+        self.view.cables = [0.0; CABLES];
+        for v in &mut self.view.boxes {
+            (v.input, v.output, v.held) = (0.0, 0.0, 0.0);
+        }
+    }
+
     /// Nothing left to ring.
     pub fn idle(&self) -> bool {
         self.places.iter().all(Place::idle)
@@ -462,11 +469,7 @@ impl Runner {
     /// What the pads of a desk do to the boxes.
     fn drop(&mut self, m: &Moment) {
         // Looked up in every step of a drop: a switch, a Mix or a cable may change meanwhile.
-        self.cut = m.drop.then(|| {
-            let bits = |is: &dyn Fn(&Place) -> bool| self.places.iter().enumerate().filter(|(_, p)| is(p)).fold(0, |all, (i, _)| all | 1 << i);
-            let wet = |p: &Place| p.there && p.on && p.unit.as_ref().is_some_and(Unit::space);
-            cut(&self.rig, &self.plan.late, bits(&wet), bits(&|p| p.unit.as_ref().is_some_and(|u| !u.wet())))
-        });
+        self.cut = m.drop.then(|| cut::of(&self.rig, &self.plan.late, &self.knobs));
         for (i, place) in self.places.iter_mut().enumerate() {
             place.held = m.hold;
             place.alone = self.cut.is_some_and(|cut| cut.alone >> i & 1 == 1);
@@ -522,7 +525,9 @@ impl Runner {
             *v = (*v * self.fall).max(from * w.gain);
         }
         for ((place, view), open) in self.places.iter().zip(&mut self.view.boxes).zip(&mut self.open) {
-            view.input = (view.input * self.fall).max(place.input);
+            // Held, an echo hears nothing.
+            let input = if place.holds() { 0.0 } else { place.input };
+            view.input = (view.input * self.fall).max(input);
             view.output = (view.output * self.fall).max(place.output);
             let squeezes = place.unit.as_ref().is_some_and(|u| u.model().key == "squeeze");
             if squeezes && view.input > 1e-3 && place.on {

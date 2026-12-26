@@ -34,6 +34,8 @@ const RIG: f32 = 6.0;
 
 /// Silent for this long, in seconds, the engine goes to sleep.
 const SLEEP: f64 = 0.03;
+/// How hard the pad of an effect kicks: a crash that stands beside a mix, not on top of it.
+const BOOT: f32 = 0.4;
 /// Fade of `all_off`.
 const OFF: f64 = 0.004;
 /// Time constant of the wheels, which come in coarse steps.
@@ -162,7 +164,7 @@ impl Engine {
     /// Plain values of all parameters. Cheap when they are the ones it has.
     pub fn set_values(&mut self, values: &Values) {
         if self.take_values(values) {
-            (0..BOXES as u8).for_each(|place| self.kick(place, 1.0));
+            (0..BOXES as u8).for_each(|place| self.kick(place, BOOT));
         }
     }
 
@@ -370,6 +372,7 @@ impl Engine {
         (self.asleep, self.stale, self.silent) = (true, false, 0);
         (self.out, self.peak) = ([SILENCE; 2], [0.0; 2]);
         self.scope.clear();
+        self.rig.rest();
         if let Source::Line(line) = &mut self.source {
             line.peak = [0.0; 2];
         }
@@ -454,7 +457,9 @@ impl Engine {
             Source::Line(line) => {
                 let s = line.settings;
                 let now = Moment { hands, throw: s.throw, drop: s.drop, hold: s.hold, ..Moment::at(now) };
-                rig.process(&now, &[line.give(), [SILENCE; 2]], &mut self.out);
+                // It has no microphone of its own: a rig that listens to one hears the same.
+                let x = line.give();
+                rig.process(&now, &[x, x], &mut self.out);
                 line.finish(&mut self.out);
             }
         }

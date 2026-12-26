@@ -34,6 +34,7 @@ pub fn keys(kind: Kind) -> &'static [u8] {
         // A minor and a dominant ninth on E without its root: what these guitars play all day.
         Kind::Offbeat => &[57, 60, 64],
         Kind::Wacka => &[56, 62, 66, 71],
+        Kind::Dubwise => &[],
     }
 }
 

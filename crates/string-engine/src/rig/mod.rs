@@ -33,6 +33,7 @@ pub mod words;
 pub use amp_kit::{Category, Gesture};
 pub use board::Board;
 pub use change::RigChange;
+pub use cut::Dropped;
 pub use graph::{Cable, DeviceBox, End, Grip, Handle, Name, Plan, Rig, BOXES, CABLES, HANDS, INPUTS, KNOBS};
 pub use run::{Moment, Runner};
 pub use shelf::{model, models, row, Model, Unit};

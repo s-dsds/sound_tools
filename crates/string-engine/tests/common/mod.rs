@@ -36,6 +36,7 @@ pub fn dry(kind: Kind) -> Patch {
         Kind::Upright => p,
         Kind::Offbeat => p.with("pickup_hum", 0.0).with("spring_on", 0.0),
         Kind::Wacka | Kind::Roots => p.with("pickup_hum", 0.0),
+        Kind::Dubwise => p,
     }
 }
 

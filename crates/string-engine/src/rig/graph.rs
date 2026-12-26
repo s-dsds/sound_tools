@@ -9,7 +9,8 @@ pub use amp_kit::KNOBS;
 /// Places for boxes.
 pub const BOXES: usize = 12;
 pub const CABLES: usize = 24;
-/// The cable of the instrument, and the microphone in front of it (Upright only; silent on others).
+/// The cable of the instrument, and the microphone in front of it (Upright only; silent on others, and in an effect the
+/// same sound again).
 pub const INPUTS: usize = 2;
 /// Things a player moves besides the strings: the wheel, and the pressure on the keys.
 pub const HANDS: usize = 2;

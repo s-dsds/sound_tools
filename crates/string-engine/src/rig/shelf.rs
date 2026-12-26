@@ -206,11 +206,6 @@ impl Unit {
         }
     }
 
-    /// It echoes or rings.
-    pub(super) fn space(&self) -> bool {
-        matches!(self.model.category, Category::Echoes | Category::Spaces)
-    }
-
     /// It has springs.
     pub(super) fn kicks(&self) -> bool {
         self.model.wants(Gesture::Kick)
