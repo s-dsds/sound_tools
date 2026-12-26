@@ -13,11 +13,14 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("groove_feel", 11.0), ("groove_vary", 0.03), ("groove_ghosts", 0.4), ("master_width", 0.1)])
             // The thumb goes nearer to the neck than a finger does, and would lose the second partial there.
             .only("round", |p| p.all(&[("hand_place", 0.9), ("hand_hard", 0.38), ("strings_bright", 0.5), ("desk_mid", 8.0)]))
-            .only("wood", |p| p.all(&[("hand_place", 0.8), ("hand_hard", 0.72), ("strings_bright", 0.5), ("pickup_tone", 0.85)]))
+            .only("wood", |p| {
+                p.all(&[("hand_place", 0.8), ("hand_hard", 0.75), ("strings_bright", 0.75), ("pickup_tone", 1.0)])
+                    .all(&[("amp_drive", 0.66), ("amp_mid", 0.9)])
+            })
     };
     vec![
         // The one to play first: a thumb, a desk and a slow machine. 66 to 76 bpm.
-        version("Thumb and Tape", [-0.4, 1.8])
+        version("Thumb and Tape", [-0.4, 1.5])
             .plays(
                 0,
                 "Answers itself",
@@ -67,7 +70,7 @@ pub fn all(take: usize) -> Vec<Patch> {
                  . . . . . . . . . . . . thumb:low_fifth*78=1.7 . thumb:low_seventh*82=1.7 .",
             ),
         // Foam under the strings, and never a note where you look for it. The drum has the three. 62 to 74 bpm.
-        version("Hold the One", [-1.0, 1.8])
+        version("Hold the One", [-1.0, 1.5])
             .pick("play_press", "Mute")
             .all(&[("groove_feel", 15.0), ("hand_release", 60.0)])
             .only("round", |p| p.all(&[("hand_mute", 0.12), ("strings_sustain", 0.6), ("desk_mid_hz", 200.0), ("desk_mid", 9.0)]))
@@ -118,7 +121,7 @@ pub fn all(take: usize) -> Vec<Patch> {
                  thumb:root*94=2.7 . . . . . . . | . . . . . . . . thumb:root*88=2.7 . . . . . . .",
             ),
         // One foot after the other, all night. Hardly late, squeezed flat. 68 to 78 bpm, or twice that.
-        version("Steady Boots", [-4.2, 0.4])
+        version("Steady Boots", [-4.2, -0.1])
             .pick("play_style", "Finger")
             .pick("play_wheel", "Tone")
             .all(&[("groove_feel", 4.0), ("groove_vary", 0.0), ("hand_release", 70.0)])
@@ -179,11 +182,11 @@ pub fn all(take: usize) -> Vec<Patch> {
                  finger:octave*88=1.6 . finger:seventh*82=1.6 . finger:root*88=3.4 . . .",
             ),
         // The water goes out and the whole beach moves. Below the note, not above it. 60 to 72 bpm.
-        version("Low Tide", [-2.7, 1.8])
+        version("Low Tide", [-2.3, 1.5])
             .all(&[("groove_feel", 16.0), ("groove_vary", 0.0), ("hand_release", 160.0), ("master_width", 0.0)])
             .only("round", |p| {
                 p.all(&[("hand_hard", 0.25), ("strings_bright", 0.42), ("strings_sustain", 0.9), ("pickup_tone", 0.3)])
-                    .all(&[("master_weight", 0.45), ("comp_amount", 0.6), ("desk_low", -1.0), ("desk_mid_hz", 200.0)])
+                    .all(&[("master_weight", 0.45), ("comp_amount", 0.6), ("desk_low", -2.0), ("desk_mid_hz", 200.0)])
             })
             .plays(
                 0,
@@ -221,7 +224,7 @@ pub fn all(take: usize) -> Vec<Patch> {
                  . . . . . . . . thumb:low_seventh*88=5.7 . . . . . thumb:low_fifth*80=1.7 .",
             ),
         // A small loudspeaker on a shelf, and still you know the tune: the middle of the note is in front. 70 to 82 bpm.
-        version("Night Transmitter", [-2.0, 0.4])
+        version("Night Transmitter", [-2.0, -0.1])
             .pick("play_style", "Finger")
             .pick("play_wheel", "Tone")
             .all(&[("groove_feel", 8.0), ("groove_vary", 0.05), ("hand_release", 80.0)])
@@ -271,7 +274,7 @@ pub fn all(take: usize) -> Vec<Patch> {
                  . . . . finger:low_fifth*82=1.7 . finger:low_seventh*82=1.7 . finger:root*90=7.6 . . . . . . .",
             ),
         // Shoulder to shoulder where there is no room to dance. Short, warm, three against four. 78 to 90 bpm.
-        version("Back Room Rub", [-4.9, 0.4])
+        version("Back Room Rub", [-4.9, -0.1])
             .pick("play_style", "Finger")
             .pick("play_press", "Dig")
             .all(&[("groove_feel", 6.0), ("groove_vary", 0.05), ("groove_ghosts", 0.5), ("hand_release", 45.0)])
@@ -323,7 +326,7 @@ pub fn all(take: usize) -> Vec<Patch> {
                  finger:third*88=1.6 . . . finger:low_seventh*82=1.5 . . .",
             ),
         // The machine runs a little uneven and nobody minds: every note leans into the next. 60 to 72 bpm.
-        version("Slow Reel", [-0.4, 1.8])
+        version("Slow Reel", [-0.4, 1.5])
             .all(&[("groove_feel", 14.0), ("hand_release", 200.0), ("play_slide", 160.0), ("play_legato", 2.0)])
             .all(&[("play_vibrato", 0.1), ("play_vib_rate", 4.6)])
             .only("round", |p| {
@@ -372,7 +375,6 @@ pub fn all(take: usize) -> Vec<Patch> {
                     .all(&[("hand_place", 1.0), ("hand_hard", 0.5), ("strings_bright", 0.6), ("strings_sustain", 0.5)])
                     .all(&[("pickup_tone", 0.6), ("desk_mid_hz", 300.0), ("desk_mid", 6.0)])
             })
-            .only("wood", |p| p.pick("pickup_select", "Hollow body"))
             .plays(
                 0,
                 "Kettle",

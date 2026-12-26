@@ -407,7 +407,7 @@ fn starts(kind: Kind, take: usize) -> Vec<(&'static str, f32)> {
                 &[
                     ("hand_place", 0.42), ("hand_hard", 0.28), ("strings_bright", 0.4), ("strings_action", 0.44), ("play_noise", 0.5),
                     ("body_size", 0.46), ("body_air", 0.6), ("body_wood", 0.6), ("body_distance", 0.05), ("body_near", 0.75),
-                    ("body_blend", 0.42), ("strings_sustain", 0.6), ("master_volume", -9.0),
+                    ("body_blend", 0.42), ("strings_sustain", 0.6), ("master_volume", -8.0),
                 ],
                 // Pickup: a third of it is the force under the bridge.
                 &[
@@ -418,7 +418,7 @@ fn starts(kind: Kind, take: usize) -> Vec<(&'static str, f32)> {
                 // growl, and every note slaps; a little less, and none does.
                 &[
                     ("hand_place", 0.4), ("hand_hard", 0.4), ("strings_bright", 0.48), ("strings_action", 0.46), ("play_noise", 0.55),
-                    ("body_air", 0.42), ("body_blend", 0.6), ("master_volume", -0.2),
+                    ("body_air", 0.42), ("body_blend", 0.6), ("master_volume", -2.0),
                 ],
             ],
         ),
@@ -430,11 +430,11 @@ fn starts(kind: Kind, take: usize) -> Vec<(&'static str, f32)> {
             &[
                 &[
                     ("hand_place", 0.62), ("hand_hard", 0.7), ("strings_bright", 0.5), ("pickup_tone", 0.85),
-                    ("pickup_cable", 0.75), ("master_volume", -3.1),
+                    ("pickup_cable", 0.75), ("master_volume", -4.1),
                 ],
                 &[
                     ("hand_place", 0.58), ("hand_hard", 0.62), ("strings_bright", 0.42), ("pickup_tone", 0.87),
-                    ("pickup_cable", 0.4), ("master_volume", 0.0),
+                    ("pickup_cable", 0.4), ("master_volume", -1.7),
                 ],
             ],
         ),
@@ -447,11 +447,11 @@ fn starts(kind: Kind, take: usize) -> Vec<(&'static str, f32)> {
             &[
                 &[
                     ("hand_place", 0.55), ("hand_hard", 0.68), ("strings_bright", 0.55), ("pickup_tone", 1.0),
-                    ("pickup_cable", 0.75), ("master_volume", -2.6),
+                    ("pickup_cable", 0.75), ("master_volume", -3.6),
                 ],
                 &[
                     ("hand_place", 0.5), ("hand_hard", 0.6), ("strings_bright", 0.38), ("pickup_tone", 0.95),
-                    ("pickup_cable", 0.4), ("master_volume", -1.1),
+                    ("pickup_cable", 0.4), ("master_volume", -1.6),
                 ],
             ],
         ),

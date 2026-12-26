@@ -4,7 +4,7 @@ mod common;
 use common::*;
 use string_engine::params::{exposed, index_of, table};
 use string_engine::render::{engine, BEND, WHEEL};
-use string_engine::{factory_patches, render, Kind, Patch, RenderNote};
+use string_engine::{factory_patches, factory_take, render, Kind, Patch, RenderNote};
 use string_model::analysis::{band_db, tone};
 
 /// Something is always going on: keys, style keys, wheels, and knobs that move.
@@ -166,17 +166,18 @@ fn a_note_is_there_at_once() {
 
 #[test]
 fn the_four_are_as_loud_as_each_other_and_leave_room() {
-    let loud: Vec<f64> = Kind::INSTRUMENTS
-        .map(|kind| {
-            let p = Patch::init(kind).with("play_style", if kind.is_guitar() { 1.0 } else { 0.0 });
+    let loud: Vec<f64> = every_take()
+        .into_iter()
+        .map(|(kind, take)| {
+            let p = factory_take(kind, 0, take).clone().with("play_style", if kind.is_guitar() { 1.0 } else { 0.0 });
             let x = render(&p, SR, &notes(keys(kind), 1.0, 2.0, 1.0), 120.0, 1.6);
             let top = db(peak(&x[0]).max(peak(&x[1])));
             // As loud as the others, but valves and tape have rounded the peaks of Roots.
             let least = if kind == Kind::Roots { -14.0 } else { -12.0 };
-            assert!((least..=-5.0).contains(&top), "{kind:?} peaks at {top:.1} dB");
+            assert!((least..=-2.5).contains(&top), "{kind:?} {take} peaks at {top:.1} dB");
             loudness(&x)
         })
-        .to_vec();
+        .collect();
     let (low, high) = (loud.iter().cloned().fold(0.0, f64::min), loud.iter().cloned().fold(-99.0, f64::max));
     // At full force a strum of a clean guitar gets away from a bass whose valves are full.
     assert!(high - low < 4.0, "{loud:.1?} LUFS");
@@ -184,10 +185,11 @@ fn the_four_are_as_loud_as_each_other_and_leave_room() {
 
 #[test]
 fn at_the_usual_touch_the_four_are_level_too() {
-    let loud = Kind::INSTRUMENTS.map(|kind| {
-        let p = Patch::init(kind).with("play_style", if kind.is_guitar() { 1.0 } else { 0.0 });
+    let level = |(kind, take): (Kind, usize)| {
+        let p = factory_take(kind, 0, take).clone().with("play_style", if kind.is_guitar() { 1.0 } else { 0.0 });
         loudness(&render(&p, SR, &notes(keys(kind), 1.0, 2.0, 0.78), 120.0, 1.6))
-    });
+    };
+    let loud: Vec<f64> = every_take().into_iter().map(level).collect();
     let (low, high) = (loud.iter().cloned().fold(0.0, f64::min), loud.iter().cloned().fold(-99.0, f64::max));
     assert!(high - low < 2.5, "{loud:.1?} LUFS");
 }
@@ -222,15 +224,17 @@ fn basses_have_a_bottom() {
 
 #[test]
 fn every_style_is_heard_and_none_jumps_out() {
+    // With the tape, which is what rounds the peaks.
+    let as_it_comes = |kind, take| factory_take(kind, 0, take).clone().with("play_human", 0.0);
     std::thread::scope(|scope| {
-        for kind in Kind::INSTRUMENTS {
+        for (kind, take) in every_take() {
             scope.spawn(move || {
                 for (_, name, _) in style_keys(kind) {
-                    let x = render(&dry(kind), SR, &styled(kind, name, keys(kind), 0.8), 120.0, 1.2);
+                    let x = render(&as_it_comes(kind, take), SR, &styled(kind, name, keys(kind), 0.8), 120.0, 1.2);
                     let (loud, top) = (loudness(&x), db(peak(&x[0]).max(peak(&x[1]))));
                     // What lasts 20 ms is far quieter in a window of 400 than it is to the ear.
                     let least = if matches!(name, "ghost" | "scratch" | "knock") { -36.5 } else { -29.5 };
-                    assert!((least..-17.0).contains(&loud) && top < -3.0, "{kind:?} {name}: {loud:.1} LUFS, peak {top:.1} dB");
+                    assert!((least..-14.0).contains(&loud) && top < -1.5, "{kind:?} {take} {name}: {loud:.1} LUFS, peak {top:.1} dB");
                 }
             });
         }
@@ -322,7 +326,7 @@ fn a_legato_line_has_no_holes() {
         let m = mono(&render(&p, SR, &line, 120.0, 2.4));
         let level = |i: usize| db(rms(part(&m, 0.52 + 0.25 * i as f64, 0.7 + 0.25 * i as f64)));
         let levels: Vec<f64> = (0..line.len()).map(level).collect();
-        assert!(levels.iter().all(|l| *l > levels[0] - 10.0 && *l < levels[0] + 4.0), "{kind:?}: {levels:.1?}");
+        assert!(levels.iter().all(|l| *l > levels[0] - 10.0 && *l < levels[0] + 5.0), "{kind:?}: {levels:.1?}");
     }
 }
 

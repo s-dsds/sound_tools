@@ -51,8 +51,8 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("wah_pedal", 0.45), ("wah_depth", 0.85), ("wah_reso", 0.6), ("wah_heel", 380.0), ("wah_toe", 2600.0)])
             .all(&[("hand_release", 300.0), ("chord_strum", 16.0), ("strings_sustain", 0.75), ("groove_ghosts", 0.45)])
             .all(&[("groove_feel", 6.0)])
-            .with("master_clip", 0.6)
-            .loud([-9.3, -8.4])
+            .with("master_clip", 0.9)
+            .loud([-13.8, -12.4])
             .plays(
                 0,
                 "Tide",
@@ -260,8 +260,8 @@ pub fn all(take: usize) -> Vec<Patch> {
             .unit("phaser", &[("rate", 0.12), ("depth", 0.55), ("feedback", 0.05), ("mix", 0.35)])
             .all(&[("amp_drive", 0.1), ("amp_bass", 0.45), ("strings_sustain", 0.7), ("groove_feel", 12.0)])
             .all(&[("play_velocity", 0.5)])
-            .with("master_clip", 0.6)
-            .loud([-12.1, -8.9])
+            .with("master_clip", 1.0)
+            .loud([-15.0, -13.6])
             .plays(
                 0,
                 "Pull the curtain",

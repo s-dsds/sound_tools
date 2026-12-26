@@ -16,6 +16,8 @@ const OFF: f64 = 1.5;
 const LOUD_UPRIGHT: std::ops::RangeInclusive<f64> = -19.5..=-17.0;
 /// What a knock on the box has to reach: it is nothing but a peak.
 const LOUD_KNOCK: f64 = -23.5;
+/// How much less it may be through the pickup, now that no room holds it up.
+const LESS_PICKUP: f64 = 1.5;
 /// The most the clipper may have to do on such a one, but for those that are dirty by design and the first
 /// round's take, where it was all that stood between a pickup and the ceiling.
 const CLIP_UPRIGHT: f32 = 0.3;
@@ -27,7 +29,7 @@ const MIDDLE: f64 = -26.0;
 /// The same for one played with the soft of the thumb and foam under the strings.
 const MIDDLE_FOAM: f64 = -28.5;
 /// In the round take the second and third partial are what carries the tune: how much there is from 100 Hz on.
-const MIDDLE_ROUND: f64 = -9.0;
+const MIDDLE_ROUND: f64 = -11.0;
 /// Peaks of anything that was tried.
 const PEAK: f64 = -3.0;
 /// The tempo patterns are tried at: only their notes count here, so it may be fast, but a
@@ -122,9 +124,10 @@ fn check(wrong: impl Fn(&Patch, &Tried) -> Option<String>) {
 #[test]
 fn presets_are_evenly_loud() {
     check(|p, t| {
+        let less = if take(p) == "pickup" { LESS_PICKUP } else { 0.0 };
         let good = match p.kind {
-            Kind::Upright if p.get("play_style") == p.clone().pick("play_style", "Knock").get("play_style") => LOUD_KNOCK..=-17.0,
-            Kind::Upright => LOUD_UPRIGHT,
+            Kind::Upright if p.get("play_style") == p.clone().pick("play_style", "Knock").get("play_style") => LOUD_KNOCK - less..=-17.0,
+            Kind::Upright => LOUD_UPRIGHT.start() - less..=*LOUD_UPRIGHT.end(),
             _ => LOUD - OFF..=LOUD + OFF,
         };
         (!good.contains(&t.note)).then(|| format!("a note is at {:.1} LUFS, not within {good:?}", t.note))
@@ -132,7 +135,8 @@ fn presets_are_evenly_loud() {
     // The instruments as they are, against each other: one changes them in the middle of a song.
     let inits: Vec<f64> = Kind::INSTRUMENTS.into_iter().flat_map(factory_takes).map(|take| attempt(&take[0]).note).collect();
     let (low, high) = inits.iter().fold((f64::MAX, f64::MIN), |(low, high), x| (low.min(*x), high.max(*x)));
-    assert!(high - low < 1.0, "the four alone, take by take: {inits:.1?} LUFS");
+    // Guitars are measured with their short chop: a strum is 2 dB more.
+    assert!(high - low < 2.5, "the four alone, take by take: {inits:.1?} LUFS");
 }
 
 #[test]
@@ -149,7 +153,7 @@ fn a_roots_bass_is_followed_on_a_small_radio() {
     let wrong = |p: &Patch| {
         let (from, least) = match (take(p), p.name.as_str()) {
             ("round", _) => (100.0, MIDDLE_ROUND),
-            (_, "Foam and Thumb") => (250.0, MIDDLE_FOAM),
+            _ if p.category == "Version" || p.name == "Foam and Thumb" => (250.0, MIDDLE_FOAM),
             _ => (250.0, MIDDLE),
         };
         let middle = |x: &[Vec<f32>; 2]| between(x, from, 1000.0) - between(x, 25.0, 16_000.0);

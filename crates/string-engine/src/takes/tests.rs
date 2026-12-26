@@ -122,7 +122,12 @@ fn boxes_and_cables_of_ones_own_go_along() {
         for way in wired(&factory.rig) {
             assert!(ways.contains(&way), "{kind:?} lost {way:?}");
         }
-        assert_eq!(ways.len(), wired(&factory.rig).len() + 2, "{kind:?} {ways:?}");
+        // It hears what the box it stood behind heard: an Upright has two ways to the output where a tape was.
+        let (into, out) = ("tape_echo", "Output");
+        let heard: Vec<&String> = ways.iter().filter(|w| w.1 == into).map(|w| &w.0).collect();
+        let last: Vec<String> = wired(&factory.rig).into_iter().filter(|w| w.1 == out).map(|w| w.0).collect();
+        assert!(!heard.is_empty() && heard.iter().all(|from| last.contains(from)), "{kind:?} {ways:?}");
+        assert_eq!(ways.len(), wired(&factory.rig).len() + heard.len() + 1, "{kind:?} {ways:?}");
         assert!(ways.contains(&("tape_echo".into(), "Output".into())));
         // Everything after that goes back the same way.
         assert_eq!(wired(&other.in_take(0).unwrap().rig), wired(&mine.rig), "{kind:?}");
