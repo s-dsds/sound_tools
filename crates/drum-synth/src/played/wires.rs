@@ -49,22 +49,22 @@ impl Wires {
         self.last = [0.0; LANES];
         self.busy = 0.0;
         // All strands together weigh some 7 g; fewer strands, less weight.
-        let mass = 0.0075 * amount / (ROWS * LANES) as f32;
+        let mass = 0.0079 * amount / (ROWS * LANES) as f32;
         // Metres per second squared with which a strand is pulled back.
-        let pull = 22.0 * (16.0f32).powf(strainer) * pitch * pitch;
+        let pull = 42.0 * (16.0f32).powf(strainer) * pitch * pitch;
         for row in &mut self.rows[..self.used] {
             for l in 0..LANES {
                 let vary = |rng: &mut Rng, by: f32| (rng.noise() * by).exp();
                 let m = mass * vary(rng, 0.35);
                 // How long a strand touches when it hits: a tenth of a millisecond or so.
-                let touch = 1.2e-4 * vary(rng, 0.5);
+                let touch = 1.15e-4 * vary(rng, 0.5);
                 let w = std::f32::consts::PI / touch;
-                let own = 2.0 * std::f32::consts::PI * 70.0 * vary(rng, 0.6);
+                let own = 2.0 * std::f32::consts::PI * 57.0 * vary(rng, 0.6);
                 row.light[l] = 1.0 / m;
                 row.spring[l] = m * w * w;
-                row.drag[l] = 2.0 * 0.16 * m * w;
+                row.drag[l] = 2.0 * 0.022 * m * w;
                 row.own[l] = own * own;
-                row.pull[l] = m * pull * vary(rng, 0.5);
+                row.pull[l] = m * pull * vary(rng, 0.9);
                 row.y[l] = -row.pull[l] / row.spring[l];
                 row.v[l] = 0.0;
             }

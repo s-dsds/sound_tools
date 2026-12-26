@@ -14,7 +14,8 @@ pub struct Hitter {
     pub loss: f32,
     /// Metres per second when it lands.
     pub speed: f32,
-    /// Newtons that keep pressing it on, and how long (seconds) before they let go.
+    /// Newtons that keep pressing it on, and how long (seconds) until they have let go, which they
+    /// do little by little: a foot that jumped off would be a second blow.
     pub press: f32,
     pub hold: f32,
 }
@@ -37,6 +38,9 @@ pub struct Contact {
     away: f32,
     over: bool,
 }
+
+/// Newtons per metre per second that a foot takes for every newton with which it presses.
+const FOOT: f32 = 1.2;
 
 /// A stick that has been off the drum for so long (seconds) is back in the hand.
 const GONE: f32 = 0.012;
@@ -66,9 +70,11 @@ impl Contact {
             return 0.0;
         }
         let w = &self.what;
-        let press = if self.left > 0.0 { w.press } else { 0.0 };
+        let press = if self.left > 0.0 { w.press * (1.4 * self.left / w.hold).min(1.0).powi(2) } else { 0.0 };
         self.left -= self.dt;
-        self.v += press * self.dt / w.mass;
+        // The foot that presses is heavy and soft: it does not let the thing jump about.
+        let limp = FOOT * press * (self.age * 125.0).min(1.0);
+        self.v = (self.v + press * self.dt / w.mass) / (1.0 + limp * self.dt / w.mass);
         let next = self.z + self.v * self.dt;
         let free = next - drum;
         let force = if free > 0.0 {

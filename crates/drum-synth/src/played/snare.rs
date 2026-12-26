@@ -17,9 +17,9 @@ const SHELL_METAL: [(f32, f32, f32); 6] =
 
 pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut Rng) -> Drum {
     let pitch = strike.pitch as f32;
-    let hz = 178.0 * pitch;
-    let top = Head { weight: 0.36, hz, decay: v[DECAY], dull: 0.006, muffle: v[MUFFLE] };
-    let bottom = Head { weight: 0.11, hz: 215.0 * blend(0.75, 1.5, v[BOTTOM]) * pitch.powf(0.7), decay: v[DECAY] * 1.3, dull: 0.005, muffle: 0.12 };
+    let hz = 168.0 * pitch;
+    let top = Head { weight: 0.36, hz, decay: v[DECAY], dull: 0.0035, muffle: v[MUFFLE] };
+    let bottom = Head { weight: 0.11, hz: 210.0 * blend(0.75, 1.5, v[BOTTOM]) * pitch.powf(0.7), decay: v[DECAY] * 1.25, dull: 0.006, muffle: 0.02 };
     let (place, angle) = aim(strike, v[PLACE], rng);
     let hard = v[TIP];
     let hitter = Hitter {
@@ -27,7 +27,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         spring: blend(1.5e5, 1.5e6, hard),
         hardening: blend(2.0e9, 3.0e10, hard),
         loss: 0.05,
-        speed: speed(strike, 6.5),
+        speed: speed(strike, 7.8),
         press: 0.0,
         hold: 0.0,
     };
@@ -49,7 +49,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         top_modes: 88,
         bottom_modes: 96,
         hoop: 0.5,
-        near: Near { top: 1.0, bottom: 1.6, spot: 0.3, out: 0.7, up: 0.045 },
+        near: Near { top: 1.0, bottom: 0.55, spot: 0.2, out: 0.7, up: 0.045 },
         shell: &shell,
     };
     let play = Playing {
@@ -59,7 +59,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
             (what, 0.0006 * rng.unit())
         }),
         wires: Some((v[WIRES], v[STRAINER], pitch)),
-        stretch: 8.0 * v[BEND],
+        stretch: 5.6 * v[BEND],
         gain: (db(v[LEVEL]) * 0.004, db(v[LEVEL]) * 0.05),
         mic: v[MIC],
         drive: v[DRIVE],

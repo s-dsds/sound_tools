@@ -338,15 +338,15 @@ impl Bank {
         }
     }
 
-    /// The energy of these groups that is in their displacement, in joules.
+    /// How much these groups are bent on average over a swing, in joules.
     pub fn strain(&self, groups: Range<usize>) -> f32 {
         let mut a = [0.0f32; LANES];
         for g in &self.groups[groups] {
             for l in 0..LANES {
-                a[l] += g.im[l] * g.im[l];
+                a[l] += g.im[l] * g.im[l] + g.re[l] * g.re[l];
             }
         }
-        0.5 * sum(&a)
+        0.25 * sum(&a)
     }
 
     /// About how loud the bank can still get. Modes that have died away are set to nothing, before

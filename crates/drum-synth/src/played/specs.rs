@@ -60,16 +60,16 @@ pub mod kick {
 pub const KICK: [Spec; 13] = [
     tune("How tight the heads are; 0 is where a drum of this size sits well."),
     size(16.0, 26.0, 22.0, "Across the head: small is quick and round, large is slow and deep."),
-    decay(0.08, 1.5, 0.3, "How long the low note rings if nothing lies on the head."),
+    decay(0.08, 1.5, 0.55, "How long the low note rings if nothing lies on the head."),
     percent("muffle", "Pillow", 0.6, "What lies against the head: it takes the high notes first, then the ring."),
-    percent("front", "Front head", 0.35, "Off, with a hole in it, or closed: closed is rounder and rings on."),
-    percent("beater", "Beater", 0.4, "What hits it: soft lamb's wool, felt, hard felt, then wood."),
-    percent("bury", "Bury", 0.5, "Whether the beater jumps back or is left on the head, which chokes the note."),
-    percent("place", "Place", 0.15, "Where the beater lands: the middle is all weight, further out has more note."),
+    percent("front", "Front head", 0.22, "Off, with a hole in it, or closed: closed is rounder and rings on."),
+    percent("beater", "Beater", 0.32, "What hits it: soft lamb's wool, felt, hard felt, then wood."),
+    percent("bury", "Bury", 0.45, "Whether the beater jumps back or is left on the head, which chokes the note."),
+    percent("place", "Place", 0.16, "Where the beater lands: the middle is all weight, further out has more note."),
     percent("bend", "Bend", 0.35, "How much a hard hit stretches the head, so that it starts sharp and falls."),
-    percent("slap", "Slap", 0.5, "How near a microphone is to the beater: the knock on top of the weight."),
-    mic(0.15),
-    drive(0.2),
+    percent("slap", "Slap", 0.3, "How near a microphone is to the beater: the knock on top of the weight."),
+    mic(0.32),
+    drive(0.15),
     LEVEL,
 ];
 
@@ -96,8 +96,8 @@ pub const WITH: [&str; 3] = ["Stick", "Brush tap", "Brush sweep"];
 
 pub const SNARE: [Spec; 16] = [
     tune("How tight the top head is; 0 is a medium 14-inch drum."),
-    decay(0.06, 2.0, 0.6, "How long the heads ring if nothing lies on them."),
-    percent("muffle", "Muffle", 0.45, "Tape or a wallet on the head: it takes the high rings first, then the note."),
+    decay(0.06, 2.0, 0.95, "How long the heads ring if nothing lies on them."),
+    percent("muffle", "Muffle", 0.4, "Tape or a wallet on the head: it takes the high rings first, then the note."),
     Spec {
         key: "depth",
         name: "Depth",
@@ -113,11 +113,11 @@ pub const SNARE: [Spec; 16] = [
     percent("strainer", "Strainer", 0.45, "How firmly the wires are pulled up: loose rattles on, tight stops at once."),
     choice("with", "Hit with", &WITH, "A stick, or wire brushes tapped or drawn across the head."),
     percent("rim", "Rim", 0.0, "How much of the stick also lands on the hoop: all of it is a rim shot."),
-    percent("tip", "Tip", 0.5, "How hard and light the stick is: a fat wooden one to a small nylon one."),
-    percent("place", "Place", 0.25, "Where the stick lands, from the middle to the edge."),
+    percent("tip", "Tip", 0.35, "How hard and light the stick is: a fat wooden one to a small nylon one."),
+    percent("place", "Place", 0.24, "Where the stick lands, from the middle to the edge."),
     percent("bend", "Bend", 0.3, "How much a hard hit stretches the head, so that it starts sharp and falls."),
-    mic(0.25),
-    drive(0.15),
+    mic(0.3),
+    drive(0.18),
     LEVEL,
 ];
 

@@ -3,6 +3,8 @@
 //! cargo run --release -p drum-synth --example drum-render -- OUT.wav NAME [key=value …]
 //!     [velocity=0.8] [vary=0.3] [seed=1] [tune=0] [hits=4] [gap=0.5]
 //!
+//! With `-` for OUT.wav it prints the sound instead: key, least, most, value.
+//!
 //! NAME is a sound of the factory list or of the default kit. With `hits`, that many hits `gap`
 //! seconds apart, each with its own seed.
 
@@ -23,6 +25,12 @@ fn main() {
         eprintln!("no sound {name}");
         std::process::exit(2);
     };
+    if out == "-" {
+        for (spec, value) in sound.model.specs().iter().zip(sound.values) {
+            println!("{} {} {} {value}", spec.key, spec.min, spec.max);
+        }
+        return;
+    }
     let mut hit = Hit::default();
     let (mut hits, mut gap) = (1usize, 0.5f64);
     for a in &args[3..] {

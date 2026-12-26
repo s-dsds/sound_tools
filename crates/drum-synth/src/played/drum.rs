@@ -29,6 +29,7 @@ pub struct Drum {
     rim_wait: u32,
     wires: bool,
     stretch: f32,
+    swing: f32,
     ratio: f32,
     dt: f32,
     /// What the microphones get of a force the moment it acts: of the blow, of the hoop, of the wires
@@ -86,14 +87,18 @@ impl Drum {
                 *a += m;
             }
         }
-        Self { now_blow, now_rim, now_wires, parts, under, blow, rim, rim_wait, wires, stretch: play.stretch, ratio: 1.0, dt, drive: Drive::new(play.drive) }
+        Self { now_blow, now_rim, now_wires, parts, under, blow, rim, rim_wait, wires, stretch: play.stretch, swing: 0.0, ratio: 1.0, dt, drive: Drive::new(play.drive) }
     }
 
     /// Once per control block: the tension follows the swing. Returns how loud it can still get.
     pub fn control(&mut self, rig: &mut Rig) -> f32 {
         if self.stretch > 0.0 {
             let swing = rig.bank.strain(self.parts.shared.start..self.parts.top.end);
-            let ratio = (1.0 + self.stretch * swing).sqrt().min(1.8);
+            // The tension is that of the last few milliseconds: following every block would be heard
+            // as steps.
+            let new = 1.0 - (-(BLOCK as f32) * self.dt / if swing > self.swing { 0.0025 } else { 0.008 }).exp();
+            self.swing += (swing - self.swing) * new;
+            let ratio = (1.0 + self.stretch * self.swing).sqrt().min(1.8);
             if (ratio - self.ratio).abs() > 1e-5 {
                 self.ratio = ratio;
                 rig.bank.turn(self.parts.shared.start..self.parts.top.end, ratio, 1.0);
