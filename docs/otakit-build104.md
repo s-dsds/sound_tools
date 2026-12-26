@@ -99,7 +99,7 @@ Found while testing, and ours to fix:
 
 - Our editors took the keyboard at every click, not only when a text field is clicked, and kept keys
   they had no use for, so the space bar did nothing in OTAkit. **Mended on our side on 26 December**,
-  tested with real key events in a window of our own, not yet in OTAkit. See document 5, part D.
+  tested in build 104: the space bar starts and stops the song after a click in our editor. See document 5, part D.
 
 ## How this was measured
 
