@@ -21,7 +21,8 @@ pub fn all(take: usize) -> Vec<Patch> {
             .unit("comp", &[("amount", 0.35), ("speed", 0.9)])
             .all(&[("amp_drive", 0.48), ("amp_treble", 0.62), ("groove_feel", 6.0), ("groove_vary", 0.08)])
             .all(&[("master_clip", 0.22)])
-            .loud([-0.4, 0.8])
+            .only("bright", |p| p.with("play_noise", 0.3))
+            .loud([-0.6, 0.8])
             .plays(0, "Dry skank", Grid::Sixteenth, ". . chop>*88 . . . chop>*84 . | . . chop>*88 . . . chop>*84 .")
             .plays(
                 1,
@@ -38,7 +39,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .unit("comp", &[("amount", 0.55), ("speed", 0.5)])
             .unit("phaser", &[("rate", 0.32), ("depth", 0.9), ("feedback", 0.55), ("mix", 0.6)])
             .all(&[("groove_feel", 9.0), ("groove_vary", 0.08), ("master_clip", 0.2)])
-            .loud([-1.2, -1.1])
+            .loud([-0.8, -1.1])
             .plays(0, "Orbit", Grid::Sixteenth, ". . chop>*88 . . . chop>*82 . | . . chop>*88 . . . strum>*76=2 .")
             .plays(
                 1,
@@ -64,7 +65,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("amp_treble", 0.76)])
             .unit("comp", &[("amount", 0.65), ("speed", 0.85)])
             .all(&[("groove_vary", 0.06), ("master_clip", 0.42)])
-            .loud([-1.6, -0.2])
+            .loud([-1.3, -0.2])
             .plays(0, "Rub", Grid::Sixteenth, "chop>*84 . . chop<*76 . . chop>*82 . | . . . . chop>*86 . . chop<*66")
             .plays(1, "Dub", Grid::Sixteenth, ". . chop>*86 . . . chop>*82 . | . . chop>*86 . . chop<*70 chop>*82 .")
             .plays(
@@ -88,7 +89,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("amp_drive", 0.35)])
             .unit("comp", &[("amount", 0.5), ("speed", 0.4)])
             .all(&[("groove_feel", 12.0), ("amp_mic", 0.15), ("master_clip", 0.35)])
-            .loud([-4.5, -4.4])
+            .loud([-5.2, -4.4])
             .plays(
                 0,
                 "Velvet",
@@ -115,7 +116,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("amp_treble", 0.85)])
             .unit("comp", &[("amount", 0.5), ("speed", 0.3)])
             .all(&[("groove_feel", 5.0), ("hand_hard", 0.95), ("amp_mic", 0.08)])
-            .loud([0.5, 0.1])
+            .loud([0.3, 0.1])
             .plays(0, "Knock knock", Grid::Sixteenth, ". . choke>*88 . . . choke>*82 . | . . choke>*88 . . choke<*66 choke>*84 .")
             .plays(
                 1,
@@ -139,7 +140,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("strings_sustain", 0.25), ("amp_drive", 0.42), ("amp_mid", 0.65), ("amp_treble", 0.7), ("amp_mic", 0.4)])
             .all(&[("pickup_hum", 0.12), ("master_width", 0.15), ("groove_feel", -2.0), ("groove_swing", 0.35)])
             .all(&[("master_clip", 0.2)])
-            .loud([1.7, 1.5])
+            .loud([1.3, 1.5])
             .plays(0, "Swing up", Grid::Eighth, ". chop<*88 . chop<*82 | . chop<*88 . chop<*84")
             .plays(1, "Shuffle", Grid::EighthTriplet, ". . chop<*88 . . chop<*82 . . chop<*88 scratch>*50 . chop<*84")
             .plays(2, "Answer the horns", Grid::Eighth, ". chop<*88 . chop<*82 | strum>*64=1.4 strum<*56=0.6 . chop<*88")
@@ -154,7 +155,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("amp_treble", 0.6)])
             .unit("comp", &[("amount", 0.45), ("speed", 0.9)])
             .all(&[("groove_feel", -6.0), ("master_clip", 0.2)])
-            .loud([1.4, 2.4])
+            .loud([1.1, 2.4])
             .plays(0, "Check", Grid::Eighth, ". chop<*90 . chop<*84 | . chop<*90 . chop<*86")
             .plays(1, "Double time", Grid::Sixteenth, ". . chop<*90 . . . chop<*84 . | . . chop<*90 . chop>*74 . chop<*88 .")
             .plays(2, "Down the stairs", Grid::Eighth, ". chop<*90 . chop+3<*86 | . chop+2<*88 . chop+1<*92")
@@ -194,7 +195,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .all(&[("hand_length", 90.0), ("amp_drive", 0.52), ("pickup_tone", 0.75), ("dub_lowpass", 5200.0)])
             .unit("comp", &[("amount", 0.45), ("speed", 0.65)])
             .all(&[("groove_feel", 8.0), ("groove_vary", 0.04), ("master_clip", 0.45)])
-            .loud([-3.2, -2.4])
+            .loud([-3.6, -2.4])
             .plays(0, "Ask", Grid::Sixteenth, ". . chop>*88 . . . . . | . . . . . . chop>*80 .")
             .plays(1, "Skank through", Grid::Sixteenth, ". . chop>*88 . . . chop>*82 . | . . chop>*88 . . . chop>*82 .")
             .plays(2, "Throw", Grid::Sixteenth, "splash>*92 . . . . . . . | . . . . chop-2>*78 . chop-1>*82 .")
@@ -229,7 +230,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .unit("comp", &[("amount", 0.6), ("speed", 0.8)])
             .unit("trem", &[("hz", 3.2), ("depth", 0.35)])
             .all(&[("groove_vary", 0.06)])
-            .loud([2.3, 3.7])
+            .loud([1.7, 3.7])
             .plays(0, "Over the wall", Grid::Sixteenth, ". . chop>*88 . . . chop>*82 . | . . chop>*88 . . . double*84 .")
             .plays(
                 1,

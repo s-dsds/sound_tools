@@ -407,7 +407,7 @@ fn starts(kind: Kind, take: usize) -> Vec<(&'static str, f32)> {
             ],
             &[
                 &[
-                    ("hand_place", 0.62), ("hand_hard", 0.7), ("strings_bright", 0.5), ("pickup_tone", 0.85),
+                    ("hand_place", 0.62), ("hand_hard", 0.7), ("strings_bright", 0.85), ("play_noise", 0.25), ("pickup_tone", 0.85),
                     ("pickup_cable", 0.75), ("master_volume", -4.1),
                 ],
                 &[
@@ -424,7 +424,7 @@ fn starts(kind: Kind, take: usize) -> Vec<(&'static str, f32)> {
             ],
             &[
                 &[
-                    ("hand_place", 0.55), ("hand_hard", 0.68), ("strings_bright", 0.55), ("pickup_tone", 1.0),
+                    ("hand_place", 0.55), ("hand_hard", 0.68), ("strings_bright", 0.85), ("play_noise", 0.25), ("pickup_tone", 1.0),
                     ("pickup_cable", 0.75), ("master_volume", -3.6),
                 ],
                 &[

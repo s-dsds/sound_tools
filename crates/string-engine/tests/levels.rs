@@ -31,11 +31,11 @@ fn print_all_levels() {
 #[test]
 fn the_styles_are_at_the_levels_they_were_meant_to_have() {
     // Wide enough for all takes. In Deep most of a note is under 100 Hz, where ghosts and knocks have nothing; in
-    // Round a harmonic is where the desk is turned up.
+    // Round a harmonic is where the desk is turned up. Bright has less noise in scratches and chucks and more string in a strum.
     let wanted: [(Kind, &str, &[(&str, f64, f64)]); 4] = [
         (Kind::Upright, "finger", &[("ghost", -10.5, -5.0), ("harmonic", -5.5, -1.5), ("knock", -10.5, -1.0), ("bow", -2.5, 5.0)]),
         (Kind::Offbeat, "strum", &[("tremolo", -1.0, 2.0), ("harmonic", -4.5, -0.5), ("scratch", -9.0, -4.0), ("chop", -4.0, -1.0)]),
-        (Kind::Wacka, "strum", &[("harmonic", -4.0, 2.0), ("scratch", -10.0, -6.0), ("chuck", -6.5, -2.0), ("shake", 0.0, 4.5)]),
+        (Kind::Wacka, "strum", &[("harmonic", -4.0, 2.0), ("scratch", -12.5, -6.0), ("chuck", -7.0, -2.0), ("shake", 0.0, 4.5)]),
         (Kind::Roots, "finger", &[("harmonic", -4.5, 1.5), ("ghost", -14.0, -7.0), ("octave", 0.0, 3.5)]),
     ];
     std::thread::scope(|scope| {

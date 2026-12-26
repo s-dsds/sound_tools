@@ -58,13 +58,14 @@ pub fn all(take: usize) -> Vec<Patch> {
                  finger:fifth*86=1.7 . finger:fifth*72=0.8 . . . finger:fifth*82=2.6 . . . . . . . . .",
             ),
         // Four kicks to the bar and the bass between their feet. 70 to 76 bpm, or twice that.
-        roots("Steppers March", "Grooves", [-4.2, -6.6])
+        roots("Steppers March", "Grooves", [-6.2, -6.6])
             .on(&["groove"])
             .all(&[("groove_feel", 0.0), ("groove_vary", 0.03), ("hand_release", 50.0)])
             .pick("play_wheel", "Tone")
             .pick("play_press", "Mute")
             .only("round", |p| {
-                p.all(&[("pickup_tone", 0.4), ("comp_amount", 0.65), ("comp_speed", 0.4), ("master_weight", 0.3)])
+                p.all(&[("pickup_tone", 0.4), ("comp_amount", 0.65), ("comp_speed", 0.4)])
+                    .all(&[("desk_low", 4.0), ("desk_mid", 3.0), ("master_weight", 1.0)])
             })
             .only("wood", |p| {
                 p.all(&[("strings_bright", 0.2), ("hand_hard", 0.15), ("amp_age", 0.4), ("tape_bump", 0.6)])
