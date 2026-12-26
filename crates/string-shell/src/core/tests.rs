@@ -11,6 +11,7 @@ use string_engine::rig::Unit;
 use string_engine::{Rig, RigChange};
 
 mod meanwhile;
+mod own_rigs;
 mod presets;
 mod rigs;
 
@@ -326,7 +327,7 @@ fn the_mailbox_stays_bounded_and_ends_in_silence() {
     core.release_pointer();
     core.release_pointer();
     core.take_commands(&mut out);
-    let on = |key| Command::NoteOn { key, velocity: 0.5 };
+    let on = |key| Command::NoteOn { key, velocity: 0.5, string: None };
     assert_eq!(out, [on(40), on(41), Command::NoteOff(40), Command::NoteOff(41)]);
 }
 

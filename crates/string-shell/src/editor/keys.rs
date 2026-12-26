@@ -5,6 +5,7 @@ use super::{widgets, Editor};
 use crate::names;
 use dsp_kit::spec::note_name;
 use string_engine::kind::{RIGHT_KEY, STYLES};
+use string_engine::telemetry::StringView;
 use string_engine::Kind;
 use ui_kit::{Align, MouseCursor, Pos, Rect, Text, Ui};
 
@@ -116,10 +117,14 @@ impl Editor {
     }
 }
 
-/// The keys of the notes under the fingers of the left hand, a bit each.
+/// The keys of the notes under the fingers of the left hand, a bit each: what sounds, so with a bend.
 fn fingered(ctx: &super::Ctx) -> u128 {
     let strings = ctx.tel.strings.iter().zip(ctx.kind.tuning()).filter(|(s, _)| ctx.playing && s.held && s.fret.is_finite());
-    strings.fold(0, |all, (s, open)| all | 1 << (open + s.fret.clamp(0.0, 40.0).round() as u8).min(LAST))
+    let key = |s: &StringView, open: &u8| {
+        let bend = if s.bend.is_finite() { s.bend } else { 0.0 };
+        (f32::from(*open) + s.fret + bend).round().clamp(0.0, f32::from(LAST)) as u8
+    };
+    strings.fold(0, |all, (s, open)| all | 1 << key(s, open))
 }
 
 /// What pressing `key` does.

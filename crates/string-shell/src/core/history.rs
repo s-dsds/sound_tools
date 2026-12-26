@@ -37,6 +37,8 @@ pub enum Nudge {
     Step { slot: usize, step: usize },
     /// A cable of the rig, by its place in the list.
     Cable(usize),
+    /// Where boxes of the rig stand.
+    Boxes,
     /// Where the wheel (0) or the pressure (1) takes what it moves in the rig.
     Hand(usize),
 }

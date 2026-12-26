@@ -9,8 +9,9 @@ use clack_host::events::io::EventBuffer;
 use common::{new_instance, param, peak, save, Instance, Rig};
 use std::ffi::CString;
 use std::time::Duration;
-use string_engine::params::{hand, play, rig, HAND, PLAY, RIG};
+use string_engine::params::{box_at, hand, play, rig, HAND, PLAY, RIG};
 use string_engine::patch::{Groove, Step};
+use string_engine::rig::BOXES;
 use string_engine::{Kind, Patch};
 use string_shell::editor::{spots, Tab, WIDTH};
 use x11rb::connection::Connection;
@@ -191,7 +192,7 @@ fn open(instance: &mut Instance, title: String) -> Option<(PluginGui, Mouse)> {
 }
 
 #[test]
-fn the_mouse_moves_a_slider_picks_a_style_and_draws_a_step() {
+fn the_mouse_moves_the_hand_picks_a_style_and_draws_a_step() {
     let _alone = one_window();
     for kind in [Kind::Upright, Kind::Wacka] {
         let mut instance = new_instance(kind);
@@ -199,11 +200,12 @@ fn the_mouse_moves_a_slider_picks_a_style_and_draws_a_step() {
 
         let place = HAND.at(hand::PLACE);
         let before = param(&mut instance, place).unwrap();
-        let slider = middle(spots::touch(hand::PLACE));
+        let attack = param(&mut instance, HAND.at(hand::HARD)).unwrap();
+        let grip = middle(spots::hand(kind, before as f32, attack as f32));
         let moved = mouse.drag_until(
-            &mut instance, slider, (slider.0 + 40.0, slider.1), |i| param(i, place).unwrap() > before + 0.1,
+            &mut instance, grip, (grip.0 + 60.0, grip.1), |i| param(i, place).unwrap() > before + 0.1,
         );
-        assert!(moved, "{}: a drag along a slider moves where the string is struck", kind.name());
+        assert!(moved, "{}: a drag along the strings moves where they are struck", kind.name());
 
         let chip = middle(spots::style(4));
         let picked = mouse.drag_until(&mut instance, chip, chip, |i| param(i, PLAY.at(play::STYLE)) == Some(4.0));
@@ -224,6 +226,40 @@ fn the_mouse_moves_a_slider_picks_a_style_and_draws_a_step() {
 }
 
 /// Plays for `milliseconds` while the host's event loop runs; the highest peak heard.
+#[test]
+fn a_box_is_switched_off_and_dragged_into_another_place() {
+    let _alone = one_window();
+    let kind = Kind::Offbeat;
+    let mut instance = new_instance(kind);
+    let Some((gui, mouse)) = open(&mut instance, format!("{} rig test", kind.name())) else { return };
+    let rig = |i: &mut Instance| Patch::from_json(kind, &save(i)).unwrap().rig;
+    let before = rig(&mut instance);
+    let place = (0..BOXES as u8).find(|p| before.device((*p).into()).is_some()).unwrap();
+    let (tab, switch) = (middle(spots::tab(Tab::Rig)), box_at(place.into(), 0));
+    let laid = spots::boxes(kind, &before);
+
+    let on = param(&mut instance, switch).unwrap();
+    let lamp = middle(laid.lamp(place).unwrap());
+    let switched = (0..3).any(|_| {
+        mouse.drag(&mut instance, tab, tab);
+        mouse.drag(&mut instance, lamp, lamp);
+        until(&mut instance, |i| param(i, switch) != Some(on))
+    });
+    assert!(switched, "a click on the lamp is a parameter of the host");
+
+    // To the lower left corner, where nothing stands.
+    let (from, canvas) = (laid.place(place).unwrap(), spots::canvas());
+    let to = (canvas.x + 130.0, canvas.bottom() - 60.0);
+    let at = |r: &string_engine::Rig| { let b = r.boxes[usize::from(place)].unwrap(); (b.x, b.y) };
+    let moved = mouse.drag_until(&mut instance, (from.x + 30.0, from.bottom() - 20.0), to, |i| at(&rig(i)) != at(&before));
+    assert!(moved, "the box went along");
+    let after = rig(&mut instance);
+    assert_eq!(after.cables, before.cables, "and its cables with it");
+
+    gui.hide(&instance.plugin_handle()).unwrap();
+    gui.destroy(&instance.plugin_handle());
+}
+
 fn listen(rig: &mut Rig, milliseconds: u64) -> f32 {
     let mut top = 0.0f32;
     for _ in 0..milliseconds.div_ceil(5) {

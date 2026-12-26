@@ -73,9 +73,11 @@ impl Performance {
     }
 }
 
-/// What the engine tells while it plays `notes`, from the start until `seconds` are over.
-pub fn play(core: &Core, notes: &[RenderNote], bpm: f64, seconds: f64) -> Vec<Telemetry> {
+/// What the engine tells while it plays `notes`, from the start until `seconds` are over, with the pitch
+/// wheel at `wheel`.
+pub fn play(core: &Core, notes: &[RenderNote], bpm: f64, seconds: f64, wheel: f32) -> Vec<Telemetry> {
     let mut it = Performance::new(core, notes, bpm);
+    it.player.engine.pitch_bend(wheel);
     let mut told = Vec::new();
     while told.len() < (seconds * REPORTS).ceil().max(1.0) as usize {
         let next = ((told.len() + 1) as f64 / REPORTS).min(seconds.max(0.01));
@@ -94,7 +96,8 @@ pub fn tell(told: &[Telemetry], kind: Kind) {
         print!("{:6.3} s  {:5.1} dB ", (i + 1) as f64 / REPORTS, 20.0 * t.peak[0].max(t.peak[1]).max(1e-6).log10());
         for s in &t.strings[..kind.tuning().len()] {
             let held = if s.held { '*' } else { ' ' };
-            print!(" |{held}{:4.2} at {:5.2} x{} {}", s.level, s.fret, s.hits, if s.damped > 0.5 { 'd' } else { ' ' });
+            let damped = if s.damped > 0.5 { 'd' } else { ' ' };
+            print!(" |{held}{:4.2} at {:5.2}{:+5.2} x{} {damped}", s.level, s.fret, s.bend, s.hits);
         }
         let style = kind.styles()[usize::from(t.style)].key;
         let way = if t.up { "up" } else { "down" };

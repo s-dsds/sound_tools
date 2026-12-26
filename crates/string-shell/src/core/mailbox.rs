@@ -21,8 +21,9 @@ pub const MAILBOX_LIMIT: usize = 256;
 /// Messages to the audio thread.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Command {
-    /// A MIDI key at a velocity (0..=1), pressed in the window.
-    NoteOn { key: u8, velocity: f32 },
+    /// A MIDI key at a velocity (0..=1), pressed in the window; on this string, 0 the lowest, if
+    /// somebody pointed at one.
+    NoteOn { key: u8, velocity: f32, string: Option<u8> },
     NoteOff(u8),
     /// Holds down the keys whose bits are set, and no others, for [`Core::hold_keys`]: the `turn`th
     /// time it does.
@@ -33,6 +34,8 @@ pub enum Command {
     Bend(f32),
     /// The modulation wheel, 0..=1.
     Wheel(f32),
+    /// Kicks the box at a place of the rig, this hard (0..=1), if it has springs.
+    Kick { place: u8, strength: f32 },
     /// Silence within a few milliseconds.
     AllOff,
 }
@@ -40,8 +43,12 @@ pub enum Command {
 impl Core {
     /// Plays MIDI key `key` at `velocity` (0..=1).
     pub fn press_key(&self, key: u8, velocity: f32) {
+        self.press(key, velocity, None);
+    }
+
+    fn press(&self, key: u8, velocity: f32, string: Option<u8>) {
         if key < 128 {
-            self.send(Command::NoteOn { key, velocity });
+            self.send(Command::NoteOn { key, velocity, string });
         }
     }
 
@@ -62,6 +69,13 @@ impl Core {
         self.send(Command::Wheel(value));
     }
 
+    /// Kicks the springs of the box at `place`, 0..=1 hard. Any other box takes no notice.
+    pub fn kick(&self, place: usize, strength: f32) {
+        if let Ok(place) = u8::try_from(place) {
+            self.send(Command::Kick { place, strength });
+        }
+    }
+
     /// Silences everything within a few milliseconds.
     pub fn all_off(&self) {
         self.send(Command::AllOff);
@@ -70,6 +84,16 @@ impl Core {
     /// The mouse presses `key` on the keyboard on screen: plays it, then lets go of the key it
     /// held before (so gliding along the keyboard plays legato).
     pub fn press_pointer(&self, key: u8, velocity: f32) {
+        self.point(key, velocity, None);
+    }
+
+    /// The same on a string of the picture, 0 the lowest: the note is played there and nowhere else,
+    /// if the string has it.
+    pub fn press_string(&self, key: u8, velocity: f32, string: usize) {
+        self.point(key, velocity, u8::try_from(string).ok());
+    }
+
+    fn point(&self, key: u8, velocity: f32, string: Option<u8>) {
         if key >= 128 {
             return;
         }
@@ -77,7 +101,7 @@ impl Core {
         if previous == u16::from(key) {
             return;
         }
-        self.press_key(key, velocity);
+        self.press(key, velocity, string);
         if previous != NO_KEY {
             self.release_key(previous as u8);
         }

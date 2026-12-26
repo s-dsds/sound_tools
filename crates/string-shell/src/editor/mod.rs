@@ -30,6 +30,7 @@ mod top;
 mod widgets;
 
 pub use ctx::Ctx;
+pub use rig::Laid;
 
 use crate::core::Core;
 use crate::looks::Look;
@@ -280,6 +281,7 @@ impl App for Editor {
             let (pages, ctx) = self.pages();
             pages[tab as usize].on_top(ui, ctx);
         }
+        self.hint_line(ui, at.bottom);
         if self.ctx.typing.as_ref().is_some_and(|typing| !typing.seen) {
             self.ctx.typing = None;
         }

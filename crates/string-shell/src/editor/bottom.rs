@@ -111,7 +111,6 @@ impl Editor {
         self.bend(ui, at(area, BEND_BAR));
         self.wheel(ui, at(area, WHEEL_BAR));
         self.keyboard(ui, keys(area));
-        self.hint_line(ui, at(area, HINT));
     }
 
     /// Holds a chord down so that the sound and the pattern can be heard and changed with both hands
@@ -196,7 +195,7 @@ impl Editor {
             ui.p.rrect(cell, 3.0, if now == Some(i) { t.control_hover } else { t.bg });
             if step.on {
                 let h = (step.velocity.clamp(0.1, 1.0) * cell.h).round();
-                let color = ctx.look.family(step.style.into());
+                let color = super::groove::tone(ctx.look, step.style);
                 let color = if now == Some(i) { t.text } else if live { color } else { color.mix(t.bg, 0.55) };
                 ui.p.rrect(Rect::new(cell.x, cell.bottom() - h, cell.w, h), 3.0, color);
             }
@@ -311,9 +310,10 @@ impl Editor {
         ctx.hover(ui, rect, &hint);
     }
 
-    fn hint_line(&self, ui: &mut Ui, rect: Rect) {
+    /// After everything that may have something to say.
+    pub(super) fn hint_line(&self, ui: &mut Ui, area: Rect) {
         let t = ui.theme;
-        let mut rect = rect;
+        let mut rect = at(area, HINT);
         if let Some(notice) = &self.ctx.notice {
             let style = Text::new(11.0, if notice.error { t.danger } else { t.accent2 }).bold();
             let shown = widgets::fit(&ui.p, &notice.text, style, rect.w * 0.55);

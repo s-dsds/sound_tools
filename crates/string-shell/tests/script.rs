@@ -2,76 +2,21 @@
 //!
 //! Skipped quietly where there is no display.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+#[path = "common/pretend.rs"]
+mod pretend;
+
+use pretend::{click, nothing, on, play, seen, undos};
+use std::sync::Arc;
 use std::time::Duration;
 use string_engine::params::{groove, hand, GROOVE, HAND, PLAY};
 use string_engine::patch::{Grid, Groove, Step};
 use string_engine::Kind;
 use string_shell::core::{Command, Core};
-use string_shell::editor::{spots, Editor, Tab, HEIGHT, WIDTH};
-use string_shell::looks;
-use ui_kit::window::{Act, Snapshot};
-use ui_kit::{open, App, Key, Pos, Rect, Ui, WindowOptions};
+use string_shell::editor::{spots, Tab};
+use ui_kit::window::Act;
+use ui_kit::{Key, Pos};
 
 const SLOT: usize = GROOVE.at(groove::SLOT);
-
-/// Runs before each frame, with the number of the act that comes with it.
-type Host = Box<dyn FnMut(&Core, usize) + Send>;
-
-/// The real editor, with the host's turn before every frame.
-struct Played {
-    editor: Editor,
-    core: Arc<Core>,
-    frames: usize,
-    host: Host,
-    sent: Arc<Mutex<Vec<Command>>>,
-}
-
-impl App for Played {
-    fn frame(&mut self, ui: &mut Ui) {
-        self.frames += 1;
-        // The first act comes with the third frame.
-        if let Some(act) = self.frames.checked_sub(3) {
-            (self.host)(&self.core, act);
-        }
-        self.editor.frame(ui);
-        let mut commands = Vec::new();
-        self.core.take_commands(&mut commands);
-        self.sent.lock().unwrap().extend(commands);
-    }
-
-    fn poll(&mut self) -> bool {
-        true
-    }
-}
-
-/// Plays `script` on a page over `core`; what the audio thread was sent meanwhile.
-fn play(core: &Arc<Core>, tab: Tab, script: Vec<Act>, host: impl FnMut(&Core, usize) + Send + 'static) -> Vec<Command> {
-    static COUNT: AtomicUsize = AtomicUsize::new(0);
-    let n = COUNT.fetch_add(1, Ordering::Relaxed);
-    let path = std::env::temp_dir().join(format!("string-shell-script-{}-{n}.png", std::process::id()));
-    let options = WindowOptions {
-        title: format!("string-shell script {n}"), width: WIDTH, height: HEIGHT,
-        // The window closes once the last act is played.
-        snapshot: Some(Snapshot { path: path.clone(), frame: 1 }), script, ..WindowOptions::default()
-    };
-    let sent = Arc::new(Mutex::new(Vec::new()));
-    let window = open(options, None, {
-        let (core, sent) = (core.clone(), sent.clone());
-        move |_| {
-            let mut editor = Editor::new(core.clone(), looks::of(core.kind()));
-            editor.show(tab);
-            Played { editor, core, frames: 0, host: Box::new(host), sent }
-        }
-    });
-    window.expect("a window").run_until_closed().expect("it ran");
-    let _ = std::fs::remove_file(path);
-    let sent = std::mem::take(&mut *sent.lock().unwrap());
-    sent
-}
-
-fn nothing(_: &Core, _: usize) {}
 
 /// Automation picks the second pattern as act `at` is played.
 fn second_at(at: usize) -> impl FnMut(&Core, usize) + Send + 'static {
@@ -93,7 +38,7 @@ fn pattern(steps: &[usize], name: &str) -> Groove {
 
 /// Roots with two patterns, the first on show; None where there is no display.
 fn two_patterns() -> Option<Arc<Core>> {
-    if !cfg!(target_os = "linux") || std::env::var_os("DISPLAY").is_none_or(|d| d.is_empty()) {
+    if !seen() {
         return None;
     }
     let core = Core::with_folder(Kind::Roots, None);
@@ -114,11 +59,6 @@ fn names(core: &Core) -> [String; 2] {
     [0, 1].map(|i| core.doc().grooves[i].name().to_owned())
 }
 
-/// How many times something can be undone.
-fn undos(core: &Core) -> usize {
-    std::iter::from_fn(|| core.undo().then_some(())).count()
-}
-
 /// Step `i` in the row of the root, while a pattern like the two is on show.
 fn step(i: usize) -> Pos {
     spots::cell(Kind::Roots, &pattern(&[0], ""), i, &Step::OFF).center()
@@ -127,15 +67,6 @@ fn step(i: usize) -> Pos {
 /// The note at step `i` of such a pattern.
 fn note(i: usize) -> Pos {
     spots::note(Kind::Roots, &pattern(&[i], ""), i).center()
-}
-
-/// A click in the middle of something.
-fn on(rect: Rect) -> [Act; 5] {
-    click(rect.center())
-}
-
-fn click(at: Pos) -> [Act; 5] {
-    [Act::Move(at), Act::Press, Act::Wait, Act::Release, Act::Wait]
 }
 
 #[test]
@@ -150,29 +81,31 @@ fn a_quick_second_click_plays_the_key_again() {
 }
 
 #[test]
-fn a_double_click_brings_a_slider_home() {
+fn a_double_click_brings_a_handle_home() {
     let Some(core) = two_patterns() else { return };
-    let place = HAND.at(hand::PLACE);
-    let home = core.params.def(place).default;
-    core.params.set(place, 0.2);
-    let at = spots::touch(hand::PLACE).center();
+    let mute = HAND.at(hand::MUTE);
+    let home = core.params.def(mute).default;
+    core.params.set(mute, 0.4);
+    let at = spots::palm(Kind::Roots, 0.4).center();
     play(&core, Tab::Play, vec![Act::Move(at), Act::Double, Act::Release, Act::Wait], nothing);
-    assert_eq!(core.params.get(place), home);
+    assert_eq!(core.params.get(mute), home);
     core.shutdown();
 }
 
 #[test]
-fn a_value_can_be_typed_over_a_slider() {
+fn a_value_can_be_typed_over_a_handle() {
     let Some(core) = two_patterns() else { return };
-    let length = HAND.at(hand::LENGTH);
-    let script = |text: &str| vec![
-        Act::Move(spots::touch(hand::LENGTH).center()), Act::RightPress, Act::Wait, Act::Type(text.into()), Act::Wait,
-        Act::Key(Key::Enter), Act::Wait,
-    ];
-    play(&core, Tab::Play, script("0.4 s"), nothing);
-    assert!((core.params.get(length) - 400.0).abs() < 0.01, "{}", core.params.get(length));
-    play(&core, Tab::Play, script("long"), nothing);
-    assert!((core.params.get(length) - 400.0).abs() < 0.01, "nonsense changes nothing");
+    let release = HAND.at(hand::RELEASE);
+    let script = |core: &Core, text: &str| {
+        let at = spots::release(core.params.def(release).to_normalized(core.params.get(release)) as f32);
+        vec![
+            Act::Move(at.center()), Act::RightPress, Act::Wait, Act::Type(text.into()), Act::Wait, Act::Key(Key::Enter), Act::Wait,
+        ]
+    };
+    play(&core, Tab::Play, script(&core, "0.4 s"), nothing);
+    assert!((core.params.get(release) - 400.0).abs() < 0.01, "{}", core.params.get(release));
+    play(&core, Tab::Play, script(&core, "long"), nothing);
+    assert!((core.params.get(release) - 400.0).abs() < 0.01, "nonsense changes nothing");
     core.shutdown();
 }
 
@@ -306,12 +239,11 @@ fn a_typed_name_goes_to_the_pattern_it_is_of() {
 fn the_wheel_does_nothing_while_something_is_dragged() {
     let Some(core) = two_patterns() else { return };
     let mute = HAND.at(hand::MUTE);
-    let at = spots::touch(hand::MUTE);
-    let from = Pos::new(at.x + 20.0, at.center().y);
+    let from = spots::palm(Kind::Roots, core.params.normalized(mute) as f32).center();
     let drag = |wheel: bool| {
         let mut script = vec![Act::Move(from), Act::Press];
         for i in 1..12 {
-            script.push(Act::Move(Pos::new(from.x + 4.0 * i as f32, from.y)));
+            script.push(Act::Move(Pos::new(from.x - 4.0 * i as f32, from.y)));
             if wheel && i == 4 {
                 script.push(Act::Wheel(1.0));
             }

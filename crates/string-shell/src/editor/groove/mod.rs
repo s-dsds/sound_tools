@@ -25,6 +25,7 @@ use super::{Ctx, MARGIN};
 use crate::core::Nudge;
 use edit::{Chosen, Clip};
 use rows::{Place, Shares};
+pub(super) use stage::tone;
 use stage::Cells;
 use string_engine::params::{groove, GROOVE};
 use string_engine::patch::{Grid, Groove, Step};
@@ -256,7 +257,7 @@ fn step_seconds(grid: Grid, ctx: &Ctx) -> f64 {
 }
 
 /// Whether there is a wah in the rig for the foot to stand on.
-fn has_wah(ctx: &Ctx) -> bool {
+pub(super) fn has_wah(ctx: &Ctx) -> bool {
     (0..string_engine::rig::BOXES).any(|i| ctx.doc.rig.device(i).is_some_and(|m| m.key == "wah"))
 }
 

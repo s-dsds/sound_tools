@@ -283,6 +283,11 @@ impl Page {
                 None => "Onto a letter below".to_owned(),
             };
             face(&mut ui.p, rect, &carry.name, &words, &carry.groove, ctx.look);
+            ctx.say(match over {
+                Some(i) if ctx.doc.grooves[i].is_empty() => format!("Let go here to put {} into {}", carry.name, groove::SLOTS[i]),
+                Some(i) => format!("Let go here to put {} into {} in the place of {}", carry.name, groove::SLOTS[i], ctx.pattern_title(i)),
+                None => "Drop it on one of the letters below; anywhere else nothing happens".to_owned(),
+            });
             ui.set_cursor(MouseCursor::HandGrabbing);
         }
         self.carry = Some(carry);

@@ -178,6 +178,7 @@ impl Ctx {
     /// What an end of a cable is called.
     pub fn end_name(&self, end: End) -> String {
         match end {
+            End::Input(1) => if self.kind == Kind::Upright { "Mic" } else { "Direct" }.to_owned(),
             End::Input(_) => "Strings".to_owned(),
             End::Box(place) => names::box_name(&self.doc.rig, place.into()).unwrap_or_default(),
             End::Output => "Out".to_owned(),

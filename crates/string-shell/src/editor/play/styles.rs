@@ -7,7 +7,7 @@ use string_engine::kind::STYLES;
 use string_engine::params::{play, PLAY};
 use ui_kit::{MouseCursor, Pos, Rect, Text, Ui};
 
-const STYLE: usize = PLAY.at(play::STYLE);
+pub const STYLE: usize = PLAY.at(play::STYLE);
 
 pub fn chip(area: Rect, i: usize) -> Rect {
     area.column(i, STYLES, 5.0)
@@ -32,7 +32,7 @@ pub fn chips(ui: &mut Ui, area: Rect, ctx: &mut Ctx) {
         widgets::text_in(&mut ui.p, name, style.name, Text { bold: on || lit, ..Text::new(12.0, ink) });
         let key = note_name(ctx.kind.style_key() + i as u8);
         let dim = if lit { ink } else { t.text_dim };
-        ui.p.text(Pos::new(name.x, rect.bottom() - 9.0), &key, Text::new(9.5, dim));
+        ui.p.text(Pos::new(name.x, rect.bottom() - 9.0), &key, Text::new(10.0, dim));
         if it.hovered {
             ui.set_cursor(MouseCursor::Hand);
         }

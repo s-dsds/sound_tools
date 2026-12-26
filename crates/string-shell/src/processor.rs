@@ -131,18 +131,19 @@ impl<S: Sound> Player<S> {
         let mut commands = std::mem::take(&mut self.commands);
         for command in commands.drain(..) {
             match command {
-                Command::NoteOn { key, velocity } => self.press(key, velocity, Holder::Mouse),
+                Command::NoteOn { key, velocity, string } => self.press(key, velocity, string, Holder::Mouse),
                 Command::NoteOff(key) => self.release(key, Holder::Mouse),
                 Command::Listen { keys, turn } => {
                     self.let_ring();
                     self.turn = turn;
                     for key in (0..128u8).filter(|key| keys >> key & 1 == 1) {
-                        self.press(key, LISTEN, Holder::Listen);
+                        self.press(key, LISTEN, None, Holder::Listen);
                     }
                 }
                 Command::LetRing => self.let_ring(),
                 Command::Bend(bend) => self.set_wheel(unit(bend, -1.0)),
                 Command::Wheel(value) => self.engine.mod_wheel(unit(value, 0.0)),
+                Command::Kick { place, strength } => self.engine.kick(place, unit(strength, 0.0)),
                 Command::AllOff => self.all_off(core),
             }
         }
@@ -190,7 +191,7 @@ impl<S: Sound> Player<S> {
 
     /// The host presses a key. However softly: that velocity 0 is a release is only true of MIDI.
     pub fn key_on(&mut self, key: u8, velocity: f32) {
-        self.press(key, velocity, Holder::Host);
+        self.press(key, velocity, None, Holder::Host);
     }
 
     /// The host lets go of a key.
@@ -198,8 +199,9 @@ impl<S: Sound> Player<S> {
         self.release(key, Holder::Host);
     }
 
-    /// A key goes down. If somebody holds it already it sounds anew.
-    fn press(&mut self, key: u8, velocity: f32, by: Holder) {
+    /// A key goes down, for a note on a string of the picture if somebody pointed at one. If the key is
+    /// held already it sounds anew.
+    fn press(&mut self, key: u8, velocity: f32, string: Option<u8>, by: Holder) {
         let Some(held) = self.held.get_mut(usize::from(key)) else { return };
         *held |= by as u8;
         if by == Holder::Host {
@@ -218,7 +220,11 @@ impl<S: Sound> Player<S> {
             self.set_note_pressure(0.0);
             self.tell_values();
         }
-        self.engine.note_on(key, unit(velocity, 0.0));
+        let velocity = unit(velocity, 0.0);
+        match string {
+            Some(string) => self.engine.note_on_string(key, velocity, string),
+            None => self.engine.note_on(key, velocity),
+        }
     }
 
     /// A key is let go of. Its note goes on while somebody else holds it, or the pedal is down.

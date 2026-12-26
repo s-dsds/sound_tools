@@ -12,18 +12,19 @@
 //! **Threads.** Methods marked "audio thread" never wait, allocate or free; everything else may
 //! wait briefly on a lock and allocate, and is for the host's main thread, the editor or a
 //! background thread, never the audio thread. The only background work is reading the folder of
-//! the user's presets (see [`Core::shutdown`]).
+//! the user's presets and rigs (see [`Core::shutdown`]).
 
 mod history;
 mod library;
 mod mailbox;
 mod publish;
+mod rigs;
 
 use crate::names::RightKeys;
 use crate::params;
 use plugin_kit::transport::LiveTransport;
 use plugin_kit::{Edits, Latest, Params};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::thread::JoinHandle;
@@ -34,6 +35,7 @@ pub use history::{Nudge, HISTORY};
 pub use library::{user_folder, Preset, PresetError, PresetId};
 pub use mailbox::{Command, Holder, MAILBOX_LIMIT};
 pub use publish::{News, Sheet};
+pub use rigs::OwnRig;
 
 use history::History;
 
@@ -65,6 +67,8 @@ pub struct Core {
     library: Mutex<library::Library>,
     /// Where the user's presets are, if anywhere.
     folder: Option<PathBuf>,
+    /// The same for rigs.
+    rig_folder: Option<PathBuf>,
     /// The background threads, for [`Core::shutdown`] to wait for.
     workers: Mutex<Vec<JoinHandle<()>>>,
     /// Set by [`Core::shutdown`] (under the `workers` lock): no more background work.
@@ -99,17 +103,28 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+/// Name of the folder for rigs, beside or in that of the presets.
+const RIGS: &str = "rigs";
+
 const NO_KEY: u16 = u16::MAX;
 
 impl Core {
     /// A core with the init sound of `kind`, and the user's presets in [`user_folder`].
     pub fn new(kind: Kind) -> Arc<Self> {
-        Self::with_folder(kind, user_folder(kind))
+        let folder = user_folder(kind);
+        // One for all four: a rig made for one bass is as good for the other.
+        let rigs = folder.as_deref().and_then(Path::parent).map(|all| all.join(RIGS));
+        Self::with_folders(kind, folder, rigs)
     }
 
     /// The same with the user's presets in `folder` (None: they cannot be saved). The folder is
     /// made when the first preset is saved.
     pub fn with_folder(kind: Kind, folder: Option<PathBuf>) -> Arc<Self> {
+        let rigs = folder.as_deref().map(|folder| folder.join(RIGS));
+        Self::with_folders(kind, folder, rigs)
+    }
+
+    fn with_folders(kind: Kind, folder: Option<PathBuf>, rig_folder: Option<PathBuf>) -> Arc<Self> {
         let patch = Patch::init(kind);
         let params = params::new(kind);
         for (i, v) in patch.values.iter().enumerate() {
@@ -131,6 +146,7 @@ impl Core {
             commands: Mutex::new(Vec::with_capacity(MAILBOX_LIMIT + 8)),
             library: Mutex::new(library::Library::new(kind)),
             folder,
+            rig_folder,
             workers: Mutex::new(Vec::new()),
             stopping: AtomicBool::new(false),
             revision: AtomicU64::new(0),

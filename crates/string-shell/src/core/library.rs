@@ -1,6 +1,7 @@
 //! The presets: the factory's, and the user's own files in a folder.
 
 use super::history::{clean_name, NAME_LEN};
+use super::rigs::{self, OwnRig};
 use super::{lock, Core, MAX_PATCH_BYTES};
 use serde::Deserialize;
 use std::io::Read;
@@ -11,11 +12,11 @@ use std::sync::{Arc, Weak};
 use string_engine::{factory_patches, Kind, Patch, PatchError};
 
 /// Most preset files listed, to survive a folder that is something else entirely.
-const MAX_FILES: usize = 5000;
+pub(super) const MAX_FILES: usize = 5000;
 /// Category of a preset file that names none.
 const NO_CATEGORY: &str = "User";
 /// Name of a preset saved without one.
-const UNTITLED: &str = "Untitled";
+pub(super) const UNTITLED: &str = "Untitled";
 
 /// Which preset.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -79,14 +80,16 @@ pub fn user_folder(kind: Kind) -> Option<PathBuf> {
 pub(super) struct Library {
     /// The factory's presets by category, then the user's.
     presets: Arc<Vec<Preset>>,
+    /// The user's rigs, by name.
+    pub(super) rigs: Arc<Vec<OwnRig>>,
     /// Counts changes, so a scan of the folder that a save overtook is not believed.
-    generation: u64,
+    pub(super) generation: u64,
     scanning: bool,
 }
 
 impl Library {
     pub(super) fn new(kind: Kind) -> Self {
-        Self { presets: Arc::new(with_user(kind, Vec::new())), generation: 0, scanning: false }
+        Self { presets: Arc::new(with_user(kind, Vec::new())), rigs: Arc::default(), generation: 0, scanning: false }
     }
 }
 
@@ -140,7 +143,7 @@ struct Head {
     category: String,
 }
 
-fn stem(path: &Path) -> String {
+pub(super) fn stem(path: &Path) -> String {
     path.file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned())
 }
 
@@ -166,7 +169,7 @@ fn typed(text: &str, default: &str) -> String {
 
 /// Where to write first what will be at `path`: a name nobody else uses, not even another instance
 /// of the plugin in this process.
-fn temp_beside(path: &Path) -> PathBuf {
+pub(super) fn temp_beside(path: &Path) -> PathBuf {
     static COUNT: AtomicU64 = AtomicU64::new(0);
     let mut name = path.file_name().unwrap_or_default().to_owned();
     name.push(format!(".{}-{}.tmp", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed)));
@@ -241,9 +244,9 @@ impl Core {
         self.folder.as_deref()
     }
 
-    /// Reads the user's folder again, in the background; [`Core::revision`] changes when done.
+    /// Reads the user's folders again, in the background; [`Core::revision`] changes when done.
     pub fn rescan_presets(&self) {
-        if self.folder.is_none() {
+        if self.folder.is_none() && self.rig_folder.is_none() {
             return;
         }
         {
@@ -263,18 +266,21 @@ impl Core {
         lock(&self.library).scanning
     }
 
-    /// Scan thread: reads the folder once; true if it has to be read again.
+    /// Scan thread: reads the folders once; true if they have to be read again.
     fn scan_once(&self) -> bool {
         let generation = lock(&self.library).generation;
         let user = self.folder.as_deref().filter(|_| !self.stopping()).and_then(|folder| catch_unwind(AssertUnwindSafe(|| scan(
             self.kind, folder, &|| self.stopping(),
         ))).ok()).unwrap_or_default();
+        let own = self.rig_folder.as_deref().filter(|_| !self.stopping());
+        let own = own.and_then(|folder| catch_unwind(AssertUnwindSafe(|| rigs::scan(folder, &|| self.stopping()))).ok()).unwrap_or_default();
         {
             let mut library = lock(&self.library);
             if library.generation != generation && !self.stopping() {
                 return true;
             }
             library.presets = Arc::new(with_user(self.kind, user));
+            library.rigs = Arc::new(own);
             library.scanning = false;
         }
         self.touch();

@@ -16,6 +16,8 @@ use crate::sound::Devices;
 #[derive(Clone, Debug, PartialEq)]
 enum Told {
     On(u8, f32),
+    /// The same on a string.
+    OnString(u8, f32, u8),
     Off(u8),
     Choke(u8),
     AllNotesOff,
@@ -23,6 +25,7 @@ enum Told {
     Bend(f32),
     Wheel(f32),
     Pressure(f32),
+    Kick(u8, f32),
     Grooves(usize),
     /// How many boxes the rig has.
     Rigged(usize),
@@ -79,6 +82,9 @@ impl Sound for Diary {
     fn note_on(&mut self, key: u8, velocity: f32) {
         self.told.push(On(key, velocity));
     }
+    fn note_on_string(&mut self, key: u8, velocity: f32, string: u8) {
+        self.told.push(OnString(key, velocity, string));
+    }
     fn note_off(&mut self, key: u8) {
         self.told.push(Off(key));
     }
@@ -99,6 +105,9 @@ impl Sound for Diary {
     }
     fn pressure(&mut self, value: f32) {
         self.told.push(Pressure(value));
+    }
+    fn kick(&mut self, place: u8, strength: f32) {
+        self.told.push(Kick(place, strength));
     }
     fn transport(&mut self, bpm: f64, beat: Option<f64>) {
         self.beats.push((bpm, beat));
@@ -329,6 +338,16 @@ fn edits_and_keys_of_the_window_arrive_with_the_next_block() {
 }
 
 #[test]
+fn a_kick_from_the_window_reaches_the_box() {
+    let mut rig = Rig::new(Kind::Wacka);
+    rig.core.kick(5, 0.8);
+    rig.core.kick(1, f32::NAN);
+    rig.core.kick(4000, 1.0);
+    rig.block();
+    assert_eq!(rig.told(), [Kick(5, 0.8), Kick(1, 0.0)]);
+}
+
+#[test]
 fn another_rig_comes_before_the_values_and_keys_that_belong_to_it() {
     let mut rig = Rig::new(Kind::Roots);
     let board = string_engine::rigs::rigs()[0].board;
@@ -369,6 +388,23 @@ fn a_reset_forgets_everything_held() {
     rig.midi([0x80, 41, 0]);
     rig.block();
     assert_eq!(rig.told(), [On(41, 1.0), Off(41)], "no key, no pedal, no bend");
+}
+
+#[test]
+fn a_string_somebody_points_at_goes_along_with_the_note_and_with_no_other() {
+    let mut rig = Rig::new(Kind::Roots);
+    rig.core.press_string(38, 0.5, 1);
+    rig.block();
+    assert_eq!(rig.told(), [OnString(38, 0.5, 1)]);
+    // The finger slides, and the key is let go of like any other.
+    rig.core.press_string(40, 0.5, 1);
+    rig.core.release_pointer();
+    rig.core.press_pointer(38, 0.5);
+    rig.core.release_pointer();
+    rig.block();
+    assert_eq!(rig.told(), [OnString(40, 0.5, 1), Off(38), Off(40), On(38, 0.5), Off(38)]);
+    rig.midi([0x90, 38, 127]);
+    assert_eq!(rig.told(), [On(38, 1.0)]);
 }
 
 #[test]

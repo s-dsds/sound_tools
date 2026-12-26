@@ -2,8 +2,8 @@
 //!
 //! string-dev --kind upright|offbeat|wacka|roots [--snapshot OUT.png] [--preset NAME]
 //!   [--file PRESET] [--presets DIR] [--list] [--set PARAM=VALUE]... [--play NOTES] [--bpm BPM]
-//!   [--at SECONDS] [--pretend CHORD] [--groove] [--page play|rig|groove] [--open presets] [--do ACTS]
-//!   [--live] [--tell]
+//!   [--at SECONDS] [--wheel BEND] [--pretend CHORD] [--groove] [--page play|rig|groove]
+//!   [--open presets] [--do ACTS] [--live] [--cost] [--tell]
 //!
 //! `--preset "One Drop"` starts with a preset by name (any case; part of a name will do),
 //! `--list` prints the presets and ends, `--set wah_pedal=0.5` sets a parameter by its key.
@@ -11,18 +11,21 @@
 //! `--play "45@0=2*80 57+60+64@2"` plays notes through a real engine: keys, the beat they start at
 //! (0), the beats they are held (1), how hard in percent (80). The song runs at `--bpm` (100). The
 //! window shows how it looks `--at` seconds from the start (0.3), having watched all that came
-//! before; `--tell` prints it instead. `--pretend Am7` shows made-up hands and strings instead. `--groove` puts a pattern in
-//! slot A and turns it on.
+//! before, with the pitch wheel at `--wheel` (0, -1 to 1); `--tell` prints it instead. `--pretend Am7`
+//! shows made-up hands and strings instead. `--groove` puts a pattern in slot A and turns it on.
 //!
 //! User presets are looked for in `--presets`, by default a folder under the system's temporary
 //! folder, so trying things out never touches the real ones.
 //!
-//! `--page` picks the page to begin with (play). `--do` plays a pretend user before the snapshot, one thing a frame, separated by spaces:
-//! `400,300` moves the pointer there, `press`, `release`, `double`, `right`, `click` (press and
-//! release), `wheel:1`, `shift:1`, `type:text`, `enter`, `escape`, `wait`. `--live` runs the engine in
+//! `--page` picks the page to begin with (play). `--do` plays a pretend user before the snapshot, one
+//! thing a frame, separated by spaces: `400,300` moves the pointer there, `press`, `release`, `double`, `right`, `click` (press and
+//! release), `wheel:1`, `shift:1`, `ctrl:1`, `middle:1`, `type:text`, `key:c`, `enter`, `escape`,
+//! `delete`, `left`, `right-key`, `up`, `down`, `wait`. `--live` runs the engine in
 //! real time but unheard instead, playing the notes over and over (or, with `--pretend`, made-up
-//! strings that move), so the keyboard on screen plays and everything moves.
+//! strings that move), so the keyboard on screen plays and everything moves. `--cost` tells now and then
+//! what the window costs.
 
+mod cost;
 mod play;
 
 use std::path::{Path, PathBuf};
@@ -50,7 +53,15 @@ fn acts(text: &str) -> Vec<Act> {
             "wheel" => all.push(Act::Wheel(value.parse().expect("wheel:NUMBER"))),
             "shift" => all.push(Act::Shift(value == "1")),
             "type" => all.push(Act::Type(value.replace('_', " "))),
+            "ctrl" => all.push(Act::Ctrl(value == "1")),
+            "middle" => all.push(Act::Middle(value == "1")),
             "enter" => all.push(Act::Key(Key::Enter)),
+            "delete" => all.push(Act::Key(Key::Delete)),
+            "left" => all.push(Act::Key(Key::Left)),
+            "right-key" => all.push(Act::Key(Key::Right)),
+            "up" => all.push(Act::Key(Key::Up)),
+            "down" => all.push(Act::Key(Key::Down)),
+            "key" => all.extend(value.chars().map(|c| Act::Key(Key::Char(c)))),
             "escape" => all.push(Act::Key(Key::Escape)),
             "wait" => all.push(Act::Wait),
             _ => {
@@ -67,7 +78,7 @@ fn main() {
     let (mut kind, mut snapshot, mut preset, mut file, mut list) = (Kind::Upright, None, None, None, false);
     let mut folder = std::env::temp_dir().join("string-dev-presets");
     let (mut sets, mut notes): (Vec<(String, f64)>, Vec<RenderNote>) = (Vec::new(), Vec::new());
-    let (mut at, mut bpm, mut tell) = (0.3, 100.0, false);
+    let (mut at, mut bpm, mut wheel, mut tell, mut timed) = (0.3, 100.0, 0.0, false, false);
     let (
         mut page, mut opened, mut script, mut alive, mut chord, mut pattern,
     ) = (Tab::Play, String::new(), Vec::new(), false, None::<String>, false);
@@ -98,7 +109,9 @@ fn main() {
             "--open" => opened = value("presets"),
             "--do" => script = acts(&value("what to do")),
             "--live" => alive = true,
+            "--cost" => timed = true,
             "--tell" => tell = true,
+            "--wheel" => wheel = value("-1 to 1").parse().expect("--wheel needs a number"),
             "--at" => at = value("a time").parse().expect("--at needs seconds"),
             "--bpm" => bpm = value("a tempo").parse().expect("--bpm needs a number"),
             other => panic!("unknown argument {other}"),
@@ -143,7 +156,7 @@ fn main() {
         (Some(chord), false) => {
             told = (1..=19).map(|k| play::pretend(kind, chord, f64::from(k) / play::REPORTS, pattern)).collect();
         }
-        (None, false) if !notes.is_empty() => told = play::play(&core, &notes, bpm, at),
+        (None, false) if !notes.is_empty() => told = play::play(&core, &notes, bpm, at, wheel),
         (None, false) => {}
         (chord, true) => {
             let (core, stop, chord) = (core.clone(), Arc::clone(&stop), chord.clone());
@@ -179,7 +192,7 @@ fn main() {
             if !alive {
                 editor.rehearse(&told, 1.0 / play::REPORTS as f32);
             }
-            editor
+            cost::Timed::new(editor, timed)
         }
     })
     .expect("cannot open window");
