@@ -13,7 +13,7 @@ pub const SOUNDS: [(&str, Model, Settings); 51] = [
     ("Jazz kick", PlayedKick, JAZZ_KICK),
     ("Two-tone kick", PlayedKick, TWO_TONE_KICK),
     ("Big rock kick", PlayedKick, ROCK_KICK),
-    ("Pillow kick", PlayedKick, &[("tune", -1.0), ("decay", 0.16), ("muffle", 0.9), ("beater", 0.15), ("bury", 0.7), ("slap", 0.25)]),
+    ("Pillow kick", PlayedKick, &[("tune", -1.0), ("decay", 0.2), ("muffle", 0.95), ("front", 0.0), ("beater", 0.2), ("bury", 0.7), ("slap", 0.35), ("mic", 0.2)]),
     ("Seventies snare", PlayedSnare, &[]),
     ("One-drop snare", PlayedSnare, ONE_DROP_SNARE),
     ("Break snare", PlayedSnare, BREAK_SNARE),
@@ -60,11 +60,11 @@ pub const SOUNDS: [(&str, Model, Settings); 51] = [
     ("Low hand drum", HandDrum, &[("size", 17.0), ("tune", -2.0), ("decay", 0.9), ("stroke", 2.0), ("place", 0.2), ("air", 0.8), ("skin", 0.25)]),
 ];
 
-const ONE_DROP_KICK: Settings = &[("tune", -1.0), ("size", 22.0), ("decay", 0.4), ("muffle", 0.65), ("front", 0.2), ("beater", 0.3), ("bury", 0.35), ("bend", 0.25), ("slap", 0.35), ("mic", 0.1), ("drive", 0.3)];
-const BREAK_KICK: Settings = &[("size", 20.0), ("decay", 0.6), ("muffle", 0.25), ("front", 1.0), ("beater", 0.5), ("bury", 0.1), ("slap", 0.4), ("mic", 0.55), ("drive", 0.4)];
-const JAZZ_KICK: Settings = &[("tune", 2.0), ("size", 18.0), ("decay", 0.9), ("muffle", 0.1), ("front", 1.0), ("beater", 0.1), ("bury", 0.0), ("bend", 0.2), ("slap", 0.2), ("mic", 0.5), ("drive", 0.0)];
-const TWO_TONE_KICK: Settings = &[("tune", 2.0), ("size", 20.0), ("decay", 0.2), ("muffle", 0.7), ("front", 0.2), ("beater", 0.65), ("bury", 0.6), ("slap", 0.65), ("mic", 0.2)];
-const ROCK_KICK: Settings = &[("tune", -1.0), ("size", 24.0), ("decay", 0.45), ("muffle", 0.45), ("front", 0.5), ("beater", 0.75), ("bury", 0.4), ("bend", 0.45), ("slap", 0.7), ("mic", 0.35), ("drive", 0.35)];
+const ONE_DROP_KICK: Settings = &[("tune", -1.0), ("decay", 0.5), ("muffle", 0.5), ("front", 0.45), ("beater", 0.12), ("bury", 0.35), ("place", 0.14), ("bend", 0.3), ("slap", 0.35), ("mic", 0.3), ("drive", 0.3)];
+const BREAK_KICK: Settings = &[("tune", 2.5), ("size", 19.0), ("decay", 0.35), ("muffle", 0.22), ("front", 1.0), ("beater", 0.5), ("bury", 0.18), ("place", 0.38), ("bend", 0.2), ("slap", 0.4), ("drive", 0.5)];
+const JAZZ_KICK: Settings = &[("tune", 2.0), ("size", 18.0), ("decay", 0.8), ("muffle", 0.12), ("front", 1.0), ("beater", 0.15), ("bury", 0.0), ("place", 0.25), ("bend", 0.2), ("slap", 0.35), ("mic", 0.5), ("drive", 0.0)];
+const TWO_TONE_KICK: Settings = &[("tune", 2.0), ("size", 20.0), ("decay", 0.25), ("muffle", 0.45), ("front", 0.3), ("beater", 0.55), ("bury", 0.55), ("slap", 0.55), ("mic", 0.3)];
+const ROCK_KICK: Settings = &[("tune", -1.0), ("size", 24.0), ("decay", 0.45), ("muffle", 0.3), ("front", 0.5), ("beater", 0.6), ("bury", 0.35), ("bend", 0.45), ("slap", 0.6), ("drive", 0.35)];
 
 const ONE_DROP_SNARE: Settings = &[("tune", 4.0), ("decay", 0.3), ("muffle", 0.35), ("depth", 5.0), ("shell", 0.7), ("wires", 0.45), ("strainer", 0.7), ("rim", 0.35), ("tip", 0.6), ("place", 0.35)];
 const BREAK_SNARE: Settings = &[("tune", 2.5), ("decay", 0.7), ("muffle", 0.12), ("shell", 0.65), ("bottom", 0.6), ("wires", 0.85), ("strainer", 0.4), ("rim", 0.2), ("tip", 0.6), ("mic", 0.45), ("drive", 0.35)];

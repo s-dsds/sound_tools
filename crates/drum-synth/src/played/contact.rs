@@ -40,7 +40,7 @@ pub struct Contact {
 }
 
 /// Newtons per metre per second that a foot takes for every newton with which it presses.
-const FOOT: f32 = 1.2;
+const FOOT: f32 = 5.0;
 
 /// A stick that has been off the drum for so long (seconds) is back in the hand.
 const GONE: f32 = 0.012;
