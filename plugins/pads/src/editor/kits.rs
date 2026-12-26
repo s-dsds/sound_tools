@@ -89,12 +89,12 @@ impl Editor {
         inner.take_bottom(5.0);
 
         // Its drums, in the order of the pads.
-        let row = inner.take_bottom(18.0);
+        let row = inner.take_bottom(24.0);
         let step = row.w / BANK_PADS as f32;
         for (i, pad) in offer.ready.kit.pads[..BANK_PADS].iter().enumerate() {
             let Some(pads_engine::Source::Synth(sound)) = pad.layers[0].as_ref().map(|l| &l.source) else { continue };
             let c = Pos::new(row.x + (i as f32 + 0.5) * step, row.center().y);
-            drum_glyph(&mut ui.p, c, 13.0, sound.model, model_color(sound.model));
+            drum_glyph(&mut ui.p, c, 17.0, sound.model, model_color(sound.model));
         }
         let style = Text::new(t.font_small, t.text_dim);
         let lines = wrap_with(offer.ready.about, inner.w, 3, |s| ui.p.text_width(s, style));
