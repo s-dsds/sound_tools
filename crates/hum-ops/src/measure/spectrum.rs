@@ -267,7 +267,7 @@ mod tests {
 
     #[test]
     fn a_short_hit_keeps_its_attack() {
-        let hit = drums("o", 120.0);
+        let hit = drums("-", 120.0);
         let short = Spectrum::of(&hit.channels, RATE).bands();
         assert!(short[4] > short[1] + 6.0, "a bright hit is bright: {short:?}");
         assert!(Spectrum::of(&drums("x", 120.0).channels, RATE).bands()[1] > -20.0);

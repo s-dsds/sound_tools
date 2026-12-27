@@ -1,4 +1,4 @@
-//! Ten bands in short steps: where a sound is silent, which of its bars are the same, and what gets in whose way.
+//! Ten bands in short steps: where a sound is silent, and what gets in whose way.
 
 use rustfft::num_complex::Complex;
 use rustfft::FftPlanner;
@@ -8,41 +8,12 @@ pub const OCTAVES: [f64; 10] = [31.5, 63.0, 125.0, 250.0, 500.0, 1000.0, 2000.0,
 
 /// Below this a step is silent, in dB.
 const SILENT: f64 = -66.0;
-/// Steps of a bar that are compared.
-const STEPS: usize = 16;
-/// Levels of two bars that differ by more than this are not the same, nor are middles of a band that lie further
-/// apart than this in octaves; and this share of such cells makes another bar.
-const APART: f64 = 3.0;
-const MOVED: f64 = 0.06;
-const OTHER_BAR: f64 = 0.03;
-
 /// The power of each octave every few hundredths of a second, as the mean of both sides.
 #[derive(Clone, Debug, Default)]
 pub struct Grid {
     /// Seconds.
     step: f64,
     powers: Vec<[f32; 10]>,
-    /// Where in its octave the power sits, times the power, and the square of that times the power.
-    moments: Vec<[[f32; 2]; 10]>,
-}
-
-/// An octave for a sixteenth of a bar.
-struct Cell {
-    level: f64,
-    /// Octaves above the middle of the band, and how far around that the power is spread.
-    middle: f64,
-    spread: f64,
-}
-
-/// One bar, for comparing it with others. A bar without sound is None.
-type Bar = Option<Vec<Cell>>;
-
-/// Bars that go round and round: from and to (counted from 0, the end not included) and how many differ in it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Loop {
-    pub from: usize,
-    pub to: usize,
-    pub period: usize,
 }
 
 impl Grid {
@@ -64,10 +35,7 @@ impl Grid {
             .collect();
         let (mut buffer, mut scratch) = (vec![Complex::default(); n], vec![Complex::default(); fft.get_inplace_scratch_len()]);
         let clean = |v: Option<&f32>| v.copied().filter(|v| v.is_finite()).unwrap_or(0.0);
-        let place: Vec<f64> = (0..=n / 2).map(|bin| (bin as f64 * sample_rate / n as f64 / OCTAVES[0]).max(1e-9).log2()).collect();
-        let steps = frames.div_ceil(hop);
-        let (mut powers, mut moments) = (Vec::with_capacity(steps), Vec::with_capacity(steps));
-        for k in 0..steps {
+        let powers = (0..frames.div_ceil(hop)).map(|k| {
             // The middle of the window is the middle of the step.
             let start = (k * hop + hop / 2) as isize - (n / 2) as isize;
             for (i, out) in buffer.iter_mut().enumerate() {
@@ -77,16 +45,9 @@ impl Grid {
             fft.process_with_scratch(&mut buffer, &mut scratch);
             // Both sides in one transform: a bin and its mirror image hold the sum of their powers.
             let bin = |k: usize| f64::from(buffer[k].norm_sqr() + buffer[n - k].norm_sqr()) * 0.5 * scale;
-            let sums: [[f64; 3]; 10] = std::array::from_fn(|band| {
-                (edges[band]..edges[band + 1]).fold([0.0; 3], |[power, first, second], k| {
-                    let (here, off) = (bin(k), place[k] - band as f64);
-                    [power + here, first + here * off, second + here * off * off]
-                })
-            });
-            powers.push(sums.map(|sum| sum[0] as f32));
-            moments.push(sums.map(|sum| [sum[1] as f32, sum[2] as f32]));
-        }
-        Self { step: hop as f64 / sample_rate, powers, moments }
+            std::array::from_fn(|band| (edges[band]..edges[band + 1]).map(bin).sum::<f64>() as f32)
+        });
+        Self { step: hop as f64 / sample_rate, powers: powers.collect() }
     }
 
     fn level_at(&self, step: usize) -> f64 {
@@ -124,63 +85,6 @@ impl Grid {
         found
     }
 
-    fn bars(&self, lines: &[f64]) -> Vec<Bar> {
-        let loudest = (0..self.powers.len()).map(|step| self.level_at(step)).fold(-200.0, f64::max);
-        let floor = (loudest - 45.0).max(SILENT);
-        let bar = |from: f64, to: f64| {
-            if !self.sounds(from, to) {
-                return None;
-            }
-            let at = |k: usize| from + (to - from) * k as f64 / STEPS as f64;
-            let cell = |steps: std::ops::Range<usize>, band: usize| {
-                let sum: f64 = self.powers[steps.clone()].iter().map(|powers| f64::from(powers[band])).sum();
-                let moment = |which: usize| self.moments[steps.clone()].iter().map(|moments| f64::from(moments[band][which])).sum::<f64>() / sum.max(1e-30);
-                let middle = moment(0);
-                let spread = (moment(1) - middle * middle).max(0.0).sqrt();
-                Cell { level: super::level(sum / steps.len().max(1) as f64).max(floor), middle, spread }
-            };
-            Some((0..STEPS).flat_map(|k| (0..10).map(move |band| (k, band))).map(|(k, band)| cell(self.range(at(k), at(k + 1)), band)).collect())
-        };
-        lines.windows(2).map(|line| bar(line[0], line[1])).collect()
-    }
-
-    /// Of the bars between these times (in seconds): how many sound, and how many different ones there are.
-    pub fn different_bars(&self, lines: &[f64]) -> (usize, usize) {
-        let bars: Vec<Vec<Cell>> = self.bars(lines).into_iter().flatten().collect();
-        let long = bar_length(lines);
-        let mut different: Vec<&Vec<Cell>> = Vec::new();
-        for bar in &bars {
-            if !different.iter().any(|known| same(known, bar, long)) {
-                different.push(bar);
-            }
-        }
-        (bars.len(), different.len())
-    }
-
-    /// The longest stretch in which 1, 2, 4 or 8 bars go round without a change.
-    pub fn longest_loop(&self, lines: &[f64]) -> Option<Loop> {
-        let bars = self.bars(lines);
-        let long_bar = bar_length(lines);
-        let mut longest: Option<Loop> = None;
-        for period in [1, 2, 4, 8] {
-            let mut from = 0;
-            for bar in period..=bars.len() {
-                let goes_on = bar < bars.len()
-                    && matches!((&bars[bar], &bars[bar - period]), (Some(a), Some(b)) if same(a, b, long_bar));
-                if goes_on {
-                    continue;
-                }
-                let found = Loop { from, to: bar, period };
-                let long = found.to - found.from;
-                if long >= 2 * period && longest.is_none_or(|known| long > known.to - known.from) {
-                    longest = Some(found);
-                }
-                from = bar + 1 - period;
-            }
-        }
-        longest
-    }
-
     /// The octave in which two sounds are most in each other's way, and for what share of the time that the one that
     /// sounds less is there: both must have much of their sound in it and be about as loud at the same moments.
     pub fn clash(&self, other: &Self) -> Option<(usize, f64)> {
@@ -216,40 +120,14 @@ impl Grid {
     }
 }
 
-/// Seconds, of the longest bar: the first and the last are often cut.
-fn bar_length(lines: &[f64]) -> f64 {
-    lines.windows(2).map(|line| line[1] - line[0]).fold(0.0, f64::max)
-}
-
-/// Whether two bars would be taken for the same one. Noise is never quite as loud twice, the less so the narrower
-/// the band and the shorter the time; what may come from that is no difference.
-fn same(a: &[Cell], b: &[Cell], bar: f64) -> bool {
-    let loudest = a.iter().chain(b).map(|cell| cell.level).fold(-200.0, f64::max);
-    let differs = |(k, (a, b)): (usize, (&Cell, &Cell))| {
-        let luck = (OCTAVES[k % 10] * 0.7 * bar / STEPS as f64).sqrt().max(0.1);
-        if (a.level - b.level).abs() > APART.max(22.0 / luck) {
-            return true;
-        }
-        // Another note is as loud, but somewhere else.
-        a.level.min(b.level) > loudest - 30.0 && (a.middle - b.middle).abs() > MOVED.max(5.0 * a.spread.max(b.spread) / luck)
-    };
-    let apart = a.iter().zip(b).enumerate().filter(|cell| differs((cell.0, cell.1))).count();
-    (apart as f64) < OTHER_BAR * a.len() as f64
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pool::stage::{drums, sine, RATE};
+    use crate::pool::stage::{sine, RATE};
     use sample_ops::Sound;
 
     fn grid(sound: &Sound) -> Grid {
         Grid::of(&sound.channels, RATE)
-    }
-
-    /// At 120 beats per minute a bar takes two seconds.
-    fn lines(bars: usize) -> Vec<f64> {
-        (0..=bars).map(|bar| bar as f64 * 2.0).collect()
     }
 
     #[test]
@@ -272,27 +150,6 @@ mod tests {
     }
 
     #[test]
-    fn bars_that_repeat_are_told_from_bars_that_change() {
-        let (a, b, c) = ("x...o...x.x.o...", "x...o..-x.x.o...", "x.x.o...x...o.oo");
-        let song = grid(&drums(&[a, a, a, a, b, c, a, a].concat(), 120.0));
-        assert_eq!(song.different_bars(&lines(8)), (8, 3), "one soft hit makes another bar");
-        assert_eq!(song.longest_loop(&lines(8)), Some(Loop { from: 0, to: 4, period: 1 }));
-        let turning = grid(&drums(&[c, a, b, a, b, a, b, c].concat(), 120.0));
-        assert_eq!(turning.longest_loop(&lines(8)), Some(Loop { from: 1, to: 7, period: 2 }));
-        let rests = grid(&drums(&["................", a, "................"].concat(), 120.0));
-        assert_eq!(rests.different_bars(&lines(3)).0, 1);
-        assert_eq!(rests.longest_loop(&lines(3)), None, "silence is no loop");
-    }
-
-    #[test]
-    fn a_melody_at_one_level_changes_from_bar_to_bar() {
-        let bar = |hz: [f64; 4]| hz.map(|hz| sine(hz, -12.0, 0.5).channels[0].clone()).concat();
-        let (a, b) = (bar([440.0, 523.3, 659.3, 523.3]), bar([440.0, 523.3, 587.3, 523.3]));
-        let tune = Grid::of(&[[&a[..], &a, &b, &a].concat()], RATE);
-        assert_eq!(tune.different_bars(&lines(4)), (4, 2));
-    }
-
-    #[test]
     fn two_sounds_in_one_octave_at_once_are_in_each_others_way() {
         let (low, near, high) = (sine(55.0, -10.0, 4.0), sine(70.0, -12.0, 4.0), sine(440.0, -10.0, 4.0));
         let (band, share) = grid(&low).clash(&grid(&near)).unwrap();
@@ -310,9 +167,7 @@ mod tests {
         for channels in [vec![], vec![vec![]], vec![vec![0.1; 3]], vec![vec![f32::NAN; 9000]]] {
             let grid = Grid::of(&channels, RATE);
             grid.silences(0.0);
-            assert_eq!(grid.different_bars(&[]), (0, 0));
-            assert_eq!(grid.longest_loop(&[0.0, 0.1, 9.0]), None);
-            assert_eq!(grid.clash(&grid), if channels == [vec![0.1f32; 3]] { grid.clash(&grid) } else { None });
+            grid.clash(&grid);
         }
     }
 }

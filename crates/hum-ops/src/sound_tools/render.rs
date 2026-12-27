@@ -94,7 +94,8 @@ fn numbers(listen: &Listen, sound: &Sound) -> String {
     if !report.is_silent() {
         lines.extend([report.loudness_line(), report.balance_line()]);
     }
-    let mut faults = report.faults(&|seconds| listen.place(seconds));
+    let mut faults = report.faults();
+    faults.extend(report.too_loud(&|seconds| listen.place(seconds)));
     if listen.tail > 0.0 {
         faults.extend(report.cut_off());
     }
@@ -218,6 +219,8 @@ fn file(ws: &mut Workspace, listen: &Listen, args: &Args, overwrite: bool, loope
         return Err(format!("\"{}\" is there already. Take another name, or call again with \"overwrite\": true.", path.display()));
     }
 
+    let folder = base.parent().unwrap_or(&renders);
+    std::fs::create_dir_all(folder).map_err(|error| format!("Cannot make the folder \"{}\": {error}.", folder.display()))?;
     let mut lines = Vec::new();
     let mut about = String::new();
     for (path, stem) in wanted {

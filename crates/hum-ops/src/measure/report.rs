@@ -82,7 +82,9 @@ impl Report {
         }
         let word = |value: Option<f64>| value.map_or("one side silent".to_owned(), |value| format!("{value:.2}"));
         let all = word(self.spectrum.correlation(ALL.0, ALL.1));
-        let low = word(self.spectrum.correlation(ALL.0, LOW));
+        let power = |from, to| level(self.spectrum.power(from, to));
+        let has_lows = power(ALL.0, LOW) > power(ALL.0, ALL.1) - 40.0;
+        let low = if has_lows { word(self.spectrum.correlation(ALL.0, LOW)) } else { "nothing".to_owned() };
         let side = level(self.peaks.power[1]) - level(self.peaks.power[0]);
         let side = match side {
             _ if side.abs() < 0.3 => "in the middle".to_owned(),
@@ -99,19 +101,24 @@ impl Report {
         words.collect::<Vec<_>>().join(", ")
     }
 
-    /// What is wrong with the sound itself, whatever it is part of. `place` names a time in seconds.
-    pub fn faults(&self, place: &dyn Fn(f64) -> String) -> Vec<String> {
+    /// Peaks that will not survive a sound card or a file. `place` names a time in seconds.
+    pub fn too_loud(&self, place: &dyn Fn(f64) -> String) -> Option<String> {
+        let peak = self.peaks.true_peak_db();
+        if let Some(first) = self.peaks.first_clip {
+            let (count, at) = (self.peaks.clipped, place(first as f64 / self.sample_rate));
+            let by = (peak - SAFE_PEAK).max(1.0);
+            return Some(format!("clips: {count} samples at or over full scale, first at {at}; turn it down by {by:.1} dB"));
+        }
+        let by = peak - SAFE_PEAK;
+        (by > 0.05).then(|| format!("true peak {peak:.1} dB: turn it down by {by:.1} dB to stay below {SAFE_PEAK:.0}"))
+    }
+
+    /// What is wrong with the sound itself, whatever it is part of and however loud it is.
+    pub fn faults(&self) -> Vec<String> {
         if self.is_silent() {
             return vec!["nothing is heard at all".to_owned()];
         }
         let mut faults = Vec::new();
-        let peak = self.peaks.true_peak_db();
-        if let Some(first) = self.peaks.first_clip {
-            let at = place(first as f64 / self.sample_rate);
-            faults.push(format!("clips: {} samples at or over full scale, first at {at}; turn it down by {:.1} dB", self.peaks.clipped, (peak - SAFE_PEAK).max(1.0)));
-        } else if peak > SAFE_PEAK {
-            faults.push(format!("true peak {peak:.1} dB: turn it down by {:.1} dB to stay below {SAFE_PEAK:.0}", peak - SAFE_PEAK));
-        }
         let powers: Vec<f64> = self.peaks.power.iter().map(|power| level(*power)).collect();
         if let [left, right] = powers[..] {
             if (left - right).abs() > 40.0 {
@@ -180,19 +187,20 @@ mod tests {
     use crate::pool::stage::{sine, RATE};
 
     fn faults(sound: &Sound) -> String {
-        Report::of(sound).faults(&|seconds| format!("{seconds:.1} s")).join("\n")
+        let report = Report::of(sound);
+        report.too_loud(&|seconds| format!("{seconds:.1} s")).into_iter().chain(report.faults()).collect::<Vec<_>>().join("\n")
     }
 
     #[test]
     fn a_plain_tone_has_no_faults_and_reads_as_what_it_is() {
         let report = Report::of(&sine(1000.0, -20.0, 10.0));
-        assert_eq!(report.faults(&|_| String::new()), Vec::<String>::new());
+        assert_eq!((report.faults(), report.too_loud(&|_| String::new())), (Vec::new(), None));
         assert_eq!(
             report.loudness_line(),
             "loudness  -20.0 LUFS   range 0.0 LU   loudest 3 s -20.0   true peak -20.0 dBTP (0 dB above the loudness)   clipped samples 0"
         );
-        assert!(report.balance_line().contains("| low mid 250-1k -23") && report.balance_line().contains("| high mid 1-4k -23"), "on the edge: {}", report.balance_line());
-        assert_eq!(report.stereo_line(), "stereo    correlation 1.00, below 120 Hz one side silent, in the middle");
+        assert!(Report::of(&sine(440.0, -20.0, 2.0)).balance_line().contains("| low mid 250-1k -20.0 |"));
+        assert_eq!(report.stereo_line(), "stereo    correlation 1.00, below 120 Hz nothing, in the middle");
         assert_eq!(report.partials(2), "1000.0 Hz (B-6 +21c) -20.0 dB");
     }
 
@@ -237,7 +245,7 @@ mod tests {
     fn scraps_and_nonsense_do_no_harm() {
         for channels in [vec![], vec![vec![]], vec![vec![0.5]], vec![vec![f32::NAN; 100]], vec![vec![0.1; 20]; 3]] {
             let report = Report::of(&Sound::new(channels, RATE));
-            report.faults(&|_| String::new());
+            let _ = (report.faults(), report.too_loud(&|_| String::new()));
             let _ = (report.loudness_line(), report.balance_line(), report.stereo_line(), report.partials(3), report.size());
             let _ = (report.cut_off(), report.only_for_large_speakers(), report.balance_words(), report.crest());
         }

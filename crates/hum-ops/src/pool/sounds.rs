@@ -1,6 +1,7 @@
 //! Sounds in and out of the pool, with the marks that a sample of the song and a WAV file both carry.
 
 use super::{bring, folder, free_file};
+use crate::deed::sampler;
 use crate::Workspace;
 use hum_song::{sample_path, LoopMode, Sample, SampleId, Song};
 use sample_kit::loader::LoadError;
@@ -118,18 +119,31 @@ pub fn add_sample(song: &mut Song, sample: Sample) -> SampleId {
 
 /// Sound made by an edit becomes a file of the pool. `sample` says all about it but its file and id. With `replace`
 /// it takes that sample's place. One undo step.
-pub fn store(ws: &mut Workspace, sound: &Sound, sample: &Sample, replace: Option<SampleId>, label: &str) -> Result<SampleId, String> {
-    if let Some(id) = replace {
+pub fn store(ws: &mut Workspace, sound: &Sound, sample: &Sample, replace_id: Option<SampleId>, label: &str) -> Result<SampleId, String> {
+    if let Some(id) = replace_id {
         ws.song().sample(id).ok_or("That sample is not in the song any more.")?;
     }
     let sample = keep(ws, sound, sample)?;
-    ws.edit(label, |song| match replace {
+    if replace_id.is_some() {
+        // A sampler is about to be told of it, by a change of the state it has now.
+        ws.capture_quietly();
+    }
+    ws.edit(label, |song| match replace_id {
         Some(id) => {
-            *song.sample_mut(id).ok_or("That sample is not in the song any more.")? = Sample { id, ..sample };
+            replace(song, Sample { id, ..sample })?;
             Ok(id)
         }
         None => Ok(add_sample(song, sample)),
     })
+}
+
+/// Puts a sample in the place of the one with its id. The sampler machines that play the old one play this.
+pub(crate) fn replace(song: &mut Song, sample: Sample) -> Result<(), String> {
+    let place = song.sample_mut(sample.id).ok_or("That sample is not in the song any more.")?;
+    let old = std::mem::replace(place, sample.clone());
+    // Both files are written with their whole path while a song is open.
+    sampler::follow(song, Path::new(""), &old, &sample);
+    Ok(())
 }
 
 /// Writes a sound into the pool and gives the record of the sample it is, which is not in the song yet.

@@ -1,0 +1,126 @@
+//! `instrument_set`, and samplers made by the other tools.
+
+use super::*;
+use crate::deed::sampler;
+use hum_song::Song;
+use layers_engine::{Clip, State, Trigger, Unit};
+
+fn state(song: &Song, name: &str) -> State {
+    sampler::read(super::super::names::machine(song, name).unwrap()).unwrap()
+}
+
+/// Three samples: Kick, Snare and the sliced Break.
+fn with_samples(folder: &Folder) -> Workspace {
+    let mut ws = with_break(folder);
+    folder.wav("sounds/Kick.wav", &sine(50.0, -6.0, 0.3));
+    folder.wav("sounds/Snare.wav", &drums("o", 125.0));
+    call(&mut ws, "sample_load", json!({"files": [{"path": "Kick.wav", "root": "G-3"}, "Snare.wav"]}));
+    ws
+}
+
+#[test]
+fn a_kit_puts_each_sample_on_a_key_where_it_sounds_as_it_is() {
+    let folder = Folder::new();
+    let mut ws = with_samples(&folder);
+    let text = call(&mut ws, "instrument_set", json!({"machine": "Kit", "kit": ["Kick", "snare", "Break"], "from_key": "C-3"}));
+    assert!(text.starts_with("3 samples on keys from C-3.\n\nsampler \"Kit\", instrument 01\n"), "{text}");
+    assert!(text.contains("\n   1  \"Kick\"  C-3, root C-3\n   2  \"Snare\"  C#3, root C#3\n   3  \"Break\"  D-3, root D-3"), "{text}");
+    let read = call(&mut ws, "instrument_set", json!({"machine": "kit"}));
+    assert!(text.ends_with(&read), "with nothing to change it only shows: {read}");
+    assert_eq!(ws.undo().as_deref(), Some("New sampler"));
+    assert_eq!(ws.song().machines.len(), 1);
+}
+
+#[test]
+fn layers_envelopes_and_new_note_actions_are_set_and_shown() {
+    let folder = Folder::new();
+    let mut ws = with_samples(&folder);
+    let text = call(&mut ws, "instrument_set", json!({"machine": "Stab",
+        "layers": [{"sample": "Kick", "keys": "C-2 to B-3", "gain": "400%", "clip": "soft", "velocity": [64, 127], "loop": {"from": 0.1, "to": 0.2, "crossfade": 5}},
+            {"wave": "saw", "tune": -12, "level": -6, "pan": 0.5, "one_shot": true}],
+        "envelopes": {"volume": {"points": [[0, 1], [0.4, 0.5, -0.5], [1, 0]], "sustain": 2}, "pitch": {"points": [[0, 12], [0.05, 0]], "unit": "beats"}},
+        "fade_out": 0.3, "new_note": "fade", "scope": "channel"}));
+    for words in [
+        "1  \"Kick\"  C-2 to B-3, root G-3  loops from 0.10 s to 0.20 s, faded over 5 ms  velocity 64 to 127  gain +12.0 dB into soft clipping",
+        "2  wave Saw  all keys, root C-3  tuned -12.00  level -6.0 dB  pan +0.50  to its end whatever the key does",
+        "a new note fades out the old one of the same track",
+        "volume envelope: 0 s 1, 0.4 s 0.5, 1 s 0; while held point 2",
+        "pitch envelope: 0 beats 12 semitones, 0.05 beats 0 semitones",
+        "fades out over 0.3 s once the key is up",
+    ] {
+        assert!(text.contains(words), "{words}\n{text}");
+    }
+    let state = state(ws.song(), "Stab");
+    let layer = &state.instrument.layers[0];
+    assert!((layer.clip, layer.keys, layer.velocities, layer.main_loop.start) == (Clip::Soft, [24, 47], [64, 127], 4800), "{layer:?}");
+    assert!((layer.gain - 12.04).abs() < 0.01 && state.instrument.layers[1].trigger == Trigger::OneShot);
+    assert!(state.instrument.envelopes.pitch.unit == Unit::Beats && state.instrument.envelopes.volume.sustain == Some([1, 1]));
+    let machine = super::super::names::machine(ws.song(), "Stab").unwrap();
+    let value = |name: &str| machine.params.iter().find(|param| param.name == name).unwrap().value;
+    assert_eq!((value("New Note"), value("New Note Scope")), (3.0, 2.0), "the parameters say the same as the state");
+}
+
+#[test]
+fn one_layer_is_changed_added_and_taken_out_by_its_name_or_number() {
+    let folder = Folder::new();
+    let mut ws = with_samples(&folder);
+    call(&mut ws, "instrument_set", json!({"machine": "Kit", "kit": ["Kick", "Snare"]}));
+    let text = call(&mut ws, "instrument_set", json!({"machine": "Kit", "change": [{"layer": "snare", "gain": 9, "reverse": true}, {"layer": 1, "choke": 2}]}));
+    assert!(text.starts_with("layer 2 changed; layer 1 changed.") && text.contains("\"Snare\"  C#3, root C#3  gain +9.0 dB into hard clipping  backwards"), "{text}");
+    let text = call(&mut ws, "instrument_set", json!({"machine": "Kit", "remove": [1], "add": [{"sample": "Break", "slices": "C-5"}], "rename": "Mix"}));
+    assert!(text.contains("sampler \"Mix\"") && text.contains("1  \"Snare\"") && text.contains("2  \"Break\"  slices 1 to 5 on C-5 to E-5"), "{text}");
+    // Another sample in a layer: what is its own comes with it, what was set stays.
+    call(&mut ws, "instrument_set", json!({"machine": "Mix", "change": [{"layer": 1, "sample": "Kick"}]}));
+    let layer = state(ws.song(), "Mix").instrument.layers[0].clone();
+    assert_eq!((layer.gain, layer.reverse, layer.root, layer.keys), (9.0, true, 43, [37, 37]));
+}
+
+#[test]
+fn mistakes_in_an_instrument_are_answered_with_what_is_right() {
+    let folder = Folder::new();
+    let mut ws = with_samples(&folder);
+    call(&mut ws, "instrument_set", json!({"machine": "Kit", "kit": ["Kick"]}));
+    let mut why = |arguments: Value| {
+        let mut arguments = arguments;
+        arguments["machine"] = json!("Kit");
+        refused(&mut ws, "instrument_set", arguments)
+    };
+    assert!(why(json!({"layers": [{"sample": "Kick"}, {"sample": "Hat"}]})).starts_with("Layer 2: There is no sample \"Hat\""));
+    assert!(why(json!({"layers": [{"gain": 3}]})).contains("needs a \"sample\""));
+    assert!(why(json!({"add": [{"sample": "Kick", "volume": 3}]})).contains("no argument \"volume\""));
+    assert!(why(json!({"change": [{"layer": 4}]})).contains("no layer 4; there are: 1 \"Kick\""));
+    assert!(why(json!({"add": [{"sample": "Kick", "slices": true}]})).contains("cut it with sample_edit first"));
+    assert!(why(json!({"add": [{"sample": "Kick", "loop": "sample"}]})).contains("no loop of its own"));
+    assert!(why(json!({"add": [{"sample": "Break", "slices": "A-9"}]})).contains("5 slices do not fit above A-9; begin at G-9 or lower"));
+    assert!(why(json!({"envelopes": {"volume": {"points": [[0, 3]]}}})).contains("from 0 to 1"));
+    assert!(why(json!({"envelopes": {"volume": {"points": [[0, 1], [1, 0]], "sustain": 3}}})).contains("points from 1 to 2"));
+    assert!(why(json!({"kit": vec!["Kick"; 17]})).contains("at most 16 layers"));
+    assert!(refused(&mut ws, "instrument_set", json!({"machine": "Master", "add": ["Kick"]})).contains("is no sampler"));
+    assert!(refused(&mut ws, "instrument_set", json!({"machine": "Kitt"})).contains("The nearest are: Kit"));
+}
+
+#[test]
+fn slices_become_a_sampler_and_a_pattern_and_the_sample_says_who_plays_it() {
+    let folder = Folder::new();
+    let mut ws = with_break(&folder);
+    let text = call(&mut ws, "sample_edit", json!({"sample": "Break", "op": "slices_to_pattern"}));
+    assert!(text.contains("Pattern \"Break slices\" (16 rows)") && text.contains("0A: D#3"), "{text}");
+    let text = call(&mut ws, "sample_read", json!({"sample": "Break"}));
+    assert!(text.contains("used by   instrument 01 \"Break\""), "{text}");
+    call(&mut ws, "sample_edit", json!({"sample": "Break", "op": "slice", "count": 8}));
+    assert_eq!(state(ws.song(), "Break").instrument.layers[0].slices.markers.len(), 8, "the sampler has the new slices");
+}
+
+#[test]
+fn a_render_becomes_a_sampler_in_one_step() {
+    let folder = Folder::new();
+    let mut ws = workspace(&folder);
+    let template = ws.link().template("clap", "test.synth").unwrap();
+    ws.edit("Add", |song| Ok(song.add_plugin("Pad", template.plugin, template.ports, template.params, (0, 0))?)).unwrap();
+    stage(&mut ws).player = Some(Box::new(|_| sine(220.0, -12.0, 1.0)));
+    let text = call(&mut ws, "render", json!({"what": "Pad", "notes": ["A-3"], "to_sample": "Tone", "sampler": true}));
+    assert!(text.contains("Instrument 01 \"Tone\" plays it on A-3."), "{text}");
+    assert_eq!(state(ws.song(), "Tone").instrument.layers[0].root, 45);
+    ws.undo();
+    assert!(ws.song().samples.is_empty() && ws.song().machines.len() == 2);
+}

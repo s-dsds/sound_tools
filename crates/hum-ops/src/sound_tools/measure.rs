@@ -4,11 +4,13 @@ use super::args::Args;
 use super::listen::{properties, Listen, ARGS};
 use super::{cut, names};
 use crate::deed::render::{render_song, sound_of};
-use crate::measure::parts::{alone, reaches, sections, voices, Section, Voice};
+use crate::measure::parts::{alone, reaches, sections, sources_of, voices, Section, Voice};
+use crate::measure::repeats::{bars, count, longest};
 use crate::measure::{words, Report, BANDS, OCTAVES};
 use crate::toolbox::{Effect, Reply, Tool};
 use crate::Workspace;
 use hum_link::Point;
+use hum_song::MachineId;
 use sample_ops::{edit, Sound};
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -124,11 +126,12 @@ fn over_time(listen: &Listen, report: &Report) -> (String, String) {
 
 /// What is wrong with the whole.
 fn warnings(listen: &Listen, report: &Report) -> Vec<String> {
-    let mut found = report.faults(&|seconds| listen.place(seconds));
     if report.is_silent() {
-        found = vec![why_silent(listen)];
-        return found;
+        return vec![why_silent(listen)];
     }
+    // Between machines there is room above full scale; what leaves the master has none.
+    let mut found: Vec<String> = report.too_loud(&|seconds| listen.place(seconds)).filter(|_| listen.point == Point::Master).into_iter().collect();
+    found.extend(report.faults());
     if listen.to_end && !listen.is_pattern() && listen.tail > 0.0 {
         found.extend(report.cut_off());
     }
@@ -140,7 +143,7 @@ fn warnings(listen: &Listen, report: &Report) -> Vec<String> {
         found.extend(report.balance_words());
     }
     if !listen.is_pattern() {
-        found.extend(same_again(listen, report, 16));
+        found.extend(same_again(listen, None, 16));
     }
     if let Some(crest) = report.crest().filter(|crest| *crest < 6.0 && report.seconds > 3.0) {
         found.push(format!("squashed: the peaks stand only {crest:.0} dB over the loudness; less drive or limiting lets it breathe"));
@@ -170,12 +173,12 @@ fn why_silent(listen: &Listen) -> String {
     }
 }
 
-/// Bars that go round for too long.
-fn same_again(listen: &Listen, report: &Report, long: usize) -> Option<String> {
-    let lines = listen.lines();
-    let found = report.grid.longest_loop(&lines).filter(|found| found.to - found.from >= long && found.period <= 4)?;
+/// Bars that go round for too long, for the machines that are named or for all.
+fn same_again(listen: &Listen, machines: Option<&[MachineId]>, long: usize) -> Option<String> {
+    let bars = bars(&listen.song, None, listen.from, listen.to, machines);
+    let found = longest(&bars).filter(|found| found.to - found.from >= long && found.period <= 4)?;
     let what = if found.period == 1 { "the same bar".to_owned() } else { format!("the same {} bars", found.period) };
-    let from = lines.get(found.from).map(|seconds| listen.place(*seconds)).unwrap_or_default();
+    let from = listen.lines().get(found.from).map(|seconds| listen.place(*seconds)).unwrap_or_default();
     Some(format!("{what} over and over for {} bars from {from}: change something every 4 or 8 bars, if only a hat, a filter or a gap", found.to - found.from))
 }
 
@@ -222,7 +225,7 @@ fn by_machine(
     ws: &mut Workspace,
     listen: &Listen,
     mix: &Report,
-    only: &[hum_song::MachineId],
+    only: &[MachineId],
     warnings: &mut Vec<String>,
 ) -> Result<Vec<String>, String> {
     let song = listen.song.clone();
@@ -251,7 +254,7 @@ fn by_machine(
 
     let mut lines = vec!["machines  alone, loudness with the gain of the cable; full block: its own loudest".to_owned()];
     let width = heard.iter().map(|one| one.voice.name.chars().count()).max().unwrap_or(0).min(24);
-    let bars = listen.lines();
+    let pattern = if let crate::RenderWhat::Pattern(id) = listen.what { Some(id) } else { None };
     for one in &heard {
         let name = &one.voice.name;
         if one.report.is_silent() {
@@ -259,10 +262,11 @@ fn by_machine(
             continue;
         }
         let peak = one.report.peaks.true_peak_db() + one.voice.gain.unwrap_or(0.0);
-        let (sounding, different) = one.report.grid.different_bars(&bars);
+        let feeding = sources_of(&song, one.voice.machine);
+        let (written, different) = count(&bars(&song, pattern, listen.from, listen.to, Some(&feeding)));
         let (chart, _) = over_time(listen, &one.report);
         let mut line = format!("  {name:<width$}  {:>6} LUFS  peak {:>6} dB", words::lufs(one.loudness), words::db(peak));
-        line += &format!("  mostly {:<8}  {different} different of {sounding} bars", BANDS[one.report.main_band()].0);
+        line += &format!("  mostly {:<8}  {different} different bar{} of {written}", BANDS[one.report.main_band()].0, if different == 1 { "" } else { "s" });
         lines.push(format!("{line}  |{chart}|"));
         lines.push(format!("  {:<width$}  {}", "", one.report.partials(4)));
     }
@@ -289,13 +293,13 @@ fn machine_warnings(listen: &Listen, mix: &Report, heard: &[Heard]) -> Vec<Strin
         if one.voice.gain.is_none() || !reaches(song, one.voice.machine, song.master_id()) {
             found.push(format!("{name}: it sounds, but its sound does not reach the master: connect it"));
         }
-        found.extend(one.report.faults(&|seconds| listen.place(seconds)).into_iter().filter(|fault| !fault.starts_with("true peak")).map(|fault| format!("{name}: {fault}")));
+        found.extend(one.report.faults().into_iter().map(|fault| format!("{name}: {fault}")));
         let low = one.report.main_band() < 2;
         if low {
             found.extend(one.report.only_for_large_speakers().map(|why| format!("{name}: {why}")));
         }
-        if one.voice.source {
-            found.extend(same_again(listen, &one.report, 32).map(|why| format!("{name}: {why}")));
+        if one.voice.source && !listen.is_pattern() {
+            found.extend(same_again(listen, Some(&[one.voice.machine]), 32).map(|why| format!("{name}: {why}")));
         }
     }
 

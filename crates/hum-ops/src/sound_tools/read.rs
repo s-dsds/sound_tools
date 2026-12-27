@@ -98,12 +98,11 @@ pub(super) fn describe(ws: &mut Workspace, id: SampleId, wave: bool) -> Result<S
         let mode = if l.mode == LoopMode::PingPong { "back and forth" } else { "forward" };
         lines.push(format!("loop      {mode} from {} to {}", words::time(seconds(&sample, l.start)), words::time(seconds(&sample, l.end))));
     }
-    lines.push(format!("used by   {}", uses(&song, id)));
+    lines.push(format!("used by   {}", uses(&song, id, ws.folder())));
     if !sample.slices.is_empty() {
         lines.extend(slice_lines(&song, &sample, &sound));
     }
-    let faults = report.faults(&words::time);
-    lines.extend(faults.iter().map(|fault| format!("warning   {fault}")));
+    lines.extend(report.faults().iter().map(|fault| format!("warning   {fault}")));
     if wave {
         lines.push(format!("wave      from 0 to {}, a column is {}", words::time(long), words::time(long / 96.0)));
         lines.extend(words::wave(&sound.channels, 96, 3));
@@ -122,13 +121,13 @@ fn pitch_line(sample: &Sample, sound: &Sound, report: &Report) -> String {
     }
 }
 
-fn uses(song: &Song, id: SampleId) -> String {
+fn uses(song: &Song, id: SampleId, folder: Option<&std::path::Path>) -> String {
     let lanes = song.lanes.iter().filter_map(|lane| {
         let clips = lane.clips.iter().filter(|clip| matches!(&clip.content, ClipContent::Audio(audio) if audio.sample == id)).count();
         (clips > 0).then(|| format!("{clips} clips on lane \"{}\"", lane.name))
     });
     let mut uses: Vec<String> = lanes.collect();
-    uses.extend(super::instrument::players(song, id));
+    uses.extend(super::instrument::players(song, id, folder));
     if uses.is_empty() { "nothing yet".to_owned() } else { words::list(&uses) }
 }
 

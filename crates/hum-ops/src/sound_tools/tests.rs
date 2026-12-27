@@ -1,6 +1,8 @@
 //! The tools as an assistant calls them.
 
+mod evening;
 mod listening;
+mod samplers;
 
 use crate::pool::stage::{drums, sine, stage, workspace, Folder, RATE};
 use crate::pool::{self, set_places, Places};
@@ -209,6 +211,7 @@ fn every_operation_runs_and_says_what_it_did() {
     call(&mut ws, "sample_load", json!({"files": ["Hat.wav"]}));
     let seconds = |ws: &mut Workspace| (sound(ws, "Break").duration() * 100.0).round() / 100.0;
     let steps = [
+        (json!({"op": "copy"}), "as it was", 1.92),
         (json!({"op": "normalise"}), "normalised", 1.92),
         (json!({"op": "normalise", "lufs": -14, "over": "soft"}), "normalised", 1.92),
         (json!({"op": "envelope", "points": [[0, 0], ["1 beat", "-20 dB"]]}), "volume drawn through 2 points", 1.92),

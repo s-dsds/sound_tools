@@ -1,5 +1,7 @@
 //! The deeds as a view asks for them.
 
+mod samplers;
+
 use crate::pool::stage::{drums, frames_of, sine, stage, workspace, Folder, RATE};
 use crate::pool::{self, places, set_places};
 use crate::{perform, Deed, RenderTo, RenderWhat, Workspace};

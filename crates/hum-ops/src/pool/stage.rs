@@ -2,9 +2,10 @@
 //! the stand-in of hum-link has none.
 
 use super::{set_places, sounds::write_file, Places};
+use crate::deed::sampler;
 use crate::Workspace;
 use hum_link::{Fake, Happened, Link, NoteSeen, Play, PluginChoice, Point, Recorded, Render, Rendered, Result, Source, Status, Template};
-use hum_song::{CableId, MachineId, ParamTarget, SampleId, Song};
+use hum_song::{CableId, MachineId, Param, ParamTarget, PluginRef, Ports, SampleId, Song};
 use sample_kit::sample::{Peaks, SampleData};
 use sample_kit::wav::WavFormat;
 use sample_ops::Sound;
@@ -69,7 +70,7 @@ pub fn drums(pattern: &str, bpm: f64) -> Sound {
             *out = match hit {
                 // It starts away from the middle, as a beater does.
                 'x' => (0.9 * (TAU * 60.0 * t + 1.0).sin() * (-t * 30.0).exp()) as f32,
-                'o' => (0.6 * noise * (-t * 40.0).exp()) as f32,
+                'o' => ((0.4 * noise + 0.3 * (TAU * 190.0 * t).sin()) * (-t * 40.0).exp()) as f32,
                 '-' => (0.15 * noise * (-t * 200.0).exp()) as f32,
                 _ => 0.0,
             };
@@ -91,9 +92,32 @@ pub struct Stage {
     recording: Option<PathBuf>,
 }
 
+/// The sampler plugin as an engine would describe it.
+fn add_layers(fake: &mut Fake) {
+    let plugin = PluginRef { format: "clap".into(), id: sampler::PLUGIN.into(), name: "Layers".into(), path: "/test/layers.clap".into() };
+    let (format, id, name, path) = (plugin.format.clone(), plugin.id.clone(), plugin.name.clone(), plugin.path.clone());
+    fake.choices.push(PluginChoice { format, id, name, vendor: "Test".into(), path, instrument: true, features: vec!["sampler".into()] });
+    let params = layers_engine::PARAMS.iter().map(|param| Param {
+        id: param.id,
+        name: param.spec.name.to_owned(),
+        module: param.module.to_owned(),
+        min: param.spec.min.into(),
+        max: param.spec.max.into(),
+        default: param.spec.default.into(),
+        value: param.spec.default.into(),
+        stepped: param.spec.is_stepped(),
+        hidden: false,
+        automatable: true,
+    });
+    let outputs = (1..=8).map(|number| format!("Out {number}")).collect();
+    let ports = Ports { audio_out: outputs, note_in: vec!["Notes".into()], ..Ports::default() };
+    fake.templates.insert(sampler::PLUGIN.into(), Template { plugin, ports, params: params.collect() });
+}
+
 /// A workspace on such an engine, with a cache and a folder of samples below `folder`.
 pub fn workspace(folder: &Folder) -> Workspace {
-    let stage = Stage { fake: Fake::with_plugins(), ..Stage::default() };
+    let mut stage = Stage { fake: Fake::with_plugins(), ..Stage::default() };
+    add_layers(&mut stage.fake);
     let mut ws = Workspace::new(Box::new(stage));
     let samples = folder.join("sounds");
     std::fs::create_dir_all(&samples).unwrap();

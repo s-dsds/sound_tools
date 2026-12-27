@@ -19,6 +19,7 @@ const RUN: sample_ops::Progress<'static> = &|_| true;
 
 /// An operation, the arguments it takes besides `op`, and a line about it for the description.
 pub(super) const OPS: &[(&str, &[&str], &str)] = &[
+    ("copy", &[], "no change: with \"as\" it makes a copy"),
     ("gain", &["db", "over", "range", "slice"], "db; over: clip (flat, the old trackers' distortion; default), soft, none"),
     ("normalise", &["db", "lufs", "over", "range", "slice"], "peak to db (default -1), or loudness to lufs"),
     ("envelope", &["points", "range", "slice"], "points: [[time, db], ...]: a drawn volume"),
@@ -63,6 +64,7 @@ pub(super) fn step(ws: &mut Workspace, sound: &mut Sound, op: &str, args: &Args)
         _ => Over::Clip,
     };
     Ok(match op {
+        "copy" => "as it was".to_owned(),
         "gain" => {
             let by = db(args.get("db").ok_or("\"db\" is missing: how much louder, like 12 or \"400%\".")?, "db")?;
             level::gain(sound, range.clone(), Channels::ALL, by, over);

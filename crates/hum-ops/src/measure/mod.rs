@@ -5,7 +5,8 @@
 //! * [`Peaks`]: true peak, samples over full scale, offset.
 //! * [`Spectrum`]: levels of five bands, stereo correlation in all and below 120 Hz, the strongest partials with
 //!   their notes.
-//! * [`Grid`]: ten bands in short steps, from which come silences, bars that repeat and machines in each other's way.
+//! * [`Grid`]: ten bands in short steps, from which come silences and machines in each other's way.
+//! * [`repeats`]: which bars are the same, by what is written in them: noise and slow wobbles never sound twice alike.
 //! * [`parts`]: the sections of a song and its machines one by one.
 //! * [`Report`]: all of that for one sound, as text and as warnings.
 //!
@@ -15,6 +16,7 @@ mod grid;
 mod loudness;
 pub mod parts;
 mod peak;
+pub mod repeats;
 mod report;
 mod spectrum;
 pub mod words;

@@ -33,8 +33,8 @@ pub(super) fn import(
 pub(crate) fn put(song: &mut Song, sample: Sample, replace: Option<SampleId>, place: Option<(LaneId, f64)>) -> Result<SampleId, String> {
     let id = match replace {
         Some(id) => {
-            let old = song.sample_mut(id).ok_or("That sample is not in the song any more.")?;
-            *old = Sample { id, name: std::mem::take(&mut old.name), ..sample };
+            let old = song.sample(id).cloned().ok_or("That sample is not in the song any more.")?;
+            pool::replace(song, Sample { id, name: old.name, ..sample })?;
             id
         }
         None => pool::add_sample(song, sample),

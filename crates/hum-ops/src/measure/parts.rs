@@ -71,7 +71,7 @@ fn playing(song: &Song, beat: f64) -> String {
 }
 
 /// Every machine whose sound, notes or knobs reach this one, itself among them.
-fn sources_of(song: &Song, machine: MachineId) -> Vec<MachineId> {
+pub fn sources_of(song: &Song, machine: MachineId) -> Vec<MachineId> {
     let mut found = vec![machine];
     let mut next = 0;
     while let Some(id) = found.get(next).copied() {

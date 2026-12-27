@@ -4,6 +4,7 @@ mod args;
 mod edit;
 mod find;
 mod instrument;
+mod instrument_text;
 mod listen;
 mod load;
 mod measure;
@@ -23,7 +24,7 @@ use crate::toolbox::{Reply, Tool};
 const LONGEST: usize = 20_000;
 
 pub fn tools() -> Vec<Tool> {
-    vec![find::tool(), load::tool(), read::tool(), edit::tool(), measure::tool(), render::tool(), song::open_tool(), song::save_tool()]
+    vec![find::tool(), load::tool(), read::tool(), edit::tool(), instrument::tool(), measure::tool(), render::tool(), song::open_tool(), song::save_tool()]
 }
 
 /// Cuts a text that is too long at the end of a line and says how to get the rest.
