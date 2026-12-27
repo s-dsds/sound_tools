@@ -60,7 +60,8 @@ fn what_cannot_be_rendered_is_told_and_leaves_no_file() {
     song::small(&home);
     for (words, code, why) in [
         (["render", "none", "-o", "a.wav", "--tail", "0"], 1, "none"),
-        (["render", "small", "-o", "a.wav", "--pattern", "C"], 1, "\"C\" is neither"),
+        (["render", "small", "-o", "a.wav", "--pattern", "C"], 1, "no pattern \"C\". Its patterns are: A, B."),
+        (["render", "small", "-o", "a.wav", "--pattern", "Bass"], 1, "no pattern \"Bass\""),
         (["render", "small", "-o", "a.wav", "--from", "9"], 1, "nothing from"),
         (["render", "small", "-o", "a.wav", "--bits", "12"], 2, "--bits must be 16, 24 or 32, not \"12\"."),
         (["render", "small", "-o", "a.wav", "--rate", "50"], 2, "--rate must be from 8000 to 384000"),
@@ -81,4 +82,18 @@ fn a_song_whose_plugins_are_missing_says_so() {
     song::small(&home);
     let told = home.hum(&["render", "small", "-o", "a.wav"]);
     assert!(told.err.contains("2 plugins missing"), "{told:?}");
+}
+
+#[test]
+fn a_pattern_called_song_does_not_take_the_place_of_the_song() {
+    let home = Home::new();
+    let script = "@machine_add\nBass type=Upright\n@pattern_write pattern=Song rows=8\nline Bass once D-3\n\
+                  @sequence_write mode=all\nlane Bass: Song x3\n@song_set bpm=120\n";
+    home.write("song.hum.txt", script);
+    home.play(&["run", "song.hum.txt", "--save", "one"]).well();
+    let frames = |more: &[&str]| {
+        home.play(&["render", "one", "-o", "a.wav", "--tail", "0"].iter().chain(more).copied().collect::<Vec<_>>()).well();
+        load(&home.path("a.wav")).unwrap().frames()
+    };
+    assert_eq!((frames(&[]), frames(&["--pattern", "song"])), (3 * 48_000, 48_000));
 }

@@ -107,3 +107,36 @@ fn a_render_of_nothing_is_refused_with_a_reason() {
         assert!(why.len() > 10, "{why}");
     }
 }
+
+#[test]
+fn the_program_render_plays_a_song_file() {
+    let folder = Folder::new();
+    let mut engine = engine();
+    let song = small_song(&mut engine);
+    let file = folder.file("song.hum");
+    hum_song::save(&song, &file).unwrap();
+    let plugins = plugins().files;
+    let program = plugins[0].with_file_name("render");
+    let run = |name: &str, options: &[&str]| {
+        let sound = folder.file(name);
+        let mut command = std::process::Command::new(&program);
+        command.arg(&file).arg(&sound).args(options);
+        plugins.iter().for_each(|plugin| _ = command.arg("--plugins").arg(plugin));
+        let output = command.output().unwrap();
+        let said = String::from_utf8_lossy(&output.stdout).into_owned() + &String::from_utf8_lossy(&output.stderr);
+        (output.status.success(), said, sample_kit::loader::load(&sound).ok())
+    };
+    let (fine, said, sound) = run("all.wav", &["--tail", "0.5", "--bits", "32"]);
+    assert!(fine && ["length", "peak", "loudness", "times faster"].iter().all(|word| said.contains(word)), "{said}");
+    let expected = hear(&mut engine, &Render { tail: 0.5, ..everything(&song) });
+    let sound = sound.unwrap();
+    assert_same(&[sound.channels()[0].clone(), sound.channels()[1].clone()], &expected);
+    let (fine, said, sound) = run("part.wav", &["--pattern", "a", "--to", "1", "--at", "growl", "--rate", "44100", "--tail", "0"]);
+    assert!(fine, "{said}");
+    let sound = sound.unwrap();
+    assert_eq!((sound.frames(), sound.sample_rate()), ((60.0f64 / 140.0 * 44_100.0).ceil() as usize, 44_100.0));
+    for wrong in [["--at", "nobody"], ["--pattern", "Z"], ["--bits", "x"], ["--loud", "1"]] {
+        let (fine, said, sound) = run("wrong.wav", &wrong);
+        assert!(!fine && said.len() > 10 && sound.is_none(), "{said}");
+    }
+}
