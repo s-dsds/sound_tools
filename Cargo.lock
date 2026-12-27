@@ -500,6 +500,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "layers"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-host",
+ "clack-plugin",
+ "dsp-kit",
+ "layers-engine",
+ "plugin-kit",
+ "sample-kit",
+ "ui-kit",
+]
+
+[[package]]
+name = "layers-engine"
+version = "0.1.0"
+dependencies = [
+ "dsp-kit",
+ "sample-kit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
