@@ -1,0 +1,32 @@
+[package]
+name = "bubble"
+description = "Organ plugin for reggae, ska, dub and funk: drawbars, a transistor organ and a rotary speaker."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[features]
+default = []
+# Standalone editor window for development and screenshots.
+dev = ["ui-kit/snapshot"]
+
+[[bin]]
+name = "bubble-dev"
+required-features = ["dev"]
+
+[dependencies]
+ui-kit = { path = "../../crates/ui-kit" }
+bubble-engine = { path = "../../crates/bubble-engine" }
+dsp-kit = { path = "../../crates/dsp-kit" }
+plugin-kit = { path = "../../crates/plugin-kit", features = ["gui"] }
+clack-plugin = { workspace = true }
+clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "note-ports", "gui"] }
+
+[dev-dependencies]
+clack-host = { version = "0.2.0", default-features = false, features = ["clack-plugin"] }
+clack-extensions = { workspace = true, features = ["clack-host"] }
+x11rb = "0.13.2"
