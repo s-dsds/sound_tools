@@ -1,0 +1,343 @@
+# LOW ORBIT: drum and bass of the hard kind, 172 beats a minute, F sharp minor.
+#
+#   hum run songs/low-orbit.hum.txt
+#
+# A two-step beat of single hits over the break of a drummer, both through an old sampler; a detuned bass whose filter,
+# drive and width are played by columns in the patterns and by one knob; cold stabs, few of them; holes and edits.
+# No sound comes with the song: part 1 plays, renders and cuts all of its samples.
+
+# ---------------------------------------------------------------- 1. the samples
+
+# The drummer plays two bars at a slower tempo. Sped up by three semitones like a record they are at 172 to the hair:
+# that is what gives an old break its small, hard sound.
+@song_set title="Low Orbit" bpm=144.64 lpb=4 volume=0dB
+
+@machine_add
+Drummer  type=Pads  sound="Break Room" Room=45% to="Master gain=0dB"
+Dry      type=Pads  sound="Dry Seventies" to="Master gain=0dB"
+Tin      type=Pads  sound="Synthetic" to="Master gain=0dB"
+Thud     type=Raver sound="Break Kick" to="Master gain=0dB"
+Cold     type=Raver sound="Smoky Chord" to="Master gain=0dB"
+@expect Added
+
+@pattern_write pattern=Take rows=32
+hits Drummer    C-3  8.6.......8..... 8.5.......7..5..
+hits Drummer:2  D-3  ....9..2.3..8..2 ....9..3.2..8.35
+hits Drummer:3  F#3  6.4.6.3.6.4.5.3. 6.4.6.3.6.4.5...
+hits Drummer:4  A#3  ................ ..............5.
+hits Drummer:5  D#4  ..3...4...3...4. ..3...4...3.....
+@pattern_edit pattern=Take op=humanize columns=["Drummer:3","Drummer:5"] amount=14 delay=14 seed=5
+@pattern_edit pattern=Take op=humanize columns=["Drummer:2"] amount=6 delay=10 seed=8
+
+@render what=Take to_sample=Break tail=0 loop=true
+@sample_edit sample=Break steps=[{"op":"pitch","semitones":3},{"op":"normalise","db":-2},{"op":"slice","count":16}]
+@expect 16 slices
+
+# The hits: a kick of two (the drummer's skin over a hard short one), a snare of three, the metal as it is.
+@render what=Thud notes=["F#3"] beats=1 to_sample=Kick tail=0
+@render what=Dry notes=["C-3"] beats=1 to_sample="Kick Skin" tail=0
+@sample_edit sample=Kick steps=[{"op":"mix","with":"Kick Skin","at":0,"db":3},{"op":"gain","db":4,"over":"soft"},{"op":"crop","range":[0,"200 ms"]},{"op":"fade_out","length":"70 ms"},{"op":"normalise","db":-1},{"op":"mono"}]
+@render what=Tin notes=["D-3"] beats=1 to_sample=Snare tail=0
+@render what=Drummer notes=["D-3"] beats=1 to_sample="Snare Room" tail=0
+@render what=Dry notes=["E-3"] beats=1 to_sample="Snare Skin" tail=0
+@sample_edit sample="Snare Room" steps=[{"op":"pitch","semitones":2}]
+@sample_edit sample=Snare steps=[{"op":"mix","with":"Snare Room","at":0,"db":2},{"op":"mix","with":"Snare Skin","at":0,"db":2},{"op":"gain","db":4,"over":"soft"},{"op":"fade_out","length":"120 ms"},{"op":"normalise","db":-1}]
+@render what=Dry notes=["D-3"] beats=1 to_sample=Ghost tail=0
+@sample_edit sample=Ghost steps=[{"op":"pitch","semitones":3},{"op":"normalise","db":-3}]
+@render what=Dry notes=["F#3"] beats=1 to_sample="Hat" tail=0
+@sample_edit sample=Hat steps=[{"op":"pitch","semitones":2},{"op":"normalise","db":-6}]
+@render what=Dry notes=["G#3"] beats=1 to_sample="Hat Foot" tail=0
+@sample_edit sample="Hat Foot" steps=[{"op":"pitch","semitones":3},{"op":"normalise","db":-6}]
+@render what=Dry notes=["A#3"] beats=2 to_sample="Hat Open" tail=0
+@sample_edit sample="Hat Open" steps=[{"op":"crop","range":[0,"380 ms"]},{"op":"fade_out","length":"200 ms"},{"op":"normalise","db":-6}]
+@render what=Dry notes=["D#4"] beats=2 to_sample=Ride tail=0
+@sample_edit sample=Ride steps=[{"op":"fade_out","length":"400 ms"},{"op":"normalise","db":-6}]
+@render what=Dry notes=["C#4"] beats=4 to_sample=Crash tail=1.5
+@sample_edit sample=Crash steps=[{"op":"fade_out","length":"900 ms"},{"op":"normalise","db":-4}]
+
+# ---------------------------------------------------------------- 2. the machines
+
+@song_set bpm=172 markers="b1 Intro\nb9 Approach\nb17 Drop\nb33 Second Line\nb49 Weightless\nb57 Climb\nb65 Turned Round\nb81 Bells\nb97 Out"
+
+# One desk at the end. The drums go together through the old sampler; the kick is also the key that makes room in the
+# bass. The hub gives one bass line to two machines: the growl above 120 Hz, and a clean sub below it, in the middle.
+@machine_add
+Desk     type=Strip sound="Loud Master" Threshold=-11dB "Limiter Drive"=6.5dB
+Tank     type=Dubwise sound="Great Plate" "Steel Plate: Decay"=2.4s "Big Knob: Big Knob"=350Hz to="Desk gain=-7dB"
+Echo     type=Dubwise sound="Dark Buckets" "Buckets: Repeats"=62% to="Desk gain=-5dB, Tank gain=-14dB"
+Drums    type=Strip sound="Drum Bus" Threshold=-13dB Make-up=1.5dB "High Freq"=9kHz "High Gain"=5dB to="Desk gain=-1dB, Echo gain=off, Tank gain=-24dB"
+Crush    type=Grit sound="Break sampled fast" to=Drums
+Slim     type=Strip High-pass=24dB "High-pass Freq"=140Hz to="Crush gain=-8dB"
+Duck     type=Strip sound="Bass Ducked by Key" Threshold=-20dB Ratio=2.2 Release=80ms to="Desk gain=-3dB"
+Growler  type=Growl sound="Tech Step" "Sub On"=Off "Distortion 2 Tone"=15% "EQ High Freq"=3kHz "EQ High"=4dB to="Duck gain=-5dB"
+Sub      type=Growl sound="Clean Sub" to="Duck gain=-6dB"
+Bassist  type=note_hub
+Orbit    type=macro knobs="Pull, Far"
+Air      type=Raver sound="String Machine" to="Desk gain=-19dB, Tank gain=-16dB"
+Bells    type=Raver sound="Bell Keys" to="Desk gain=-17dB, Echo gain=-13dB, Tank gain=-15dB"
+@cable_set 
+Bassist -> Growler notes
+Bassist -> Sub notes
+
+# The stab: a cold chord through a cheap keyboard sampler. Turned round, with its room, it is the swell before a drop.
+@render what=Cold notes=["F#4"] beats=1 to_sample=Stab tail=0.4
+@machine_add type=Grit name=Cheap sound="Stab with mirror images" to=[]
+@sample_edit sample=Stab steps=[{"op":"apply_machine","machine":"Cheap"},{"op":"trim","db":-50},{"op":"normalise","db":-3}]
+@sample_edit sample=Stab as=Swell steps=[{"op":"apply_machine","machine":"Tank","tail":2.5},{"op":"crop","range":[0,"4 beats"]},{"op":"fade_out","length":"1 beats"},{"op":"reverse"},{"op":"normalise","db":-3}]
+@machine_remove machines=["Cheap","Cold","Dry","Tin","Thud","Drummer"]
+@pattern_manage action=remove pattern=Take
+
+@instrument_set machine=Hits kit=["Kick","Snare","Ghost","Hat","Hat Foot","Hat Open","Ride","Crash"] from_key=C-3
+@instrument_set machine=Hits change=[{"layer":1,"one_shot":true,"output":2},{"layer":2,"one_shot":true},{"layer":3,"one_shot":true,"level":-3},{"layer":4,"one_shot":true,"level":-3,"choke":1,"pan":0.15},{"layer":5,"one_shot":true,"level":-3,"choke":1,"pan":0.15},{"layer":6,"one_shot":true,"level":-6,"choke":1,"pan":0.15},{"layer":7,"one_shot":true,"level":-8,"pan":-0.25},{"layer":8,"one_shot":true,"level":-4,"pan":-0.1}]
+@machine_set machine=Hits params={"Filter":"Off","Sustain":"100%","Velocity":"100%"}
+@instrument_set machine=Chop layers=[{"sample":"Break","slices":"C-3","one_shot":true}] new_note=cut scope=layer
+@machine_set machine=Chop params={"Filter":"Low 24","Cutoff":"20000 Hz","Resonance":"0%","Sustain":"100%","Velocity":"100%"}
+@instrument_set machine=Stabs layers=[{"sample":"Stab","root":"F#4","one_shot":true}] new_note=fade scope=all
+@machine_set machine=Stabs params={"Filter":"Off","Sustain":"100%","Velocity":"100%"}
+@instrument_set machine=Throws layers=[{"sample":"Swell","root":"C-5","one_shot":true}]
+@machine_set machine=Throws params={"Filter":"Off","Sustain":"100%","Velocity":"100%"}
+@cable_set 
+Hits -> Master gain=off
+Hits -> Crush gain=0dB
+Hits:2 -> Crush gain=0dB
+Hits:2 -> Duck:2 gain=0dB
+Chop -> Master gain=off
+Chop -> Slim gain=0dB
+Stabs -> Master gain=off
+Stabs -> Desk gain=-7dB
+Stabs -> Echo gain=-14dB
+Stabs -> Tank gain=-14dB
+Throws -> Master gain=off
+Throws -> Desk gain=-14dB
+@cable_remove cables=["Hits -> Master","Chop -> Master","Stabs -> Master","Throws -> Master"]
+
+# Two knobs. Pull opens the bass: the filter runs in a bend, the second distortion only wakes up past the middle, the
+# picture gets wide late. Far sends the break away: darker, more hollow, sampled worse.
+@modulation_set source=Orbit.Pull 
+Growler."Filter 1 Cutoff" 0%=220Hz 50%=2kHz 100%=10kHz
+Growler."Distortion 2 Drive" 0%=12% 55%=25% 100%=65%
+Growler."Master Width" 0%=10% 60%=35% 100%=90%
+@modulation_set source=Orbit.Far 
+Chop.Cutoff 0%=20kHz 40%=5kHz 100%=350Hz
+Chop.Resonance 0%=0% 100%=45%
+Crush."Sampled Fast" 0%=3st 100%=10st
+
+# ---------------------------------------------------------------- 3. the patterns
+
+# Drums: columns are kick, snare, ghosts, hats, and ride or crash. H hat, h its quiet hand, F foot, P open.
+@pattern_write pattern="Two Step" rows=64
+hits Hits    C-3  X.........9..... X.........9..5.. X.........9..... X..8......9...6.
+hits Hits:2  C#3  ....X.......X...
+hits Hits:3  D-3  .......3.2....3. ......2..3.2...4 .......3.2....3. ..2...3..3.2..45
+hits Hits:4  H=D#3/62 K=D#3/48 L=D#3/2C F=E-3/50 P=F-3/58  HLKLHLKFHLKLHLPL HLKLHLKFHLKLHFKL
+hits Hits:5  G-3 once 7
+@pattern_write pattern="Two Step Turn" from="Two Step"
+hits Hits    C-3  at=30  X..8......9.....
+hits Hits:2  C#3  at=30  step=1  ....X...
+hits Hits:2  C#3  at=38  step=4/3  8 4 6 9 5 X
+@pattern_write pattern="Two Step Push" from="Two Step"
+hits Hits    C-3  X.........9..... X..7......9..5.. X.....5...9..... X..8..5...9....8
+hits Hits:3  D-3  ......3..3.2..4. ..3...2..4.3...4 .......3.2.34.3. ..2...3..3.2.345
+@pattern_write pattern="Two Step Ride" from="Two Step"
+hits Hits:5  F#3  6.3.5.3.6.3.5.34 6.3.5.3.6.3.7.3.
+row: Hits:5
+00: G-3 .. 64
+@pattern_write pattern="Two Step Soft" rows=64
+hits Hits    C-3  7.........5..... 7.........6..4..
+hits Hits:2  C#3  ................ ................ ................ ............2...
+hits Hits:3  D-3  ....5..2....5.2. ....5..2.3..5..3
+hits Hits:4  H=D#3/50 K=D#3/38 L=D#3/22 F=E-3/50 P=F-3/40  HLKLHLKFHLKLHLPL
+@pattern_write pattern="Feet" rows=64
+hits Hits:4  H=D#3/40 K=D#3/2C L=D#3/1A F=E-3/58 P=F-3/38  L.K.F.K.L.KLF.K. L.K.F.K.L.K.F.PL
+hits Hits:5  F#3  ................ ..............3.
+@pattern_write pattern="Roll Up" rows=64
+hits Hits    C-3  7.........5..... 7.........6..4.. 7...6...7...6... 7.6.7.6.
+hits Hits:2  C#3  to=20 step=4  . 3
+hits Hits:2  C#3  at=20 to=30 step=2  3 3 4 3 4 4 5 4
+hits Hits:2  C#3  at=30 to=38  5 4 5 6 6 5 7 6
+row: Hits:2
+38: C#3 .. 60 .. .. Q03
+39: C#3 .. 64 .. .. Q03
+3A: C#3 .. 6A .. .. Q02
+3B: C#3 .. 70 .. .. Q02
+hits Hits:4  H=D#3/50 K=D#3/38 L=D#3/22 F=E-3/50  to=38  HLKLHLKF
+@pattern_edit pattern="Two Step" op=humanize amount=7 delay=8 seed=3 columns=["Hits:3","Hits:4"]
+@pattern_edit pattern="Two Step Push" op=humanize amount=7 delay=8 seed=9 columns=["Hits:3","Hits:4"]
+@pattern_edit pattern="Two Step Ride" op=humanize amount=7 delay=8 seed=4 columns=["Hits:3","Hits:4","Hits:5"]
+@pattern_edit pattern="Two Step Turn" op=humanize amount=7 delay=8 seed=6 columns=["Hits:3","Hits:4"]
+
+# The break: sixteen slices of an eighth, A to P. As it was played, then three other orders.
+@pattern_write pattern="Break Straight" rows=64
+hits Chop step=2 A=C-3 B=C#3 C=D-3 D=D#3 E=E-3 F=F-3 G=F#3 H=G-3 I=G#3 J=A-3 K=A#3 L=B-3 M=C-4 N=C#4 O=D-4 P=D#4  ABCDEFGH IJKLMNOP ABCDEFGH IJKLMNOH
+@pattern_write pattern="Break Turned" rows=64
+hits Chop step=2 A=C-3 B=C#3 C=D-3 D=D#3 E=E-3 F=F-3 G=F#3 H=G-3 I=G#3 J=A-3 K=A#3 L=B-3 M=C-4 N=C#4 O=D-4 P=D#4  ABCDAFGH IJKDEFOP AACDENGH IJCLMFOP
+row: Chop
+1E: D#4 .. .. .. .. Q03
+3C: D-4 .. .. .. .. Q03
+3D: ... .. .. .. .. Q03
+@pattern_write pattern="Break Alone" rows=32
+hits Chop step=2 A=C-3 B=C#3 C=D-3 D=D#3 E=E-3 F=F-3 G=F#3 H=G-3 I=G#3 J=A-3 K=A#3 L=B-3 M=C-4 N=C#4 O=D-4 P=D#4  AFCDEFGP AAKHNNOP
+row: Chop
+0E: D-3 .. 50
+0F: D-3 .. 7F .. .. Q02
+18: C#4 .. 7F .. .. Q03
+1A: C#4 .. 70 .. .. Q02
+1B: C#4 .. 7F .. .. Q02
+1C: A#3 .. 7F .. .. Q63
+@pattern_write pattern="Break Torn" rows=64
+hits Chop step=2 A=C-3 B=C#3 C=D-3 D=D#3 E=E-3 F=F-3 G=F#3 H=G-3 I=G#3 J=A-3 K=A#3 L=B-3 M=C-4 N=C#4 O=D-4 P=D#4  AACHEFGD KJKLAFOP ABCDNNGH AAKKKPOP
+row: Chop
+14: A#3 .. 60 .. .. Q03
+26: D#3 .. 7F .. .. Q03
+34: A#3 .. 7F .. .. Q03
+36: A#3 .. 70 .. .. Q02
+38: A#3 .. 7F .. .. Q02
+
+# The bass. The notes go to the hub; beside them the filter that cuts a notch into the growl and the first distortion
+# have columns of their own, and so has the knob.
+@pattern_write pattern="Bass One" rows=64
+line Bassist to=20  F#2/7F*6 === F#2/50*2 === A-2/78*3 === G-2/60*2 | F#2/7F*11 === E-2/70*4
+line Bassist at=20  F#2/7F*6 === F#2/50*2 === A-2/78*3 === C-3/74*2 | B-2/7F*4 A-2/70/G30*2 === G-2/7A*4 === F#2/64 F#2/50 E-2/6C*2
+line Orbit.Pull step=4  35%~ 60%~ 75% 30%~ | 20%~ 45%~ 70%~ 85% | 40%~ 55%~ 80% 25%~ | 65%~ 80%~ 45%~ 20%
+line Growler."Filter 2 Cutoff" step=8  400Hz~ 1800Hz~ | 3500Hz~ 500Hz | 300Hz~ 2400Hz~ | 900Hz~ 4kHz
+line Growler."Distortion 1 Drive" step=16  45%~ 65% 50%~ 75%
+@pattern_write pattern="Bass One Open" from="Bass One"
+line Orbit.Pull step=4  50%~ 75%~ 90% 40%~ | 30%~ 65%~ 85%~ 100% | 55%~ 70%~ 95% 35%~ | 80%~ 95%~ 60%~ 30%
+line Growler."Filter 2 Cutoff" step=4  400Hz~ 2kHz~ 600Hz~ 3kHz~ | 500Hz~ 1kHz~ 2kHz~ 5kHz | 300Hz~ 2400Hz~ 400Hz~ 2kHz~ | 4kHz~ 900Hz~ 3kHz~ 700Hz
+@pattern_write pattern="Bass Two" rows=64
+line Bassist to=20  F#2/7F*14 === . | . . F#3/58 === F#2/7A*4 === . A-2/74*3 === . G-2/50 .
+line Bassist at=20  F#2/7F*10 === . E-2/76*4 | C-3/7C*3 === B-2/70*3 === A-2/74*3 === G-2/7A*3 ===
+line Orbit.Pull step=2  20%~ 50%~ 30%~ 65%~ 40%~ 80%~ 95% 40% | 60% 60% 85%~ 30%~ 50% 70%~ 90% 40% | 30%~ 60%~ 35%~ 75%~ 45%~ 90%~ 40%~ 70% | 90% 70% 85% 65% 75% 55% 65%~ 25%
+line Growler."Filter 2 Cutoff" step=8  700Hz~ 4kHz~ | 500Hz~ 2500Hz~ | 5kHz~ 600Hz | 1500Hz~ 350Hz
+line Growler."Distortion 1 Drive" step=16  55%~ 80% 60%~ 85%
+# The line of the first drop from its last note to its first.
+@pattern_write pattern="Bass Turned" rows=64
+line Bassist to=20  E-2/7F*2 F#2/60 F#2/70 === G-2/7A*4 === A-2/74*2 B-2/7F*4 | C-3/78*2 === A-2/78*3 === F#2/50*2 === F#2/7F*6
+line Bassist at=20  E-2/78*4 === F#2/7F*11 | G-2/70*2 === A-2/78*3 === F#2/50*2 === F#2/7F*5 ===
+line Orbit.Pull step=4  30%~ 70%~ 55%~ 85% | 95%~ 60%~ 40%~ 75% | 30%~ 50%~ 80%~ 100% | 70%~ 90%~ 45%~ 65%
+line Growler."Filter 2 Cutoff" step=8  2500Hz~ 400Hz~ | 1500Hz~ 4kHz | 600Hz~ 3kHz~ | 800Hz~ 300Hz
+line Growler."Distortion 1 Drive" step=16  60%~ 75% 55%~ 85%
+@pattern_write pattern="Bass Turned Stop" from="Bass Turned"
+row: Bassist
+30: ===
+32: ---
+36: ---
+38: ---
+3A: ---
+3F: ---
+@pattern_write pattern="Bass Three" rows=64
+line Bassist to=20  F#2/7F*4 === F#3/60 === F#2/74*3 === . E-2/70*4 | F#2/7F*4 === C-3/70*3 === B-2/70*3 === F#2/60*2 ===
+line Bassist at=20  F#2/7F*4 === F#3/60 === F#2/74*3 === . A-2/70*4 | G-2/7F*8 === A-2/70*2 C-3/74*2 B-2/70*3
+line Orbit.Pull step=4  60%~ 90% 70%~ 40% | 50%~ 80%~ 95% 50% | 60%~ 95% 75%~ 45% | 40%~ 100%~ 80%~ 60%
+line Growler."Filter 2 Cutoff" step=4  500Hz~ 3kHz 900Hz~ 2kHz | 4kHz~ 1kHz~ 400Hz~ 2kHz
+line Growler."Distortion 1 Drive" step=16  65%~ 85%
+@pattern_write pattern="Bass Hint" rows=64
+line Bassist  F#2/60*12 === . . . | . . . . . . . . . . E-2/50*4 === . | F#2/64*12 === . . . | . . . . . . . . A-2/58*3 === G-2/58*3 ===
+line Orbit.Pull step=16  5%~ 25%~ 10%~ 45%
+line Growler."Filter 2 Cutoff" step=16  400Hz~ 900Hz~ 500Hz~ 2kHz
+line Growler."Distortion 1 Drive" step=32  30%~ 45%
+
+# Cold and few: one chord off the beat, its answer eight beats later a tone below.
+@pattern_write pattern="Stab Call" rows=64
+row: Stabs
+06: F#4 .. 78
+09: F#4 .. 40
+2E: E-4 .. 6C
+@pattern_write pattern="Stab Answer" rows=64
+row: Stabs
+0E: F#4 .. 74
+26: A-4 .. 70
+29: G-4 .. 48
+3A: E-4 .. 60
+@pattern_write pattern="Stab One" rows=64
+row: Stabs
+00: F#4 .. 70
+@pattern_write pattern="Last Hit" rows=16
+hits Hits    C-3 once X
+hits Hits:5  G-3 once X
+@pattern_write pattern="Last Low" rows=16
+line Bassist once F#2/70*14 ===
+line Orbit.Pull step=14 60%~ 0%
+@pattern_write pattern="Swell In" rows=16
+row: Throws
+00: C-5 .. 70
+
+# Weightless: strings in long chords, a bell that thinks aloud.
+@pattern_write pattern="Strings" rows=128
+line Air step=32 vol=5A  F#3+C#4+E-4+A-4 D-3+C#4+F#4+A-4 B-2+D-4+F#4+C#5 C#3+B-3+E-4+G#4
+@pattern_write pattern="Strings High" rows=128
+line Air step=32 vol=62  A-3+C#4+E-4+G#4 A-3+D-4+F#4+C#5 B-3+D-4+F#4+A-4 G-3+B-3+D-4+F#4
+@pattern_write pattern="Bell Thought" rows=128
+line Bells step=2 vol=60  . . C#5/60*3 E-5/48*2 F#5/68*5 G#5/50 . . . . . | . . . F#5/5C*2 E-5/48 C#5/60*6 . . . . | A-4/58*2 . C#5/50 D-5/64*3 F#5/6C*5 . . . . | E-5/60*3 D-5/4C C#5/58*2 B-4/60*6 . . . .
+@pattern_edit pattern="Bell Thought" op=transpose amount=+12
+@pattern_edit pattern="Bell Thought" op=humanize amount=6 delay=30 seed=2
+
+# ---------------------------------------------------------------- 4. the arrangement
+#
+#   1 intro, the break far away | 9 beat and a hint of the bass | 17 drop | 32 a bar of nothing but echo | 33 second bass
+#   39 the break alone | 41 everything | 49 weightless | 57 climb | 65 second drop, the line turned round | 80 break alone
+#   81 with bells | 96 a triplet stop | 97 out | 105 the last chord
+
+@sequence_write mode=all
+lane Drums: Feet x2, "Two Step Soft", "Roll Up"
+at b17 "Two Step", "Two Step Turn", "Two Step Push", "Two Step" len=12
+at b33 "Two Step Ride", "Two Step Ride" len=8
+at b41 "Two Step Ride", "Two Step Turn"
+at b57 Feet, "Roll Up"
+at b65 "Two Step Push", "Two Step Turn", "Two Step Ride", "Two Step Push" len=12
+at b81 "Two Step Ride", "Two Step Turn", "Two Step Ride", "Two Step Turn"
+at b97 "Two Step Soft", Feet
+at b105 "Last Hit"
+lane Break: "Break Straight" x4
+at b17 "Break Straight" x3, "Break Straight" len=12
+at b33 "Break Turned", "Break Turned" len=8, "Break Alone", "Break Straight" x2
+at b53 "Break Straight" x2, "Break Straight" len=14
+at b65 "Break Turned" x2, "Break Torn", "Break Torn" len=12, "Break Alone" len=4 from=10
+at b81 "Break Torn", "Break Turned", "Break Torn", "Break Turned", "Break Straight" x2
+lane Bass
+at b9 "Bass Hint" x2
+at b17 "Bass One" x2, "Bass One Open", "Bass One Open" len=12
+at b33 "Bass Two", "Bass Two" len=8
+at b41 "Bass One Open" x2
+at b57 "Bass Hint" x2
+at b65 "Bass Turned", "Bass Turned Stop", "Bass Three", "Bass Turned" len=12
+at b81 "Bass Three" x2, "Bass Turned", "Bass Turned Stop"
+at b97 "Bass Hint"
+at b105 "Last Low"
+lane Stabs: "Stab One" x2, "Stab Call", "Stab One"
+at b17 "Stab One", "Stab Call", "Stab Answer", "Stab Call" len=12
+at b33 "Stab One", "Stab Answer" len=8
+at b41 "Stab Call", "Stab Answer", "Stab One"
+at b65 "Stab Answer", "Stab Call", "Stab Answer", "Stab Call" len=12
+at b81 "Stab One", "Stab Call", "Stab Answer", "Stab Call", "Stab One" x2
+at b105 "Stab One"
+lane Air: Strings len=32
+at b49 Strings, "Strings High"
+at b81 "Strings High" x2
+lane Bells
+at b49 "Bell Thought" x2
+at b81 "Bell Thought"
+lane Swells
+at b16 "Swell In"
+at b64 "Swell In"
+at b104 "Swell In"
+
+# Far away at both ends and in the middle, close where it counts; the break louder where it is alone.
+@automation_write target=Orbit.Far points="b1=100% b9=80% b16=45% hold b17=0% hold b53=100% b64=45% hold b65=0% hold b97=0% b105=100%"
+@automation_write target="Slim -> Crush" points="b1=-3dB hold b17=-6dB hold b39=0dB hold b41=-6dB hold b53=-3dB hold b65=-6dB hold b80=0dB hold b81=-6dB hold b97=-5dB"
+# Under the hits the break has no lows; alone it gets its own kick back.
+@automation_write target=Slim."High-pass Freq" points="b1=250Hz b16=120Hz hold b17=140Hz hold b39=30Hz hold b41=140Hz hold b53=300Hz b64=120Hz hold b65=140Hz hold b80=30Hz hold b81=140Hz hold b101=140Hz b105=400Hz"
+# The rides at the ends and in the middle: a drop is only as heavy as what stands before it is light.
+@automation_write target="Drums -> Desk" points="b1=-16dB b9=-13dB b16+3=-9dB hold b17=-1dB hold b49=-17dB b57=-13dB b64+3=-9dB hold b65=-1dB hold b97=-3dB b105=-8dB"
+
+@automation_write target="Duck -> Desk" points="b1=-10dB b16+3=-7dB hold b17=-3dB hold b57=-11dB b64+3=-7dB hold b65=-3dB hold b97=-6dB hold b105=-4dB"
+
+# The echo is shut but for single snares and chords. In bar 32 it is all there is.
+@automation_write target="Drums -> Echo" points="b1=off hold b24+3=-8dB hold b25=off hold b31+3=+2dB hold b32=off hold b38+3=-6dB hold b39=off hold b48+3=-4dB hold b49=off hold b72+2=-8dB hold b73=off hold b79+3=0dB hold b80=off hold b88+2=-8dB hold b89=off hold b96+2=-5dB hold b97=off"
+@automation_write target="Stabs -> Echo" points="b1=-8dB hold b17=-16dB hold b31=0dB hold b32=-16dB hold b49=-6dB hold b65=-16dB hold b97=-8dB"
+
+# ---------------------------------------------------------------- 5. the numbers, and the file
+
+@measure from="bar 17" to="bar 25"
+@expect clipped samples 0
+@render file=low-orbit.wav overwrite=true tail=6
