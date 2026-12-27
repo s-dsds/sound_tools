@@ -133,6 +133,8 @@ fn song_to_play(what: &Render) -> Result<Song, String> {
     let mut song = (*what.song).clone();
     song.loop_on = false;
     if let Point::Cable(cable) = what.point {
+        // Whom a solo cuts off is to be settled before the cable leads elsewhere.
+        song.solo_to_mutes();
         // The machine at its end need not be loaded for what comes through it.
         let master = song.master_id();
         if let Some(cable) = song.cables.iter_mut().find(|own| own.id == cable) {

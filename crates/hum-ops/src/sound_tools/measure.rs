@@ -3,7 +3,7 @@
 use super::args::Args;
 use super::listen::{properties, Listen, ARGS};
 use super::{cut, from_file, names};
-use crate::deed::render::{render_song, sound_of};
+use crate::deed::render::{only_solo, render_song, sound_of};
 use crate::measure::parts::{alone, cable_alone, muted_before, reaches, sections, sources_of, voices, Section, Voice};
 use crate::measure::repeats::{bars, count, longest};
 use crate::measure::{words, Question, Report, BANDS, OCTAVES};
@@ -187,6 +187,9 @@ fn why_silent(listen: &Listen) -> String {
             _ => format!("nothing is heard at all: \"{name}\" is fed but gives no sound; look at its parameters and its notes"),
         };
     }
+    if let Some(why) = only_solo(song, listen.point) {
+        return format!("nothing is heard at all: {why}");
+    }
     let master = song.master_id();
     let reaching = voices(song, None).into_iter().filter(|voice| voice.source && !voice.muted && reaches(song, voice.machine, master)).count();
     match reaching {
@@ -256,11 +259,21 @@ fn by_machine(
     until: Option<Instant>,
     warnings: &mut Vec<String>,
 ) -> Result<Vec<String>, String> {
-    let song = listen.song.clone();
+    let cut = if only.is_empty() { listen.song.silenced_by_solo() } else { Default::default() };
+    let mut song = hum_song::Song::clone(&listen.song);
+    match only.is_empty() {
+        // As they are in the mix.
+        true => song.solo_to_mutes(),
+        // Whoever names a machine wants to hear it.
+        false => song.clear_solo(),
+    }
+    let song = Arc::new(song);
     let span = (!listen.is_pattern()).then_some((listen.from, listen.to));
     let mut wanted: Vec<Voice> = voices(&song, span).into_iter().filter(|voice| only.is_empty() || only.contains(&voice.machine)).collect();
     let muted: Vec<String> = wanted.iter().filter(|voice| voice.muted && only.is_empty()).map(|voice| voice.name.clone()).collect();
     wanted.retain(|voice| !voice.muted || !only.is_empty());
+    let unheard: Vec<String> = wanted.iter().filter(|voice| cut.contains(&voice.machine)).map(|voice| voice.name.clone()).collect();
+    wanted.retain(|voice| !cut.contains(&voice.machine));
     let left_out = wanted.len().saturating_sub(MACHINES);
     wanted.truncate(MACHINES);
     let pattern = if let crate::RenderWhat::Pattern(id) = listen.what { Some(id) } else { None };
@@ -321,6 +334,9 @@ fn by_machine(
     }
     if !muted.is_empty() {
         lines.push(format!("  muted: {}", muted.join(", ")));
+    }
+    if !unheard.is_empty() {
+        lines.push(format!("  not heard, for others are solo: {}", unheard.join(", ")));
     }
     if !later.is_empty() {
         lines.push(format!("  not yet: {}. The time was up; the same call again goes on with them", later.join(", ")));

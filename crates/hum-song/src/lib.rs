@@ -44,6 +44,7 @@ mod pattern_edit;
 mod pattern_text;
 mod sample;
 mod serial;
+mod solo;
 mod song;
 mod tidy;
 mod tidy_rows;

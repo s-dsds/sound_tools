@@ -17,7 +17,7 @@ use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, Raw
 use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use x11rb::protocol::xkb::{BoolCtrl, ConnectionExt as _, PerClientFlag, ID};
 use x11rb::xcb_ffi::XCBConnection;
 
@@ -63,6 +63,16 @@ pub struct Inner {
     pub messages: mpsc::Receiver<Message>,
     /// The window's number on the X server.
     pub id: u32,
+    /// Nothing ever comes; it is cut off when the window's thread is at its end.
+    thread: mpsc::Receiver<()>,
+}
+
+/// How long to wait for that. It takes some milliseconds.
+const ENDING: Duration = Duration::from_secs(3);
+
+thread_local! {
+    /// Goes with the window's thread, after all that belongs to the window.
+    static ALIVE: RefCell<Option<mpsc::Sender<()>>> = const { RefCell::new(None) };
 }
 
 impl Inner {
@@ -80,7 +90,9 @@ impl Inner {
         let (sender, messages) = mpsc::channel();
         let (tell_id, id) = mpsc::channel();
         let theirs = Arc::clone(&shared);
+        let (alive, thread) = mpsc::channel();
         let make = move |ctx: WindowContext| {
+            ALIVE.set(Some(alive));
             let _ = tell_id.send(window_number(&ctx.platform_handle()));
             one_release(&ctx.platform_handle());
             Handler::new(ctx, theirs, sender, spy)
@@ -88,7 +100,7 @@ impl Inner {
         let window = guard(|| Window::create(settings, make)).and_then(|made| made.map_err(|why| why.to_string()));
         let window = window.map_err(|why| format!("The window could not be opened: {why}"))?;
         let id = id.try_recv().ok().flatten().ok_or("The window has no number.")?;
-        let inner = Self { waker: window.waker(), window: Some(window), shared, messages, id };
+        let inner = Self { waker: window.waker(), window: Some(window), shared, messages, id, thread };
         inner.with(|window| window.show())?;
         Ok(inner)
     }
@@ -117,6 +129,9 @@ impl Drop for Inner {
         // baseview passes a panic of its thread on to whoever closes the window. The song is worth more.
         let window = self.window.take();
         let _ = guard(|| drop(window));
+        // Now and then baseview does not wait for its thread. If the program ends while that thread still puts OpenGL
+        // away, the two get in each other's way and the program crashes.
+        let _ = self.thread.recv_timeout(ENDING);
     }
 }
 

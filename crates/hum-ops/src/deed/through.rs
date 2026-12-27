@@ -72,7 +72,7 @@ fn play(
     let mut ids = Vec::new();
     for mut effect in effects {
         (effect.id, effect.name) = (MachineId(song.fresh_id()), song.free_machine_name(&effect.name));
-        (effect.muted, effect.bypassed) = (false, false);
+        (effect.muted, effect.bypassed, effect.solo) = (false, false, false);
         ids.push(effect.id);
         song.machines.push(Arc::new(effect));
     }

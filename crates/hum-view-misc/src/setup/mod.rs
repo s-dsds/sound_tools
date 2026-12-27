@@ -1,5 +1,6 @@
 //! The setup screen: sound card, MIDI devices, the look, plugin folders and what was found in them.
 
+mod cards;
 mod draw;
 #[cfg(test)]
 mod tests;
@@ -8,7 +9,8 @@ use crate::commands::{self, command, Command, Popup, State};
 use crate::files::browser::{Browser, Outcome, Purpose};
 use crate::form::{choice, Field, Form, Line, Value};
 use crate::Settings;
-use hum_link::{Happened, PluginChoice, Source, Status};
+use cards::Row;
+use hum_link::{Happened, Output, PluginChoice, Source, Status};
 use hum_screen::input::{Key, KeyEvent, Mods, MouseButton, MouseEvent, MouseKind};
 use hum_screen::widgets::{List, ListItem, Reply, Toggle};
 use hum_screen::{Cells, Font, Screen, Theme};
@@ -72,7 +74,14 @@ pub struct SetupView {
     zone: Zone,
     /// The devices as (name, description), asked for when the screen comes up.
     cards: Vec<(String, String)>,
+    /// Those as they stand in the list.
+    card_rows: Vec<Row>,
     card_list: List,
+    output: Output,
+    /// The card that did not open when it was last chosen, and why.
+    refused: Option<String>,
+    /// The program was told to do without sound: no card is open because none was tried.
+    without_audio: bool,
     sound: Form<Part>,
     sources: Vec<Source>,
     midi_list: List,
@@ -112,7 +121,11 @@ impl SetupView {
             file,
             zone: Zone::Cards,
             cards: Vec::new(),
+            card_rows: Vec::new(),
             card_list: empty(),
+            output: Output::default(),
+            refused: None,
+            without_audio: false,
             sound,
             sources: Vec::new(),
             midi_list: empty(),
@@ -138,6 +151,15 @@ impl SetupView {
         &self.settings
     }
 
+    /// Has the screen say that the program was started without sound, which is why no card is open.
+    pub fn set_without_audio(&mut self, without: bool) {
+        self.without_audio = without;
+    }
+
+    pub fn is_without_audio(&self) -> bool {
+        self.without_audio
+    }
+
     /// Changes them from outside this screen (the program notes the songs opened lately) and writes the file.
     pub fn change(&mut self, change: impl FnOnce(&mut Settings)) -> std::io::Result<()> {
         change(&mut self.settings);
@@ -156,7 +178,7 @@ impl SetupView {
         let link = ctx.link();
         (self.cards, self.sources, self.plugins) = (link.outputs(), link.sources(), link.plugins());
         self.plugins.sort_by_cached_key(|plugin| plugin.name.to_lowercase());
-        self.status = link.status();
+        (self.status, self.output) = (link.status(), link.output());
         let items = self.plugins.iter().map(|plugin| {
             let kind = if plugin.instrument { "instrument" } else { "effect" };
             ListItem::new(plugin.name.clone(), format!("{}  {kind:10}", plugin.vendor))
@@ -164,20 +186,50 @@ impl SetupView {
         self.plugin_list.set_items(items.collect::<Vec<_>>());
         self.card_list.set_items(Vec::<ListItem>::new());
         self.show();
-        let open = self.cards.iter().position(|(name, _)| *name == self.settings.output);
-        self.card_list.select(open.filter(|_| self.status.running).map_or(0, |at| at + 1));
+        // On the one that is open, or else on the one that was wanted.
+        let current = self.current();
+        let at = self.card_rows.iter().position(|row| self.name_of(*row) == Some(current));
+        self.card_list.select(at.unwrap_or(0));
+    }
+
+    /// The device that is open, or the one that the settings name.
+    fn current(&self) -> &str {
+        if self.output.device.is_empty() { &self.settings.output } else { &self.output.device }
+    }
+
+    /// The device of a row: the empty name for none, and nothing for the divider.
+    fn name_of(&self, row: Row) -> Option<&str> {
+        match row {
+            Row::Card(at) => self.cards.get(at).map(|(name, _)| name.as_str()),
+            Row::Silent => Some(""),
+            Row::Divider => None,
+        }
+    }
+
+    /// What a person calls the device.
+    fn plain_name(&self, name: &str) -> String {
+        let words = self.cards.iter().find(|(card, _)| card == name).map_or("", |(_, words)| words);
+        let (plain, way) = cards::words(name, words);
+        let is_card = matches!(name.split_once(':'), Some(("hw" | "plughw", _)));
+        if is_card { format!("{plain} ({way})") } else { plain }
     }
 
     /// Brings lists and fields to what the settings and the engine say now.
     fn show(&mut self) {
         let mark = |on: bool, text: &str| format!("{} {text}", if on { '■' } else { '□' });
         let running = self.status.running;
-        let mut cards = vec![ListItem::new(mark(!running, "none"), "")];
-        cards.extend(self.cards.iter().map(|(name, words)| {
-            let open = running && *name == self.settings.output;
-            ListItem::new(mark(open, if words.is_empty() { name } else { words }), name.clone())
-        }));
-        update(&mut self.card_list, cards);
+        self.card_rows = cards::rows(&self.cards);
+        let open = |name: &str| running && *name == self.output.device;
+        let cards = self.card_rows.iter().map(|row| match row {
+            Row::Silent => ListItem::new(mark(!running, "none"), "no sound"),
+            Row::Divider => ListItem::from("── converters, surround, other ways to the same cards ──"),
+            Row::Card(at) => {
+                let (name, words) = &self.cards[*at];
+                let (plain, detail) = cards::words(name, words);
+                ListItem::new(mark(open(name), &plain), detail)
+            }
+        });
+        update(&mut self.card_list, cards.collect());
         let sources = self.sources.iter().map(|source| ListItem::from(mark(source.connected, &source.name)));
         update(&mut self.midi_list, sources.collect());
         let folders = self.settings.plugin_folders.iter().map(|folder| ListItem::from(folder.display().to_string()));
@@ -197,35 +249,63 @@ impl SetupView {
         self.look.show(Part::Assistants, Value::Switch(settings.assistants));
     }
 
-    /// Opens a card, or with an empty name closes the one that is open.
+    /// Opens a card, or with an empty name closes the one that is open. If it does not open, the one before goes on.
     fn open_card(&mut self, ctx: &mut Ctx, name: &str) {
         let (rate, block) = (self.settings.sample_rate, self.settings.period_frames);
+        let before = std::mem::take(&mut self.output);
+        self.refused = None;
         match ctx.link().open_output(name, rate, block) {
             Ok(()) => {
-                let words = self.cards.iter().find(|(card, words)| card == name && !words.is_empty()).map_or(name, |(_, words)| words);
+                let rate = ctx.link().output().sample_rate;
+                let words = self.plain_name(name);
                 ctx.say(if name.is_empty() { "The sound card is closed".into() } else { format!("{words} is open at {rate} Hz") });
                 self.keep(ctx, |settings| settings.output = name.to_owned());
             }
-            Err(why) => ctx.say(why),
+            Err(why) => {
+                let mut words = format!("{} does not open: {}", self.plain_name(name), cards::reason(&why));
+                if !before.device.is_empty() && ctx.link().open_output(&before.device, before.sample_rate, before.period_frames).is_ok() {
+                    if before.device == name {
+                        // It is the rate or the block it cannot do: the next start is not to fail for that.
+                        words = format!("{words} It goes on at {} Hz with blocks of {}.", before.sample_rate, before.period_frames);
+                        self.keep(ctx, |settings| {
+                            (settings.sample_rate, settings.period_frames) = (before.sample_rate, before.period_frames);
+                        });
+                    } else {
+                        words = format!("{words} {} goes on.", self.plain_name(&before.device));
+                    }
+                }
+                ctx.say(words.clone());
+                self.refused = Some(words);
+            }
         }
-        self.status = ctx.link().status();
+        (self.status, self.output) = (ctx.link().status(), ctx.link().output());
         self.show();
     }
 
-    /// The card the list is on; the first row is none.
-    fn card(&self) -> String {
-        let at = self.card_list.selected().unwrap_or(0);
-        at.checked_sub(1).and_then(|at| self.cards.get(at)).map_or(String::new(), |(name, _)| name.clone())
+    /// Why there is no sound, or why the card that was chosen last is not the one that plays.
+    fn trouble(&self) -> Option<String> {
+        let at_start = || self.output.trouble.as_ref().map(|why| {
+            format!("{} does not play: {}", self.plain_name(&self.settings.output), cards::reason(why))
+        });
+        self.refused.clone().or_else(at_start)
+    }
+
+    /// The card the list is on: the empty name for none, and nothing on the divider.
+    fn card(&self) -> Option<String> {
+        let row = self.card_rows.get(self.card_list.selected()?)?;
+        self.name_of(*row).map(str::to_owned)
+    }
+
+    fn first_card(&self) -> Option<String> {
+        self.card_rows.iter().filter_map(|row| self.name_of(*row)).find(|name| !name.is_empty()).map(str::to_owned)
     }
 
     fn open_close(&mut self, ctx: &mut Ctx) {
         if self.status.running {
             return self.open_card(ctx, "");
         }
-        let wanted = match (self.card(), self.settings.output.clone()) {
-            (card, output) if card.is_empty() && output.is_empty() => self.cards.first().map(|(name, _)| name.clone()),
-            (card, output) => Some(if card.is_empty() { output } else { card }),
-        };
+        let named = |name: &String| !name.is_empty();
+        let wanted = self.card().filter(named).or(Some(self.settings.output.clone()).filter(named)).or_else(|| self.first_card());
         match wanted {
             Some(name) => self.open_card(ctx, &name),
             None => ctx.say("No sound card was found"),
@@ -363,7 +443,11 @@ impl SetupView {
     /// Enter or the space bar on a row of a list.
     fn press(&mut self, ctx: &mut Ctx) {
         match self.zone {
-            Zone::Cards => self.open_card(ctx, &self.card()),
+            Zone::Cards => {
+                if let Some(name) = self.card() {
+                    self.open_card(ctx, &name);
+                }
+            }
             Zone::Midi => self.switch_source(ctx, self.midi_list.selected().unwrap_or(usize::MAX)),
             Zone::Folders if self.settings.plugin_folders.is_empty() => self.run(ctx, Do::AddFolder),
             _ => {}
@@ -399,7 +483,12 @@ impl SetupView {
                 };
             }
         };
-        match list.key(event) {
+        let before = list.selected();
+        let reply = list.key(event);
+        if self.zone == Zone::Cards {
+            step_over(list, &self.card_rows, before);
+        }
+        match reply {
             Reply::Chosen(_) => self.press(ctx),
             Reply::Cancelled => return Reply::Cancelled,
             Reply::Ignored if event.key == Key::Space && event.mods.is_none() => self.press(ctx),
@@ -431,6 +520,15 @@ impl SetupView {
     }
 }
 
+/// The keys pass over the divider, in the direction they go. There is always a card on both its sides.
+fn step_over(list: &mut List, rows: &[Row], before: Option<usize>) {
+    let at = list.selected();
+    // A click may have put it there; then it stays until a key moves it.
+    if let Some(row) = at.filter(|row| at != before && rows.get(*row) == Some(&Row::Divider)) {
+        list.select(if before > at { row - 1 } else { row + 1 });
+    }
+}
+
 /// Other words in the same rows: neither the row one is on nor a search is lost for them.
 fn update(list: &mut List, items: Vec<ListItem>) {
     if list.items() != items {
@@ -451,7 +549,7 @@ impl View for SetupView {
         if let Some(chooser) = &mut self.chooser {
             return chooser.draw(ctx, screen, area);
         }
-        self.status = ctx.link().status();
+        (self.status, self.output) = (ctx.link().status(), ctx.link().output());
         self.show();
         self.draw_parts(ctx, screen, area);
         if let Some(popup) = &mut self.popup {

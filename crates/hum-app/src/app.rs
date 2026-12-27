@@ -174,6 +174,12 @@ impl App {
         self.carry_out();
     }
 
+    /// The program was told to do without sound: the setup screen then says why no card is open.
+    pub fn set_without_audio(&mut self) {
+        self.views.setup.set_without_audio(true);
+        self.stale = true;
+    }
+
     /// Something else than [`hum_ops::perform`] to carry out deeds.
     pub fn set_perform(&mut self, perform: Perform) {
         self.perform = perform;

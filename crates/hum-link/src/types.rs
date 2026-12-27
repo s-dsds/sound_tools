@@ -41,6 +41,18 @@ impl Default for Status {
     }
 }
 
+/// The sound card, for the setup screen.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Output {
+    /// The device that is open; empty for none.
+    pub device: String,
+    /// What it agreed to, which may be something else than what was asked for.
+    pub sample_rate: u32,
+    pub period_frames: u32,
+    /// Why there is none although one was wanted: it did not open, or it stopped by itself.
+    pub trouble: Option<String>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Play {
     /// The arrangement, from a beat.

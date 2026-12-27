@@ -330,6 +330,7 @@ pub fn machine(id: u32, name: &str) -> Arc<Machine> {
         place: (0, 0),
         muted: false,
         bypassed: false,
+        solo: false,
         ports: Ports::default(),
         params: vec![param(0, "Level"), param(1, "Tone")],
         state: None,

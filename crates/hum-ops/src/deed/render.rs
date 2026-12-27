@@ -48,8 +48,8 @@ pub(crate) fn point_name(song: &Song, point: Point) -> String {
     }
 }
 
-/// The song, with the machine that is listened to not muted: whoever asks for its sound wants to have it, and the
-/// machines that are only there to be sampled are usually muted.
+/// The song, with the machine that is listened to not muted, and nothing kept from it because others are solo: whoever
+/// asks for its sound wants to have it, and the machines that are only there to be sampled are usually muted.
 pub(crate) fn heard(song: &Arc<Song>, point: Point) -> Result<Arc<Song>, String> {
     let machine = match point {
         Point::Master => return Ok(song.clone()),
@@ -67,10 +67,11 @@ pub(crate) fn heard(song: &Arc<Song>, point: Point) -> Result<Arc<Song>, String>
         return Err(format!("\"{}\" has no sound output, so there is nothing to hear at it.", of.name));
     }
     let cable = matches!(point, Point::Cable(id) if song.cable(id).is_some_and(|cable| cable.muted));
-    if !of.muted && !cable {
+    if !of.muted && !cable && song.solo_names().is_empty() {
         return Ok(song.clone());
     }
     let mut song = Song::clone(song);
+    song.clear_solo();
     song.machine_mut(machine).ok_or("That machine is not in the song any more.")?.muted = false;
     if let Point::Cable(id) = point {
         song.mute_cable(id, false)?;
@@ -135,6 +136,12 @@ pub(crate) fn new_sample(name: &str) -> Sample {
     }
 }
 
+/// For whoever has left a solo on: what is missing in the sound of the whole song, and why.
+pub(crate) fn only_solo(song: &Song, point: Point) -> Option<String> {
+    let solo = song.solo_names();
+    (point == Point::Master && !solo.is_empty()).then(|| format!("only what passes through {} is heard: solo is on there", solo.join(" or ")))
+}
+
 pub(super) fn perform(
     ws: &mut Workspace,
     what: &RenderWhat,
@@ -144,20 +151,21 @@ pub(super) fn perform(
     progress: Progress,
 ) -> Result<String, String> {
     let from = point_name(ws.song(), point);
+    let solo = only_solo(ws.song(), point).map_or(String::new(), |why| format!(" In it, {why}."));
     match to {
         RenderTo::File(path) => {
             let rendered = render(ws, what, point, tail, Some((path.clone(), 24)), progress)?;
             let seconds = rendered.frames as f64 / f64::from(rendered.sample_rate.max(1));
             let peak = if rendered.peak > 0.0 { format!("{:.1} dB", 20.0 * rendered.peak.log10()) } else { "silence".to_owned() };
             let warning = if rendered.peak > 1.0 { ": it clips, turn the master down" } else { "" };
-            Ok(format!("Rendered {seconds:.1} s of {from} to {}, peak {peak}{warning}.", path.display()))
+            Ok(format!("Rendered {seconds:.1} s of {from} to {}, peak {peak}{warning}.{solo}", path.display()))
         }
         RenderTo::Sample(name) => {
             let sound = sound_of(render(ws, what, point, tail, None, progress)?)?;
             let name = if name.trim().is_empty() { &from } else { name };
             let id = pool::store(ws, &sound, &new_sample(name), None, "Render to sample")?;
             let name = ws.song().sample(id).map(|sample| sample.name.clone()).unwrap_or_default();
-            Ok(format!("Rendered {:.2} s of {from} into sample \"{name}\".", sound.duration()))
+            Ok(format!("Rendered {:.2} s of {from} into sample \"{name}\".{solo}", sound.duration()))
         }
     }
 }

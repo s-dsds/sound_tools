@@ -11,13 +11,11 @@ pub struct Start {
     turns: u8,
     song: Option<PathBuf>,
     audio: bool,
-    /// Why there is no sound, until that was said.
-    silent: Option<String>,
 }
 
 impl Start {
     pub fn new(song: Option<PathBuf>, audio: bool) -> Self {
-        Self { turns: 0, song, audio, silent: None }
+        Self { turns: 0, song, audio }
     }
 
     /// Searches for plugins before it opens the song, which is told what is missing when it is opened.
@@ -25,27 +23,21 @@ impl Start {
         if let Err(why) = app.workspace().link().rescan() {
             app.act(Action::Say(format!("Could not look for plugins: {why}")));
         }
-        if self.audio {
-            self.silent = open_card(app).err();
-        }
+        let trouble = if self.audio { open_card(app) } else { None };
         if let Some(song) = self.song.take() {
             app.act(Action::Do(Deed::OpenSong(song)));
         }
-    }
-
-    /// Said once the song is open: the line about that would cover it at once.
-    fn explain(&mut self, app: &mut App) -> bool {
-        let Some(why) = self.silent.take_if(|_| !app.is_working()) else { return false };
-        let before = app.message().unwrap_or_default().to_owned();
-        app.act(Action::Say(format!("No sound: {why}. Another sound card can be chosen on the setup screen, F12 twice. {before}")));
-        true
+        // After the song, whose own message would cover it.
+        if let Some(why) = trouble {
+            app.act(Action::Say(why));
+        }
     }
 }
 
 impl Pump for Start {
     fn turn(&mut self, app: &mut App) -> bool {
         if self.turns > SHOWN {
-            return self.explain(app);
+            return false;
         }
         match self.turns {
             0 => app.act(Action::Say("Looking for plugins...".into())),
@@ -57,14 +49,16 @@ impl Pump for Start {
     }
 }
 
-fn open_card(app: &mut App) -> Result<(), String> {
+/// What to say if there will be no sound.
+fn open_card(app: &mut App) -> Option<String> {
     let settings = app.settings();
     let (output, rate, period) = (settings.output.clone(), settings.sample_rate, settings.period_frames);
     if output.is_empty() {
-        return Ok(());
+        return None;
     }
-    let opened = app.workspace().link().open_output(&output, rate, period);
-    opened.map_err(|why| why.trim_end_matches('.').to_owned())
+    let why = app.workspace().link().open_output(&output, rate, period).err()?;
+    let why = why.trim_end_matches('.');
+    Some(format!("No sound: {why}. Another sound card can be chosen on the setup screen, F12 twice."))
 }
 
 #[cfg(test)]
@@ -96,15 +90,16 @@ mod tests {
     }
 
     #[test]
-    fn why_there_is_no_sound_stays_to_be_read_when_the_song_has_been_opened() {
-        let fake = Fake { no_card: Some("there is no sound card \"hw:9\".".into()), ..Fake::new() };
+    fn why_there_is_no_sound_is_not_covered_by_what_the_song_says() {
+        let mut fake = Fake::new();
+        fake.refused.insert("hw:9".into(), "it is taken".into());
         let settings = Settings { output: "hw:9".into(), ..Settings::default() };
         let mut app = App::new(Box::new(fake), settings, "/dev/null/none".into());
         app.add_pump(Box::new(Start::new(Some("/dev/null/no-song".into()), true)));
-        (0..10).for_each(|frame| _ = app.tick(f64::from(frame)));
-        let said = app.message().unwrap();
-        assert!(said.starts_with("No sound: there is no sound card \"hw:9\". Another"), "{said}");
-        assert!(said.contains("no-song"), "and what became of the song: {said}");
+        for frame in 0..10 {
+            app.tick(f64::from(frame));
+        }
+        assert!(app.message().unwrap().starts_with("No sound: it is taken."), "{:?}", app.message());
     }
 
     #[test]

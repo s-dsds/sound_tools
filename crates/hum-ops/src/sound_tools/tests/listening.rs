@@ -22,7 +22,9 @@ fn tone(name: &str) -> (f64, f64) {
 
 /// The sum of the tones of all machines that reach the point, each while a clip or the pattern plays its instrument.
 fn player(render: &Render) -> Sound {
-    let song = &render.song;
+    let song = &mut Song::clone(&render.song);
+    song.solo_to_mutes();
+    let song = &*song;
     let end = match render.point {
         Point::Master => song.master_id(),
         Point::Machine { machine, .. } => machine,
@@ -169,6 +171,27 @@ fn a_bus_whose_machines_are_muted_on_purpose_is_no_fault() {
     assert!(text.contains("  Room   silent: Pad muted") && !text.contains("- Room") && text.contains("  muted: Pad"), "{text}");
     let text = call(&mut ws, "measure", json!({"what": "Room"}));
     assert!(text.contains("what goes into \"Room\" is muted: Pad"), "{text}");
+}
+
+#[test]
+fn a_solo_is_said_with_the_sound_of_the_song_and_keeps_nobody_from_one_machine() {
+    let folder = Folder::new();
+    let mut ws = listening(&folder, song_with(&["Drums", "Bass", "Pad"]));
+    ws.edit("Solo", |song| Ok(song.machine_mut(song.machines[3].id).unwrap().solo = true)).unwrap();
+    let text = call(&mut ws, "measure", json!({"each": "machine"}));
+    assert!(text.contains("only what passes through Pad is heard: solo is on there"), "{text}");
+    assert!(text.contains("not heard, for others are solo: Drums, Bass") && text.contains("  Pad  ") && !text.contains("connect it"), "{text}");
+    let text = call(&mut ws, "measure", json!({"what": "Drums"}));
+    assert!(!text.contains("solo") && !text.contains("nothing is heard"), "{text}");
+    let text = call(&mut ws, "measure", json!({"machines": ["Drums"]}));
+    assert!(text.contains("  Drums  ") && !text.contains("not heard, for"), "{text}");
+    // The stems are the parts of what is heard.
+    let text = call(&mut ws, "render", json!({"file": "alone", "stems": "machines", "tail": 0}));
+    assert!(text.contains("alone - Pad.wav") && !text.contains("Drums.wav"), "{text}");
+    // Solo and muted: nothing at all, and the reason.
+    ws.edit("Mute", |song| Ok(song.machine_mut(song.machines[3].id).unwrap().muted = true)).unwrap();
+    let text = call(&mut ws, "measure", json!({}));
+    assert!(text.contains("nothing is heard at all: only what passes through Pad"), "{text}");
 }
 
 #[test]

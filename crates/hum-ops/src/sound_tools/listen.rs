@@ -3,7 +3,7 @@
 use super::args::{short, Args};
 use super::units::{bar, beat, beat_after, key, place};
 use super::names;
-use crate::deed::render::{heard, point_name, render_song, sound_of, span};
+use crate::deed::render::{heard, only_solo, point_name, render_song, sound_of, span};
 use crate::measure::parts::{alone, reaches};
 use crate::measure::words::time;
 use crate::{RenderWhat, Workspace};
@@ -94,7 +94,10 @@ impl Listen {
         let (pattern, from, to) = span(song, &render)?;
         let to_end = pattern.is_some() || to >= song.length() - 1e-6;
         let tail = args.number_in("tail", 0.0, 60.0)?.unwrap_or(if to_end && pattern.is_none() { usual } else { 0.0 });
-        let listen = Self { song: song.clone(), what: render, point: point.unwrap_or(Point::Master), from, to, tail, to_end, note, keys: None };
+        let point = point.unwrap_or(Point::Master);
+        let notes: Vec<String> = note.into_iter().chain(only_solo(song, point)).collect();
+        let note = (!notes.is_empty()).then(|| notes.join("\n"));
+        let listen = Self { song: song.clone(), what: render, point, from, to, tail, to_end, note, keys: None };
         let long = listen.seconds() + tail;
         if long > LONGEST {
             return Err(format!("That is {} long; {} are the most in one call. Give \"from\" and \"to\".", time(long), time(LONGEST)));
@@ -133,6 +136,7 @@ impl Listen {
         if let Some(machine) = small.machine_mut(id) {
             machine.muted = false;
         }
+        small.clear_solo();
         let pattern = held(&mut small, id, &keys, beats)?;
         let (from, to) = (0.0, small.pattern(pattern).map_or(beats, |pattern| small.pattern_beats(pattern)));
         let tail = args.number_in("tail", 0.0, 60.0)?.unwrap_or(1.0);

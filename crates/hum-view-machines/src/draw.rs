@@ -23,21 +23,24 @@ impl MachinesView {
         let recording = ctx.ws.link().status().recording.map(|(point, _)| point);
         screen.push_clip(self.plane.area);
         let wires = self.plane.wires(song);
+        let (cut, silenced) = (song.cut_by_solo(), song.silenced_by_solo());
         // What is selected is drawn last, over the others.
         let chosen = |wire: &&Wire| selected == Selected::Cable(wire.id);
         for wire in wires.iter().filter(|w| !chosen(w)).chain(wires.iter().filter(chosen)) {
             if let Some(cable) = song.cable(wire.id) {
-                self.draw_wire(screen, theme, wire, cable, selected == Selected::Cable(wire.id), recording == Some(Point::Cable(wire.id)));
+                let marks = (selected == Selected::Cable(wire.id), recording == Some(Point::Cable(wire.id)));
+                self.draw_wire(screen, theme, wire, cable, cable.muted || cut.contains(&wire.id), marks);
             }
         }
         for machine in &song.machines {
-            self.draw_box(screen, theme, song, machine, selected == Selected::Machine(machine.id));
+            let unheard = machine.muted || silenced.contains(&machine.id);
+            self.draw_box(screen, theme, song, machine, unheard, selected == Selected::Machine(machine.id));
         }
         self.draw_connecting(screen, theme, song);
         screen.pop_clip();
     }
 
-    fn draw_wire(&self, screen: &mut Screen, theme: &Theme, wire: &Wire, cable: &Cable, chosen: bool, recorded: bool) {
+    fn draw_wire(&self, screen: &mut Screen, theme: &Theme, wire: &Wire, cable: &Cable, muted: bool, (chosen, recorded): (bool, bool)) {
         let level = self.levels.cable(wire.id);
         let kind = ink(theme, &cable.kind);
         // The line gets brighter with what passes, and thicker when that is much.
@@ -45,16 +48,16 @@ impl MachinesView {
         let color = match () {
             _ if recorded => theme.record,
             _ if chosen => theme.accent,
-            _ if cable.muted => theme.faint,
+            _ if muted => theme.faint,
             _ => calm.mix(kind, level).mix(theme.text, (level - 0.75).max(0.0)),
         };
         let at = |t: f32| {
             let (x, y) = wire.at(t);
             (x.round() as i32, y.round() as i32)
         };
-        let loud = !cable.muted && level > 0.7 && !matches!(cable.kind, CableKind::Control { .. });
+        let loud = !muted && level > 0.7 && !matches!(cable.kind, CableKind::Control { .. });
         let thickness = if chosen || loud { 2 } else { 1 };
-        if cable.muted {
+        if muted {
             // In dashes: nothing passes.
             let count = (wire.length() / 10.0).clamp(1.0, 400.0) as i32;
             for i in 0..count {
@@ -74,7 +77,7 @@ impl MachinesView {
         let (ux, uy) = ((wire.to.0 - wire.from.0) / length, (wire.to.1 - wire.from.1) / length);
         let corner = |along: f32, aside: f32| ((mx + ux * along - uy * aside).round() as i32, (my + uy * along + ux * aside).round() as i32);
         screen.polygon(&[corner(long, 0.0), corner(-long, wide), corner(-long, -wide)], if chosen || recorded { color } else { kind });
-        if !self.plane.small && !cable.muted {
+        if !self.plane.small && !muted {
             // The level beside the arrow, on the side where the line is not.
             let x = mx as i32 + if ux.abs() > 0.9 { -12 } else { 12 };
             let y = my as i32 + if ux.abs() > 0.9 { 10 } else { -2 };
@@ -92,7 +95,7 @@ impl MachinesView {
         }
     }
 
-    fn draw_box(&self, screen: &mut Screen, theme: &Theme, song: &Song, machine: &Machine, chosen: bool) {
+    fn draw_box(&self, screen: &mut Screen, theme: &Theme, song: &Song, machine: &Machine, unheard: bool, chosen: bool) {
         let outline = self.plane.outline(machine.place);
         if outline.intersect(screen.clip()).is_empty() {
             return;
@@ -109,7 +112,7 @@ impl MachinesView {
             // Marks stand in the upper line.
             let mut right = cells.right() - 1;
             let small = self.plane.small;
-            for (on, long, short) in [(machine.muted, "mute", "M"), (machine.bypassed, "bypass", "B")] {
+            for (on, long, short) in [(machine.muted, "mute", "M"), (machine.bypassed, "bypass", "B"), (machine.solo, "solo", "S")] {
                 if on {
                     let mark = if small { short } else { long };
                     screen.print_right(right, cells.row, mark, theme.accent, theme.background);
@@ -117,11 +120,11 @@ impl MachinesView {
                 }
             }
             let inside = cells.inset(1);
-            let name = if chosen { theme.accent } else if machine.muted { theme.faint } else { theme.text };
+            let name = if chosen { theme.accent } else if unheard { theme.faint } else { theme.text };
             let number = graph::number_of(song, machine.id).map(|n| format!("{n:02X}"));
             screen.print_in(inside.line(0), Align::Left, &machine.name, name, theme.panel);
             let mark = text::mark(machine);
-            let color = if machine.muted { theme.faint } else { theme.dim };
+            let color = if unheard { theme.faint } else { theme.dim };
             let what = text::what(machine);
             // Half a word in a small box says less than the kind, or than nothing.
             let room = inside.cols as usize - 2 - if number.is_some() { 3 } else { 0 };
