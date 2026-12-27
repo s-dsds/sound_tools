@@ -4,6 +4,7 @@ mod convert;
 mod editor;
 mod file;
 mod host;
+mod offline;
 mod plugin;
 mod poll;
 mod processor;

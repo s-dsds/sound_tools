@@ -2,7 +2,7 @@
 
 use super::look::{self, INK};
 use super::Editor;
-use crate::core::{Preset, PresetId};
+use crate::core::{Core, Preset, PresetId};
 use ui_kit::{Align, Color, Key, MouseCursor, Pos, Rect, Text, Ui};
 
 const ROW: f32 = 27.0;
@@ -28,6 +28,8 @@ pub(super) struct Panel {
     replace: Option<String>,
     /// Asked once whether to delete this one.
     delete: Option<PresetId>,
+    /// The sound that `name` and `category` go with: see [`Panel::follow`].
+    sound: u64,
 }
 
 /// The categories, in the order they first appear.
@@ -58,12 +60,31 @@ fn listed(presets: &[Preset], shelf: &Shelf, search: &str) -> Vec<usize> {
     (0..presets.len()).filter(|&i| (all || on_shelf(&presets[i])) && found(&presets[i])).collect()
 }
 
+impl Panel {
+    fn new(name: String, category: String, sound: u64) -> Self {
+        Self { shelf: Shelf::All, search: String::new(), name, category, replace: None, delete: None, sound }
+    }
+
+    /// A host or undo loads sounds too: the name and category to save under follow.
+    fn follow(&mut self, core: &Core, presets: &[Preset]) {
+        let sound = core.sound_id();
+        if std::mem::replace(&mut self.sound, sound) == sound {
+            return;
+        }
+        let current = core.preset();
+        if let Some(preset) = presets.iter().find(|p| current.as_ref() == Some(&p.id)) {
+            (self.name, self.category) = (preset.name.clone(), preset.category.clone());
+            self.replace = None;
+        }
+    }
+}
+
 impl Editor {
     pub(super) fn open_presets(&mut self, save: bool) {
         let category = if self.title.1 == "Start" { "User".to_owned() } else { self.title.1.clone() };
         let name = if self.title.0 == "Init" { String::new() } else { self.title.0.clone() };
         self.core.rescan_presets();
-        self.browser = Some(Box::new(Panel { shelf: Shelf::All, search: String::new(), name, category, replace: None, delete: None }));
+        self.browser = Some(Box::new(Panel::new(name, category, self.core.sound_id())));
         self.focus_name = save;
     }
 
@@ -75,6 +96,7 @@ impl Editor {
         ui.panel(area);
         let mut inner = area.inset(14.0);
         let presets = self.core.presets();
+        panel.follow(&self.core, &presets);
         let mut left = inner.take_left(190.0);
         inner.take_left(16.0);
         let mut stay = true;
@@ -302,6 +324,18 @@ mod tests {
             category: category.into(),
         };
         vec![make("Sweet One", "Tines", false), make("Dark One", "Reeds", false), make("My Sweet", "Tines", true)]
+    }
+
+    #[test]
+    fn a_sound_loaded_from_outside_brings_its_name_for_saving() {
+        let core = Core::with_folder(None);
+        let mut panel = Panel::new("half a na".into(), "Mine".into(), core.sound_id());
+        panel.follow(&core, &core.presets());
+        assert_eq!(panel.name, "half a na", "what is being typed stays");
+        core.load_preset(&PresetId::Factory(3)).unwrap();
+        panel.follow(&core, &core.presets());
+        assert_eq!((panel.name.clone(), panel.category.clone()), core.title());
+        core.shutdown();
     }
 
     #[test]

@@ -273,11 +273,28 @@ impl Core {
             if library.generation != generation && !self.stopping() {
                 return true;
             }
-            library.presets = Arc::new(with_user(user));
+            self.shelve(&mut library, user);
             library.scanning = false;
         }
+        self.tell_presets_changed();
         self.touch();
         false
+    }
+
+    /// Makes `user` the user's presets.
+    fn shelve(&self, library: &mut Library, user: Vec<Preset>) {
+        let presets = with_user(user);
+        if *library.presets != presets {
+            library.presets = Arc::new(presets);
+            self.presets_changed.store(true, Ordering::Release);
+        }
+    }
+
+    /// Wakes the main thread, which tells the host. Not while the library is locked.
+    fn tell_presets_changed(&self) {
+        if self.presets_changed.load(Ordering::Acquire) {
+            self.notify_main_thread();
+        }
     }
 
     /// Puts `preset` (or, with None, nothing) in place of the listed preset at `path`.
@@ -288,8 +305,9 @@ impl Core {
             let mut user: Vec<Preset> = library.presets.iter().filter(|p| p.is_user()).cloned().collect();
             user.retain(|p| !matches!(&p.id, PresetId::User(p) if p == path));
             user.extend(preset);
-            library.presets = Arc::new(with_user(user));
+            self.shelve(&mut library, user);
         }
+        self.tell_presets_changed();
         self.touch();
     }
 

@@ -1,0 +1,55 @@
+[package]
+name = "hum-engine"
+description = "The engine of Hum: turns a song into sound, by joining the sequencer, the graph, the tape and the plugins."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+hum-song = { path = "../hum-song" }
+hum-link = { path = "../hum-link" }
+hum-seq = { path = "../hum-seq" }
+hum-graph = { path = "../hum-graph" }
+hum-tape = { path = "../hum-tape" }
+hum-editors = { path = "../hum-editors" }
+plugin-host = { path = "../plugin-host" }
+sample-kit = { path = "../sample-kit", features = ["decode"] }
+
+[dev-dependencies]
+growl = { path = "../../plugins/growl" }
+pads = { path = "../../plugins/pads" }
+roots = { path = "../../plugins/roots" }
+dubwise = { path = "../../plugins/dubwise" }
+repeater = { path = "../../plugins/repeater" }
+# For the plugin of plugin-host's tests, see examples/plugin-fixture.rs.
+clack-plugin = { workspace = true }
+clack-extensions = { workspace = true }
+plugin-kit = { path = "../plugin-kit" }
+
+# Plugins of ours as plugin files, for the tests and the example `tone`. Cargo builds the examples along with the
+# tests, so these are never older than the code they are tested with.
+[[example]]
+name = "plugin-growl"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "plugin-pads"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "plugin-roots"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "plugin-dubwise"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "plugin-repeater"
+crate-type = ["cdylib"]
+
+
+[[example]]
+name = "plugin-fixture"
+crate-type = ["cdylib"]

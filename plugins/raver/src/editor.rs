@@ -132,8 +132,9 @@ pub struct Editor {
     /// The envelope shown.
     env: usize,
     browsing: bool,
-    /// The name in the field for saving.
+    /// The name in the field for saving, and the sound it was last taken from.
     typed: String,
+    named: Option<SoundId>,
     /// The sound that goes with the next click on the same button.
     deleting: Option<SoundId>,
 }
@@ -142,6 +143,7 @@ impl Editor {
     pub fn new(core: Arc<Core>) -> Self {
         Self {
             typed: core.name(),
+            named: core.sound_id(),
             core,
             revision: None,
             drawn: [0; COUNT],
@@ -188,8 +190,13 @@ impl Editor {
         let revision = self.core.revision();
         if self.revision != Some(revision) {
             self.revision = Some(revision);
-            if self.deleting != self.core.sound_id() {
+            let sound = self.core.sound_id();
+            if self.deleting != sound {
                 self.deleting = None;
+            }
+            // A host or undo loads sounds too: saving under the old name would write over another one.
+            if self.named != sound {
+                (self.typed, self.named) = (self.core.name(), sound);
             }
         }
         let tel = self.core.telemetry.load();
@@ -348,5 +355,19 @@ mod tests {
         drop(editor);
         assert_eq!(core.pointer_key(), None);
         assert!(core.can_undo(), "the drag has become a step");
+    }
+
+    #[test]
+    fn a_sound_loaded_from_outside_brings_its_name_for_saving() {
+        let core = Core::with_folder(None);
+        let mut editor = Editor::new(Arc::clone(&core));
+        editor.refresh();
+        editor.typed = "half a na".into();
+        editor.refresh();
+        assert_eq!(editor.typed, "half a na", "what is being typed stays");
+        core.load_sound(&SoundId::Factory(3)).unwrap();
+        editor.refresh();
+        assert_eq!(editor.typed, core.name());
+        core.shutdown();
     }
 }
