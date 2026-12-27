@@ -68,6 +68,23 @@ fn a_long_table_scrolls_and_loses_no_line() {
 }
 
 #[test]
+fn long_keys_and_long_words_go_on_below_and_are_never_cut() {
+    let mut view = HelpView::new();
+    let line = HelpLine::new("Moving", "Up  Down  PgUp  PgDn  Home  End", "Choose the instrument that notes are typed with, in every screen");
+    let next = HelpLine::new("Moving", "Esc", "Go back");
+    view.set("Song", vec![line, next], vec![HelpLine::new("All", "F1", "Help")]);
+    for (width, height) in [(1600, 400), (1000, 400), (480, 400)] {
+        let mut h = Harness::sized(std::mem::take(&mut view), width, height);
+        let text = h.text();
+        assert!(!text.contains('…'), "{text}");
+        for word in ["Home", "End", "notes", "typed", "screen", "Go back", "Help"] {
+            assert!(text.contains(word), "{word}\n{text}");
+        }
+        view = h.view;
+    }
+}
+
+#[test]
 fn the_right_button_opens_a_menu_in_help_and_messages() {
     let mut h = help();
     h.right_click(20, 20);
@@ -142,8 +159,12 @@ fn the_top_line_says_everything_about_the_song_and_where_it_plays() {
         assert!(text.contains(words), "{words}\n{text}");
     }
     let record = Theme::AMBER.record;
+    let mark = text.chars().position(|ch| ch == '●').unwrap() as i32;
+    assert_eq!(screen.cell(mark, 0).unwrap().fg, record);
     assert!((0..16).any(|y| (0..1600).any(|x| screen.get(x, y) == Some(record))), "the right side is over");
-    let (_, text) = line(200, |_, _, _| {});
+    let (screen, text) = line(200, |_, _, _| {});
+    let mark = text.chars().position(|ch| ch == '●').unwrap() as i32;
+    assert_eq!(screen.cell(mark, 0).unwrap().fg, Theme::AMBER.faint, "not recording");
     assert!(text.contains("■") && text.contains("Song 001.1.01") && !text.contains("not saved"));
 }
 

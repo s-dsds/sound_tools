@@ -5,7 +5,7 @@ use crate::popup::{Choose, For, Popup};
 use crate::{graph, text, MachinesView, Zone};
 use hum_screen::input::{Key, KeyEvent, Mods};
 use hum_screen::widgets::{ListItem, Menu, MenuItem};
-use hum_song::{CableId, CableKind, Machine, MachineId, NoteRule, Song};
+use hum_song::{CableId, CableKind, Machine, MachineId, Song};
 use hum_ui::Ctx;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,7 +67,7 @@ pub fn target_chooser(song: &Song, from: MachineId, knob: u32, to: MachineId) ->
 
 /// Another knob or another target for a control cable.
 pub fn end_chooser(song: &Song, cable: CableId, target: bool) -> Option<Popup> {
-    let cable = graph::cable(song, cable)?;
+    let cable = song.cable(cable)?;
     let CableKind::Control { knob, param, .. } = cable.kind else { return None };
     let machine = song.machine(if target { cable.to } else { cable.from })?;
     let params = offered(machine);
@@ -85,7 +85,7 @@ impl MachinesView {
         let from = match selected {
             Selected::Machine(id) => id,
             // From a cable: from where it comes.
-            Selected::Cable(id) => match graph::cable(ctx.song(), id) {
+            Selected::Cable(id) => match ctx.song().cable(id) {
                 Some(cable) => cable.from,
                 None => return,
             },
@@ -149,14 +149,14 @@ impl MachinesView {
     pub(crate) fn connect_by(&mut self, ctx: &mut Ctx, from: MachineId, to: MachineId, way: Way) {
         match way {
             Way::Sound => self.make_cable(ctx, from, to, graph::plain_audio()),
-            Way::Notes => self.make_cable(ctx, from, to, CableKind::Notes { from_port: 0, to_port: 0, rule: NoteRule::default() }),
+            Way::Notes => self.make_cable(ctx, from, to, graph::plain_notes()),
             Way::Control => self.popup = knob_chooser(ctx.song(), from, to),
         }
     }
 
     pub(crate) fn make_cable(&mut self, ctx: &mut Ctx, from: MachineId, to: MachineId, kind: CableKind) {
         let label = format!("Connect {} to {}", text::name(ctx.song(), from), text::name(ctx.song(), to));
-        if let Some(cable) = ctx.edit(&label, |song| graph::connect(song, from, to, kind)) {
+        if let Some(cable) = ctx.edit(&label, |song| Ok(song.connect(from, to, kind)?)) {
             ctx.session.machine = Some(from);
             ctx.session.cable = Some(cable);
         }
@@ -165,7 +165,7 @@ impl MachinesView {
     /// Gives a control cable another knob or another target.
     pub(crate) fn point_cable(&mut self, ctx: &mut Ctx, cable: CableId, new_knob: Option<u32>, new_param: Option<u32>) {
         ctx.edit("Control cable", |song| {
-            graph::change_cable(song, cable, |cable| {
+            graph::replug(song, cable, |cable| {
                 if let CableKind::Control { knob, param, .. } = &mut cable.kind {
                     *knob = new_knob.unwrap_or(*knob);
                     *param = new_param.unwrap_or(*param);
