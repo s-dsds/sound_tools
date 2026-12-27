@@ -91,9 +91,13 @@ impl Loudness {
     }
 
     /// Mean loudness between two times without any gate, for a picture over time. A stretch may be shorter than a step:
-    /// each step counts by as much as it shares with it.
+    /// each step counts by as much as it shares with it. What is left of a sound behind its last whole step is as loud
+    /// as that step.
     pub fn plain(&self, from: f64, to: f64) -> f64 {
-        let (from, to) = (from.max(0.0) / STEP, to / STEP);
+        let (mut from, to, end) = (from.max(0.0) / STEP, to / STEP, self.powers.len() as f64);
+        if from < to && (end..end + 1.0).contains(&from) {
+            from = (end - 1.0).max(0.0);
+        }
         let shares = self.powers.iter().zip(0u32..).skip(from as usize).take_while(|(_, k)| f64::from(*k) < to);
         let (mut sum, mut all) = (0.0, 0.0);
         for (power, k) in shares {
@@ -230,6 +234,7 @@ mod tests {
             near(Some(tone.plain(from, from + 0.087)), -20.0, 0.5);
         }
         near(Some(tones(&[(-20.0, 1.0), (-120.0, 1.0)]).plain(0.95, 1.05)), -23.0, 0.5);
+        near(Some(tone.plain(5.02, 5.08)), -20.0, 0.5);
         assert_eq!((tone.plain(9.0, 10.0), tone.plain(2.0, 1.0)), (-120.0, -120.0));
     }
 

@@ -183,10 +183,16 @@ impl<'a> Scale<'a> {
         let text = split_exact(text).map_or(text, |(words, _)| words).trim();
         let words = self.show(plain);
         let (wanted, took) = (quantity(text)?, quantity(&words)?);
-        // Rounded as the plugin shows its values, or in another unit, it is what was wanted.
-        let near = wanted.step.max(took.step).max(wanted.value.abs() * 0.01);
-        let is_other = same_unit(wanted.unit, took.unit) && (wanted.value - took.value).abs() > near * 1.001;
-        is_other.then(|| format!("{} is between steps, took {words}", short(text, 40)))
+        if !same_unit(wanted.unit, took.unit) || [wanted.value, wanted.number].contains(&plain) {
+            return None;
+        }
+        // Many plugins show a few places on a range that calls itself smooth. Where there are more, the words are only
+        // rounded, and it is what was wanted.
+        let mut shown: Vec<String> = (0..=LOOKS).map(|look| self.show(self.plain(look as f64 / LOOKS as f64))).collect();
+        shown.dedup();
+        let rounding = if shown.len() > LOOKS / 2 { took.step } else { 0.0 };
+        let near = wanted.step.max(rounding).max(wanted.value.abs() * 0.01);
+        ((wanted.value - took.value).abs() > near * 1.001).then(|| format!("{} is between steps, took {words}", short(text, 40)))
     }
 
     fn word(&mut self, text: &str) -> Option<f64> {
@@ -502,7 +508,7 @@ pub(crate) mod tests {
     fn a_number_between_two_steps_says_what_it_became_and_a_ratio_is_read_as_it_is_shown() {
         let mut b = Builder::new("Steps", 120.0);
         let machine = b.synth("Strip", &["Freq", "Ratio", "Level"]);
-        let mut read = |param: u32, text: &str| {
+        let read = |param: u32, text: &str| {
             let mut voice = Steps;
             let mut scale = Scale::new(&b.song, &mut voice, ParamTarget { machine, param }).unwrap();
             let plain = scale.read(text).unwrap();

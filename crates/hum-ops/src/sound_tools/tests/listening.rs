@@ -144,7 +144,7 @@ fn a_machine_whose_cable_is_drawn_is_told_as_loud_as_it_is_drawn() {
     let line = |text: &str| text.lines().find(|line| line.trim_start().starts_with("Pad") && !line.contains("different: ")).unwrap().to_owned();
     call(&mut ws, "automation_write", json!({"target": "Pad -> Master", "points": "b1=off hold b11=0dB hold"}));
     let text = call(&mut ws, "measure", json!({"each": "machine", "from": "bar 9", "to": "bar 13"}));
-    assert!(line(&text).contains(" -20.0 LUFS  peak  -20.0 dB"), "{text}");
+    assert!(line(&text).contains(" -20.2 LUFS  peak  -20.0 dB"), "{text}");
     let picture = line(&text).split('|').nth(1).unwrap().to_owned();
     assert!(picture.starts_with('·') && picture.ends_with('█'), "{text}");
     let text = call(&mut ws, "measure", json!({"each": "machine", "from": "bar 9", "to": "bar 11"}));

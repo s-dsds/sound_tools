@@ -24,7 +24,8 @@ pub(super) fn open(ws: &mut Workspace, args: &Args, file: &str) -> Result<Heard,
     }
     let renders = renders(ws)?;
     let path = target(ws, &renders, file)?;
-    if !path.is_file() {
+    // A link could lead to any file of the computer.
+    if !path.is_file() || path.is_symlink() {
         return Err(format!("There is no file \"{}\". render writes it: {{\"file\": \"{}\"}}.", path.display(), super::args::short(file)));
     }
     let mut sound = pool::read_file(&path)?;
@@ -42,7 +43,8 @@ pub(super) fn open(ws: &mut Workspace, args: &Args, file: &str) -> Result<Heard,
     // A file of a part begins where the part does.
     let start = if is_whole { song.seconds_between(0.0, listen.from) } else { 0.0 };
     if all - start < listen.seconds() - SHORT {
-        return Err(format!("The file is {} long, and that part of the song {}: give the \"from\" and \"to\" that it was rendered with.", words::time(all), words::time(listen.seconds())));
+        let (all, wanted) = (words::time(all), words::time(listen.seconds()));
+        return Err(format!("The file is {all} long, and that part of the song {wanted}: give the \"from\" and \"to\" that it was rendered with."));
     }
     if listen.to_end || !is_whole {
         listen.tail = (all - start - listen.seconds()).max(0.0);
