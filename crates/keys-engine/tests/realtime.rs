@@ -45,7 +45,7 @@ fn playing_never_allocates_or_frees_and_silence_is_free() {
         e.values = p.values;
         for i in 0..120usize {
             match i % 40 {
-                0..=7 => e.note_on(29 + (i * 5) as u8, 0.9),
+                0..=7 => e.note_on(29 + (i % 40 * 5) as u8, 0.9),
                 9 => e.pedal(1.0),
                 12 => e.note_off(34),
                 13 => e.note_tuning(Some(39), 3.0),

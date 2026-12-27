@@ -58,6 +58,9 @@ pub struct Struck {
     rate: f64,
     /// Seconds of the scrape of the felt still to come.
     scrape: f64,
+    /// The voltage a plate has settled to, and how fast it does.
+    settled: f64,
+    settle: f64,
 }
 
 impl Struck {
@@ -76,6 +79,8 @@ impl Struck {
             noise: Noise::new(1),
             rate,
             scrape: 0.0,
+            settled: 0.0,
+            settle: 1.0 - (-std::f64::consts::TAU * reed::CORNER / rate).exp(),
         }
     }
 
@@ -90,6 +95,7 @@ impl Struck {
             self.damper = 0.0;
             self.set = (0.0, 0.0, 0.0);
             self.scrape = 0.0;
+            self.settled = f64::from(reed::facing((place.rest - body.lean) as f32, place.gap as f32, size));
         }
         self.body = body;
         self.ear = ear;
@@ -125,7 +131,7 @@ impl Struck {
                 if self.body.hz[i] > 0.0 {
                     let free = 1.0 / (self.body.ring[i] * ring);
                     // Felt takes the overtones first.
-                    let felt = [1.0, 2.5, 4.0, 1.0][i] * want.2 * self.damper / self.body.damped;
+                    let felt = [1.0, 2.5, 4.0, 1.0][i] * want.2 / self.body.damped;
                     m.set(self.body.hz[i] * pitch, 1.0 / (free + felt), self.rate);
                 }
             }
@@ -145,7 +151,6 @@ impl Struck {
             Ear::Magnet => tine::even(place.gap, self.body.hz[0]),
             Ear::Plate => reed::even(place.gap, self.body.hz[0]),
         };
-        let zero = if self.ear == Ear::Plate { reed::facing(rest as f32, gap as f32, self.size) } else { 0.0 };
         for x in out {
             if self.hammer.flying {
                 let (mut y, mut v) = (0.0, 0.0);
@@ -177,7 +182,11 @@ impl Struck {
             *x += level
                 * match self.ear {
                     Ear::Magnet => 1e-3 * tine::heard(at, (v + self.lean.1) as f32, gap as f32),
-                    Ear::Plate => reed::facing(at, gap as f32, self.size) - zero,
+                    Ear::Plate => {
+                        let now = f64::from(reed::facing(at, gap as f32, self.size));
+                        self.settled += self.settle * (now - self.settled);
+                        (now - self.settled) as f32
+                    }
                 };
         }
     }

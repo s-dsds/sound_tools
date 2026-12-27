@@ -114,7 +114,7 @@ pub mod master {
     offsets!(VOLUME, TUNE, BEND);
     pub const SPECS: [Spec; COUNT] = [
         Spec {
-            key: "volume", name: "Volume", min: -60.0, max: 12.0, default: -6.0,
+            key: "volume", name: "Volume", min: -60.0, max: 12.0, default: -10.5,
             shape: Shape::Linear { decimals: 1, unit: "dB" }, hint: "Loudness. All the way down is silence.",
         },
         Spec {

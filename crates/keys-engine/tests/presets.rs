@@ -37,20 +37,36 @@ fn loudness(sound: &[Vec<f32>; 2]) -> f64 {
 /// What all of them are set to.
 const TARGET: f64 = -19.0;
 
-#[test]
-fn every_preset_is_as_loud_as_the_others_and_none_clips() {
+/// Plays every preset of one instrument its phrase.
+fn check(model: f32) {
     let mut bad = Vec::new();
-    for patch in factory_patches() {
+    for patch in factory_patches().iter().filter(|p| p.get("keys_model") == model) {
         let p = phrase(patch);
-        let sound = render(patch, SR, &p.notes, p.bpm, p.seconds);
+        // The first bars tell; the rest repeats them.
+        let sound = render(patch, SR, &p.notes, p.bpm, p.seconds.min(5.0));
         let (loud, top) = (loudness(&sound), peak(&sound[0]).max(peak(&sound[1])));
         let volume = patch.get("master_volume");
         println!("{:<20} {loud:6.1} LUFS, peak {:5.1} dB, volume {volume:.1} -> {:.1}", patch.name, db(f64::from(top)), f64::from(volume) + TARGET - loud);
-        if (loud - TARGET).abs() > 1.5 || top > 0.97 {
+        if (loud - TARGET).abs() > 1.0 || top > 0.9 {
             bad.push(&patch.name);
         }
     }
     assert!(bad.is_empty(), "{bad:?}");
+}
+
+#[test]
+fn every_tine_preset_is_as_loud_as_the_others_and_none_clips() {
+    check(common::TINE);
+}
+
+#[test]
+fn every_reed_preset_is_as_loud_as_the_others_and_none_clips() {
+    check(common::REED);
+}
+
+#[test]
+fn every_string_preset_is_as_loud_as_the_others_and_none_clips() {
+    check(common::STRINGS);
 }
 
 #[test]

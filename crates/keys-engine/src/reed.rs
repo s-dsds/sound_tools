@@ -24,6 +24,9 @@ use crate::struck::Body;
 pub const PLATE: f64 = 1.5;
 pub const REED: f64 = 0.7;
 
+/// Above this many Hz the voltage follows the reed, below it only the reed's speed.
+pub(crate) const CORNER: f64 = 1200.0;
+
 /// How much smaller than in the middle everything is around this key.
 fn scale(hz: f64) -> f64 {
     along(hz, -0.35).clamp(0.22, 2.0)

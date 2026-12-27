@@ -89,8 +89,7 @@ pub struct Output {
     tone: Tone,
     coil: SvfCoefs,
     coiled: Svf,
-    /// The resistor that feeds the reeds, and the little amp behind it.
-    feed: (f32, OnePole),
+    /// The little amp behind the reeds.
     reeded: (f32, OnePole),
     /// Below the lowest note there is only thumping.
     rumble: (f32, [OnePole; 2]),
@@ -104,7 +103,10 @@ pub struct Output {
     gains: [f32; 2],
     slow: f32,
     cab: Cab,
+    /// Frames until a speaker switched off may rest.
     cab_left: usize,
+    /// Nothing has gone through yet.
+    fresh: bool,
     phase: f32,
     depth: f32,
     volume: f32,
@@ -151,7 +153,6 @@ impl Output {
             tone: Tone::new(fast),
             coil: SvfCoefs::new(7500.0, 0.75, fast),
             coiled: Svf::default(),
-            feed: (one_pole_coef(1200.0, fast), OnePole::default()),
             reeded: (one_pole_coef(6500.0, fast), OnePole::default()),
             rumble: (one_pole_coef(18.0, fast), [OnePole::default(); 2]),
             glide: one_pole_coef(40.0, fast),
@@ -164,6 +165,7 @@ impl Output {
             slow: one_pole_coef(40.0, rate),
             cab: Cab::new(rate),
             cab_left: 0,
+            fresh: true,
             phase: 0.0,
             depth: 0.0,
             volume: 0.0,
@@ -177,16 +179,17 @@ impl Output {
         (t.coiled, t.brilliant, t.treble) = (Svf::default(), Twice::default(), OnePole::default());
         (t.medium, t.soft, t.gains) = (OnePole::default(), Twice::default(), Tone::target(v));
         self.coiled.reset();
-        for x in [&mut self.feed.1, &mut self.reeded.1, &mut self.shelves.0.1, &mut self.shelves.1.1] {
+        for x in [&mut self.reeded.1, &mut self.shelves.0.1, &mut self.shelves.1.1] {
             x.reset();
         }
         self.rumble.1 = [OnePole::default(); 2];
         self.amped = f32::from(v[AMP.at(amp::ON)] >= 0.5);
         self.drive = driven(v[AMP.at(amp::DRIVE)]);
+        self.bias_out = 0.0;
         self.down.reset();
         self.gains = [from_db(v[AMP.at(amp::BASS)]), from_db(v[AMP.at(amp::TREBLE)])];
         self.cab.reset();
-        self.cab_left = 0;
+        (self.cab_left, self.fresh) = (0, true);
         self.phase = 0.0;
         self.depth = Self::depth(v);
         self.volume = Self::volume(v);
@@ -226,8 +229,7 @@ impl Output {
         self.tone.process(v, self.glide, &mut strung[..out.len()]);
         for (((o, t), r), s) in out.iter_mut().zip(tine).zip(reed).zip(strung) {
             let t = self.coiled.tick(&self.coil, *t).low;
-            let r = self.feed.1.high(self.feed.0, *r);
-            let r = self.reeded.1.low(self.reeded.0, r);
+            let r = self.reeded.1.low(self.reeded.0, *r);
             let x = LEVELS[0] * t + LEVELS[1] * r + LEVELS[2] * *s;
             let x = self.rumble.1[0].high(self.rumble.0, x);
             *o = self.rumble.1[1].high(self.rumble.0, x);
@@ -271,7 +273,11 @@ impl Output {
             3 => CabKind::Open4x10,
             _ => CabKind::Off,
         };
-        if kind != CabKind::Off {
+        // A speaker that has rested would start at once: it has to hear the straight sound first, to fade
+        // from there.
+        let kind = if self.cab_left == 0 && !self.fresh { (kind, CabKind::Off) } else { (kind, kind) };
+        self.fresh = false;
+        if kind.0 != CabKind::Off {
             self.cab_left = (0.05 * self.rate) as usize;
         }
         if self.cab_left == 0 {
@@ -279,7 +285,7 @@ impl Output {
             return;
         }
         self.cab_left = self.cab_left.saturating_sub(STEP);
-        self.cab.set(&CabSettings { kind, mic: 0.35, direct: 0.0 });
+        self.cab.set(&CabSettings { kind: kind.1, mic: 0.35, direct: 0.0 });
         let [l, r] = out;
         self.cab.process(x, x, l, r);
         if self.cab_left == 0 {
