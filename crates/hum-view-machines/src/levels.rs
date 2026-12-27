@@ -16,6 +16,8 @@ pub struct Levels {
     /// 0 to 1 on the scale of the bars.
     machines: HashMap<MachineId, f32>,
     cables: HashMap<CableId, f32>,
+    /// The key that passed a note cable last.
+    keys: HashMap<CableId, u8>,
     /// The notes that passed the cable that is looked at.
     pub notes: Vec<NoteSeen>,
     seen: Vec<NoteSeen>,
@@ -31,6 +33,10 @@ impl Levels {
         self.cables.get(&id).copied().unwrap_or(0.0)
     }
 
+    pub fn key(&self, id: CableId) -> Option<u8> {
+        self.keys.get(&id).copied()
+    }
+
     /// Asks the engine for everything once. `watched` is the note cable whose notes are kept.
     pub fn listen(&mut self, song: &Song, link: &mut dyn Link, watched: Option<CableId>, now: f64) {
         let seconds = (now - self.last).clamp(0.0, 1.0) as f32;
@@ -40,6 +46,7 @@ impl Levels {
             // Others than those there are now have gathered.
             self.machines.clear();
             self.cables.clear();
+            self.keys.clear();
         }
         let fall = |bar: &mut f32, to: f32, speed: f32| *bar = to.max(*bar - speed * seconds);
         // Power that comes in at the master. The program's own meter asks for the master's level, and asking a second
@@ -61,6 +68,9 @@ impl Levels {
                     link.notes_seen(cable.id, &mut self.seen);
                     let loudest = self.seen.iter().map(|note| note.velocity).fold(0.0, f32::max);
                     fall(bar, loudest, 1.0 / GLOW);
+                    if let Some(note) = self.seen.iter().rev().find(|note| note.velocity > 0.0) {
+                        self.keys.insert(cable.id, note.key);
+                    }
                     if watched == Some(cable.id) {
                         self.notes.extend_from_slice(&self.seen);
                     }

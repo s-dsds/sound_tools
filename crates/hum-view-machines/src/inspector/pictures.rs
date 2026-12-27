@@ -45,9 +45,15 @@ impl MachinesView {
                 let input = knob_now(song, ctx.ws.link(), ParamTarget { machine: cable.from, param: *knob }).unwrap_or(0.0) as f32;
                 let out = curve.at(input);
                 let words = format!("{} here is {} there", text::percent(input), text::percent(out));
-                let (top, _) = area.split_top(((area.cols - 20) / 2 + 1).min(area.rows));
+                let (top, rest) = area.split_top(((area.cols - 20) / 2 + 1).min(area.rows));
                 let body = section(screen, theme, top, "Curve", &words);
                 self.panel.curve.draw(screen, theme, body, curve, Some((input, out)), theme.control, focused);
+                if rest.rows > 5 {
+                    let below = Cells { row: rest.row + 1, rows: (rest.rows - 1).min(12), ..rest };
+                    let body = section(screen, theme, below, "Values", &format!("last {} s", crate::trace::SPAN));
+                    let place = screen.rect_of(body);
+                    self.trace.draw(screen, theme, place, ctx.now);
+                }
             }
         }
     }

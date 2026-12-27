@@ -123,7 +123,9 @@ impl MachinesView {
             let place = after.map_or_else(|| beside(song, master, -9), |id| beside(song, id, Plane::BOX.1 + 5));
             let id = graph::add_plugin(song, &template, place)?;
             match after {
-                Some(after) => graph::put_after(song, after, id)?,
+                Some(after) if sounds => graph::put_after(song, after, id)?,
+                // It only listens.
+                Some(after) => _ = song.connect_audio(after, id)?,
                 None if sounds => _ = song.connect_audio(id, master)?,
                 None => {}
             }

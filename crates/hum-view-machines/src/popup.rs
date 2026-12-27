@@ -306,7 +306,7 @@ impl MachinesView {
             }
             Selected::Cable(id) => {
                 let wire = self.plane.wires(&song).into_iter().find(|w| w.id == id);
-                let (x, y) = wire.map_or((0.0, 0.0), |w| w.middle());
+                let (x, y) = wire.map_or((0.0, 0.0), |w| w.arrow);
                 Cells::new(x as i32 / 8 + 3, y as i32 / 16, 0, 0)
             }
         };

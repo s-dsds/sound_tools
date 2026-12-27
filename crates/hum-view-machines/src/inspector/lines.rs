@@ -137,5 +137,16 @@ fn cable(song: &Song, id: CableId) -> Vec<Line> {
         ],
         CableKind::Control { .. } => &[Field::Knob, Field::Target, Field::CableMute, Field::Curve],
     };
-    fields.iter().map(|field| Line::Field(*field)).collect()
+    let mut lines: Vec<Line> = fields.iter().map(|field| Line::Field(*field)).collect();
+    if let CableKind::Control { knob: of, .. } = cable.kind {
+        let twin = |c: &&hum_song::Cable| c.id != id && matches!(c.kind, CableKind::Control { knob, .. } if knob == of);
+        let others: Vec<Line> = song.cables_out_of(cable.from).filter(twin).map(|c| Line::Field(Field::Rule(c.id))).collect();
+        if !others.is_empty() {
+            // Before the curve, which is drawn below all lines.
+            let at = lines.len() - 1;
+            let head = Line::Head("The same knob moves".into(), others.len().to_string());
+            lines.splice(at..at, std::iter::once(head).chain(others));
+        }
+    }
+    lines
 }
