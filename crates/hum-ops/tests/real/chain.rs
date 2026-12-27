@@ -82,7 +82,11 @@ fn a_break_is_played_rendered_cut_and_played_again_the_same() {
 fn an_edited_break_is_what_the_sampler_plays() {
     let folder = Folder::new();
     let mut ws = with_break(&folder);
-    let (_, _) = machine(&mut ws, "com.dsds.dubwise", "Room");
+    // As it starts it passes everything on as it came: nothing is thrown into its echo yet.
+    let (room, _) = machine(&mut ws, "com.dsds.dubwise", "Room");
+    let slap = ws.link().sounds(room).iter().position(|(_, name)| name == "Slap Echo").unwrap();
+    ws.link().load_sound(room, slap).unwrap();
+    ws.capture("Sound");
     call(&mut ws, "sample_edit", json!({"sample": "Break", "op": "slice", "count": 16}));
     call(&mut ws, "sample_edit", json!({"sample": "Break", "op": "slices_to_pattern"}));
     let before = sound(&mut ws, "Break");
@@ -91,7 +95,13 @@ fn an_edited_break_is_what_the_sampler_plays() {
     let after = sound(&mut ws, "Break");
     let slice = before.frames() / 16;
     let part = |sound: &Sound, number: usize| sound.channels[0][(number - 1) * slice..number * slice].to_vec();
-    assert!(alike(&part(&before, 5), &part(&after, 5)) < 0.9999, "the room does something");
+    // What the room added, against the sound that was there.
+    let added = |number: usize| {
+        let (dry, wet) = (part(&before, number), part(&after, number));
+        let rest: Vec<f32> = wet.iter().zip(&dry).map(|(wet, dry)| wet - dry).collect();
+        10.0 * (power(&rest).max(1e-20) / power(&dry)).log10()
+    };
+    assert!(added(5).max(added(6)) > -40.0, "the echo is heard: {:.1} and {:.1} dB", added(5), added(6));
     assert!(alike(&part(&before, 3), &part(&after, 3)) < 0.9, "it is turned round");
     assert!(alike(&part(&before, 10), &part(&after, 10)) > 0.999, "the rest is as it was");
 
