@@ -69,6 +69,8 @@ pub struct Core {
     values_changed: AtomicBool,
     /// The sound changed and the host has not been told that the project needs saving.
     state_dirty: AtomicBool,
+    /// The list of presets is another one and the host has not been told.
+    presets_changed: AtomicBool,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -114,6 +116,7 @@ impl Core {
             main_thread_notifier: Mutex::new(None),
             values_changed: AtomicBool::new(false),
             state_dirty: AtomicBool::new(false),
+            presets_changed: AtomicBool::new(false),
         });
         core.rescan_presets();
         core
@@ -202,6 +205,11 @@ impl Core {
         if let Some(notify) = lock(&self.main_thread_notifier).as_ref() {
             notify();
         }
+    }
+
+    /// True once after the list of presets has become another one.
+    pub fn take_presets_changed(&self) -> bool {
+        self.presets_changed.swap(false, Ordering::AcqRel)
     }
 
     /// True once after a preset, undo or the like changed parameter values: the caller then has the host
