@@ -7,8 +7,8 @@ It works with programs installed on this computer. The web sites and phone apps 
 
 ## 1. Allow it in Hum
 
-Start Hum and turn on **Allow assistants** in its settings. As long as it is on, Hum answers to programs that you
-yourself run on this computer, and to nobody else.
+Start Hum, press F12 twice for the setup screen, and switch **Assistants** on. As long as it is on, Hum answers to
+programs that you yourself run on this computer, and to nobody else.
 
 ## 2. Tell the assistant's program about Hum
 
@@ -60,16 +60,18 @@ Keep Hum open and write, for example:
 - "Write a jungle break over 64 rows in a new pattern."
 - "The bass fights with the kick. Find out where and fix it."
 
-The assistant sees the song as text: machines, cables, patterns, the arrangement. What exactly it can do is the list of
-tools of your version of Hum; its program shows them (in Claude Code and Codex: `/mcp`). It cannot hear: it goes by
-what you tell it and by what Hum measures.
+The assistant reads the song as text (machines, cables, patterns, the arrangement) and can ask for a picture of any
+screen. What exactly it can do is the list of tools of your version of Hum: its program shows them (in Claude Code and
+Codex: `/mcp`), and `hum tools` in a terminal lists those that work on songs. It cannot hear: it goes by what you tell it
+and by what Hum measures. It loads sounds only from the song's folder and from the folders you last used on the files
+screen.
 
 Your song stays yours: every change it makes is one step of undo, like your own. What the assistant reads of the song is
 sent to the company that runs it, as everything is that you write to it.
 
 ## Turning it off
 
-- **For now**: turn off **Allow assistants** in Hum. A connected assistant is cut off at once.
+- **For now**: switch **Assistants** off in Hum. A connected assistant is cut off at once.
 - **For good**: remove the entry again: `claude mcp remove hum`, `codex mcp remove hum`, or delete the part you added
   to the file.
 
@@ -77,8 +79,9 @@ sent to the company that runs it, as everything is that you write to it.
 
 | The assistant says | Do this |
 |---|---|
-| Hum is not running, or assistants are not allowed in it | Start Hum, turn on **Allow assistants**, ask again |
-| Hum is running but does not answer | Look at Hum: a window may be waiting for you |
+| Hum is not running, or assistants are not allowed in it | Start Hum, switch **Assistants** on, ask again |
+| Hum is running but does not answer | It may be busy (a long render or measurement), or a window in it may be waiting for you |
+| Hum was closed, or stopped allowing assistants, before it answered | Start it again; have the assistant read the song before it goes on |
 | It is connected through another version of Hum | Restart the assistant's program; check that the path is that of the Hum you run |
 | It knows no tool named hum | Restart its program after changing its settings; check the path |
 | Hum says another Hum is already open to assistants | Only one Hum at a time can be. Close the other one, or turn it off there |
