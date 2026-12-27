@@ -10,11 +10,13 @@ pub struct MidiInputConfig {
     pub name: String,
     /// Events the queue to the audio thread holds.
     pub capacity: usize,
+    /// Names of sources that are not listened to when they turn up, until somebody [connects](MidiInput::connect) them.
+    pub left_out: Vec<String>,
 }
 
 impl Default for MidiInputConfig {
     fn default() -> Self {
-        Self { name: "sound-tools".into(), capacity: 1024 }
+        Self { name: "sound-tools".into(), capacity: 1024, left_out: Vec::new() }
     }
 }
 

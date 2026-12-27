@@ -387,7 +387,8 @@ mod tests {
         heard(&mut midi, |midi, now| midi.event(0, event(KEYS, [0xB2, 64, 127]), now));
         heard(&mut midi, |midi, now| midi.event(0, event(PADS, [0x90, 61, 100]), now));
         let mut expected = ["5: off 2/60", "6: off 0/72", "6: off 0/73"].map(String::from).to_vec();
-        expected.extend((0..16).flat_map(|channel| [format!("5: [{:x}, 40, 0]", 0xB0 + channel), format!("5: [{:x}, 0, 40]", 0xE0 + channel)]));
+        let controls = |channel| [format!("5: [{:x}, 40, 0]", 0xB0 + channel), format!("5: [{:x}, 0, 40]", 0xE0 + channel)];
+        expected.extend((0..16).flat_map(controls));
         expected.extend(["6: [b0, 40, 0]", "6: [e0, 0, 40]"].map(String::from));
         assert_eq!(heard(&mut midi, |midi, now| midi.let_all_go(now)), expected);
         assert!(midi.held.is_empty());
