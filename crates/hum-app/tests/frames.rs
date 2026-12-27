@@ -8,9 +8,10 @@ use hum_link::Point;
 use hum_ops::Workspace;
 use hum_screen::input::{Key, KeyEvent, MouseEvent};
 use hum_screen::{Cells, Screen};
-use hum_ui::{Session, Which};
+use hum_ui::{Action, Session, Which};
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::mpsc;
 
 /// Lets one frame go by, so that nothing waits to be drawn.
 fn at_rest(name: &str) -> Rig {
@@ -81,9 +82,8 @@ fn the_load_of_the_sound_thread_is_worth_a_frame_a_second_at_most() {
 }
 
 #[test]
-fn a_message_asks_for_a_frame_when_it_dims() {
+fn a_message_asks_for_frames_while_it_dims_and_not_before_or_after() {
     let mut rig = at_rest("dims");
-    rig.app.workspace().link();
     rig.press(Key::F6);
     rig.rest();
     let said = rig.now;
@@ -93,8 +93,10 @@ fn a_message_asks_for_a_frame_when_it_dims() {
             frames.push(rig.now - said);
         }
     }
-    assert_eq!(frames.len(), 1, "{frames:?}");
-    assert!((3.9..4.1).contains(&frames[0]), "{frames:?}");
+    assert!((3.9..4.1).contains(&frames[0]), "it starts at {}", frames[0]);
+    let last = frames[frames.len() - 1];
+    assert!((5.45..5.6).contains(&last), "it ends at {last}");
+    assert!(frames.len() > 80, "{} frames", frames.len());
 }
 
 #[test]
@@ -239,9 +241,96 @@ fn a_pump_gets_a_turn_in_every_tick_and_what_it_changes_is_drawn() {
     assert_eq!(turns.get(), 9, "one that fails gets no more turns");
 }
 
+/// What comes in on another thread, as a socket would bring it, with a channel for the answer.
+type Call = (&'static str, mpsc::Sender<String>);
+
+struct Desk(mpsc::Receiver<Call>);
+
+impl Pump for Desk {
+    fn turn(&mut self, app: &mut App) -> bool {
+        for (call, answer) in self.0.try_iter() {
+            let _ = answer.send(match call {
+                "look" => app.picture(None, 640, 400).dump_text(),
+                "machines" => app.picture(Some(Which::Machines), 640, 400).dump_text(),
+                title => {
+                    app.workspace().edit("Title", |song| Ok(song.title = title.into())).unwrap();
+                    app.act(Action::Say("An assistant named the song.".into()));
+                    app.title()
+                }
+            });
+        }
+        false
+    }
+}
+
+#[test]
+fn a_call_from_another_thread_is_answered_between_two_frames() {
+    let mut rig = at_rest("desk");
+    let (calls, desk) = mpsc::channel();
+    rig.app.add_pump(Box::new(Desk(desk)));
+    let caller = std::thread::spawn(move || {
+        ["Dub One", "look", "machines"].map(|call| {
+            let (answer, answered) = mpsc::channel();
+            calls.send((call, answer)).unwrap();
+            answered.recv().unwrap()
+        })
+    });
+    while !caller.is_finished() {
+        rig.turn();
+    }
+    let [title, look, machines] = caller.join().unwrap();
+    assert_eq!((title.as_str(), rig.app.message()), ("Hum - Dub One *", Some("An assistant named the song.")));
+    assert!(look.contains("Probe shows Dub One"), "{look}");
+    assert!(!machines.contains("Probe") && machines.contains("Machines"), "{machines}");
+}
+
+#[test]
+fn a_picture_changes_nothing_in_the_window() {
+    let mut rig = at_rest("picture");
+    let samples = put(&mut rig.app, Which::Samples, "Samples");
+    samples.seen().at_draw = Some(|ctx| ctx.show(Which::Messages));
+    let window = rig.probe.seen().area;
+    rig.app.key(&KeyEvent::typed('q'));
+    rig.rest();
+    rig.probe.calls();
+    let picture = rig.app.picture(Some(Which::Samples), 400, 160);
+    assert_eq!((picture.width(), picture.height()), (400, 160));
+    assert!(picture.find("Samples shows").is_some(), "{}", picture.dump_text());
+    assert!(!picture.to_png().is_empty());
+    assert_eq!(samples.calls(), ["draw"], "it is not entered, and not left");
+    assert_eq!((rig.app.in_front(), rig.probe.calls()), (Which::Pattern, vec![]), "nor does what it wants happen");
+    rig.app.mouse(&MouseEvent::moved(1590, 500));
+    assert_eq!(rig.probe.seen().mouse_area, window, "the mouse still means the window");
+    rig.probe.calls();
+    rig.app.key(&KeyEvent { down: false, ..KeyEvent::typed('q') });
+    assert_eq!(rig.probe.calls(), ["up q"], "the key that is held is still held");
+}
+
+#[test]
+fn a_picture_of_what_is_in_front_shows_the_box_and_of_another_screen_does_not() {
+    let mut rig = at_rest("picture-box");
+    rig.touch("One");
+    rig.app.leave();
+    assert!(rig.app.picture(None, 800, 480).find("Unsaved changes").is_some());
+    assert!(rig.app.picture(Some(Which::Machines), 800, 480).find("Unsaved changes").is_none());
+    assert!(rig.app.asks().is_some());
+}
+
+#[test]
+fn a_picture_of_a_screen_that_fails_leaves_the_one_in_front_alone() {
+    let mut rig = at_rest("picture-fails");
+    let samples = put(&mut rig.app, Which::Samples, "Samples");
+    samples.seen().at_draw = Some(|_| panic!("no wave"));
+    rig.app.picture(Some(Which::Samples), 800, 480);
+    rig.app.picture(Some(Which::Samples), 800, 480);
+    assert_eq!(rig.app.message(), Some("The Samples screen failed and was started anew: no wave"));
+    rig.rest();
+    assert!(rig.text().contains("Probe shows"));
+}
+
 #[test]
 fn the_app_works_with_the_screens_as_they_are() {
-    let mut app = App::new(Box::new(hum_link::Fake::with_plugins()), Default::default(), common::folder("plain").join("settings"));
+    let mut app = App::new(Box::new(hum_link::Fake::with_plugins()), common::settings("plain"), common::folder("plain").join("settings"));
     let mut screen = Screen::new(1600, 1000);
     for (key, title) in [(Key::F2, "Pattern"), (Key::F4, "Machines"), (Key::F11, "Arrangement"), (Key::F12, "Song")] {
         app.key(&KeyEvent::press(key));

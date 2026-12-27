@@ -1,6 +1,6 @@
 //! Keys, from baseview's words into Hum's.
 
-use super::layout::{accented, meaning, Held, Layout, Meaning};
+use super::layout::{accented, code_of, meaning, Held, Layout, Meaning};
 use hum_screen::input::{Key, KeyEvent, Mods, Physical};
 use keyboard_types::{Code, KeyState, KeyboardEvent, Modifiers, NamedKey};
 
@@ -99,6 +99,21 @@ impl Keyboard {
         };
         (key, Some(typed.to_string()))
     }
+}
+
+/// A key that another window of the program got, a plugin's own, for [`App::key`](crate::App::key): the number X11 has
+/// for the key and the symbol that the layout gave for it.
+pub fn key_event(code: u8, symbol: u32, mods: Mods, down: bool, repeat: bool) -> KeyEvent {
+    let physical = code_of(code).and_then(|code| Physical::from_name(&code.to_string())).unwrap_or_default();
+    let (key, typed) = match meaning(symbol) {
+        Some(Meaning::Char(' ' | '\u{a0}')) => (Key::Space, Some(' ')),
+        Some(Meaning::Char(ch)) => (Key::Char(ch), Some(ch)),
+        Some(Meaning::Dead(sign)) => (Key::Char(sign), None),
+        Some(Meaning::Named(key)) => (key, None),
+        None => (Key::Unidentified, None),
+    };
+    let text = typed.filter(|_| down && !mods.ctrl && !mods.meta).map(String::from);
+    KeyEvent { physical, key, text, mods, repeat, down }
 }
 
 /// What baseview makes of a key, for keys our table says nothing about.
@@ -237,6 +252,19 @@ mod tests {
         assert_eq!(named(Code::MediaPlayPause, NamedKey::MediaPlayPause), Key::PlayPause);
         assert_eq!(named(Code::Unidentified, NamedKey::Unidentified), Key::Unidentified);
         assert_eq!(down(&mut keyboard, Code::KeyA, Modifiers::empty()).typed_text(), Some("a"));
+    }
+
+    #[test]
+    fn a_key_from_a_plugins_window_is_what_it_would_be_in_ours() {
+        // The key next to Tab on a French keyboard, Space with Ctrl, F5, and one that nobody knows.
+        let note = key_event(24, 0x61, Mods::NONE, true, false);
+        assert_eq!(note, KeyEvent { text: Some("a".into()), ..KeyEvent::press(Key::Char('a')).at(Physical::KeyQ) });
+        let space = key_event(65, 0x20, Mods::CTRL, true, false);
+        assert_eq!((space.key, space.physical, space.text), (Key::Space, Physical::Space, None));
+        let play = key_event(71, 0xffc2, Mods::NONE, false, false);
+        assert_eq!((play.key, play.physical, play.down), (Key::F5, Physical::F5, false));
+        let unknown = key_event(250, 0, Mods::NONE, true, true);
+        assert_eq!((unknown.key, unknown.physical, unknown.text), (Key::Unidentified, Physical::Unknown, None));
     }
 
     #[test]

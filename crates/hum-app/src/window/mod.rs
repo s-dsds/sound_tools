@@ -23,6 +23,7 @@ use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant};
 
 pub use inner::Frame;
+pub use keyboard::key_event;
 
 /// How the window is to be.
 #[derive(Default)]
@@ -31,7 +32,8 @@ pub struct Options {
     pub size: Option<(u32, u32)>,
     /// Is given each frame as OpenGL drew it, on the window's thread. For tests: reading it back takes time.
     pub spy: Option<Box<dyn FnMut(Frame) + Send>>,
-    /// Is given the numbers of the window and of the one inside it that has the keys, once it is open. For tests.
+    /// Is given the numbers of the window and of the one inside it that has the keys, each time it is opened. The first
+    /// one is the owner of the plugins' windows, which stay above it.
     pub opened: Option<Box<dyn FnMut(u32, u32)>>,
 }
 
@@ -40,6 +42,10 @@ const LEAST: (u32, u32) = (640, 400);
 /// Sixty frames a second while something moves; half as many looks around while nothing does.
 const FRAME: Duration = Duration::from_millis(16);
 const IDLE: Duration = Duration::from_millis(33);
+/// After so many frames in a row that all looked the same, a view that wants one after the other gets fewer: a meter
+/// in silence. The first one that differs brings them back.
+const ALIKE: u32 = 30;
+const CALM: Duration = Duration::from_millis(50);
 /// A window that keeps dying is given up after so many times in a row.
 const TRIES: u32 = 3;
 
@@ -76,6 +82,8 @@ struct Run {
     pointer: Pointer,
     start: Instant,
     drawn: Option<Instant>,
+    /// Frames since the last one that looked different.
+    alike: u32,
     /// What came in while a long deed was going on, for later.
     waiting: Vec<Message>,
 }
@@ -103,7 +111,7 @@ impl Run {
             opened(outer.id.get(), inner.id);
         }
         let (pointer, drawn, waiting) = (Pointer::default(), Some(Instant::now()), Vec::new());
-        Ok(Self { inner, outer, screen, scale, keyboard, pointer, start, drawn, waiting })
+        Ok(Self { inner, outer, screen, scale, keyboard, pointer, start, drawn, alike: 0, waiting })
     }
 
     fn until_closed(&mut self, app: &mut App) -> Result<(), String> {
@@ -212,7 +220,7 @@ impl Run {
             return FRAME - since;
         }
         self.redraw(app);
-        FRAME
+        if self.alike < ALIKE { FRAME } else { CALM }
     }
 
     fn redraw(&mut self, app: &mut App) {
@@ -222,7 +230,7 @@ impl Run {
             self.screen = fitting((w, h), self.scale);
         }
         app.draw(&mut self.screen);
-        self.inner.show(&self.screen, self.scale);
+        self.alike = if self.inner.show(&self.screen, self.scale) { 0 } else { self.alike.saturating_add(1) };
         self.drawn = Some(Instant::now());
     }
 }

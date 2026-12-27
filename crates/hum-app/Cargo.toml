@@ -18,6 +18,9 @@ hum-view-misc = { path = "../hum-view-misc" }
 hum-view-pattern = { path = "../hum-view-pattern" }
 hum-view-samples = { path = "../hum-view-samples" }
 
+[dev-dependencies]
+sample-kit = { path = "../sample-kit" }
+
 # The window. Everything else in this crate runs without it.
 [target.'cfg(target_os = "linux")'.dependencies]
 baseview = { version = "0.4.2", features = ["opengl"] }

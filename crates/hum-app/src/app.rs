@@ -19,17 +19,29 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Something that works on the open song beside the screens: the remote control for assistants is one.
+///
+/// Its turn comes once in each tick, on the thread the app runs on: at least some twenty times a second in a
+/// window, also while nothing happens. What comes in on another thread waits for that in a channel or a socket. Write one of
+/// the two functions. Both return whether they changed anything that the screen may show; a change of the song or the
+/// session is noticed by itself.
 pub trait Pump {
-    /// Called once for each tick, on the thread the app runs on. Returns whether it changed anything that the
-    /// screen may show; a change of the song or the session is noticed by itself.
-    fn pump(&mut self, ws: &mut Workspace, session: &mut Session) -> bool;
+    fn pump(&mut self, ws: &mut Workspace, session: &mut Session) -> bool {
+        let _ = (ws, session);
+        false
+    }
+
+    /// For one that needs more than the song: a [picture](App::picture) of a screen, say, or the settings.
+    fn turn(&mut self, app: &mut App) -> bool {
+        let (ws, session) = app.parts();
+        self.pump(ws, session)
+    }
 }
 
 /// Carries out deeds: [`hum_ops::perform`], unless a test puts something else there.
 pub type Perform = Box<dyn FnMut(&mut Workspace, Deed, &mut dyn FnMut(f32) -> bool) -> Result<String, String>>;
 
-/// The status line dims a message after this many seconds.
-pub(crate) const DIMS_AFTER: f64 = 4.0;
+/// The status line dims a message between these ages, in seconds.
+const DIMS: std::ops::Range<f64> = 4.0..5.5;
 /// The load of the sound thread always moves a little; it is not worth more than a picture in this many seconds.
 const LOAD_EVERY: f64 = 1.0;
 const HINT: &str = "F1 Help  F2 Pattern  F3 Samples  F4 Machines  F5 Play  F8 Stop  F9 Open  F10 Save  F11 Arrange  F12 Song";
@@ -149,6 +161,14 @@ impl App {
         self.stale = true;
     }
 
+    /// Does what a view could ask for: opens the song named on the command line, shows a screen, says something. It
+    /// asks about unsaved changes where a view's wish would. What takes long waits for the next ticks.
+    pub fn act(&mut self, action: Action) {
+        self.stale = true;
+        self.queue.push_back(action);
+        self.carry_out();
+    }
+
     /// Something else than [`hum_ops::perform`] to carry out deeds.
     pub fn set_perform(&mut self, perform: Perform) {
         self.perform = perform;
@@ -162,6 +182,11 @@ impl App {
 
     pub fn session(&mut self) -> &mut Session {
         &mut self.session
+    }
+
+    /// Both at once.
+    pub fn parts(&mut self) -> (&mut Workspace, &mut Session) {
+        (&mut self.ws, &mut self.session)
     }
 
     /// The settings as they are now.
@@ -228,16 +253,18 @@ impl App {
             if let Some(answer) = question.key(event) {
                 self.answer(answer);
             }
-        } else if keys::is_global(event) && !self.captures_keys() {
-            if let Some(command) = keys::global(event) {
-                self.command(command);
-            }
-        } else {
+            return self.carry_out();
+        }
+        let mut ours = keys::is_global(event) && !self.captures_keys();
+        if !ours || keys::is_offered(event) {
             self.broken = None;
             if !self.held.iter().any(|held| same_key(held, event)) {
                 self.held.push(event.clone());
             }
-            self.front(|view, ctx| view.key(ctx, event));
+            ours &= self.front(|view, ctx| view.key(ctx, event)) == Some(false);
+        }
+        if let Some(command) = keys::global(event).filter(|_| ours) {
+            self.command(command);
         }
         self.carry_out();
     }
@@ -313,7 +340,7 @@ impl App {
     fn run_pumps(&mut self) {
         let mut pumps = std::mem::take(&mut self.pumps);
         let mut failures = Vec::new();
-        pumps.retain_mut(|pump| match guard(|| pump.pump(&mut self.ws, &mut self.session)) {
+        pumps.retain_mut(|pump| match guard(|| pump.turn(self)) {
             Ok(changed) => {
                 self.stale |= changed;
                 true
@@ -323,6 +350,8 @@ impl App {
                 false
             }
         });
+        // One of them may have brought another.
+        pumps.append(&mut self.pumps);
         self.pumps = pumps;
         for why in failures {
             self.say(format!("A helper beside the screens failed and was stopped: {why}"));
@@ -334,7 +363,8 @@ impl App {
         self.meter.feed(level, self.now);
         let status = self.ws.link().status();
         let (shown, since) = (&self.shown, self.now - self.shown.at);
-        let dims = self.message.as_ref().is_some_and(|(_, said)| shown.at - said < DIMS_AFTER && self.now - said >= DIMS_AFTER);
+        // From its first dimming until a frame has shown it at its dimmest.
+        let dims = self.message.as_ref().is_some_and(|(_, said)| self.now - said > DIMS.start && shown.at - said < DIMS.end);
         let load = (status.load * 100.0).round() != (shown.status.load * 100.0).round() && since >= LOAD_EVERY;
         let moved = Status { load: 0.0, ..status.clone() } != Status { load: 0.0, ..shown.status.clone() };
         let changed = !Arc::ptr_eq(&shown.song, self.ws.song()) || shown.session != self.session || shown.steps != self.meter.steps();
@@ -417,7 +447,6 @@ impl App {
         }
         let status = self.ws.link().status();
         screen.set_font(self.look.font);
-        screen.clear(self.theme.background);
         let all = screen.cells();
         self.shown = Shown {
             cells: all,
@@ -427,8 +456,7 @@ impl App {
             steps: self.meter.steps(),
             at: self.now,
         };
-        self.draw_front(screen, view_area(all));
-        self.draw_lines(screen, all, &status);
+        self.compose(screen, &status);
         if let Some(question) = &self.question {
             question.draw(screen, &self.theme);
         }
@@ -436,6 +464,42 @@ impl App {
         let said = self.message.as_ref().map(|(text, _)| text.clone());
         self.queue.retain(|action| !matches!(action, Action::Say(text) if Some(text) == said.as_ref()));
         self.carry_out();
+    }
+
+    /// A frame of its own beside the one in the window, which does not change: for an assistant that wants to see what
+    /// the user sees, and for pictures of any screen (`to_png`, `save_png`) without a window. `None` is what is in
+    /// front, with the box about unsaved changes if it is open. Another screen is drawn as it was left.
+    pub fn picture(&mut self, which: Option<Which>, width: i32, height: i32) -> Screen {
+        let mut screen = Screen::new(width, height);
+        screen.set_font(self.look.font);
+        let status = self.ws.link().status();
+        let which = which.unwrap_or(self.front);
+        if which == Which::Help && self.front != Which::Help {
+            self.fill_help();
+        }
+        let front = std::mem::replace(&mut self.front, which);
+        let queue = std::mem::take(&mut self.queue);
+        // A view that fails here is not one that the user's keys are held in.
+        let (held, pressed) = (std::mem::take(&mut self.held), std::mem::take(&mut self.pressed));
+        let failing = (self.strikes, self.broken.take());
+        self.compose(&mut screen, &status);
+        if let Some(question) = self.question.as_ref().filter(|_| front == which) {
+            question.draw(&mut screen, &self.theme);
+        }
+        (self.strikes, self.broken) = failing;
+        (self.held, self.pressed) = (held, pressed);
+        (self.queue, self.front) = (queue, front);
+        // The view may have taken note of another size than the window's.
+        self.stale = true;
+        screen
+    }
+
+    /// The screen in front between its two lines.
+    fn compose(&mut self, screen: &mut Screen, status: &Status) {
+        screen.clear(self.theme.background);
+        let all = screen.cells();
+        self.draw_front(screen, view_area(all));
+        self.draw_lines(screen, all, status);
     }
 
     fn draw_front(&mut self, screen: &mut Screen, area: Cells) {

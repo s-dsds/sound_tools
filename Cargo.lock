@@ -508,6 +508,7 @@ dependencies = [
  "hum-view-samples",
  "keyboard-types",
  "raw-window-handle",
+ "sample-kit",
  "x11rb",
 ]
 

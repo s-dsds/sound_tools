@@ -172,15 +172,48 @@ fn all_keys_come_up_when_the_keyboard_goes_elsewhere() {
 }
 
 #[test]
+fn ctrl_n_and_ctrl_o_are_the_views_if_it_has_a_use_for_them() {
+    let mut rig = Rig::new("offered");
+    rig.touch("One");
+    rig.probe.seen().takes_ctrl = true;
+    for letter in ['n', 'o'] {
+        rig.press_with(Mods::CTRL, Key::Char(letter));
+        assert_eq!((rig.app.asks(), rig.app.in_front()), (None, Which::Pattern), "Ctrl+{letter}");
+    }
+    assert_eq!(rig.probe.calls(), ["key n", "up n", "key o", "up o"]);
+    rig.probe.seen().takes_ctrl = false;
+    rig.press_with(Mods::CTRL, Key::Char('o'));
+    assert_eq!(rig.app.in_front(), Which::Files);
+    rig.press(Key::F2);
+    rig.press_with(Mods::CTRL, Key::Char('n'));
+    assert_eq!(rig.app.asks(), Some(&hum_app::Intent::New));
+    rig.press(Key::Esc);
+    rig.probe.seen().takes_ctrl = true;
+    rig.press_with(Mods::SHIFT, Key::F9);
+    assert_eq!(rig.app.asks(), Some(&hum_app::Intent::New), "and this one always makes a new song");
+}
+
+#[test]
+fn a_new_pattern_in_the_pattern_editor_is_not_a_new_song() {
+    let mut app = hum_app::App::new(Box::new(hum_link::Fake::with_plugins()), common::settings("real"), common::folder("real").join("settings"));
+    app.workspace().edit("Title", |song| Ok(song.title = "Precious".into())).unwrap();
+    let before = app.workspace().song().patterns.len();
+    app.key(&KeyEvent::press(Key::Char('n')).with(Mods::CTRL).at(Physical::KeyN));
+    assert_eq!(app.asks(), None);
+    assert_eq!(app.workspace().song().patterns.len(), before + 1);
+    app.key(&KeyEvent::press(Key::F1));
+    // The help finds what one types.
+    "new ".chars().for_each(|letter| app.key(&KeyEvent::typed(letter)));
+    let text = app.picture(None, 1600, 1000).dump_text();
+    assert!(text.contains("New pattern") && text.contains("New song") && text.contains("Shift+F9"), "{text}");
+    assert_eq!(text.matches("Ctrl+N").count(), 1, "it stands beside the new pattern only:\n{text}");
+}
+
+#[test]
 fn the_help_screen_is_given_the_table_of_the_programs_keys() {
-    // Through a screen in the place of the pattern editor whose help names a key of its own.
     let mut rig = Rig::new("help-table");
     rig.press(Key::F1);
     let text = rig.text();
-    if text.contains("not built yet") {
-        eprintln!("the help screen shows nothing yet");
-        return;
-    }
     assert!(text.contains("Does what the test says"), "{text}");
     assert!(text.contains("Play the song from its start") && text.contains("Ctrl+Z"), "{text}");
 }

@@ -93,11 +93,13 @@ impl Inner {
         Ok(inner)
     }
 
-    /// Hands a frame over. Nothing is shown again if it is the same as the last one.
-    pub fn show(&self, screen: &hum_screen::Screen, scale: u32) {
-        if self.shared.picture().take(screen, scale) && self.shared.drawing.load(Ordering::SeqCst) {
+    /// Hands a frame over. Nothing is shown again if it is the same as the last one: then this gives false.
+    pub fn show(&self, screen: &hum_screen::Screen, scale: u32) -> bool {
+        let new = self.shared.picture().take(screen, scale);
+        if new && self.shared.drawing.load(Ordering::SeqCst) {
             self.waker.request_redraw();
         }
+        new
     }
 
     pub fn resize(&self, size: (u32, u32)) -> Result<(), String> {

@@ -33,6 +33,8 @@ pub struct Seen {
     pub at_draw: Option<fn(&mut Ctx)>,
     pub captures: bool,
     pub lively: bool,
+    /// Has a use for keys with Ctrl.
+    pub takes_ctrl: bool,
     pub play: Option<Play>,
     /// Made so many times.
     pub made: u32,
@@ -84,7 +86,7 @@ impl View for Probe {
         if let Some(call) = call {
             call(ctx);
         }
-        true
+        !event.mods.ctrl || self.seen().takes_ctrl
     }
 
     fn mouse(&mut self, _ctx: &mut Ctx, event: &MouseEvent, area: Cells) -> bool {
@@ -145,13 +147,18 @@ pub fn folder(name: &str) -> PathBuf {
     folder
 }
 
+/// The files screen starts in the test's folder, or it would list the home of whoever runs the tests.
+pub fn settings(name: &str) -> Settings {
+    Settings { folders: vec![folder(name)], ..Settings::default() }
+}
+
 impl Rig {
     pub fn new(name: &str) -> Self {
         Self::on(name, Fake::with_plugins())
     }
 
     pub fn on(name: &str, fake: Fake) -> Self {
-        let mut app = App::new(Box::new(fake), Settings::default(), folder(name).join("settings"));
+        let mut app = App::new(Box::new(fake), settings(name), folder(name).join("settings"));
         let probe = put(&mut app, Which::Pattern, "Probe");
         let deeds = Deeds::default();
         app.set_perform(Box::new({

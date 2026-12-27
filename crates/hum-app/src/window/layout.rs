@@ -147,10 +147,10 @@ pub fn accented(sign: char, letter: char) -> Option<char> {
     plain.chars().position(|there| there == letter).and_then(|at| with.chars().nth(at))
 }
 
-/// The number X11 has for a key, from the name baseview gives it by its place.
-fn keycode(code: Code) -> Option<u8> {
+/// The numbers X11 has for the keys, by the names baseview gives them by their places: runs of them, with the first one's.
+const KEYS: [(u8, &[Code]); 6] = {
     use Code::*;
-    const ROWS: [(u8, &[Code]); 6] = [
+    [
         (9, &[
             Escape, Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9, Digit0, Minus, Equal, Backspace,
             Tab, KeyQ, KeyW, KeyE, KeyR, KeyT, KeyY, KeyU, KeyI, KeyO, KeyP, BracketLeft, BracketRight, Enter,
@@ -165,8 +165,16 @@ fn keycode(code: Code) -> Option<u8> {
         (110, &[Home, ArrowUp, PageUp, ArrowLeft, ArrowRight, End, ArrowDown, PageDown, Insert, Delete]),
         (127, &[Pause]),
         (133, &[MetaLeft, MetaRight, ContextMenu]),
-    ];
-    ROWS.iter().find_map(|(first, row)| row.iter().position(|there| *there == code).map(|at| first + at as u8))
+    ]
+};
+
+fn keycode(code: Code) -> Option<u8> {
+    KEYS.iter().find_map(|(first, run)| run.iter().position(|there| *there == code).map(|at| first + at as u8))
+}
+
+/// The other way round.
+pub fn code_of(keycode: u8) -> Option<Code> {
+    KEYS.iter().find_map(|(first, run)| run.get(usize::from(keycode.checked_sub(*first)?)).copied())
 }
 
 #[cfg(test)]
@@ -287,6 +295,8 @@ pub mod tests {
         ];
         assert_eq!(codes.map(keycode), [9, 23, 52, 62, 76, 91, 96, 108, 119, 135].map(Some));
         assert_eq!(keycode(Code::BrowserHome), None);
+        assert_eq!([9, 52, 96, 108, 135].map(code_of), [Code::Escape, Code::KeyZ, Code::F12, Code::AltRight, Code::ContextMenu].map(Some));
+        assert_eq!([0, 8, 93, 120, 255].map(code_of), [None; 5]);
     }
 
     #[test]

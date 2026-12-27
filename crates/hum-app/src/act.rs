@@ -13,8 +13,6 @@ use std::path::PathBuf;
 const AT_ONCE: usize = 100;
 /// Frames of new sound (over all channels) that take long enough to say so first.
 const LONG_SOUND: usize = 10_000_000;
-/// Songs remembered as opened lately.
-const RECENT: usize = 20;
 const WORKING: &str = "Working...";
 
 /// A long deed, put off until a frame that says so is drawn.
@@ -94,12 +92,12 @@ impl App {
             }
             let Some(action) = self.queue.pop_front() else { return };
             self.stale = true;
-            self.act(action);
+            self.answer_wish(action);
             self.session.settle(self.ws.song());
         }
     }
 
-    fn act(&mut self, action: Action) {
+    fn answer_wish(&mut self, action: Action) {
         match action {
             Action::Say(text) => self.say(text),
             Action::Show(which) => self.show(which),
@@ -113,6 +111,7 @@ impl App {
                 if self.front == Which::Files {
                     self.back();
                 }
+                self.remember(None);
                 let deed = match request {
                     FileRequest::OpenSong => Deed::OpenSong(path),
                     FileRequest::SaveSong => Deed::SaveSong(Some(path)),
@@ -249,16 +248,10 @@ impl App {
         }
     }
 
-    /// The song's file goes to the top of the list of recent ones.
-    fn remember(&mut self, path: Option<PathBuf>) {
-        let Some(path) = path else { return };
-        let path = std::path::absolute(&path).unwrap_or(path);
-        let written = self.views.setup.change(|settings| {
-            settings.recent.retain(|known| *known != path);
-            settings.recent.insert(0, path);
-            settings.recent.truncate(RECENT);
-        });
-        if let Err(why) = written {
+    /// The song's file goes to the top of the list of recent ones; the folders of the files screen are kept as well.
+    fn remember(&mut self, song: Option<PathBuf>) {
+        let song = song.map(|path| std::path::absolute(&path).unwrap_or(path));
+        if let Err(why) = self.views.used(song) {
             self.say(format!("The settings could not be written: {why}"));
         }
     }
@@ -312,11 +305,11 @@ impl App {
         }
     }
 
-    fn fill_help(&mut self) {
+    pub(crate) fn fill_help(&mut self) {
         let about = self.front(|view, _| (view.title(), view.help()));
         let (title, lines) = about.unwrap_or(("", Vec::new()));
-        let help = &mut self.views.help;
-        if guard(|| help.set(title, lines, keys::help())).is_err() {
+        let (help, everywhere) = (&mut self.views.help, keys::help(&lines));
+        if guard(|| help.set(title, lines, everywhere)).is_err() {
             self.views.renew(Which::Help);
         }
     }
@@ -326,12 +319,7 @@ impl App {
         let song = matches!(request, FileRequest::OpenSong | FileRequest::SaveSong);
         let start = self.ws.folder().filter(|_| song).map(PathBuf::from);
         let then = self.then.take();
-        self.move_to(Which::Files, |app| {
-            let files = &mut app.views.files;
-            if guard(|| files.ask(request, start.as_deref())).is_err() {
-                app.views.renew(Which::Files);
-            }
-        });
+        self.move_to(Which::Files, |app| app.views.ask(request, start));
         self.then = then;
     }
 }

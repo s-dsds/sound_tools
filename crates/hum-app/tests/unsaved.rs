@@ -43,6 +43,17 @@ fn without_changes_nobody_is_asked() {
 }
 
 #[test]
+fn the_song_named_on_the_command_line_is_opened_before_the_first_frame_is_long_gone() {
+    let mut rig = Rig::new("command-line");
+    rig.app.act(Action::Do(Deed::OpenSong("/a.hum".into())));
+    rig.rest();
+    assert_eq!((rig.deeds(), rig.title()), (vec!["open /a.hum".to_owned()], "a".to_owned()));
+    rig.touch("Precious");
+    rig.app.act(Action::Do(Deed::OpenSong("/b.hum".into())));
+    assert_eq!(rig.app.asks(), Some(&Intent::Open("/b.hum".into())), "later it asks like everybody else");
+}
+
+#[test]
 fn a_new_song_after_save_discard_and_cancel() {
     let mut rig = changed("new", Some("/song.hum"));
     new_song(&mut rig);
@@ -280,4 +291,42 @@ fn the_area_of_a_view_is_all_but_the_first_and_last_row() {
     let area = |rows| view_area(hum_screen::Cells::new(0, 0, 80, rows));
     assert_eq!((area(25).row, area(25).rows), (1, 23));
     assert_eq!((area(2).rows, area(1).rows, area(0).rows), (0, 0, 0));
+}
+
+#[test]
+fn the_folder_of_a_file_that_was_chosen_is_where_the_next_run_looks_first() {
+    let home = common::folder("folders");
+    let [first, second] = ["first", "second"].map(|name| home.join(name));
+    for folder in [&first, &second] {
+        std::fs::create_dir_all(folder).unwrap();
+    }
+    std::fs::write(second.join("steppers.hum"), "a song").unwrap();
+    let file = home.join("settings");
+    let settings = hum_view_misc::Settings { folders: vec![second.clone(), first.clone()], ..Default::default() };
+    let start = |settings| {
+        let mut app = hum_app::App::new(Box::new(hum_link::Fake::with_plugins()), settings, file.clone());
+        app.set_perform(Box::new(|ws, deed, _| match deed {
+            Deed::OpenSong(path) => Ok(ws.replace(hum_song::Song::new(), Some(path))).map(|()| "Opened.".into()),
+            _ => Err("not this".into()),
+        }));
+        app
+    };
+    let mut app = start(settings);
+    app.key(&hum_screen::input::KeyEvent::press(Key::F9));
+    let shown = |app: &mut hum_app::App| {
+        // It reads the folder over the first frames.
+        for now in 1..20 {
+            app.tick(f64::from(now) / 10.0);
+            app.picture(None, 1600, 1000);
+        }
+        app.picture(None, 1600, 1000).dump_text()
+    };
+    assert!(shown(&mut app).contains("steppers.hum"), "{}", shown(&mut app));
+    app.act(Action::Chosen { request: FileRequest::OpenSong, path: second.join("steppers.hum"), raw: None });
+    for now in 30..40 {
+        app.tick(f64::from(now));
+    }
+    let kept = hum_view_misc::Settings::load(&file);
+    assert_eq!(kept.recent, [second.join("steppers.hum")]);
+    assert_eq!(kept.folders, [second, first]);
 }
