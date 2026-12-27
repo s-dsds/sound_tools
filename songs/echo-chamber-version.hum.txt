@@ -218,10 +218,8 @@ row: Bass
 
 @pattern_write pattern="Last Note" rows=32
 row: Bass | Kit | Kit:3 | Rim
-00: G-2 .. 7E | C-3 .. 7E | C#4 .. 60 | C#3 .. 7C
-14: ===
-18: G-2 .. 48
-1E: ===
+00: G-2 .. 64 | C-3 .. 7E | C#4 .. 60 | C#3 .. 7C
+0E: ~~~
 
 @pattern_edit pattern="Bass One" op=swing amount=57 step=1
 @pattern_edit pattern="Bass One Answer" op=swing amount=57 step=1
@@ -450,6 +448,9 @@ at b37 "Bone Answer" x3
 
 @automation_write target="Horns -> Echo" points="b1=off hold b1+2.9=-4dB hold b2+2=off hold b6+2=-9dB hold b7=off hold b8+1.9=-8dB hold b8+3.8=off hold b12+0=-14dB b12+3.8=0dB hold b13=off hold b17+2.9=-2dB hold b19=off hold b38+2=-9dB hold b39=off hold b40+1.9=-7dB hold b41=off hold b42=-12dB b42+3.8=1dB hold b43=off hold"
 
+# at the end the tape is pushed up while everything else has stopped
+@automation_write target="Echo -> Desk" points="b1=-3dB hold b43=-3dB b43+3=3dB b45=4dB hold"
+
 # the call comes back in the version, near for three notes and then only far away
 @automation_write target="Horns -> Desk" points="b1=-7.5dB hold b17+3.4=-22dB hold b19=-7.5dB hold"
 
@@ -476,5 +477,5 @@ Tank."Spring Tank: Decay" 0%=2.6s 100%=5.5s
 
 @song_save path=/tmp/claude-1000/s/072286526163/scratchpad/daw/out/songs/echo-chamber-version/echo-chamber-version.hum overwrite=true
 
-@render file=echo-chamber-version.wav overwrite=true tail=6
+@render file=echo-chamber-version.wav overwrite=true tail=12
 @expect Wrote
