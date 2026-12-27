@@ -100,6 +100,24 @@ fn holding_repeats_the_last_beat_in_time() {
 }
 
 #[test]
+fn another_length_while_holding_repeats_the_beginning_of_what_was_caught() {
+    let settings = Settings { rate: Some(48_000.0), crossfade: 0.0, hold_beats: 0.5, ..fine(Model::Rack12) };
+    let [mut l, mut r] = music(96_000);
+    let plain = through(settings, &[l.clone(), r.clone()], &[256]);
+    let mut engine = Engine::new(SR);
+    // An eighth, a sixteenth of it from the second repeat on, then more than there is: it plays on to the end.
+    for (a, b, hold, hold_beats) in [(0, 40_000, false, 0.5), (40_000, 52_000, true, 0.5), (52_000, 64_000, true, 0.25), (64_000, 96_000, true, 4.0)] {
+        engine.settings = Settings { hold, hold_beats, ..settings };
+        engine.process(&mut l[a..b], &mut r[a..b], 120.0);
+    }
+    let caught = &plain[0][28_000 + LATENCY..];
+    let same = |at: usize, frames: usize| furthest(&l[at + LATENCY + 100..][..frames - 200], &caught[100..]);
+    for (at, frames) in [(40_000, 12_000), (52_000, 6_000), (58_000, 6_000), (70_000, 12_000)] {
+        assert!(same(at, frames - 200) < 2e-3, "from {at}: {}", same(at, frames - 200));
+    }
+}
+
+#[test]
 fn a_held_piece_stretches_without_changing_its_pitch() {
     let tone = sine(330.0, 0.8, 120_000);
     // A louder first half shows how far the piece has been played.

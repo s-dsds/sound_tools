@@ -1,0 +1,13 @@
+[package]
+name = "hum"
+description = "Hum, a modular tracker: the program and its command line."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+hum-link = { path = "../hum-link" }
+hum-mcp = { path = "../hum-mcp" }
+hum-ops = { path = "../hum-ops" }
+serde_json = { workspace = true }

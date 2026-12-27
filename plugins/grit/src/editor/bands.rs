@@ -87,7 +87,8 @@ impl Editor {
         let reach = (axes.rect.w as f64 * (48.0f64).ln() / (HIGHEST / LOWEST).ln()) as f32;
 
         // What can be taken hold of, the top one first: the slope, the corner, the line.
-        let slope = Rect::new(rect.right() - 82.0, rect.y + 6.0, 76.0, 22.0);
+        // Low, where the corner's dot never is.
+        let slope = Rect::new(rect.right() - 82.0, rect.bottom() - 42.0, 76.0, 22.0);
         let menu = Ui::id("filter-slope");
         let pick = ui.interact(menu, slope);
         let dot = self.corner(&axes);
@@ -149,7 +150,7 @@ impl Editor {
         // The slope, as a small list.
         ui.p.rrect(slope, 4.0, if pick.hovered { t.control_hover } else { t.control.alpha(0.9) });
         let now = self.core.params.get(params::FILTER).max(0.0) as usize;
-        let name = if now == 0 { "own filter" } else if now == 1 { "no filter" } else { FILTER_LABELS[now.min(FILTER_LABELS.len() - 1)] };
+        let name = if now == 0 { "its own filter" } else if now == 1 { "no filter" } else { FILTER_LABELS[now.min(FILTER_LABELS.len() - 1)] };
         ui.p.text_in(slope, name, Text::new(t.font_small, t.text).align(Align::Center));
         self.hover(ui, slope, SLOPE_HINT);
         if pick.hovered {
