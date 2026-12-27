@@ -116,13 +116,13 @@ fn escape_opens_the_menu_with_every_command_and_its_key_and_enter_runs_one() {
 fn go_to_a_row_by_its_number_in_hex() {
     let mut h = stage("");
     keys(&mut h, "Ctrl+G");
-    h.type_text("b");
+    h.type_text("0f");
     h.press(Key::Enter);
-    assert_eq!(at(&h).3, 11);
+    assert_eq!(at(&h).3, 15);
     keys(&mut h, "Ctrl+G");
     h.type_text("40");
     h.press(Key::Enter);
-    assert_eq!(at(&h).3, 11);
+    assert_eq!(at(&h).3, 15);
     assert_eq!(h.said().last(), Some(&"There is no row \"40\": they go from 00 to 0F"));
 }
 

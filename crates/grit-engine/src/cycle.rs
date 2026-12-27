@@ -39,7 +39,7 @@ pub struct Plan {
     /// Steps of the crossfade between live and caught, and of what mends an interrupted one.
     pub change: f64,
     pub hold: bool,
-    /// Samples in a caught piece.
+    /// Samples in a caught piece. While one is held, fewer than were caught repeat its beginning.
     pub length: f64,
     /// Times its own length a caught piece takes.
     pub stretch: f64,
@@ -145,6 +145,8 @@ pub struct Cycler {
     holding: bool,
     /// Place in the caught piece by the clock, wherever the reading place is.
     play: f64,
+    /// Samples after which the piece begins again.
+    round: f64,
     last: Frame,
     /// What makes up for a crossfade that was cut short, fading out.
     mend: Frame,
@@ -170,6 +172,7 @@ impl Cycler {
             left: 0.0,
             holding: false,
             play: 0.0,
+            round: 1.0,
             last: [0.0; 2],
             mend: [0.0; 2],
             mend_left: 0.0,
@@ -194,7 +197,7 @@ impl Cycler {
 
     /// Where in the caught piece the clock is, 0..1, while one is held.
     pub fn held(&self) -> Option<f32> {
-        self.holding.then(|| (self.play / self.pieces[self.latest].length).clamp(0.0, 1.0) as f32)
+        self.holding.then(|| (self.play / self.round).clamp(0.0, 1.0) as f32)
     }
 
     #[inline]
@@ -245,7 +248,8 @@ impl Cycler {
             if due {
                 self.catch(plan);
             }
-            let length = self.pieces[self.latest].length;
+            let length = plan.length.clamp(16.0, self.pieces[self.latest].length.max(16.0));
+            self.round = length;
             if self.play >= length - 1e-6 {
                 self.play = (self.play - length).max(0.0) % length;
                 due = true;

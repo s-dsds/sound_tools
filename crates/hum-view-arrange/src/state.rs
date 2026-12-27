@@ -58,6 +58,9 @@ pub struct ArrangeView {
     pub(crate) area: Cells,
     pub(crate) font: Font,
     pub(crate) playing: bool,
+    /// What plays was in sight, so that the view goes on with it, and the first beat that was seen then.
+    pub(crate) along: bool,
+    pub(crate) drawn_from: f64,
 }
 
 impl Default for ArrangeView {
@@ -92,6 +95,8 @@ impl ArrangeView {
             area: Cells::new(0, 1, 100, 40),
             font: Font::Tall,
             playing: false,
+            along: false,
+            drawn_from: 0.0,
         }
     }
 
@@ -145,7 +150,7 @@ impl ArrangeView {
         self.first_lane = self.first_lane.min(at);
         while self.first_lane < at {
             let layout = self.layout(song, self.area);
-            let whole = |cells: Cells| if self.across { cells.rows >= self.size(song, at).rows } else { cells.cols >= 6 };
+            let whole = |cells: Cells| if self.across { cells.rows >= self.size(&song.lanes[at]).rows } else { cells.cols >= 6 };
             match layout.slots.iter().find(|slot| slot.index == at) {
                 Some(slot) if whole(slot.clips) => break,
                 _ => self.first_lane += 1,
@@ -153,8 +158,8 @@ impl ArrangeView {
         }
     }
 
-    pub(crate) fn size(&self, song: &Song, lane: usize) -> Size {
-        song.lanes.get(lane).and_then(|lane| self.sizes.get(&lane.id)).copied().unwrap_or_default()
+    pub(crate) fn size(&self, lane: &Lane) -> Size {
+        self.sizes.get(&lane.id).copied().unwrap_or(Size::usual(lane))
     }
 
     /// Moves the cursor. What was marked as a block is not any more; what was picked one by one stays.
@@ -181,6 +186,11 @@ impl ArrangeView {
             Some(mark) => self.marked(song, &mark),
             None => self.clip_here(song, session).into_iter().collect(),
         }
+    }
+
+    /// The clips that were chosen on purpose, and not only by the cursor being there.
+    pub(crate) fn picked(&self, song: &Song, session: &Session) -> Vec<ClipId> {
+        if self.picks.is_empty() && self.mark.is_none() { self.clicked.into_iter().collect() } else { self.chosen(song, session) }
     }
 
     pub(crate) fn marked(&self, song: &Song, mark: &Mark) -> Vec<ClipId> {

@@ -205,3 +205,56 @@ fn leaving_the_view_ends_what_sounds() {
     h.with(|view, ctx| view.leave(ctx));
     assert!(h.fake().called("note_off 1 48"));
 }
+
+fn cutoff(h: &Stage) -> hum_song::ParamTarget {
+    hum_song::ParamTarget { machine: h.song().instrument(BASS).unwrap().machine, param: 0 }
+}
+
+#[test]
+fn a_knob_moved_while_recording_goes_into_its_column_where_the_song_is() {
+    let mut h = on_air("06: ...  11~");
+    let moved = |plain: f64, h: &Stage| Happened::ParamMoved { target: cutoff(h), plain };
+    h.fake().status.beat = 1.5;
+    let what = moved(0.5, &h);
+    h.with(|view, ctx| view.happened(ctx, &what));
+    assert_eq!(text(&h), "06: ...  11~", "not without Record");
+    h.session.record = true;
+    h.with(|view, ctx| view.happened(ctx, &what));
+    assert_eq!(text(&h), "06: ...  80~");
+    h.fake().status.beat = 5.0;
+    h.with(|view, ctx| view.happened(ctx, &what));
+    assert_eq!(text(&h), "06: ...  80~", "the pattern does not play there");
+    // The song stands: only the column under the cursor takes it.
+    h.fake().status.playing = false;
+    let what = moved(1.0, &h);
+    h.with(|view, ctx| view.happened(ctx, &what));
+    assert_eq!(text(&h), "06: ...  80~");
+    put(&mut h, 0, 1, Stop::Value(0), 2);
+    h.with(|view, ctx| view.happened(ctx, &what));
+    assert_eq!(text(&h), "02: ...  FF\n06: ...  80~");
+}
+
+#[test]
+fn the_value_a_parameter_has_now_is_written_with_one_key() {
+    let mut h = stage("");
+    let target = cutoff(&h);
+    h.ws.edit("Set", |song| song.set_param(target, 0.25).map_err(|why| why.to_string())).unwrap();
+    put(&mut h, 0, 1, Stop::Value(1), 3);
+    keys(&mut h, "Ctrl+W");
+    h.fake().live.insert(target, 0.75);
+    keys(&mut h, "Ctrl+W");
+    assert_eq!(text(&h), "03: ...  40\n04: ...  BF", "what the engine says goes before what the song holds");
+    assert_eq!(at(&h), (0, 1, Stop::Value(0), 5));
+}
+
+#[test]
+fn a_pattern_chosen_by_hand_stays_though_the_song_plays_another_one() {
+    let mut h = on_air("");
+    let other = add_pattern(&mut h, "Two", 16, &[TrackSpec::notes("Bass", BASS, 1)], "");
+    h.fake().status.beat = 1.0;
+    h.draw();
+    keys(&mut h, "Ctrl+Right");
+    h.now += 60.0;
+    h.draw();
+    assert_eq!(h.session.pattern, Some(other));
+}

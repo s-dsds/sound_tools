@@ -1,0 +1,15 @@
+[package]
+name = "bubble-engine"
+description = "The Bubble organ without the plugin: tonewheels, a transistor organ, percussion, scanner, valve preamp and rotary speaker. Renders offline."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+dsp-kit = { path = "../dsp-kit" }
+serde_json = { workspace = true }
+
+[[example]]
+name = "bubble-render"
+path = "examples/render.rs"

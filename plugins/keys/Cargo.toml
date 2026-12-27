@@ -1,0 +1,33 @@
+[package]
+name = "keys"
+description = "The electric keyboards of funk, soul and reggae as a plugin: a tine piano, a reed piano and a struck-string keyboard."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[features]
+default = []
+# Standalone editor window for development and screenshots.
+dev = ["ui-kit/snapshot"]
+
+[[bin]]
+name = "keys-dev"
+required-features = ["dev"]
+
+[dependencies]
+ui-kit = { path = "../../crates/ui-kit" }
+dsp-kit = { path = "../../crates/dsp-kit" }
+keys-engine = { path = "../../crates/keys-engine" }
+plugin-kit = { path = "../../crates/plugin-kit", features = ["gui"] }
+clack-plugin = { workspace = true }
+clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "note-ports", "gui"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+plugin-host = { path = "../../crates/plugin-host" }
+x11rb = "0.13.2"

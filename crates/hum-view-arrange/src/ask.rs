@@ -188,7 +188,7 @@ impl ArrangeView {
             Cmd::Louder | Cmd::Softer | Cmd::FadeIn | Cmd::FadeOut | Cmd::Reverse => plays(true),
             Cmd::Paste => !self.held.is_empty(),
             Cmd::RangeToSample | Cmd::RangeToFile => self.mark.is_some() || song.loop_on,
-            Cmd::SongToSample | Cmd::SongToFile => edit::song_end(song) > 0.0,
+            Cmd::SongToSample | Cmd::SongToFile => song.length() > 0.0,
             Cmd::RemoveLane | Cmd::RenameLane | Cmd::MuteLane | Cmd::SoloLane => lane.is_some(),
             Cmd::NextEnvelope | Cmd::HideEnvelope => lane.is_some_and(|lane| !lane.envelopes.is_empty()),
             Cmd::RemoveEnvelope | Cmd::SetPoint | Cmd::Shape => {
@@ -373,7 +373,10 @@ impl ArrangeView {
                 let (list, foot) = inside.inset_xy(1, 0).split_bottom(2);
                 picker.list.draw(screen, theme, list, true);
                 let typed = picker.list.typed();
-                let hint = if typed.is_empty() { "Type to find, Enter chooses, Esc goes back".into() } else { format!("Finding {typed}") };
+                let hint = match typed {
+                    "" => "Type to find, Enter chooses, Esc goes back".into(),
+                    typed => format!("Finding {typed}"),
+                };
                 screen.print(foot.col, foot.row + 1, &hint, theme.dim, theme.panel);
             }
             Some(Ask::Text(prompt, _)) => prompt.draw(screen, theme),

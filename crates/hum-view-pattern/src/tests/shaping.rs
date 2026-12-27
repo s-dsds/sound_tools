@@ -239,6 +239,7 @@ fn another_pattern_stands_beside_row_for_row_and_cannot_be_typed_into() {
     h.press(Key::Enter);
     assert_eq!(h.view.beside, Some(other));
     let screen = h.draw();
+    assert!(screen.find("Beside").is_none(), "the words of the header reach further than this pattern is wide");
     let row = |text: &str| screen.find_all(text).into_iter().map(|(_, row)| row).collect::<Vec<_>>();
     let top = screen.find("C-4 01").unwrap().1;
     assert_eq!(row("F-7 01"), [top, top + 8], "eight rows go round in sixteen");
@@ -249,4 +250,15 @@ fn another_pattern_stands_beside_row_for_row_and_cannot_be_typed_into() {
     assert_eq!(at(&h).0, 1);
     keys(&mut h, "Ctrl+Shift+B Home Enter");
     assert!(!h.shows("F-7 01"));
+}
+
+#[test]
+fn the_pattern_beside_is_named_in_the_header_where_there_is_room() {
+    let mut h = stage_of(16, |_| vec![TrackSpec::notes("Wide", BASS, 9)], "");
+    h.screen.resize(1600, 800);
+    add_pattern(&mut h, "Drums", 8, &[TrackSpec::notes("Kick", BASS, 1)], "00: F-7 01");
+    keys(&mut h, "Ctrl+Shift+B Enter");
+    let screen = h.draw();
+    let (name, note) = (screen.find("Beside Drums").unwrap(), screen.find("F-7 01").unwrap());
+    assert!(name.1 < note.1 && (name.0 - note.0).abs() < 8, "{name:?} is not above {note:?}");
 }

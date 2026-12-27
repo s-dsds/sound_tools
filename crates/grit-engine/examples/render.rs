@@ -77,13 +77,16 @@ fn stab() -> Stereo {
 /// Someone singing vowels, by formants.
 fn voice() -> Stereo {
     let mut bands = [[0.0f64; 2]; 3];
+    let mut phase = 0.0f64;
     let mono: Vec<f32> = (0..beats(8.0))
         .map(|n| {
             let t = n as f64 / SR;
             let glide = 0.5 - 0.5 * (TAU * t * 0.7).cos();
             let hz = 150.0 * (1.0 + 0.02 * (TAU * 5.2 * t).sin());
             // A pulse for each opening of the voice.
-            let pulse = if (hz * t).fract() < hz / SR { 1.0 } else { 0.0 };
+            phase += hz / SR;
+            let pulse = if phase >= 1.0 { 1.0 } else { 0.0 };
+            phase -= pulse;
             let formants = [(700.0 - 400.0 * glide, 0.9), (1_200.0 + 900.0 * glide, 0.6), (2_600.0, 0.35)];
             let sum: f64 = formants
                 .iter()
@@ -96,7 +99,7 @@ fn voice() -> Stereo {
                 })
                 .sum();
             let words = (TAU * t * 1.4).sin().max(0.0).sqrt();
-            (sum * words * 1.6) as f32
+            (sum * words * 0.75) as f32
         })
         .collect();
     [mono.clone(), mono]
@@ -110,7 +113,8 @@ fn append(song: &mut Stereo, part: &[Vec<f32>]) {
     }
 }
 
-/// Live, over two rounds of the loop. A preset for holding catches the third beat of each bar.
+/// Live, over two rounds of the loop. A preset for holding catches the snare on the second beat of each
+/// bar and keeps it to the end.
 fn play(settings: Settings, source: &Stereo, holds: bool) -> Stereo {
     let mut engine = Engine::new(SR);
     engine.settings = settings;
@@ -119,11 +123,12 @@ fn play(settings: Settings, source: &Stereo, holds: bool) -> Stereo {
         channel.extend_from_within(..);
     }
     let [l, r] = &mut out;
-    let step = beats(0.25);
+    let step = beats(0.125);
+    let caught = 8 + (settings.hold_beats * 8.0) as usize;
     for (i, (l, r)) in l.chunks_mut(step).zip(r.chunks_mut(step)).enumerate() {
-        if holds && i % 16 == 8 {
+        if holds && i % 32 == caught {
             engine.note_on(60);
-        } else if i % 16 == 0 {
+        } else if i % 32 == 0 {
             engine.note_off(60);
         }
         engine.process(l, r, BPM);

@@ -7,8 +7,8 @@ use hum_ui::piano;
 
 /// Seconds that fit into the strip.
 const SPAN: f64 = 4.0;
-/// Pixels for one key.
-const KEY: i32 = 3;
+/// The keys that are shown at least, C-3 to B-6; more octaves as soon as notes pass there.
+const MIDDLE: (i32, i32) = (36, 84);
 const KEYBOARD: i32 = 14;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -49,43 +49,51 @@ impl Strip {
         self.bars.retain(|bar| bar.to.is_none_or(|to| now - to < SPAN));
     }
 
+    /// Whole octaves: from a key to the one behind the last.
+    fn range(&self) -> (i32, i32) {
+        let keys = || self.bars.iter().map(|bar| i32::from(bar.key));
+        let (low, high) = (keys().fold(MIDDLE.0, i32::min), keys().fold(MIDDLE.1 - 1, i32::max));
+        (low / 12 * 12, (high / 12 + 1) * 12)
+    }
+
     /// The keyboard stands at the bottom, now is right above it, and what was is further up. Keys that the rule does
     /// not let through are dark.
     pub fn draw(&self, screen: &mut Screen, theme: &Theme, area: Rect, rule: &NoteRule, now: f64) {
         screen.fill_rect(area, theme.background);
-        let keys = (area.w / KEY).clamp(1, 128);
-        // As many keys as there is room for, around the middle C.
-        let first = (60 - keys / 2).clamp(0, 128 - keys);
-        let left = area.x + (area.w - keys * KEY) / 2;
+        let (first, end) = self.range();
+        let wide = (area.w / (end - first)).max(1);
+        let left = area.x + (area.w - (end - first) * wide) / 2;
         let (floor, height) = (area.bottom() - KEYBOARD, area.h - KEYBOARD - 1);
         let sharp = |key: i32| matches!(key % 12, 1 | 3 | 6 | 8 | 10);
         let passes = |key: i32| (i32::from(rule.key_low)..=i32::from(rule.key_high)).contains(&key);
         screen.push_clip(area);
-        for key in first..first + keys {
-            let x = left + (key - first) * KEY;
+        for key in first..end {
+            let x = left + (key - first) * wide;
             if passes(key) && !sharp(key) {
-                screen.fill_rect(Rect::new(x, area.y, KEY, height + 1), theme.panel);
+                screen.fill_rect(Rect::new(x, area.y, wide, height + 1), theme.panel);
             }
             if key % 12 == 0 {
                 screen.vline(x, area.y, height, theme.grid);
-                if key + 12 <= first + keys && height > 40 {
-                    screen.with_font(hum_screen::Font::Dense, |s| {
-                        s.print_px(x + 3, area.y + 2, &(key / 12).to_string(), theme.faint, Color::NONE)
-                    });
-                }
             }
             let ivory = if passes(key) { theme.dim } else { theme.grid };
-            screen.fill_rect(Rect::new(x, floor, KEY - 1, KEYBOARD), if sharp(key) { theme.raised } else { ivory });
+            screen.fill_rect(Rect::new(x, floor, (wide - 1).max(1), KEYBOARD), if sharp(key) { theme.raised } else { ivory });
+        }
+        if height > 40 {
+            screen.with_font(hum_screen::Font::Dense, |screen| {
+                for key in (first..end).step_by(12) {
+                    screen.print_px(left + (key - first) * wide + 3, area.y + 2, &piano::name(key as u8), theme.dim, Color::NONE);
+                }
+            });
         }
         let y = |time: f64| floor - 1 - ((now - time) / SPAN * f64::from(height)) as i32;
         for bar in &self.bars {
             let key = i32::from(bar.key);
-            let x = left + (key - first) * KEY;
+            let x = left + (key - first) * wide;
             let (top, bottom) = (y(bar.from), bar.to.map_or(floor, y));
             let color = theme.background.mix(theme.note, 0.35 + 0.65 * bar.velocity.clamp(0.0, 1.0));
-            screen.fill_rect(Rect::new(x, top, KEY, (bottom - top).max(2)), color);
+            screen.fill_rect(Rect::new(x, top, wide, (bottom - top).max(2)), color);
             if bar.to.is_none() {
-                screen.fill_rect(Rect::new(x, floor, KEY, KEYBOARD), theme.live);
+                screen.fill_rect(Rect::new(x, floor, wide, KEYBOARD), theme.live);
             }
         }
         screen.hline(area.x, floor - 1, area.w, theme.grid);
@@ -126,10 +134,21 @@ mod tests {
         strip.feed(&[seen(60, 1.0)], 10.0);
         let area = screen.area();
         strip.draw(&mut screen, &theme, area, &NoteRule::default(), 12.0);
-        // 128 keys of 3 pixels: key 60 begins at 180. Two seconds are half the strip.
-        assert_eq!(screen.get(181, 150), Some(theme.note));
-        assert_ne!(screen.get(181, 60), Some(theme.note), "it had not begun then");
-        assert_ne!(screen.get(190, 150), Some(theme.note));
-        assert_eq!(screen.get(181, 195), Some(theme.live), "its key is held");
+        // 48 keys of 8 pixels: key 60 begins at 192. Two seconds are half the strip.
+        assert_eq!(screen.get(193, 150), Some(theme.note));
+        assert_ne!(screen.get(193, 60), Some(theme.note), "it had not begun then");
+        assert_ne!(screen.get(202, 150), Some(theme.note));
+        assert_eq!(screen.get(193, 195), Some(theme.live), "its key is held");
+    }
+
+    #[test]
+    fn keys_outside_the_middle_make_room_for_themselves() {
+        let mut strip = Strip::default();
+        assert_eq!(strip.range(), (36, 84));
+        strip.feed(&[seen(30, 1.0), seen(127, 1.0)], 1.0);
+        assert_eq!(strip.range(), (24, 132));
+        let mut screen = Screen::new(400, 200);
+        let area = screen.area();
+        strip.draw(&mut screen, &Theme::AMBER, area, &NoteRule::default(), 2.0);
     }
 }

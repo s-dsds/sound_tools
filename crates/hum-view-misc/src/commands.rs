@@ -29,7 +29,17 @@ pub fn find<T: Copy>(table: &[Command<T>], event: &KeyEvent) -> Option<T> {
 }
 
 pub fn help<T>(table: &[Command<T>]) -> Vec<HelpLine> {
-    table.iter().map(|command| HelpLine::new(command.group, &command.keys.join("  "), command.what)).collect()
+    let keys = |keys: &[&str]| keys.iter().map(|key| plainly(key)).collect::<Vec<_>>().join("  ");
+    table.iter().map(|command| HelpLine::new(command.group, &keys(command.keys), command.what)).collect()
+}
+
+/// A key as people read it: one that is named by its place stands in brackets.
+fn plainly(key: &str) -> &str {
+    match key {
+        "[NumpadMultiply]" => "Numpad *",
+        "[NumpadDivide]" => "Numpad /",
+        key => key.trim_matches(['[', ']']),
+    }
 }
 
 /// The right button goes down: it opens the menu everywhere.

@@ -102,7 +102,7 @@ impl Graph {
     ///
     /// They go to the device that is there at their frame: one that is on its way out still gets them. A node whose
     /// plan waits for something else to fade out keeps them until its first frame. What is written for a node that
-    /// does not exist gets lost, without being counted.
+    /// does not exist, or only in a plan behind the one that waits, gets lost, without being counted.
     pub fn events_for(&mut self, node: NodeId) -> &mut EventList {
         if self.stage.node(node).is_none() {
             // It may have been sent since the last block.
