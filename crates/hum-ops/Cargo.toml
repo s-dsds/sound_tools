@@ -1,0 +1,11 @@
+[package]
+name = "hum-ops"
+description = "The open song of Hum with its undo history, and the operations that the interface, the MCP server and scripts share."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+hum-song = { path = "../hum-song" }
+hum-link = { path = "../hum-link" }

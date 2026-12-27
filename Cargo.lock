@@ -466,6 +466,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "hum-ops"
+version = "0.1.0"
+dependencies = [
+ "hum-link",
+ "hum-song",
+]
+
+[[package]]
 name = "hum-song"
 version = "0.1.0"
 dependencies = [
