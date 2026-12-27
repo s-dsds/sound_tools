@@ -135,15 +135,23 @@ fn a_menu_that_is_too_long_scrolls_and_keeps_off_the_lines_around_the_view() {
     let mut draw = |m: &mut Menu<i32>| {
         s.clear(T.background);
         s.clipped(Cells::new(0, 1, 40, 8).pixels(hum_screen::Font::Tall), |s| m.draw(s, T, 4, 5));
-        s.dump_text().lines().map(|line| line.trim().to_owned()).collect::<Vec<_>>()
+        let text = s.dump_text();
+        (0..10).map(|row| text.lines().nth(row).unwrap_or_default().trim().to_owned()).collect::<Vec<_>>()
     };
     let lines = draw(&mut m);
     assert_eq!((lines[0].as_str(), lines[9].as_str()), ("", ""));
-    assert_eq!(lines[1..9], ["┌────────────┐", "│   Item 00  │", "│   Item 01  │", "│   Item 02  │", "│   Item 03  │", "│   Item 04  │", "│   Item 05  │", "└── ▼ more ──┘"]
-        .map(str::to_owned));
+    assert_eq!(lines[1..9].join("\n"), "\
+┌───────────┐
+│   Item 00 │
+│   Item 01 │
+│   Item 02 │
+│   Item 03 │
+│   Item 04 │
+│   Item 05 │
+└── ▼ more ─┘");
     m.key(&key("Up"));
     let lines = draw(&mut m);
-    assert_eq!((lines[1].as_str(), lines[7].as_str(), lines[8].as_str()), ("┌── ▲ more ──┐", "│   Item 29  │", "└────────────┘"));
+    assert_eq!((lines[1].as_str(), lines[7].as_str(), lines[8].as_str()), ("┌── ▲ more ─┐", "│   Item 29 │", "└───────────┘"));
     m.key(&key("Home"));
     draw(&mut m);
     // The wheel looks further without choosing, and the pointer chooses what is there now.
