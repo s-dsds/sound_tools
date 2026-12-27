@@ -146,3 +146,10 @@ pub(crate) fn not_negative(value: f64, what: &str) -> Edit<f64> {
     }
     Ok(value)
 }
+
+/// So that `?` works where an edit's refusal becomes a line of text for the user.
+impl From<EditError> for String {
+    fn from(error: EditError) -> Self {
+        error.to_string()
+    }
+}
