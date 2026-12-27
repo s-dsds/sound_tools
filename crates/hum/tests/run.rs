@@ -94,9 +94,10 @@ fn the_folder_to_save_in_is_the_songs_from_the_first_call_on_and_renders_can_go_
     // The person at the command line may name any place; the script still may not.
     let told = run(&home, &["--save", "made", "--renders", "out/here", "--quiet"], &script.replace("made/renders", "out/here"));
     assert_eq!((told.code, files_in(&home.path("out")).as_slice()), (0, ["here/a.wav".to_owned()].as_slice()), "{told:?}");
-    let away = home.path("away/b.wav");
+    let (elsewhere, none) = (Home::new(), Vec::<String>::new());
+    let away = elsewhere.path("b.wav");
     let told = run(&home, &["--renders", "out"], &format!("{SMALL}@render file={}\n", away.display()));
-    assert!(told.code == 1 && told.err.contains("Renders are written to ") && !away.exists(), "{told:?}");
+    assert!(told.code == 1 && told.err.contains("Renders are written to ") && files_in(&elsewhere.path("")) == none, "{told:?}");
 }
 
 #[test]
