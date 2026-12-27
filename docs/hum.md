@@ -280,6 +280,7 @@ What an assistant's program starts to reach the Hum that is running. You never s
 - **No piano roll.**
 - **No control machines** such as a slow oscillator or an envelope follower. Parameters are moved by macro knobs, pattern
   columns, drawn envelopes and controllers from outside.
-- **Long work holds the window.** A render says how far it is and Esc gives it up, but nothing else can be done
-  meanwhile. A measurement that an assistant asks for holds it too, without saying so.
+- **Long work holds the window.** A render, or what an assistant measures, says in the last line how far it is, and Esc
+  gives it up; so does closing the window. Nothing else can be done meanwhile: the rest of the screen stands still. Keys
+  that are pressed while an assistant's work runs are carried out after it.
 - **No automatic saving.** A song with changes that were not saved is rescued only when the window is lost.
