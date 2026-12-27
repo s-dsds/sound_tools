@@ -68,6 +68,9 @@ mouse works there on every screen: the wheel turns the octave and the step, a cl
 the instrument shows the list of them. Where a column hides its instrument numbers (Alt+H), a `*` behind a note says that
 another instrument than the track's plays it.
 
+In a small window the names in the top line get shorter and then go. Where there is no room left for the octave, the step
+and the instrument, the line over the rows of the pattern editor shows them, as far as they fit.
+
 A new song has no machine yet: F4 and Insert add one, F2 and Enter make the first pattern for it. While the song plays,
 Follow (Ctrl+F) shows the pattern that plays; a pattern you choose yourself stays, and the line under the rows says which
 one plays meanwhile.
@@ -145,6 +148,9 @@ The song has a pool of sounds. This screen shows one of them and changes it. Eve
 
 Lanes hold pattern clips, pieces of recordings, and envelopes for any parameter. F11 again turns the same lanes on their
 side: time runs down as in a tracker, or to the right.
+
+A click on the line of an envelope makes a point there, a point is moved by pulling it, and the right button on a point
+removes it. The line at the bottom says the value while the point is held.
 
 | Key | |
 |---|---|
