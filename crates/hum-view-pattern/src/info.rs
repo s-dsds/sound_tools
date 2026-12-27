@@ -3,6 +3,7 @@
 use crate::fields::{Field, Stop};
 use crate::hear::instrument_of;
 use crate::layout::param_name;
+use crate::playing::{heard, row_now};
 use crate::shape::track_name;
 use crate::PatternView;
 use hum_screen::{Cells, Screen};
@@ -40,7 +41,27 @@ impl PatternView {
             let text = format!("Block {} row{} by {} column{}", rows.len(), plural(rows.len()), columns.len(), plural(columns.len()));
             col = screen.print(col + 3, line.row, &text, theme.accent, theme.panel);
         }
+        if let Some(text) = self.elsewhere(ctx, pattern) {
+            col = screen.print(col + 3, line.row, &text, theme.live, theme.panel);
+        }
         col
+    }
+
+    /// What plays, if this pattern does not.
+    fn elsewhere(&self, ctx: &mut Ctx, pattern: &Pattern) -> Option<String> {
+        let status = ctx.link().status();
+        let song = ctx.song();
+        if !status.playing || row_now(song, &status, pattern.id, None).is_some() {
+            return None;
+        }
+        let mut plays: Vec<_> = match status.pattern {
+            Some((alone, _)) => vec![alone],
+            None => heard(song, status.beat).map(|(_, id)| id).collect(),
+        };
+        plays.dedup();
+        let name = |id| song.patterns.iter().position(|other| other.id == id).map(|at| format!("{at:02X} {}", song.patterns[at].name));
+        let names: Vec<_> = plays.into_iter().filter_map(name).take(3).collect();
+        Some(if names.is_empty() { "Not playing now".into() } else { format!("Not playing now. Plays: {}", names.join(", ")) })
     }
 
     /// The field under the cursor and what is in it.

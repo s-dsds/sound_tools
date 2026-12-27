@@ -97,7 +97,7 @@ impl PatternView {
         &self, theme: &Theme, screen: &mut Screen, song: &Song, pattern: &Pattern, grid: &Grid, column: &ColumnBox, is_here: bool,
     ) {
         let written = |field: Field| match field {
-            Field::Volume => self.mask.volume && self.last.volume.is_some(),
+            Field::Volume => self.mask.volume && self.last.loudness().is_some(),
             Field::Pan => self.mask.pan && self.last.pan.is_some(),
             Field::Effect(0) => self.mask.effect && self.last.fx.command != 0,
             _ => false,

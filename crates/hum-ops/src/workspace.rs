@@ -100,6 +100,8 @@ impl Workspace {
 
     /// Changes the song. `change` gets a copy; if it returns an error the copy is thrown away and nothing happened.
     /// Otherwise the copy becomes the song, the old one becomes an undo step under `label`, and the engine is told.
+    /// If the places of its boxes are the layout's own and it has other machines or cables now, the layout runs again
+    /// within the same step.
     pub fn edit<T>(&mut self, label: &str, change: impl FnOnce(&mut Song) -> Result<T, String>) -> Result<T, String> {
         self.change(label, false, change)
     }
@@ -119,6 +121,7 @@ impl Workspace {
     ) -> Result<T, String> {
         let mut next = (*self.song).clone();
         let result = change(&mut next, &mut *self.link)?;
+        next.stay_tidy(&self.song);
         self.push_step(label);
         self.redo.clear();
         self.last_edit = None;
@@ -129,6 +132,7 @@ impl Workspace {
     fn change<T>(&mut self, label: &str, more: bool, change: impl FnOnce(&mut Song) -> Result<T, String>) -> Result<T, String> {
         let mut next = (*self.song).clone();
         let result = change(&mut next)?;
+        next.stay_tidy(&self.song);
         let now = Instant::now();
         let joins = more
             && self.group.is_none()
@@ -372,6 +376,45 @@ mod tests {
         assert!(!ws.is_dirty());
         ws.undo();
         assert!(ws.is_dirty(), "the file now holds something else than the song");
+    }
+
+    /// Adds a tape that sounds.
+    fn add(ws: &mut Workspace) -> (i32, i32) {
+        let add = |song: &mut Song| {
+            let id = song.add_machine("", hum_song::MachineKind::Tape, (500, 500))?;
+            song.connect_audio(id, song.master_id())?;
+            Ok(id)
+        };
+        let id = ws.edit("Add", add).unwrap();
+        ws.song().machine(id).unwrap().place
+    }
+
+    #[test]
+    fn an_edit_that_adds_or_removes_machines_lays_a_tidy_song_out_within_its_own_step() {
+        let mut ws = workspace();
+        let (first, second) = (add(&mut ws), add(&mut ws));
+        assert!(first.0 < 0 && second.0 == first.0 && second.1 != 500, "{first:?} {second:?}");
+        assert_eq!(ws.undo_steps().len(), 2);
+        let tape = ws.song().machines[2].id;
+        ws.edit_linked("Remove", |song, _| Ok(song.remove_machine(tape)?)).unwrap();
+        assert_eq!(ws.song().machines[1].place, first, "as before there was a second");
+        ws.undo();
+        assert_eq!(ws.song().machines[2].place, second);
+    }
+
+    #[test]
+    fn a_song_that_somebody_laid_out_by_hand_keeps_its_places_until_it_is_tidied() {
+        let mut ws = workspace();
+        add(&mut ws);
+        let master = ws.song().master_id();
+        ws.edit("Move", |song| Ok(song.move_machine(master, (9, 9))?)).unwrap();
+        let before: Vec<_> = ws.song().machines.iter().map(|machine| machine.place).collect();
+        assert_eq!(add(&mut ws), (500, 500));
+        assert!(ws.song().machines.iter().zip(before).all(|(machine, place)| machine.place == place));
+        crate::perform(&mut ws, crate::Deed::Tidy, &mut |_| true).unwrap();
+        assert!(ws.song().tidy && ws.song().machines[2].place.0 < 0);
+        assert_eq!(ws.undo().as_deref(), Some("Put the boxes in order"));
+        assert_eq!((ws.song().tidy, ws.song().machines[2].place), (false, (500, 500)));
     }
 
     #[test]

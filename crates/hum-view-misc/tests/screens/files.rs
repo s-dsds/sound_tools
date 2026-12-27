@@ -38,7 +38,7 @@ fn songs() -> Folder {
     let folder = Folder::new("songs");
     folder.dir("vocals");
     folder.dir("Acid");
-    for name in ["take 10.hum", "take 2.hum", "notes.txt", ".secret.hum", "amen.wav"] {
+    for name in ["take 10.hum", "take 2.hum", "notes.txt", ".secret.hum", "loop.wav"] {
         folder.file(name, &[0; 1500]);
     }
     folder
@@ -50,7 +50,7 @@ fn folders_come_first_and_then_the_songs_as_people_order_them() {
     let mut h = ask(FileRequest::OpenSong, folder.path());
     let rows = ["../", "Acid/", "vocals/", "take 2.hum", "take 10.hum"].map(|name| row_of(&mut h, name));
     assert!(rows.windows(2).all(|two| two[0] + 1 == two[1]), "{rows:?}\n{}", h.text());
-    assert!(!h.shows("notes.txt") && !h.shows("amen.wav") && !h.shows(".secret"));
+    assert!(!h.shows("notes.txt") && !h.shows("loop.wav") && !h.shows(".secret"));
     assert!(h.shows("1.50 kB  20"), "size and date stand behind the name");
     assert!(h.shows("2 files  2 folders  3 not shown"), "{}", h.text());
 }
@@ -60,7 +60,7 @@ fn every_file_and_hidden_ones_are_shown_when_asked_for() {
     let folder = songs();
     let mut h = ask(FileRequest::OpenSong, folder.path());
     ctrl(&mut h, 'a');
-    assert!(h.shows("notes.txt") && h.shows("amen.wav") && !h.shows(".secret"));
+    assert!(h.shows("notes.txt") && h.shows("loop.wav") && !h.shows(".secret"));
     ctrl(&mut h, 'h');
     assert!(h.shows(".secret.hum"));
     ctrl(&mut h, 'a');
@@ -171,6 +171,19 @@ fn a_typed_path_leads_to_a_folder_and_what_is_not_there_is_said() {
     h.type_text("~/songs/one.hum");
     h.press(Key::Enter);
     assert_eq!(h.said().last(), Some(&"There is no /nonexistent/songs/one.hum"), "~ is the home folder");
+}
+
+#[test]
+fn a_path_can_be_typed_without_going_to_its_field_first() {
+    let folder = songs();
+    folder.file("vocals/deep.hum", b"");
+    let mut h = ask(FileRequest::OpenSong, folder.path());
+    h.type_text(folder.path().join("vocals").to_str().unwrap());
+    h.press(Key::Enter);
+    settle(&mut h);
+    assert!(h.shows("deep.hum"), "{}", h.text());
+    h.type_text("de/");
+    assert!(h.shows("find: de"), "inside a name it is no path: {}", h.text());
 }
 
 #[test]
@@ -365,7 +378,7 @@ fn a_typed_file_is_shown_before_it_is_imported() {
 fn renders_and_samples_get_a_name_that_says_what_they_are() {
     let folder = Folder::new("out");
     let mut song = band();
-    let sample = song.add_sample("Amen/1", "amen.wav", 100, 44_100, 1).unwrap();
+    let sample = song.add_sample("Amen/1", "loop.wav", 100, 44_100, 1).unwrap();
     let pattern = song.patterns[0].id;
     let what = RenderWhat::Pattern(pattern);
     let mut h = ask_with(FileRequest::RenderFile { what, point: hum_link::Point::Master, tail: 1.0 }, folder.path(), song.clone());

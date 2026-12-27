@@ -45,6 +45,8 @@ mod pattern_text;
 mod sample;
 mod serial;
 mod song;
+mod tidy;
+mod tidy_rows;
 
 pub use arrange::{AudioClip, Clip, ClipContent, EnvTarget, Envelope, Lane, Marker, Point, Shape};
 pub use build::Builder;
@@ -64,3 +66,4 @@ pub use pattern_edit::{Block, CellColumn, Cells, ColumnSpec, Place, Scope, Track
 pub use pattern_text::{TextForm, MAX_ROWS};
 pub use sample::{Loop, LoopMode, Sample};
 pub use song::{Instrument, Song, FORMAT};
+pub use tidy::{places, BOX};

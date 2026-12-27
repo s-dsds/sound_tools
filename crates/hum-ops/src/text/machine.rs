@@ -197,6 +197,8 @@ pub fn free_place(song: &Song, makes_sound: bool) -> (i32, i32) {
 /// Adds the machine that a line describes, without its sound, its parameters and its cables. `old` is a song that may
 /// have it already: then what the plugin holds comes along, and it works for a plugin that is missing here too.
 pub fn add(song: &mut Song, link: &mut dyn Link, line: &MachineLine, old: Option<&Song>) -> Result<MachineId, String> {
+    // A place that is given is kept, and so are all others from now on.
+    song.tidy &= line.at.is_none();
     let kind = line.kind.as_deref().ok_or_else(|| format!("{} needs a type: write {} type=Growl. machine_types shows what there is.", line.name, line.name))?;
     let name = new_name(&line.name);
     let known = old.and_then(|old| {

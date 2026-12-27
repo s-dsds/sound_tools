@@ -243,3 +243,37 @@ fn a_macro_is_made_for_a_source_that_nothing_is_called_like() {
     assert!(bench.refused("modulation_set", json!({"source": "Heat.Filter", "text": "Echo.Level 0%=0"})).contains("at least two"));
     assert!(bench.refused("modulation_set", json!({"source": "Heat.Filter"})).contains("targets"));
 }
+
+#[test]
+fn a_song_built_by_tools_is_always_laid_out_and_says_no_places() {
+    let mut bench = Bench::small();
+    let x = |song: &Song, name: &str| song.machine(find::machine(song, name).unwrap()).unwrap().place.0;
+    let (answer, song) = bench.change("machine_add", json!({"type": "Test Synth", "name": "Pad", "to": ["Echo"]}));
+    assert!(song.tidy && !answer.contains("at="), "{answer}");
+    assert!(x(&song, "Pad") < x(&song, "Echo") && x(&song, "Echo") < x(&song, "Master"));
+    assert_eq!((x(&song, "Pad"), x(&song, "Bass")), (x(&song, "Bass"), x(&song, "Echo") - 28));
+    let (_, song) = bench.change("cable_remove", json!({"cables": ["Bass -> Echo"]}));
+    assert_eq!(x(&song, "Bass"), x(&song, "Echo"), "both go to the master alone now");
+    let (_, song) = bench.change("machine_remove", json!({"machines": ["Echo"], "bridge": true}));
+    assert_eq!(x(&song, "Pad"), x(&song, "Bass"));
+    assert!(song.tidy);
+}
+
+#[test]
+fn a_place_that_is_given_is_kept_and_all_others_stay_until_the_song_is_tidied() {
+    for (tool, arguments) in [
+        ("machine_add", json!({"type": "Test Synth", "name": "Pad", "at": "7,70"})),
+        ("machine_set", json!({"machine": "Echo", "at": "7,70"})),
+    ] {
+        let mut bench = Bench::small();
+        let before = bench.ws.song().clone();
+        let (answer, song) = bench.change(tool, arguments);
+        assert!(!song.tidy && answer.contains("at=7,70"), "{answer}");
+        let moved: Vec<_> = before.machines.iter().filter(|m| song.machine(m.id).unwrap().place != m.place).map(|m| m.name.as_str()).collect();
+        assert_eq!(moved, if tool == "machine_set" { vec!["Echo"] } else { vec![] });
+        let (_, song) = bench.change("machine_add", json!({"type": "Test Synth", "name": "New"}));
+        assert!(song.machines.iter().any(|machine| machine.place == (7, 70)));
+        let (_, song) = bench.change("song_set", json!({"tidy": true}));
+        assert!(song.tidy && song.machines.iter().all(|machine| machine.place.0 <= 0));
+    }
+}

@@ -26,6 +26,10 @@ const F8: u8 = 74;
 const F4: u8 = 70;
 const CTRL: u8 = 37;
 const Z: u8 = 52;
+const S: u8 = 39;
+const X: u8 = 53;
+const ENTER: u8 = 36;
+const INSERT: u8 = 118;
 
 /// The running program, and what its user sees and does.
 struct Running {
@@ -98,6 +102,21 @@ impl Running {
     fn tap(&self, code: u8) {
         self.key(code, true);
         self.key(code, false);
+    }
+
+    fn with_ctrl(&self, code: u8) {
+        self.key(CTRL, true);
+        self.tap(code);
+        self.key(CTRL, false);
+    }
+
+    /// Small letters, by their places on an English keyboard.
+    fn types(&self, text: &str) {
+        for letter in text.chars() {
+            let rows = [("qwertyuiop", 24), ("asdfghjkl", 38), ("zxcvbnm", 52)];
+            let code = rows.iter().find_map(|(row, first)| row.find(letter).map(|at| first + at as u8));
+            self.tap(code.unwrap_or_else(|| panic!("no key for {letter}")));
+        }
     }
 
     /// What the X server shows in the window's place. Kept as a file in the folder HUM_TEST_SHOTS, if that is set.
@@ -179,6 +198,48 @@ fn an_assistant_and_the_user_work_on_the_song_in_the_window_and_everything_is_go
     // Opened again without a name, it shows the same song.
     let mut again = Running::start(&home, &["--no-audio"]).unwrap();
     again.until_title("Hum - Small");
+    again.close();
+    assert_eq!(again.ended(), 0);
+}
+
+#[test]
+fn a_song_made_from_nothing_is_heard_saved_and_there_again_the_next_time() {
+    let home = Home::new();
+    std::fs::create_dir_all(home.path("config/hum")).unwrap();
+    home.write("config/hum/settings", "output = null\nassistants = yes\n");
+    let Some(mut hum) = Running::start(&home, &[]) else { return };
+    hum.until_title("Hum - Untitled");
+    until("the socket is there", || home.path("run/hum/mcp.sock").exists());
+    let mut assistant = Assistant::start(&home, &[]);
+    let mut ask = |name: &str| {
+        let arguments = if name == "transport" { json!({"action": "status"}) } else { json!({}) };
+        call(&mut assistant, 2, name, arguments)[0]["text"].as_str().unwrap().to_owned()
+    };
+    hum.tap(F4);
+    hum.tap(INSERT);
+    hum.types("upright");
+    hum.tap(ENTER);
+    until("the instrument is there", || ask("song_read").contains("Upright"));
+    hum.tap(F2);
+    hum.tap(ENTER);
+    hum.tap(Z);
+    hum.tap(X);
+    hum.tap(F5);
+    // Nothing is arranged: it plays what was written, and not silence.
+    until("the pattern plays", || ask("transport").starts_with("Playing pattern"));
+    hum.picture("test-first-song");
+    hum.tap(F8);
+    hum.with_ctrl(S);
+    hum.types("first");
+    hum.tap(ENTER);
+    hum.until_title("Hum - first");
+    assert!(home.path("first.hum").is_file());
+    assistant.close();
+    hum.close();
+    assert_eq!(hum.ended(), 0);
+    drop(hum);
+    let mut again = Running::start(&home, &[]).unwrap();
+    again.until_title("Hum - first");
     again.close();
     assert_eq!(again.ended(), 0);
 }

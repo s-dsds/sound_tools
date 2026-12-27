@@ -28,7 +28,8 @@ The sound card is chosen on the setup screen: press F12 twice. There are also th
 colours and the size of the letters, folders with more plugins, and the switch that lets assistants in. If the sound
 card cannot be opened, Hum says so in its last line and works without sound.
 
-A song is a folder: the file `song.hum`, and beside it the sounds it uses. If the window is ever lost while a song has
+A song is one file, `NAME.hum`, and the folder `NAME-samples` beside it with the sounds it uses. A folder of its own with
+the file `song.hum` and the folder `samples` is as good. Without a name Hum opens the song you had last. If the window is ever lost while a song has
 changes that were not saved, it is kept under `~/.local/share/hum/rescued`, and the terminal says where.
 
 ## The screens
@@ -44,11 +45,11 @@ most of them, except where Esc closes something first. The tables below are the 
 | F4 | Machines; again: instruments |
 | F11 | Arrangement; again: turn it on its side, or back |
 | F12 | Song settings; again: setup |
-| F5 | Play the song from its start |
+| F5 | Play the song from its start; while nothing is arranged yet, the pattern |
 | F6 | Play the pattern, over and over |
 | F7 | Play from the cursor |
 | F8 | Stop; again: silence, and back to the start |
-| F9 | Open a song (Shift+F9: a new one) |
+| F9 | Open a song (Shift+F9: a new one). Where a screen has no other use for them, Ctrl+O and Ctrl+N do the same |
 | F10 | Save under another name (Ctrl+S: save) |
 | Ctrl+Z, Ctrl+Y | Take back the last change, bring it again |
 | Ctrl+Q | Leave Hum |
@@ -61,6 +62,10 @@ parameter columns. One pattern can play any number of machines.
 Notes are typed on two rows of keys, by their place and not by what is printed on them: `Z S X D C V` ... is one octave,
 `Q 2 W 3 E R` ... the next one up. With the cursor on a note, these keys write; elsewhere digits and letters write the
 field under the cursor.
+
+A new song has no machine yet: F4 and Insert add one, F2 and Enter make the first pattern for it. While the song plays,
+Follow (Ctrl+F) shows the pattern that plays; a pattern you choose yourself stays, and the line under the rows says which
+one plays meanwhile.
 
 | Key | |
 |---|---|
@@ -101,7 +106,7 @@ side shows what is selected: the parameters of a machine, or for a cable its set
 | Tab | To the panel and back. There: Up, Down to a line, Left, Right to change it |
 | Ctrl+Shift+R | Record what passes the box or the cable; again: stop |
 | Delete, Ctrl+Delete | Delete; take an effect out and join its cables |
-| Alt+T | Put the boxes in order |
+| Alt+T | Put all boxes in order, from the sources at the left to the master at the right. They are kept so when machines or cables come and go, until you move a box by hand |
 
 With the mouse: drag a box to move it, drag its edge to connect it, drag the arrow on a sound cable for its gain,
 double-click a box for the plugin's own window. While a plugin's window is in front, the note keys play that plugin, and
