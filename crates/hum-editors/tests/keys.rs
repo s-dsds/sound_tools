@@ -7,6 +7,7 @@ use common::{desk, repeater};
 use hum_editors::{Event, Mods};
 use std::time::Duration;
 use x11rb::protocol::xproto::*;
+use x11rb::CURRENT_TIME;
 
 const A: u32 = 0x61;
 const Q: u32 = 0x71;
@@ -157,6 +158,24 @@ fn a_note_goes_on_while_the_editor_itself_takes_the_keyboard_and_ends_with_the_k
     assert_eq!(desk.keys(), [(A, true)]);
     desk.up(A);
     desk.rest_for(Duration::from_millis(200));
+    assert_eq!(desk.keys(), [(A, false)]);
+}
+
+#[test]
+fn a_note_goes_on_while_somebody_else_takes_the_keyboard_for_a_moment() {
+    let Some(mut desk) = desk(GOOD) else { return };
+    let window = desk.open_panel(7, "One");
+    desk.focus(window);
+    desk.down(A);
+    desk.rest();
+    // As the desktop does for its own shortcuts.
+    let grab = desk.x.grab_keyboard(false, desk.root, CURRENT_TIME, GrabMode::ASYNC, GrabMode::ASYNC);
+    assert_eq!(grab.unwrap().reply().unwrap().status, GrabStatus::SUCCESS);
+    desk.rest_for(Duration::from_millis(200));
+    assert_eq!(desk.keys(), [(A, true)]);
+    desk.up(A);
+    desk.rest_for(Duration::from_millis(200));
+    desk.x.ungrab_keyboard(CURRENT_TIME).unwrap().check().unwrap();
     assert_eq!(desk.keys(), [(A, false)]);
 }
 
