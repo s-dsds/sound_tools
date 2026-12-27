@@ -1,5 +1,6 @@
 //! The main thread's side of one song that plays: its machines, and what has to be done when the song changes.
 
+use crate::cores;
 use crate::gain::Gain;
 use crate::hosted::{Activation, Hosted};
 use crate::late::{Delay, Waiting};
@@ -11,7 +12,7 @@ use crate::tapes::Tapes;
 use crate::values::Values;
 use crate::wiring::{self, Lateness, Level};
 use crate::world::World;
-use hum_graph::{graph, Message, NodeDevice, NodeId, Remote};
+use hum_graph::{graph_with, Message, NodeDevice, NodeId, Remote};
 use hum_link::Happened;
 use hum_seq::{Plan, Player};
 use hum_song::{Blob, CableId, Machine, MachineId, MachineKind, ParamTarget, PluginRef, Song, MASTER_TEMPO};
@@ -85,8 +86,8 @@ impl Rack {
         // is to be the same however the song was cut into blocks.
         let sleep = how.reading == Reading::Live;
         let plain = hum_graph::Settings::new(how.sample_rate, MAX_FRAMES);
-        let settings = hum_graph::Settings { events: EVENTS, sleep, threads: crate::cores::threads(), ..plain };
-        let (remote, graph) = graph(settings);
+        let settings = hum_graph::Settings { events: EVENTS, sleep, threads: cores::threads(), ..plain };
+        let (remote, graph) = graph_with(settings, cores::worker_start(how.reading));
         let (orders, inbox) = orders();
         let plan = Arc::new(Plan::compile(&Song::new(), None));
         let alone = Arc::new(AtomicBool::new(false));
