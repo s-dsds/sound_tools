@@ -182,6 +182,12 @@ pub(crate) fn changes_tempo(cell: &NoteCell) -> bool {
     cell.fx.iter().any(|fx| matches!(fx.command, b'T' | b't'))
 }
 
+/// The command changes the tempo on the first tick of its row, or on the others.
+pub(crate) fn moves_tempo(fx: &Fx, first: bool) -> bool {
+    // 00 may repeat either kind.
+    matches!((fx.command, fx.value, first), (b'T' | b't', 0x20.. | 0, true) | (b'T', 0x01..=0x1F, false))
+}
+
 /// The cell sets a parameter. Starting a note may too: it takes back the offset of the note before.
 pub(crate) fn sets_params(cell: &NoteCell) -> bool {
     let sets = |fx: &Fx| matches!(fx.command.to_ascii_uppercase(), b'O' | b'V' | b'W' | b'Z');

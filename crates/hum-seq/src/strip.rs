@@ -182,9 +182,13 @@ impl Strip {
         self.run.beat(row, f64::from(self.cell_of(plan, row).delay) / 256.0)
     }
 
-    /// The cell that acts at the next frame of this column.
-    pub fn next_cell(&self, plan: &Plan) -> NoteCell {
-        if self.tick == 0 { self.cell_of(plan, self.row) } else { self.cell }
+    /// The next tick of this column may change the tempo.
+    pub fn may_change_tempo(&self, plan: &Plan) -> bool {
+        let first = self.tick == 0;
+        let cell = if first { self.cell_of(plan, self.row) } else { self.cell };
+        // On the first tick the memory has not been asked yet.
+        let fx = if first { cell.fx } else { self.fx };
+        fx.iter().any(|fx| effects::moves_tempo(fx, first)) || (plan.commands_reach_tempo && effects::sets_params(&cell))
     }
 
     pub fn retime(&mut self, now: i64, clock: &Clock) {

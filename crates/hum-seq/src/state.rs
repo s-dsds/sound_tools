@@ -474,12 +474,12 @@ impl State {
         let moves_tempo = |slot: usize| plan.slots[slot].reaches_tempo;
         let clips = plan.clips.get(self.next_clip..).unwrap_or_default();
         let mut starting = clips.iter().take_while(|clip| self.clock.frame_of(clip.start) <= frame);
-        let mut strips = self.strips.iter().filter(|strip| strip.next == frame).map(|strip| strip.next_cell(plan));
+        let mut strips = self.strips.iter().filter(|strip| strip.next == frame);
         let mut lines = self.lines.iter().filter(|line| line.cursor.next == frame);
         let mut envelopes = self.envelopes.iter().zip(&plan.envelopes).filter(|(cursor, _)| cursor.next == frame);
         self.edge == frame
             || starting.any(|clip| plan.commands_reach_tempo || plan.patterns[clip.pattern].changes_tempo)
-            || strips.any(|cell| effects::changes_tempo(&cell) || (plan.commands_reach_tempo && effects::sets_params(&cell)))
+            || strips.any(|strip| strip.may_change_tempo(plan))
             || lines.any(|line| moves_tempo(line.slot))
             || envelopes.any(|(_, envelope)| matches!(envelope.goal, Goal::Slot(slot) if moves_tempo(slot)))
     }

@@ -4,6 +4,8 @@
 //! beat 23040.
 #![allow(dead_code)]
 
+pub mod big;
+
 use hum_seq::{Event, EventKind, Expression, Plan, Player, Sink, Transport};
 use hum_song::*;
 use std::sync::Arc;
