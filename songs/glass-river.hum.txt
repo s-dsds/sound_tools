@@ -1,7 +1,11 @@
 # Glass River: the soulful kind of drum and bass. 174 BPM, D minor: Dm9, Bbmaj7, Gm9, A7#9.
 # The whole song is built from nothing: the break is two bars of a drummer, rendered and re-ordered in sixteen
 # slices; the guitar licks are played once, rendered, and cut into the gaps of the piano.
-#   hum run songs/glass-river.hum.txt
+#   hum run songs/glass-river.hum.txt --save FOLDER      (the sound goes to renders/ beside the script)
+#
+# Electric piano in rootless ninths, a warm sub with a quiet layer an octave up (one note hub, two machines),
+# the kick keying the bass down, shuffled hats and ghosts over the sliced break, horns as a pad in the second
+# part, strings and piano in the break-down, and one macro, Current, that moves five things by five rules.
 
 @song_set title="Glass River" bpm=174 volume=0dB
 
@@ -66,6 +70,7 @@ Chops -> Far gain=-3dB
 Chops -> Echo gain=off
 Chops -> Plate gain=off
 @cable_remove cables=["Drummer -> Drums"]
+@machine_set machine=Drummer muted=true
 
 # ---- four guitar licks, one for each chord, played once and rendered
 @pattern_write pattern=LickA rows=16
@@ -82,6 +87,7 @@ line Picker C#5/68*2 E-5/48 G-5/62 C-6/74*3 A#5/40 G-5/60*2 E-5/46 C#5/64*3 . .
 @render what=LickD to_sample=LickD tail=0.6
 @sample_edit sample=LickA op=reverse as=LickR
 @cable_remove cables=["Picker -> Desk"]
+@machine_set machine=Picker muted=true
 @instrument_set machine=Licks kit=["LickA","LickB","LickC","LickD","LickR"] from_key=C-3 new_note=fade scope=all
 @machine_set machine=Licks params={"Filter":"Low 12","Cutoff":"20000 Hz","Resonance":"1%","Sustain":"99%","Velocity":"100%"}
 @cable_remove cables=["Licks -> Master"]
@@ -507,5 +513,4 @@ Echo."Tape Echo: Repeats" 0%=55% 40%=38% 100%=62%
 
 @song_set markers="b1 Intro\nb17 \"The River\"\nb49 \"Still Water\"\nb65 \"Second Stream\"\nb97 \"Way Out\""
 
-@song_save path=/tmp/claude-1000/s/072286526163/scratchpad/daw/out/songs/glass-river/glass-river.hum overwrite=true
 @render file=glass-river.wav overwrite=true tail=3

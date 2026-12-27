@@ -50,12 +50,12 @@ Drummer muted
 # ---------------------------------------------------------------- 2. The machines that play
 
 @machine_add
-Desk type=Strip sound="Rave Master" "Limiter Drive"=4dB Make-up=1.5dB Threshold=-14dB "Colour Drive"=5dB to="Master gain=0dB"
+Desk type=Strip sound="Rave Master" "Limiter Drive"=6.5dB Make-up=1.5dB Threshold=-14dB "Colour Drive"=5dB to="Master gain=0dB"
 Echo type=Dubwise sound="Stereo Eighth" to="Desk gain=-4dB"
 Hall type=Dubwise sound="Great Plate" "Steel Plate: Decay"=2.2s to="Desk gain=-6dB"
 "Break Filter" type=Strip High-pass="24 dB" "High-pass Freq"=170Hz "High Gain"=+3dB to="Desk gain=+1dB"
 "Break Rack" type=Grit sound="Break sampled fast" to="Break Filter"
-"Bass Duck" type=Strip sound="Bass Ducked by Key" to="Desk gain=0dB"
+"Bass Duck" type=Strip sound="Bass Ducked by Key" to="Desk gain=-1.5dB"
 "Strings Pump" type=Strip sound="Pad Ducked by Key" to="Desk gain=-6dB"
 Crunch type=Grit sound="Rave stab at low rate" to="Desk gain=-10dB"
 Kick type=Raver sound="Hard Short Kick" to="Desk gain=-6dB"
@@ -104,6 +104,12 @@ hits Kick C-3 once X...9...X...9... X...9...
 # The slices of the break as letters, an eighth each: A E I M beats 1 and 3, C G K O the snares, J L N the late kicks.
 @pattern_write pattern="Break A" rows=32
 hits Chops step=2 A=C-3 B=C#3 C=D-3 D=D#3 E=E-3 F=F-3 G=F#3 H=G-3 I=G#3 J=A-3 K=A#3 L=B-3 M=C-4 N=C#4 O=D-4 P=D#4  ABCD EFGH IJKL MNOP
+
+@pattern_write pattern="Break C" rows=32
+hits Chops step=2 A=C-3 B=C#3 C=D-3 D=D#3 E=E-3 F=F-3 G=F#3 H=G-3 I=G#3 J=A-3 K=A#3 L=B-3 M=C-4 N=C#4 O=D-4 P=D#4  AJCH EFGP ILKD MBOH
+row: Chops
+0D: D-3 v34
+1F: A#3 v48
 
 @pattern_write pattern="Break A Turn" rows=32
 hits Chops step=2 to=18 A=C-3 B=C#3 C=D-3 D=D#3 E=E-3 F=F-3 G=F#3 H=G-3 I=G#3 J=A-3 K=A#3 L=B-3  ABCD EFGH IBKH
@@ -254,6 +260,9 @@ line Stabs gate=2  A-4/78 . . C-5/68 . . D-5/74 . . . E-5/6C . D-5/70 . C-5/60 .
 line Stabs gate=2  . . A-4/5C . . . A-4/68 . . . A-4/58 . . . A-4/6C . | . . E-5/5C . . . E-5/70 . . . E-5/58 . . . D-5/68 .
 line Stabs at=20 gate=2  . . A-4/5C . . . A-4/68 . . . E-5/6C . . . A-4/60 . | . . E-5/5C . . . E-5/70 . . . A-4/64 . E-5/70 . D-5/7A .
 
+# An octave up, out of the way of the pianos.
+@pattern_edit pattern="Stab Offbeats" op=transpose amount=+12
+
 @pattern_write pattern="Hoover Answer" rows=64
 line Hoover at=18 once E-5/78*3 D-5/68*3 C-5/70*2 ===
 line Hoover at=36 once G-4/70*2 A-4/7F*7 ===
@@ -289,10 +298,10 @@ lane Kick: "Kick Four" x7, "Kick Turn", "Kick Four" x3, "Kick Breath", "Kick Fou
 "Kick Four" x3, "Kick Breath", "Kick Four" x3, "Kick Breath"
 at b65 "Kick Four" x3, "Kick Breath", "Kick Four" x3, "Kick Turn", "Kick Four" x4
 lane Break
-at b5 "Break A" x5, "Break A Turn", "Break A" x3, "Break A Turn", "Break A" x2, "Break B", "Break B Turn"
+at b5 "Break A", "Break C", "Break A", "Break C", "Break A", "Break A Turn", "Break A", "Break C", "Break A", "Break A Turn", "Break A", "Break C", "Break B", "Break B Turn"
 at b33 "Break B" x3, "Break B Turn", "Break B" x3, Stop
-at b57 "Break A" x4
-at b65 "Break A", "Break B", "Break A", "Break B Turn", "Break B" x3, "Break A Turn", "Break A" x3
+at b57 "Break A", "Break C", "Break A", "Break C"
+at b65 "Break A", "Break B", "Break A", "Break B Turn", "Break B" x3, "Break A Turn", "Break A", "Break C", "Break A"
 lane Perc
 at b5 Hats x6, "Hats Claps" x7, Hats, "Hats Claps" x7
 at b53 "Claps Alone" x6
@@ -332,11 +341,12 @@ at b57 "Strings Low", "Strings Turn", "Strings High" x4
 
 # ---------------------------------------------------------------- 8. What moves
 
-# One knob, four rules: the stab's filter opens, its edge goes, the low-cut of the break comes down to where it belongs
+# One knob, five rules: the stab's filter opens, its edge goes, the old sampler gets a better clock, the low-cut of the break comes down to where it belongs
 # and the echo gets shorter. It rises in the intro and again under the snare roll.
 @modulation_set source=Lift.Open value=100%
 Stabs.Cutoff 0%=350Hz 60%=2500Hz 100%=16kHz
 Stabs.Resonance 0%=45% 100%=10%
+Crunch.Rate 0%=6000Hz 60%=10000Hz 100%=15000Hz
 "Break Filter"."High-pass Freq" 0%=1400Hz 50%=500Hz 100%=170Hz
 Echo."Tape Echo: Repeats" 0%=62% 100%=35%
 @automation_write target=Lift.Open points="b1=0% b5=10% b9=35% b17=100% hold b57=0% hold b61=0% b65=100% hold b83=100% b89=15%"
@@ -356,6 +366,6 @@ Chops -> Echo gain=off
 @automation_write target="Chops -> Echo" points="b1=off hold b48+2=-8dB hold b49=off hold b80+3=-8dB hold b81=off hold"
 
 # The whole song grows: the desk goes a little further up with every part.
-@automation_write target="Desk -> Master" points="b1=-2.5dB b15=-2.5dB b17=-1dB hold b48+3=-1dB hold b49=-0.5dB hold b65=0dB hold"
+@automation_write target="Desk -> Master" points="b1=-2dB b15=-2dB b17=-0.5dB hold b65=0dB hold"
 
-@render file=warehouse-keys.wav overwrite=true
+@render tail=6 file=warehouse-keys.wav overwrite=true
