@@ -12,7 +12,8 @@
 #   - the kick pattern plays a note hub (Fist): it goes to the kick and to a short click that nobody hears (Tick),
 #     which pushes the leads down for a moment on every kick, rolls included, while the kick's long tail does not;
 #   - the riff plays a note hub too (Riff): the hoover gets all of it, the screech only the notes from F-5 up;
-#   - one knob, Furnace.Heat, opens the hoover, drives it and opens its cable to the echo, each by its own rule;
+#   - two knobs of one macro: Furnace.Heat opens the hoover, drives it and feeds the echo back, Furnace.Forge turns
+#     the plain kick into the hammer; each parameter follows by a rule of its own;
 #   - the cables from the kick, the claps and the lead to the hall and the echo are drawn over time: throws.
 
 @song_set title="Hammer Harbour" bpm=190 volume=0dB
@@ -20,21 +21,21 @@
 @machine_add
 Fist type=note_hub
 Riff type=note_hub
-Box type=Pads sound="Synthetic" Room=0% Grit=0% Humanize=0% Glue=0% "Pad 1 Decay"=400% to=Desk
+Box type=Pads sound="Synthetic" Room=0% Grit=0% Humanize=0% Glue=0% "Pad 1 Decay"=400% to="Desk gain=6dB"
 Crew type=Pads sound="Break Room" to=Rail
 Hammer type=Layers Filter=Off Sustain=100% Velocity=35% to=Anvil
 Tick type=Layers Filter=Off Decay=45ms Sustain=0% to="Duck:2"
-Anvil type=Strip High-pass="12 dB" "High-pass Freq"=28Hz "High Mid Freq"=1200Hz "High Mid Gain"=16dB "High Mid Width"=2.5oct "High Freq"=5000Hz "High Gain"=6dB "Colour On"=On "Colour Shape"=Clip "Colour Drive"=36dB "Output Gain"=8dB to="Desk gain=-1dB"
-Rail type=Strip High-pass="24 dB" "High-pass Freq"=170Hz "High Mid Freq"=3500Hz "High Mid Gain"=3dB "Compressor On"=On Threshold=-20dB Ratio=3 Attack=8ms Release=70ms to="Desk gain=-7dB"
-Hoover type=Raver sound="Torn Hoover" "Path Start"=+7st "Path Time"=35ms "Path Turn"=-1st "Path Back"=70ms "Path Fall"=-5st "Amp Release"=90ms to="Duck gain=-5dB"
-Shriek type=Raver sound="Torn Screech" to="Duck gain=-14dB"
+Anvil type=Strip High-pass="12 dB" "High-pass Freq"=28Hz "High Mid Freq"=1200Hz "High Mid Gain"=16dB "High Mid Width"=2.5oct "High Freq"=5000Hz "High Gain"=6dB "Colour On"=On "Colour Shape"=Clip "Colour Drive"=36dB "Output Gain"=8dB to="Desk gain=-8dB"
+Rail type=Strip High-pass="24 dB" "High-pass Freq"=170Hz "High Mid Freq"=3500Hz "High Mid Gain"=3dB "Compressor On"=On Threshold=-20dB Ratio=3 Attack=8ms Release=70ms to="Desk gain=1dB"
+Hoover type=Raver sound="Torn Hoover" "Path Start"=+7st "Path Time"=35ms "Path Turn"=-1st "Path Back"=70ms "Path Fall"=-5st "Amp Release"=90ms to="Duck gain=-1dB"
+Shriek type=Raver sound="Torn Screech" to="Duck gain=-5dB"
 Lead type=Raver sound="Detuned Lead" to="Duck gain=-4dB"
 Under type=Raver sound="Hollow Square" to="Desk gain=-10dB"
-Siren type=Raver sound="Air Raid" to="Duck gain=-12dB, Echo gain=-14dB"
-Duck type=Strip High-pass="24 dB" "High-pass Freq"=170Hz "Compressor On"=On "Detector Source"=Key Threshold=-30dB Ratio=4 Attack=0.5ms Release=90ms to="Desk gain=-3dB"
+Siren type=Raver sound="Air Raid" to="Duck gain=-6dB, Echo gain=-10dB"
+Duck type=Strip High-pass="24 dB" "High-pass Freq"=170Hz "Compressor On"=On "Detector Source"=Key Threshold=-30dB Ratio=4 Attack=0.5ms Release=90ms to="Desk gain=2.5dB"
 Echo type=Dubwise sound="Stereo Eighth" to="Desk gain=-6dB"
 Hall type=Dubwise sound="Great Plate" "Steel Plate: Decay"=2.4s to="Desk gain=-8dB"
-Desk type=Strip sound="Rave Master" to=Master
+Desk type=Strip sound="Rave Master" Ratio=1.5 Make-up=1dB "Colour Drive"=5dB "Limiter Drive"=8dB to=Master
 
 @cable_set
 Fist -> Hammer notes
@@ -55,7 +56,7 @@ Crew -> Hall gain=-20dB
 @render what=Box notes=["C-3"] beats=3 to_sample="Box Kick"
 @sample_edit sample="Box Kick" op=envelope points=[[0,0],[0.15,0],[0.6,12],[1.2,18],[1.7,0]]
 
-@instrument_set machine=Hammer layers=[{"sample":"Box Kick","gain":36,"clip":"hard","level":-4,"root":"A-2"},{"sample":"Box Kick","gain":36,"clip":"hard","level":-16,"root":"A-2","tune":12.1},{"wave":"click","level":-6}] envelopes={"pitch":{"points":[[0,42],[0.012,24],[0.05,9],[0.11,1.5],[0.2,0]]},"volume":{"points":[[0,1],[0.24,1],[0.32,0]]}} new_note=cut scope=all
+@instrument_set machine=Hammer layers=[{"sample":"Box Kick","gain":36,"clip":"hard","level":-4,"root":"A-2"},{"sample":"Box Kick","gain":36,"clip":"hard","level":-16,"root":"A-2","tune":12.1},{"wave":"click","level":-14}] envelopes={"pitch":{"points":[[0,42],[0.012,24],[0.045,8],[0.085,1],[0.12,0]]},"volume":{"points":[[0,1],[0.24,1],[0.32,0]]}} new_note=cut scope=all
 @instrument_set machine=Tick layers=[{"wave":"kick","level":0}] new_note=cut scope=all
 @machine_set
 Hammer Filter=Off Sustain=100% Velocity=35%
@@ -126,13 +127,18 @@ hits Fist F=F-2/7F G=G-2/7F at=6C to=70 FFGG
 hits Fist B=A#2/7F A=A-2/7F at=70 to=78 step=4/3 BBBAAA
 hits Fist a=A-2/5C b=A-2/68 c=C-3/72 d=C#3/7F at=78 to=80 abab|cdcd
 
+# The same, but its first half stands three semitones higher.
+@pattern_write pattern="Kick Riot Up" rows=128 from="Kick Riot"
+@pattern_edit pattern="Kick Riot Up" op=transpose amount=+3 rows=00-3F
+
 @pattern_write pattern="Kick Out" rows=128
 hits Fist D=D-3/7F C=C-3/7F to=70 D...
 hits Fist D=D-3/7F C=C-3/7F at=70 to=80 D...D...C...C.C.
 
 @pattern_write pattern="Last Blow" rows=32
-row: Fist
-00: D-2 .. 7F
+row: Fist | Riff
+00: D-2 .. 7F | D-5 .. 7F
+0C: | ===
 
 # ---- The drum machine: open hat between the kicks, closed hat around it, claps -------------------------------------
 
@@ -154,7 +160,6 @@ hits Box:3 C=D#3/7F c=D#3/68 g=D#3/50 at=70 to=80 ....C...c.g.C.CC
 # ---- The drummer: crashes, a ride, fills and, late in the song, a break under the kick -----------------------------
 
 @pattern_write pattern="Fill In" rows=16
-hits Crew   C=C#4/7F at=00 to=01 .
 hits Crew:2 s=D-3/2C r=D-3/40 S=D-3/70 X=D-3/7F at=08 to=10 s.rs|SrSX
 hits Crew:3 t=C-4/64 u=A-3/6C v=G-3/7A at=0C to=10 .tuv
 
@@ -184,6 +189,14 @@ hits Crew:2 a=D-3/30 b=D-3/3C at=00 to=40 a...b...
 hits Crew:2 a=D-3/40 b=D-3/4C at=40 to=60 a.b.
 hits Crew:2 a=D-3/4C b=D-3/40 c=D-3/5A at=60 to=70 abab|cbcb|cbcb|cccc
 hits Crew:2 S=D-3/70 X=D-3/7F s=D-3/50 at=70 to=78 step=4/3 SsSXsX
+
+# The drummer is a person: louder and softer, and a hair late.
+@pattern_edit pattern=Break op=humanize amount=12 delay=26
+@pattern_edit pattern=Ride op=humanize amount=12 delay=18
+@pattern_edit pattern="Fill In" op=humanize amount=8 delay=20
+@pattern_edit pattern="Snare Rise" op=humanize amount=8 delay=12
+@pattern_edit pattern=Hats op=humanize amount=10 delay=8
+@pattern_edit pattern="Hats and Claps" op=humanize amount=10 delay=8 seed=5
 
 # ---- The hoover riff -----------------------------------------------------------------------------------------------
 
@@ -216,6 +229,9 @@ row: Riff
 7A: ... .. .. .. .. H88
 7B: ... .. .. .. .. E10
 7C: ... .. .. .. .. E20
+
+@pattern_write pattern="Riff Wilder" rows=128 from="Riff Wild"
+@pattern_edit pattern="Riff Wilder" op=transpose amount=+3 rows=00-3F
 
 @pattern_write pattern="Riff Answer" rows=128
 line Riff step=2 to=40  . . . . . . D-5/70 D-5/54 | . . . . . . A#4/70 D-5/5C | . . . . . . F-5/74 C-5/5C | . . . . E-5/7A . G-5/7F E-5/66
@@ -254,7 +270,7 @@ line Siren step=30 once D-5/70 ===
 @sequence_write mode=all
 lane Kick: "Kick Plain", "Kick Warming", "Kick One", "Kick Two", "Kick Three", "Kick Halt"
 lane Kick 2
-at b65 "Kick Low", "Kick Low Two", "Kick Riot" x2, "Kick Out" x2, "Last Blow"
+at b65 "Kick Low", "Kick Low Two", "Kick Riot", "Kick Riot Up", "Kick Out" x2, "Last Blow"
 end
 lane Hats: "Hats Thin", Hats, Hats x2, "Hats and Claps" x2
 lane Hats 2
@@ -273,11 +289,14 @@ at b32 "Fill In"
 at b40 "Fill Triplets"
 at b72 "Fill Triplets"
 at b80 "Fill In"
+at b88 "Fill Triplets"
+at b104 "Fill In"
+at b112 "Fill Triplets"
 end
 lane Riff
 at b9 "Riff Far", "Riff One", "Riff Two", "Riff One"
 at b45 "Riff Two" len=16
-at b73 "Riff Answer", "Riff Wild" x2, "Riff Leaving"
+at b73 "Riff Answer", "Riff Wild", "Riff Wilder", "Riff Leaving"
 end
 lane Tune
 at b33 "Tune Hint" x2
@@ -296,17 +315,28 @@ end
 Hoover.Cutoff 0%=350Hz 60%=4200Hz 100%=9000Hz
 Hoover."Distortion Drive" 0%=2dB 60%=14dB 100%=26dB
 Echo."Tape Echo: Repeats" 0%=20% 60%=35% 100%=62%
-@automation_write target=Furnace.Heat points="b1=0% b9=5% b17=60% hold b31=60% b33=85% b34=60% hold b45=60% b49=100% hold b57=30% hold b73=55% b81=100% hold b85=65% b89=100% hold b97=70% b105=0%"
+@automation_write target=Furnace.Heat points="b1=0% b9=5% b17=60% hold b31=60% b33=85% b34=60% hold b45=60% b49=100% hold b57=30% hold b73=55% b81=100% hold b85=65% b89=100% hold b97=70% b105=0% hold b113=70% hold"
 
-# The kick is beaten into shape: the plain drum machine at bar 1, the hammer at bar 15, and back at the end.
-@automation_write target=Hammer.Gain points="b1=-34dB b9=-22dB b16=0dB hold b105=0dB b112=-26dB hold b113=0dB hold"
+# The kick is beaten into shape: the plain drum machine at bar 1, more of it with every bar, the hammer at bar 17, and back at the end. The knob
+# has three rules: the gain into the sampler's clipping, the boost of the middle, and the clipping behind it.
+@modulation_set source=Furnace.Forge value=100%
+Hammer.Gain 0%=-28dB 50%=-14dB 100%=0dB
+Anvil."High Mid Gain" 0%=1dB 60%=8dB 100%=16dB
+Anvil."Colour Drive" 0%=0dB 50%=12dB 100%=36dB
+@automation_write target=Furnace.Forge points="b1=0% b9=18% b16=50% hold b17=100% hold b105=100% b112=15% hold b113=100% hold"
+
+# The hand on the master: how hard the whole song leans on the limiter.
+@automation_write target=Desk."Limiter Drive" points="b1=6dB b16=4dB hold b17=9dB hold b49=4dB hold b61=4dB b64=5.5dB hold b65=9dB hold"
 
 # Throws and floods: cables drawn over time.
 @automation_write target="Anvil -> Hall" points="b1=off hold b48+2=-8dB hold b49=off hold b80+3=-12dB hold b81=off hold b113=-3dB hold"
+@automation_write target="Anvil -> Desk" points="b1=-8dB hold b65=-6.5dB hold b97=-8dB hold b113=-6dB hold"
 @automation_write target="Box -> Hall" points="b1=off hold b36+3=-6dB hold b37=off hold b40+3=-4dB hold b41=off hold b68+3=-6dB hold b69=off hold b72+3=-4dB hold b73=off hold b88+3=-5dB hold b89=off hold b96+3=-3dB hold b97=off"
+@automation_write target="Lead -> Duck" points="b33=-3dB hold b49=-13dB hold b57=-14dB b64=-10dB hold b65=2dB hold"
+@automation_write target="Rail -> Desk" points="b1=1dB hold b57=-3dB hold b65=1dB hold"
 @automation_write target="Lead -> Echo" points="b1=-18dB hold b48=-6dB hold b49=-14dB b57=-9dB b64+2=-3dB hold b65=-20dB hold b72+2=-6dB hold b73=-20dB hold b80+2=-4dB hold b81=off"
-@automation_write target="Lead -> Hall" points="b1=-20dB hold b49=-7dB b57=-9dB b65=-20dB hold"
-@automation_write target="Hoover -> Echo" points="b1=off hold b9=-8dB b17=off hold b24+2=-8dB hold b25=off hold b48=-6dB hold b49=off hold b88+2=-6dB hold b89=off hold b97=-16dB b105=-6dB"
+@automation_write target="Lead -> Hall" points="b1=-20dB hold b49=-11dB b57=-13dB b65=-20dB hold"
+@automation_write target="Hoover -> Echo" points="b1=off hold b9=-8dB b17=off hold b24+2=-8dB hold b25=off hold b48=-6dB hold b49=off hold b88+2=-6dB hold b89=off hold b97=-16dB b105=-6dB hold b113=-3dB hold"
 
 @song_set markers="b1 Slipway\nb17 Hammer\nb33 Claps\nb49 Harbour\nb65 \"Low Hammer\"\nb81 Riot\nb97 \"Tide Out\""
 
