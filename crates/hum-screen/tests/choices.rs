@@ -114,6 +114,20 @@ fn a_menu_is_walked_with_the_arrows_over_what_can_be_chosen() {
 }
 
 #[test]
+fn a_menu_or_prompt_with_nothing_to_choose_can_still_be_left() {
+    let mut empty: Menu<Do> = Menu::new([]);
+    let mut bare = Prompt::new("Wait", "", &[]);
+    let mut s = screen(320, 160);
+    empty.draw(&mut s, T, 0, 0);
+    bare.draw(&mut s, T);
+    for name in ["Up", "Down", "Home", "End", "Enter", "X", "Tab", "Left", "Right"] {
+        assert_eq!(empty.key(&key(name)), Reply::Used, "{name}");
+        assert_eq!(bare.key(&key(name)), Reply::Used, "{name}");
+    }
+    assert_eq!((empty.key(&key("Esc")), bare.key(&key("Esc"))), (Reply::Cancelled, Reply::Cancelled));
+}
+
+#[test]
 fn a_menu_shows_its_shortcuts_and_stays_on_the_screen() {
     let mut m = menu();
     let mut s = screen(320, 160);

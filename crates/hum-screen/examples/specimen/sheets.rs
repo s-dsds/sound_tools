@@ -90,11 +90,12 @@ pub fn widgets(theme: &Theme) -> Screen {
     let mut s = Screen::new(1120, 16 * 40);
     s.clear(theme.background);
     for (col, focused) in [(2, false), (70, true)] {
-        let inside = panel(&mut s, theme, Cells::new(col, 1, 66, 25), if focused { "With the focus" } else { "Without" }, focused);
+        let title = if focused { "With the focus" } else { "Without" };
+        let inside = panel(&mut s, theme, Cells::new(col, 1, 66, 25), title, focused);
         let at = |row: i32, cols: i32| Cells::new(inside.col + 14, inside.row + row, cols, 1);
         for (row, name) in [
-            (1, "Tabs"), (3, "Text"), (5, "Number"), (7, "Hex"), (9, "Slider"), (11, "Toggle"), (13, "Button"), (15, "Meter"), (18, "Scroll"),
-            (20, "List"),
+            (1, "Tabs"), (3, "Text"), (5, "Number"), (7, "Hex"), (9, "Slider"), (11, "Toggle"), (13, "Button"), (15, "Meter"),
+            (18, "Scroll"), (20, "List"),
         ] {
             s.print(inside.col + 1, inside.row + row, name, theme.dim, theme.panel);
         }

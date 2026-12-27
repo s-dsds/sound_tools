@@ -150,6 +150,9 @@ impl Screen {
     /// A copy of a part of the screen.
     pub fn image(&self, rect: Rect) -> Image {
         let rect = rect.intersect(self.area());
+        if rect.is_empty() {
+            return Image::filled(0, 0, Color::NONE);
+        }
         let rows = (rect.y..rect.bottom()).flat_map(|y| {
             let start = self.at(rect.x, y);
             self.px[start..start + rect.w as usize].iter().copied()

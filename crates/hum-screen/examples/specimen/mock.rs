@@ -71,8 +71,9 @@ fn transport(s: &mut Screen, t: &Theme, area: Cells) {
     s.print(1, 1, "▶ Play", t.live, t.panel);
     s.print(9, 1, "● Rec", t.faint, t.panel);
     let fields = [
-        (18, "Position", "04:12", t.live), (34, "Pattern", "0A", t.text), (47, "Tempo", "172.00", t.text), (61, "Beat", "4", t.text),
-        (69, "Octave", "4", t.text), (79, "Step", "1", t.text), (87, "Instrument", "03 Amen", t.text), (108, "Time", "00:23.720", t.live),
+        (18, "Position", "04:12", t.live), (34, "Pattern", "0A", t.text), (47, "Tempo", "172.00", t.text),
+        (61, "Beat", "4", t.text), (69, "Octave", "4", t.text), (79, "Step", "1", t.text), (87, "Instrument", "03 Amen", t.text),
+        (108, "Time", "00:23.720", t.live),
     ];
     for (col, name, value, color) in fields {
         let after = s.print(col, 1, name, t.dim, t.panel);

@@ -38,8 +38,8 @@ pub fn sample(s: &mut Screen, t: &Theme, area: Cells) {
     s.fill_cells(info, ' ', t.text, t.panel);
     let mut col = info.col + 1;
     for (name, text, cols) in [
-        ("Slice", "7", 8), ("Start", "22032", 12), ("Length", "6000", 12), ("Gain", "+0.0 dB", 13), ("Pitch", "0.00", 11), ("Loop", "off", 9),
-        ("Zoom", "1:58", 10),
+        ("Slice", "7", 8), ("Start", "22032", 12), ("Length", "6000", 12), ("Gain", "+0.0 dB", 13), ("Pitch", "0.00", 11),
+        ("Loop", "off", 9), ("Zoom", "1:58", 10),
     ] {
         value(s, t, Cells::new(col, info.row, cols, 1), name, text);
         col += cols + 3;

@@ -208,6 +208,8 @@ fn images_are_copied_in_whole_steps_and_leave_their_holes() {
     let part = s.image(Rect::new(3, 2, 9, 9));
     assert_eq!((part.width(), part.height()), (3, 2));
     assert_eq!((part.get(0, 0), part.get(2, 0)), (Some(INK), Some(BG)));
+    let outside = s.image(Rect::new(100, 0, 5, 5));
+    assert_eq!((outside.width(), outside.height()), (0, 0));
     t.clear(BG);
     t.blit(&part, 0, 0, 2);
     assert_eq!(picture(&t), ["####..", "####..", "####..", "####.."]);

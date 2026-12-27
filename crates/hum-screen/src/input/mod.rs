@@ -112,7 +112,8 @@ pub enum MouseKind {
     Down(MouseButton),
     Up(MouseButton),
     Move,
-    /// In lines: `y` above zero turns the wheel away from the hand, `x` above zero to the right.
+    /// In lines: `y` above zero turns the wheel away from the hand, `x` above zero to the right. Lists
+    /// move by whole rows: a touch pad's small parts are best added up before they are sent.
     Wheel { x: f32, y: f32 },
     /// The pointer left the window. The position is the last one.
     Leave,

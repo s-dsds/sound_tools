@@ -107,7 +107,8 @@ fn a_long_text_scrolls_with_the_cursor_and_the_mouse_finds_its_characters() {
 fn a_number_is_stepped_and_kept_in_its_range() {
     let mut n = NumberField::new(120.0, 32.0, 999.0).with_step(1.0).with_decimals(2).with_unit("BPM");
     let mut clip = String::new();
-    for (name, value) in [("Up", 121.0), ("Down", 120.0), ("PageUp", 130.0), ("Shift+Up", 130.1), ("Home", 32.0), ("End", 999.0)] {
+    let keys = [("Up", 121.0), ("Down", 120.0), ("PageUp", 130.0), ("Shift+Up", 130.1), ("Home", 32.0), ("End", 999.0)];
+    for (name, value) in keys {
         assert_eq!(n.key(&key(name), &mut clip), Reply::Changed(value), "{name}");
         assert_eq!(n.value(), value, "{name}");
     }

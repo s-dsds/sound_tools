@@ -109,11 +109,11 @@ impl NumberField {
                 self.typing = Some(TextField::default());
                 Reply::Used
             }
-            (Key::Char('c'), Mods::CTRL) => {
+            (Key::Char('c' | 'C'), Mods::CTRL) => {
                 clipboard.copy(&self.shown());
                 Reply::Used
             }
-            (Key::Char('v'), Mods::CTRL) => match clipboard.paste().and_then(|text| text.trim().replace(',', ".").parse().ok()) {
+            (Key::Char('v' | 'V'), Mods::CTRL) => match clipboard.paste().and_then(|text| text.trim().replace(',', ".").parse().ok()) {
                 Some(value) => self.change(value),
                 None => Reply::Used,
             },
