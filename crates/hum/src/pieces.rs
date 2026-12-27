@@ -4,7 +4,7 @@
 use crate::command::{complain, Args, Opt, Stop};
 use hum_engine::{Engine, Plugins};
 use hum_link::{Happened, Link};
-use hum_ops::pool::{set_places, Places};
+use hum_ops::pool::Places;
 use hum_ops::{perform, Deed, Workspace};
 use hum_view_misc::Settings;
 use plugin_host::ChildScan;
@@ -124,7 +124,7 @@ pub fn settle_places(ws: &mut Workspace, base: &Path) -> Result<Scratch, Stop> {
     let sounds = cache().map(|cache| cache.join(format!("command-{}", std::process::id())));
     let mut places = Places::default();
     (places.cache, places.samples, places.songs) = (sounds.clone(), vec![base.clone()], Some(base));
-    set_places(ws, places);
+    ws.places = places;
     Ok(Scratch(sounds))
 }
 

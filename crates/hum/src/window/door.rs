@@ -4,7 +4,6 @@ use crate::look::{look, LOOK};
 use crate::remote::{self, Remote};
 use hum_app::{App, Pump};
 use hum_mcp::{Reply, Server, Table, Tool, Tools};
-use hum_ops::pool::{places, set_places};
 use hum_ops::Toolbox;
 use hum_ui::Action;
 use serde_json::Value;
@@ -55,10 +54,7 @@ impl Door {
     fn tell_folders(&mut self, app: &mut App) {
         if self.folders != app.settings().folders {
             self.folders = app.settings().folders.clone();
-            let ws = app.workspace();
-            let mut places = places(ws);
-            places.samples = self.folders.clone();
-            set_places(ws, places);
+            app.workspace().places.samples = self.folders.clone();
         }
     }
 }
@@ -183,6 +179,6 @@ mod tests {
         let settings = Settings { folders: vec![folder.clone()], assistants: true, ..Settings::default() };
         let mut app = App::new(Box::new(Fake::new()), settings, "/dev/null/none".into());
         Door::new(Err("nowhere".into())).turn(&mut app);
-        assert_eq!(places(app.workspace()).samples, [folder]);
+        assert_eq!(app.workspace().places.samples, [folder]);
     }
 }

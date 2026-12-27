@@ -3,6 +3,7 @@
 
 use hum_app::{window::key_event, App, Pump};
 use hum_engine::Engine;
+use hum_link::Source;
 use hum_screen::input::{Key, KeyEvent, Mods};
 use hum_song::MachineId;
 use hum_ui::piano::{key_of, Held};
@@ -16,6 +17,8 @@ pub struct Hands {
     midi: bool,
     opened: bool,
     looked: Option<Instant>,
+    /// Devices that were there at the last look.
+    known: Vec<u32>,
     /// The instrument that MIDI devices were last told to play.
     follows: Option<u8>,
     held: Held,
@@ -23,7 +26,7 @@ pub struct Hands {
 
 impl Hands {
     pub fn new(midi: bool) -> Self {
-        Self { midi, opened: false, looked: None, follows: None, held: Held::default() }
+        Self { midi, opened: false, looked: None, known: Vec::new(), follows: None, held: Held::default() }
     }
 
     fn open(&mut self, app: &mut App) {
@@ -36,22 +39,22 @@ impl Hands {
         }
     }
 
-    /// Listens to the devices of the settings that are there and not listened to yet.
+    /// The engine listens to every device. If the settings name some, all others are let go as soon as they turn up;
+    /// after that the setup screen decides.
     fn listen(&mut self, app: &mut App) {
         if self.looked.is_some_and(|at| at.elapsed() < LOOK_EVERY) {
             return;
         }
         self.looked = Some(Instant::now());
         let wanted = app.settings().midi.clone();
-        if wanted.is_empty() {
-            return;
-        }
         let link = app.workspace().link();
-        for source in link.sources() {
-            if !source.connected && wanted.contains(&source.name) {
-                link.connect_source(source.id, true);
+        let sources = link.sources();
+        for source in sources.iter().filter(|source| !self.known.contains(&source.id)) {
+            if let Some(on) = switch(source, &wanted) {
+                link.connect_source(source.id, on);
             }
         }
+        self.known = sources.iter().map(|source| source.id).collect();
     }
 
     fn follow(&mut self, app: &mut App) {
@@ -86,6 +89,12 @@ impl Hands {
             self.held.press(ws.link(), event.physical, number, key, session.velocity);
         }
     }
+}
+
+/// Whether to turn a new device on or off. None if it is as it should be.
+fn switch(source: &Source, wanted: &[String]) -> Option<bool> {
+    let on = wanted.is_empty() || wanted.contains(&source.name);
+    (on != source.connected).then_some(on)
 }
 
 fn is_programs(event: &KeyEvent) -> bool {
@@ -167,6 +176,15 @@ mod tests {
         assert_eq!(app.workspace().song().title, "");
         hands.key(&mut app, machine, &key_event(70, 0xffc1, Mods::NONE, true, false));
         assert_eq!(app.in_front(), hum_ui::Which::Machines);
+    }
+
+    #[test]
+    fn all_devices_are_listened_to_unless_the_settings_name_some() {
+        let source = |name: &str, connected| Source { id: 1, name: name.into(), connected };
+        assert_eq!(switch(&source("Keys", true), &[]), None);
+        assert_eq!(switch(&source("Keys", true), &["Pads".into()]), Some(false));
+        assert_eq!(switch(&source("Pads", true), &["Pads".into()]), None);
+        assert_eq!(switch(&source("Pads", false), &["Pads".into()]), Some(true));
     }
 
     #[test]
