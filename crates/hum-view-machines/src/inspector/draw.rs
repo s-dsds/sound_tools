@@ -135,6 +135,7 @@ impl MachinesView {
         } else {
             Cells { cols: area.cols - 1, ..area }
         };
+        self.panel.cols = area.cols;
         for (i, line) in lines.iter().skip(self.panel.scroll).take(rows).enumerate() {
             let cells = area.line(i as i32);
             match line {
@@ -186,7 +187,9 @@ impl MachinesView {
             }
             None if matches!(field, Field::Cable(_)) => {
                 screen.print_in(cells, Align::Left, &shown.label, label, ground);
-                screen.print_right(cells.right(), cells.row, &shown.value, value, ground);
+                let taken = (shown.label.chars().count() as i32 + 1).min(cells.cols);
+                let rest = Cells { col: cells.col + taken, cols: cells.cols - taken, ..cells };
+                screen.print_in(rest, Align::Right, &shown.value, value, ground);
             }
             None => {
                 screen.print_in(Cells { cols: LABEL - 1, ..cells }, Align::Left, &shown.label, label, ground);
@@ -219,10 +222,12 @@ impl MachinesView {
                     CableKind::Audio { gain, .. } => Shown { bar: gain_bar(*gain), ..row(&label, text::gain(*gain)) },
                     CableKind::Notes { rule, .. } => {
                         let keys = format!("notes {} to {}", piano::name(rule.key_low), piano::name(rule.key_high));
+                        let keys = if rule.transpose == 0 { keys } else { format!("{keys}, {:+}", rule.transpose) };
                         Shown { value_ink: theme.note, ..row(&label, keys) }
                     }
                     CableKind::Control { knob, param, .. } => {
-                        let what = format!("{} → {}", text::param(song, cable.from, *knob), text::param(song, cable.to, *param));
+                        let name = |machine, param| text::param_parts(song, machine, param).1;
+                        let what = format!("{} → {}", name(cable.from, *knob), name(cable.to, *param));
                         Shown { value_ink: theme.control, ..row(&label, what) }
                     }
                 };
@@ -234,8 +239,8 @@ impl MachinesView {
                 let CableKind::Control { knob, param, transfer } = &cable.kind else { return row("", String::new()) };
                 let input = knob_now(song, link, ParamTarget { machine: cable.from, param: *knob }).unwrap_or(0.0) as f32;
                 let out = transfer.at(input);
-                let target = song.machine(cable.to).and_then(|m| m.params.iter().find(|p| p.id == *param)).map_or("gone", |p| &p.name);
-                let label = format!("  → {} {target}", text::name(song, cable.to));
+                let target = text::param_parts(song, cable.to, *param).1;
+                let label = format!("  → {}", text::fitted(text::name(song, cable.to), &target, LABEL as usize - 5));
                 let bar = Bar { share: out, middle: false, thin: true, ink: theme.control, live: None };
                 let value = if cable.muted { "muted".into() } else { text::percent(out) };
                 Shown { bar: Some(bar), ..row(&label, value) }
@@ -245,6 +250,10 @@ impl MachinesView {
                 let Some(cable) = song.cable(id) else { return row("", String::new()) };
                 let port = |machine: MachineId, name: Option<&String>| {
                     format!("{}  {}", text::name(song, machine), name.map_or("port gone", |n| n.as_str()))
+                };
+                let end = |machine, param| {
+                    let (front, name) = text::param_parts(song, machine, param);
+                    text::fitted(&front, &name, (self.panel.cols - LABEL).max(0) as usize)
                 };
                 let ports = |machine| song.machine(machine).map(|m| &m.ports);
                 match (field, &cable.kind) {
@@ -272,10 +281,10 @@ impl MachinesView {
                         row("Channel", rule.channel.map_or_else(|| "all".into(), |c| (u32::from(c) + 1).to_string()))
                     }
                     (Field::Knob, CableKind::Control { knob, .. }) => {
-                        row("Knob", format!("{}  {}", text::name(song, cable.from), text::param(song, cable.from, *knob)))
+                        row("Knob", end(cable.from, *knob))
                     }
                     (Field::Target, CableKind::Control { param, .. }) => {
-                        row("Moves", format!("{}  {}", text::name(song, cable.to), text::param(song, cable.to, *param)))
+                        row("Moves", end(cable.to, *param))
                     }
                     (Field::CableMute, _) => row("Muted", switch(cable.muted)),
                     _ => row("", String::new()),

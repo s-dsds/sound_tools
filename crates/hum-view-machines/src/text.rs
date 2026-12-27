@@ -96,6 +96,28 @@ pub fn name(song: &Song, machine: hum_song::MachineId) -> &str {
     song.machine(machine).map_or("?", |m| m.name.as_str())
 }
 
+/// A name with where it belongs before it, in so many letters: that is cut first, for the name tells the most.
+pub fn fitted(front: &str, name: &str, width: usize) -> String {
+    let (long, own) = (front.chars().count(), name.chars().count());
+    if front.is_empty() || long + 1 + own <= width {
+        return format!("{front}{}{name}", if front.is_empty() { "" } else { " " });
+    }
+    match width.checked_sub(own + 2).filter(|room| *room >= 3) {
+        Some(room) => format!("{}… {name}", front.chars().take(room).collect::<String>().trim_end()),
+        None => name.to_owned(),
+    }
+}
+
+/// The machine and the group of a parameter, and its name.
+pub fn param_parts(song: &Song, machine: hum_song::MachineId, param: u32) -> (String, String) {
+    let of = name(song, machine);
+    match song.machine(machine).and_then(|m| m.params.iter().find(|p| p.id == param)) {
+        Some(p) if p.module.is_empty() || p.module == of => (of.to_owned(), p.name.clone()),
+        Some(p) => (format!("{of}  {} /", p.module), p.name.clone()),
+        None => (of.to_owned(), "gone".into()),
+    }
+}
+
 /// A parameter's name, with its group if it has one.
 pub fn param(song: &Song, machine: hum_song::MachineId, param: u32) -> String {
     match song.machine(machine).and_then(|m| m.params.iter().find(|p| p.id == param)) {

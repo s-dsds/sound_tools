@@ -105,6 +105,7 @@ pub enum Cmd {
     SliceSnapAll,
     SliceClear,
     ToSampler,
+    ToLayer,
     ToPattern,
     ToSamples,
     // The pool.
@@ -179,6 +180,7 @@ const TIME: &str = "Time, pitch, channels";
 const REPAIR: &str = "Repair";
 const LOOP: &str = "Loop";
 const SLICE: &str = "Slices";
+const PLAY: &str = "Play it from keys";
 const POOL: &str = "Sample";
 const FILE: &str = "In and out";
 
@@ -269,9 +271,10 @@ pub const TABLE: &[Row] = &[
     row(SLICE, "Alt+Z", "Nearest point to a zero crossing", Cmd::SliceSnap, Slices),
     row(SLICE, "Alt+Shift+Z", "All points to zero crossings", Cmd::SliceSnapAll, Slices),
     row(SLICE, "Ctrl+Shift+Delete", "Remove all slice points", Cmd::SliceClear, Slices),
-    row(SLICE, "Alt+1", "Slices to a sampler", Cmd::ToSampler, Slices),
-    row(SLICE, "Alt+2", "Slices to a pattern", Cmd::ToPattern, Slices),
-    row(SLICE, "Alt+3", "Slices to samples", Cmd::ToSamples, Slices),
+    row(PLAY, "Alt+1", "To a new instrument, slices on keys", Cmd::ToSampler, Sample),
+    row(PLAY, "Alt+5", "To a layer of the instrument in hand", Cmd::ToLayer, Sample),
+    row(PLAY, "Alt+2", "Slices to a pattern", Cmd::ToPattern, Slices),
+    row(PLAY, "Alt+3", "Slices to samples", Cmd::ToSamples, Slices),
     row(POOL, "Ctrl+PageUp", "Sample before", Cmd::Previous, Sample),
     row(POOL, "Ctrl+PageDown", "Sample after", Cmd::Next, Sample),
     row(POOL, "Ctrl+Shift+PageUp", "Move up in the list", Cmd::MoveUp, Sample),

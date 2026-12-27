@@ -200,10 +200,11 @@ impl SamplesView {
             Cmd::SliceHits => self.find_hits(ctx),
             Cmd::SliceSnap | Cmd::SliceSnapAll => self.snap_slices(ctx, cmd == Cmd::SliceSnapAll),
             Cmd::SliceClear => self.edit_sample(ctx, "Remove all slice points", false, |sample| sample.slices.clear()),
-            Cmd::ToSampler | Cmd::ToPattern | Cmd::ToSamples => {
+            Cmd::ToSampler | Cmd::ToLayer | Cmd::ToPattern | Cmd::ToSamples => {
                 if let Some(id) = self.shown {
                     ctx.perform(match cmd {
-                        Cmd::ToSampler => Deed::SlicesToSampler(id),
+                        Cmd::ToSampler => Deed::ToSampler(id),
+                        Cmd::ToLayer => Deed::ToLayer(id, ctx.session.instrument),
                         Cmd::ToPattern => Deed::SlicesToPattern(id),
                         _ => Deed::SlicesToSamples(id),
                     });

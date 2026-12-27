@@ -128,7 +128,11 @@ The song has a pool of sounds. This screen shows one of them and changes it. Eve
 | Alt+T, Alt+Shift+T, Ctrl+Shift+T | Speed, pitch at the same length, length at the same pitch |
 | Alt+X, Alt+Shift+X | Repair the selection as a click; find clicks |
 | Ctrl+L, Ctrl+U, Alt+V | Loop the selection, find a good end, crossfade the loop |
-| Ctrl+H, Ctrl+Shift+H, Insert | Slice by hits, evenly, at the cursor |
+| Ctrl+H, Ctrl+Shift+H, Insert | Slice by hits, evenly, at the cursor; the mouse moves a slice by its line or its number |
+| 1 to 9, 0 | Hear one of the first ten slices; with Shift the next ten |
+| Alt+1 | A new instrument that plays the sample: its slices on keys of their own, or the whole of it on all keys |
+| Alt+5 | One more layer of the instrument in hand, if that is a sampler |
+| Alt+2, Alt+3 | A pattern that plays the slices in order; each slice a sample of its own |
 | Ctrl+P | Process through a machine |
 
 ### Arrangement (F11)

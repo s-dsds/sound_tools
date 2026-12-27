@@ -140,7 +140,8 @@ impl MachinesView {
                     Way::Control => MenuItem::new("Control: a knob moves a parameter", Way::Control),
                 };
                 let outline = self.plane.outline(target.place);
-                let at = at.unwrap_or((outline.x / 8 + 2, outline.bottom() / 16 + 1));
+                let (col, row) = self.cell(outline.x, outline.bottom());
+                let at = at.unwrap_or((col + 2, row + 1));
                 self.popup = Some(Popup::Ways { menu: Menu::new(several.iter().map(item)), from, to, at });
             }
         }

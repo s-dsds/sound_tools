@@ -152,7 +152,7 @@ impl Curve {
         focused: bool,
     ) {
         self.point = self.point.min(transfer.points.len().saturating_sub(1));
-        let side = (cells.rows * 16).min((cells.cols - 20) * 8);
+        let side = (cells.rows * screen.font().height()).min((cells.cols - 20) * 8);
         let corner = screen.rect_of(cells);
         self.area = Rect::new(corner.x, corner.y, side, side);
         let field = self.field();

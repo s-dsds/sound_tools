@@ -129,3 +129,18 @@ fn a_busy_screen_is_drawn_in_no_time() {
 fn a_new_place_shows_everything() {
     assert!(Place::new(1000, 500).scale.is_whole(1000));
 }
+
+#[test]
+fn among_square_letters_nothing_is_cut_off_or_covered() {
+    let mut h = one(1000);
+    let count = |h: &H| h.screen.runs().iter().filter(|run| run.text.contains("Break") || run.text.contains("all commands")).count();
+    h.draw();
+    let wanted = count(&h);
+    h.screen.set_font(hum_screen::Font::Dense);
+    h.draw();
+    assert_eq!(count(&h), wanted, "{}", h.text());
+    let last = h.screen.runs().iter().map(|run| run.y).max().unwrap();
+    assert!(last < 1000 - 16, "the hint stands above the status line: {last}");
+    let title = h.screen.runs().iter().find(|run| run.text.contains("Break.wav")).map(|run| run.y).expect("the title is there");
+    assert!(h.view.layout.overview.y >= title + 16, "the pictures begin under it");
+}

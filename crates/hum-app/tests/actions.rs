@@ -7,7 +7,7 @@ use hum_link::Point;
 use hum_ops::{Deed, RenderWhat};
 use hum_screen::input::{Key, KeyEvent, Mods};
 use hum_screen::{Font, Screen, Theme};
-use hum_song::{LaneId, PatternId, SampleId};
+use hum_song::{LaneId, MachineId, PatternId, SampleId};
 use hum_ui::{Action, FileRequest, Look, Which};
 
 fn chosen(request: FileRequest, path: &str) -> Action {
@@ -142,7 +142,7 @@ fn a_long_deed_waits_for_a_frame_that_says_so() {
 #[test]
 fn a_long_deed_is_done_even_if_nobody_draws() {
     let mut rig = Rig::new("headless");
-    rig.view_asks(vec![Action::Do(Deed::SlicesToSampler(SampleId(1)))]);
+    rig.view_asks(vec![Action::Do(Deed::ToSampler(SampleId(1)))]);
     rig.app.tick(0.1);
     rig.app.tick(0.2);
     assert_eq!(rig.deeds(), ["slices 1"]);
@@ -151,7 +151,7 @@ fn a_long_deed_is_done_even_if_nobody_draws() {
 #[test]
 fn progress_can_be_watched_and_a_long_deed_given_up() {
     let mut rig = Rig::new("progress");
-    rig.view_asks(vec![Action::Do(Deed::SlicesToSampler(SampleId(1)))]);
+    rig.view_asks(vec![Action::Do(Deed::ToSampler(SampleId(1)))]);
     rig.app.tick(0.1);
     let mut heard = Vec::new();
     rig.app.tick_with(0.2, &mut |done| {
@@ -214,4 +214,70 @@ fn screens_that_show_each_other_for_ever_do_not_hang_the_program() {
     rig.probe.seen().at_enter = None;
     rig.rest();
     assert_eq!(rig.app.in_front(), Which::Pattern);
+}
+
+fn numbered(number: u8, machine: u32) -> hum_song::Instrument {
+    hum_song::Instrument { number, name: String::new(), machine: MachineId(machine), transpose: 0, offset_param: None, z_param: None }
+}
+
+/// In the place of the deeds: one that adds a sample, a sampler with a number and a pattern.
+fn makes_things(ws: &mut hum_ops::Workspace, deed: Deed) -> Result<String, String> {
+    ws.edit("Make", |song| {
+        match deed {
+            Deed::RecordStop => _ = song.add_sample("Take", "take.wav", 100, 48_000, 2)?,
+            Deed::ToSampler(_) => {
+                song.machines.push(common::machine(40, "Break"));
+                song.instruments.push(numbered(2, 40));
+            }
+            Deed::SlicesToPattern(_) => _ = song.add_pattern("Break slices", 16, &[])?,
+            _ => {}
+        }
+        Ok(())
+    })?;
+    Ok("Made.".into())
+}
+
+#[test]
+fn what_a_deed_made_is_in_hand_afterwards() {
+    let mut rig = Rig::new("made");
+    rig.app.set_perform(Box::new(|ws, deed, _| makes_things(ws, deed)));
+    rig.view_does(|ctx| {
+        ctx.edit("Before", |song| {
+            song.add_sample("Old", "old.wav", 100, 48_000, 2)?;
+            song.machines.push(common::machine(30, "Bass"));
+            song.instruments.push(numbered(1, 30));
+            song.patterns.push(pattern(1));
+            Ok(())
+        });
+    });
+    let old = rig.app.session().clone();
+    assert_eq!((old.instrument, old.pattern), (1, Some(PatternId(1))));
+    rig.view_asks(vec![Action::Do(Deed::RecordStop)]);
+    let made = rig.app.workspace().song().samples[1].id;
+    assert_eq!(rig.app.session().sample, Some(made), "the sample editor shows what was recorded");
+    rig.view_asks(vec![Action::Do(Deed::ToSampler(made))]);
+    rig.rest();
+    let now = rig.app.session().clone();
+    assert_eq!((now.instrument, now.machine, now.sample), (2, Some(MachineId(40)), Some(made)), "the keys play the new sampler");
+    rig.view_asks(vec![Action::Do(Deed::SlicesToPattern(made))]);
+    rig.rest();
+    assert_ne!(rig.app.session().pattern, old.pattern);
+    let now = rig.app.session().clone();
+    rig.view_asks(vec![Action::Do(Deed::ExportSound { sample: made, frames: None, path: "/a.wav".into() })]);
+    rig.rest();
+    assert_eq!(*rig.app.session(), now, "a deed that adds nothing leaves the hand alone");
+}
+
+#[test]
+fn another_song_is_looked_at_with_a_fresh_machine_view() {
+    let mut rig = Rig::new("fresh");
+    let machines = put(&mut rig.app, Which::Machines, "Machines");
+    rig.press(Key::F4);
+    machines.calls();
+    let made = machines.seen().made;
+    machines.then(|ctx| ctx.act(Action::Do(Deed::NewSong)));
+    rig.press(Key::Enter);
+    let calls: Vec<String> = machines.calls().into_iter().filter(|call| !call.starts_with("up ")).collect();
+    assert_eq!(machines.seen().made, made + 1);
+    assert_eq!(calls[calls.len() - 2..], ["leave", "enter"], "{calls:?}");
 }

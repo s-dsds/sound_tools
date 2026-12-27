@@ -23,8 +23,8 @@ pub enum Drag {
     /// One end of the selection follows, or the cursor.
     Select,
     Overview,
-    /// A slice point, by where it is now.
-    Slice(u64),
+    /// A slice point, by where it is now, and how far beside its line it was taken.
+    Slice(u64, i32),
     LoopStart,
     LoopEnd,
     Pencil { channels: Channels, lane: Rect, path: Vec<(usize, f32)> },
@@ -144,11 +144,20 @@ impl SamplesView {
         true
     }
 
-    /// The slice point or loop end whose flag is under the pointer.
+    /// The slice point or loop end whose line or number is under the pointer.
     fn flag_at(&self, x: i32) -> Option<Drag> {
         let sample = self.sample.as_ref()?;
-        let off = |frame: usize| (self.layout.wave.x + self.place.scale.x(frame) - x).abs();
-        let mut found: Vec<(i32, Drag)> = sample.slices.iter().map(|at| (off(*at as usize), Drag::Slice(*at))).collect();
+        let line = |frame: usize| self.layout.wave.x + self.place.scale.x(frame);
+        let off = |frame: usize| (line(frame) - x).abs();
+        let slice = |(i, at): (usize, &u64)| {
+            let beside = x - line(*at as usize);
+            // The first slice has no line; its number is 1.
+            let number = 4 + 8 * format!("{:X}", i + 2).len() as i32;
+            let off = if (0..number).contains(&beside) { beside.min(NEAR) } else { beside.abs() };
+            (off, Drag::Slice(*at, beside))
+        };
+        // Of two numbers that lie over each other the right one is on top.
+        let mut found: Vec<(i32, Drag)> = sample.slices.iter().enumerate().rev().map(slice).collect();
         if let Some(turn) = self.turn() {
             found.extend([(off(turn.start), Drag::LoopStart), (off(turn.end), Drag::LoopEnd)]);
         }
@@ -186,7 +195,8 @@ impl SamplesView {
                 let share = f64::from(event.x - left) / f64::from(self.layout.overview.w.max(1));
                 self.place.scale = scale.centered(share.clamp(0.0, 1.0) * frames as f64, frames);
             }
-            Some(Drag::Slice(was)) => {
+            Some(Drag::Slice(was, beside)) => {
+                let at = scale.nearest(event.x - *beside - left, frames);
                 let (from, to) = (*was, at.clamp(1, frames.max(2) - 1) as u64);
                 let taken = self.sample.as_ref().is_some_and(|sample| sample.slices.contains(&to));
                 if to != from && !taken {
@@ -225,7 +235,7 @@ impl SamplesView {
     fn let_go(&mut self, ctx: &mut Ctx) -> bool {
         match self.drag.take() {
             None => return self.pool.mouse(&MouseEvent::up(0, 0)) != Reply::Ignored,
-            Some(Drag::Slice(_) | Drag::LoopStart | Drag::LoopEnd) => ctx.ws.settle(),
+            Some(Drag::Slice(..) | Drag::LoopStart | Drag::LoopEnd) => ctx.ws.settle(),
             Some(Drag::Pencil { channels, path, .. }) => self.process(ctx, Process::Draw(channels, path)),
             _ => {}
         }
