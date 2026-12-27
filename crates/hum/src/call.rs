@@ -34,9 +34,10 @@ fn run(args: &Args) -> Result<(), Stop> {
         return Err(Stop::Usage("--save writes back what --song opened, so it needs --song DIR.".into()));
     }
     let toolbox = Toolbox::new();
-    let mut ws = pieces::workspace(args, Path::new("."), RATE)?;
-    let answer = toolbox.call(&mut ws, &name, &arguments);
-    pieces::tell_news(&mut ws);
+    let mut open = pieces::workspace(args, args.path(SONG.name).as_deref(), Path::new("."), RATE)?;
+    let ws = &mut open.ws;
+    let answer = toolbox.call(ws, &name, &arguments);
+    pieces::tell_news(ws);
     if answer.is_error {
         return Err(Stop::Failed(answer.reply.text));
     }
@@ -50,7 +51,7 @@ fn run(args: &Args) -> Result<(), Stop> {
         (None, None) => {}
     }
     match (ws.is_dirty(), save) {
-        (true, true) => say(&perform(&mut ws, Deed::SaveSong(None), &mut |_| true)?),
+        (true, true) => say(&perform(ws, Deed::SaveSong(None), &mut |_| true)?),
         (true, false) if ws.path.is_some() => complain("note: the song was changed but not saved; --save writes it back."),
         _ => {}
     }

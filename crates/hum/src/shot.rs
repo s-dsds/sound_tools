@@ -79,7 +79,7 @@ fn run(args: &Args) -> Result<(), Stop> {
         true => Err("A picture changes no files.".to_owned()),
         false => perform(ws, deed, progress),
     }));
-    pieces::settle_places(app.workspace(), Path::new("."))?;
+    let _sounds = pieces::settle_places(app.workspace(), Path::new("."))?;
     pieces::open(app.workspace(), &song)?;
 
     let mut camera = Camera { app, screen: Screen::new(size[0], size[1]), now: 0.0 };

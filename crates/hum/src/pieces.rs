@@ -70,20 +70,45 @@ pub fn engine(args: &Args, rate: u32) -> Result<Engine, Stop> {
     Ok(engine)
 }
 
-/// The song that `--song` names, or an empty one. Names of files that are not absolute count from `base`, as long as
-/// the song has no folder of its own.
-pub fn workspace(args: &Args, base: &Path, rate: u32) -> Result<Workspace, Stop> {
+/// The open song of a command, and the folder for the sounds of a song that has no file, which goes with it.
+pub struct Open {
+    pub ws: Workspace,
+    _sounds: Scratch,
+}
+
+/// A song on an engine without a sound card: the one that is named, or an empty one. Names of files that are not
+/// absolute count from `base`, as long as the song has no folder of its own.
+pub fn workspace(args: &Args, song: Option<&Path>, base: &Path, rate: u32) -> Result<Open, Stop> {
     let mut engine = engine(args, rate)?;
     // Files that hold no plugin are of interest to "hum plugins" alone.
     hum_link::Link::happened(&mut engine, &mut Vec::new());
     let mut ws = Workspace::new(Box::new(engine));
-    let base = std::path::absolute(base).map_err(|error| format!("\"{}\" is no folder: {error}.", base.display()))?;
-    let places = Places { cache: cache().map(|cache| cache.join("songs")), samples: vec![base.clone()], songs: Some(base), ..Places::default() };
-    set_places(&mut ws, places);
-    if let Some(song) = args.path(SONG.name) {
-        open(&mut ws, &song)?;
+    let sounds = settle_places(&mut ws, base)?;
+    if let Some(song) = song {
+        open(&mut ws, song)?;
     }
-    Ok(ws)
+    Ok(Open { ws, _sounds: sounds })
+}
+
+/// A folder that is deleted with everything in it when this goes.
+pub struct Scratch(Option<PathBuf>);
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        // Mostly it was never made.
+        if let Some(folder) = &self.0 {
+            let _ = std::fs::remove_dir_all(folder);
+        }
+    }
+}
+
+/// Tells the operations their folders. What an unsaved song keeps on disk is worth nothing once the command has
+/// ended, so it lies in a folder of this process, that lives as long as the answer.
+pub fn settle_places(ws: &mut Workspace, base: &Path) -> Result<Scratch, Stop> {
+    let base = std::path::absolute(base).map_err(|error| format!("\"{}\" is no folder: {error}.", base.display()))?;
+    let sounds = cache().map(|cache| cache.join(format!("command-{}", std::process::id())));
+    set_places(ws, Places { cache: sounds.clone(), samples: vec![base.clone()], songs: Some(base), ..Places::default() });
+    Ok(Scratch(sounds))
 }
 
 /// Opens a song and tells on standard error what is missing in it.
