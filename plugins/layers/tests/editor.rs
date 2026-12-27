@@ -121,8 +121,8 @@ fn reaching_for_the_filter_switches_it_on_and_moves_cutoff_and_resonance() {
 #[test]
 fn an_envelope_is_begun_with_a_click_and_shaped_by_its_points() {
     let core = sine();
-    // The panel lies at 230..652, 490..712: the graph at 248..634, 559..650 with 1.3 seconds on it.
-    let at = |time: f32, value: f32| (248.0 + time / 1.3 * 386.0, 650.0 - value * 88.0);
+    // The panel lies at 230..652, 490..712: the graph at 248..634, 560..660 with 1.3 seconds on it.
+    let at = |time: f32, value: f32| (248.0 + time / 1.3 * 386.0, 660.0 - value * 100.0);
     let mut script = vec![to(440.0, 600.0), Press, Release, Wait];
     let (point, up) = (at(0.3, 0.6), at(0.5, 0.9));
     script.extend(drag(&[point, up]));
@@ -144,7 +144,7 @@ fn the_plain_envelope_is_dragged_by_its_corners() {
     let before = [ATTACK, SUSTAIN, RELEASE].map(|i| core.params.get(i));
     // No attack yet: its corner is at the top left. The next one is the decay's, at full sustain.
     let mut script = drag(&[(250.0, 536.0), (270.0, 536.0), (290.0, 536.0)]);
-    script.extend(drag(&[(290.0 + 0.0, 536.0), (300.0, 536.0)]));
+    script.extend(drag(&[(290.0, 536.0), (300.0, 536.0)]));
     if !play(&core, script, |e| e.show_tab(Tab::Quick)) {
         return;
     }

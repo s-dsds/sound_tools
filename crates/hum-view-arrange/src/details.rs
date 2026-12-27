@@ -75,7 +75,8 @@ impl Details {
         for (what, _, field) in &mut self.fields {
             match field {
                 Field::Number(field) if !field.is_editing() => field.set(number(clip, *what)),
-                Field::Switch(toggle) => toggle.set(if *what == What::Muted { clip.muted } else { sound(clip).is_some_and(|a| a.reverse) }),
+                Field::Switch(toggle) if *what == What::Muted => toggle.set(clip.muted),
+                Field::Switch(toggle) => toggle.set(sound(clip).is_some_and(|audio| audio.reverse)),
                 _ => {}
             }
         }

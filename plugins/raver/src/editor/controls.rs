@@ -165,16 +165,20 @@ impl Editor {
         let bar = Rect::new(rect.x + a * rect.w, rect.y, (b - a) * rect.w, rect.h);
         ui.p.clipped(bar, |p| p.rrect(rect, t.radius - 1.0, color.alpha(if lit { 0.5 } else { 0.34 })));
         let edge = (rect.x + self.position(index) * rect.w).clamp(rect.x + 1.0, rect.right() - 1.0);
-        ui.p.rect(Rect::new(edge - 1.0, rect.y + 2.0, 2.0, rect.h - 4.0), color);
+        // Above and under the words, not through them.
+        let tick = (0.5 * rect.h - 5.5).max(2.0);
+        ui.p.rect(Rect::new(edge - 1.0, rect.y + 1.0, 2.0, tick), color);
+        ui.p.rect(Rect::new(edge - 1.0, rect.bottom() - 1.0 - tick, 2.0, tick), color);
         let inner = rect.inset_xy(6.0, 0.0);
         let value = self.words(index);
-        let style = Text::new(10.5, t.text).align(Align::Right);
+        let (name, style) = (Text::new(10.5, t.text_dim), Text::new(10.5, t.text).align(Align::Right));
         let w = ui.p.text_width(&value, style);
-        if label.is_empty() || lit {
+        let fits = label.is_empty() || ui.p.text_width(label, name) + w + 8.0 <= inner.w;
+        if fits || lit {
             ui.p.text_in(inner, &value, style);
         }
         let room = Rect { w: if lit { inner.w - w - 4.0 } else { inner.w }, ..inner };
-        look::text_in(&mut ui.p, room, label, Text::new(10.5, t.text_dim));
+        look::text_in(&mut ui.p, room, label, name);
     }
 
     /// A list: click for the menu, wheel for the next.

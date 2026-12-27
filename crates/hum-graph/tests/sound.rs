@@ -194,6 +194,22 @@ fn what_is_not_a_number_goes_no_further() {
 }
 
 #[test]
+fn trouble_is_reported_for_each_device_anew_and_gone_with_the_device() {
+    let nonsense = || source(|_, _| f32::NAN);
+    let mut rig = Rig::of(&layout(&[1, 2], &[]), vec![(1, act(|_| Status::Failed)), (2, nonsense())]);
+    rig.play(300);
+    assert_eq!(rig.messages.len(), 2);
+    rig.remote.put(NodeId(1), act(|_| Status::Failed));
+    rig.remote.put(NodeId(2), nonsense());
+    rig.play(600);
+    assert_eq!(rig.messages.len(), 4);
+    assert!(rig.remote.is_failing(NodeId(1)));
+    rig.remote.take(NodeId(1));
+    rig.play(600);
+    assert!(!rig.remote.is_failing(NodeId(1)));
+}
+
+#[test]
 fn numbers_too_great_for_their_sum_reach_neither_a_device_nor_the_sound_card() {
     let greatest = Arc::new(Mutex::new(0.0f32));
     let seen = greatest.clone();
@@ -223,6 +239,10 @@ fn the_level_turns_what_arrives_at_the_master() {
     rig.remote.set_level(f32::NAN);
     rig.play(300);
     assert_eq!(rig.play(1)[0], [0.0], "nonsense is silence");
+    rig.remote.set_level(1.0);
+    rig.remote.set_gain(CableKey(0), f32::INFINITY);
+    rig.play(300);
+    assert_eq!(rig.play(1)[0], [0.0], "also on a cable");
 }
 
 #[test]
@@ -293,8 +313,10 @@ fn a_song_that_moves_within_the_block_is_there_for_the_next_piece() {
         Status::Continue
     });
     let mut rig = Rig::of(&layout(&[1], &[]), vec![(1, device)]);
-    let there = Transport::at(8.0, 60.0, (4, 4)).playing();
-    rig.send(1, Event::new(16, EventKind::Transport(there)));
+    // The last one in time counts, not the last one written.
+    for (frame, beat) in [(5, 3.0), (16, 8.0), (7, 2.0)] {
+        rig.send(1, Event::new(frame, EventKind::Transport(Transport::at(beat, 60.0, (4, 4)).playing())));
+    }
     let (mut left, mut right) = (vec![0.0; 300], vec![0.0; 300]);
     rig.graph.process(300, &Transport::default(), &mut left, &mut right);
     assert_eq!(*songs.lock().unwrap(), [0.0, 8.0 + 240.0 / RATE]);

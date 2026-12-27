@@ -90,6 +90,18 @@ fn a_device_that_may_sleep_is_left_out_until_something_comes_in() {
 }
 
 #[test]
+fn the_wait_before_a_device_is_left_out_begins_with_the_last_thing_that_came_in() {
+    let mut bed = bed(Status::Sleep, true);
+    // Silent all the time, but it gets something in every block.
+    for _ in 0..40 {
+        bed.rig.send(1, Event::param(0, 1, 0.5));
+        bed.rig.play(256);
+    }
+    assert_eq!(bed.calls(2048), [8, 0], "still played, unlike the other one, which got nothing");
+    assert_eq!(bed.calls(1024), [0, 0]);
+}
+
+#[test]
 fn a_device_that_does_not_say_it_may_sleep_is_never_left_out() {
     for status in [Status::Continue, Status::ContinueIfNotQuiet, Status::Tail] {
         let mut bed = bed(status, true);

@@ -8,14 +8,13 @@ use crate::{graph, text, MachinesView, Zone};
 use hum_link::Link;
 use hum_screen::input::{MouseButton, MouseEvent, MouseKind};
 use hum_screen::widgets::ScrollBar;
-use hum_screen::{Align, Border, Cells, Color, Screen, Theme};
+use hum_screen::{Align, Border, Cells, Color, Rect, Screen, Theme};
 use hum_song::{CableKind, MachineId, MachineKind, ParamTarget, Song};
 use hum_ui::{piano, Ctx};
 
 /// Columns for labels, and for values at the right.
-const LABEL: i32 = 18;
+const LABEL: i32 = 22;
 const VALUE: i32 = 13;
-const PARTS: [char; 9] = [' ', '▏', '▎', '▍', '▌', '▋', '▊', '▉', '█'];
 
 /// How one line looks: a label, perhaps a bar, a value.
 struct Shown {
@@ -30,31 +29,31 @@ struct Bar {
     share: f32,
     /// From the middle to both sides.
     middle: bool,
+    /// Of less weight than the line above it, which it belongs to.
+    thin: bool,
     ink: Color,
     /// Where the value is at this moment, if that is not where it was set.
     live: Option<f32>,
 }
 
-/// A bar of block characters, as the sliders draw it.
 fn draw_bar(screen: &mut Screen, theme: &Theme, cells: Cells, bar: &Bar, focused: bool) {
-    let whole = cells.cols * 8;
-    let at = (bar.share.clamp(0.0, 1.0) * whole as f32).round() as i32;
+    // Ground shows between the bars of two lines, or a list of them would run into one block.
+    let (area, gap) = (screen.rect_of(cells), if bar.thin { 5 } else { 2 });
+    let area = Rect { y: area.y + gap, h: area.h - 2 * gap, ..area };
+    let at = (bar.share.clamp(0.0, 1.0) * area.w as f32).round() as i32;
     let ink = if focused { theme.accent } else { bar.ink };
+    screen.fill_rect(area, if focused { theme.grid } else { theme.raised });
     if bar.middle {
-        screen.fill_cells(cells, ' ', ink, theme.raised);
-        let area = screen.rect_of(cells);
-        let (left, right) = (at.min(whole / 2), at.max(whole / 2));
-        screen.fill_rect(hum_screen::Rect::new(area.x + left, area.y, (right - left).max(2), area.h), ink);
-        screen.vline(area.x + whole / 2, area.y, area.h, theme.dim);
+        let half = area.w / 2;
+        let (left, right) = (at.min(half), at.max(half));
+        screen.fill_rect(Rect { x: area.x + left, w: (right - left).max(2), ..area }, ink);
+        screen.vline(area.x + half, area.y, area.h, theme.dim);
     } else {
-        for i in 0..cells.cols {
-            screen.put(cells.col + i, cells.row, PARTS[(at - 8 * i).clamp(0, 8) as usize], ink, theme.raised);
-        }
+        screen.fill_rect(Rect { w: at, ..area }, ink);
     }
     if let Some(live) = bar.live {
-        let area = screen.rect_of(cells);
-        let x = area.x + (live.clamp(0.0, 1.0) * (whole - 2) as f32) as i32;
-        screen.fill_rect(hum_screen::Rect::new(x, area.y, 2, area.h), theme.live);
+        let x = area.x + (live.clamp(0.0, 1.0) * (area.w - 2) as f32) as i32;
+        screen.fill_rect(Rect { x, w: 2, ..area }, theme.live);
     }
 }
 
@@ -79,14 +78,14 @@ impl MachinesView {
     pub(crate) fn draw_panel(&mut self, ctx: &mut Ctx, screen: &mut Screen, area: Cells, selected: Selected) {
         let song = ctx.song().clone();
         let theme = *ctx.theme;
-        screen.fill_cells(area, ' ', theme.text, theme.panel);
+        screen.fill_rect(screen.rect_of(area), theme.panel);
         screen.rule_v(area.col, area.row, area.rows, Border::Single, theme.grid, theme.panel);
         let (_, area) = area.split_left(2);
         let (head, body) = area.split_top(1);
         let active = self.focus == Zone::Panel;
         let title = match selected {
             Selected::Machine(id) => text::name(&song, id).to_owned(),
-            Selected::Cable(id) => graph::cable(&song, id).map_or_else(String::new, |cable| {
+            Selected::Cable(id) => song.cable(id).map_or_else(String::new, |cable| {
                 format!("{} → {}", text::name(&song, cable.from), text::name(&song, cable.to))
             }),
         };
@@ -151,7 +150,7 @@ impl MachinesView {
                     }
                 }
                 Line::Group(name) => {
-                    screen.print(cells.col, cells.row, name, theme.faint, theme.panel);
+                    screen.print(cells.col, cells.row, name, theme.dim, theme.panel);
                 }
                 Line::Fact(label, value) => {
                     screen.print(cells.col, cells.row, label, theme.dim, theme.panel);
@@ -202,7 +201,7 @@ impl MachinesView {
             Shown { label: label.to_owned(), ink: theme.dim, bar: None, value, value_ink: theme.text }
         };
         let switch = |on: bool| if on { "■ on".to_owned() } else { "□ off".to_owned() };
-        let gain_bar = |gain: f32| Some(Bar { share: text::gain_share(gain), middle: false, ink: theme.audio, live: None });
+        let gain_bar = |gain: f32| Some(Bar { share: text::gain_share(gain), middle: false, thin: false, ink: theme.audio, live: None });
         match (selected, field) {
             (_, Field::Do(cmd)) => {
                 let what = match cmd {
@@ -213,7 +212,7 @@ impl MachinesView {
                 Shown { ink: theme.text, ..row(what, key_of(cmd).to_owned()) }
             }
             (Selected::Machine(id), Field::Cable(cable)) => {
-                let Some(cable) = graph::cable(song, cable) else { return row("", String::new()) };
+                let Some(cable) = song.cable(cable) else { return row("", String::new()) };
                 let (arrow, other) = if cable.to == id { ("←", cable.from) } else { ("→", cable.to) };
                 let label = format!("{arrow} {}", text::name(song, other));
                 let shown = match &cable.kind {
@@ -230,20 +229,20 @@ impl MachinesView {
                 let value = if cable.muted { "muted".to_owned() } else { shown.value };
                 Shown { ink: theme.text, value, ..shown }
             }
-            (Selected::Machine(_), Field::Rule(cable)) => {
-                let Some(cable) = graph::cable(song, cable) else { return row("", String::new()) };
+            (_, Field::Rule(cable)) => {
+                let Some(cable) = song.cable(cable) else { return row("", String::new()) };
                 let CableKind::Control { knob, param, transfer } = &cable.kind else { return row("", String::new()) };
                 let input = knob_now(song, link, ParamTarget { machine: cable.from, param: *knob }).unwrap_or(0.0) as f32;
                 let out = transfer.at(input);
                 let target = song.machine(cable.to).and_then(|m| m.params.iter().find(|p| p.id == *param)).map_or("gone", |p| &p.name);
                 let label = format!("  → {} {target}", text::name(song, cable.to));
-                let bar = Bar { share: out, middle: false, ink: theme.control, live: None };
+                let bar = Bar { share: out, middle: false, thin: true, ink: theme.control, live: None };
                 let value = if cable.muted { "muted".into() } else { text::percent(out) };
                 Shown { bar: Some(bar), ..row(&label, value) }
             }
             (Selected::Machine(id), field) => self.machine_field(link, theme, song, id, field, row, switch),
             (Selected::Cable(id), field) => {
-                let Some(cable) = graph::cable(song, id) else { return row("", String::new()) };
+                let Some(cable) = song.cable(id) else { return row("", String::new()) };
                 let port = |machine: MachineId, name: Option<&String>| {
                     format!("{}  {}", text::name(song, machine), name.map_or("port gone", |n| n.as_str()))
                 };
@@ -263,7 +262,7 @@ impl MachinesView {
                     }
                     (Field::Gain, CableKind::Audio { gain, .. }) => Shown { bar: gain_bar(*gain), ..row("Gain", text::gain(*gain)) },
                     (Field::Pan, CableKind::Audio { pan, .. }) => {
-                        let bar = Bar { share: (pan + 1.0) / 2.0, middle: true, ink: theme.audio, live: None };
+                        let bar = Bar { share: (pan + 1.0) / 2.0, middle: true, thin: false, ink: theme.audio, live: None };
                         Shown { bar: Some(bar), ..row("Pan", text::pan(*pan)) }
                     }
                     (Field::Low, CableKind::Notes { rule, .. }) => row("Lowest key", piano::name(rule.key_low)),
@@ -313,6 +312,7 @@ impl MachinesView {
                 let bar = Bar {
                     share: param.normalized(param.value) as f32,
                     middle: false,
+                    thin: false,
                     ink: if machine.kind == MachineKind::Macro { theme.control } else { theme.dim },
                     live: moves.then_some(param.normalized(now) as f32),
                 };
@@ -326,7 +326,7 @@ impl MachinesView {
     /// True if the event was for the panel.
     pub(crate) fn panel_mouse(&mut self, ctx: &mut Ctx, event: &MouseEvent, selected: Selected) -> bool {
         if let Selected::Cable(id) = selected {
-            let curve = graph::cable(ctx.song(), id).and_then(transfer).cloned();
+            let curve = ctx.song().cable(id).and_then(transfer).cloned();
             if let Some(curve) = curve {
                 let reply = self.panel.curve.mouse(event, &curve);
                 if reply != crate::curve::Reply::Ignored {
@@ -345,6 +345,11 @@ impl MachinesView {
                 let Some(placed) = over else { return true };
                 self.panel.go(placed.field);
                 self.panel.typed.clear();
+                if matches!(placed.field, Field::Rule(_)) || matches!(placed.field, Field::Cable(_)) && placed.bar.is_none_or(|b| col < b.col) {
+                    // The name of a cable leads to it.
+                    self.press(ctx, selected, placed.field);
+                    return true;
+                }
                 match placed.bar.filter(|bar| bar.contains(col, row)) {
                     Some(_) if event.clicks > 1 => self.change(ctx, selected, placed.field, Move::Default),
                     Some(bar) => {

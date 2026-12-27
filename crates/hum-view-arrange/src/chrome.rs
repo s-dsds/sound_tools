@@ -69,14 +69,16 @@ impl ArrangeView {
             return;
         }
         let status = ctx.link().status();
+        let started = status.playing && !self.playing;
         self.playing = status.playing;
         let playing = (status.playing && status.pattern.is_none()).then_some(status.beat);
         if std::mem::take(&mut self.reveal) && self.drag.is_none() {
             self.look_at_cursor(&song, ctx.session);
         }
         if let Some(at) = playing.filter(|_| ctx.session.follow && self.drag.is_none() && self.ask.is_none()) {
-            self.follow(&song, at);
+            self.follow(&song, at, started);
         }
+        self.drawn_from = self.from;
         let layout = self.layout(&song, area);
         let marked_lanes = self.mark.map_or(Vec::new(), |mark| {
             let (first, last) = mark.places(&song);
@@ -99,7 +101,8 @@ impl ArrangeView {
         };
         screen.fill_cells(layout.heads, ' ', theme.text, theme.panel);
         let (heads, ruler) = (layout.heads, layout.ruler);
-        let corner = if layout.across { Cells { col: heads.col, cols: heads.cols, ..ruler } } else { Cells { col: ruler.col, cols: ruler.cols, ..heads } };
+        let (beside, above) = if layout.across { (heads, ruler) } else { (ruler, heads) };
+        let corner = Cells { col: beside.col, cols: beside.cols, ..above };
         screen.fill_cells(corner, ' ', theme.text, theme.panel);
         let current = ctx.session.pattern;
         let link = ctx.ws.link();
@@ -118,7 +121,8 @@ impl ArrangeView {
             screen.clipped(name.room, |screen| screen.print_px(name.x, name.room.y, &name.text, name.ink, Color::NONE));
         }
         if song.lanes.is_empty() {
-            let lines = ["The song has no lanes yet.", "N makes a pattern here, I imports a sound file, Ctrl+Enter adds a lane, Esc shows the menu."];
+            let keys = "N makes a pattern here, I imports a sound file, Ctrl+Enter adds a lane, Esc shows the menu.";
+            let lines = ["The song has no lanes yet.", keys];
             for (i, line) in (0..).zip(lines) {
                 screen.print_in(layout.body.line(layout.body.rows / 2 - 1 + i), Align::Center, line, theme.dim, Color::NONE);
             }
@@ -126,12 +130,19 @@ impl ArrangeView {
         self.draw_ask(screen, theme, area);
     }
 
-    /// Turns the page when what plays leaves it.
-    fn follow(&mut self, song: &Song, at: f64) {
+    /// Turns the page when what plays leaves it. Who has scrolled or gone elsewhere stays there, until what plays
+    /// comes by or the song is started again.
+    fn follow(&mut self, song: &Song, at: f64, started: bool) {
         let layout = self.layout(song, self.area);
         let span = layout.span();
-        if at < layout.from || at >= layout.from + span * 0.97 {
+        let moved = (self.from - self.drawn_from).abs() > edit::SAME;
+        if at >= layout.from && at < layout.from + span * 0.97 {
+            self.along = true;
+        } else if started || (self.along && !moved) {
             self.from = grid::down((at - span * 0.05).max(0.0), self.step.beats(song).min(span / 4.0));
+            self.along = true;
+        } else {
+            self.along = false;
         }
     }
 

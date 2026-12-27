@@ -110,7 +110,7 @@ impl MachinesView {
             Some(Popup::Type(TextPrompt::new(&title, message, &text), Typing::Value(field)))
         };
         let end = |target| if let Selected::Cable(id) = selected { connect::end_chooser(&song, id, target) } else { None };
-        let kind = if let Selected::Cable(id) = selected { graph::cable(&song, id).map(|c| c.kind.clone()) } else { None };
+        let kind = if let Selected::Cable(id) = selected { song.cable(id).map(|c| c.kind.clone()) } else { None };
         match (field, kind) {
             (Field::Do(cmd), _) => self.run(ctx, cmd),
             (Field::Name, _) => self.run(ctx, crate::commands::Cmd::Rename),
@@ -172,11 +172,11 @@ impl MachinesView {
         match field {
             Field::Gain => {
                 let gain = text::from_db(value()? as f32);
-                ctx.ws.edit("Gain", |song| with_audio(song, id, |g, _| *g = gain))
+                ctx.ws.edit("Gain", |song| Ok(song.set_cable_gain(id, gain)?))
             }
             Field::Pan => {
                 let pan = (value()? as f32 / 100.0).clamp(-1.0, 1.0);
-                ctx.ws.edit("Pan", |song| with_audio(song, id, |_, p| *p = pan))
+                ctx.ws.edit("Pan", |song| Ok(song.set_cable_pan(id, pan)?))
             }
             Field::Low | Field::High => {
                 set_key(ctx, id, field, key()?);
@@ -184,11 +184,11 @@ impl MachinesView {
             }
             Field::Transpose => {
                 let semitones = value()?.clamp(-60.0, 60.0) as i8;
-                ctx.ws.edit("Transpose", |song| with_rule(song, id, |rule| rule.transpose = semitones))
+                ctx.ws.edit("Transpose", |song| graph::change_rule(song, id, |rule| rule.transpose = semitones))
             }
             Field::Curve => {
                 let (x, y) = curve::parse(typed).ok_or_else(|| format!("\"{typed}\" is no pair of percentages such as 75 33"))?;
-                let cable = graph::cable(&song, id).ok_or("that cable is gone")?;
+                let cable = song.cable(id).ok_or("that cable is gone")?;
                 if let Some(Reply::Changed(next)) = transfer(cable).map(|t| self.panel.curve.place(t, x, y)) {
                     set_curve(ctx, id, next);
                 }
@@ -224,10 +224,7 @@ impl MachinesView {
         let free = |n: &u8| song.instrument(*n).is_none();
         let next = match (how, now) {
             (Move::Default, Some(_)) => {
-                ctx.edit("No instrument number", |song| {
-                    graph::drop_number(song, machine.id);
-                    Ok(())
-                });
+                ctx.edit("No instrument number", |song| graph::drop_number(song, machine.id));
                 return;
             }
             (Move::By(by), Some(now)) if by > 0.0 => (now..=255).skip(1).find(free),
@@ -259,10 +256,7 @@ fn set_param(ctx: &mut Ctx, machine: &Machine, param: &Param, plain: f64) {
     let target = ParamTarget { machine: machine.id, param: param.id };
     ctx.link().set_param(target, plain);
     ctx.edit_more(&format!("{} {}", machine.name, param.name), |song| {
-        let machine = song.machine_mut(target.machine).ok_or("that machine is gone")?;
-        let param = machine.params.iter_mut().find(|p| p.id == target.param).ok_or("that parameter is gone")?;
-        param.value = plain;
-        Ok(())
+        Ok(song.set_param(target, plain)?)
     });
 }
 
@@ -280,30 +274,14 @@ fn step_source(ctx: &mut Ctx, machine: &Machine, how: Move) {
     }
 }
 
-fn with_audio(song: &mut Song, id: CableId, change: impl FnOnce(&mut f32, &mut f32)) -> Result<(), String> {
-    graph::change_cable(song, id, |cable| {
-        if let CableKind::Audio { gain, pan, .. } = &mut cable.kind {
-            change(gain, pan);
-        }
-    })
-}
-
-fn with_rule(song: &mut Song, id: CableId, change: impl FnOnce(&mut hum_song::NoteRule)) -> Result<(), String> {
-    graph::change_cable(song, id, |cable| {
-        if let CableKind::Notes { rule, .. } = &mut cable.kind {
-            change(rule);
-        }
-    })
-}
-
 /// In half decibels. Works on every cable; one that carries no sound has no gain.
 pub fn change_gain(ctx: &mut Ctx, song: &Song, id: CableId, how: Move) {
-    let Some(CableKind::Audio { gain, .. }) = graph::cable(song, id).map(|c| &c.kind) else { return };
+    let Some(CableKind::Audio { gain, .. }) = song.cable(id).map(|c| &c.kind) else { return };
     let steps = f64::from(text::GAIN.1 - text::GAIN.0) * 2.0;
     let now = f64::from(text::gain_share(*gain));
     let share = how.share(now, steps, f64::from(text::gain_share(1.0)));
     if (share - now).abs() > 1e-6 {
-        ctx.edit_more("Gain", |song| with_audio(song, id, |gain, _| *gain = text::gain_at(share as f32)));
+        ctx.edit_more("Gain", |song| Ok(song.set_cable_gain(id, text::gain_at(share as f32))?));
     }
 }
 
@@ -311,7 +289,7 @@ pub fn change_gain(ctx: &mut Ctx, song: &Song, id: CableId, how: Move) {
 pub fn set_key(ctx: &mut Ctx, id: CableId, field: Field, key: u8) {
     let label = if field == Field::Low { "Lowest key" } else { "Highest key" };
     ctx.edit_more(label, |song| {
-        with_rule(song, id, |rule| {
+        graph::change_rule(song, id, |rule| {
             if field == Field::Low {
                 (rule.key_low, rule.key_high) = (key, rule.key_high.max(key));
             } else {
@@ -323,16 +301,16 @@ pub fn set_key(ctx: &mut Ctx, id: CableId, field: Field, key: u8) {
 
 fn set_curve(ctx: &mut Ctx, id: CableId, next: Transfer) {
     ctx.edit_more("Curve", |song| {
-        graph::change_cable(song, id, |cable| match &mut cable.kind {
-            CableKind::Notes { rule, .. } => rule.velocity = next,
-            CableKind::Control { transfer, .. } => *transfer = next,
-            CableKind::Audio { .. } => {}
-        })
+        if let Some(CableKind::Notes { .. }) = song.cable(id).map(|c| &c.kind) {
+            graph::change_rule(song, id, |rule| rule.velocity = next)
+        } else {
+            Ok(song.set_transfer(id, next)?)
+        }
     });
 }
 
 fn change_rule(ctx: &mut Ctx, song: &Song, id: CableId, field: Field, how: Move) {
-    let Some(cable) = graph::cable(song, id) else { return };
+    let Some(cable) = song.cable(id) else { return };
     // A large step of keys is an octave.
     let octaves = matches!(field, Field::Low | Field::High | Field::Transpose);
     let how = match how {
@@ -345,7 +323,7 @@ fn change_rule(ctx: &mut Ctx, song: &Song, id: CableId, field: Field, how: Move)
             let share = how.share(f64::from(pan + 1.0) / 2.0, 40.0, 0.5);
             let next = ((share * 2.0 - 1.0) * 100.0).round() as f32 / 100.0;
             if next != *pan {
-                ctx.edit_more("Pan", |song| with_audio(song, id, |_, pan| *pan = next));
+                ctx.edit_more("Pan", |song| Ok(song.set_cable_pan(id, next)?));
             }
         }
         (Field::FromPort | Field::ToPort, CableKind::Audio { from_port, to_port, .. } | CableKind::Notes { from_port, to_port, .. }) => {
@@ -361,7 +339,7 @@ fn change_rule(ctx: &mut Ctx, song: &Song, id: CableId, field: Field, how: Move)
             let next = how.whole(now, 0, (count - 1).max(0), 0);
             if next != now {
                 ctx.edit_more("Port", |song| {
-                    graph::change_cable(song, id, |cable| {
+                    graph::replug(song, id, |cable| {
                         if let CableKind::Audio { from_port, to_port, .. } | CableKind::Notes { from_port, to_port, .. } = &mut cable.kind {
                             *(if from { from_port } else { to_port }) = next as u16;
                         }
@@ -374,14 +352,14 @@ fn change_rule(ctx: &mut Ctx, song: &Song, id: CableId, field: Field, how: Move)
         (Field::Transpose, CableKind::Notes { rule, .. }) => {
             let next = how.whole(rule.transpose.into(), -60, 60, 0) as i8;
             if next != rule.transpose {
-                ctx.edit_more("Transpose", |song| with_rule(song, id, |rule| rule.transpose = next));
+                ctx.edit_more("Transpose", |song| graph::change_rule(song, id, |rule| rule.transpose = next));
             }
         }
         (Field::Channel, CableKind::Notes { rule, .. }) => {
             let next = how.whole(rule.channel.map_or(0, |c| i32::from(c) + 1), 0, 16, 0);
             let next = u8::try_from(next - 1).ok();
             if next != rule.channel {
-                ctx.edit_more("Channel", |song| with_rule(song, id, |rule| rule.channel = next));
+                ctx.edit_more("Channel", |song| graph::change_rule(song, id, |rule| rule.channel = next));
             }
         }
         _ => {}
