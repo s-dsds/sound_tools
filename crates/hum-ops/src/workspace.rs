@@ -45,6 +45,8 @@ pub struct Workspace {
     /// Is told how far a tool is that renders, from 0 to 1, and gives it up by answering false. For a program with
     /// somebody before it: a tool may take a minute.
     pub watch: Option<Box<dyn FnMut(f32) -> bool>>,
+    /// It has answered so. Stays until somebody takes it away: whoever has more calls waiting asks for it.
+    pub gave_up: bool,
     /// What the tools have heard of its machines.
     pub(crate) memory: Memory,
     /// The song as it is on disk, to know whether there is something to save.
@@ -75,6 +77,7 @@ impl Workspace {
             path: None,
             places: Places::default(),
             watch: None,
+            gave_up: false,
             memory: Memory::default(),
             last_edit: None,
             revision: 1,
@@ -212,8 +215,14 @@ impl Workspace {
     /// For the renders of a tool: `work` is given the [`watch`](Self::watch).
     pub(crate) fn watched<T>(&mut self, work: impl FnOnce(&mut Self, &mut dyn FnMut(f32) -> bool) -> T) -> T {
         let mut watch = self.watch.take();
-        let result = work(self, &mut |share| watch.as_mut().is_none_or(|watch| watch(share)));
+        let mut gave_up = false;
+        let result = work(self, &mut |share| {
+            let go_on = watch.as_mut().is_none_or(|watch| watch(share));
+            gave_up |= !go_on;
+            go_on
+        });
         self.watch = watch;
+        self.gave_up |= gave_up;
         result
     }
 
