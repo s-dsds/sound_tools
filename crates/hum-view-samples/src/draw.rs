@@ -4,7 +4,7 @@ use crate::process::CURVES;
 use crate::tools::Tool;
 use crate::{Over, SamplesView};
 use hum_screen::widgets::{panel, List, ListItem};
-use hum_screen::{Align, Cells, Color, Font, Screen, Theme};
+use hum_screen::{Align, Cells, Color, Font, Rect, Screen, Theme};
 use hum_song::{LoopMode, Sample};
 use hum_ui::{piano, Ctx};
 use sample_ops::to_db;
@@ -46,7 +46,13 @@ fn field(s: &mut Screen, t: &Theme, col: i32, row: i32, name: &str, value: &str,
 impl SamplesView {
     pub(crate) fn draw_all(&mut self, ctx: &mut Ctx, s: &mut Screen, area: Cells) {
         s.with_font(Font::Tall, |s| {
-            s.fill_cells(area, ' ', ctx.theme.text, ctx.theme.panel);
+            // Not under the pictures, which have a ground of their own.
+            let (all, pictures) = (s.rect_of(area), self.layout.ground());
+            let right = Rect::new(pictures.right(), pictures.y, all.right() - pictures.right(), pictures.h);
+            let below = Rect::new(all.x, pictures.bottom(), all.w, all.bottom() - pictures.bottom());
+            for rect in [Rect { h: pictures.y - all.y, ..all }, Rect { w: pictures.x - all.x, ..all }, right, below] {
+                s.fill_rect(rect, ctx.theme.panel);
+            }
             self.draw_pool(ctx, s);
             self.draw_title(ctx, s);
             self.draw_pictures(ctx, s);

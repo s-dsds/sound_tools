@@ -81,21 +81,23 @@ fn a_busy_screen_is_drawn_in_no_time() {
     }
     // The stand-in builds new peaks at every question; the real engine keeps them.
     h.ws.edit("Slices", |song| Ok(song.sample_mut(song.samples[0].id).unwrap().slices = (1..200).map(|i| i * 15_000).collect())).unwrap();
-    let mut worst = std::time::Duration::ZERO;
+    // All of it is measured in plain fills of the screen, which are slowed down by other programs just as much.
+    let mut plain = hum_screen::Screen::new(1600, 1000);
+    let mut worst = 0.0f64;
     for zoom in 0..24 {
-        let once = |h: &mut H| {
-            let began = worked();
-            h.draw();
-            worked() - began
-        };
-        let took = (0..8).map(|_| once(&mut h)).min().unwrap();
-        println!("{} {:.2} ms", h.view.place.scale.name(), took.as_secs_f64() * 1000.0);
-        worst = worst.max(took);
+        let began = worked();
+        (0..10).for_each(|_| _ = h.draw());
+        let drawn = worked() - began;
+        (0..10).for_each(|_| std::hint::black_box(&mut plain).clear(h.theme.panel));
+        let filled = worked() - began - drawn;
+        // The harness clears the screen first.
+        let fills = drawn.as_secs_f64() / filled.as_secs_f64().max(1e-6) - 1.0;
+        println!("{:>7} {:6.2} ms, {fills:.1} fills", h.view.place.scale.name(), drawn.as_secs_f64() * 100.0);
+        worst = worst.max(fills);
         let factor = if zoom % 2 == 0 { 0.5 } else { 0.6 };
         h.view.place.scale = h.view.place.scale.zoomed(factor, 1_500_000, 3_000_000);
     }
-    // The goal is 2 ms on a quiet machine; a busy one is slower even so.
-    assert!(worst.as_millis() < 40, "{worst:?}");
+    assert!(worst < 25.0, "{worst}");
 }
 
 #[test]

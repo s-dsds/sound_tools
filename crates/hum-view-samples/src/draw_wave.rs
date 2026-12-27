@@ -71,8 +71,7 @@ impl SamplesView {
     pub(crate) fn draw_pictures(&mut self, ctx: &Ctx, s: &mut Screen) {
         let t = ctx.theme;
         let layout = self.layout;
-        let ground = Rect { y: layout.overview.y, h: layout.wave.bottom() + 4 - layout.overview.y, ..layout.overview };
-        s.fill_rect(ground, t.background);
+        s.fill_rect(layout.ground(), t.background);
         if layout.wave.h < 16 || self.frames == 0 {
             return;
         }
@@ -125,13 +124,14 @@ impl SamplesView {
             s.fill_rect(Rect::new(from, area.y, (x(range.end as f64) - from).max(1), area.h), t.selection());
         }
         let Some(peaks) = &self.wave.mix else { return };
-        let (middle, half) = (area.y + area.h / 2, f64::from(area.h / 2 - 1));
+        let mut columns = Columns::new(area.y + area.h / 2, f64::from(area.h / 2 - 1));
         for i in 0..area.w {
             let at = f64::from(i) * per_px;
             let inside = whole || (area.x + i >= from && area.x + i < to);
             let [low, high] = if per_px >= PEAKS { peaks.range(at, at + per_px, per_px) } else { self.samples(None, at, at + per_px) };
-            column(s, area.x + i, middle, half, low, high, if inside { t.audio } else { t.grid });
+            columns.add(s, area.x + i, low, high, if inside { t.audio } else { t.grid });
         }
+        columns.paint(s);
         if !whole {
             s.vline(from, area.y, area.h, t.dim);
             s.vline(to - 1, area.y, area.h, t.dim);
@@ -176,6 +176,9 @@ impl SamplesView {
                 Some(channel) => self.wave.sides.get(channel).or(self.wave.mix.as_deref()),
                 None => self.wave.mix.as_deref(),
             };
+            let mut columns = Columns::new(middle, half);
+            // Red where it is cut off at full level.
+            let mut cut = Vec::new();
             for i in 0..lane.w {
                 let (from, to) = (scale.frame_at(i), scale.frame_at(i + 1));
                 if from >= self.frames as f64 {
@@ -185,15 +188,16 @@ impl SamplesView {
                     Some(peaks) if scale.per_px >= PEAKS => peaks.range(from, to, scale.per_px),
                     _ => self.samples(channel, from, to),
                 };
-                column(s, lane.x + i, middle, half, low, high, color(lane.x + i));
-                // Red where it is cut off at full level.
+                columns.add(s, lane.x + i, low, high, color(lane.x + i));
                 if low <= -0.9995 {
-                    s.vline(lane.x + i, (middle + half as i32 - 2).min(lane.bottom() - 3), 3, t.record);
+                    cut.push((lane.x + i, (middle + half as i32 - 2).min(lane.bottom() - 3)));
                 }
                 if high >= 0.9995 {
-                    s.vline(lane.x + i, (middle - half as i32).max(lane.y), 3, t.record);
+                    cut.push((lane.x + i, (middle - half as i32).max(lane.y)));
                 }
             }
+            columns.paint(s);
+            cut.into_iter().for_each(|(x, y)| s.vline(x, y, 3, t.record));
         });
     }
 
@@ -358,12 +362,47 @@ impl SamplesView {
     }
 }
 
-/// One pixel of a wave, from its lowest to its highest place.
-#[inline]
-fn column(s: &mut Screen, x: i32, middle: i32, half: f64, low: f32, high: f32, color: Color) {
-    let y = |v: f32| middle - (f64::from(v) * half).round().clamp(-1e5, 1e5) as i32;
-    let (top, bottom) = (y(high), y(low));
-    s.vline(x, top, bottom - top + 1, color);
+/// Columns painted as one block where they overlap: the pixels of a row lie side by side in memory, those of a
+/// column do not, and a wave as high as the screen is mostly the same from one column to the next.
+const BLOCK: usize = 16;
+
+/// A wave on its way to the screen, a pixel at a time from the left.
+struct Columns {
+    middle: i32,
+    half: f64,
+    /// Where the first of `spans` is.
+    left: i32,
+    color: Color,
+    /// Top and bottom of each, the bottom not included.
+    spans: Vec<(i32, i32)>,
+}
+
+impl Columns {
+    fn new(middle: i32, half: f64) -> Self {
+        Self { middle, half, left: 0, color: Color::NONE, spans: Vec::with_capacity(BLOCK) }
+    }
+
+    fn add(&mut self, s: &mut Screen, x: i32, low: f32, high: f32, color: Color) {
+        if self.spans.len() == BLOCK || color != self.color {
+            self.paint(s);
+        }
+        if self.spans.is_empty() {
+            (self.left, self.color) = (x, color);
+        }
+        let y = |v: f32| self.middle - (f64::from(v) * self.half).round().clamp(-1e5, 1e5) as i32;
+        let span = (y(high), y(low) + 1);
+        self.spans.push(span);
+    }
+
+    fn paint(&mut self, s: &mut Screen) {
+        let top = self.spans.iter().map(|span| span.0).max().unwrap_or(0);
+        let bottom = self.spans.iter().map(|span| span.1).min().unwrap_or(0).max(top);
+        s.fill_rect(Rect::new(self.left, top, self.spans.len() as i32, bottom - top), self.color);
+        for (x, (from, to)) in (self.left..).zip(self.spans.drain(..)) {
+            s.vline(x, from, to.min(top) - from, self.color);
+            s.vline(x, from.max(bottom), to - from.max(bottom), self.color);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -387,6 +426,23 @@ mod tests {
     fn numbers_on_the_ruler_have_as_many_digits_as_they_need() {
         assert_eq!([mark(1.0, 0.5, false), mark(0.02, 0.02, false), mark(7.0, 1.0, false)], ["1.0", "0.02", "7"]);
         assert_eq!([mark(65.0, 5.0, false), mark(120.5, 0.5, false), mark(120.0, 4.0, true)], ["1:05", "2:00.5", "120"]);
+    }
+
+    #[test]
+    fn a_wave_in_blocks_is_the_same_as_column_by_column() {
+        let wave = |i: i32| ((i as f32 * 0.31).sin() * 0.9 - 0.4, (i as f32 * 0.17).cos() * 0.5 + 0.6);
+        let (mut blocks, mut single) = (Screen::new(100, 60), Screen::new(100, 60));
+        let mut columns = Columns::new(30, 28.0);
+        for i in 0..100 {
+            let (a, b) = wave(i);
+            let (low, high) = (a.min(b), a.max(b));
+            let color = if (37..71).contains(&i) { Color::WHITE } else { Color::rgb(9, 99, 199) };
+            columns.add(&mut blocks, i, low, high, color);
+            let (top, bottom) = (30 - (f64::from(high) * 28.0).round() as i32, 30 - (f64::from(low) * 28.0).round() as i32);
+            single.vline(i, top, bottom - top + 1, color);
+        }
+        columns.paint(&mut blocks);
+        assert!(blocks.pixels() == single.pixels());
     }
 
     #[test]

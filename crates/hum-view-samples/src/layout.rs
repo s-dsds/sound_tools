@@ -50,6 +50,11 @@ impl Layout {
         }
     }
 
+    /// All pictures with the space between them.
+    pub fn ground(&self) -> Rect {
+        Rect { h: (self.wave.bottom() + 4 - self.overview.y).max(0), ..self.overview }
+    }
+
     /// Everything from the numbers of the slices to the bottom of the wave.
     pub fn pictures(&self) -> Rect {
         Rect { h: self.wave.bottom() - self.flags.y, ..self.flags }
