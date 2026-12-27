@@ -274,18 +274,15 @@ impl Key {
         }
     }
 
-    /// How loud it is now, as a power, and which wheels its contacts are on: for the leakage.
-    pub fn load(&self, levels: &[Glide; BARS], mut each: impl FnMut(usize, f32)) -> f32 {
+    /// Which tones its contacts are on now, and how loud: for the leakage and the busbars.
+    pub fn load(&self, levels: &[Glide; BARS], mut each: impl FnMut(usize, f32)) {
         let env = self.env * self.gain * self.volume.now();
-        let mut power = 0.0;
         for p in self.parts[..self.count].iter().filter(|p| self.contacts[usize::from(p.contact)].closed) {
             let level = levels[usize::from(p.contact)].now() * p.level * env;
             if level > 0.0 {
-                power += level * level;
                 each(usize::from(p.tone), level);
             }
         }
-        power
     }
 
     /// Adds what it lets through to `out`, and its percussion to `struck`. `ring` is how far the

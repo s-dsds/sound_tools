@@ -74,6 +74,8 @@ pub struct Engine {
     pub(crate) reed: Glide,
     pub(crate) leaks: [Glide; WHEELS],
     pub(crate) leaking: [f32; WHEELS],
+    /// How much of each tone all keys together put on the busbars.
+    pub(crate) carried: [f32; combo::TONES],
     /// Semitones: tuning and bend together. `tuned` is what the speeds were made for.
     pub(crate) bend: f32,
     pub(crate) pitch: Glide,
@@ -127,12 +129,14 @@ impl Engine {
             reed: quick,
             leaks: [quick; WHEELS],
             leaking: [0.0; WHEELS],
+            carried: [0.0; combo::TONES],
             bend: 0.0,
             pitch: Glide::new(0.004, sr),
             tuned: None,
             ring: 0.0,
             struck: quick,
-            loading: quick,
+            // Resistors do not take their time; this is only slow enough not to click.
+            loading: Glide::new(0.0015, sr),
             volume: quick,
             gate: Glide::new(0.0012, sr),
             scanner: Scanner::new(sr),

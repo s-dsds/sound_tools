@@ -15,8 +15,9 @@ const GAIN: f32 = 0.105;
 const COMBO_GAIN: f32 = 0.15;
 /// What is left between the valves and full scale, for many keys and a loud speaker.
 const HEADROOM: f32 = 0.55;
-/// The power (one drawbar all the way out is 1) at which the keys begin to rob each other.
-const ROBBING: f32 = 40.0;
+/// The power (one drawbar all the way out is 1) that the busbars never quite carry: near it the
+/// keys rob each other. The spikes of the combo's reeds need more room than the round wheels.
+const ROBBING: [f32; 2] = [15.0, 6.0];
 /// Percussion against one drawbar, normal and soft, and what normal takes off the drawbars.
 const STRUCK: [f32; 2] = [1.5, 0.75];
 const PUSHED_BACK: f32 = 0.71;
@@ -198,11 +199,12 @@ impl Engine {
     fn load(&mut self) {
         let leak = if self.tones.combo { 0.0 } else { self.v[p::LEAK] };
         self.leaking.fill(0.0);
-        let mut power = 0.0;
+        self.carried.fill(0.0);
         for key in self.keys.iter_mut().filter(|k| k.sounding) {
             key.steer(&self.tones);
-            let leaking = &mut self.leaking;
-            power += key.load(&self.levels, |tone, level| {
+            let (leaking, carried) = (&mut self.leaking, &mut self.carried);
+            key.load(&self.levels, |tone, level| {
+                carried[tone] += level;
                 if leak > 0.0 {
                     for (wheel, part) in wheels::neighbours(tone) {
                         leaking[wheel] += level * part * leak;
@@ -213,7 +215,9 @@ impl Engine {
         for (glide, to) in self.leaks.iter_mut().zip(&self.leaking) {
             glide.steer(*to);
         }
-        let gain = if self.tones.combo { COMBO_GAIN } else { GAIN };
-        self.loading.steer(gain / (1.0 + power / ROBBING).sqrt());
+        let (gain, most) = if self.tones.combo { (COMBO_GAIN, ROBBING[1]) } else { (GAIN, ROBBING[0]) };
+        // Keys on the same tone add up in step, so it is the tones that count and not the keys.
+        let power: f32 = self.carried.iter().map(|level| level * level).sum();
+        self.loading.steer(gain / (1.0 + (power / most).powi(2)).sqrt().sqrt());
     }
 }

@@ -392,6 +392,36 @@ mod tests {
     }
 
     #[test]
+    fn what_comes_towards_a_microphone_sounds_higher_by_the_speed_of_the_rotor() {
+        let mut r = Rotary::new(48_000.0);
+        r.steer(Settings { speed: 2, distance: 3.0, ..USUAL });
+        let turns = [400.0, 342.0].map(|rpm| rpm / 60.0 / 48_000.0);
+        for (rotor, way, radius) in [(0, 0, HORN), (1, DRUMS, DRUM)] {
+            // How late each side hears it, a frame apart, for a whole turn.
+            let frames = (1.0 / turns[rotor]) as usize;
+            let late: Vec<[f32; 2]> = (0..=frames)
+                .map(|i| {
+                    r.rotors[rotor].place = i as f64 * turns[rotor];
+                    let shape = r.geometry(0);
+                    [shape.late[way], shape.late[EACH + way]]
+                })
+                .collect();
+            let nearest = |side: usize| (0..frames).min_by(|a, b| late[*a][side].total_cmp(&late[*b][side])).unwrap() as f64 / frames as f64;
+            for side in 0..2 {
+                // Over a few frames, for the lateness is not a double.
+                let steepest = late.windows(65).fold(0.0f32, |m, w| m.max((w[0][side] - w[64][side]) / 64.0));
+                let cents = 1200.0 * (1.0 + f64::from(steepest)).log2();
+                let expected = 1200.0 * (1.0 + TAU * turns[rotor] * 48_000.0 * radius / SOUND).log2();
+                assert!((cents / expected - 1.0).abs() < 0.03, "rotor {rotor}: {cents} cents for {expected}");
+            }
+            // The microphones stand 55 degrees to each side; the horn passes the right one first, the drum the left.
+            let (left, right) = (nearest(0), nearest(1));
+            let (first, last) = if rotor == 0 { (right, left) } else { (left, right) };
+            assert!((first - 55.0 / 360.0).abs() < 0.01 && (last - 305.0 / 360.0).abs() < 0.01, "rotor {rotor}: {left} {right}");
+        }
+    }
+
+    #[test]
     fn switched_off_it_is_a_wire() {
         let [l, r] = heard(Settings { on: false, ..USUAL }, 1000.0);
         assert_eq!(l, r);
