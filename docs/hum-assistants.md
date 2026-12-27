@@ -63,11 +63,53 @@ Keep Hum open and write, for example:
 The assistant reads the song as text (machines, cables, patterns, the arrangement) and can ask for a picture of any
 screen. What exactly it can do is the list of tools of your version of Hum: its program shows them (in Claude Code and
 Codex: `/mcp`), and `hum tools` in a terminal lists those that work on songs. It cannot hear: it goes by what you tell it
-and by what Hum measures. It loads sounds only from the song's folder and from the folders you last used on the files
-screen.
+and by what Hum measures. Which files it may read and write is told below.
 
 Your song stays yours: every change it makes is one step of undo, like your own. What the assistant reads of the song is
 sent to the company that runs it, as everything is that you write to it.
+
+## Which files it may touch
+
+You can open and save anything anywhere, in the window and on the command line. An assistant works behind a fence. It
+holds for every call that comes in through `hum mcp`, no call can take it down, and links and `..` in a name are
+followed before Hum looks at which side of it a file is.
+
+**It reads sound files** only from
+
+- the folder of the open song's sounds (`samples` beside a `song.hum`, `NAME-samples` beside a `NAME.hum`) and the folder
+  `renders` beside it,
+- the folders you last used on the files screen, whatever for, with those inside them, but without anything whose name
+  begins with a dot. The settings file (`~/.config/hum/settings`) lists them, a line `folder = ...` for each; take out
+  the lines you do not want, while Hum is closed.
+
+Other files beside the song are closed to it, and so is the folder you started Hum in. With "raw" it can load any kind of
+file from these folders as sound, a text as well, and so learn what is in it. If you save a song in your home folder, that
+is one of the folders you used: better give your songs a folder of their own.
+
+**It writes** only
+
+- the sounds and renders of the open song, into the two folders named above,
+- songs: the open one into its own file, or under a new name into the folder of the song that you yourself opened or
+  saved last, or into Hum's folder for songs, `~/.local/share/hum/songs` (made when it is first needed). That is also
+  where a song goes that has no file yet, and its renders into `renders` there.
+
+It never writes over the file of another song, nor saves a song where a folder for its sounds or renders is there already
+that is not the song's. It opens songs from the same places as it saves them in, and only if all the sounds that a song
+names lie with it or in the folders you last used. When it is refused, it is told where it may go instead; the rest you
+can do for it by hand.
+
+If you open a song that names a sound file somewhere else, Hum plays it for you as always. The assistant can then measure
+and render the song with that sound in it, but it cannot read, cut or copy the file.
+
+What it can see is not fenced: a picture of the files screen shows the names of the files that are listed there.
+
+Two rules hold for everybody, you included:
+
+- A song never brings a plugin along. Hum loads plugins only from the usual plugin folders and from those you named (on
+  the setup screen, with `--plugins` or in `HUM_PLUGINS`). If a song names a plugin file elsewhere, Hum looks for that
+  plugin in your folders; if it is not there, the machine stays silent and keeps its settings.
+- Hum reads only ordinary files as songs and sounds, no devices and no pipes, and a render is never written over a file
+  that is a sound of the song.
 
 ## Turning it off
 
