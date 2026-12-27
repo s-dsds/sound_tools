@@ -107,7 +107,7 @@ impl DefaultPluginFactory for StripPlugin {
 }
 
 pub struct Shared<'a> {
-    host: HostSharedHandle<'a>,
+    pub(crate) host: HostSharedHandle<'a>,
     pub core: Arc<Core>,
 }
 
@@ -115,7 +115,7 @@ impl<'a> PluginShared<'a> for Shared<'a> {}
 
 pub struct MainThread<'a> {
     shared: &'a Shared<'a>,
-    host: HostMainThreadHandle<'a>,
+    pub(crate) host: HostMainThreadHandle<'a>,
     gui: Gui<Editor>,
     shelf: Shelf<usize>,
 }

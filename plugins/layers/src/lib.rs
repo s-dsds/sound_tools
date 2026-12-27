@@ -4,6 +4,7 @@
 //!
 //! * [`params`]: the automatable controls.
 //! * [`core`]: state shared between host, audio thread and editor; undo; background loading.
+//! * [`sounds`]: the presets, for hosts that list them themselves.
 //! * [`processor`]: the audio thread.
 //! * [`editor`]: the window.
 //!
@@ -16,6 +17,7 @@ pub mod core;
 pub mod editor;
 pub mod params;
 pub mod processor;
+mod sounds;
 
 use crate::core::Core;
 use crate::editor::Editor;
@@ -37,6 +39,7 @@ use clack_plugin::prelude::*;
 use clack_plugin::stream::{InputStream, OutputStream};
 use layers_engine::OUTPUTS;
 use plugin_kit::gui::Gui;
+use plugin_kit::sounds::{PluginSounds, Shelf, SoundsAsPresets};
 use std::ffi::CStr;
 use std::io::{Read, Write};
 use std::sync::Arc;
@@ -62,7 +65,9 @@ impl Plugin for LayersPlugin {
             .register::<PluginNoteName>()
             .register::<PluginParams>()
             .register::<PluginState>()
-            .register::<PluginGui>();
+            .register::<PluginGui>()
+            .register::<PluginSounds>()
+            .register::<SoundsAsPresets>();
     }
 }
 
@@ -100,7 +105,7 @@ impl DefaultPluginFactory for LayersPlugin {
             core.set_waker(Some(Box::new(move || waker.wake())));
             Editor::new(core)
         });
-        Ok(MainThread { shared, host, gui })
+        Ok(MainThread { shared, host, gui, shelf: Shelf::default() })
     }
 }
 
@@ -115,6 +120,7 @@ pub struct MainThread<'a> {
     shared: &'a Shared<'a>,
     host: HostMainThreadHandle<'a>,
     gui: Gui<Editor>,
+    shelf: Shelf<usize>,
 }
 
 impl<'a> PluginMainThread<'a, Shared<'a>> for MainThread<'a> {

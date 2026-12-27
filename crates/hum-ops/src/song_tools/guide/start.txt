@@ -1,0 +1,52 @@
+HOW HUM WORKS
+
+Hum is a tracker whose song is a graph of machines. A song has:
+- machines: instruments that make sound from notes, effects that change sound, and Hum's own (macro, note_hub, midi_in,
+  tape). They have names, and every machine that takes notes has an instrument number in hex (01, 0A).
+- cables between machines. Sound cables have a gain and a pan; note cables can transpose and filter by key; control
+  cables carry one parameter to another through a curve. What has no way over cables to Master is not heard.
+- patterns: rows of notes and parameter values. A pattern has tracks for any machines. It is not longer than you make
+  it: 64 rows at 4 rows in a beat are 4 bars.
+- lanes: what plays when. A lane is a row of clips, one after the other; several lanes play at once. Envelopes on a
+  lane move a parameter or the gain of a cable over the time of the song.
+
+HOW TO WORK
+1. song_read shows what is there. machine_types shows what can be added; machine_read shows a machine's parameters and
+   its sounds (presets).
+2. Write much at once. song_build takes a whole song as one text; pattern_write takes a whole pattern. Do not write note
+   by note.
+3. Read the answers: every change says what is new, with warnings. Warnings are worth more than anything else in them.
+4. You cannot hear. measure renders without a sound and answers in numbers: loudness, peaks, balance. Call it after every
+   larger change, and mend what it finds with cable_set (gains), machine_set and pattern_edit.
+5. Somebody works in the same song. Keep what you were not asked to change. Every call is one undo step; history takes
+   it back. Play the song (transport) only if they ask to hear it.
+
+WHAT IS WRITTEN HOW
+- Names: as on the screen; upper and lower case do not matter. In a text, a name with blanks or signs stands in quotes:
+  "Low Bass"."Osc 1 Level". In an argument that is only a name (pattern=...) quotes are not needed.
+- A parameter is Machine.Parameter: Bass.Cutoff. Its value is in its own unit, as the plugin shows it: 800Hz, 35%, -6dB,
+  Saw, on. A bare number is in that unit too. "default", "min" and "max" work.
+- A cable is From -> To: Drums -> Echo. A second output or input is Drums:2 -> Echo.
+- Notes: C-5 is middle C, MIDI 60. So C-3 is MIDI 36, where drum machines have their kick. Sharps are F#3; there are no
+  flats: Bb is A#.
+- Rows, instrument numbers, volumes and effects are HEX, as on the screen: row 10 is the 17th. Everything else (tempo,
+  lengths in rows, beats, percent) is decimal.
+- Time in the song: b17 is the beginning of bar 17 (bars count from 1), b17+2 two beats later, 64 is beat 64 (beats count
+  from 0). A marker's name works too.
+- Gains are in dB; "off" is silence. Pan goes from -1 (left) to 1 (right).
+
+THE TOOLS
+Reading: song_read, machine_types, machine_read, pattern_read, sample_find, sample_read, measure.
+All at once: song_build. Settings of the song: song_set.
+Machines: machine_add, machine_set, machine_remove; cable_set, cable_remove; modulation_set (one knob moves many).
+Notes: pattern_write, pattern_edit (transpose, humanize, swing and so on), pattern_manage (copy, rename, resize).
+Arrangement: sequence_write (what plays when), automation_write (envelopes).
+Samples: sample_load, sample_edit, instrument_set.
+Else: transport, render, song_open, song_save, history.
+
+GO ON WITH guide topic=
+  pattern     the notation of notes and values. Read it before the first pattern_write
+  effects     the effect commands (slides, retrigger, cuts)
+  song_text   the text of a whole song, for song_build
+  mixing      gains, sends, envelopes and macros, and what the numbers should be
+  styles      jungle, breakbeat rave, gabber, ska, dub, funk, drum and bass: drums, bass and form; topic=dub gives one

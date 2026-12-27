@@ -1,0 +1,36 @@
+# Dub: drums and bass, and a guitar that falls into the echo now and then. One text for all of it, then the mix.
+# Run by tests/assistant.
+
+@song_build mode=new
+song "Skank and Echo" bpm=72
+marker b1 "In"
+marker b9 "Version"
+
+machine Drums type=Pads sound="One Drop" to="Master gain=-6dB, Echo gain=off"
+machine Bass type=Roots sound="Old Flats" to="Master gain=-7dB"
+machine Skank type=Offbeat sound="Rub-a-Dub" to="Master gain=-15dB, Echo gain=off"
+machine Echo type=Dubwise sound="Echo Chamber" Mix=100% to="Master gain=-5dB"
+
+pattern "One Drop" rows=32
+hits Drums   C-3  ....X.......X...
+hits Drums:2 C#3  ....X.......X..o
+hits Drums:3 F#3  X.o.x.o.X.o.x.oo
+line Bass vol=72  G-3*3 G-3 . A#3*3 | C-4*2 . A#3 G-3*4 | . . . . D-3*2 F-3*2 | G-3*6 . .
+end
+pattern Skank rows=32
+line Skank at=02 step=4 gate=1 vol=58  G-4+A#4+D-5 x4 | C-4+D#4+G-4 x4
+end
+
+lane Drums: "One Drop" x8
+lane Skank: Skank x4, rest 6 bars, Skank
+@expect machines Drums, Bass, Skank, Echo
+
+# The throw: open for the last chop of a phrase, closed again before the next.
+@automation_write target="Skank -> Echo" points="b1=off hold b8+3=-4dB hold b9=off hold b16+2=-2dB"
+@automation_write target="Drums -> Echo" points="b1=off hold b12+1=-8dB hold b12+2=off"
+@expect lane Drums
+
+@pattern_edit pattern="One Drop" op=swing amount=57 step=2 columns=["Drums:3"]
+@expect 8 cells
+@song_read
+@expect Skank and Echo

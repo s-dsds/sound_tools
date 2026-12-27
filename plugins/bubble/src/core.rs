@@ -59,6 +59,9 @@ pub struct Core {
     main_thread_notifier: Mutex<Option<Notifier>>,
     values_changed: AtomicBool,
     state_dirty: AtomicBool,
+    /// The user's folder has been read; and the list is another one that the host has not been told of.
+    presets_read: AtomicBool,
+    presets_changed: AtomicBool,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -97,6 +100,8 @@ impl Core {
             main_thread_notifier: Mutex::new(None),
             values_changed: AtomicBool::new(false),
             state_dirty: AtomicBool::new(false),
+            presets_read: AtomicBool::new(false),
+            presets_changed: AtomicBool::new(false),
         })
     }
 
@@ -223,6 +228,11 @@ impl Core {
     /// True once after the sound changed other than by parameters: the project needs saving.
     pub fn take_state_dirty(&self) -> bool {
         self.state_dirty.swap(false, Ordering::AcqRel)
+    }
+
+    /// True once after the list of presets has become another one.
+    pub fn take_presets_changed(&self) -> bool {
+        self.presets_changed.swap(false, Ordering::AcqRel)
     }
 
     /// Drops every callback into the host or the window. Must be called before the plugin library

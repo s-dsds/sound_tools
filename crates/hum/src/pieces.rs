@@ -1,0 +1,151 @@
+//! What the commands without a window are made of: where plugins are, an engine without a sound card, the open song
+//! around it.
+
+use crate::command::{complain, Args, Opt, Stop};
+use hum_engine::{Engine, Plugins};
+use hum_link::Happened;
+use hum_ops::pool::{set_places, Places};
+use hum_ops::{perform, Deed, Workspace};
+use hum_view_misc::Settings;
+use plugin_host::ChildScan;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+/// A plugin file is looked into by this program started anew with this word and the file, so that a plugin that
+/// crashes takes nothing along. Not for people, so no help mentions it.
+pub const SCAN: &str = "--scan-plugin-file";
+
+/// Frames per second, whatever the sound card is set to: a script gives the same files on every computer.
+pub const RATE: u32 = 48_000;
+
+pub const PLUGINS: Opt = Opt {
+    many: true,
+    ..Opt::value("--plugins", "DIR", "look for plugins in this folder, and only in those given like this")
+};
+
+pub const SONG: Opt = Opt::value("--song", "DIR", "the song to work on: its folder, or its file; without it, an empty song");
+
+/// Where plugins are looked for. The names are absolute, for a song remembers the files of its plugins.
+pub fn plugin_folders(args: &Args) -> Vec<PathBuf> {
+    let given: Vec<PathBuf> = args.values(PLUGINS.name).map(PathBuf::from).collect();
+    let folders = if !given.is_empty() {
+        given
+    } else if let Some(named) = std::env::var_os("HUM_PLUGINS").filter(|named| !named.is_empty()) {
+        std::env::split_paths(&named).filter(|path| !path.as_os_str().is_empty()).collect()
+    } else {
+        Settings::load(&Settings::path()).plugin_folders.into_iter().chain(Plugins::default().folders).collect()
+    };
+    folders.into_iter().map(|folder| std::path::absolute(&folder).unwrap_or(folder)).collect()
+}
+
+/// What there is to know about plugins, for an [`Engine`].
+fn plugins(args: &Args) -> Plugins {
+    for folder in args.values(PLUGINS.name).filter(|folder| !Path::new(folder).is_dir()) {
+        complain(&format!("note: there is no folder \"{}\" to look for plugins in.", folder.to_string_lossy()));
+    }
+    let mut plugins = Plugins { folders: plugin_folders(args), ..Plugins::default() };
+    if let Ok(program) = std::env::current_exe() {
+        plugins.scan = Some(ChildScan { program, args: vec![SCAN.into()], timeout: Duration::from_secs(20) });
+    }
+    plugins.catalog = catalog(&plugins.folders);
+    plugins
+}
+
+/// The file that remembers what was found in these folders. A list for each set of folders: one that is updated
+/// for other folders forgets what it knew.
+fn catalog(folders: &[PathBuf]) -> Option<PathBuf> {
+    let mut hasher = DefaultHasher::new();
+    folders.hash(&mut hasher);
+    let cache = cache()?;
+    std::fs::create_dir_all(&cache).ok()?;
+    Some(cache.join(format!("plugins-{:016x}.json", hasher.finish())))
+}
+
+/// Hum's folder for what can be made anew.
+fn cache() -> Option<PathBuf> {
+    let base = std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from).filter(|path| path.is_absolute());
+    let base = base.or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".cache")))?;
+    Some(base.join("hum"))
+}
+
+/// An engine that knows what is installed. No sound card is opened, ever.
+pub fn engine(args: &Args, rate: u32) -> Result<Engine, Stop> {
+    let mut engine = Engine::new(plugins(args), rate);
+    hum_link::Link::rescan(&mut engine).map_err(|why| format!("could not look for plugins: {why}."))?;
+    Ok(engine)
+}
+
+/// The open song of a command, and the folder for the sounds of a song that has no file, which goes with it.
+pub struct Open {
+    pub ws: Workspace,
+    _sounds: Scratch,
+}
+
+/// A song on an engine without a sound card: the one that is named, or an empty one. Names of files that are not
+/// absolute count from `base`, as long as the song has no folder of its own.
+pub fn workspace(args: &Args, song: Option<&Path>, base: &Path, rate: u32) -> Result<Open, Stop> {
+    let mut engine = engine(args, rate)?;
+    // Files that hold no plugin are of interest to "hum plugins" alone.
+    hum_link::Link::happened(&mut engine, &mut Vec::new());
+    let mut ws = Workspace::new(Box::new(engine));
+    let sounds = settle_places(&mut ws, base)?;
+    if let Some(song) = song {
+        open(&mut ws, song)?;
+    }
+    Ok(Open { ws, _sounds: sounds })
+}
+
+/// A folder that is deleted with everything in it when this goes.
+pub struct Scratch(Option<PathBuf>);
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        // Mostly it was never made.
+        if let Some(folder) = &self.0 {
+            let _ = std::fs::remove_dir_all(folder);
+        }
+    }
+}
+
+/// Tells the operations their folders. What an unsaved song keeps on disk is worth nothing once the command has
+/// ended, so it lies in a folder of this process, that lives as long as the answer.
+pub fn settle_places(ws: &mut Workspace, base: &Path) -> Result<Scratch, Stop> {
+    let base = std::path::absolute(base).map_err(|error| format!("\"{}\" is no folder: {error}.", base.display()))?;
+    let sounds = cache().map(|cache| cache.join(format!("command-{}", std::process::id())));
+    let mut places = Places::default();
+    (places.cache, places.samples, places.songs) = (sounds.clone(), vec![base.clone()], Some(base));
+    set_places(ws, places);
+    Ok(Scratch(sounds))
+}
+
+/// Opens a song and tells on standard error what is missing in it.
+pub fn open(ws: &mut Workspace, song: &Path) -> Result<(), Stop> {
+    let said = perform(ws, Deed::OpenSong(song.to_owned()), &mut |_| true)?;
+    if said.contains(',') {
+        complain(&format!("note: {said}"));
+    }
+    tell_news(ws);
+    Ok(())
+}
+
+/// What the engine noticed by itself, such as a plugin that failed: on standard error, for no answer says it.
+pub fn tell_news(ws: &mut Workspace) {
+    let mut news = Vec::new();
+    ws.link().happened(&mut news);
+    for happened in news {
+        match happened {
+            Happened::MachineFailed { machine, why } => {
+                let name = ws.song().machine(machine).map_or("a machine", |machine| &machine.name);
+                complain(&format!("note: {name}: {why}"));
+            }
+            Happened::SampleFailed { sample, why } => {
+                let name = ws.song().sample(sample).map_or("a sample", |sample| &sample.name);
+                complain(&format!("note: sample {name}: {why}"));
+            }
+            Happened::Message(why) => complain(&format!("note: {why}")),
+            _ => {}
+        }
+    }
+}

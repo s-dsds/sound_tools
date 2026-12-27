@@ -142,6 +142,14 @@ fn edits_files_undo_and_previews_leave_the_audio_thread_nothing_to_free() {
         core.collect_garbage();
         assert_eq!(counted(), before, "round {round}");
     }
+    // Every preset, one after the other under a held note.
+    core.press_pointer(36, 0.9);
+    for preset in presets::presets() {
+        core.take_preset(&preset);
+        core.collect_garbage();
+        audio(|| render(&mut player, &core, 700));
+        assert_eq!(counted(), before, "{}", preset.name);
+    }
     core.shutdown();
 }
 
