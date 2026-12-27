@@ -368,6 +368,8 @@ mod tests {
         let mut seen = [false; COUNT];
         for band in 0..4 {
             let all = places(&a, band);
+            let row = tone::places(a.tone, band).iter().map(|p| p.rect.right()).fold(0.0, f32::max);
+            assert!((row - a.tone.right()).abs() < 0.1, "the row under the picture is as wide as it: {row}");
             for (i, p) in all.iter().enumerate() {
                 seen[p.index] = true;
                 let r = p.rect;

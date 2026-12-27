@@ -42,7 +42,7 @@ pub fn places(area: Rect, band: usize) -> Vec<Place> {
     add(42.0, 4.0, EQ_ON, Way::Switch, "EQ", TONE);
     add(116.0, 4.0, first, Way::Number, "Freq", color);
     add(112.0, 4.0, first + 1, Way::Number, "Gain", color);
-    add(area.w - 844.0, 0.0, first + 2, Way::Number, "Width", color);
+    add(area.w - 832.0, 0.0, first + 2, Way::Number, "Width", color);
     // The filters' frequencies are pulled at the curve; their numbers stand at the picture's corners.
     let mut top = plot(area).inset_xy(10.0, 8.0);
     let mut top = top.take_top(20.0);
