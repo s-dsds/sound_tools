@@ -104,16 +104,36 @@ pattern, a range or the song, and recording from any cable. A level on every cab
 | `plugin-host` | Hosting CLAP plugins; the device types | clack |
 | `audio-io` | Sound card output, MIDI input (ALSA at run time) | |
 | `sample-kit`, `sample-ops` | Samples in memory, files, peaks; editing operations | |
-| `hum-song` | The song as data | |
+| `hum-song` | The song as data, and the functions that edit it safely | |
 | `hum-seq` | The sequencer: a song in, timed events for machines out | hum-song, plugin-host (types) |
 | `hum-graph` | Runs devices and cables on the audio thread; meters and taps | plugin-host (types) |
 | `hum-tape` | The Tape device: audio clips from the pool | plugin-host (types), sample-kit |
-| `hum-engine` | Joins the above with plugins and the sound card; live and offline | all of the above |
+| `hum-link` | What the rest of Hum sees of its engine: the trait `Link`, its plain types, and `Fake` for tests | hum-song, sample-kit |
+| `hum-engine` | The engine: implements `Link` by joining seq, graph, tape, plugins and the sound card; live and offline | all of the above |
+| `hum-editors` | A top-level window for each plugin's own editor | plugin-host |
+| `hum-ops` | `Workspace` (the open song, undo, the engine), the deeds beyond an edit (files, sounds, renders), and the tools that the remote control and scripts call | hum-song, hum-link |
+| `hum-mcp` | The remote control's protocol and transport (MCP); knows nothing of songs | |
 | `hum-screen` | Pixel buffer, fonts, text cells, input types, widgets | |
-| `hum-ui`, views | The view contract, and one crate for each view | hum-screen, hum-song |
-| `hum-ops`, `hum-mcp` | The operations; the MCP server and script runner over them | hum-song, hum-engine |
-| `hum` | The program: window, command line | everything |
-| `layers`, `grit`, `raver`, `bubble` | New plugins: sampler, old-sampler effect, rave synth, organ | plugin-kit |
+| `hum-ui` | The contract between a view and the program: `View`, `Ctx`, `Session`, `Action`; `Harness` for tests | hum-screen, hum-ops |
+| `hum-view-pattern`, `-machines`, `-arrange`, `-samples`, `-misc` | The views | hum-ui |
+| `hum-app` | The program around the views: global keys, actions, the window | hum-ui, the views |
+| `hum` | The program's main function and command line: window, render, scripts, remote control | everything |
+| `layers`, `grit`, `raver`, `bubble`, `horns`, `keys` | New plugins: sampler, old-sampler effect, rave synth, organ, horn section, electric keyboards | plugin-kit |
+
+### Who talks to whom
+
+- A **view** never touches the engine's insides or the window. It gets a `Ctx`: the `Workspace` to read and edit the
+  song (`ctx.edit("label", |song| ...)`, using hum-song's functions), the engine as `&mut dyn Link` (play a note,
+  read a level, ask for a plugin's parameters), the `Session` shared by all views (current pattern, instrument,
+  octave, step), and a list of `Action`s for what only the program can do (show another view, ask for a file,
+  carry out a `Deed`).
+- The **engine** is told the whole song after every edit (`Link::set_song`) and finds out by itself what changed.
+  Nothing else tells it anything about the song.
+- A **deed** (`hum_ops::Deed`) is whatever changes more than the song value: reading and writing song files,
+  bringing a sound into the pool, rendering, recording. Views ask for deeds; the program, the remote control and
+  scripts carry them out with the same function, `hum_ops::perform`.
+- The **remote control** and **scripts** call the tools of hum-ops, which work on the same `Workspace`: one tool
+  call is one undo step.
 
 ## How a song plays (for `hum-seq` and `hum-engine`)
 
