@@ -58,6 +58,9 @@ pub struct ArrangeView {
     pub(crate) area: Cells,
     pub(crate) font: Font,
     pub(crate) playing: bool,
+    /// What plays was in sight, so that the view goes on with it, and the first beat that was seen then.
+    pub(crate) along: bool,
+    pub(crate) drawn_from: f64,
 }
 
 impl Default for ArrangeView {
@@ -92,6 +95,8 @@ impl ArrangeView {
             area: Cells::new(0, 1, 100, 40),
             font: Font::Tall,
             playing: false,
+            along: false,
+            drawn_from: 0.0,
         }
     }
 

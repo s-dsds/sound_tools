@@ -3,10 +3,11 @@
 use crate::common::*;
 use hum_link::Status;
 use hum_screen::input::{Key, KeyEvent, Mods, MouseEvent};
-use hum_screen::{Cells, Font, Theme};
+use hum_screen::{Cells, Font, Screen, Theme};
 use hum_song::Song;
-use hum_ui::{FileRequest, Harness, HelpLine, View};
+use hum_ui::{FileRequest, Harness, HelpLine, Session, View};
 use hum_view_misc::*;
+use std::time::Instant;
 
 fn files(folder: &Folder) -> FilesView {
     for name in ["a.wav", "b.wav", "text"] {
@@ -91,28 +92,34 @@ fn no_screen_breaks_on_any_key_at_any_size_with_an_empty_or_a_full_song() {
     }
 }
 
-/// Seconds this thread has had a processor: on a busy machine the clock on the wall says nothing.
-fn worked() -> f64 {
-    let text = std::fs::read_to_string("/proc/thread-self/schedstat").unwrap_or_default();
-    text.split(' ').next().and_then(|time| time.parse::<f64>().ok()).unwrap_or(0.0) / 1e9
+/// Milliseconds the fastest of many rounds takes: the others were held up by something else on the machine.
+fn fastest(mut round: impl FnMut()) -> f64 {
+    let time = |_| {
+        let start = Instant::now();
+        round();
+        start.elapsed().as_secs_f64() * 1000.0
+    };
+    (0..30).map(time).fold(f64::MAX, f64::min)
+}
+
+/// The same for filling the screen with text once, the least any screen can do. A busy machine slows both down.
+fn one_screen_of_text() -> f64 {
+    let mut screen = Screen::new(1600, 1000);
+    let line = "Hum ".repeat(50);
+    fastest(|| (0..62).for_each(|row| _ = screen.print(0, row, &line, Theme::AMBER.text, Theme::AMBER.panel)))
 }
 
 fn time<V: View>(name: &str, view: V) {
     let mut h = Harness::new(view).with_song(band());
     settle(&mut h);
-    let start = worked();
-    for _ in 0..50 {
-        h.draw();
-    }
-    let each = (worked() - start) * 1000.0 / 50.0;
-    println!("{name}: {each:.2} ms a frame");
-    if !cfg!(debug_assertions) {
-        assert!(each < 3.0, "{name} takes {each:.2} ms");
-    }
+    let (least, each) = (one_screen_of_text(), fastest(|| _ = h.draw()));
+    println!("{name}: {each:.2} ms a frame, {:.1} times a screen of text ({least:.2} ms)", each / least);
+    // Generous: on a machine full of compilers both numbers jump about. What is printed counts.
+    assert!(each < least * 40.0, "{name} takes {each:.2} ms, and a screen of text only {least:.2}");
 }
 
 #[test]
-fn a_frame_of_each_screen_takes_little_time() {
+fn a_frame_of_each_screen_costs_a_few_screens_of_text() {
     let folder = Folder::new("time");
     time("files", files(&folder));
     time("setup", setup(&folder));
@@ -120,14 +127,11 @@ fn a_frame_of_each_screen_takes_little_time() {
     time("instruments", InstrumentsView::new());
     time("help", help());
     time("messages", messages());
-    let mut h = Harness::new(messages());
-    let (song, status, session) = (band(), Status::default(), h.session.clone());
-    let start = worked();
-    for _ in 0..100 {
-        let top = Top { view: "Song", song: &song, dirty: true, status: &status, session: &session, level: (0.1, 0.1) };
-        top_line(&mut h.screen, &Theme::AMBER, Cells::new(0, 0, 200, 1), &top);
-    }
-    println!("top line: {:.3} ms", (worked() - start) * 10.0);
+    let mut screen = Screen::new(1600, 1000);
+    let (song, status, session) = (band(), Status::default(), Session::default());
+    let top = Top { view: "Song", song: &song, dirty: true, status: &status, session: &session, level: (0.1, 0.1) };
+    let line = fastest(|| top_line(&mut screen, &Theme::AMBER, Cells::new(0, 0, 200, 1), &top));
+    println!("top line: {line:.3} ms");
 }
 
 #[test]

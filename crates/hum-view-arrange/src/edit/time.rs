@@ -29,10 +29,14 @@ pub fn remove_time(song: &mut Song, only: Option<LaneId>, at: f64, length: f64) 
     let after = at + length;
     let inside = |beat: f64| beat >= at - SAME && beat < after - SAME;
     let up = |beat: f64| if beat >= after - SAME { beat - length } else { beat.min(at) };
+    let mut shorter = Vec::new();
     for lane in lanes_mut(song, only)? {
         lane.clips.retain(|clip| !inside(clip.start));
         for clip in &mut lane.clips {
             let end = up(end(clip));
+            if clip.start < at && end - clip.start < clip.length - SAME {
+                shorter.push(clip.id);
+            }
             clip.start = if clip.start < at { clip.start } else { up(clip.start) };
             clip.length = (end - clip.start).max(LEAST);
         }
@@ -41,6 +45,7 @@ pub fn remove_time(song: &mut Song, only: Option<LaneId>, at: f64, length: f64) 
             envelope.points.iter_mut().filter(|point| point.at > at).for_each(|point| point.at -= length);
         }
     }
+    fit_fades(song, &shorter);
     if only.is_none() {
         song.markers.retain(|marker| !inside(marker.at));
         song.markers.iter_mut().filter(|marker| marker.at > at).for_each(|marker| marker.at -= length);
