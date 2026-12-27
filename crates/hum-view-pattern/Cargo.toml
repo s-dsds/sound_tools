@@ -1,0 +1,15 @@
+[package]
+name = "hum-view-pattern"
+description = "The pattern editor of Hum."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+hum-ui = { path = "../hum-ui" }
+hum-song = { path = "../hum-song" }
+hum-link = { path = "../hum-link" }
+hum-screen = { path = "../hum-screen" }
+sample-kit = { path = "../sample-kit" }
+

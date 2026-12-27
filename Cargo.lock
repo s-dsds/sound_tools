@@ -500,6 +500,61 @@ dependencies = [
 ]
 
 [[package]]
+name = "hum-view-arrange"
+version = "0.1.0"
+dependencies = [
+ "hum-link",
+ "hum-screen",
+ "hum-song",
+ "hum-ui",
+ "sample-kit",
+]
+
+[[package]]
+name = "hum-view-machines"
+version = "0.1.0"
+dependencies = [
+ "hum-link",
+ "hum-screen",
+ "hum-song",
+ "hum-ui",
+ "sample-kit",
+]
+
+[[package]]
+name = "hum-view-misc"
+version = "0.1.0"
+dependencies = [
+ "hum-link",
+ "hum-screen",
+ "hum-song",
+ "hum-ui",
+ "sample-kit",
+]
+
+[[package]]
+name = "hum-view-pattern"
+version = "0.1.0"
+dependencies = [
+ "hum-link",
+ "hum-screen",
+ "hum-song",
+ "hum-ui",
+ "sample-kit",
+]
+
+[[package]]
+name = "hum-view-samples"
+version = "0.1.0"
+dependencies = [
+ "hum-link",
+ "hum-screen",
+ "hum-song",
+ "hum-ui",
+ "sample-kit",
+]
+
+[[package]]
 name = "imgref"
 version = "1.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
