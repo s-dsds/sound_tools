@@ -89,7 +89,8 @@ impl Editor {
 
         let held = self.telemetry.limit_reduction;
         let mut head = Rect::new(card.x + 100.0, card.y + 8.0, card.w - 108.0, 22.0);
-        let text = if on { format!("-{held:.1} dB") } else { "off".to_owned() };
+        let held = if held < 0.05 { "0.0 dB".to_owned() } else { format!("-{held:.1} dB") };
+        let text = if on { held } else { "off".to_owned() };
         ui.p.text_in(head.take_right(60.0), &text, Text::new(t.font_small, t.text_dim).align(Align::Right));
 
         // Grabbed near the line it is the ceiling, elsewhere the drive.
