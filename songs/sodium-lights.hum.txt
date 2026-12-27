@@ -1,5 +1,17 @@
 # Sodium Lights: early gabber with a tune. F# minor, 184 BPM, the last part a tone up.
 #
+#   b1   the tune in thirds through the old sampler, pad; hats and a snare roll from b9
+#   b17  the kick; b25 stabs on the off-beats      b33  second tune, claps, the long kick in the changes
+#   b49  break-down: the tune alone, wide; b57 the climb   b65  everything, with the ride
+#   b81  a tone up (G# minor)                      b97  out, ending on a long chord
+#
+# What only a modular tracker does here:
+#   - the tune is written once, into a note hub (Anthem): it plays the lead, and the saws an octave higher;
+#   - the cables are drawn over time: the lead goes through the old sampler (Crush) in the intro and comes out
+#     clean at b17, the saws are switched in by section, the echo is opened for throws;
+#   - one knob (Blaze.Open) opens the lead's filter and drive, the pad and the echo's repeats by different rules;
+#   - both kicks are a key that ducks everything else (Music).
+#
 #   hum run songs/sodium-lights.hum.txt --save out/sodium-lights
 #
 # The script makes the whole song from nothing: the kick is a sine of Raver rendered to a sample and driven into
@@ -17,9 +29,9 @@ Room type=Dubwise sound="Small Room" to="Desk gain=-6dB"
 Crush type=Grit sound="Screaming lead, dirtier" to="Music gain=-4dB"
 Source type=Raver sound="Clean Deep Kick"
 Drums type=Pads sound="Synthetic" to="Desk gain=5dB, Room gain=-12dB"
-Lead type=Raver sound="Detuned Lead" Unison=5 to="Music gain=-4dB, Crush gain=-6dB, Echo gain=-14dB"
+Lead type=Raver sound="Detuned Lead" Unison=5 to="Music gain=-2.5dB, Crush gain=-6dB, Echo gain=-14dB"
 Sparkle type=Raver sound="Trance Saws" Unison=4 to="Music gain=-12dB, Echo gain=-18dB"
-Stab type=Raver sound="Saw Pluck" to="Music gain=-7dB, Echo gain=-18dB"
+Stab type=Raver sound="Saw Pluck" to="Music gain=-9dB, Echo gain=-18dB"
 Pad type=Raver sound="Wide Pad" Unison=4 to="Music gain=-14dB"
 Anthem type=note_hub
 
@@ -49,7 +61,7 @@ Dive -> Music:2
 @machine_set machine=Stab params={"Amp Decay": "170ms", "Amp Release": "90ms", "Cutoff": "900Hz", "Filter Envelope": "3.4oct", "Distortion": "Tube", "Distortion Drive": "14dB"}
 @machine_set machine=Lead params={"Cutoff": "7000Hz", "Amp Release": "90ms"}
 @machine_set machine=Music params={"Mono Bass": "On", "High-pass": "24 dB", "High-pass Freq": "170Hz", "Low Mid Freq": "500Hz", "Low Mid Gain": "-3dB", "High Mid Freq": "3000Hz", "High Mid Gain": "2dB", "High Freq": "8000Hz", "High Gain": "4dB", "Threshold": "-24dB", "Ratio": "5", "Release": "150ms", "Make-up": "4dB"}
-@machine_set machine=Desk params={"Limiter Drive": "11dB"}
+@machine_set machine=Desk params={"Limiter Drive": "12.5dB"}
 
 # --- the tune, in thirds; F#m, D, A, E, two bars each ---
 @pattern_write pattern=TuneA rows=128
@@ -208,6 +220,10 @@ line Drums:2 at=70 once D-3/28 . D-3/30 . D-3/34 . D-3/38 . D-3/40/QA3 D-3/48/QA
 @pattern_write pattern=StabTurn
 line Stab at=70 once step=2 . D#4+G-4+A#4/5A . D#4+G-4+A#4/66 D#4+G-4+A#4/6E D#4+G-4+A#4/74 . D#4+G-4+A#4/7F
 
+# One long kick on its own says that the floor is going away.
+@pattern_write pattern=DiveOne rows=16
+line Dive at=00 once F#2
+
 # The players' hands: nothing the same twice.
 @pattern_edit pattern=TuneA op=humanize amount=8 seed=3
 @pattern_edit pattern=TuneA2 op=humanize amount=8 seed=37
@@ -227,14 +243,14 @@ line Stab at=70 once step=2 . D#4+G-4+A#4/5A . D#4+G-4+A#4/66 D#4+G-4+A#4/6E D#4
 lane Tune: TuneA x2, TuneA, TuneA2, TuneB x2, TuneA, TuneB, TuneB, TuneTurn, TuneAUp, TuneBUp, TuneAUp len=16, TuneEnd
 lane Pad: PadA x2, rest 128, PadA x2, rest 64, PadUp, PadUp, rest 16, PadEnd
 lane Stab: rest 96, StabA, StabB, StabA, rest 64, StabA, StabTurn, StabAUp, StabBUp, StabAUp len=16, StabEnd
-lane Kick: rest 32, KickIn, KickA, KickA2, KickB x2, rest 64, KickB, KickTurn, KickAUp, KickBUp, KickAUp len=16, KickEnd
+lane Kick: rest 32, KickIn, KickA, KickA2, KickB x2, DiveOne, rest 60, KickB, KickTurn, KickAUp, KickBUp, KickAUp len=16, KickEnd
 lane Drums: rest 32, Hats, Beat x2, BeatClap x2, rest 32, Climb, BeatRide, BeatTurn, BeatRide x2, Hats len=16
-lane Crash: at b17 Crash, at b33 Crash, at b65 Crash, at b81 Crash, at b89 Crash, at b97 Crash, at b104 Crash
+lane Crash: at b17 Crash, at b33 Crash, at b49 Crash, at b65 Crash, at b81 Crash, at b89 Crash, at b97 Crash, at b104 Crash
 @song_set markers="b1 Intro\nb17 \"The Kick\"\nb33 \"Second Tune\"\nb49 \"Break Down\"\nb65 \"All Lamps\"\nb81 \"A Tone Up\"\nb97 Out"
 
 # --- the cables are played over time ---
 # The intro is the tune through the old sampler only; at bar 17 it comes out clean.
-@automation_write target="Lead -> Music" points="b1=off hold b17=-4dB hold"
+@automation_write target="Lead -> Music" points="b1=off hold b17=-2.5dB hold"
 @automation_write target="Lead -> Crush" points="b1=-10dB b17=-3dB hold b17+0.1=off hold b97=off hold b101=-5dB"
 # The saws an octave up are only in the second tune, the break-down and after.
 @automation_write target="Sparkle -> Music" points="b1=off hold b33=-16dB hold b49=-8dB hold b65=-12dB hold b81=-9dB hold b97=off hold"
@@ -242,7 +258,7 @@ lane Crash: at b17 Crash, at b33 Crash, at b65 Crash, at b81 Crash, at b89 Crash
 @automation_write target="Lead -> Echo" points="b1=-18dB hold b31=-18dB b32+3=-5dB hold b33=-18dB hold b49=-10dB b63=-6dB b65=-18dB hold b79=-18dB b80+3=-5dB hold b81=-16dB hold b102=-12dB b104=-4dB"
 @automation_write target="Stab -> Echo" points="b1=-20dB hold b40+2=-7dB hold b41=-22dB hold b72+2=-7dB hold b73=-22dB hold b96+2=-6dB hold b97=-22dB"
 # The intro is quiet and the break-down stands back, so that the kick is the loud thing.
-@automation_write target="Music -> Desk" points="b1=-15dB b9=-15dB b15=-12dB b17=0dB hold b49=-12dB b57=-14dB b63+3=-10dB b65=0dB hold b97=-2dB b101=-9dB b105=-13dB"
+@automation_write target="Music -> Desk" points="b1=-15dB b9=-15dB b15=-12dB b17=0dB hold b49=-12dB b57=-14dB b63+3=-10dB b65=0dB hold b97=-2dB b101=-7dB b105=-9dB"
 # The kick strip fades up into the drop: the first kicks are far away.
 @automation_write target="Boom -> Desk" points="b9=-18dB b15=-8dB b17=0dB hold"
 
@@ -253,7 +269,7 @@ Lead."Filter Drive" 0%=10% 100%=65%
 Lead."Amp Release" 0%=260ms 100%=90ms
 Echo."Tape Echo: Repeats" 0%=35% 60%=45% 100%=68%
 Pad.Cutoff 0%=700Hz 100%=4500Hz
-@automation_write target=Blaze.Open points="b1=15% b17=60% hold b17+0.1=75% hold b49=10% b57=40% b65=100% hold b65+0.1=75% hold b81=90% hold b97=75% b104=15%"
+@automation_write target=Blaze.Open points="b1=15% b17=60% hold b17+0.1=75% hold b49=10% b57=40% b65=100% hold b65+0.1=75% hold b81=90% hold b97=75% b101=40% b104+2=70%"
 
 @song_save path=/tmp/claude-1000/s/072286526163/scratchpad/daw/out/songs/sodium-lights/sodium-lights.hum overwrite=true
 @render file=sodium-lights.wav tail=4 overwrite=true
