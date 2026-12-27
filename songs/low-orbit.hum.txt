@@ -106,7 +106,7 @@ Hits:3 -> Duck:2 gain=-2dB
 Chop -> Master gain=off
 Chop -> Slim gain=0dB
 Stabs -> Master gain=off
-Stabs -> Desk gain=-7dB
+Stabs -> Desk gain=-5dB
 Stabs -> Echo gain=-14dB
 Stabs -> Tank gain=-14dB
 Throws -> Master gain=off
@@ -340,13 +340,13 @@ at b104 "Swell In"
 
 # Far away at both ends and in the middle, close where it counts; the break louder where it is alone.
 @automation_write target=Orbit.Far points="b1=100% b9=80% b16=45% hold b17=0% hold b53=100% b64=45% hold b65=0% hold b97=0% b105=100%"
-@automation_write target="Slim -> Crush" points="b1=-3dB hold b17=-6dB hold b39=0dB hold b41=-6dB hold b53=-3dB hold b65=-6dB hold b80=0dB hold b81=-6dB hold b97=-5dB"
+@automation_write target="Slim -> Crush" points="b1=-3dB hold b17=-3.5dB hold b39=+1dB hold b41=-3.5dB hold b53=-3dB hold b65=-3.5dB hold b80=+1dB hold b81=-3.5dB hold b97=-5dB"
 # Under the hits the break has no lows; alone it gets its own kick back.
 @automation_write target=Slim."High-pass Freq" points="b1=250Hz b16=120Hz hold b17=140Hz hold b39=30Hz hold b41=140Hz hold b53=300Hz b64=120Hz hold b65=140Hz hold b80=30Hz hold b81=140Hz hold b101=140Hz b105=400Hz"
 # The rides at the ends and in the middle: a drop is only as heavy as what stands before it is light.
 @automation_write target="Drums -> Desk" points="b1=-16dB b9=-13dB b16+3=-9dB hold b17=-1dB hold b49=-17dB b57=-13dB b64+3=-9dB hold b65=-1dB hold b97=-3dB b105=-8dB"
 
-@automation_write target="Duck -> Desk" points="b1=-14dB b16+3=-10dB hold b17=-3dB hold b57=-15dB b64+3=-10dB hold b65=-3dB hold b97=-8dB hold b105=-9dB b106=-34dB"
+@automation_write target="Duck -> Desk" points="b1=-14dB b16+3=-10dB hold b17=-1.5dB hold b57=-15dB b64+3=-10dB hold b65=-1.5dB hold b97=-8dB hold b105=-9dB b106=-34dB"
 
 # The echo is shut but for single snares and chords. In bar 32 it is all there is.
 @automation_write target="Drums -> Echo" points="b1=off hold b24+3=-8dB hold b25=off hold b31+3=+2dB hold b32=off hold b38+3=-6dB hold b39=off hold b48+3=-4dB hold b49=off hold b72+2=-8dB hold b73=off hold b79+3=0dB hold b80=off hold b88+2=-8dB hold b89=off hold b96+2=-5dB hold b97=off"
