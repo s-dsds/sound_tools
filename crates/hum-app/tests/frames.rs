@@ -6,7 +6,7 @@ use common::{put, Rig};
 use hum_app::{App, Pump};
 use hum_link::Point;
 use hum_ops::Workspace;
-use hum_screen::input::{Key, KeyEvent, MouseEvent};
+use hum_screen::input::{Key, KeyEvent, MouseButton, MouseEvent, MouseKind};
 use hum_screen::{Cells, Screen};
 use hum_ui::{Action, Session, Which};
 use std::cell::Cell;
@@ -150,6 +150,34 @@ fn the_view_gets_its_area_at_any_size_and_the_same_with_the_mouse() {
         rig.app.mouse(&MouseEvent::moved(3, 20));
         assert_eq!(rig.probe.seen().mouse_area, Some(area), "at {width} by {height}");
     }
+}
+
+#[test]
+fn the_marks_in_the_top_line_are_switched_and_turned_with_the_mouse() {
+    let mut rig = Rig::new("top-line");
+    let mut screen = Screen::new(1600, 1000);
+    rig.app.draw(&mut screen);
+    let on = |word: &str| screen.find(word).map(|(col, row)| (col * 8 + 4, row * 16 + 8)).unwrap();
+    let (follow, record) = (rig.app.session().follow, rig.app.session().record);
+    let click = |rig: &mut Rig, (x, y)| {
+        rig.app.mouse(&MouseEvent::down(x, y));
+        rig.app.mouse(&MouseEvent { kind: MouseKind::Up(MouseButton::Left), ..MouseEvent::moved(x, y) });
+    };
+    click(&mut rig, on("Follow"));
+    click(&mut rig, on("● Rec"));
+    assert_eq!((rig.app.session().follow, rig.app.session().record), (!follow, !record));
+    let turn = |rig: &mut Rig, (x, y), by| {
+        rig.app.mouse(&MouseEvent { kind: MouseKind::Wheel { x: 0.0, y: by }, ..MouseEvent::moved(x, y) });
+    };
+    let (octave, step) = (rig.app.session().octave, rig.app.session().step);
+    turn(&mut rig, on("Octave"), 1.0);
+    turn(&mut rig, on("Step"), 1.0);
+    assert_eq!((rig.app.session().octave, rig.app.session().step), (octave + 1, step + 1));
+    turn(&mut rig, on("Octave"), -1.0);
+    (0..200).for_each(|_| turn(&mut rig, on("Step"), -1.0));
+    assert_eq!((rig.app.session().octave, rig.app.session().step), (octave, 0));
+    click(&mut rig, on("Instrument"));
+    assert_eq!(rig.app.in_front(), Which::Instruments);
 }
 
 #[test]

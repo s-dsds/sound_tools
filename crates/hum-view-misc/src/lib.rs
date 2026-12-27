@@ -32,4 +32,4 @@ pub use messages::MessagesView;
 pub use settings::Settings;
 pub use setup::SetupView;
 pub use song::SongView;
-pub use top::{status_line, top_line, Top};
+pub use top::{status_line, top_line, Top, TopSpot};

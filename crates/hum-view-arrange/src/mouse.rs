@@ -5,6 +5,7 @@ use crate::drag::{Drag, Grab, Spot, DEAD};
 use crate::edit;
 use crate::grid;
 use crate::layout::{Layout, Slot};
+use crate::pictures::pieces;
 use crate::state::{ArrangeView, Mark};
 use hum_screen::input::{MouseButton, MouseEvent, MouseKind};
 use hum_screen::widgets::Reply;
@@ -25,7 +26,8 @@ pub enum Under {
     /// The far edge of a lane's name, by which the lane is made larger.
     LaneEdge(LaneId),
     Point { envelope: EnvelopeId, index: usize },
-    Line(EnvelopeId),
+    /// A line, and the place in the list that a point made there gets.
+    Line { envelope: EnvelopeId, index: usize },
     Clip(ClipId, Part),
     Empty,
 }
@@ -117,21 +119,31 @@ impl ArrangeView {
         if !layout.px(slot.lines).contains(x, y) {
             return None;
         }
-        let mut envelopes: Vec<_> = song.lanes[slot.index].envelopes.iter().filter(|envelope| envelope.shown).collect();
-        envelopes.sort_by_key(|envelope| Some(envelope.id) != self.envelope);
-        let close = |(px, py): (i32, i32)| (px - x).abs() <= NEAR + 1 && (py - y).abs() <= NEAR + 1;
-        for envelope in &envelopes {
-            let point = |point: &hum_song::Point| close(layout.point(slot, point.at, point.value));
-            if let Some(index) = envelope.points.iter().rposition(point) {
-                return Some(Under::Point { envelope: envelope.id, index });
-            }
-        }
-        let beat = layout.beat_at(x, y);
-        envelopes.iter().find_map(|envelope| {
-            let line = layout.px_of_value(slot, edit::value_at(&envelope.points, beat)?);
-            let off = (if layout.across { y } else { x }) - line;
-            (off.abs() <= NEAR).then_some(Under::Line(envelope.id))
-        })
+        // Over clips no more is taken away from them than has to be; beside the lane there is nothing else to hit.
+        let reach = if layout.across { NEAR + 1 } else { 2 * NEAR + 1 };
+        let envelopes = || song.lanes[slot.index].envelopes.iter().filter(|envelope| envelope.shown);
+        let points = envelopes().flat_map(|envelope| {
+            envelope.points.iter().enumerate().map(|(index, point)| {
+                let (px, py) = layout.point(slot, point.at, point.value);
+                let off = (px - x).abs().max((py - y).abs());
+                (f64::from(off), envelope.id, Under::Point { envelope: envelope.id, index })
+            })
+        });
+        let lines = envelopes().flat_map(|envelope| {
+            pieces(layout, slot, &envelope.points).into_iter().map(|piece| {
+                let under = Under::Line { envelope: envelope.id, index: piece.from.map_or(0, |from| from + 1) };
+                (distance((x, y), piece.ends), envelope.id, under)
+            })
+        });
+        self.closest(points, reach).or_else(|| self.closest(lines, reach))
+    }
+
+    /// Of several that are close enough the closest, but rather the one that is edited.
+    fn closest(&self, found: impl Iterator<Item = (f64, EnvelopeId, Under)>, reach: i32) -> Option<Under> {
+        let favour = |id| if Some(id) == self.envelope { f64::from(NEAR) } else { 0.0 };
+        let close = found.filter(|(off, ..)| *off <= f64::from(reach)).map(|(off, id, under)| (off - favour(id), under));
+        // Of points in the same place the last: it can be pulled on.
+        close.reduce(|best, next| if next.0 <= best.0 { next } else { best }).map(|(_, under)| under)
     }
 
     fn press(&mut self, ctx: &mut Ctx, song: &Song, layout: &Layout, spot: Spot, event: &MouseEvent) {
@@ -171,10 +183,10 @@ impl ArrangeView {
                 self.envelope = Some(envelope);
                 Grab::Point { envelope, index }
             }
-            Under::Line(envelope) => {
+            Under::Line { envelope, index } => {
                 self.go(ctx, spot.lane, beat);
                 self.envelope = Some(envelope);
-                Grab::NewPoint(envelope)
+                Grab::NewPoint { envelope, index }
             }
             Under::Clip(id, part) => {
                 lead = Some(id);
@@ -230,7 +242,7 @@ impl ArrangeView {
                 (self.clicked, self.envelope) = (Some(id), None);
             }
             Under::Clip(..) => {}
-            Under::Line(envelope) => {
+            Under::Line { envelope, .. } => {
                 self.go(ctx, spot.lane, beat);
                 self.envelope = Some(envelope);
             }
@@ -299,7 +311,7 @@ impl ArrangeView {
 
     fn let_go(&mut self, ctx: &mut Ctx) -> bool {
         let Some(drag) = self.drag.take() else { return false };
-        if !drag.moved && !matches!(drag.grab, Grab::NewPoint(_)) {
+        if !drag.moved && !matches!(drag.grab, Grab::NewPoint { .. }) {
             match drag.lead {
                 // Shift was held: one clip more, or one less.
                 Some(id) if drag.step.is_none() => self.pick(id),
@@ -322,6 +334,9 @@ impl ArrangeView {
             return true;
         }
         if let Some((new, by)) = ctx.edit(drag.label(), |song| drag.apply(song)) {
+            if let Grab::Point { .. } | Grab::NewPoint { .. } = &drag.grab {
+                ctx.session.beat = by;
+            }
             if let Grab::Clips { ids, .. } = &drag.grab {
                 ctx.session.beat = (ctx.session.beat + by).max(0.0);
                 ctx.session.lane = drag.now.lane.or(ctx.session.lane);
@@ -354,6 +369,14 @@ fn spot(layout: &Layout, event: &MouseEvent) -> Spot {
     let slot = layout.slot_at(event.x, event.y);
     let value = slot.map_or(0.0, |slot| layout.value_at(slot, event.x, event.y));
     Spot { x: event.x, y: event.y, beat: layout.beat_at(event.x, event.y), lane: slot.map(|slot| slot.id), value }
+}
+
+/// How far a pixel is from a straight line, in pixels.
+fn distance((x, y): (i32, i32), (a, b): ((i32, i32), (i32, i32))) -> f64 {
+    let (dx, dy) = (f64::from(b.0) - f64::from(a.0), f64::from(b.1) - f64::from(a.1));
+    let (px, py) = (f64::from(x) - f64::from(a.0), f64::from(y) - f64::from(a.1));
+    let along = ((px * dx + py * dy) / (dx * dx + dy * dy).max(1.0)).clamp(0.0, 1.0);
+    (px - along * dx).hypot(py - along * dy)
 }
 
 /// Beats of one step of the scroll bar.

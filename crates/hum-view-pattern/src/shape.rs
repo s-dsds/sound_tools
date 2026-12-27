@@ -63,7 +63,7 @@ impl PatternView {
                 self.show_pattern(ctx, new);
                 return;
             }
-            Command::ChoosePattern => return self.ask_pattern(ctx),
+            Command::ChoosePattern => return self.ask_pattern(ctx, ctx.session.pattern),
             _ => {}
         }
         let Some((song, id)) = self.open(ctx) else {
