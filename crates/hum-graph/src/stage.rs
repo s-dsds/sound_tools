@@ -8,6 +8,7 @@ use crate::{AudioCable, CableKey, NodeDevice, NodeId, NodeSpec, NoteCable, Plan,
 use plugin_host::{AudioBuffers, EventList};
 use std::collections::HashMap;
 use std::ops::Range;
+use std::sync::atomic::Ordering::Relaxed;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -53,6 +54,10 @@ pub(crate) struct Body {
     pub peaks: Box<[[f32; 2]]>,
     /// From outside, for the present block.
     pub given: EventList,
+    /// So many of these came in earlier blocks, while the stage with this node was waiting.
+    pub early: usize,
+    /// The node did not run yet.
+    pub fresh: bool,
     /// What the device sent in the present block, and where the present piece begins in it.
     pub sent: EventList,
     pub sent_before: usize,
@@ -85,6 +90,8 @@ pub(crate) struct Input {
     pub loud: bool,
     /// All of the buffer is zero.
     pub blank: bool,
+    /// So much arrived that the sum may not be a number.
+    pub huge: bool,
 }
 
 pub(crate) struct Wire {
@@ -282,9 +289,11 @@ impl Body {
             due: 0,
             inputs: AudioBuffers::new(&vec![2; inputs], settings.max_frames),
             outputs: AudioBuffers::new(&vec![2; outputs], settings.max_frames),
-            arrived: vec![Input { loud: false, blank: true }; inputs].into(),
+            arrived: vec![Input { loud: false, blank: true, huge: false }; inputs].into(),
             peaks: vec![[0.0; 2]; outputs].into(),
             given: EventList::with_capacity(settings.events),
+            early: 0,
+            fresh: true,
             sent: EventList::with_capacity(settings.events),
             sent_before: 0,
             present: ramp(0.0),
@@ -304,10 +313,12 @@ impl Body {
         self.device = old.device.take();
         self.next = old.next.take();
         self.due = old.due;
+        self.fresh = old.fresh;
         std::mem::swap(&mut self.given, &mut old.given);
         std::mem::swap(&mut self.sent, &mut old.sent);
         (self.present, self.dry, self.open) = (old.present, old.dry, old.open);
         (self.failing, self.broken, self.spent) = (old.failing, old.broken, old.spent);
+        self.meter.failing.store(self.failing, Relaxed);
     }
 }
 
