@@ -255,3 +255,47 @@ fn a_capture_that_finds_nothing_new_is_no_step_and_leaves_what_could_be_brought_
     ws.capture("Sound");
     assert_eq!((ws.undo_label(), ws.redo_label(), ws.revision()), (None, Some("Title"), revision));
 }
+
+/// What `work` panics with, as the caller of a tool catches it.
+fn panics(work: impl FnOnce()) -> &'static str {
+    let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work));
+    caught.unwrap_err().downcast_ref::<&str>().copied().unwrap()
+}
+
+#[test]
+fn a_tool_that_panics_leaves_the_next_edits_to_the_user() {
+    let mut ws = workspace();
+    ws.edit_more("Title", |song| Ok(song.title = "One".into())).unwrap();
+    let why = panics(|| {
+        ws.by_tool(|ws| {
+            ws.by_tool(|ws| ws.settle());
+            assert_eq!(ws.hand, Hand::Tool, "the inner one gives back the outer hand");
+            panic!("broken")
+        })
+    });
+    assert_eq!(why, "broken", "whoever catches it hears why");
+    ws.edit_more("Title", |song| Ok(song.title = "Two".into())).unwrap();
+    assert_eq!(ws.undo_steps().iter().map(|step| step.by).collect::<Vec<_>>(), [Hand::User], "one stream, by one hand");
+}
+
+#[test]
+fn edits_made_together_that_panic_leave_song_history_and_revision_as_they_were() {
+    let mut ws = workspace();
+    ws.edit("Title", |song| Ok(song.title = "One".into())).unwrap();
+    ws.undo();
+    let (song, revision) = (ws.song().clone(), ws.revision());
+    panics(|| {
+        let both = |ws: &mut Workspace| {
+            ws.edit("Author", |song| Ok(song.author = "Me".into()))?;
+            ws.together("Inner", |ws| ws.edit("Title", |_| -> Result<(), String> { panic!("broken") }))
+        };
+        ws.by_tool(|ws| ws.together("Both", both)).unwrap()
+    });
+    assert!(Arc::ptr_eq(ws.song(), &song));
+    assert_eq!((ws.revision(), ws.undo_label(), ws.redo_label()), (revision, None, Some("Title")));
+    let fake = ws.link().as_any().downcast_mut::<Fake>().unwrap();
+    assert_eq!(fake.song.as_deref(), Some(&*song), "the engine plays the old song again");
+    ws.edit("One", |song| Ok(song.lpb = 6)).unwrap();
+    ws.edit("Two", |song| Ok(song.lpb = 8)).unwrap();
+    assert_eq!(ws.undo_steps().len(), 2, "the group is over");
+}

@@ -4,6 +4,7 @@ use crate::measure::Memory;
 use crate::pool::Places;
 use hum_link::Link;
 use hum_song::Song;
+use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -174,39 +175,43 @@ impl Workspace {
     }
 
     /// Several edits as one: all that `work` does to the song is a single undo step under `label`, and if it fails
-    /// the song, the history and the revision are as they were. A step that changed nothing leaves no trace either.
+    /// the song, the history and the revision are as they were. A step that changed nothing leaves no trace either. A
+    /// panic in `work` goes on to the caller, and leaves no more behind than an error.
     pub fn together<T>(&mut self, label: &str, work: impl FnOnce(&mut Self) -> Result<T, String>) -> Result<T, String> {
         let before = (self.song.clone(), self.revision);
         if self.group.is_some() {
             // Within another group: a failure takes back only this part.
-            let result = work(self);
-            if result.is_err() && !Arc::ptr_eq(&self.song, &before.0) {
+            let result = catch_unwind(AssertUnwindSafe(|| work(self)));
+            if !matches!(result, Ok(Ok(_))) && !Arc::ptr_eq(&self.song, &before.0) {
                 self.take_over(before.0);
             }
-            return result;
+            return result.unwrap_or_else(|panic| resume_unwind(panic));
         }
-        let redo = self.redo.clone();
+        let (redo, last_edit) = (self.redo.clone(), self.last_edit);
         self.group = Some(Group { label: label.to_owned(), pushed: false });
-        let result = work(self);
+        let result = catch_unwind(AssertUnwindSafe(|| work(self)));
         let pushed = self.group.take().is_some_and(|group| group.pushed);
-        self.last_edit = None;
+        self.last_edit = last_edit.filter(|_| result.is_err());
         let is_same = || *self.song == *before.0;
-        if pushed && (result.is_err() || is_same()) {
+        if pushed && (!matches!(result, Ok(Ok(_))) || is_same()) {
             self.undo.pop();
             self.redo = redo;
-            self.song = before.0;
+            (self.song, self.revision) = before;
             self.link.set_song(&self.song);
-            self.revision = before.1;
         }
-        result
+        result.unwrap_or_else(|panic| resume_unwind(panic))
     }
 
-    /// The steps that `work` makes are marked as made through a tool.
+    /// The steps that `work` makes are marked as made through a tool. After a panic in it, which goes on to the caller, the
+    /// next steps are again those of whoever made them before.
     pub fn by_tool<T>(&mut self, work: impl FnOnce(&mut Self) -> T) -> T {
-        let hand = std::mem::replace(&mut self.hand, Hand::Tool);
-        let result = work(self);
+        let (hand, last_edit, revision) = (std::mem::replace(&mut self.hand, Hand::Tool), self.last_edit, self.revision);
+        let result = catch_unwind(AssertUnwindSafe(|| work(self)));
         self.hand = hand;
-        result
+        result.unwrap_or_else(|panic| {
+            self.last_edit = last_edit.filter(|_| self.revision == revision);
+            resume_unwind(panic)
+        })
     }
 
     /// For the renders of a tool: `work` is given the [`watch`](Self::watch).
