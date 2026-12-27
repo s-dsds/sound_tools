@@ -7,23 +7,24 @@
 # three parts; a tag, and a held chord that falls.
 #
 # Things to turn: Baton.Lungs is how hard the whole band plays. The tune is written once, in the track Section, a hub
-# that hands it to the three horns, each in its own octave. Trumpet -> Master and Trumpet -> Square are drawn over time:
+# that hands it to the three horns, each in its own octave. Trumpet -> Desk and Trumpet -> Square are drawn over time:
 # that is the bugler walking up. Notes are written straight; the swing and the unevenness are put on at the end of
 # each pattern.
 
 @song_set title="Parade Ground" bpm=126 volume=0dB markers="b1 Cadence\nb5 Fall in\nb9 Tune\nb25 Minor strain\nb33 Trombone\nb45 Drums and bass\nb53 Tune again\nb69 Tag\nb72 Last chord"
 
-# Drums, double bass, guitar, organ, a trumpet, a tenor and a trombone, and a second trombone chair for the solo. All of
+# Drums, double bass, guitar, two organs, a trumpet, a tenor and a trombone, and a second trombone chair for the solo. All of
 # it dry; Doghouse is the equaliser and compressor of the bass; Room is a small room for the horns, Square is what comes back from the barracks wall.
 @machine_add
-Desk type=Strip sound="Clean Master" "Colour On"=On "Colour Shape"=Tape "Colour Drive"=6dB "Limiter Drive"=5.5dB to="Master gain=0dB"
+Desk type=Strip sound="Clean Master" "Colour On"=On "Colour Shape"=Tape "Colour Drive"=6dB "High Freq"=8000Hz "High Gain"=2dB "Limiter Drive"=5.8dB to="Master gain=0dB"
 Room type=Dubwise sound="Small Room" to="Desk gain=-2dB"
 Square type=Dubwise sound="Tiled Stairs" to="Desk gain=-4dB"
-Drums type=Pads sound="Dry Seventies" "Pad 1 Decay"=65% "Pad 1 Level"=-1dB "Pad 2 Level"=8dB "Pad 3 Level"=1dB to="Desk gain=+1.5dB, Square gain=off"
+Drums type=Pads sound="Dry Seventies" "Pad 1 Decay"=65% "Pad 1 Level"=-1dB "Pad 2 Level"=8dB "Pad 3 Level"=1dB "Pad 7 Level"=3dB "Pad 11 Level"=2dB "Pad 16 Level"=2dB to="Desk gain=+1.5dB, Square gain=off"
 Bass type=Upright sound="Velvet Walker (Open Mic)" Legato=Off to=Doghouse
 Doghouse type=Strip High-pass="24 dB" "High-pass Freq"=34Hz "Low Freq"=75Hz "Low Gain"=-2.5dB "High Mid Freq"=1100Hz "High Mid Gain"=5dB "Compressor On"=On Threshold=-22dB Ratio=2.5 Attack=18ms Release=110ms to="Desk gain=-1.5dB"
 Skank type=Offbeat sound="Sixty-Four (Bright)" to="Desk gain=-7dB pan=-0.35"
 Organ type=Bubble sound="The Bubble" Velocity=60% to="Desk gain=-10dB pan=0.35"
+Answer type=Bubble sound="Two-Tone Lead" Velocity=50% to="Desk gain=-4dB pan=0.2, Room gain=-18dB"
 Section type=note_hub
 Trumpet type=Horns sound="Trumpet" to="Desk gain=-8dB pan=-0.12, Room gain=-14dB, Square gain=off"
 Tenor type=Horns sound="Tenor Saxophone" to="Desk gain=-8dB pan=-0.3, Room gain=-14dB"
@@ -324,8 +325,8 @@ line Skank step=1 at=30 to=50 once  A#4+D-5+F-5/70 . . . . . . . . . . . . . . .
 @pattern_edit pattern="Guitar Tag" op=swing amount=55 step=2 columns=["Skank"]
 @pattern_edit pattern="Guitar Tag" op=humanize amount=7 delay=8 seed=8 columns=["Skank"]
 
-# ORGAN. It bubbles behind the guitar: left hand on the e and the a, right hand on the and. In the minor strain a tune
-# of its own (the fourth column and up is the right hand alone).
+# ORGAN. It bubbles behind the guitar: left hand on the e and the a, right hand on the and. The other organ,
+# Answer, is a small combo one and has a tune of its own in the minor strain.
 
 @pattern_write pattern="Organ Tune 1" rows=128
 line Organ step=1 at=00 to=20 once  . G-4/31 A#4+D#5+G-5/49 G-4/35 . G-4/33 A#4+D#5+G-5/56 G-4/3D . G-4/37 A#4+D#5+G-5/49 G-4/37 . G-4/38 A#4+D#5+G-5/4E G-4/3E | . F#4/37 A#4+D#5+F#5/51 F#4/3E . F#4/3A A#4+D#5+F#5/57 F#4/45 . F#4/33 A#4+D#5+F#5/4F F#4/35 . F#4/3B A#4+D#5+F#5/51 F#4/43
@@ -342,11 +343,13 @@ line Organ step=1 at=00 to=20 once  . G-4/2D A#4+D-5+G-5/4C G-4/3A . G-4/31 A#4+
 line Organ step=1 at=20 to=40 once  . G-4/32 C-5+D#5+G-5/49 G-4/35 . G-4/38 C-5+D#5+G-5/55 G-4/3B . G-4/2A C-5+D#5+G-5/48 G-4/37 . G-4/38 C-5+D#5+G-5/4C G-4/42 | . F#4/33 A-4+C-5+F#5/4A F#4/34 . F#4/3C A-4+C-5+F#5/4E F#4/42 . F#4/2D A-4+C-5+F#5/47 F#4/3B . F#4/34 A-4+C-5+F#5/55 F#4/3E
 line Organ step=1 at=40 to=60 once  . G-4/2C A#4+D-5+G-5/47 G-4/37 . G-4/38 A#4+D-5+G-5/55 G-4/3A . G-4/2F A#4+D-5+G-5/47 G-4/3E . G-4/32 A#4+D-5+G-5/4B G-4/39 | . G-4/2F A#4+D#5+G-5/4F G-4/3D . G-4/39 A#4+D#5+G-5/56 G-4/43 . G-4/2E A#4+D#5+G-5/46 G-4/3D . G-4/39 A#4+D#5+G-5/4A G-4/40
 line Organ step=1 at=60 to=80 once  . . . . . G-4/35 A#4+E-5+G-5/4E G-4/3C . . . . . G-4/32 A#4+E-5+G-5/4A G-4/3B | . . . . . . . . . . . . . . . .
-line Organ:4 step=1 at=00 to=20 once  === . . . . . . . . . . . . . . . | === . . . G-6/65 === F-6/68 === D-6/65 === C-6/6C === A#5/6A === A-5/70 ===
-line Organ:4 step=1 at=20 to=40 once  G-5/72 === . . === . . . . . . . . . . . | === . . . F#5/69 === A-5/6F === C-6/68 === D-6/6D === D#6/63 === D-6/6F ===
-line Organ:4 step=1 at=40 to=60 once  A#5/6D . . === . . . . . . . . . . . . | === . . . . . . . . . G-6/70 === F-6/69 === D#6/6A ===
-line Organ:4 step=1 at=60 to=80 once  E-6/71 . . . . === . . . . . . . . . . | === . . . . . . . . . . . . . . .
+line Answer step=1 at=00 to=20 once  === . . . . . . . . . . . . . . . | === . . . G-6/65 === F-6/68 === D-6/65 === C-6/6C === A#5/6A === A-5/70 ===
+line Answer step=1 at=20 to=40 once  G-5/72 === . . === . . . . . . . . . . . | === . . . F#5/69 === A-5/6F === C-6/68 === D-6/6D === D#6/63 === D-6/6F ===
+line Answer step=1 at=40 to=60 once  A#5/6D . . === . . . . . . . . . . . . | === . . . . . . . . . G-6/70 === F-6/69 === D#6/6A ===
+line Answer step=1 at=60 to=80 once  E-6/71 . . . . === . . . . . . . . . . | === . . . . . . . . . . . . . . .
 
+@pattern_edit pattern="Organ Minor" op=swing amount=56 step=2 columns=["Answer"]
+@pattern_edit pattern="Organ Minor" op=humanize amount=6 delay=10 seed=3 columns=["Answer"]
 @pattern_edit pattern="Organ Minor" op=swing amount=55 step=2 columns=["Organ"]
 @pattern_edit pattern="Organ Minor" op=swing amount=54 step=1 columns=["Organ"]
 @pattern_edit pattern="Organ Minor" op=humanize amount=6 delay=6 seed=3 columns=["Organ"]
