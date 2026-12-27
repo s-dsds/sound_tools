@@ -278,6 +278,12 @@ impl Workspace {
         &self.redo
     }
 
+    /// The song as it is and as undo and redo would make it, the newest first.
+    pub(crate) fn songs(&self) -> impl Iterator<Item = &Song> {
+        let steps = self.undo.iter().rev().chain(self.redo.iter().rev()).map(|step| &*step.song);
+        std::iter::once(&*self.song).chain(steps)
+    }
+
     /// Another song altogether (new, or read from a file): the history starts again.
     pub fn replace(&mut self, song: Song, path: Option<PathBuf>) {
         self.song = Arc::new(song);

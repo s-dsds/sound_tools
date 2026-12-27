@@ -218,6 +218,7 @@ fn file(ws: &mut Workspace, listen: &Listen, args: &Args, overwrite: bool, loope
             (base.with_file_name(format!("{stem} - {}.wav", pool::plain_name(&name))), Some((cable, name)))
         }));
     }
+    wanted.iter().try_for_each(|(path, _)| pool::check_over(ws, path))?;
     if let Some((path, _)) = wanted.iter().find(|(path, _)| path.exists() && !overwrite) {
         return Err(format!("\"{}\" is there already. Take another name, or call again with \"overwrite\": true.", path.display()));
     }
