@@ -47,5 +47,9 @@ lane Drums: rest 4 bars, Beat x3, "Beat Turn", Beat x3, "Beat Turn"
 lane Stabs: Stabs x4
 lane Automation
 
-@automation_write target="Stab -> Echo" lane=Automation
-@expect points
+# The stabs come from far away: the echo first, then the stabs themselves.
+@automation_write target="Stab -> Echo" lane=Automation points="b1=-3dB b9=-10dB b32=-10dB hold b36=-2dB"
+@expect Drew 4 points for Stab -> Echo in lane Automation
+
+@song_read
+@expect 36 bars

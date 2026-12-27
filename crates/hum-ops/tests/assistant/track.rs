@@ -80,7 +80,7 @@ fn a_small_piece_is_made_read_changed_and_taken_back_with_tools_alone() {
 
     // Drums in lanes, the bass in the grid.
     let drums = "hits Drums C-3 X.........X.....\nhits Drums:2 D-3 ....X..o.o..X..o\nhits Drums:3 F#3 step=2 XxXxXxXo";
-    has(&me.call("pattern_write", json!({"pattern": "Beat", "rows": 64, "text": drums})), &["Made pattern Beat", "3 columns"]);
+    has(&me.call("pattern_write", json!({"pattern": "Beat", "rows": 64, "text": drums})), &["Made pattern Beat: 60 cells in Drums, Drums:2 and Drums:3", "10-3F = 00-0F"]);
     let bass = "row: Bass | Heat.Open\n00: D-3 v70 | 20%~\n06: F-3 v60 |\n08: === |\n10-3F = 00-0F\n3C: A-2 | 80%";
     let answer = me.call("pattern_write", json!({"pattern": "Beat", "text": bass}));
     has(&answer, &["Bass", "Heat.Open"]);
