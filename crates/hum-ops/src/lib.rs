@@ -13,9 +13,10 @@ pub mod pool;
 pub mod script;
 pub mod song_tools;
 pub mod sound_tools;
+mod text;
 mod toolbox;
 mod workspace;
 
 pub use deed::{perform, Deed, RenderTo, RenderWhat};
 pub use toolbox::{Answer, Effect, Reply, Run, Tool, Toolbox};
-pub use workspace::{Step, Workspace};
+pub use workspace::{Hand, Step, Workspace};

@@ -1,0 +1,94 @@
+THE TEXT OF A PATTERN
+
+pattern_write takes it, pattern_read gives it. There are two ways to write, and one text may use both: a grid for what
+has its own notes in every column, and short lines (hits, line) for drums and regular melodies.
+
+1. THE GRID
+
+row: Drums     | Drums:2 | Bass          | Bass.Cutoff
+00:  C-3 .. 7F | ...     | D-3 .. 60     | 35%~
+04:  ...       | D-3     | ===           | 80%
+06:  C-3 v50   |         | F-3 .. 60 G10 | ..
+10-3F = 00-0F
+
+Head      "row:" and the names of the columns with | between them. It is needed once; a second head later in the text
+          begins another grid.
+  Drums         the first note column of the track that plays machine Drums
+  Drums:2       its second note column. Two notes at once need two columns; a new note ends the one before it in the
+                same column. So give kick, snare and hat a column each.
+  Bass.Cutoff   a column of values for a parameter (Machine.Parameter)
+  Perc (0A)     a track called Perc that plays instrument 0A, if the name is not that of a machine
+  Columns that the head does not name are not touched. What is new is made.
+Row       the number of the row in HEX: 00 04 08 0C 10 ... 3F are the beats of 64 rows at 4 rows in a beat. Rows with
+          nothing in them are left out.
+Cells     NOTE INSTRUMENT VOLUME PAN DELAY EFFECT EFFECT, in this order; the end may be left off, and ".." skips a part.
+  NOTE        C-5, F#3, A#4. === ends the note (release), ^^^ cuts it at once, ~~~ lets it fade.
+  INSTRUMENT  two hex digits. Leave it out (..): the track knows its machine.
+  VOLUME      00 to 7F, how hard the note is played; without one it is 7F. v50 can stand anywhere behind the note,
+              so "C-3 v50" is the same as "C-3 .. 50".
+  PAN         00 left, 80 middle, FF right.
+  DELAY       how much later than its row the note begins, in 256ths of a row: 80 is half a row.
+  EFFECT      a letter and two hex digits, at most two of them: O20, Q82. See guide topic=effects.
+  Effects can follow the note directly too: "C-3 O20", "D-3 v60 Q82 X40".
+Empty     "..." or nothing leaves the cell as it is (mode=merge) or empty (mode=replace, which empties the named
+          columns first). "---" empties the cell in both.
+  A cell with a note replaces what was there. A cell without one (".. .. 50", "v50", "O20") changes only these parts.
+Values    in the parameter's own words (800Hz, 35%, Saw; quotes around blanks: "High Pass"), or in hex, from 00 (its
+          lowest) to FF (its highest), or finer from 0000 to FFFF. "=80" is the number 80 in the parameter's unit where
+          80 alone would be hex. A ~ behind a value glides from it to the next one: 20%~ ... 80%.
+Repeat    "10-3F = 00-0F" fills rows 10 to 3F with rows 00 to 0F again and again, in the columns of the grid. It is
+          done after all rows were read, wherever it stands; so what differs in the repeats is written in a second call,
+          or with its own rows after a shorter repeat.
+Comment   from ; to the end of the line.
+
+2. HITS: DRUMS AND ANYTHING WITH ONE SOUND
+
+hits Drums   C-3  X.....X...X.....
+hits Drums:2 D-3  ....X..o.o..X..o
+hits Drums:3 F#3 step=2  x.X.x.Xo
+hits Drums:4 S=D-3/60 R=D-3/50/Q82 K=C-3  K...S...K.K.S..R
+
+hits COLUMN NOTE [settings] MARKS. A mark for every step; when the marks are at their end they begin again, until the
+pattern ends.
+  X  volume 7F        x  5F        o  27, a ghost note        1 to 9  tenths of the full volume
+  .  nothing          -  note off  ^  cut                     | and blanks only help the eye
+  step=2     a mark takes 2 rows (1 if left out); step=4/3 puts three marks into four rows (triplets, with delays)
+  at=20 to=30  only from row 20 up to and without row 30 (hex)       once   do not begin again
+  vol=60     what X means      R=D-3/50/Q82   gives the letter R a meaning: note / volume / effects
+Several notes in one column: give letters a meaning, as in the last line above. Sounds that shall ring over each other
+need columns of their own.
+The line says all of its column between at and to. A second line for the same column in the same text adds to it.
+
+3. LINE: MELODIES, BASS LINES, CHORDS AND VALUES
+
+line Bass step=2 vol=60      D-3*3 F-3/7F | === . A-2 C-3/60/G20
+line Pad step=16             D-4+F-4+A-4/50 C-4+E-4+G-4/50
+line Bass.Cutoff step=8      20%~ 80%~ 35% .
+
+line COLUMN [settings] WORDS. A word for every step, again until the pattern ends (once, at=, to= and step= as above).
+  D-3         a note             D-3*3   it takes three steps             .     nothing: what sounds goes on
+  D-3 x4      four times, a step each (D-3*2 x4: four times two steps)
+  D-3/60/G20  volume, effects    D-4+F-4+A-4   a chord, in this column and those to its right
+  ===         note off           ^^^     cut
+  vol=60      for notes without a volume       gate=1   releases every note after 1 row (short, dry)       ins=02
+For a column of values the words are values, with ~ to glide.
+
+4. MORE LINES
+curve Bass.Cutoff 00=20% 20=80% smooth 3F=30%     a drawn curve over the rows, for a parameter without a column. Each
+                                                  point may say how it goes on: line, smooth, hold. No points: it goes.
+track Hats (03) muted                             a track: its name, its instrument, muted or not
+show Drums:1 ins vol pan delay fx2                which parts the column shows on the screen
+
+A PATTERN FOR DRUMS AND BASS, whole:
+
+pattern_write pattern=Beat rows=64 text=
+hits Drums   C-3  X.........X.....
+hits Drums:2 D-3  ....X..o.o..X..o
+hits Drums:3 F#3 step=2  X.x.X.xo
+line Bass step=4 vol=70  D-3*2 . F-3 | D-3 . A-2 C-3
+curve Bass.Cutoff 00=300Hz 3F=2kHz
+row: Drums:2
+3C: D-3 v7F Q82
+
+The keys of drums depend on the machine: machine_read of a drum machine says which key plays what, where the plugin tells.
+Pads begin at C-3: pad 1 C-3 (kick), then C#3, D-3 and so on.
