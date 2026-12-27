@@ -41,6 +41,19 @@ fn a_value_that_glides_goes_straight_to_the_next_below_it_in_steps_of_64_frames(
 }
 
 #[test]
+fn a_glide_ends_on_time_when_the_tempo_changes_at_one_of_its_steps() {
+    let mut song = column(at(LEAD, CUTOFF), &[(0, 0, true), (3, 0xFFFF, false)]);
+    // Twice as fast from beat 0.5 on, which is a step of the glide: the last of three rows takes half as long.
+    let tempo = |tempo: f64| ((tempo - 20.0) / 979.0) as f32;
+    let given = [(0.0, tempo(125.0), Shape::Hold), (0.5, tempo(250.0), Shape::Hold)];
+    add_envelope(&mut song, EnvTarget::Param(at(MASTER, MASTER_TEMPO)), &given);
+    let got = play(&song, 2 * BEAT).param(at(LEAD, CUTOFF));
+    let (frame, value) = got[got.len() - 1];
+    assert!((frame - (2 * ROW + ROW / 2)).abs() <= 1 && value == 1.0, "{frame} {value}");
+    assert!(got.windows(2).all(|pair| pair[1].0 - pair[0].0 <= 64 && pair[1].1 > pair[0].1));
+}
+
+#[test]
 fn a_glide_that_stands_still_or_moves_a_whole_number_sends_only_what_changes() {
     let still = play(&column(at(LEAD, CUTOFF), &[(0, 0x8000, true), (4, 0x8000, false)]), 8 * ROW);
     assert_eq!(still.param(at(LEAD, CUTOFF)), [(0, HALF), (4 * ROW, HALF)]);

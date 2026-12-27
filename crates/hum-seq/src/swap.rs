@@ -4,7 +4,7 @@ use crate::clock::NEVER;
 use crate::cursor::{Cursor, Ruler};
 use crate::plan::{Goal, Plan};
 use crate::score::Kind;
-use crate::state::{audition, ruler, run, Mode, State, AUDITION, MAX_ENVELOPES};
+use crate::state::{audition, ruler, run, Due, Mode, State, AUDITION, MAX_ENVELOPES};
 use crate::strip::{Origin, Run};
 use crate::{cable_gain, CableId, ParamTarget};
 use hum_song::Note;
@@ -71,6 +71,7 @@ impl State {
         self.edge = self.find_edge(new).unwrap_or(NEVER);
         // Released notes and values owed are sent at once.
         self.soonest = self.now;
+        self.due = Due::ALL;
     }
 
     /// The columns of a clip that was playing already, or of one that was put under the playhead just now.

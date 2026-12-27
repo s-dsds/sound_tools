@@ -52,8 +52,11 @@ impl Clock {
 
     /// The first frame that is not before the beat.
     pub fn frame_of(&self, beat: f64) -> i64 {
-        // The cast holds at the ends, so a beat at infinity is `NEVER`.
-        self.frame.saturating_add(((beat - self.beat) * self.frames_per_beat - SLACK).ceil() as i64)
+        let frames = (beat - self.beat) * self.frames_per_beat - SLACK;
+        // Rounds up by hand: `ceil` is a call on plain x86-64. The cast stops at the ends, so a beat at infinity is
+        // `NEVER`.
+        let whole = frames as i64;
+        self.frame.saturating_add(if frames > whole as f64 { whole.saturating_add(1) } else { whole })
     }
 
     /// The beat up to which things are due before `frame`: `frame_of(beat) >= frame` for all later ones.

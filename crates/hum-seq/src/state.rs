@@ -46,6 +46,20 @@ pub(crate) struct Moving {
     pub end: i64,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Due {
+    strips: i64,
+    lines: i64,
+    envelopes: i64,
+    /// A clip ends.
+    ends: i64,
+}
+
+impl Due {
+    /// Everything has to be looked at.
+    pub const ALL: Self = Self { strips: i64::MIN, lines: i64::MIN, envelopes: i64::MIN, ends: i64::MIN };
+}
+
 /// All lists have the room they will ever have from the start.
 pub(crate) struct State {
     pub clock: Clock,
@@ -66,6 +80,8 @@ pub(crate) struct State {
     pub edge: i64,
     /// The next frame at which something happens.
     pub soonest: i64,
+    /// The same for each list by itself, so that a frame looks only into those that have something to do.
+    pub due: Due,
     pub strips: Vec<Strip>,
     pub lines: Vec<Moving>,
     /// One for each of the plan's, in its order.
@@ -106,6 +122,7 @@ impl State {
             loop_range: plan.loop_range,
             edge: NEVER,
             soonest: NEVER,
+            due: Due::ALL,
             strips: Vec::with_capacity(MAX_COLUMNS),
             lines: Vec::with_capacity(MAX_LINES),
             envelopes: Vec::with_capacity(MAX_ENVELOPES),
@@ -155,6 +172,7 @@ impl State {
     /// Fills the lists for playing on from `beat` at the present frame.
     pub fn seed(&mut self, plan: &Plan, beat: f64) {
         self.origin = self.now;
+        self.due = Due::ALL;
         self.strips.clear();
         self.lines.clear();
         self.envelopes.clear();
@@ -244,9 +262,13 @@ impl State {
     fn change_clips(&mut self, plan: &Plan) {
         while let Some(clip) = plan.clips.get(self.next_clip).filter(|clip| self.clock.frame_of(clip.start) <= self.now) {
             self.next_clip += 1;
+            self.due = Due::ALL;
             if self.clock.frame_of(clip.end) > self.now {
                 self.enter(plan, run(plan, clip), clip.start - BEFORE, true);
             }
+        }
+        if self.due.ends > self.now {
+            return;
         }
         for n in 0..self.strips.len() {
             if self.strips[n].end <= self.now {
@@ -266,11 +288,24 @@ impl State {
         if let (Some(volume), Some(slot)) = (self.owed_volume.take(), plan.master.volume_slot) {
             self.send(plan, slot, volume, false, sink);
         }
+        if self.due.envelopes <= self.now {
+            self.play_envelopes(plan, sink);
+        }
+        if self.due.lines <= self.now {
+            self.play_lines(plan, Kind::Curve, sink);
+            self.play_lines(plan, Kind::Column, sink);
+        }
+        if self.due.strips <= self.now {
+            self.play_commands(plan, sink);
+        }
+    }
+
+    fn play_envelopes(&mut self, plan: &Plan, sink: &mut dyn Sink) {
         for n in 0..self.envelopes.len() {
-            let mut cursor = self.envelopes[n];
-            if cursor.next > self.now {
+            if self.envelopes[n].next > self.now {
                 continue;
             }
+            let mut cursor = self.envelopes[n];
             let envelope = &plan.envelopes[n];
             let reading = cursor.read(self.now, &plan.drawn(envelope).spots, Kind::Curve, &Ruler::SONG, &self.clock, self.origin);
             let value = reading.map_or(cursor.last, |reading| match envelope.goal {
@@ -286,25 +321,28 @@ impl State {
                 _ => {}
             }
         }
-        for kind in [Kind::Curve, Kind::Column] {
-            for n in 0..self.lines.len() {
-                let mut moving = self.lines[n];
-                let line = &plan.patterns[moving.run.pattern].score.lines[moving.line];
-                if moving.cursor.next > self.now || line.kind != kind {
-                    continue;
-                }
-                let ruler = ruler(&moving.run);
-                let reading = moving.cursor.read(self.now, &line.spots, kind, &ruler, &self.clock, self.origin);
-                let value = reading.map(|reading| (plan.slots[moving.slot].plain(reading.value), reading.written));
-                let send = value.filter(|(value, written)| *written || *value != moving.cursor.last).map(|(value, _)| value);
-                moving.cursor.last = send.unwrap_or(moving.cursor.last);
-                self.lines[n] = moving;
-                if let Some(value) = send {
-                    self.send(plan, moving.slot, value, false, sink);
-                }
+    }
+
+    fn play_lines(&mut self, plan: &Plan, kind: Kind, sink: &mut dyn Sink) {
+        for n in 0..self.lines.len() {
+            if self.lines[n].cursor.next > self.now {
+                continue;
+            }
+            let mut moving = self.lines[n];
+            let line = &plan.patterns[moving.run.pattern].score.lines[moving.line];
+            if line.kind != kind {
+                continue;
+            }
+            let ruler = ruler(&moving.run);
+            let reading = moving.cursor.read(self.now, &line.spots, kind, &ruler, &self.clock, self.origin);
+            let value = reading.map(|reading| (plan.slots[moving.slot].plain(reading.value), reading.written));
+            let send = value.filter(|(value, written)| *written || *value != moving.cursor.last).map(|(value, _)| value);
+            moving.cursor.last = send.unwrap_or(moving.cursor.last);
+            self.lines[n] = moving;
+            if let Some(value) = send {
+                self.send(plan, moving.slot, value, false, sink);
             }
         }
-        self.play_commands(plan, sink);
     }
 
     /// The commands of the note columns that set parameters.
@@ -395,6 +433,9 @@ impl State {
         for voice in self.leaving.drain(..) {
             out.release(&voice);
         }
+        if self.due.strips > self.now {
+            return;
+        }
         for strip in self.strips.iter_mut().filter(|strip| strip.next <= self.now) {
             strip.play(plan, &mut out);
             strip.advance(plan, self.now, &self.clock);
@@ -441,19 +482,18 @@ impl State {
         if !self.playing || self.start.is_some() {
             self.clock.place(now, self.clock.beat_at(now));
         }
+        self.due = Due::ALL;
         // What is due now stays due now.
         for strip in &mut self.strips {
             strip.retime(now, &self.clock);
         }
         for line in &mut self.lines {
-            if line.cursor.next > now {
-                line.cursor.retime(now, &self.clock, origin);
-            }
+            line.cursor.retime(now, &self.clock, origin);
             if line.end > now {
                 line.end = self.clock.frame_of(line.run.end).max(now + 1);
             }
         }
-        for cursor in self.envelopes.iter_mut().filter(|cursor| cursor.next > now) {
+        for cursor in &mut self.envelopes {
             cursor.retime(now, &self.clock, origin);
         }
         if self.edge > now && self.edge != NEVER {
@@ -463,10 +503,21 @@ impl State {
 
     pub fn find_soonest(&mut self, plan: &Plan) {
         let clip = plan.clips.get(self.next_clip).map_or(NEVER, |clip| self.clock.frame_of(clip.start).max(self.now + 1));
-        let strips = self.strips.iter().map(|strip| strip.next.min(strip.end));
-        let lines = self.lines.iter().map(|line| line.cursor.next.min(line.end));
-        let envelopes = self.envelopes.iter().map(|cursor| cursor.next);
-        self.soonest = strips.chain(lines).chain(envelopes).fold(clip.min(self.edge), i64::min);
+        let due = &mut self.due;
+        if due.ends <= self.now {
+            let ends = self.strips.iter().map(|strip| strip.end).fold(NEVER, i64::min);
+            due.ends = self.lines.iter().map(|line| line.end).fold(ends, i64::min);
+        }
+        if due.strips <= self.now {
+            due.strips = self.strips.iter().map(|strip| strip.next).fold(NEVER, i64::min);
+        }
+        if due.lines <= self.now {
+            due.lines = self.lines.iter().map(|line| line.cursor.next).fold(NEVER, i64::min);
+        }
+        if due.envelopes <= self.now {
+            due.envelopes = self.envelopes.iter().map(|cursor| cursor.next).fold(NEVER, i64::min);
+        }
+        self.soonest = [due.ends, due.strips, due.lines, due.envelopes, self.edge].into_iter().fold(clip, i64::min);
     }
 
     /// The segment has to end before `frame`, because the time jumps there or the tempo may change.
@@ -479,9 +530,10 @@ impl State {
         let mut envelopes = self.envelopes.iter().zip(&plan.envelopes).filter(|(cursor, _)| cursor.next == frame);
         self.edge == frame
             || starting.any(|clip| plan.commands_reach_tempo || plan.patterns[clip.pattern].changes_tempo)
-            || strips.any(|strip| strip.may_change_tempo(plan))
-            || lines.any(|line| moves_tempo(line.slot))
-            || envelopes.any(|(_, envelope)| matches!(envelope.goal, Goal::Slot(slot) if moves_tempo(slot)))
+            || (self.due.strips == frame && strips.any(|strip| strip.may_change_tempo(plan)))
+            || (self.due.lines == frame && lines.any(|line| moves_tempo(line.slot)))
+            || (self.due.envelopes == frame
+                && envelopes.any(|(_, envelope)| matches!(envelope.goal, Goal::Slot(slot) if moves_tempo(slot))))
     }
 }
 
