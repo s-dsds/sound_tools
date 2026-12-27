@@ -16,8 +16,8 @@
 @machine_add type=macro name=Heat knobs="Pressure" to=[]
 @machine_add
 # The desk: a gentle tape colour, nothing under 28 Hz, the bass in mono and a limiter at the end.
-Desk type=Strip sound="Warm Tape Master" "Limiter Drive"=11dB "Low Gain"=0dB "High Freq"=7500Hz "High Gain"=2dB to=Master
-Kit type=Pads sound="Dry Seventies" to="Desk gain=0dB, Room gain=-22dB, Echo gain=off"
+Desk type=Strip sound="Warm Tape Master" "High-pass Freq"=33Hz Ceiling=-1.1dB "Limiter Drive"=12dB "Low Gain"=0dB "High Freq"=7500Hz "High Gain"=2dB to=Master
+Kit type=Pads sound="Dry Seventies" Clip=60% to="Desk gain=0dB, Room gain=-22dB, Echo gain=off"
 Bass type=Growl sound="Liquid Round" to="Desk gain=-13dB"
 Keys type=Keys sound="Wandering Suitcase" "Preamp Bass"=-3dB "Tremolo Rate"=2.93Hz to="Desk gain=-7dB, Room gain=-20dB"
 Clav type=Keys sound="Half Muted" to="Desk gain=-10dB pan=-0.4, Room gain=-24dB"
@@ -402,7 +402,7 @@ Horns."Saxophone Brightness" 0%=-35% 100%=40%
 # In the bridge the guitar is heard through its echo.
 @automation_write target="Gtr -> Echo" points="b1=-17dB hold b29=-7dB hold b37=-17dB hold b55=-8dB"
 # The bridge and the start of verse two stand back; the choruses come forward.
-@automation_write target="Kit -> Desk" points="b1=1dB hold b5=0dB hold b21=0.5dB hold b29=-4dB hold b37=-1dB hold b45=0.5dB hold b53=0dB"
+@automation_write target="Kit -> Desk" points="b1=3dB hold b5=0dB hold b21=0.5dB hold b29=-4dB hold b37=-1dB hold b45=0.5dB hold b53=0dB"
 # The bridge is the break-down: bass and piano stand back with the drums.
 @automation_write target="Bass -> Desk" points="b1=-13dB hold b29=-17dB hold b37=-13dB"
 @automation_write target="Keys -> Desk" points="b1=-7dB hold b29=-10dB hold b37=-7dB"
