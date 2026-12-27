@@ -132,6 +132,11 @@ pub(crate) fn check(song: &Song, point: Point) -> Result<(), String> {
 fn song_to_play(what: &Render) -> Result<Song, String> {
     let mut song = (*what.song).clone();
     song.loop_on = false;
+    if what.point != Point::Master {
+        // Whoever asks for the sound of one place wants to have it, whatever is heard alone at the moment.
+        let solo: Vec<_> = song.machines.iter().filter(|machine| machine.solo).map(|machine| machine.id).collect();
+        solo.into_iter().filter_map(|id| song.machine_mut(id)).for_each(|machine| machine.solo = false);
+    }
     if let Point::Cable(cable) = what.point {
         // The machine at its end need not be loaded for what comes through it.
         let master = song.master_id();

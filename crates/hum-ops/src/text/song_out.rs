@@ -97,6 +97,7 @@ pub fn machine_line(song: &Song, voice: &mut dyn Voice, plugins: &[PluginChoice]
     }
     line.push_str(if machine.muted { " muted" } else { "" });
     line.push_str(if machine.bypassed { " bypassed" } else { "" });
+    line.push_str(if machine.solo { " solo" } else { "" });
     if machine.kind == MachineKind::Macro {
         line.extend(knobs(machine).map(|names| format!(" knobs={}", in_quotes(&names))));
     }

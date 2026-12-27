@@ -150,3 +150,78 @@ fn assistants_are_let_in_by_a_switch() {
     h.click(col - 9, row);
     assert!(Settings::load(&file).assistants, "{}", h.text());
 }
+
+/// As ALSA lists the devices of a computer with one card, shortened.
+fn cards(h: &mut Harness<SetupView>) {
+    let list = [
+        ("null", "Discard all samples (playback) or generate zero samples (capture)"),
+        ("lavrate", "Rate Converter Plugin Using Libav/FFmpeg Library"),
+        ("pipewire", "PipeWire Sound Server"),
+        ("default", "Default ALSA Output (currently PipeWire Media Server)"),
+        ("hw:CARD=Box,DEV=0", "Box, Analog, Direct hardware device without any conversions"),
+        ("plughw:CARD=Box,DEV=0", "Box, Analog, Hardware device with all software conversions"),
+        ("front:CARD=Box,DEV=0", "Box, Analog, Front output / input"),
+    ];
+    h.fake().cards = list.map(|(name, words)| (name.into(), words.into())).into();
+    ctrl(h, 'd');
+}
+
+#[test]
+fn the_default_card_stands_first_and_the_plumbing_only_when_it_is_asked_for() {
+    let folder = Folder::new("setup");
+    let (mut h, _) = open(&folder);
+    cards(&mut h);
+    let rows = ["Default", "PipeWire Sound Server", "Box, Analog", "none", "3 more"].map(|words| row_of(&mut h, words));
+    assert!(rows.is_sorted() && rows[4] < rows[0] + 7, "{rows:?}");
+    assert!(h.shows("with conversions") && !h.shows("Rate Converter") && !h.shows("Front output"), "{}", h.text());
+    h.press(Key::End);
+    h.press(Key::Enter);
+    assert!(h.shows("Rate Converter") && h.shows("Front output"), "{}", h.text());
+    assert!(!h.fake().calls.iter().any(|call| call.starts_with("open_output")));
+    h.press(Key::Enter);
+    assert!(!h.shows("Rate Converter"));
+    ctrl(&mut h, 'o');
+    assert!(h.fake().called("open_output default"));
+}
+
+#[test]
+fn the_screen_says_which_card_is_open_and_how() {
+    let folder = Folder::new("setup");
+    let (mut h, _) = open(&folder);
+    cards(&mut h);
+    h.press(Key::Down);
+    h.press(Key::Down);
+    h.press(Key::Enter);
+    assert!(h.fake().called("open_output hw:CARD=Box,DEV=0"), "{:?}", h.fake().calls);
+    assert!(h.shows("Box, Analog (direct) is open") && h.shows("48000 Hz   blocks of 256   load 0%   no gaps so far"), "{}", h.text());
+    assert!(h.shows("■ Box, Analog") && h.shows("hw:CARD=Box,DEV=0"));
+}
+
+#[test]
+fn a_card_that_does_not_open_leaves_its_reason_and_the_one_before_goes_on() {
+    let folder = Folder::new("setup");
+    let (mut h, file) = open(&folder);
+    cards(&mut h);
+    h.press(Key::Enter);
+    h.fake().refused.insert("hw:CARD=Box,DEV=0".into(), "cannot open the device: Device or resource busy (16)".into());
+    h.press(Key::Down);
+    h.press(Key::Down);
+    h.press(Key::Enter);
+    h.take_actions();
+    assert_eq!(h.fake().output.device, "default");
+    assert_eq!(Settings::load(&file).output, "default");
+    let text = h.text();
+    assert!(h.shows("Box, Analog (direct) does not open") && h.shows("resource busy") && h.shows("goes on"), "{text}");
+    assert!(h.shows("Default output is open"), "{text}");
+    h.press(Key::Up);
+    h.press(Key::Enter);
+    assert!(!h.shows("does not open"), "until another is chosen");
+}
+
+#[test]
+fn why_there_was_no_sound_at_the_start_is_still_on_the_screen() {
+    let folder = Folder::new("setup");
+    let (mut h, _) = open(&folder);
+    h.fake().output.trouble = Some("cannot open the device: No such file or directory (2)".into());
+    assert!(h.shows("does not play: cannot open the device: No such file"), "{}", h.text());
+}

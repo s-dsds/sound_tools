@@ -8,7 +8,7 @@ use hum_link::{Link, PluginChoice};
 use hum_song::{Machine, MachineId, MachineKind, MidiSource, ParamTarget, Song, MACRO_KNOBS};
 
 /// Settings of a machine line that are not parameters. A parameter with such a name stands in quotes.
-const OWN: [&str; 16] = ["type", "name", "knobs", "at", "ins", "instrument", "muted", "mute", "bypassed", "bypass", "device", "sound", "preset", "to", "gain", "pan"];
+const OWN: [&str; 17] = ["solo", "type", "name", "knobs", "at", "ins", "instrument", "muted", "mute", "bypassed", "bypass", "device", "sound", "preset", "to", "gain", "pan"];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Number {
@@ -29,6 +29,7 @@ pub struct MachineLine {
     pub number: Number,
     pub muted: Option<bool>,
     pub bypassed: Option<bool>,
+    pub solo: Option<bool>,
     pub device: Option<String>,
     pub sound: Option<String>,
     /// Names for the knobs of a macro; an empty one leaves a knob as it is.
@@ -58,7 +59,7 @@ impl MachineLine {
     /// `text` begins with the machine's name.
     pub fn read(text: &str) -> Result<Self, String> {
         let words = words(text);
-        let is_flag = |word: &str| ["muted", "bypassed"].contains(&word.to_lowercase().as_str());
+        let is_flag = |word: &str| ["muted", "bypassed", "solo"].contains(&word.to_lowercase().as_str());
         let name = words.iter().take_while(|word| setting(word).is_none() && !is_flag(word)).count();
         if name == 0 {
             return Err("A line for a machine begins with its name: Bass type=Growl Cutoff=800Hz.".into());
@@ -69,6 +70,7 @@ impl MachineLine {
                 Some(setting) => line.set(setting)?,
                 None if word.eq_ignore_ascii_case("muted") => line.muted = Some(true),
                 None if word.eq_ignore_ascii_case("bypassed") => line.bypassed = Some(true),
+                None if word.eq_ignore_ascii_case("solo") => line.solo = Some(true),
                 None => return Err(format!("\"{}\" is not understood: write settings as NAME=VALUE, with quotes around a name or value that has blanks.", short(word, 40))),
             }
         }
@@ -95,6 +97,7 @@ impl MachineLine {
             }
             "muted" | "mute" => self.muted = Some(read_switch(&value)?),
             "bypassed" | "bypass" => self.bypassed = Some(read_switch(&value)?),
+            "solo" => self.solo = Some(read_switch(&value)?),
             "device" => self.device = Some(value),
             "sound" | "preset" => self.sound = Some(value),
             "to" => self.to = Some(value.split(',').map(|to| to.trim().to_owned()).filter(|to| !to.is_empty()).collect()),
@@ -278,6 +281,7 @@ pub fn change(song: &mut Song, id: MachineId, line: &MachineLine) -> Result<(), 
             None => _ = song.add_instrument(id, Some(number), "")?,
         }
     }
+    let can_be_solo = song.can_be_solo(id);
     let machine = song.machine_mut(id).ok_or("the machine is gone")?;
     if !line.knobs.is_empty() && machine.kind != MachineKind::Macro {
         return Err(format!("{} has no knobs to name: only a macro has.", line.name));
@@ -285,6 +289,10 @@ pub fn change(song: &mut Song, id: MachineId, line: &MachineLine) -> Result<(), 
     for (param, name) in machine.params.iter_mut().zip(&line.knobs).filter(|(_, name)| !name.is_empty()) {
         param.name.clone_from(name);
     }
+    if line.solo == Some(true) && !can_be_solo {
+        return Err(format!("{} cannot be solo: only a machine that gives sound can, and not the master.", line.name));
+    }
+    machine.solo = line.solo.unwrap_or(machine.solo);
     machine.muted = line.muted.unwrap_or(machine.muted);
     machine.bypassed = line.bypassed.unwrap_or(machine.bypassed);
     if let (Some(device), MachineKind::MidiIn(source)) = (&line.device, &mut machine.kind) {

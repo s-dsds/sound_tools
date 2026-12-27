@@ -45,7 +45,7 @@ pub fn plugin(name: &str) -> MachineKind {
 
 pub fn machine(song: &mut Song, name: &str, kind: MachineKind, ports: Ports, params: Vec<Param>, place: (i32, i32)) -> MachineId {
     let id = MachineId(song.fresh_id());
-    let machine = Machine { id, name: name.into(), kind, place, muted: false, bypassed: false, ports, params, state: None };
+    let machine = Machine { id, name: name.into(), kind, place, muted: false, bypassed: false, solo: false, ports, params, state: None };
     song.machines.push(Arc::new(machine));
     id
 }
