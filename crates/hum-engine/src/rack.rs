@@ -84,7 +84,8 @@ impl Rack {
         // A device that sleeps through a silence may wake up elsewhere than one that did not, which nobody hears; but a file
         // is to be the same however the song was cut into blocks.
         let sleep = how.reading == Reading::Live;
-        let settings = hum_graph::Settings { events: EVENTS, sleep, ..hum_graph::Settings::new(how.sample_rate, MAX_FRAMES) };
+        let plain = hum_graph::Settings::new(how.sample_rate, MAX_FRAMES);
+        let settings = hum_graph::Settings { events: EVENTS, sleep, threads: crate::cores::threads(), ..plain };
         let (remote, graph) = graph(settings);
         let (orders, inbox) = orders();
         let plan = Arc::new(Plan::compile(&Song::new(), None));
