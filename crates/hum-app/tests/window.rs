@@ -576,3 +576,52 @@ fn a_window_that_is_destroyed_comes_back_with_the_song() {
     assert_eq!(rig.title(), "Precious");
     assert!(rig.app.wants_quit(), "by the close button of the second window");
 }
+
+/// Work that takes as long as one lets it, done for an assistant once `begun` is set.
+#[derive(Clone, Default)]
+struct Endless {
+    begun: Arc<AtomicBool>,
+    ended: Arc<AtomicBool>,
+}
+
+impl hum_app::Pump for Endless {
+    fn turn(&mut self, app: &mut hum_app::App) -> bool {
+        if !self.begun.swap(false, Ordering::SeqCst) {
+            return false;
+        }
+        let start = Instant::now();
+        let watch = app.workspace().watch.as_mut().unwrap();
+        while watch(0.42) && start.elapsed() < PATIENCE {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        self.ended.store(start.elapsed() < PATIENCE, Ordering::SeqCst);
+        true
+    }
+}
+
+#[test]
+fn work_for_an_assistant_is_shown_and_given_up_with_esc_and_other_keys_are_kept_for_later() {
+    let Some(_turn) = hidden_display() else { return };
+    let mut rig = Rig::new("endless");
+    let work = Endless::default();
+    rig.app.add_pump(Box::new(work.clone()));
+    let after = wanted(&mut rig, (1000, 640), 1);
+    with_window(&mut rig, (800, 480), move |user| {
+        user.point(1500, 900);
+        user.wait(200);
+        let before = user.frames();
+        work.begun.store(true, Ordering::SeqCst);
+        user.until("it is said", || user.frames() > before);
+        user.tap(52);
+        user.resize(1000, 640);
+        user.until("the frame grows with the window", || {
+            lock(&user.app.frames).last().is_some_and(|last| (last.width, last.height) == (1000, 640))
+        });
+        assert_eq!((user.keys(), work.ended.load(Ordering::SeqCst)), (0, false), "the app is busy");
+        user.tap(ESC);
+        user.until("it ends", || work.ended.load(Ordering::SeqCst));
+        user.until_keys(1);
+        assert_eq!(lock(&user.app.keys)[0].physical, Physical::KeyZ, "and not Esc");
+        user.until_drawn(&after);
+    });
+}
