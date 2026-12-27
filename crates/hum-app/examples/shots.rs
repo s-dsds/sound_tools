@@ -6,9 +6,9 @@
 use hum_app::App;
 use hum_link::{Fake, Point};
 use hum_screen::input::{Key, KeyEvent, Mods};
-use hum_screen::{Font, Screen};
+use hum_screen::Screen;
 use hum_song::{Builder, Song, TrackSpec};
-use hum_ui::{Action, Look, Which};
+use hum_ui::Which;
 use hum_view_misc::Settings;
 use sample_kit::sample::SampleData;
 use std::error::Error;
@@ -83,7 +83,7 @@ fn engine(song: &Song) -> Fake {
         fake.levels.insert(Point::Cable(cable.id), ([0.5, 0.6, 0.3, 0.4][nth % 4], 0.4));
     }
     fake.wave = (0..4096).map(|i| (i as f32 * 0.02).sin() * 0.5).map(|at| [at, at * 0.8]).collect();
-    (fake.status.running, fake.status.load) = (true, 0.14);
+    (fake.status.running, fake.status.load, fake.status.tempo) = (true, 0.14, 140.0);
     fake
 }
 
@@ -123,16 +123,15 @@ fn main() -> Result<(), Box<dyn Error>> {
     let size = (size(args.next(), 1600)?, size(args.next(), 1000)?);
     std::fs::create_dir_all(&folder)?;
 
-    // Nothing of the user's: no settings of theirs, no folder but this one.
-    let settings = Settings { folders: vec![folder.clone()], ..Settings::default() };
     let song = song();
-    let app = App::new(Box::new(engine(&song)), settings, folder.join("settings"));
-    let mut camera = Camera { app, size, folder, now: 0.0 };
-    camera.take("00-empty")?;
-    camera.app.workspace().replace(song, None);
-    camera.app.workspace().edit("Tempo", |_| Ok(()))?;
-    for theme in ["amber", "slate"] {
-        camera.app.act(Action::SetLook(Look { theme, scale: 1, font: Font::Tall }));
+    for theme in ["slate", "amber"] {
+        // Nothing of the user's: no settings of theirs, no folder but this one.
+        let settings = Settings { theme: theme.into(), folders: vec![folder.clone()], ..Settings::default() };
+        let app = App::new(Box::new(engine(&song)), settings, folder.join("settings"));
+        let mut camera = Camera { app, size, folder: folder.clone(), now: 0.0 };
+        camera.take(&format!("00-empty-{theme}"))?;
+        camera.app.workspace().replace(song.clone(), None);
+        camera.app.workspace().edit("Tempo", |_| Ok(()))?;
         let screens = [
             (Key::F2, "01-pattern"), (Key::F3, "02-samples"), (Key::F4, "03-machines"), (Key::F4, "04-instruments"),
             (Key::F11, "05-arrangement"), (Key::F11, "06-arrangement-turned"), (Key::F12, "07-song"), (Key::F12, "08-setup"),
@@ -142,8 +141,16 @@ fn main() -> Result<(), Box<dyn Error>> {
             camera.press(Mods::NONE, key);
             camera.take(&format!("{name}-{theme}"))?;
         }
+        if theme == "amber" {
+            in_the_way(camera)?;
+        }
     }
-    camera.app.act(Action::SetLook(Look { theme: "amber", scale: 1, font: Font::Tall }));
+    Ok(())
+}
+
+/// Playing, the box about unsaved changes, windows that are too small, and a view that fails.
+fn in_the_way(mut camera: Camera) -> Result<(), Box<dyn Error>> {
+    let size = camera.size;
     camera.press(Mods::NONE, Key::F2);
     camera.press(Mods::NONE, Key::F5);
     if let Some(fake) = camera.app.workspace().link().as_any().downcast_mut::<Fake>() {

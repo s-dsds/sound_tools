@@ -19,6 +19,35 @@
 //! }
 //! assert!(screen.find("Machines").is_some());
 //! ```
+//!
+//! A program with a window is this, with the real engine for the link. A [`Pump`] is how anything else gets at the
+//! open song: the server for assistants is polled in its turn, between two frames.
+//!
+//! ```no_run
+//! # #[cfg(target_os = "linux")] {
+//! use hum_app::{window, App, Pump};
+//! use hum_ui::{Action, Deed, Which};
+//! use hum_view_misc::Settings;
+//!
+//! struct Remote; // a server, its tools
+//!
+//! impl Pump for Remote {
+//!     fn turn(&mut self, app: &mut App) -> bool {
+//!         // Calls that came in on a socket work on app.workspace(). One of them wants to see something:
+//!         let png: Vec<u8> = app.picture(Some(Which::Machines), 1600, 1000).to_png();
+//!         false
+//!     }
+//! }
+//!
+//! let link: Box<dyn hum_link::Link> = Box::new(hum_link::Fake::new());
+//! let mut app = App::new(link, Settings::load(&Settings::path()), Settings::path());
+//! app.add_pump(Box::new(Remote));
+//! app.act(Action::Do(Deed::OpenSong("song.hum".into())));
+//! // Until the user leaves. An error: there is no window, or it was lost for good; the song is still in `app`.
+//! window::run(&mut app, window::Options::default())?;
+//! # }
+//! # Ok::<(), String>(())
+//! ```
 
 mod act;
 mod app;

@@ -1,6 +1,6 @@
 //! Opens the window with the stand-in engine for some seconds, idle or busy, and says what it cost.
 //!
-//! HUM_TEST_DISPLAY=:9 DISPLAY=:9 cargo run -p hum-app --example window -- [idle|play|noise] [SECONDS] [WIDTH HEIGHT]
+//! HUM_TEST_DISPLAY=:9 DISPLAY=:9 cargo run -p hum-app --example window -- [idle|machines|play|noise] [SECONDS] [WIDTH HEIGHT]
 
 #[cfg(not(target_os = "linux"))]
 fn main() {}
@@ -91,6 +91,8 @@ mod linux {
         let drawn = Rc::new(Cell::new(0));
         match mode.as_str() {
             "play" => app.key(&KeyEvent::press(Key::F5)),
+            // It asks for every frame, whatever happens.
+            "machines" => app.key(&KeyEvent::press(Key::F4)),
             "noise" => {
                 let drawn = drawn.clone();
                 app.put_view(Which::Pattern, move || Box::new(Noise(drawn.clone())));
