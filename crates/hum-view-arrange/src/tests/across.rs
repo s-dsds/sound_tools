@@ -84,6 +84,26 @@ fn a_name_ends_where_a_later_clip_lies_over_it() {
 }
 
 #[test]
+fn clips_that_were_picked_are_filled_and_the_one_at_the_cursor_only_has_an_outline() {
+    for mut bench in both() {
+        bench.draw();
+        let shown = layout(&bench);
+        // On the grid's own ground, a little before the end of the clip and beside its line, notes and text.
+        let ground = |bench: &Bench, lane: usize, beat: f64| {
+            let (x, y) = shown.point(&shown.slots[lane], beat, 0.0);
+            let place = shown.px(shown.slots[lane].clips);
+            let (x, y) = if shown.across { (x - 5, place.bottom() - 4) } else { (place.right() - 3, y - 5) };
+            bench.screen.get(x, y) == Some(bench.theme.selection())
+        };
+        let all = |bench: &Bench| [ground(bench, 0, 16.0), ground(bench, 0, 24.0), ground(bench, 1, 16.0)];
+        assert_eq!(all(&bench), [false; 3], "the cursor is on the first clip");
+        bench.view.picks = vec![C1, C3];
+        bench.draw();
+        assert_eq!(all(&bench), [true, false, true]);
+    }
+}
+
+#[test]
 fn lanes_with_sound_or_a_curve_are_higher_until_someone_sizes_them() {
     let mut bench = across();
     let rows = |bench: &Bench| layout(bench).slots.iter().map(|slot| slot.clips.rows).collect::<Vec<_>>();
