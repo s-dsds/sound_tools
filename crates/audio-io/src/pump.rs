@@ -23,6 +23,10 @@ pub trait Card {
     /// Gets the device going again after an error, or says that it cannot.
     fn recover(&mut self, code: i32) -> Result<(), i32>;
     fn nap(&mut self, ns: u64);
+    /// The time as in [`now_ns`]. A card that is made up may have a clock of its own.
+    fn now(&mut self) -> u64 {
+        now_ns()
+    }
 }
 
 /// What the audio thread and the rest of the program both see.
@@ -36,14 +40,22 @@ pub struct Shared {
 
 pub const PANICKED: i32 = -1;
 
-/// So many errors in a row without a block getting through, and the device counts as lost.
+/// So many errors in a row without the sound getting past the buffer, and the device counts as lost.
 const PATIENCE: u32 = 50;
+/// A device that takes nothing for so long, and for so many lengths of its buffer, counts as stuck.
+const STUCK_NS: f64 = 2.0 * SECOND;
+const STUCK_BUFFERS: f64 = 4.0;
 
 pub struct Pump<'a, C> {
     card: C,
     spec: Negotiated,
     shared: &'a Shared,
     clock: Smoother,
+    /// How long the device may take nothing.
+    patience_ns: u64,
+    /// How long the callback may take before the buffer runs empty, and whether it has just taken longer.
+    spare_ns: f64,
+    slow: bool,
     position: u64,
     planar: Vec<f32>,
     bytes: Vec<u8>,
@@ -59,6 +71,9 @@ impl<'a, C: Card> Pump<'a, C> {
             spec,
             shared,
             clock: Smoother::new(period_ns, buffer_ns),
+            patience_ns: (STUCK_BUFFERS * buffer_ns).max(STUCK_NS) as u64,
+            spare_ns: (buffer_ns - period_ns).max(period_ns),
+            slow: false,
             position: 0,
             planar: vec![0.0; samples],
             bytes: vec![0; samples * spec.format.bytes()],
@@ -70,21 +85,33 @@ impl<'a, C: Card> Pump<'a, C> {
         let period = self.spec.period_frames as usize;
         // The room there was when last looked, less what was written since, and when that was.
         let (mut room, mut seen_ns) = (0, 0);
-        let mut errors = 0;
+        // A device takes blocks until its buffer is full, whatever has become of it. Only what goes beyond is a good sign.
+        let full = self.spec.buffer_frames / self.spec.period_frames;
+        let (mut errors, mut taken) = (0, 0);
         while !self.stopped() {
             let turn = if room < period {
                 self.look().map(|(frames, at)| (room, seen_ns) = (frames, at))
             } else {
                 self.block(room - period, seen_ns, callback).map(|()| {
                     room -= period;
-                    errors = 0;
+                    taken += 1;
+                    if taken > full {
+                        (errors, taken) = (0, 0);
+                    }
                 })
             };
             if let Err(code) = turn {
+                if code == libc::ETIMEDOUT {
+                    // It says nothing is wrong, so there is nothing to recover from.
+                    return Err(code);
+                }
                 if code == libc::EPIPE {
                     self.shared.meter.underrun();
                 }
-                errors += 1;
+                // If the device does take blocks, it is not its fault that a callback comes too late every time.
+                let excused = std::mem::take(&mut self.slow) && taken > 0;
+                errors += u32::from(!excused);
+                taken = 0;
                 if errors > PATIENCE {
                     return Err(code);
                 }
@@ -100,15 +127,24 @@ impl<'a, C: Card> Pump<'a, C> {
         self.shared.stop.load(Ordering::Relaxed)
     }
 
+    /// Fails if the device has taken nothing for too long.
+    fn check_patience(&self, since: u64, now: u64) -> Result<(), i32> {
+        if now.saturating_sub(since) > self.patience_ns { Err(libc::ETIMEDOUT) } else { Ok(()) }
+    }
+
     /// Waits for room for a period. Gives the room and the time it was seen; no room when stopped.
     fn look(&mut self) -> Result<(usize, u64), i32> {
         let period = self.spec.period_frames as usize;
         let mut woken = false;
+        let since = self.card.now();
         while !self.stopped() {
+            // Before looking: if the whole program stood still for a while, there may be room by now.
+            let now = self.card.now();
             let room = self.card.room()?;
             if room >= period {
-                return Ok((room, now_ns()));
+                return Ok((room, self.card.now()));
             }
+            self.check_patience(since, now)?;
             if woken {
                 // Woken too early. Asking again at once could keep a whole core busy, at a priority
                 // at which nothing else gets a turn.
@@ -131,18 +167,23 @@ impl<'a, C: Card> Pump<'a, C> {
 
         let before = now_ns();
         callback(&mut Block::new(&mut self.planar, time));
-        self.shared.meter.block((now_ns() - before) as f64, time.duration_ns());
+        let took = (now_ns() - before) as f64;
+        self.slow = took > self.spare_ns;
+        self.shared.meter.block(took, time.duration_ns());
 
         interleave(format, &self.planar, channels as usize, &mut self.bytes);
         let frame = channels as usize * format.bytes();
         let mut done = 0;
+        let mut since = self.card.now();
         while done < period_frames as usize {
+            let now = self.card.now();
             match self.card.write(&self.bytes[done * frame..]) {
-                Ok(frames) if frames > 0 => done += frames,
+                Ok(frames) if frames > 0 => (done, since) = (done + frames, now),
                 Err(libc::EINTR) => {}
                 Ok(_) | Err(libc::EAGAIN) if self.stopped() => break,
                 // Less room than it said.
                 Ok(_) | Err(libc::EAGAIN) => {
+                    self.check_patience(since, now)?;
                     self.card.wait()?;
                     self.card.nap(100_000);
                 }
@@ -172,15 +213,18 @@ mod tests {
         broken: bool,
         waits: usize,
         naps: usize,
+        /// Goes on while somebody waits: as long as the frames last that there is room for then, or else a tenth of a second.
+        clock: u64,
     }
 
     const BUFFER: usize = 32;
+    const START_NS: u64 = 50_000_000_000;
 
     impl Default for Fake {
         fn default() -> Self {
             Fake {
                 room: BUFFER, chunk: 8, written: Vec::new(), errors: Vec::new(), bite: usize::MAX,
-                recoveries: 0, broken: false, waits: 0, naps: 0,
+                recoveries: 0, broken: false, waits: 0, naps: 0, clock: START_NS,
             }
         }
     }
@@ -194,6 +238,7 @@ mod tests {
             self.waits += 1;
             assert!(self.waits < 10_000, "waits for ever");
             self.room = (self.room + self.chunk).min(BUFFER);
+            self.clock += if self.chunk > 0 { self.chunk as u64 * 1_000_000_000 / 48_000 } else { 100_000_000 };
             Ok(self.chunk > 0)
         }
 
@@ -222,6 +267,10 @@ mod tests {
 
         fn nap(&mut self, _ns: u64) {
             self.naps += 1;
+        }
+
+        fn now(&mut self) -> u64 {
+            self.clock
         }
     }
 
@@ -302,6 +351,67 @@ mod tests {
         let (result, shared, _) = run(&mut card, 10_000);
         assert_eq!(result, Err(libc::EPIPE));
         assert!(shared.meter.read().underruns < 100);
+    }
+
+    /// Five writes: the buffer is filled, and what comes then does not get through.
+    fn failing_after_every_refill() -> Fake {
+        Fake { errors: [0, 0, 0, 0, libc::EPIPE].repeat(200), ..Fake::default() }
+    }
+
+    #[test]
+    fn a_device_that_fails_again_after_every_refill_is_given_up() {
+        let mut card = failing_after_every_refill();
+        let (result, shared, _) = run(&mut card, 10_000);
+        assert_eq!(result, Err(libc::EPIPE));
+        assert!(shared.meter.read().underruns < 100);
+    }
+
+    #[test]
+    fn underruns_with_sound_in_between_go_on_for_ever() {
+        let mut card = Fake { errors: [0, 0, 0, 0, 0, libc::EPIPE].repeat(200), ..Fake::default() };
+        let (result, shared, _) = run(&mut card, 1_200);
+        assert_eq!((result, shared.meter.read().underruns), (Ok(()), 200));
+    }
+
+    #[test]
+    fn a_callback_that_is_slower_than_the_buffer_is_no_fault_of_a_device_that_takes_blocks() {
+        let run_slowly = |card: &mut Fake| {
+            let shared = Arc::new(Shared::default());
+            let (inner, mut blocks) = (Arc::clone(&shared), 0);
+            let mut callback: Callback = Box::new(move |_| {
+                // The buffer lasts for two thirds of a millisecond.
+                std::thread::sleep(std::time::Duration::from_millis(1));
+                blocks += 1;
+                inner.stop.store(blocks == 400, Ordering::Relaxed);
+            });
+            let result = Pump::new(card, SPEC, &shared).run(&mut callback);
+            (result, shared.meter.read().underruns)
+        };
+        assert_eq!(run_slowly(&mut failing_after_every_refill()), (Ok(()), 80));
+        let (result, _) = run_slowly(&mut Fake { errors: vec![libc::EPIPE; 1_000], ..Fake::default() });
+        assert_eq!(result, Err(libc::EPIPE), "it takes none");
+    }
+
+    #[test]
+    fn a_card_that_takes_nothing_any_more_is_given_up_after_a_while() {
+        // Without room, and with room into which nothing can be written.
+        for mut card in [Fake { room: 0, chunk: 0, ..Fake::default() }, Fake { bite: 0, chunk: 0, ..Fake::default() }] {
+            let (result, _, _) = run(&mut card, 10);
+            assert_eq!(result, Err(libc::ETIMEDOUT));
+            let waited = card.clock - START_NS;
+            assert!((2_000_000_000..2_500_000_000).contains(&waited), "after {waited} ns");
+        }
+    }
+
+    #[test]
+    fn a_card_with_a_long_buffer_gets_more_time() {
+        let mut card = Fake { room: 0, chunk: 0, ..Fake::default() };
+        let spec = Negotiated { period_frames: 65_536, buffer_frames: 3 * 65_536, ..SPEC };
+        let shared = Shared::default();
+        let mut callback: Callback = Box::new(|_| panic!("there is no room"));
+        assert_eq!(Pump::new(&mut card, spec, &shared).run(&mut callback), Err(libc::ETIMEDOUT));
+        let waited = card.clock - START_NS;
+        assert!((16_000_000_000..17_000_000_000).contains(&waited), "after {waited} ns");
     }
 
     #[test]

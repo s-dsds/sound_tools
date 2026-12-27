@@ -130,6 +130,17 @@ fn whole(path: &Path) -> Result<PathBuf, Stop> {
 /// A folder that is deleted with everything in it when this goes.
 pub struct Scratch(Option<PathBuf>);
 
+impl Scratch {
+    pub fn new(folder: Option<PathBuf>) -> Self {
+        Self(folder)
+    }
+
+    /// Lets the folder stay for good.
+    pub fn leave(mut self) {
+        self.0 = None;
+    }
+}
+
 impl Drop for Scratch {
     fn drop(&mut self) {
         // Mostly it was never made.
@@ -143,11 +154,17 @@ impl Drop for Scratch {
 /// ended, so it lies in a folder of this process, that lives as long as the answer.
 pub fn settle_places(ws: &mut Workspace, base: &Path) -> Result<Scratch, Stop> {
     let base = whole(base)?;
-    let sounds = cache().map(|cache| cache.join(format!("command-{}", std::process::id())));
+    let sounds = cache().map(|cache| free_folder(&cache, &format!("command-{}", std::process::id())));
     let mut places = Places::default();
     (places.cache, places.samples, places.songs) = (sounds.clone(), vec![base.clone()], Some(base));
     ws.places = places;
-    Ok(Scratch(sounds))
+    Ok(Scratch::new(sounds))
+}
+
+/// A folder that is not there yet. One of an earlier process with the same number may have been left for its user.
+fn free_folder(cache: &Path, name: &str) -> PathBuf {
+    let names = std::iter::once(name.to_owned()).chain((2..).map(|number| format!("{name}-{number}")));
+    names.map(|name| cache.join(name)).find(|folder| !folder.exists()).expect("the numbers do not end")
 }
 
 /// Opens a song and tells on standard error what is missing in it.
@@ -177,5 +194,20 @@ pub fn tell_news(ws: &mut Workspace) {
             Happened::Message(why) => complain(&format!("note: {why}")),
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_folder_that_was_left_for_its_user_is_not_taken_again() {
+        let cache = std::env::temp_dir().join(format!("hum-left-{}", std::process::id()));
+        assert_eq!(free_folder(&cache, "command-7"), cache.join("command-7"));
+        std::fs::create_dir_all(cache.join("command-7")).unwrap();
+        Scratch::new(Some(cache.join("command-7"))).leave();
+        assert_eq!(free_folder(&cache, "command-7"), cache.join("command-7-2"));
+        std::fs::remove_dir_all(cache).unwrap();
     }
 }

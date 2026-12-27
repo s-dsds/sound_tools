@@ -161,9 +161,10 @@ impl Engine {
     }
 
     /// Listens to the MIDI devices from now on, also to those that are plugged in later. Not done by itself: a program
-    /// that only renders has no use for them.
-    pub fn open_midi(&mut self) -> Result<()> {
-        if let Some(receiver) = self.devices.open()? {
+    /// that only renders has no use for them. A device with a name in `left_out` is not heard before
+    /// [`connect_source`](Link::connect_source) turns it on.
+    pub fn open_midi(&mut self, left_out: &[String]) -> Result<()> {
+        if let Some(receiver) = self.devices.open(left_out)? {
             self.listen(receiver);
         }
         Ok(())
