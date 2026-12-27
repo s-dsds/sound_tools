@@ -61,12 +61,21 @@ pub struct Remote {
 
 /// A graph without nodes, and its remote.
 pub fn graph(settings: Settings) -> (Remote, Graph) {
+    graph_with(settings, None)
+}
+
+/// As [`graph()`], and each thread that the graph starts calls this once, on itself and before it runs a node. That is
+/// for playing live: the audio thread may have to wait for a node that a worker has taken, so the worker should ask for
+/// the priority that the audio thread has, neither more nor less, or the two do not make room for each other. If the
+/// system refuses, the worker carries on as it is. Not for rendering, where such workers would push the ordinary thread
+/// aside that renders. The function must not panic.
+pub fn graph_with(settings: Settings, worker_start: Option<fn()>) -> (Remote, Graph) {
     let settings = Settings { max_frames: settings.max_frames.max(1), ..settings };
     let shared = Arc::new(Shared::default());
     let (commands, commands_out) = ring(COMMANDS);
     let (returns_in, returns) = ring(RETURNS);
     let (messages_in, messages) = ring(MESSAGES);
-    let graph = Graph::new(settings, shared.clone(), commands_out, returns_in, messages_in);
+    let graph = Graph::new(settings, worker_start, shared.clone(), commands_out, returns_in, messages_in);
     let remote = Remote {
         shared,
         commands,

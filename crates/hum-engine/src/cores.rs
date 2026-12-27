@@ -1,4 +1,6 @@
-//! How many threads make the sound of the machines.
+//! How many threads make the sound of the machines, and how much of the machine they ask for.
+
+use hum_tape::Reading;
 
 /// Without `HUM_THREADS`: the audio thread alone. Whoever raises this has compared whole songs before.
 pub(crate) const THREADS: usize = 1;
@@ -10,6 +12,16 @@ const MOST_BY_ITSELF: usize = 4;
 pub(crate) fn threads() -> usize {
     let cores = std::thread::available_parallelism().map_or(1, usize::from);
     asked(std::env::var("HUM_THREADS").ok().as_deref(), cores)
+}
+
+/// What the other threads do before anything else. Live they ask for the priority of the audio thread, which may have to
+/// wait for them. A render runs on an ordinary thread, and real-time threads beside it would take its core away.
+pub(crate) fn worker_start(reading: Reading) -> Option<fn()> {
+    match reading {
+        // What the system says to it changes nothing: a thread that is refused helps as well as it can.
+        Reading::Live => Some(|| _ = audio_io::raise_like_audio()),
+        Reading::Waiting => None,
+    }
 }
 
 /// `auto` is half of what the machine has, but four at most and one at least.
@@ -37,6 +49,12 @@ mod tests {
     fn a_number_is_taken_as_it_is_but_never_less_than_one() {
         assert_eq!([asked(Some("1"), 12), asked(Some(" 3 "), 12), asked(Some("16"), 2)], [1, 3, 16]);
         assert_eq!(asked(Some("0"), 12), 1);
+    }
+
+    #[test]
+    fn only_threads_that_play_live_ask_for_a_higher_priority() {
+        assert!(worker_start(Reading::Live).is_some());
+        assert!(worker_start(Reading::Waiting).is_none());
     }
 
     #[test]
