@@ -184,3 +184,28 @@ fn a_plugin_that_gets_another_output_is_captured_with_it_and_it_can_be_cabled() 
     pull(&mut engine, 2_000, &[500]);
     assert_eq!(pull(&mut engine, 100, &[100])[0][99], 0.5, "this one gives 0.5 all the time");
 }
+
+#[test]
+fn a_plugin_that_does_not_come_back_from_a_restart_is_missing_and_nothing_waits_for_it() {
+    let mut engine = engine();
+    let (_, gates) = two_gates(&mut engine);
+    let gain = |machine| ParamTarget { machine, param: GAIN };
+    engine.note_on(2, 60, 1.0);
+    command(&mut engine, gates[0], STAY_DOWN);
+    command(&mut engine, gates[0], RESTART);
+    let news = news(&mut engine);
+    assert!(matches!(&news[..], [Happened::MachineFailed { machine, .. }] if *machine == gates[0]), "{news:?}");
+    assert_eq!(engine.param_now(gain(gates[0])), None);
+    assert_eq!(pull(&mut engine, 600, &[600])[0][599], 0.1, "the other one plays on");
+    // Without a sound card the engine plays a few blocks for each change, until nothing is on its way any more.
+    let now = |engine: &mut Engine| {
+        let playback = engine.hand_out().unwrap();
+        let now = playback.now();
+        engine.take_back(playback);
+        now
+    };
+    let before = now(&mut engine);
+    engine.set_param(gain(gates[1]), 0.5);
+    let blocks = (now(&mut engine) - before) / 512;
+    assert!(blocks < 10, "{blocks} blocks for one value");
+}

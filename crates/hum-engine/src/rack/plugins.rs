@@ -66,7 +66,14 @@ impl Rack {
                     self.change_wires(&song, Vec::new(), &mut world.news);
                 }
             }
-            Err(error) => self.fail(id, error.to_string(), world),
+            Err(error) => {
+                // Its processor is gone, so there is nothing to wait for.
+                if let Some(mut hosted) = self.unseat(id) {
+                    close_window(&mut hosted, world);
+                }
+                let why = format!("it did not come back from the restart it had asked for: {error}");
+                world.news.push(Happened::MachineFailed { machine: id, why });
+            }
         }
     }
 
@@ -125,21 +132,33 @@ impl Rack {
 
     /// The machine's plugin is of no use any more: it goes, and the song keeps what it has of it.
     pub(super) fn fail(&mut self, machine: MachineId, why: String, world: &mut World) {
-        if let Some(Seat::Plugin(hosted)) = self.seats.remove(&machine) {
-            let state = self.song.as_ref().and_then(|song| song.machine(machine)?.state.clone());
-            self.seats.insert(machine, Seat::Missing(hosted.named.clone(), state));
-            self.leave(*hosted, world);
+        if let Some(hosted) = self.unseat(machine) {
+            self.leave(hosted, world);
             self.remote.take(wiring::node(machine));
         }
         world.news.push(Happened::MachineFailed { machine, why });
     }
 
+    /// Takes a plugin away, and the machine is one whose plugin is missing.
+    fn unseat(&mut self, machine: MachineId) -> Option<Hosted> {
+        let seat = self.seats.get_mut(&machine).filter(|seat| matches!(seat, Seat::Plugin(_)))?;
+        let song = self.song.as_ref().and_then(|song| song.machine(machine));
+        let Seat::Plugin(hosted) = &*seat else { return None };
+        let missing = Seat::Missing(hosted.named.clone(), song.and_then(|machine| machine.state.clone()));
+        let Seat::Plugin(hosted) = std::mem::replace(seat, missing) else { return None };
+        Some(*hosted)
+    }
+
     /// Keeps a plugin that is no longer wanted until its processor is back.
     pub(super) fn leave(&mut self, mut hosted: Hosted, world: &mut World) {
-        if world.windows.close(hosted.id, &mut hosted.plugin) {
-            world.news.push(Happened::EditorClosed(hosted.id));
-        }
+        close_window(&mut hosted, world);
         self.leaving.push(hosted);
+    }
+}
+
+fn close_window(hosted: &mut Hosted, world: &mut World) {
+    if world.windows.close(hosted.id, &mut hosted.plugin) {
+        world.news.push(Happened::EditorClosed(hosted.id));
     }
 }
 
