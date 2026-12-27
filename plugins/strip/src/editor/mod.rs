@@ -318,12 +318,6 @@ fn picked(path: &[usize]) -> Option<&'static strip_engine::Preset> {
     groups().get(*group)?.1.get(*row).copied()
 }
 
-/// A card of the lower row with its name; gives what is left for its picture and numbers.
-fn card(ui: &mut Ui, rect: Rect) -> Rect {
-    ui.panel(rect);
-    rect.inset(8.0)
-}
-
 impl App for Editor {
     fn poll(&mut self) -> bool {
         self.now() != self.drawn || self.core.telemetry.load() != self.telemetry
@@ -333,10 +327,7 @@ impl App for Editor {
         self.refresh();
         self.hint.clear();
         let a = areas(ui.bounds);
-        for (rect, on) in [(a.comp, COMP_ON), (a.colour, COLOUR_ON), (a.stereo, STEREO_ON), (a.limit, LIMIT_ON)] {
-            card(ui, rect);
-            let _ = on;
-        }
+        [a.comp, a.colour, a.stereo, a.limit].into_iter().for_each(|card| ui.panel(card));
         self.header(ui, a.header);
         self.tone(ui, a.tone);
         self.squeeze(ui, a.comp);
@@ -352,9 +343,18 @@ impl App for Editor {
     }
 }
 
-/// Where the things are that a test pulls at: the point of a band, and the square of the compressor.
+fn whole_plot() -> Rect {
+    tone::plot(areas(Rect::new(0.0, 0.0, WIDTH, HEIGHT)).tone)
+}
+
+/// Where the point of a band stands in the window.
 pub fn band_point(settings: &Settings, band: usize) -> Pos {
-    tone::band_at(tone::plot(areas(Rect::new(0.0, 0.0, WIDTH, HEIGHT)).tone), settings, band)
+    tone::band_at(whole_plot(), settings, band)
+}
+
+/// Where one pulls at the high-pass (0) or the low-pass (1).
+pub fn edge_point(settings: &Settings, edge: usize) -> Pos {
+    tone::edge_at(whole_plot(), settings, edge)
 }
 
 #[cfg(test)]

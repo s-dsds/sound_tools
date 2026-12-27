@@ -69,7 +69,7 @@ pub fn band_at(plot: Rect, s: &Settings, band: usize) -> Pos {
     Pos::new(x_of(plot, s.get(first)), y_of(plot, s.get(first + 1) as f32))
 }
 
-fn edge_at(plot: Rect, s: &Settings, edge: usize) -> Pos {
+pub fn edge_at(plot: Rect, s: &Settings, edge: usize) -> Pos {
     let (slope, freq) = EDGES[edge];
     let peak = if s.get(slope) > 0.0 { s.get(RESONANCE) as f32 * 14.0 } else { -14.0 };
     Pos::new(x_of(plot, s.get(freq)), y_of(plot, peak))

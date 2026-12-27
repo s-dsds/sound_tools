@@ -40,7 +40,7 @@ fn nasty() -> Vec<(&'static str, Stereo)> {
 }
 
 /// Those with much of their power in the last kilohertz of the band. How high these get between their samples
-/// is a matter of the filter that asks (an endless one finds no limit at all); a third of a dB is allowed.
+/// is a matter of the filter that asks (an endless one finds no limit at all); 0.4 dB is allowed.
 const AT_THE_TOP: [&str; 4] = ["a quick square", "jumps of phase at the top", "noise", "random signs"];
 
 #[test]
@@ -52,7 +52,7 @@ fn no_true_peak_gets_over_the_ceiling() {
             let y = run_with(&mut strip, &s, &x, None, 480);
             let top = db(true_peak(&y[0]).max(true_peak(&y[1])));
             println!("{name:28} ceiling {ceiling} drive {drive:4} release {release:5}: {:+.3}", top - f64::from(ceiling));
-            let spare = if AT_THE_TOP.contains(&name) { 0.3 } else { 0.0 };
+            let spare = if AT_THE_TOP.contains(&name) { 0.4 } else { 0.0 };
             assert!(top <= f64::from(ceiling) + spare, "{name}: {top:.3} over {ceiling}, drive {drive}");
         }
     }

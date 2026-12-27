@@ -90,21 +90,21 @@ static PRESETS: [Preset; 40] = [
     preset(DRUMS, "Drum Bus", "Punch and a little dirt for the whole kit.", &[
         (HP_SLOPE, DB12), (HP_FREQ, 30.0), (MID1_FREQ, 350.0), (MID1_GAIN, -2.0), (HIGH_FREQ, 8000.0), (HIGH_GAIN, 2.0),
         (COMP_ON, ON), (THRESHOLD, -18.0), (RATIO, 4.0), (ATTACK, 20.0), (RELEASE, 80.0), (KEY_HP, 80.0), (MAKEUP, 4.0),
-        (COLOUR_ON, ON), (DRIVE, 6.0), (MONO_ON, ON), (OUT_GAIN, -2.0),
+        (COLOUR_ON, ON), (DRIVE, 6.0), (MONO_ON, ON),
     ]),
     preset(DRUMS, "Drum Bus Crushed", "Squeezed flat and mixed under the untouched kit.", &[
         (COMP_ON, ON), (THRESHOLD, -36.0), (RATIO, 12.0), (KNEE, 3.0), (ATTACK, 1.0), (RELEASE, 60.0), (MAKEUP, 14.0),
-        (COMP_MIX, 0.35), (OUT_GAIN, -3.0),
+        (COMP_MIX, 0.35), (OUT_GAIN, 1.5),
     ]),
     preset(DRUMS, "Break Glue", "A sampled break held together, with some tube on it.", &[
         (HP_SLOPE, DB12), (HP_FREQ, 40.0), (HIGH_FREQ, 7000.0), (HIGH_GAIN, 2.5),
         (COMP_ON, ON), (THRESHOLD, -20.0), (RATIO, 3.0), (ATTACK, 12.0), (RELEASE, 110.0), (AUTO_RELEASE, ON), (MAKEUP, 4.0),
-        (COLOUR_ON, ON), (SHAPE, TUBE), (DRIVE, 9.0), (COLOUR_MIX, 0.7), (OUT_GAIN, -2.0),
+        (COLOUR_ON, ON), (SHAPE, TUBE), (DRIVE, 9.0), (COLOUR_MIX, 0.7), (OUT_GAIN, 1.0),
     ]),
     preset(DRUMS, "Kick Round", "More body, less cardboard, the beater still there.", &[
         (HP_SLOPE, DB24), (HP_FREQ, 28.0), (LOW_FREQ, 65.0), (LOW_GAIN, 3.0), (MID1_FREQ, 320.0), (MID1_GAIN, -4.0),
         (MID2_FREQ, 3500.0), (MID2_GAIN, 2.0), (COMP_ON, ON), (THRESHOLD, -14.0), (RATIO, 3.0), (ATTACK, 25.0),
-        (RELEASE, 90.0), (MAKEUP, 2.0), (WIDTH, 0.0), (OUT_GAIN, -2.5),
+        (RELEASE, 90.0), (MAKEUP, 2.0), (WIDTH, 0.0), (OUT_GAIN, 1.0),
     ]),
     preset(DRUMS, "Kick Hard", "Clipped for the floor: short, flat and loud.", &[
         (HP_SLOPE, DB24), (HP_FREQ, 32.0), (LOW_FREQ, 60.0), (LOW_GAIN, 2.0), (MID1_FREQ, 280.0), (MID1_GAIN, -5.0),
@@ -113,11 +113,11 @@ static PRESETS: [Preset; 40] = [
     preset(DRUMS, "Snare Crack", "Body at 200, snap at 5000, the first blow let through.", &[
         (HP_SLOPE, DB24), (HP_FREQ, 90.0), (MID1_FREQ, 200.0), (MID1_GAIN, 2.5), (MID1_WIDTH, 1.0), (MID2_FREQ, 5000.0),
         (MID2_GAIN, 3.0), (HIGH_FREQ, 10_000.0), (HIGH_GAIN, 2.0), (COMP_ON, ON), (THRESHOLD, -18.0), (RATIO, 4.0),
-        (ATTACK, 8.0), (RELEASE, 100.0), (MAKEUP, 3.0), (OUT_GAIN, -3.0),
+        (ATTACK, 8.0), (RELEASE, 100.0), (MAKEUP, 3.0), (OUT_GAIN, 1.0),
     ]),
     preset(DRUMS, "Snare Fat", "Tape on a snare that is too thin.", &[
         (HP_SLOPE, DB12), (HP_FREQ, 70.0), (MID1_FREQ, 180.0), (MID1_GAIN, 4.0), (HIGH_FREQ, 6000.0), (HIGH_GAIN, -1.0),
-        (COLOUR_ON, ON), (DRIVE, 12.0), (OUT_GAIN, -2.0),
+        (COLOUR_ON, ON), (DRIVE, 12.0), (OUT_GAIN, -1.0),
     ]),
     preset(DRUMS, "Hats Tidy", "Takes the rumble out from under hats and cymbals.", &[
         (HP_SLOPE, DB24), (HP_FREQ, 350.0), (MID2_FREQ, 3500.0), (MID2_GAIN, -1.5), (HIGH_FREQ, 11_000.0), (HIGH_GAIN, 1.5),
@@ -126,7 +126,7 @@ static PRESETS: [Preset; 40] = [
     preset(BASS, "Bass Mono Low End", "Even, and in the middle below 150 Hz.", &[
         (HP_SLOPE, DB12), (HP_FREQ, 28.0), (MID1_FREQ, 250.0), (MID1_GAIN, -2.0), (COMP_ON, ON), (THRESHOLD, -20.0),
         (RATIO, 4.0), (ATTACK, 15.0), (RELEASE, 140.0), (AUTO_RELEASE, ON), (MAKEUP, 4.0), (MONO_ON, ON), (MONO_FREQ, 150.0),
-        (OUT_GAIN, -1.0),
+        (OUT_GAIN, 1.0),
     ]),
     preset(BASS, "Bass Ducked by Key", "Cable the kick to Key: the bass makes room for it.", &[
         (HP_SLOPE, DB12), (HP_FREQ, 28.0), (COMP_ON, ON), (SOURCE, KEY), (THRESHOLD, -30.0), (RATIO, 4.0), (ATTACK, 1.0),
@@ -141,7 +141,7 @@ static PRESETS: [Preset; 40] = [
     preset(BASS, "Dub Bass", "Round and heavy, the pluck softened.", &[
         (LP_SLOPE, DB12), (LP_FREQ, 1800.0), (LOW_FREQ, 80.0), (LOW_GAIN, 4.0), (COMP_ON, ON), (THRESHOLD, -22.0), (RATIO, 3.0),
         (ATTACK, 6.0), (RELEASE, 220.0), (DETECT, AVERAGE), (MAKEUP, 3.0), (COLOUR_ON, ON), (DRIVE, 5.0), (WIDTH, 0.0),
-        (OUT_GAIN, -3.0),
+        (OUT_GAIN, 1.0),
     ]),
     // ---- instruments
     preset(TONES, "Pad Ducked by Key", "Breathes with whatever is cabled to Key.", &[
@@ -153,15 +153,15 @@ static PRESETS: [Preset; 40] = [
     ]),
     preset(TONES, "Keys Warm", "Tape and a gentle hand on a piano or an organ.", &[
         (HP_SLOPE, DB12), (HP_FREQ, 60.0), (MID1_FREQ, 300.0), (MID1_GAIN, -1.5), (COMP_ON, ON), (THRESHOLD, -20.0), (RATIO, 2.0),
-        (KNEE, 12.0), (ATTACK, 20.0), (RELEASE, 200.0), (AUTO_RELEASE, ON), (MAKEUP, 2.0), (COLOUR_ON, ON), (DRIVE, 6.0),
+        (KNEE, 12.0), (ATTACK, 20.0), (RELEASE, 200.0), (AUTO_RELEASE, ON), (MAKEUP, 2.0), (COLOUR_ON, ON), (DRIVE, 6.0), (OUT_GAIN, 1.5),
     ]),
     preset(TONES, "Pluck Forward", "Lets the attack through and holds the tail up.", &[
         (HP_SLOPE, DB12), (HP_FREQ, 90.0), (MID2_FREQ, 3000.0), (MID2_GAIN, 2.0), (COMP_ON, ON), (THRESHOLD, -26.0), (RATIO, 4.0),
-        (ATTACK, 25.0), (RELEASE, 150.0), (MAKEUP, 5.0), (OUT_GAIN, -1.5),
+        (ATTACK, 25.0), (RELEASE, 150.0), (MAKEUP, 5.0), (OUT_GAIN, 3.0),
     ]),
     preset(TONES, "Skank Chop", "Thin and bright, out of the way of the bass.", &[
         (HP_SLOPE, DB24), (HP_FREQ, 280.0), (MID2_FREQ, 2200.0), (MID2_GAIN, 3.0), (COMP_ON, ON), (THRESHOLD, -20.0), (RATIO, 4.0),
-        (ATTACK, 5.0), (RELEASE, 80.0), (MAKEUP, 3.0), (COLOUR_ON, ON), (SHAPE, TUBE), (DRIVE, 6.0),
+        (ATTACK, 5.0), (RELEASE, 80.0), (MAKEUP, 3.0), (COLOUR_ON, ON), (SHAPE, TUBE), (DRIVE, 6.0), (OUT_GAIN, 1.5),
     ]),
     preset(TONES, "Air", "Opens the top without touching the rest.", &[
         (MID2_FREQ, 4500.0), (MID2_GAIN, 1.0), (MID2_WIDTH, 2.5), (HIGH_FREQ, 12_000.0), (HIGH_GAIN, 5.0), (HIGH_WIDTH, 2.6),
@@ -183,11 +183,11 @@ static PRESETS: [Preset; 40] = [
     preset(EFFECTS, "Pocket Radio", "A small speaker, squeezed by the station.", &[
         (HP_SLOPE, DB12), (HP_FREQ, 280.0), (LP_SLOPE, DB24), (LP_FREQ, 5000.0), (MID1_FREQ, 900.0), (MID1_GAIN, 4.0),
         (COMP_ON, ON), (THRESHOLD, -30.0), (RATIO, 8.0), (ATTACK, 2.0), (RELEASE, 150.0), (MAKEUP, 10.0),
-        (COLOUR_ON, ON), (SHAPE, TUBE), (DRIVE, 10.0), (WIDTH, 0.0), (OUT_GAIN, -2.0),
+        (COLOUR_ON, ON), (SHAPE, TUBE), (DRIVE, 10.0), (WIDTH, 0.0), (OUT_GAIN, 5.0),
     ]),
     preset(EFFECTS, "Old Loudspeaker", "Horn and cabinet: middle, bite and no bottom.", &[
         (HP_SLOPE, DB24), (HP_FREQ, 180.0), (LP_SLOPE, DB12), (LP_FREQ, 6500.0), (MID2_FREQ, 1400.0), (MID2_GAIN, 5.0),
-        (MID2_WIDTH, 1.0), (COLOUR_ON, ON), (DRIVE, 14.0), (WIDTH, 0.3), (OUT_GAIN, -1.5),
+        (MID2_WIDTH, 1.0), (COLOUR_ON, ON), (DRIVE, 14.0), (WIDTH, 0.3), (OUT_GAIN, 1.0),
     ]),
     preset(EFFECTS, "Sweep Up Start", "Move High-pass Freq from here: the bottom leaves first.", &[
         (HP_SLOPE, DB24), (HP_FREQ, 20.0), (RESONANCE, 0.3),

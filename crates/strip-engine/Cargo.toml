@@ -16,3 +16,7 @@ bass-engine = { path = "../bass-engine" }
 [[example]]
 name = "strip-mix"
 path = "examples/strip-mix.rs"
+
+[[example]]
+name = "strip-bench"
+path = "examples/strip-bench.rs"

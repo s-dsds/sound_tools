@@ -19,8 +19,8 @@ const SPARE: f64 = 0.1;
 /// is learnt (seconds), and how many times longer than the release it takes to be forgotten. This is what
 /// keeps a bass from being bent at every one of its waves.
 const HABIT: f64 = 0.95;
-const LEARN: f64 = 0.1;
-const FORGET: f64 = 8.0;
+const LEARN: f64 = 0.15;
+const FORGET: f64 = 16.0;
 const NOTHING: f64 = 1e-4;
 /// One, in the whole numbers the averages are made of: they add up without ever drifting.
 const ONE: f64 = (1u64 << 40) as f64;
@@ -196,8 +196,11 @@ impl Limiter {
             self.before = gap;
             let over = self.highest.next(if peak > ceiling { db(peak / ceiling) } else { 0.0 });
 
-            let speed = if self.held > self.usual { self.learn } else { self.forget };
-            self.usual += (self.held - self.usual) * speed;
+            if self.held > self.usual {
+                self.usual += (self.held - self.usual) * self.learn;
+            } else {
+                self.usual -= self.usual * self.forget;
+            }
             let back = self.held + (HABIT * self.usual - self.held) * self.release;
             self.held = if back < NOTHING { over } else { back.max(over) };
             let less = if self.held > 0.0 { ((1.0 - gain(-self.held)) * ONE).ceil() as i64 } else { 0 };

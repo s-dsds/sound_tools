@@ -232,8 +232,11 @@ impl Comp {
             self.level = self.level.max(level);
             let wanted = if level > quiet { self.curve.reduction(10.0 * level.log10()) } else { 0.0 };
             let floor = if self.auto {
-                let speed = if self.held > self.usual { self.learn } else { self.forget };
-                self.usual += (self.held - self.usual) * speed;
+                if self.held > self.usual {
+                    self.usual += (self.held - self.usual) * self.learn;
+                } else {
+                    self.usual -= self.usual * self.forget;
+                }
                 HABIT * self.usual
             } else {
                 0.0

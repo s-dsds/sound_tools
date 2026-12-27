@@ -1210,6 +1210,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "strip"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-plugin",
+ "dsp-kit",
+ "plugin-host",
+ "plugin-kit",
+ "serde",
+ "serde_json",
+ "strip-engine",
+ "ui-kit",
+]
+
+[[package]]
 name = "strip-engine"
 version = "0.1.0"
 dependencies = [
