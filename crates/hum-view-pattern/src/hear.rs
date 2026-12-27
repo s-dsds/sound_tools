@@ -1,7 +1,9 @@
 //! Sound under the hand: notes as they are typed, the row or the note under the cursor, and recording what is
 //! played while the song runs.
 
-use crate::playing::{first_heard, lane_of, pattern_on, row_and_delay, row_at};
+use crate::cursor::Cursor;
+use crate::playing::{first_heard, lane_of, pattern_on, row_alone, row_and_delay, row_at};
+use crate::typing::add_note_column;
 use crate::PatternView;
 use hum_link::Happened;
 use hum_screen::input::{Key, KeyEvent, Physical};
@@ -12,6 +14,8 @@ use hum_ui::{Ctx, Held};
 const RING: f64 = 1.5;
 /// So long the engine may take to tell of a note that this view itself has played.
 const ECHO: f64 = 1.0;
+/// Notes that follow each other within this time are a chord.
+const TOGETHER: f64 = 0.06;
 
 /// The notes that sound because of a key, and what was recorded of them.
 pub struct Hand {
@@ -21,6 +25,8 @@ pub struct Hand {
     echoes: Vec<(bool, u8, u8, f64)>,
     /// Recorded notes whose key is still down.
     recorded: Vec<Recorded>,
+    /// The chord that is being written at the cursor from a MIDI keyboard.
+    stacked: Option<Stacked>,
     /// From playing a row.
     ringing: Vec<(u8, u8)>,
     ring_until: f64,
@@ -35,6 +41,18 @@ struct Recorded {
     at: Place,
     instrument: u8,
     key: u8,
+    /// When it was struck.
+    struck: f64,
+}
+
+struct Stacked {
+    pattern: PatternId,
+    struck: f64,
+    /// Where its next note goes, and what the view keeps of a chord.
+    next: Cursor,
+    chord: (Cursor, bool),
+    /// Where the cursor went after its first note.
+    after: Cursor,
 }
 
 impl Default for Hand {
@@ -44,6 +62,7 @@ impl Default for Hand {
             keys: Vec::new(),
             echoes: Vec::new(),
             recorded: Vec::new(),
+            stacked: None,
             ringing: Vec::new(),
             ring_until: 0.0,
             struck: f64::NEG_INFINITY,
@@ -158,13 +177,17 @@ impl PatternView {
         self.hand.ringing.push((instrument, key));
     }
 
-    /// Where in the shown pattern the engine is, or was at a beat: the row and how late in it.
+    /// Where in the shown pattern one hears the song, or heard it at a beat: the row and how late in it.
     fn live(&self, ctx: &mut Ctx, beat: Option<f64>) -> Option<(u32, u8)> {
         let status = ctx.link().status();
         let (song, id) = self.open(ctx).filter(|_| status.playing)?;
         let row = match status.pattern {
-            Some((auditioned, row)) => (auditioned == id).then_some(row),
-            None => row_at(&song, id, beat.unwrap_or(status.beat), self.lane.or(ctx.session.lane)),
+            Some((auditioned, row)) if auditioned == id => {
+                let lpb = f64::from(song.lpb_of(song.pattern(id)?).max(1));
+                row_alone(&song, id, beat.unwrap_or(row / lpb - status.ahead))
+            }
+            Some(_) => None,
+            None => row_at(&song, id, beat.unwrap_or(status.beat - status.ahead), self.lane.or(ctx.session.lane)),
         };
         let rows = song.pattern(id)?.rows;
         row.map(row_and_delay).filter(|(row, _)| *row < rows)
@@ -179,7 +202,7 @@ impl PatternView {
         }
         let Some((row, delay)) = self.live(ctx, beat) else { return false };
         let Some((song, id)) = self.open(ctx) else { return false };
-        let Some(column) = song.pattern(id).and_then(|pattern| self.free_column(pattern)) else {
+        let Some((column, is_new)) = song.pattern(id).and_then(|pattern| self.free_column(pattern, ctx.now)) else {
             ctx.say("This track has no column for notes");
             return true;
         };
@@ -196,19 +219,34 @@ impl PatternView {
             (cell.note, cell.delay) = (Note::Key(midi), delay);
             pattern.set_note(at, cell)
         };
-        if ctx.edit_more("Record", |song| song.edit_pattern(id, edit).map_err(|why| why.to_string())).is_some() {
-            self.hand.recorded.push(Recorded { pattern: id, at, instrument, key: midi });
+        let written = ctx.edit_more("Record", |song| {
+            if is_new {
+                add_note_column(song, id, at.track, column - 1).map_err(|why| why.to_string())?;
+            }
+            song.edit_pattern(id, edit).map_err(|why| why.to_string())
+        });
+        if written.is_some() {
+            if is_new && self.cursor.column >= column {
+                self.cursor.column += 1;
+            }
+            self.hand.recorded.push(Recorded { pattern: id, at, instrument, key: midi, struck: ctx.now });
         }
         true
     }
 
-    /// The column for the next recorded note: the cursor's, or one after it if a key still holds a note there.
-    fn free_column(&self, pattern: &Pattern) -> Option<usize> {
+    /// The column for the next recorded note: the cursor's, or one after it if a key still holds a note there. True if it
+    /// has to be made first: no note of a chord takes the place of another one.
+    fn free_column(&self, pattern: &Pattern, now: f64) -> Option<(usize, bool)> {
         let columns = &pattern.tracks.get(self.cursor.track)?.columns;
         let notes = |i: &usize| matches!(columns[*i], Column::Notes(_));
         let taken = |i: usize| self.hand.recorded.iter().any(|note| (note.at.track, note.at.column) == (self.cursor.track, i));
         let first = (self.cursor.column..columns.len()).find(notes).or_else(|| (0..columns.len()).find(notes))?;
-        (first..columns.len()).filter(notes).find(|i| !taken(*i)).or(Some(first))
+        if let Some(free) = (first..columns.len()).filter(notes).find(|i| !taken(*i)) {
+            return Some((free, false));
+        }
+        let chord = self.hand.recorded.iter().any(|note| note.at.track == self.cursor.track && now - note.struck < TOGETHER);
+        let last = (first..columns.len()).rev().find(notes)?;
+        Some(if chord { (last + 1, true) } else { (first, false) })
     }
 
     /// The key of a recorded note came up: a note off where the song is now.
@@ -244,9 +282,7 @@ impl PatternView {
                     return;
                 }
                 let before = std::mem::replace(&mut self.last.volume, volume);
-                if self.write_note(ctx, Note::Key(key), instrument) {
-                    self.advance(ctx);
-                }
+                self.stack_note(ctx, instrument, key);
                 self.last.volume = before;
             }
             Happened::NoteReleased { instrument, key, beat } => {
@@ -257,6 +293,27 @@ impl PatternView {
             Happened::ParamMoved { target, plain } if ctx.session.record => self.record_move(ctx, target, plain),
             _ => {}
         }
+    }
+
+    /// Writes a note at the cursor, which goes on by the step. What is struck together with it goes beside it.
+    fn stack_note(&mut self, ctx: &mut Ctx, instrument: u8, key: u8) {
+        let Some((_, id)) = self.open(ctx) else { return };
+        let going = self.hand.stacked.take();
+        let going = going.filter(|chord| chord.pattern == id && chord.after == self.cursor && ctx.now - chord.struck < TOGETHER);
+        let here = self.cursor;
+        // One that is typed with Shift goes on with that key.
+        let typed = self.chord.take();
+        if let Some(chord) = &going {
+            (self.cursor, self.chord) = (chord.next, Some(chord.chord));
+        }
+        self.chord_note(ctx, instrument, key);
+        let (next, chord) = (self.cursor, std::mem::replace(&mut self.chord, typed));
+        self.cursor = here;
+        let Some(chord) = chord else { return };
+        if going.is_none() {
+            self.advance(ctx);
+        }
+        self.hand.stacked = Some(Stacked { pattern: id, struck: ctx.now, next, chord, after: self.cursor });
     }
 
     /// A knob was moved: its value goes into the row that plays, or to the cursor while the song stands, if the
