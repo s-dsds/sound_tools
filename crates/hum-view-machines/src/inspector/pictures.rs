@@ -3,7 +3,7 @@
 use super::act::transfer;
 use crate::levels::knob_now;
 use crate::signal::{self, Signal};
-use crate::{graph, text, MachinesView};
+use crate::{text, MachinesView};
 use hum_screen::{Cells, Color, Font, Rect, Screen, Theme};
 use hum_song::{CableId, CableKind, ParamTarget, Song};
 use hum_ui::Ctx;
@@ -24,7 +24,7 @@ fn section(screen: &mut Screen, theme: &Theme, cells: Cells, title: &str, end: &
 
 impl MachinesView {
     pub(super) fn draw_pictures(&mut self, ctx: &mut Ctx, screen: &mut Screen, area: Cells, song: &Song, id: CableId, focused: bool) {
-        let Some(cable) = graph::cable(song, id) else { return };
+        let Some(cable) = song.cable(id) else { return };
         let area = Cells { cols: area.cols - 1, ..area };
         let theme = ctx.theme;
         match &cable.kind {
@@ -45,9 +45,15 @@ impl MachinesView {
                 let input = knob_now(song, ctx.ws.link(), ParamTarget { machine: cable.from, param: *knob }).unwrap_or(0.0) as f32;
                 let out = curve.at(input);
                 let words = format!("{} here is {} there", text::percent(input), text::percent(out));
-                let (top, _) = area.split_top(((area.cols - 20) / 2 + 1).min(area.rows));
+                let (top, rest) = area.split_top(((area.cols - 20) / 2 + 1).min(area.rows));
                 let body = section(screen, theme, top, "Curve", &words);
                 self.panel.curve.draw(screen, theme, body, curve, Some((input, out)), theme.control, focused);
+                if rest.rows > 5 {
+                    let below = Cells { row: rest.row + 1, rows: (rest.rows - 1).min(12), ..rest };
+                    let body = section(screen, theme, below, "Values", &format!("last {} s", crate::trace::SPAN));
+                    let place = screen.rect_of(body);
+                    self.trace.draw(screen, theme, place, ctx.now);
+                }
             }
         }
     }
@@ -139,10 +145,17 @@ fn history(screen: &mut Screen, theme: &Theme, area: Rect, signal: &Signal) {
     for db in [-12.0, -24.0, -36.0, -48.0, -60.0] {
         screen.hline(area.x, y(db), area.w, theme.raised);
     }
-    // One pixel for each step, the newest at the right.
-    for (i, db) in signal.history().rev().take(area.w.max(0) as usize).enumerate() {
-        let top = y(db);
-        screen.vline(area.right() - 1 - i as i32, top, area.bottom() - top, theme.audio);
+    // One pixel for each step, the newest at the right. Neighbours of one height are one rectangle: many thin lines
+    // cost much more.
+    let mut steps = signal.history().rev().take(area.w.max(0) as usize).map(y).peekable();
+    let mut right = area.right();
+    while let Some(top) = steps.next() {
+        let mut wide = 1;
+        while steps.next_if_eq(&top).is_some() {
+            wide += 1;
+        }
+        right -= wide;
+        screen.fill_rect(Rect::new(right, top, wide, area.bottom() - top), theme.audio);
     }
     let held = signal.held();
     if held > signal::FLOOR {
