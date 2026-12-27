@@ -299,6 +299,7 @@ fn mistakes_are_answered_with_the_line_and_what_to_do() {
         ("hits Drums C-3", "no marks"),
         ("line Bass", "no notes"),
         ("line Bass D-3*x", "D-3*4"),
+        ("line Bass D-3+F-3 ===+===", "one === releases the whole chord"),
         ("row: Drums\n08-0F = 00-0F", "overlap"),
         ("track Hats", "track Hats (03)"),
         ("curve Bass.Cutoff 20=1", "no row 20"),

@@ -287,7 +287,7 @@ impl Maker<'_> {
             let mut changes = Vec::new();
             // One after the other, so that all that is wrong is named.
             for param in &line.params {
-                match machine::set_params(self.song, &mut self.voice, id, std::slice::from_ref(param)) {
+                match machine::set_params(self.song, &mut self.voice, id, std::slice::from_ref(param), &mut self.built.warnings) {
                     Ok(change) => changes.extend(change),
                     Err(why) => mistakes.add(*number, why),
                 }

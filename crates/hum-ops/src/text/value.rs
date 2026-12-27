@@ -84,7 +84,11 @@ fn quantity(text: &str) -> Option<Quantity<'_>> {
 
 fn same_unit(a: Unit, b: Unit) -> bool {
     match (a, b) {
-        (Unit::Other(a), Unit::Other(b)) => a.eq_ignore_ascii_case(b),
+        // "2.2 : 1" is "2.2:1".
+        (Unit::Other(a), Unit::Other(b)) => {
+            let letters = |text: &str| text.chars().filter(|c| !c.is_whitespace()).map(|c| c.to_ascii_lowercase()).collect::<String>();
+            letters(a) == letters(b)
+        }
         (a, b) => a == b,
     }
 }
@@ -171,6 +175,18 @@ impl<'a> Scale<'a> {
             None => self.read_along(text)?,
         };
         Ok(plain.clamp(self.param.min, self.param.max))
+    }
+
+    /// What there is to say if the number that was wanted is none that the parameter has: `600Hz is between steps, took
+    /// 1 kHz`.
+    pub fn snapped(&mut self, text: &str, plain: f64) -> Option<String> {
+        let text = split_exact(text).map_or(text, |(words, _)| words).trim();
+        let words = self.show(plain);
+        let (wanted, took) = (quantity(text)?, quantity(&words)?);
+        // Rounded as the plugin shows its values, or in another unit, it is what was wanted.
+        let near = wanted.step.max(took.step).max(wanted.value.abs() * 0.01);
+        let is_other = same_unit(wanted.unit, took.unit) && (wanted.value - took.value).abs() > near * 1.001;
+        is_other.then(|| format!("{} is between steps, took {words}", short(text, 40)))
     }
 
     fn word(&mut self, text: &str) -> Option<f64> {
@@ -467,6 +483,37 @@ pub(crate) mod tests {
         assert_eq!(format!("{:.0}", 10.0 * 200f64.powf(plain)), "250");
         assert_eq!(read(5, "0.25 s"), Ok(plain));
         assert!(plain.to_string().len() < 8, "a number without needless digits: {plain}");
+    }
+
+    /// A frequency with a few places, a ratio, and a level.
+    struct Steps;
+
+    impl Voice for Steps {
+        fn say(&mut self, target: ParamTarget, plain: f64) -> Option<String> {
+            Some(match target.param {
+                0 => ["500 Hz", "1 kHz", "2 kHz"][(plain * 2.0).round() as usize].to_owned(),
+                1 => format!("{:.1} : 1", 1.0 + 19.0 * plain),
+                _ => format!("{plain:.2} dB"),
+            })
+        }
+    }
+
+    #[test]
+    fn a_number_between_two_steps_says_what_it_became_and_a_ratio_is_read_as_it_is_shown() {
+        let mut b = Builder::new("Steps", 120.0);
+        let machine = b.synth("Strip", &["Freq", "Ratio", "Level"]);
+        let mut read = |param: u32, text: &str| {
+            let mut voice = Steps;
+            let mut scale = Scale::new(&b.song, &mut voice, ParamTarget { machine, param }).unwrap();
+            let plain = scale.read(text).unwrap();
+            (scale.show(plain), scale.snapped(text, plain))
+        };
+        assert_eq!(read(0, "800Hz"), ("1 kHz".into(), Some("800Hz is between steps, took 1 kHz".into())));
+        assert_eq!((read(0, "1 kHz").1, read(0, "1000Hz").1, read(0, "2k").1), (None, None, None));
+        for text in ["2.2:1", "2.2 : 1", "2.2"] {
+            assert_eq!(read(1, text), ("2.2 : 1".into(), None), "{text}");
+        }
+        assert_eq!((read(1, "2.25:1").1, read(2, "0.333dB").1, read(2, "50%").1), (None, None, None));
     }
 
     #[test]

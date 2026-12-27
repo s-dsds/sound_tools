@@ -293,8 +293,15 @@ pub fn change(song: &mut Song, id: MachineId, line: &MachineLine) -> Result<(), 
     Ok(())
 }
 
-/// Sets parameters from their words; answers what they are now, like `Cutoff = 800 Hz (was 200 Hz)`.
-pub fn set_params(song: &mut Song, voice: &mut dyn Voice, id: MachineId, params: &[(String, String)]) -> Result<Vec<String>, String> {
+/// Sets parameters from their words; answers what they are now, like `Cutoff = 800 Hz (was 200 Hz)`. What did not come
+/// out as it was wanted goes to the `notes`.
+pub fn set_params(
+    song: &mut Song,
+    voice: &mut dyn Voice,
+    id: MachineId,
+    params: &[(String, String)],
+    notes: &mut Vec<String>,
+) -> Result<Vec<String>, String> {
     let mut changes = Vec::new();
     for (name, value) in params {
         let machine = song.machine(id).ok_or("the machine is gone")?;
@@ -304,6 +311,7 @@ pub fn set_params(song: &mut Song, voice: &mut dyn Voice, id: MachineId, params:
         let plain = scale.read(value)?;
         let (now, before) = (scale.show(plain), scale.show(song.target(target)?.value));
         changes.push(if now == before { format!("{label} = {now}") } else { format!("{label} = {now} (was {before})") });
+        notes.extend(scale.snapped(value, plain).map(|note| format!("{}: {note}.", find::target_name(song, target))));
         song.set_param(target, plain)?;
     }
     Ok(changes)

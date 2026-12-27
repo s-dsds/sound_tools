@@ -284,6 +284,9 @@ fn read_tone(word: &str) -> Result<Tone, String> {
     let notes = notes.collect::<Result<Vec<_>, _>>()?;
     match notes[..] {
         [Note::Off | Note::Cut | Note::Fade] => return Ok(Tone::Stop(notes[0])),
+        [first, .., last] if !matches!(first, Note::Key(_)) && first == last => {
+            return Err(format!("\"{}\": one {first} releases the whole chord, so write it alone.", short(word, 40)));
+        }
         _ if notes.iter().any(|note| !matches!(note, Note::Key(_))) => {
             return Err(format!("\"{}\" is not a chord: write notes with + between them, like C-5+E-5+G-5.", short(word, 40)));
         }

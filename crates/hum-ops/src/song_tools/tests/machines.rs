@@ -94,6 +94,20 @@ fn several_machines_are_added_in_one_step_or_not_at_all() {
 }
 
 #[test]
+fn a_machine_that_is_wired_to_a_bus_and_still_goes_to_the_master_is_named() {
+    let mut bench = Bench::small();
+    bench.change("machine_add", json!({"text": "Kit type=\"Test Synth\"\nHat type=\"Test Synth\"\nBus type=\"Test Echo\""}));
+    let (answer, song) = bench.change("cable_set", json!({"cables": ["Kit -> Bus gain=-3dB", "Hat -> Bus"]}));
+    assert!(answer.contains("Kit and Hat also still go to Master (cable_remove ends that)."), "{answer}");
+    assert_eq!(cable(&song, "Kit", "Bus").unwrap().0.round(), -3.0);
+    let (answer, _) = bench.change("cable_set", json!({"text": "Kit -> Bus gain=-6dB"}));
+    assert!(!answer.contains("also still"), "it is not new: {answer}");
+    bench.change("cable_remove", json!({"cables": ["Kit -> Bus", "Hat -> Bus"]}));
+    let (answer, _) = bench.change("cable_set", json!({"text": "Kit -> Bus\nKit -> Master gain=-6dB"}));
+    assert!(!answer.contains("also still"), "who names both knows it: {answer}");
+}
+
+#[test]
 fn a_line_can_say_that_a_machine_goes_nowhere() {
     let mut bench = Bench::small();
     let text = "Alone type=\"Test Synth\" to=none\nLone type=\"Test Echo\" to=[]\nTwo type=\"Test Synth\" to=\"Echo gain=-3dB, Lone gain=-12dB\"";
