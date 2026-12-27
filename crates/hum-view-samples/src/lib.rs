@@ -8,6 +8,7 @@
 //! * `run`: what each command does; `work`: edits of the sound, on a thread if they take long.
 //! * `process`: the edits as values; `record`: between the pool's record and a sound to edit.
 //! * `tools`: choosing among hits, stepping through clicks. `ask`: prompts. `play`: listening.
+//! * `effects`: through effects, one or several in a row.
 //! * `scale` and `place`: pixels and frames, the cursor and the selection.
 //! * `layout`, `draw`, `draw_wave`, `mouse`: the screen.
 
@@ -15,6 +16,7 @@ mod ask;
 pub mod commands;
 mod draw;
 mod draw_wave;
+mod effects;
 mod job;
 mod layout;
 mod mouse;
@@ -32,12 +34,13 @@ mod work;
 
 use ask::{as_number_key, Ask};
 use commands::{command_items, group_items, Cmd, Entry, Keys};
+use effects::Effects;
 use hum_link::Happened;
 use hum_screen::input::{Key, KeyEvent, Mods, MouseEvent, Physical};
 use hum_screen::widgets::{List, Menu, Prompt, Reply, TextPrompt};
 use hum_screen::{Cells, Font, Screen};
-use hum_song::{MachineId, Sample, SampleId};
-use hum_ui::{Ctx, HelpLine, View};
+use hum_song::{Sample, SampleId};
+use hum_ui::{Ctx, HelpLine, Station, View};
 use layout::Layout;
 use mouse::Drag;
 use place::Place;
@@ -62,7 +65,14 @@ enum Over {
     Menu { menu: Menu<Entry>, at: (i32, i32), inside: bool },
     Ask { ask: Ask, prompt: TextPrompt },
     Confirm { prompt: Prompt, id: SampleId },
-    Machines { list: List, ids: Vec<MachineId>, tail: f64 },
+    Effects(Box<Effects>),
+}
+
+/// The edit that can be done again.
+#[derive(Clone)]
+enum Last {
+    Process(Process),
+    Through(Vec<Station>, f64),
 }
 
 /// The sample pool and editor.
@@ -94,7 +104,7 @@ pub struct SamplesView {
     over: Over,
     tool: Option<Tool>,
     working: Option<Working>,
-    last: Option<Process>,
+    last: Option<Last>,
     ends: Option<run::Ends>,
     playing: Option<Playing>,
     /// The piano key that holds a looped note.
@@ -225,17 +235,6 @@ impl SamplesView {
         }
     }
 
-    fn machine_reply(&mut self, ctx: &mut Ctx, reply: Reply<usize>) {
-        let Over::Machines { ids, tail, .. } = &self.over else { return };
-        let (id, tail) = (reply.chosen().and_then(|index| ids.get(index)).copied(), *tail);
-        if id.is_some() || reply == Reply::Cancelled {
-            self.over = Over::Nothing;
-        }
-        if let Some(id) = id {
-            self.through(ctx, id, tail);
-        }
-    }
-
     /// Keys for whatever lies over the view.
     fn over_key(&mut self, ctx: &mut Ctx, event: &KeyEvent) {
         match &mut self.over {
@@ -258,16 +257,7 @@ impl SamplesView {
                 let (id, reply) = (*id, prompt.key(event));
                 self.confirmed(ctx, id, reply);
             }
-            Over::Machines { list, tail, .. } => {
-                let step = match event.key {
-                    Key::Right if event.down => 0.5,
-                    Key::Left if event.down => -0.5,
-                    _ => 0.0,
-                };
-                *tail = (*tail + step).clamp(0.0, 30.0);
-                let reply = list.key(event);
-                self.machine_reply(ctx, reply);
-            }
+            Over::Effects(_) => self.effects_key(ctx, event),
         }
     }
 
@@ -401,6 +391,14 @@ impl View for SamplesView {
 
     fn captures_keys(&self) -> bool {
         !matches!(self.over, Over::Nothing)
+    }
+
+    fn close_menu(&mut self) -> bool {
+        let is_menu = matches!(self.over, Over::Menu { .. } | Over::Effects(_));
+        if is_menu {
+            self.over = Over::Nothing;
+        }
+        is_menu
     }
 
     fn lively(&self, _ctx: &Ctx) -> bool {

@@ -87,14 +87,20 @@ impl FilesView {
             FileRequest::ImportSound { .. } => (Purpose::Import, "Import a sound".into(), String::new()),
             FileRequest::ExportSound { sample, .. } => {
                 let name = sample_name(*sample);
-                (save("wav", None), format!("Write {name} to a file"), file_name(&name, "wav"))
+                (save("wav", None), format!("Write {name} to a file"), file_name(&portable(&name), "wav"))
             }
             FileRequest::RenderFile { what, .. } => {
                 let name = match what {
                     RenderWhat::Pattern(id) => song.pattern(*id).map_or("pattern".into(), |pattern| pattern.name.clone()),
+                    _ if !song.title.trim().is_empty() => song.title.clone(),
+                    // A song in a folder of its own is known by that: its file has the same name in all of them.
+                    _ if own.as_ref().is_some_and(|own| own.file_name().is_some_and(|name| name == hum_song::FILE_NAME)) => {
+                        let folder = song_folder.as_deref().and_then(Path::file_name);
+                        folder.map_or(song_name, |name| name.to_string_lossy().into_owned())
+                    }
                     _ => song_name,
                 };
-                (save("wav", None), "Render to a file".into(), file_name(&name, "wav"))
+                (save("wav", None), "Render to a file".into(), file_name(&portable(&name), "wav"))
             }
         };
         self.browser.visit(purpose, &title, start.as_deref(), &name, song_folder);
@@ -113,6 +119,13 @@ impl FilesView {
             Outcome::Back => Action::Back,
         });
     }
+}
+
+/// Without the signs that other systems do not take in the name of a file, and not longer than they do: a file that
+/// was rendered goes to other people.
+fn portable(title: &str) -> String {
+    let name: String = title.trim().chars().map(|ch| if r#"\:*?"<>|/"#.contains(ch) { '-' } else { ch }).take(80).collect();
+    name.trim_end_matches([' ', '.']).to_owned()
 }
 
 /// A name for a file, from a title: strokes and dots at its start would lead elsewhere or hide it.
@@ -164,6 +177,10 @@ impl View for FilesView {
 
     fn captures_keys(&self) -> bool {
         self.browser.captures()
+    }
+
+    fn close_menu(&mut self) -> bool {
+        self.browser.popup.take().is_some()
     }
 
     fn lively(&self, _ctx: &Ctx) -> bool {

@@ -7,10 +7,10 @@ use crate::process::{Process, CURVES};
 use crate::record::{crossing, from_sound, part, spans, to_sound};
 use crate::scale::Scale;
 use crate::tools::with_cuts;
-use crate::{Over, SamplesView};
+use crate::{Last, Over, SamplesView};
 use hum_screen::input::Physical;
-use hum_screen::widgets::{List, ListItem, Prompt, TextPrompt};
-use hum_song::{ClipContent, Loop, LoopMode, MachineId, MachineKind, Sample, SampleId, Song};
+use hum_screen::widgets::{Prompt, TextPrompt};
+use hum_song::{ClipContent, Loop, LoopMode, Sample, SampleId, Song};
 use hum_ui::{piano, Action, Ctx, Deed, FileRequest, Which};
 use sample_kit::SampleData;
 use sample_ops::find::{loop_ends, Side};
@@ -126,7 +126,8 @@ impl SamplesView {
             Cmd::Crop => self.process(ctx, Process::Crop),
             Cmd::Silence => self.process(ctx, Process::Silence),
             Cmd::Again => match self.last.clone() {
-                Some(process) => self.process(ctx, process),
+                Some(Last::Process(process)) => self.process(ctx, process),
+                Some(Last::Through(chain, tail)) => self.through(ctx, chain, tail),
                 None => ctx.say("Nothing was edited yet"),
             },
             Cmd::Normalise => self.process(ctx, Process::Normalise(0.0)),
@@ -147,7 +148,7 @@ impl SamplesView {
             Cmd::ToMono => self.process(ctx, Process::ToMono),
             Cmd::ToStereo if self.has(Need::Stereo) => ctx.say("It is stereo already"),
             Cmd::ToStereo => self.process(ctx, Process::ToStereo),
-            Cmd::Through => self.choose_machine(ctx),
+            Cmd::Through => self.choose_effects(ctx),
             Cmd::Repair => {
                 let long = self.place.selection().map_or(0.0, |range| range.len() as f64) / self.clock(ctx).rate;
                 if long > CLICK {
@@ -705,30 +706,6 @@ impl SamplesView {
         };
         self.process(ctx, process);
         Ok(())
-    }
-
-    fn choose_machine(&mut self, ctx: &mut Ctx) {
-        let effect = |machine: &hum_song::Machine| {
-            matches!(machine.kind, MachineKind::Plugin(_)) && !machine.ports.audio_in.is_empty() && !machine.ports.audio_out.is_empty()
-        };
-        let found = ctx.song().machines.iter().filter(|machine| effect(machine));
-        let (ids, items): (Vec<MachineId>, Vec<ListItem>) = found
-            .map(|machine| {
-                let plugin = if let MachineKind::Plugin(plugin) = &machine.kind { plugin.name.clone() } else { String::new() };
-                let detail = if plugin == machine.name { String::new() } else { plugin };
-                (machine.id, ListItem::new(machine.name.clone(), detail))
-            })
-            .unzip();
-        if ids.is_empty() {
-            return ctx.say("The song has no effect machine yet: add one in the machine view (F4)");
-        }
-        self.over = Over::Machines { list: List::new(items), ids, tail: 1.0 };
-    }
-
-    pub(crate) fn through(&mut self, ctx: &mut Ctx, machine: MachineId, tail: f64) {
-        let Some(sample) = self.shown else { return };
-        let frames = self.place.selection().unwrap_or(0..self.frames);
-        ctx.perform(Deed::Through { sample, frames, machine, tail });
     }
 }
 
