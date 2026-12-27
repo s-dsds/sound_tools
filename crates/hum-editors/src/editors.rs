@@ -20,8 +20,9 @@ struct Open {
     held: Held,
 }
 
-/// The windows of the plugins' editors. For the main thread; nothing in here waits for anything but the answer of
-/// the X server to a question, and there is no thread behind it.
+/// The windows of the plugins' editors. For the main thread; there is no thread behind it. [`pump`](Self::pump) waits
+/// for nothing but a short answer of the X server now and then. Opening and closing, also after a click on the close
+/// button, take as long as the plugin needs for that, which may be a moment one can see.
 ///
 /// The program calls [`close`](Self::close) before it drops a plugin. If it forgets that, the next
 /// [`pump`](Self::pump) takes the window away. When this is dropped all windows go.
