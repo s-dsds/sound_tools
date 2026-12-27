@@ -97,8 +97,16 @@ fn edit(song: &mut Song, dice: &mut Dice, template: &(Ports, Vec<Param>)) -> Opt
                 }
             };
             song.connect_notes(hub, dice.pick(&plugins)?, rule(dice)).ok()?;
+            // The pattern plays it from now on.
+            let number = song.instruments.iter().find(|instrument| instrument.machine == hub)?.number;
+            let pattern = song.patterns[0].id;
+            song.edit_pattern(pattern, |pattern| Ok(pattern.tracks[0].instrument = number)).ok()?;
         }
-        17 => song.set_note_rule(dice.pick(&cables)?, rule(dice)).ok()?,
+        17 => {
+            let of_notes = song.cables.iter().filter(|cable| matches!(cable.kind, CableKind::Notes { .. }));
+            let of_notes: Vec<CableId> = of_notes.map(|cable| cable.id).collect();
+            song.set_note_rule(dice.pick(&of_notes)?, rule(dice)).ok()?;
+        }
         18 => {
             let tempo = ParamTarget { machine: song.master_id(), param: MASTER_TEMPO };
             _ = song.set_param(tempo, 120.0 + dice.roll(120) as f64).ok()?;
