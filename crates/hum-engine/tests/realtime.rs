@@ -3,10 +3,12 @@
 
 mod common;
 
+use audio_io::{midi_queue, Block, BlockTime, MidiEvent, SourceId};
 use common::*;
 use hum_engine::{Engine, Playback};
 use hum_link::{Link, Play};
 use hum_song::{Builder, EnvTarget, MachineId, Note, ParamTarget, Point, Shape, Song, TrackSpec, MASTER_TEMPO};
+use sample_kit::sample::SampleData;
 use std::alloc::{GlobalAlloc, System};
 use std::cell::Cell;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
@@ -101,16 +103,18 @@ fn busy_song(engine: &mut Engine, folder: &Folder) -> (Song, [MachineId; 2]) {
 /// allocated or freed.
 fn play(mut playback: Playback, stop: Arc<AtomicBool>, blocks: Arc<AtomicUsize>) -> std::thread::JoinHandle<(Playback, usize)> {
     std::thread::spawn(move || {
-        let (mut left, mut right) = (vec![0.0; 2048], vec![0.0; 2048]);
+        let mut samples = vec![0.0; 4096];
         // Something a thread does once.
-        playback.process(&mut left[..1], &mut right[..1]);
+        let (left, right) = samples.split_at_mut(1);
+        playback.process(left, &mut right[..1]);
         let mut count = 0;
         for length in [64, 512, 1, 300, 2048, 128].into_iter().cycle() {
             if stop.load(SeqCst) {
                 return (playback, count);
             }
-            count += counted(|| playback.process(&mut left[..length], &mut right[..length]));
-            assert!(left.iter().all(|sample| sample.is_finite()));
+            let time = BlockTime { position: 0, start_ns: 1 << 40, observed_ns: 1 << 40, frames: length, sample_rate: RATE };
+            count += counted(|| playback.fill(&mut Block::new(&mut samples[..2 * length as usize], time)));
+            assert!(samples.iter().all(|sample| sample.is_finite()));
             blocks.fetch_add(1, SeqCst);
         }
         unreachable!()
@@ -123,6 +127,9 @@ fn nothing_is_allocated_or_freed_where_the_song_plays_whatever_is_done_to_it() {
     let mut engine = engine();
     let (mut song, [gate, behind]) = busy_song(&mut engine, &folder);
     engine.set_song(&Arc::new(song.clone()));
+    let (mut keys, receiver) = midi_queue(256);
+    engine.listen(receiver);
+    let sound = Arc::new(SampleData::new(vec![vec![0.1; 9_000]], 44_100.0));
     let (stop, blocks) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicUsize::new(0)));
     let thread = play(engine.hand_out().unwrap(), stop.clone(), blocks.clone());
     assert!(engine.hand_out().is_none());
@@ -153,8 +160,16 @@ fn nothing_is_allocated_or_freed_where_the_song_plays_whatever_is_done_to_it() {
         engine.set_song(&Arc::new(song.clone()));
         assert_eq!(engine.latency() as usize, if round % 2 == 0 { LATE } else { 2 * LATE });
         engine.note_on(1, 60, 0.7);
+        engine.follow(1 + (round % 2) as u8);
+        for bytes in [[0x90, 60, 100], [0x90, 64, 100], [0xA0, 60, 9], [0xB0, 64, 127], [0xE0, 0, 9], [0x80, 60, 0]] {
+            assert!(keys.send(MidiEvent { time_ns: 1, source: SourceId(1), bytes }));
+        }
+        engine.audition(sound.clone(), 100..8_000, round % 2 == 0);
+        engine.record_start(hum_link::Point::Master, &folder.file("take.wav")).unwrap();
         meanwhile(&mut engine);
         engine.note_off(1, 60);
+        assert!(engine.record_stop().unwrap().frames > 0);
+        engine.audition(sound.clone(), 0..50, false);
         engine.set_param(ParamTarget { machine: gate, param: VOICE }, 1.0);
         engine.watch(0, (round % 2 == 0).then_some(hum_link::Point::Master));
         engine.seek(f64::from(round));
