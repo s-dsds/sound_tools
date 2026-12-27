@@ -206,6 +206,21 @@ fn saving_elsewhere_brings_the_sounds_along_and_leaves_the_old_song_whole() {
 }
 
 #[test]
+fn a_rescued_copy_says_what_it_is_and_where_it_came_from() {
+    let folder = Folder::new();
+    let mut ws = workspace(&folder);
+    act(&mut ws, Deed::SaveSong(Some(folder.join("rescued/song.hum")))).unwrap();
+    crate::mark_rescued(&folder.join("rescued"), Some("/songs/dub.hum".as_ref())).unwrap();
+    let told = "Opened \"song.hum\". This is the copy that was rescued when the window was lost; it came from /songs/dub.hum.";
+    assert_eq!(act(&mut ws, Deed::OpenSong(folder.join("rescued"))).unwrap(), told);
+    crate::mark_rescued(&folder.join("rescued"), None).unwrap();
+    assert!(act(&mut ws, Deed::OpenSong(folder.join("rescued"))).unwrap().ends_with("; it was never saved before."));
+    // Saved somewhere else it is a song like any other.
+    act(&mut ws, Deed::SaveSong(Some(folder.join("dub.hum")))).unwrap();
+    assert_eq!(act(&mut ws, Deed::OpenSong(folder.join("dub.hum"))).unwrap(), "Opened \"dub.hum\".");
+}
+
+#[test]
 fn a_song_that_cannot_be_written_stays_as_it_was() {
     let folder = Folder::new();
     let mut ws = workspace(&folder);
@@ -228,7 +243,7 @@ fn what_a_song_misses_is_told_when_it_is_opened() {
     let line = act(&mut ws, Deed::OpenSong(folder.join("one.hum"))).unwrap();
     assert_eq!(line, "Opened \"one.hum\", 1 sound files missing, 1 plugins missing.");
     assert_eq!(ws.song().samples.len(), 1, "the sample stays in the song");
-    for (name, text) in [("no.hum", "hello"), ("new.hum", "{\"format\": 99}"), ("half.hum", "{\"format\": 1, \"machines\"")] {
+    for (name, text) in [("no.hum", "hello"), ("new.hum", "{\"format\": 99, \"lpb\": \"x\"}"), ("half.hum", "{\"format\": 1, \"machines\"")] {
         fs::write(folder.join(name), text).unwrap();
         assert!(act(&mut ws, Deed::OpenSong(folder.join(name))).is_err());
         assert_eq!(ws.song().samples.len(), 1, "the open song stays when {name} cannot be read");

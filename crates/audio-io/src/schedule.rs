@@ -18,6 +18,12 @@ pub(crate) const AUDIO: i32 = 60;
 #[cfg(target_os = "linux")]
 pub(crate) const MIDI: i32 = 55;
 
+/// Gives the calling thread what an [`Output`](crate::Output) gives its audio thread, as far as the system lets it, and
+/// says what that is. For threads that the audio thread may have to wait for. If it is refused nothing changes.
+pub fn raise_like_audio() -> Scheduling {
+    raise(AUDIO)
+}
+
 /// Raises the calling thread as far as the system lets it, up to `priority`.
 ///
 /// Without a limit set for the user (`rtprio` in `/etc/security/limits.d`) this ends at `Normal`.

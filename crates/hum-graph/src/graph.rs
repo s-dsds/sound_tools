@@ -74,7 +74,8 @@ pub struct Graph {
 
 impl Graph {
     pub(crate) fn new(
-        settings: Settings, shared: Arc<Shared>, commands: Reader<Command>, returns: Writer<Return>, messages: Writer<Message>,
+        settings: Settings, worker_start: Option<fn()>, shared: Arc<Shared>, commands: Reader<Command>, returns: Writer<Return>,
+        messages: Writer<Message>,
     ) -> Self {
         Self {
             settings,
@@ -91,7 +92,7 @@ impl Graph {
                 taps: Vec::with_capacity(TAPS),
                 messages,
                 shared,
-                crew: Crew::new(&settings),
+                crew: Crew::new(&settings, worker_start),
             },
             nowhere: EventList::with_capacity(settings.events),
             expected: Transport::default(),

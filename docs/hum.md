@@ -38,8 +38,12 @@ out or has taken no sound for some seconds, the song stops and the last line say
 opens it again. After `--no-audio` no card is open until you open one.
 
 A song is one file, `NAME.hum`, and the folder `NAME-samples` beside it with the sounds it uses. A folder of its own with
-the file `song.hum` and the folder `samples` is as good. Without a name Hum opens the song you had last. If the window is ever lost while a song has
-changes that were not saved, it is kept under `~/.local/share/hum/rescued`, and the terminal says where.
+the file `song.hum` and the folder `samples` is as good. Without a name Hum opens the song you had last.
+
+If the window is ever lost while a song has changes that were not saved, the song is kept as it was under
+`~/.local/share/hum/rescued`; the file it came from stays as it is. The terminal says where, and the next start opens that
+copy, with a line that says what it is and where the song came from. If it cannot be kept there, the sounds that were
+recorded or made in this session stay where they are, and the terminal names the folder.
 
 ## The screens
 

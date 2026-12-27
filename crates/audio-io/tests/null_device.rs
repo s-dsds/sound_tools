@@ -1,7 +1,7 @@
 //! The output against ALSA's `null` device, which takes everything at once and plays nothing. No
 //! test here may ever open another device.
 
-use audio_io::{output_devices, Block, BlockTime, Error, Output, OutputConfig};
+use audio_io::{output_devices, raise_like_audio, Block, BlockTime, Error, Output, OutputConfig};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
@@ -53,6 +53,14 @@ fn the_callback_is_given_silent_blocks_of_the_size_agreed_on() {
         last = Some(time);
     }
     output.stop();
+}
+
+#[test]
+fn any_thread_can_ask_for_what_the_audio_thread_gets() {
+    // Where the system grants nothing both are ordinary threads, and equal for that.
+    let output = start(null(), |_| {});
+    let other = std::thread::spawn(raise_like_audio).join().unwrap();
+    assert_eq!(other, output.scheduling());
 }
 
 #[test]

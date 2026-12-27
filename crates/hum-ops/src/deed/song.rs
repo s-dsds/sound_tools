@@ -1,6 +1,6 @@
 //! New songs, and songs from and to their files.
 
-use super::sampler;
+use super::{rescue, sampler};
 use crate::pool::{self, bring, fence, sounds_folder};
 use crate::Workspace;
 use hum_song::{missing_samples, sample_path, MachineKind, Problem, Song, FILE_NAME};
@@ -30,6 +30,8 @@ pub(crate) struct Opened {
     pub missing_sounds: Vec<(String, PathBuf)>,
     /// Name of the machine, and of its plugin.
     pub missing_plugins: Vec<(String, String)>,
+    /// What it is, if it was kept when a window was lost.
+    pub rescued: Option<String>,
 }
 
 impl Opened {
@@ -52,7 +54,9 @@ impl Opened {
             (self.repairs.len(), "things mended"),
         ];
         counts.iter().filter(|(count, _)| *count > 0).for_each(|(count, what)| line += &format!(", {count} {what}"));
-        line + "."
+        line += ".";
+        self.rescued.iter().for_each(|told| line += &format!(" {told}"));
+        line
     }
 }
 
@@ -91,7 +95,14 @@ pub(crate) fn open(ws: &mut Workspace, path: &Path) -> Result<Opened, String> {
         _ => None,
     });
     let missing_plugins = missing_plugins.collect();
-    let opened = Opened { title: song.title.clone(), path: path.clone(), repairs: loaded.repairs, missing_sounds, missing_plugins };
+    let opened = Opened {
+        title: song.title.clone(),
+        path: path.clone(),
+        repairs: loaded.repairs,
+        missing_sounds,
+        missing_plugins,
+        rescued: rescue::told(&path),
+    };
     ws.replace(song, Some(path));
     pool::end_session(ws);
     remember(ws);
