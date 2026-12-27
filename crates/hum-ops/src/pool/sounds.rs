@@ -1,6 +1,6 @@
 //! Sounds in and out of the pool, with the marks that a sample of the song and a WAV file both carry.
 
-use super::{bring, folder, free_file};
+use super::{bring, fence, folder, free_file};
 use crate::deed::sampler;
 use crate::Workspace;
 use hum_song::{sample_path, LoopMode, Sample, SampleId, Song};
@@ -70,6 +70,7 @@ fn cannot_read(path: &Path, error: &LoadError) -> String {
 /// sample was before the last edit. Only a file that cannot be read is asked for there.
 pub fn open(ws: &mut Workspace, id: SampleId) -> Result<(Sample, Sound), String> {
     let sample = ws.song().sample(id).cloned().ok_or("That sample is not in the song any more.")?;
+    fence::check_sample(ws, &sample)?;
     let path = sample_path(&sample.file, ws.folder().unwrap_or(Path::new("")));
     let mut sound = match (read_file(&path), ws.link().sound(id)) {
         (Ok(sound), _) => sound,

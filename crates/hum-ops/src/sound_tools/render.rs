@@ -11,7 +11,7 @@ use crate::deed::sampler;
 use crate::deed::sounds::put;
 use crate::measure::parts::alone;
 use crate::measure::{words, Report};
-use crate::pool;
+use crate::pool::{self, fence};
 use crate::toolbox::{Effect, Reply, Tool};
 use crate::{RenderWhat, Workspace};
 use hum_link::Point;
@@ -294,11 +294,12 @@ pub(super) fn renders(ws: &mut Workspace) -> Result<PathBuf, String> {
         Some(folder) => folder,
         None => pool::folder(ws)?,
     };
-    Ok(base.join("renders"))
+    Ok(pool::renders_folder(&base))
 }
 
 /// Where a file of that name goes. Only the song's own folder and the folder for songs are written to.
 pub(super) fn target(ws: &Workspace, renders: &Path, name: &str) -> Result<PathBuf, String> {
+    fence::check_name(ws, name)?;
     let name = Path::new(name);
     let mut path = renders.join(name);
     if !path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("wav")) {
@@ -314,5 +315,6 @@ pub(super) fn target(ws: &Workspace, renders: &Path, name: &str) -> Result<PathB
     if path.components().any(|part| part == Component::ParentDir) || !roots.iter().any(is_inside) {
         return Err(format!("Renders are written to {} or below the song's folder, not to \"{}\". A plain name like \"mix.wav\" is enough.", renders.display(), name.display()));
     }
+    fence::check_render(ws, renders, &path)?;
     Ok(path)
 }

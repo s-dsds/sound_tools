@@ -3,6 +3,7 @@
 use super::args::{short, Args};
 use super::cut;
 use crate::deed::song::{new, open, save, song_file};
+use crate::pool::fence;
 use crate::toolbox::{Effect, Reply, Tool};
 use crate::Workspace;
 use serde_json::{json, Value};
@@ -14,7 +15,8 @@ pub(super) fn open_tool() -> Tool {
         title: "Open a song",
         description: "Open a song file, or start an empty song when no path is given. The song that is open now is closed: if it has changes that \
                       are not saved the call is refused, unless \"discard\" is true. Undo does not reach back beyond it. The answer names sound \
-                      files and plugins that the song misses.\nExample: {\"path\": \"dub/song.hum\"}"
+                      files and plugins that the song misses. An assistant can open what lies in the folder of the song that the user opened \
+                      and in Hum's own folder for songs.\nExample: {\"path\": \"dub/song.hum\"}"
             .to_owned(),
         schema: json!({"type": "object", "additionalProperties": false, "properties": {
             "path": {"type": "string", "description": "A .hum file, or a folder with a song.hum in it. A path that is not absolute counts from the open song's folder. Leave it out for an empty song"},
@@ -30,7 +32,8 @@ pub(super) fn save_tool() -> Tool {
         name: "song_save",
         title: "Save the song",
         description: "Save the open song: to its own file, or with \"path\" to another one that it has from then on. Its sounds are copied into a \
-                      folder next to the file. Another song's file is only written over with \"overwrite\": true.\n\
+                      folder next to the file. Another song's file is only written over with \"overwrite\": true, and never by an assistant, who can save \
+                      in the folder of the song that the user opened and in Hum's own folder for songs; a plain name is enough.\n\
                       Example: {\"path\": \"dub-one.hum\"}"
             .to_owned(),
         schema: json!({"type": "object", "additionalProperties": false, "properties": {
@@ -44,6 +47,7 @@ pub(super) fn save_tool() -> Tool {
 
 /// Where a path that is not absolute begins: at the song's folder, or at the folder for songs while it has none.
 pub(super) fn whole_path(ws: &Workspace, path: &str) -> Result<PathBuf, String> {
+    fence::check_name(ws, path)?;
     let path = Path::new(path);
     if path.is_absolute() {
         return Ok(path.to_owned());
@@ -66,8 +70,25 @@ pub(super) fn open_run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, S
     // A song that is only going to have a folder is read from where it came from.
     let elsewhere = args.text("path")?.into_iter().flat_map(|name| ws.folder().into_iter().chain(ws.places.songs.as_deref()).map(move |base| base.join(name)));
     let all: Vec<PathBuf> = std::iter::once(path.clone()).chain(elsewhere).flat_map(|path| [path.clone(), song_file(&path)]).collect();
+    if ws.places.fenced {
+        return opened(ws, fenced(ws, all)?);
+    }
     // The name may have been given without its ending.
     let path = all.into_iter().find(|path| path.exists()).unwrap_or_else(|| song_file(&path));
+    opened(ws, path)
+}
+
+/// The one of these files that an assistant may open. Only names of song files: what is wrong with another one would
+/// tell what is in it.
+fn fenced(ws: &Workspace, all: Vec<PathBuf>) -> Result<PathBuf, String> {
+    let mut all: Vec<PathBuf> = all.iter().map(|path| song_file(path)).collect();
+    let first = all.first().cloned().unwrap_or_default();
+    all.retain(|path| fence::check_open(ws, path).is_ok());
+    let there = all.iter().find(|path| path.exists()).or(all.first());
+    there.cloned().map_or_else(|| fence::check_open(ws, &first).map(|()| first.clone()), Ok)
+}
+
+fn opened(ws: &mut Workspace, path: PathBuf) -> Result<Reply, String> {
     let opened = open(ws, &path)?;
     let song = ws.song();
     let mut text = opened.line();
@@ -86,6 +107,7 @@ pub(super) fn save_run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, S
         return Err("The song was never saved: give a \"path\", like \"dub-one.hum\".".to_owned());
     }
     let path = path.map(|path| song_file(&path));
+    path.iter().try_for_each(|path| fence::check_save(ws, path))?;
     if let Some(path) = path.as_ref().filter(|path| path.exists() && ws.path.as_ref() != Some(path)) {
         if args.flag("overwrite")? != Some(true) {
             return Err(format!("\"{}\" is there already. Choose another name, or call again with \"overwrite\": true.", path.display()));

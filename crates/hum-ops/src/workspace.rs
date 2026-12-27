@@ -205,6 +205,15 @@ impl Workspace {
         result
     }
 
+    /// Runs a call of an assistant: until `work` is done, files are read and written only where assistants may, which
+    /// [`crate::pool`] tells. The program calls this at the door; no tool can.
+    pub fn behind_fence<T>(&mut self, work: impl FnOnce(&mut Self) -> T) -> T {
+        let before = std::mem::replace(&mut self.places.fenced, true);
+        let result = work(self);
+        self.places.fenced = before;
+        result
+    }
+
     /// Brings what the plugins hold (their state, their parameters' values and lists) into the song as one undo
     /// step: after a sound was chosen in a plugin's own window, or its parameter list changed.
     pub fn capture(&mut self, label: &str) {

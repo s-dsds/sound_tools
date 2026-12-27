@@ -1,6 +1,7 @@
 //! The tools as an assistant calls them.
 
 mod evening;
+mod fence;
 mod listening;
 mod samplers;
 

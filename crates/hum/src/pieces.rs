@@ -143,11 +143,22 @@ impl Drop for Scratch {
 /// ended, so it lies in a folder of this process, that lives as long as the answer.
 pub fn settle_places(ws: &mut Workspace, base: &Path) -> Result<Scratch, Stop> {
     let base = whole(base)?;
+    Ok(settle(ws, vec![base.clone()], Some(base)))
+}
+
+/// The same for the window, where the folder that Hum was started in means nothing: it is mostly the user's home, and
+/// assistants shall not find it open. The [`Door`](crate::window) names the folders of samples. `songs` is where they
+/// save a song that has no file yet; it is made when it is first needed.
+pub fn settle_window(ws: &mut Workspace, songs: Option<PathBuf>) -> Scratch {
+    settle(ws, Vec::new(), songs)
+}
+
+fn settle(ws: &mut Workspace, samples: Vec<PathBuf>, songs: Option<PathBuf>) -> Scratch {
     let sounds = cache().map(|cache| cache.join(format!("command-{}", std::process::id())));
     let mut places = Places::default();
-    (places.cache, places.samples, places.songs) = (sounds.clone(), vec![base.clone()], Some(base));
+    (places.cache, places.samples, places.songs) = (sounds.clone(), samples, songs);
     ws.places = places;
-    Ok(Scratch(sounds))
+    Scratch(sounds)
 }
 
 /// Opens a song and tells on standard error what is missing in it.
