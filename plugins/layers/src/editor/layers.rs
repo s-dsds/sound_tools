@@ -18,6 +18,7 @@ impl Editor {
         let theme = ui.theme;
         let mut notes = inner.take_bottom(128.0);
         self.note_settings(ui, &mut notes);
+        inner.take_bottom(6.0);
         let mut add = inner.take_bottom(28.0);
         inner.take_bottom(GAP);
         if ui.button(Ui::id("add-file"), add.column(0, 2, 6.0), "+ File") {
@@ -89,7 +90,7 @@ impl Editor {
         if let Some(i) = ui.dropdown(Ui::id("pick"), area.take_top(24.0), &items, at) {
             self.core.edit(|n| n.pick = PICKS[i].0);
         }
-        ui.p.text_in(area.take_top(18.0), "A new note does this to those of the same", ui.dim_style());
+        ui.p.text_in(area.take_top(18.0), "A new note does this, to the same:", ui.dim_style());
         let row = area.take_top(24.0);
         self.param_menu(ui, row.column(0, 2, 6.0), NEW_NOTE);
         self.param_menu(ui, row.column(1, 2, 6.0), NEW_NOTE_SCOPE);
