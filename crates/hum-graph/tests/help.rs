@@ -31,8 +31,8 @@ fn turns() -> u32 {
 }
 
 /// Plays a level of four nodes, block after block with this pause between them. Returns how many nodes the workers
-/// ran in each part, and how long the blocks took.
-fn play(threads: usize, turns: u32, pause: Duration) -> ([usize; PARTS], Duration) {
+/// ran in each part, and how long each block took, the fastest first.
+fn play(threads: usize, turns: u32, pause: Duration) -> ([usize; PARTS], Vec<Duration>) {
     let mut rig = Rig::with(Settings { threads, ..Settings::new(RATE, 128) });
     rig.apply(&layout(&[0, 1, 2, 3], &[0, 1, 2, 3].map(|node| (node, MASTER))));
     let (me, helped) = (std::thread::current().id(), Arc::new(AtomicUsize::new(0)));
@@ -48,18 +48,19 @@ fn play(threads: usize, turns: u32, pause: Duration) -> ([usize; PARTS], Duratio
         });
         rig.remote.put(NodeId(node), device);
     }
-    let mut took = Duration::ZERO;
+    let mut took = Vec::with_capacity(BLOCKS);
     let parts = [(); PARTS].map(|_| {
         for _ in 0..BLOCKS / PARTS {
             let started = Instant::now();
             rig.play(128);
-            took += started.elapsed();
+            took.push(started.elapsed());
             if !pause.is_zero() {
                 std::thread::sleep(pause);
             }
         }
         helped.swap(0, Relaxed)
     });
+    took.sort();
     (parts, took)
 }
 
@@ -73,9 +74,14 @@ fn the_workers_go_on_taking_nodes_to_the_end() {
         let pause = Duration::from_micros(pause);
         let (none, alone) = play(1, turns, pause);
         let (parts, shared) = play(4, turns, pause);
-        let (all, ran) = (4 * BLOCKS, parts.iter().sum::<usize>());
-        let [alone, shared] = [alone, shared].map(|time| time.as_millis());
-        println!("{what}: 1 thread {alone} ms, 4 threads {shared} ms; the workers ran {ran} of {all} nodes, by eighths {parts:?}");
+        println!("{what}:");
+        for (threads, times) in [(1, &alone), (4, &shared)] {
+            let all = times.iter().sum::<Duration>().as_millis();
+            // Where others use the machine, a few blocks in which a thread lost its core make up much of the sum.
+            let [middle, late] = [BLOCKS / 2, BLOCKS * 99 / 100].map(|at| times[at].as_micros());
+            println!("  {threads} threads: {all} ms, the middle block {middle} us, one in a hundred over {late} us");
+        }
+        println!("  the workers ran {} of {} nodes, by eighths {parts:?}", parts.iter().sum::<usize>(), 4 * BLOCKS);
         assert_eq!(none, [0; PARTS]);
         assert!(parts.iter().all(|part| *part > 0), "{parts:?}");
     }
