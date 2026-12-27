@@ -7,7 +7,7 @@ use hum_graph::*;
 use plugin_host::{Block, Device, Event, EventKind, Status, Transport};
 use std::alloc::{GlobalAlloc, System};
 use std::cell::Cell;
-use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 use std::sync::Arc;
 
 struct Counting;
@@ -18,9 +18,21 @@ thread_local! {
     static COUNT: Cell<usize> = const { Cell::new(0) };
 }
 
+/// What the workers of a graph allocated and freed since a device first ran on them, and how many blocks of
+/// devices they ran. Only one test here has workers.
+static BY_WORKERS: AtomicUsize = AtomicUsize::new(0);
+static BLOCKS_OF_WORKERS: AtomicUsize = AtomicUsize::new(0);
+
+thread_local! {
+    static WORKER: Cell<bool> = const { Cell::new(false) };
+}
+
 fn count() {
     if WATCHED.with(Cell::get) {
         COUNT.with(|count| count.set(count.get() + 1));
+    }
+    if WORKER.with(Cell::get) {
+        BY_WORKERS.fetch_add(1, SeqCst);
     }
 }
 
@@ -73,6 +85,11 @@ impl Busy {
 
 impl Device for Busy {
     fn process(&mut self, block: &mut Block) -> Status {
+        if !WATCHED.with(Cell::get) {
+            // Not the thread that plays the graph, so one of its workers: watched from now on.
+            WORKER.with(|worker| worker.set(true));
+            BLOCKS_OF_WORKERS.fetch_add(1, SeqCst);
+        }
         self.blocks += 1;
         block.outputs.iter_mut().flat_map(|port| port.iter_mut()).for_each(|channel| channel.fill(self.memory[0]));
         for event in block.events {
@@ -99,12 +116,13 @@ impl NodeDevice for Busy {}
 /// Another plan each time: nodes, ports, cables and the master change.
 fn plan(round: u32) -> Layout {
     let nodes: Vec<u32> = (0..8).filter(|node| (node + round) % 5 != 0).collect();
-    let pairs = nodes.windows(2).map(|pair| (pair[0], pair[1]));
+    // Pairs side by side, so that there is something to share out between threads.
+    let pairs = nodes.chunks_exact(2).map(|pair| (pair[0], pair[1]));
     let cables: Vec<(u32, u32)> = pairs.chain(nodes.iter().map(|node| (*node, MASTER))).collect();
     let mut song = layout(&nodes, &cables);
     song.nodes[0].audio_out = 1 + (round % 3) as u16;
     song.nodes[1].audio_in = 1 + (round % 2) as u16;
-    song.notes = nodes.windows(2).zip(200..).map(|(pair, key)| NoteCable::new(key, pair[0], pair[1])).collect();
+    song.notes = nodes.chunks_exact(2).zip(200..).map(|(pair, key)| NoteCable::new(key, pair[0], pair[1])).collect();
     if round % 7 == 3 {
         song.nodes.push(NodeSpec::new(50, 1, 1));
         song.audio.push(AudioCable::new(300, MASTER, 50));
@@ -160,7 +178,20 @@ fn send_events(graph: &mut Graph, frames: usize) {
 
 #[test]
 fn no_block_allocates_or_frees_whatever_happens_in_it() {
-    let (mut remote, mut graph) = graph(Settings { events: 64, ..Settings::new(RATE, 256) });
+    assert!(!play_through_everything(1).dismantle().is_empty());
+}
+
+#[test]
+fn with_more_threads_no_block_allocates_or_frees_on_any_of_them() {
+    let graph = play_through_everything(4);
+    assert!(BLOCKS_OF_WORKERS.load(SeqCst) > 100, "the workers ran {} blocks", BLOCKS_OF_WORKERS.load(SeqCst));
+    // Before the graph goes: a thread that ends frees what it had.
+    assert_eq!(BY_WORKERS.load(SeqCst), 0);
+    assert!(!graph.dismantle().is_empty());
+}
+
+fn play_through_everything(threads: usize) -> Graph {
+    let (mut remote, mut graph) = graph(Settings { events: 64, threads, ..Settings::new(RATE, 256) });
     let mut taps = Vec::new();
     let (mut left, mut right) = (vec![0.0; 1000], vec![0.0; 1000]);
     let (mut came_back, mut said, mut loudest) = (0, 0, 0.0f32);
@@ -190,7 +221,7 @@ fn no_block_allocates_or_frees_whatever_happens_in_it() {
     assert!(came_back > 100 && said > 1000 && loudest > 0.1, "{came_back} {said} {loudest}");
     let lost = remote.lost();
     assert!(lost.events > 0 && lost.messages > 0, "lists and queues ran over on the way: {lost:?}");
-    assert!(!graph.dismantle().is_empty());
+    graph
 }
 
 #[test]

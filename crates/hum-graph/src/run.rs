@@ -69,9 +69,10 @@ pub(crate) struct Tools {
 ///
 /// The rule behind every `unsafe` here: the thread that runs node `i` is alone with node `i`, with the wires and note
 /// wires in that node's ranges, with the taps at these places and, at the master, with the level. Of all other nodes
-/// it only reads those its cables come from. They have run in this piece, and nobody changes them before it is over.
-/// The audio thread sees to that: it runs the nodes one by one in the order of the plan, or gives out one level at
-/// a time, whose nodes do not listen to each other, and waits until all have left it.
+/// it only reads those its cables come from, and of them what they made in this piece: sound, events and switches,
+/// never the device, which is for one thread at a time. They have run, and nobody changes them before the piece is
+/// over. The audio thread sees to that: it runs the nodes one by one in the order of the plan, or gives out one level
+/// at a time, whose nodes do not listen to each other, and waits until all have left it.
 pub(crate) struct Scene<'a> {
     nodes: *mut Node,
     count: usize,
