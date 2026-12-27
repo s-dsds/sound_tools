@@ -146,7 +146,7 @@ impl Listen {
 
     pub fn sound(&self, ws: &mut Workspace) -> Result<Sound, String> {
         let song = heard(&self.song, self.point)?;
-        sound_of(render_song(ws, song, &self.what, self.point, self.tail, None, &mut |_| true)?)
+        sound_of(ws.watched(|ws, watch| render_song(ws, song, &self.what, self.point, self.tail, None, watch))?)
     }
 
     pub fn is_pattern(&self) -> bool {

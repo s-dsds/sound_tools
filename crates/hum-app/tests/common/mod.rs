@@ -32,6 +32,8 @@ pub struct Seen {
     pub at_enter: Option<fn(&mut Ctx)>,
     pub at_draw: Option<fn(&mut Ctx)>,
     pub captures: bool,
+    /// What takes the keys is a menu.
+    pub menu: bool,
     pub lively: bool,
     /// Has a use for keys with Ctrl.
     pub takes_ctrl: bool,
@@ -118,6 +120,12 @@ impl View for Probe {
 
     fn captures_keys(&self) -> bool {
         self.seen().captures
+    }
+
+    fn close_menu(&mut self) -> bool {
+        let menu = std::mem::take(&mut self.seen().menu);
+        self.seen().captures &= !menu;
+        menu
     }
 
     fn play_from_cursor(&self, _ctx: &Ctx) -> Option<Play> {

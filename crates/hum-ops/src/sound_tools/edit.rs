@@ -4,7 +4,7 @@ use super::args::{shown, Args};
 use super::names::{self, nearest};
 use super::read::{describe, one_line};
 use super::steps::{self, OPS};
-use crate::deed::slices;
+use crate::deed::{slices, MOST_STATIONS};
 use crate::pool;
 use crate::toolbox::{Effect, Reply, Tool};
 use crate::Workspace;
@@ -22,8 +22,8 @@ const ALONE: &[(&str, &[&str], &str)] = &[
 pub(super) fn tool() -> Tool {
     let ops = OPS.iter().chain(ALONE).map(|(name, _, about)| format!("- {name}: {about}")).collect::<Vec<_>>().join("\n");
     let description = format!(
-        "Change a sample of the song: volume and distortion, cutting, slicing, looping, pitch, stretching, or sending it through an effect \
-         machine. Give \"op\" with its arguments, or \"steps\", a list of such objects that are done in order. All of it is one undo step, and \
+        "Change a sample of the song: volume and distortion, cutting, slicing, looping, pitch, stretching, or sending it through \
+         effects. Give \"op\" with its arguments, or \"steps\", a list of such objects that are done in order. All of it is one undo step, and \
          the old sound is kept for undo. With \"as\" the result becomes a new sample and the old one stays as it is.\n\
          Example: {{\"sample\": \"Kick\", \"steps\": [{{\"op\": \"gain\", \"db\": 18}}, {{\"op\": \"fade_out\", \"length\": \"60 ms\"}}], \"as\": \"Hard Kick\"}}\n\
          An operation works on all of the sample, on \"range\": [from, to], or on \"slice\": a number or [first, last]. Times are seconds, or \
@@ -52,12 +52,14 @@ fn schema() -> Value {
         "slice": {"type": ["integer", "array"], "items": {"type": "integer"}, "description": "A slice from 1, or [first, last]"},
         "over": {"type": "string", "enum": ["clip", "soft", "none"]},
         "points": {"type": "array", "items": {"type": "array"}, "description": "[[time, db], ...]"},
+        "params": {"type": "object", "additionalProperties": {"type": ["string", "number", "boolean"]}, "description": "Of the plugin, in their own unit: {\"Mix\": \"35%\"}"},
+        "chain": {"type": "array", "maxItems": MOST_STATIONS, "items": {"type": ["object", "string"]}, "description": "Effects in a row, each {machine} or {plugin, sound, params}"},
         "find": {"type": "boolean"}, "off": {"type": "boolean"}, "keep_length": {"type": "boolean"}, "with_clips": {"type": "boolean"},
     });
-    let numbers = ["semitones", "hits", "percent", "rate", "sensitivity", "width", "cycle", "fade", "tail", "lufs"];
+    let numbers = ["semitones", "hits", "percent", "rate", "sensitivity", "width", "cycle", "fade", "lufs"];
     let whole = ["count", "times", "bits"];
-    let texts = ["curve", "mode", "material", "machine", "with", "from", "dither"];
-    let either = ["db", "length", "margin", "crossfade", "to", "key", "beats"];
+    let texts = ["curve", "mode", "material", "machine", "plugin", "sound", "with", "from", "dither"];
+    let either = ["db", "length", "margin", "crossfade", "to", "key", "beats", "tail"];
     let all = properties.as_object_mut().expect("it was written as an object");
     all.insert("at".into(), json!({"type": ["number", "string", "array"]}));
     numbers.iter().for_each(|name| _ = all.insert((*name).into(), json!({"type": "number"})));

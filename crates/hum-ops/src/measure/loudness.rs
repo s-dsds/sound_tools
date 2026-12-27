@@ -36,6 +36,8 @@ impl Loudness {
                 let to = (((k + 1) as f64 * step).round() as usize).min(frames);
                 let sum: f64 = channel[from..to].iter().map(|v| filter.run(f64::from(*v)).powi(2)).sum();
                 *power += sum / (to - from).max(1) as f64;
+                filter.shelf.settle();
+                filter.cut.settle();
             }
         }
         Self { powers }
@@ -156,6 +158,14 @@ impl Biquad {
         self.z[0] = self.b[1] * x - self.a[0] * y + self.z[1];
         self.z[1] = self.b[2] * x - self.a[1] * y;
         y
+    }
+
+    /// Forgets what is far too quiet to matter. In a silence the filter would fade on into numbers so small that the
+    /// processor takes many times as long over each.
+    fn settle(&mut self) {
+        for memory in self.z.iter_mut().filter(|memory| memory.abs() < 1e-30) {
+            *memory = 0.0;
+        }
     }
 }
 

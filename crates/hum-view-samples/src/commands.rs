@@ -251,7 +251,7 @@ pub const TABLE: &[Row] = &[
     row(TIME, "Ctrl+W", "Swap channels", Cmd::SwapChannels, Stereo),
     row(TIME, "Ctrl+1", "To mono", Cmd::ToMono, Stereo),
     row(TIME, "Ctrl+2", "To stereo", Cmd::ToStereo, Sound),
-    row(TIME, "Ctrl+P", "Process through a machine…", Cmd::Through, Sound),
+    row(TIME, "Ctrl+P", "Process through effects…", Cmd::Through, Sound),
     row(REPAIR, "Alt+X", "Repair the selection as a click", Cmd::Repair, Selection),
     row(REPAIR, "Alt+Shift+X", "Find clicks and step through them", Cmd::FindClicks, Sound),
     row(LOOP, "Ctrl+L", "Loop the selection", Cmd::LoopSet, Sound),

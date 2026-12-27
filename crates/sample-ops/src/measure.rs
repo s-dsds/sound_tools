@@ -90,6 +90,8 @@ pub fn loudness(sound: &Sound, range: Range<usize>, channels: Channels, progress
             for v in &x[from..from + quarter] {
                 *sum += low_cut.run(shelf.run(f64::from(*v))).powi(2);
             }
+            shelf.settle();
+            low_cut.settle();
             let crossed = from / PIECE != (from + quarter) / PIECE;
             if crossed && !progress((c as f64 + (from + quarter) as f64 / range.len() as f64) / view.len() as f64) {
                 return Err(Cancelled);
@@ -145,6 +147,14 @@ impl Biquad {
         self.z[0] = self.b[1] * x - self.a[0] * y + self.z[1];
         self.z[1] = self.b[2] * x - self.a[1] * y;
         y
+    }
+
+    /// Forgets what is far too quiet to matter. In a silence the filter would fade on into numbers so small that the
+    /// processor takes many times as long over each.
+    fn settle(&mut self) {
+        for memory in self.z.iter_mut().filter(|memory| memory.abs() < 1e-30) {
+            *memory = 0.0;
+        }
     }
 }
 
