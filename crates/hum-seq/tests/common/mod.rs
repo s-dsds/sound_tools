@@ -39,7 +39,7 @@ fn param(id: u32, min: f64, max: f64, stepped: bool) -> Param {
 
 fn machine(id: MachineId, kind: MachineKind, params: Vec<Param>) -> Arc<Machine> {
     let (name, ports) = (format!("m{}", id.0), Ports::default());
-    Arc::new(Machine { id, name, kind, place: (0, 0), muted: false, bypassed: false, solo: false, ports, params, state: None })
+    Arc::new(Machine { id, name, kind, place: (0, 0), muted: false, bypassed: false, ports, params, state: None })
 }
 
 /// Instrument 1 is the lead, 2 the bass an octave up. No patterns, no lanes.

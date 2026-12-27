@@ -10,7 +10,7 @@ mod fake;
 mod types;
 
 pub use fake::Fake;
-pub use types::{Happened, NoteSeen, Output, Play, PluginChoice, Point, Recorded, Render, Rendered, Source, Status, Template};
+pub use types::{Happened, NoteSeen, Play, PluginChoice, Point, Recorded, Render, Rendered, Source, Status, Template};
 
 use hum_song::{CableId, MachineId, ParamTarget, SampleId, Song};
 use sample_kit::sample::{Peaks, SampleData};
@@ -115,10 +115,6 @@ pub trait Link {
 
     /// Output devices as (name, description).
     fn outputs(&self) -> Vec<(String, String)>;
-    /// The one that is open now, or why there is none.
-    fn output(&self) -> Output {
-        Output::default()
-    }
     /// Opens a device; the empty name closes the output.
     fn open_output(&mut self, device: &str, sample_rate: u32, period_frames: u32) -> Result<()>;
     fn sources(&self) -> Vec<Source>;

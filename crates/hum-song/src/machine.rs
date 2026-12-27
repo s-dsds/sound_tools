@@ -25,10 +25,6 @@ pub struct Machine {
     /// An effect that passes its input through untouched.
     #[serde(default, skip_serializing_if = "is_default")]
     pub bypassed: bool,
-    /// Heard alone: only sound that passes through a machine with this gets to the master. See
-    /// [`Song::cut_by_solo`](crate::Song::cut_by_solo).
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub solo: bool,
     #[serde(default, skip_serializing_if = "is_default")]
     pub ports: Ports,
     /// What it offers, with the values it had last. Kept in the song so that a song can be read, edited and drawn

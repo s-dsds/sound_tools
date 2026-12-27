@@ -5,7 +5,7 @@ mod common;
 
 use common::*;
 use hum_engine::Engine;
-use hum_link::{Happened, Link, Output, Play, Point, Status};
+use hum_link::{Happened, Link, Play, Point, Status};
 use hum_song::{Builder, MachineId, ParamTarget, PatternId, TrackSpec, MASTER_TEMPO};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -116,7 +116,6 @@ fn a_card_that_does_not_open_is_said_and_everything_else_works() {
     engine.play(Play::Song { from: 0.0 });
     let why = engine.open_output("no-such-device", RATE, 256).unwrap_err();
     assert!(why.len() > 10, "{why}");
-    assert_eq!(engine.output(), Output { trouble: Some(why), ..Output::default() });
     let status = engine.status();
     assert!(!status.running && !status.playing, "{status:?}");
     engine.set_param(ParamTarget { machine: gate, param: GAIN }, 0.25);
@@ -124,7 +123,6 @@ fn a_card_that_does_not_open_is_said_and_everything_else_works() {
     assert!(peak(&hear(&mut engine, &everything(&song))[0]) > 0.05);
     open(&mut engine, RATE);
     assert!(engine.status().running);
-    assert_eq!(engine.output(), Output { device: "null".into(), sample_rate: RATE, period_frames: 256, trouble: None });
 }
 
 #[test]

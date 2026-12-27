@@ -175,8 +175,7 @@ pub fn overview(ws: &mut Workspace) -> String {
     };
     let machines = song.machines.iter().filter(|machine| machine.kind != MachineKind::Master).map(|machine| {
         let number = instrument_of(song, machine.id).map_or("--".to_owned(), |number| format!("{number:02X}"));
-        let state = [(machine.muted, " muted"), (machine.bypassed, " bypassed"), (machine.solo, " solo")];
-        let state: String = state.iter().filter(|(is, _)| *is).map(|(_, word)| *word).collect();
+        let state = [(machine.muted, " muted"), (machine.bypassed, " bypassed")].iter().filter(|(is, _)| *is).map(|(_, word)| *word).collect::<String>();
         format!("{number} {} ({}){state} -> {}", machine_name(song, machine.id), kind_in_words(machine), way(song, machine))
     });
     part(format!("machines {} (instrument number, name, type, where it goes)", song.machines.len() - 1), machines.collect());

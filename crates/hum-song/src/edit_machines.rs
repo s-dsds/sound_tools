@@ -131,7 +131,7 @@ impl Song {
     fn push_machine(&mut self, name: &str, kind: MachineKind, ports: Ports, params: Vec<Param>, place: (i32, i32)) -> MachineId {
         let name = if name.is_empty() { self.free_machine_name(kind.word()) } else { name.to_owned() };
         let id = MachineId(self.fresh_id());
-        let machine = Machine { id, name, kind, place, muted: false, bypassed: false, solo: false, ports, params, state: None };
+        let machine = Machine { id, name, kind, place, muted: false, bypassed: false, ports, params, state: None };
         self.machines.push(Arc::new(machine));
         id
     }

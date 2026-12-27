@@ -87,7 +87,7 @@ fn look_into(ws: &mut Workspace, kind: &str) -> Result<String, String> {
     found.ok_or_else(|| result.err().unwrap_or_default())
 }
 
-const MACHINE: [&str; 13] = ["type", "name", "sound", "params", "to", "from", "insert", "instrument", "at", "muted", "bypassed", "solo", "knobs"];
+const MACHINE: [&str; 12] = ["type", "name", "sound", "params", "to", "from", "insert", "instrument", "at", "muted", "bypassed", "knobs"];
 
 /// What is the same for adding and changing.
 fn shared_properties() -> Value {
@@ -98,7 +98,6 @@ fn shared_properties() -> Value {
         "at": {"type": "string", "description": "Place in the machine view: \"x,y\". Best left out: the boxes are kept in order by themselves until one gets a place by hand"},
         "muted": {"type": "boolean"},
         "bypassed": {"type": "boolean", "description": "Sound goes through unchanged"},
-        "solo": {"type": "boolean", "description": "Only sound that passes through a machine that is solo gets to the master: what feeds it and the effects behind it stay"},
         "knobs": {"type": "string", "description": "Names for the knobs of a macro: \"Filter, Dirt, Space\""}
     })
 }
@@ -149,7 +148,6 @@ fn line_from(args: &Args, name: String) -> Result<MachineLine, String> {
         at: args.text("at")?.map(|at| machine::read_place(&at)).transpose()?,
         muted: args.flag("muted")?,
         bypassed: args.flag("bypassed")?,
-        solo: args.flag("solo")?,
         sound: args.text("sound")?,
         knobs: args.text("knobs")?.map(|names| read_knobs(&names)).transpose()?.unwrap_or_default(),
         params: args.settings("params")?,
@@ -306,7 +304,7 @@ pub fn set_tool() -> Tool {
 }
 
 fn run_set(ws: &mut Workspace, value: &Value) -> Result<Reply, String> {
-    let args = Args::new(value, &["machine", "name", "sound", "params", "instrument", "at", "muted", "bypassed", "solo", "knobs", "text"])?;
+    let args = Args::new(value, &["machine", "name", "sound", "params", "instrument", "at", "muted", "bypassed", "knobs", "text"])?;
     let mut lines = lines_from(&args.text("text")?.unwrap_or_default())?;
     if args.has("machine") {
         let name = quote(&unquote(&args.need("machine", "Bass")?));
@@ -315,14 +313,14 @@ fn run_set(ws: &mut Workspace, value: &Value) -> Result<Reply, String> {
         lines.push((0, MachineLine { rename: args.text("name")?, ..line_from(&args, name)? }));
     } else if lines.is_empty() {
         return Err("Say which machine: machine=NAME with params, sound, name, muted; or text with a machine in each line.".into());
-    } else if let Some(alone) = ["name", "sound", "params", "instrument", "at", "muted", "bypassed", "solo", "knobs"].iter().find(|key| args.has(key)) {
+    } else if let Some(alone) = ["name", "sound", "params", "instrument", "at", "muted", "bypassed", "knobs"].iter().find(|key| args.has(key)) {
         return Err(format!("{alone} needs machine=NAME. In text, a line says all of its machine: Bass Cutoff=800Hz muted."));
     }
     let mut ids = Vec::new();
     for (number, line) in &lines {
         ids.push(find::machine(ws.song(), &line.name).map_err(|why| plain(format!("Line {number}: {why}")))?);
         if line.at.is_none() && line.params.is_empty() && is_empty(line) {
-            return Err(plain(format!("Line {number}: There is nothing to set for {}: give params, sound, name, muted, bypassed or solo.", line.name)));
+            return Err(plain(format!("Line {number}: There is nothing to set for {}: give params, sound, name, muted or bypassed.", line.name)));
         }
     }
     let names: Vec<_> = ids.iter().map(|&id| machine_name(ws.song(), id)).collect();
@@ -345,9 +343,7 @@ fn switched(old: &Song, new: &Song, id: MachineId) -> Vec<String> {
     if was != name {
         changes.push(format!("{was} is now called {name}"));
     }
-    let switches =
-        [(before.muted, after.muted, "muted"), (before.bypassed, after.bypassed, "bypassed"), (before.solo, after.solo, "solo")];
-    for (before, after, word) in switches {
+    for (before, after, word) in [(before.muted, after.muted, "muted"), (before.bypassed, after.bypassed, "bypassed")] {
         if before != after {
             changes.push(format!("{name} is {}{word}", if after { "" } else { "no longer " }));
         }
@@ -362,7 +358,7 @@ fn switched(old: &Song, new: &Song, id: MachineId) -> Vec<String> {
 }
 
 fn is_empty(line: &MachineLine) -> bool {
-    let switches = line.muted.or(line.bypassed).or(line.solo).is_none();
+    let switches = line.muted.or(line.bypassed).is_none();
     let words = [&line.rename, &line.sound, &line.device, &line.kind].iter().all(|word| word.is_none());
     switches && words && line.number == Number::Free && line.knobs.is_empty() && line.to.is_none()
 }

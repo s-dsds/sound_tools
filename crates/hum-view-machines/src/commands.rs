@@ -6,7 +6,7 @@ use crate::{add, graph, text, MachinesView, Zone};
 use hum_link::Point;
 use hum_screen::input::{KeyEvent, Shortcut};
 use hum_screen::widgets::{Menu, MenuItem};
-use hum_song::{CableKind, Machine, MachineKind, Song};
+use hum_song::{CableKind, MachineKind, Song};
 use hum_ui::{Ctx, Deed, HelpLine};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,7 +18,6 @@ pub enum Cmd {
     Rename,
     Number,
     Mute,
-    Solo,
     Bypass,
     TakeOut,
     Delete,
@@ -52,7 +51,6 @@ pub const ENTRIES: &[Entry] = &[
     entry(Cmd::Rename, "Machines", "Rename", &["Alt+N"]),
     entry(Cmd::Number, "Machines", "Make it an instrument", &["Alt+I"]),
     entry(Cmd::Mute, "Machines", "Mute the box or the cable", &["Alt+M"]),
-    entry(Cmd::Solo, "Machines", "Solo: only what passes it is heard", &["Alt+S"]),
     entry(Cmd::Bypass, "Machines", "Bypass the effect", &["Alt+B"]),
     entry(Cmd::TakeOut, "Machines", "Take the effect out, join its cables", &["Ctrl+Delete"]),
     entry(Cmd::Delete, "Machines", "Delete the box or the cable", &["Delete"]),
@@ -147,7 +145,6 @@ fn applies(cmd: Cmd, song: &Song, selected: Selected) -> bool {
                 Cmd::Number => !machine.ports.note_in.is_empty(),
                 Cmd::Bypass | Cmd::TakeOut => plugin && !machine.ports.audio_in.is_empty(),
                 Cmd::Mute => machine.kind != MachineKind::Macro,
-                Cmd::Solo => machine.solo || song.can_be_solo(id),
                 Cmd::Delete => machine.kind != MachineKind::Master,
                 Cmd::NextCable | Cmd::LastCable => song.cables.iter().any(|c| c.from == id || c.to == id),
                 Cmd::InsertEffect => false,
@@ -158,7 +155,7 @@ fn applies(cmd: Cmd, song: &Song, selected: Selected) -> bool {
         Selected::Cable(id) => {
             let audio = song.cable(id).is_some_and(|c| matches!(c.kind, CableKind::Audio { .. }));
             match cmd {
-                Cmd::Open | Cmd::Sound | Cmd::Rename | Cmd::Number | Cmd::Solo | Cmd::Bypass | Cmd::TakeOut => false,
+                Cmd::Open | Cmd::Sound | Cmd::Rename | Cmd::Number | Cmd::Bypass | Cmd::TakeOut => false,
                 Cmd::InsertEffect | Cmd::Record => audio,
                 _ => true,
             }
@@ -177,7 +174,6 @@ impl MachinesView {
                 (Cmd::Zoom, _) => self.plane.small,
                 (Cmd::Mute, Selected::Machine(id)) => song.machine(id).is_some_and(|m| m.muted),
                 (Cmd::Mute, Selected::Cable(id)) => song.cable(id).is_some_and(|c| c.muted),
-                (Cmd::Solo, Selected::Machine(id)) => song.machine(id).is_some_and(|m| m.solo),
                 (Cmd::Bypass, Selected::Machine(id)) => song.machine(id).is_some_and(|m| m.bypassed),
                 _ => false,
             };
@@ -198,8 +194,6 @@ impl MachinesView {
                 Cmd::InsertEffect => "select a cable that carries sound first".to_owned(),
                 Cmd::NextCable | Cmd::LastCable => format!("{named} has no cables"),
                 Cmd::Number => format!("{named} takes no notes"),
-                Cmd::Solo if selected == Selected::Machine(song.master_id()) => "everything goes through the master anyway".into(),
-                Cmd::Solo => format!("no sound comes out of {named}"),
                 Cmd::Record => format!("no sound passes through {named}"),
                 Cmd::Open => return self.focus = Zone::Panel,
                 _ => format!("{} is not for {named}", label(cmd).to_lowercase()),
@@ -235,7 +229,6 @@ impl MachinesView {
                 }
             }
             Cmd::Mute => mute(ctx, &song, selected),
-            Cmd::Solo => solo(ctx, machine),
             Cmd::Bypass => {
                 if let Some(m) = machine {
                     let label = format!("{} {}", if m.bypassed { "Stop bypassing" } else { "Bypass" }, m.name);
@@ -336,22 +329,6 @@ fn mute(ctx: &mut Ctx, song: &Song, selected: Selected) {
             ctx.edit(&label(cable.muted, &name), |song| Ok(song.mute_cable(id, !cable.muted)?));
         }
     }
-}
-
-fn solo(ctx: &mut Ctx, machine: Option<&Machine>) {
-    let Some(machine) = machine else { return };
-    let label = format!("{} {}", if machine.solo { "No more solo for" } else { "Solo" }, machine.name);
-    let done = ctx.edit(&label, |song| {
-        song.machine_mut(machine.id).map(|m| m.solo = !m.solo).ok_or_else(|| "that machine is gone".into())
-    });
-    if done.is_none() {
-        return;
-    }
-    let solo: Vec<&str> = ctx.ws.song().machines.iter().filter(|m| m.solo).map(|m| m.name.as_str()).collect();
-    ctx.say(match solo.as_slice() {
-        [] => "Everything is heard again".to_owned(),
-        solo => format!("Only what passes through {} is heard", solo.join(" or ")),
-    });
 }
 
 /// The place that a recording of what is selected listens to.

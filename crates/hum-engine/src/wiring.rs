@@ -140,9 +140,8 @@ pub(crate) fn layout(
         nodes.push(NodeSpec { id: node(machine.id), audio_in, audio_out, muted, bypassed });
     }
     let (mut audio, mut notes) = (Vec::new(), Vec::new());
-    let cut = song.cut_by_solo();
     for cable in song.cables.iter().filter(|cable| is_there(cable.from) && is_there(cable.to)) {
-        let (from, to, muted) = (node(cable.from), node(cable.to), cable.muted || cut.contains(&cable.id));
+        let (from, to, muted) = (node(cable.from), node(cable.to), cable.muted);
         match &cable.kind {
             CableKind::Audio { from_port, to_port, gain, pan } => {
                 let mut wire = AudioCable {
@@ -290,20 +289,6 @@ mod tests {
         assert_eq!(ends, expected);
         b.song.machine_mut(limiter).unwrap().bypassed = true;
         assert_eq!(Lateness::of(&b.song, |_| true, own).at(&b.song, Point::Master), 30);
-    }
-
-    #[test]
-    fn a_solo_shuts_the_cables_beside_its_way_and_takes_no_other_plan() {
-        let mut b = Builder::new("Solo", 120.0);
-        let (synth, bass, echo) = (b.synth("Synth", &[]), b.synth("Bass", &[]), b.effect("Echo", &[]));
-        b.song.connect_audio(synth, echo).unwrap();
-        let before = whole(&b.song);
-        b.song.machine_mut(bass).unwrap().solo = true;
-        let after = whole(&b.song);
-        let shut = |layout: &Layout| layout.audio.iter().filter(|cable| cable.muted).map(|cable| cable.from).collect::<Vec<_>>();
-        assert_eq!(shut(&before), []);
-        assert_eq!(shut(&after), [node(synth), node(echo), node(synth)]);
-        assert_eq!(levels(&before, &after).map(|levels| levels.len()), Some(3));
     }
 
     #[test]
