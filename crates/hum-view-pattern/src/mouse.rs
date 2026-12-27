@@ -11,7 +11,7 @@ use crate::{PatternView, STAY};
 use hum_screen::input::{MouseButton, MouseEvent, MouseKind};
 use hum_screen::widgets::Reply;
 use hum_song::{Block, Column, Note, ParamCell, Pattern, Place, TOP_KEY};
-use hum_ui::{Ctx, Session};
+use hum_ui::Ctx;
 
 /// Rows for one line of the wheel, and cells for scrolling sideways.
 const WHEEL_ROWS: f32 = 4.0;
@@ -71,10 +71,7 @@ impl PatternView {
                 None => return self.click(ctx, event),
             },
             MouseKind::Down(MouseButton::Right) => self.open_menu_at(ctx, event),
-            MouseKind::Wheel { x, y } => match spot {
-                Some(spot) => wheel_header(ctx, spot, y),
-                None => self.wheel(ctx, event, x, y),
-            },
+            MouseKind::Wheel { x, y } => self.wheel(ctx, event, x, y),
             _ => return false,
         }
         true
@@ -91,11 +88,6 @@ impl PatternView {
             Spot::Pattern => Command::ChoosePattern,
             Spot::Rows => Command::Rows,
             Spot::RowsPerBeat => Command::RowsPerBeat,
-            Spot::Instrument => Command::ChooseInstrument,
-            Spot::Octave => Command::Octave(1),
-            Spot::Step => Command::ChooseStep,
-            Spot::Record => Command::Record,
-            Spot::Follow => Command::Follow,
         };
         self.run(ctx, command);
     }
@@ -318,15 +310,6 @@ impl PatternView {
         let Some((cursor, field)) = self.grid.field_at(event.x, event.y, self.rows(ctx)) else { return };
         let edit = |pattern: &mut Pattern| nudged(pattern, cursor, field, by);
         ctx.edit_more("Change number", |song| song.edit_pattern(id, edit).map_err(|why| why.to_string()));
-    }
-}
-
-fn wheel_header(ctx: &mut Ctx, spot: Spot, y: f32) {
-    let by = y.signum() as i8;
-    match spot {
-        Spot::Octave => ctx.session.octave = ctx.session.octave.saturating_add_signed(by).min(Session::MAX_OCTAVE),
-        Spot::Step => ctx.session.step = ctx.session.step.saturating_add_signed(by).min(64),
-        _ => {}
     }
 }
 

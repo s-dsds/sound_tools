@@ -22,6 +22,16 @@ pub struct Top<'a> {
     pub level: (f32, f32),
 }
 
+/// A piece of the top line that the mouse can change.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TopSpot {
+    Octave,
+    Step,
+    Instrument,
+    Record,
+    Follow,
+}
+
 /// Seconds a message stands in full, and then takes to grow dim.
 const FRESH: f64 = 4.0;
 const FADE: f64 = 1.5;
@@ -29,18 +39,21 @@ const FADE: f64 = 1.5;
 /// Cells of the level at the right end.
 const LEVEL: i32 = 16;
 
-/// A piece of the line. The label is dropped before the piece is.
+/// A piece of the line. The label is shortened, then dropped, before the piece is.
 struct Piece {
     label: &'static str,
+    /// Empty where the value says by itself what it is.
+    short: &'static str,
     value: String,
     color: Color,
     /// The order in which pieces go when there is no room: the highest first.
     rank: u8,
+    spot: Option<TopSpot>,
 }
 
 /// The first line of every screen: the program's name, the song, where it plays, tempo, octave, step, instrument,
-/// the record and follow marks, load and level.
-pub fn top_line(screen: &mut Screen, theme: &Theme, cells: Cells, top: &Top) {
+/// the record and follow marks, load and level. Answers where the pieces for the mouse stand.
+pub fn top_line(screen: &mut Screen, theme: &Theme, cells: Cells, top: &Top) -> Vec<(Cells, TopSpot)> {
     let cells = cells.line(0);
     screen.fill_cells(cells, ' ', theme.text, theme.panel);
     let mut col = screen.print(cells.col, cells.row, " HUM ", theme.on_accent, theme.accent) + 1;
@@ -59,17 +72,19 @@ pub fn top_line(screen: &mut Screen, theme: &Theme, cells: Cells, top: &Top) {
     let title = if top.name.trim().is_empty() { "Untitled" } else { top.name };
     // The title gets what the others leave, but never less than this.
     let least = (title.chars().count() as i32).min(12) + 2;
-    let mut labels = true;
+    let mut labels = Labels::Whole;
     loop {
         let all: i32 = pieces.iter().map(|piece| width(piece, labels) + 2).sum();
         if col + least + 2 + all <= end || pieces.is_empty() {
             break;
         }
-        if labels {
-            labels = false;
-        } else {
-            let first = (0..pieces.len()).max_by_key(|i| pieces[*i].rank).unwrap_or(0);
-            pieces.remove(first);
+        match labels {
+            Labels::Whole => labels = Labels::Short,
+            Labels::Short => labels = Labels::None,
+            Labels::None => {
+                let first = (0..pieces.len()).max_by_key(|i| pieces[*i].rank).unwrap_or(0);
+                pieces.remove(first);
+            }
         }
     }
     let all: i32 = pieces.iter().map(|piece| width(piece, labels) + 2).sum();
@@ -81,22 +96,45 @@ pub fn top_line(screen: &mut Screen, theme: &Theme, cells: Cells, top: &Top) {
     screen.print(after, cells.row, mark, theme.dim, theme.panel);
     // The pieces stand at the right end of what is free, so that they do not move with the title.
     col = end - all;
+    let mut spots = Vec::new();
     for piece in &pieces {
-        if labels && !piece.label.is_empty() {
-            col = screen.print(col, cells.row, piece.label, theme.dim, theme.panel) + 1;
+        spots.extend(piece.spot.map(|spot| (Cells::new(col, cells.row, width(piece, labels), 1), spot)));
+        let label = piece.label(labels);
+        if !label.is_empty() {
+            col = screen.print(col, cells.row, label, theme.dim, theme.panel) + 1;
         }
         col = screen.print(col, cells.row, &piece.value, piece.color, theme.panel) + 2;
     }
+    spots
 }
 
-fn width(piece: &Piece, labels: bool) -> i32 {
-    let label = if labels && !piece.label.is_empty() { piece.label.chars().count() + 1 } else { 0 };
-    (label + piece.value.chars().count()) as i32
+#[derive(Clone, Copy, PartialEq)]
+enum Labels {
+    Whole,
+    Short,
+    None,
+}
+
+impl Piece {
+    fn label(&self, labels: Labels) -> &'static str {
+        match labels {
+            Labels::Whole => self.label,
+            Labels::Short => self.short,
+            Labels::None => "",
+        }
+    }
+}
+
+fn width(piece: &Piece, labels: Labels) -> i32 {
+    let label = piece.label(labels).chars().count();
+    (if label > 0 { label + 1 } else { 0 } + piece.value.chars().count()) as i32
 }
 
 fn pieces(theme: &Theme, top: &Top) -> Vec<Piece> {
     let Top { view, song, status, session, .. } = top;
-    let piece = |rank, label, value: String, color| Piece { label, value, color, rank };
+    let piece = |rank, label, value: String, color| Piece { label, short: "", value, color, rank, spot: None };
+    let for_mouse = |spot, piece: Piece| Piece { spot: Some(spot), ..piece };
+    let shorter = |short, piece: Piece| Piece { short, ..piece };
     let playing = if status.playing { ("▶", theme.live) } else { ("■", theme.dim) };
     let place = if status.playing { theme.live } else { theme.text };
     let recording = match status.recording {
@@ -118,11 +156,11 @@ fn pieces(theme: &Theme, top: &Top) -> Vec<Piece> {
         piece(1, "", playing.0.into(), playing.1),
         piece(0, fixed_word(what), position(song, status), place),
         piece(2, "Tempo", format!("{:6.2}", status.tempo), theme.text),
-        piece(3, "Octave", session.octave.to_string(), theme.text),
-        piece(5, "Step", format!("{:<2}", session.step), theme.text),
-        piece(4, "Instrument", instrument, theme.text),
-        piece(6, "", recording.0, recording.1),
-        piece(7, "", "Follow".into(), if session.follow { theme.text } else { theme.faint }),
+        for_mouse(TopSpot::Octave, shorter("Oct", piece(3, "Octave", session.octave.to_string(), theme.text))),
+        for_mouse(TopSpot::Step, shorter("Step", piece(5, "Step", format!("{:<2}", session.step), theme.text))),
+        for_mouse(TopSpot::Instrument, piece(4, "Instrument", instrument, theme.text)),
+        for_mouse(TopSpot::Record, piece(6, "", recording.0, recording.1)),
+        for_mouse(TopSpot::Follow, piece(7, "", "Follow".into(), if session.follow { theme.text } else { theme.faint })),
     ]
 }
 

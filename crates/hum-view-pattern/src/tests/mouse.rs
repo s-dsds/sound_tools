@@ -100,10 +100,6 @@ fn clicks_on_the_heads_mute_and_rename_and_choose() {
     let (col, row) = find(&mut h, "Rows 16");
     h.click(col, row);
     assert!(h.shows("Number of rows"));
-    h.press(Key::Esc);
-    let (col, row) = find(&mut h, "Octave");
-    wheel(&mut h, (col, row), Mods::NONE, 1.0);
-    assert_eq!(h.session.octave, 5);
 }
 
 #[test]

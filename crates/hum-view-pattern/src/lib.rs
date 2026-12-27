@@ -69,6 +69,8 @@ pub struct PatternView {
     hand: Hand,
     keys: Bindings,
     popup: Option<Popup>,
+    /// The list of patterns was left to ask for a file: the pattern that was marked in it.
+    list_again: Option<PatternId>,
     /// What text fields copy and paste.
     text: String,
     /// The second pattern, read only.
@@ -207,6 +209,9 @@ impl View for PatternView {
         self.loose = false;
         // What plays already does not start now: a pattern that was opened meanwhile stays.
         self.playing = ctx.link().status().playing;
+        if let Some(marked) = self.list_again.take() {
+            self.ask_pattern(ctx, Some(marked));
+        }
     }
 
     fn leave(&mut self, ctx: &mut Ctx) {

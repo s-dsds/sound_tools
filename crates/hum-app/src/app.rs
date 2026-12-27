@@ -13,7 +13,7 @@ use hum_screen::input::{KeyEvent, MouseButton, MouseEvent, MouseKind, Mods, Phys
 use hum_screen::{Align, Cells, Color, Font, Screen, Theme};
 use hum_song::Song;
 use hum_ui::{Action, Ctx, Look, Session, View, Which};
-use hum_view_misc::{status_line, top_line, Settings, Top};
+use hum_view_misc::{status_line, top_line, Settings, Top, TopSpot};
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -82,6 +82,8 @@ pub struct App {
     /// Something happened since the last frame that may show.
     pub(crate) stale: bool,
     shown: Shown,
+    /// Where the pieces of the top line stand that the mouse can change.
+    spots: Vec<(Cells, TopSpot)>,
     /// How often in a row the screen in front failed to draw, and why, once it is no longer tried.
     strikes: u8,
     broken: Option<String>,
@@ -144,6 +146,7 @@ impl App {
             quit: false,
             stale: true,
             shown,
+            spots: Vec::new(),
             strikes: 0,
             broken: None,
         };
@@ -318,14 +321,17 @@ impl App {
             }
             _ => self.question.is_none(),
         };
+        let cell = (event.x.div_euclid(self.look.font.width()), event.y.div_euclid(self.look.font.height()));
         if let Some(question) = &self.question {
-            let cell = (event.x.div_euclid(self.look.font.width()), event.y.div_euclid(self.look.font.height()));
             if let Some(answer) = question.mouse(event, all, cell) {
                 self.stale = true;
                 self.answer(answer);
             }
         }
-        if mine {
+        let spot = self.spots.iter().find(|(cells, _)| cells.contains(cell.0, cell.1)).map(|(_, spot)| *spot);
+        let taken = mine && self.pressed.is_empty() && spot.is_some_and(|spot| self.point_at_top(spot, event.kind));
+        self.stale |= taken;
+        if mine && !taken {
             self.stale = true;
             if let MouseKind::Down(button) = event.kind {
                 self.broken = None;
@@ -506,11 +512,13 @@ impl App {
         // A view that fails here is not one that the user's keys are held in.
         let (held, pressed) = (std::mem::take(&mut self.held), std::mem::take(&mut self.pressed));
         let failing = (self.strikes, self.broken.take());
+        let spots = std::mem::take(&mut self.spots);
         self.compose(&mut screen, &status);
         if let Some(question) = self.question.as_ref().filter(|_| front == which) {
             question.draw(&mut screen, &self.theme);
         }
         (self.strikes, self.broken) = failing;
+        self.spots = spots;
         (self.held, self.pressed) = (held, pressed);
         (self.queue, self.front) = (queue, front);
         // The view may have taken note of another size than the window's.
@@ -576,11 +584,13 @@ impl App {
         let hint = if length <= all.cols as usize { HINT } else { SHORT_HINT };
         // Drawn in every frame of every screen: a mistake in here must not end the program.
         let failed = guard(|| {
-            top_line(screen, &theme, all.line(0), &top);
+            let spots = top_line(screen, &theme, all.line(0), &top);
             if all.rows > 1 {
                 status_line(screen, &theme, all.line(all.rows - 1), message, hint);
             }
+            spots
         });
+        let failed = failed.map(|spots| self.spots = spots);
         if failed.is_err() {
             screen.print_in(all.line(0), Align::Left, " HUM", theme.accent, theme.panel);
         }

@@ -2,6 +2,7 @@
 //! the patterns of the song, and the line below about what the cursor is on.
 
 use crate::ask::pattern_items;
+use crate::drag::Grab;
 use crate::edit;
 use crate::grid;
 use crate::layout::Layout;
@@ -59,9 +60,14 @@ impl ArrangeView {
     pub(crate) fn paint(&mut self, ctx: &mut Ctx, screen: &mut Screen, area: Cells) {
         (self.area, self.font) = (area, screen.font());
         let mut song = ctx.ws.song().clone();
+        // A point in the hand: when it is, and its number. The cursor is shown with it, where it will be.
+        let mut held = None;
         if let Some(drag) = self.drag.as_ref().filter(|drag| drag.moved) {
             let mut would_be = (*song).clone();
-            if drag.apply(&mut would_be).is_ok() {
+            if let Ok((_, at)) = drag.apply(&mut would_be) {
+                if let Grab::Point { index, .. } | Grab::NewPoint { index, .. } = drag.grab {
+                    held = Some((at, index));
+                }
                 song = Arc::new(would_be);
             }
         }
@@ -90,12 +96,12 @@ impl ArrangeView {
             layout: &layout,
             theme,
             lane: ctx.session.lane,
-            beat: ctx.session.beat,
+            beat: held.map_or(ctx.session.beat, |(at, _)| at),
             chosen: self.chosen(&song, ctx.session),
             picked: self.picked(&song, ctx.session),
             marked_lanes,
             mark: self.mark.map_or((0.0, 0.0), |mark| (mark.from, mark.to)),
-            point: self.envelope.and_then(|id| self.point_here(ctx, id)),
+            point: held.map(|(_, index)| index).or_else(|| self.envelope.and_then(|id| self.point_here(ctx, id))),
             playing,
             any_solo: song.lanes.iter().any(|lane| lane.solo),
         };

@@ -26,15 +26,12 @@ pub enum Spot {
     Pattern,
     Rows,
     RowsPerBeat,
-    Instrument,
-    Octave,
-    Step,
-    Record,
-    Follow,
 }
 
-/// Lines above the rows: names of tracks, instruments, names of columns, meters.
-const HEADS: i32 = 4;
+/// Lines above the rows: names of tracks, instruments, names of columns (perhaps in two lines), meters.
+fn heads_of(tall: bool) -> i32 {
+    if tall { 5 } else { 4 }
+}
 
 impl PatternView {
     pub(crate) fn paint(&mut self, ctx: &mut Ctx, screen: &mut Screen, area: Cells) {
@@ -73,7 +70,10 @@ impl PatternView {
         let play_row = playing.map(|row| row as u32);
 
         let (left, bar) = own.split_right(1);
-        let (heads, rows) = left.split_top(HEADS);
+        // Two patterns side by side have their rows at the same height.
+        let second = self.beside.and_then(|id| song.pattern(id));
+        let tall = layout.tall || second.is_some_and(|second| Layout::of(song, second, |_| false).tall);
+        let (heads, rows) = left.split_top(heads_of(tall));
         let font = if self.small { Font::Dense } else { screen.font() };
         let mut grid = Grid { layout, font, heads, cells: in_font(screen, rows, font), numbers: numbers(pattern), ..Grid::default() };
         (grid.top, grid.left) = (self.grid.top, self.grid.left);
@@ -112,7 +112,7 @@ impl PatternView {
         bar_widget.set_range(rows as usize, grid.cells.rows.max(0) as usize);
         bar_widget.set_position(grid.top.max(0) as usize);
         if bar_widget.is_needed() {
-            bar_widget.draw(screen, ctx.theme, bar.split_top(HEADS).1, false);
+            bar_widget.draw(screen, ctx.theme, bar.split_top(heads_of(tall)).1, false);
         }
         if let Some((other, second)) = other.and_then(|cells| Some((cells, song.pattern(self.beside?)?))) {
             self.draw_beside(ctx, screen, other, song, pattern, second, &grid);
@@ -137,7 +137,7 @@ impl PatternView {
         &mut self, ctx: &mut Ctx, screen: &mut Screen, cells: Cells, song: &Song, first: &Pattern, second: &Pattern, own: &Grid,
     ) {
         let theme = ctx.theme;
-        let (heads, rows) = cells.split_top(HEADS);
+        let (heads, rows) = cells.split_top(own.heads.rows);
         let layout = Layout::of(song, second, |_| false);
         let grid =
             Grid { layout, font: own.font, heads, cells: in_font(screen, rows, own.font), numbers: numbers(second), ..Grid::default() };
