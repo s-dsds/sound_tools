@@ -239,6 +239,25 @@ fn the_cursor_goes_along_with_a_point_that_is_dragged_or_made() {
 }
 
 #[test]
+fn while_a_point_is_held_its_place_and_value_are_said_as_they_will_be() {
+    let said = |bench: &mut Bench| bench.text().lines().rev().find(|line| line.contains("Value")).unwrap().to_string();
+    for mut bench in both() {
+        curve(&mut bench, &[(0.0, 0.5, Shape::Line), (16.0, 0.5, Shape::Line), (40.0, 0.5, Shape::Line)]);
+        let shown = layout(&bench);
+        let slot = slot(&bench, BASS);
+        // One that is there, then one that is made by the same pull.
+        for (from, to) in [((16.0, 0.5), (20.0, 0.7)), ((30.0, 0.6), (32.0, 0.9))] {
+            let (from, to) = (shown.point(&slot, from.0, from.1), shown.point(&slot, to.0, to.1));
+            bench.mouse(MouseEvent::down(from.0, from.1));
+            bench.mouse(MouseEvent::moved(to.0, to.1));
+            let held = said(&mut bench);
+            bench.mouse(MouseEvent::up(to.0, to.1));
+            assert_eq!(held, said(&mut bench));
+        }
+    }
+}
+
+#[test]
 fn a_line_beside_a_lane_is_taken_hold_of_from_a_little_way_off() {
     let mut bench = down();
     let id = curve(&mut bench, &[(0.0, 0.5, Shape::Line)]);
