@@ -69,6 +69,11 @@ impl Details {
         Self { clip: clip.id, title: format!("Clip {number} {name}"), fields, focus, cells: Cells::default() }
     }
 
+    /// A number is being typed that the clip does not have yet.
+    pub fn is_typing(&self) -> bool {
+        self.fields.iter().any(|(_, _, field)| matches!(field, Field::Number(field) if field.is_editing()))
+    }
+
     /// Shows what the song holds now, but for a field that is typed into.
     fn refresh(&mut self, song: &Song) {
         let Some((_, clip)) = edit::find_clip(song, self.clip) else { return };

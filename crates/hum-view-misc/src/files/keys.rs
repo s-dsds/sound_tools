@@ -16,6 +16,15 @@ impl Browser {
         self.popup.is_some() || self.asking.is_some()
     }
 
+    /// Closes the menu, or the question whether to write over a file. False if none is open, or a name is being typed.
+    pub fn close_menu(&mut self) -> bool {
+        let asks = matches!(self.asking, Some(Asking::WriteOver(..)));
+        if asks {
+            self.asking = None;
+        }
+        self.popup.take().is_some() || asks
+    }
+
     pub fn key(&mut self, ctx: &mut Ctx, event: &KeyEvent) -> Used {
         self.tick(ctx);
         if let Some(popup) = &mut self.popup {

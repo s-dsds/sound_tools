@@ -273,3 +273,20 @@ fn why_there_was_no_sound_at_the_start_is_still_on_the_screen() {
     h.fake().output.trouble = Some("cannot open the device: No such file or directory (2)".into());
     assert!(h.shows("does not play: cannot open the device: No such file"), "{}", h.text());
 }
+
+#[test]
+fn a_key_of_the_program_closes_the_menu_but_not_the_name_of_a_folder() {
+    let folder = Folder::new("setup");
+    let (mut h, _) = open(&folder);
+    h.press(Key::Esc);
+    assert!(h.view.captures_keys() && h.view.close_menu());
+    assert!(!h.view.captures_keys() && !h.view.close_menu());
+    // The same where a folder is looked for: its menu closes, a name that is being typed stays.
+    h.press(Key::Insert);
+    h.draw();
+    h.press(Key::Esc);
+    assert!(h.view.captures_keys() && h.view.close_menu() && !h.view.captures_keys());
+    ctrl(&mut h, 'n');
+    h.type_text("mine");
+    assert!(h.view.captures_keys() && !h.view.close_menu() && h.view.captures_keys());
+}
