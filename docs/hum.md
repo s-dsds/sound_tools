@@ -241,7 +241,9 @@ no sound card, and never make a sound.
 3. Otherwise in the plugin folders of Hum's setup screen, in those of `CLAP_PATH`, and in `~/.clap` and `/usr/lib/clap`.
 
 A new plugin file is looked into by a process of its own, so one that crashes does no harm. What was found is
-remembered; only changed files are looked into again.
+remembered; only changed files are looked into again. Files that failed are remembered too, so that they do not cost
+their time at every start. `hum plugins`, and a second search in the same session (Ctrl+R on the setup screen), look into
+them again: do that after you have installed something that a plugin missed.
 
 ### How a command ends
 

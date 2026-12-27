@@ -30,6 +30,32 @@ fn two_gates(engine: &mut Engine) -> (Song, [MachineId; 2]) {
     (song, gates)
 }
 
+#[test]
+fn a_file_that_failed_is_looked_into_again_when_somebody_asks_for_it_but_not_at_the_next_start() {
+    let (folder, cache) = (Folder::new(), Folder::new());
+    let (render, fixture) = child();
+    std::fs::copy(&fixture, folder.file("fine.clap")).unwrap();
+    // It fails as long as something that it needs is not installed, and every look is counted.
+    let (library, looks) = (cache.file("library"), cache.file("looks"));
+    let script = format!("echo >> '{}'; [ -e '{}' ] || exit 1; exec \"$0\" --scan \"$1\"", looks.display(), library.display());
+    let scan = ChildScan { program: "/bin/sh".into(), args: vec!["-c".into(), script.into(), render.program.into()], ..render };
+    let looks = || std::fs::read(&looks).unwrap().len();
+    let catalog = Some(cache.file("plugins.json"));
+    let from = Plugins { folders: vec![folder.0.clone()], files: Vec::new(), scan: Some(scan), catalog, ..plugins() };
+    assert_eq!((Engine::new(from.clone(), RATE).rescan(), looks()), (Ok(0), 1));
+    std::fs::write(&library, "").unwrap();
+    let mut next = Engine::new(from.clone(), RATE);
+    assert_eq!((next.rescan(), looks()), (Ok(0), 1), "a plugin that hangs costs its time only once");
+    assert_eq!((next.rescan(), looks()), (Ok(1), 2));
+    assert_eq!((next.rescan(), looks()), (Ok(1), 2), "nothing is wrong with it now");
+    // A program that only lists them asks at once.
+    std::fs::remove_file(&library).unwrap();
+    std::fs::remove_file(from.catalog.as_ref().unwrap()).unwrap();
+    assert_eq!((Engine::new(from.clone(), RATE).rescan(), looks()), (Ok(0), 3));
+    std::fs::write(&library, "").unwrap();
+    assert_eq!((Engine::new(Plugins { again: true, ..from }, RATE).rescan(), looks()), (Ok(1), 4));
+}
+
 /// The program that looks into plugin files, and the file of a plugin that works.
 fn child() -> (ChildScan, PathBuf) {
     let file = plugins().files.into_iter().find(|file| file.ends_with("libplugin_fixture.so")).unwrap();

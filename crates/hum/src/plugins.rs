@@ -19,7 +19,7 @@ its ports a plugin has to be loaded, which can take a moment.",
 };
 
 fn run(args: &Args) -> Result<(), Stop> {
-    let (mut engine, failed) = pieces::engine(args, RATE)?;
+    let (mut engine, failed) = pieces::engine(args, RATE, true)?;
     let found = engine.plugins();
     for choice in &found {
         // One by one, so that the last line names the culprit should one of them take the program down.

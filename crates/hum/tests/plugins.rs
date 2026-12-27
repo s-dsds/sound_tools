@@ -27,6 +27,21 @@ fn a_file_that_holds_no_plugin_is_named_with_the_reason() {
 }
 
 #[test]
+fn a_file_that_failed_before_is_looked_into_again() {
+    let home = Home::new();
+    let folder = plugins::folder().display().to_string();
+    assert!(home.hum(&["plugins", "--plugins", &folder]).well().contains("2 plugins in"));
+    // As if one of them had failed the first time, because a library was missing or the disk was slow.
+    let list = std::fs::read_dir(home.path("cache/hum")).unwrap().map(|file| file.unwrap().path());
+    let list = list.into_iter().find(|file| file.extension().is_some_and(|extension| extension == "json")).unwrap();
+    let mut known: serde_json::Value = serde_json::from_slice(&std::fs::read(&list).unwrap()).unwrap();
+    known["files"][0][1]["found"] = serde_json::json!({"Err": "it took too long"});
+    std::fs::write(&list, known.to_string()).unwrap();
+    let told = home.hum(&["plugins", "--plugins", &folder]).well();
+    assert!(told.contains("2 plugins in") && !told.contains("too long"), "{told}");
+}
+
+#[test]
 fn folders_on_the_command_line_come_before_the_variable_and_that_before_the_settings() {
     let home = Home::new();
     let count = |command: &mut std::process::Command| finish(command, "").out.matches("clap com.dsds.").count();

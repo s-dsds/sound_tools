@@ -20,6 +20,9 @@ pub struct Plugins {
     pub scan: Option<ChildScan>,
     /// Where what was found is kept between two runs.
     pub catalog: Option<PathBuf>,
+    /// The first search looks again into files that failed in an earlier run. Otherwise only a second one does, which
+    /// somebody asked for: a plugin that hangs is not to cost its time at every start.
+    pub again: bool,
     /// The X11 display for the plugins' own windows. None for the one that the environment names.
     pub display: Option<String>,
 }
@@ -34,6 +37,7 @@ impl Default for Plugins {
             files: Vec::new(),
             scan: None,
             catalog: None,
+            again: false,
             display: None,
         }
     }
@@ -74,7 +78,11 @@ impl Finder {
 
     /// Searches again. Returns how many plugins there are, and what is wrong with files that hold none.
     pub fn search(&mut self) -> (usize, Vec<String>) {
-        self.searched = true;
+        // Whoever asks again may have mended what a file missed, and that does not show in the file itself.
+        if std::mem::replace(&mut self.searched, true) || self.from.again {
+            let failed: Vec<PathBuf> = self.catalog.failures().map(|(path, _)| path.to_owned()).collect();
+            failed.iter().for_each(|path| self.catalog.forget(path));
+        }
         self.replaced.extend(self.open.drain().map(|(_, file)| file));
         self.templates.clear();
         let mut files = find_files(&self.from.folders);
