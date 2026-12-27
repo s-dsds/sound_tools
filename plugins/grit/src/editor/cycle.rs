@@ -136,7 +136,7 @@ impl Editor {
 
         // The tempo it goes by.
         let mut foot = area.take_top(24.0);
-        self.switch(ui, params::SYNC, foot.take_left(118.0), color);
+        self.switch(ui, params::SYNC, foot.take_left(128.0), color);
         if self.core.transport.from_host() {
             let text = format!("{:.1} bpm, the host's", self.core.transport.bpm());
             ui.p.text_in(foot, &text, Text::new(t.font_small, t.text_dim).align(Align::Right));
