@@ -12,8 +12,10 @@ const TRACK_GAP: i32 = 3;
 const STRIP: i32 = 3;
 /// Room for a track's name even if its cells are narrow.
 const NARROWEST: i32 = 8;
-/// The widest that the name of a parameter or its machine makes a column.
+/// A name of a parameter up to this long stands in one line; a longer one may take two.
 const NAME: usize = 9;
+/// The widest that the name of a parameter or its machine makes a column.
+const LONG_NAME: usize = 16;
 const GRAPH: i32 = 14;
 
 /// Places count in cells from the left end of all tracks.
@@ -42,6 +44,8 @@ pub struct Layout {
     pub tracks: Vec<TrackBox>,
     pub columns: Vec<ColumnBox>,
     pub width: i32,
+    /// The name of a parameter takes two lines.
+    pub tall: bool,
 }
 
 impl Layout {
@@ -63,8 +67,10 @@ impl Layout {
                         graph = Some((from + width + 1, GRAPH));
                         width += 1 + GRAPH;
                     }
-                    let wide = |name: &str| name.chars().count().min(NAME) as i32;
-                    width = width.max(wide(param_name(song, param.target)));
+                    let wide = |name: &str| name.chars().count().min(LONG_NAME) as i32;
+                    let (above, name) = name_lines(param_name(song, param.target), width);
+                    layout.tall |= !above.is_empty();
+                    width = width.max(wide(above)).max(wide(name));
                     // The name of another machine than the track's stands above.
                     if machine != Some(param.target.machine) {
                         machine = Some(param.target.machine);
@@ -116,6 +122,16 @@ impl Layout {
         let starts = self.tracks.iter().map(|track| track.at).chain(self.columns.iter().map(|column| column.at));
         starts.map(|at| at - 2).filter(|start| *start >= to - room).min().map_or(from, |start| start.min(from))
     }
+}
+
+/// The name of a parameter as it stands over a column at least so wide: what is in the line above, and the lower line.
+pub fn name_lines(name: &str, width: i32) -> (&str, &str) {
+    let long = |text: &str| text.chars().count();
+    if long(name) <= NAME.max(width as usize) {
+        return ("", name);
+    }
+    let halves = name.match_indices(' ').map(|(at, _)| (name[..at].trim_end(), name[at..].trim_start()));
+    halves.min_by_key(|(above, below)| long(above).max(long(below))).unwrap_or(("", name))
 }
 
 /// The last word of a parameter's place: "Cutoff" of "Filter/Cutoff".

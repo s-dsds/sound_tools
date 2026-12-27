@@ -2,7 +2,7 @@
 
 use crate::draw::Spot;
 use crate::fields::Field;
-use crate::layout::{param_name, ColumnBox, Grid, TrackBox};
+use crate::layout::{name_lines, param_name, ColumnBox, Grid, TrackBox};
 use crate::shape::track_name;
 use crate::PatternView;
 use hum_link::Point;
@@ -21,33 +21,22 @@ impl PatternView {
         screen.fill_cells(line, ' ', theme.text, theme.panel);
         self.places.header.clear();
         let song = ctx.song().clone();
-        let session = &*ctx.session;
         let mut col = line.col + 1;
         let mut item = |screen: &mut Screen, spot: Spot, label: &str, value: &str, color: Color| {
             let start = col;
             col = screen.print(col, line.row, label, theme.dim, theme.panel);
-            if !label.is_empty() && !value.is_empty() {
-                col += 1;
-            }
-            col = screen.print(col, line.row, value, color, theme.panel);
+            col = screen.print(col + 1, line.row, value, color, theme.panel);
             self.places.header.push((Cells::new(start, line.row, col - start, 1), spot));
             col += 3;
         };
         if let Some(pattern) = self.pattern.and_then(|id| song.pattern(id)) {
             let index = song.patterns.iter().position(|other| other.id == pattern.id).unwrap_or(0);
-            item(screen, Spot::Pattern, "Pattern", &format!("{index:02X} {}", pattern.name), theme.accent);
+            // A new one is called "Pattern 01": the word and the number are there already.
+            let name = Some(pattern.name.as_str()).filter(|name| *name != format!("Pattern {index:02X}"));
+            item(screen, Spot::Pattern, "Pattern", format!("{index:02X} {}", name.unwrap_or("")).trim_end(), theme.accent);
             item(screen, Spot::Rows, "Rows", &pattern.rows.to_string(), theme.text);
             item(screen, Spot::RowsPerBeat, "Beat", &song.lpb_of(pattern).to_string(), theme.text);
         }
-        let name = match song.instrument(session.instrument) {
-            Some(_) => format!("{:02X} {}", session.instrument, track_name(&song, session.instrument)),
-            None => "none".to_owned(),
-        };
-        item(screen, Spot::Instrument, "Instrument", &name, theme.text);
-        item(screen, Spot::Octave, "Octave", &session.octave.to_string(), theme.text);
-        item(screen, Spot::Step, "Step", &session.step.to_string(), theme.text);
-        item(screen, Spot::Record, "", "● Rec", if session.record { theme.record } else { theme.faint });
-        item(screen, Spot::Follow, "", "↓ Follow", if session.follow { theme.live } else { theme.faint });
     }
 
     /// At the right end of the header: which tracks are seen, if not all are.
@@ -81,7 +70,7 @@ impl PatternView {
                 };
                 head(screen, theme, song, pattern, grid, track, (number, name));
                 if let Some(level) = self.level_of(song, content.instrument) {
-                    let bar = screen.rect_of(Cells::new(grid.col(track.at), heads.row + 3, track.width, 1));
+                    let bar = screen.rect_of(Cells::new(grid.col(track.at), heads.bottom() - 1, track.width, 1));
                     meter(screen, theme, Rect { y: bar.y + 6, h: 2, ..bar }, if content.muted { 0.0 } else { level });
                 }
             }
@@ -196,12 +185,15 @@ fn head(screen: &mut Screen, theme: &Theme, song: &Song, pattern: &Pattern, grid
 }
 
 fn column_head(screen: &mut Screen, song: &Song, pattern: &Pattern, grid: &Grid, column: &ColumnBox, color: impl Fn(Field) -> Color) {
-    let row = grid.heads.row + 2;
+    // Over the meters.
+    let row = grid.heads.bottom() - 2;
     let col = grid.col(column.at);
     match &pattern.tracks[column.track].columns[column.column] {
         Column::Param(param) => {
-            let name = param_name(song, param.target);
-            screen.print_in(Cells::new(col, row, column.width, 1), Align::Left, name, color(Field::Value), Color::NONE);
+            let (above, name) = name_lines(param_name(song, param.target), column.width);
+            for (row, text) in [(row - 1, above), (row, name)].into_iter().filter(|(_, text)| !text.is_empty()) {
+                screen.print_in(Cells::new(col, row, column.width, 1), Align::Left, text, color(Field::Value), Color::NONE);
+            }
         }
         Column::Notes(_) => {
             for (field, at, width) in column.fields.iter() {

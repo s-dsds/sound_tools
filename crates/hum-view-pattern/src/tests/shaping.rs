@@ -234,6 +234,8 @@ fn a_folded_track_shows_where_it_has_something_and_opens_again() {
 #[test]
 fn another_pattern_stands_beside_row_for_row_and_cannot_be_typed_into() {
     let mut h = stage("00: C-4 01");
+    let id = h.session.pattern.unwrap();
+    h.ws.edit("Name", |song| song.rename_pattern(id, &"One and on ".repeat(5)).map_err(|why| why.to_string())).unwrap();
     let other = add_pattern(&mut h, "Drums", 8, &[TrackSpec::notes("Kick", BASS, 1)], "00: F-7 01\n04: G-7 01");
     keys(&mut h, "Ctrl+Shift+B");
     h.press(Key::Enter);
