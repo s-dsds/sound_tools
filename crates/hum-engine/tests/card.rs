@@ -54,12 +54,10 @@ fn the_transport_does_what_it_is_told_and_the_status_says_so_at_once() {
     assert!(engine.level(Point::Master).0 > 0.05);
     engine.stop();
     assert!(!engine.status().playing);
-    wait(&mut engine, "a stop", |status| !status.playing);
-    let stopped = engine.status().beat;
-    std::thread::sleep(Duration::from_millis(20));
-    assert_eq!(engine.status().beat, stopped);
     engine.seek(2.5);
     assert_eq!(engine.status().beat, 2.5);
+    std::thread::sleep(Duration::from_millis(30));
+    assert_eq!((engine.status().playing, engine.status().beat), (false, 2.5));
     engine.play(Play::Pattern { pattern, from_row: 4, looped: true });
     assert!(engine.status().playing && engine.status().pattern.is_some_and(|(id, _)| id == pattern));
     wait(&mut engine, "the pattern to come round", |status| status.pattern.is_some_and(|(_, row)| row < 4.0));
@@ -67,7 +65,6 @@ fn the_transport_does_what_it_is_told_and_the_status_says_so_at_once() {
     engine.stop();
     let status = engine.status();
     assert_eq!((status.playing, status.beat, status.pattern), (false, 2.5, None));
-    wait(&mut engine, "a stop", |status| !status.playing);
     // Once: it stops by itself, and the song is where it was.
     engine.play(Play::Pattern { pattern, from_row: 0, looped: false });
     wait(&mut engine, "the pattern's end", |status| !status.playing);
