@@ -947,6 +947,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "raver"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-host",
+ "clack-plugin",
+ "clap-sys",
+ "dsp-kit",
+ "plugin-kit",
+ "raver-engine",
+ "serde_json",
+ "ui-kit",
+ "x11rb",
+]
+
+[[package]]
+name = "raver-engine"
+version = "0.1.0"
+dependencies = [
+ "dsp-kit",
+ "serde_json",
+]
+
+[[package]]
 name = "raw-window-handle"
 version = "0.6.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
