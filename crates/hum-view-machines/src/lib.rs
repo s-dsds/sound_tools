@@ -232,6 +232,14 @@ impl View for MachinesView {
         self.popup.is_some()
     }
 
+    fn close_menu(&mut self) -> bool {
+        let chooses = matches!(&self.popup, Some(popup) if !matches!(popup, Popup::Type(..)));
+        if chooses {
+            self.popup = None;
+        }
+        chooses
+    }
+
     /// Levels move all the time.
     fn lively(&self, _ctx: &Ctx) -> bool {
         true

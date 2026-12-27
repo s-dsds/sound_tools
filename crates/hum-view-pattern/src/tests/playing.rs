@@ -410,7 +410,7 @@ fn the_list_of_patterns_is_there_again_after_the_question_for_a_file() {
     let two = add_pattern(&mut h, "Two", 4, &[TrackSpec::notes("Bass", BASS, 1)], "");
     let visit = |h: &mut Stage| {
         h.with(|view, ctx| view.leave(ctx));
-        h.with(|view, ctx| view.enter(ctx));
+        h.with(|view, ctx| view.come_back(ctx));
     };
     keys(&mut h, "Ctrl+P Down Ctrl+Shift+R");
     assert_eq!(renders(&mut h), [(two, None)]);
@@ -420,4 +420,11 @@ fn the_list_of_patterns_is_there_again_after_the_question_for_a_file() {
     assert_eq!(renders(&mut h), [(two, Some("Two".into()))], "the same one is marked");
     visit(&mut h);
     assert!(!h.shows("Ctrl+Shift+R to a file"), "a screen that was chosen by hand closes the list");
+    // The question is left by the key of another screen: later one comes to the editor and not to the list.
+    keys(&mut h, "Ctrl+P Ctrl+Shift+R");
+    h.with(|view, ctx| view.leave(ctx));
+    h.with(|view, ctx| view.enter(ctx));
+    assert!(!h.shows("Ctrl+Shift+R to a file"));
+    visit(&mut h);
+    assert!(!h.shows("Ctrl+Shift+R to a file"), "nor by a way back much later");
 }

@@ -147,3 +147,23 @@ fn tab_pages_home_and_end_move_as_on_the_dos_tracker() {
     assert_eq!(go("Ctrl+PageUp"), (1, 0, Stop::Note, 0));
     assert_eq!(go("Ctrl+PageDown"), (1, 0, Stop::Note, 63));
 }
+
+#[test]
+fn a_key_of_the_program_closes_what_is_open_to_choose_from_but_no_text() {
+    let mut h = stage("00: C-4");
+    for open in ["Esc", "Esc Right", "Ctrl+P", "Alt+I", "Alt+H"] {
+        keys(&mut h, open);
+        assert!(h.view.captures_keys(), "{open} opens nothing");
+        assert!(h.view.close_menu(), "{open} stays open");
+        assert!(!h.view.captures_keys() && !h.view.close_menu());
+    }
+    // A question with two buttons is given up, and nothing is deleted.
+    let id = h.session.pattern.unwrap();
+    h.view.ask_delete(&h.ws.song().clone(), id, 1);
+    assert!(h.view.close_menu() && !h.view.captures_keys());
+    keys(&mut h, "Ctrl+L");
+    h.type_text("32");
+    assert!(!h.view.close_menu(), "a number that is being typed is thrown away");
+    h.press(Key::Enter);
+    assert_eq!(pattern(&h).rows, 32);
+}

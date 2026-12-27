@@ -680,6 +680,10 @@ impl View for SetupView {
         self.popup.is_some() || self.chooser.as_ref().is_some_and(Browser::captures)
     }
 
+    fn close_menu(&mut self) -> bool {
+        self.popup.take().is_some() || self.chooser.as_mut().is_some_and(Browser::close_menu)
+    }
+
     fn lively(&self, _ctx: &Ctx) -> bool {
         self.scan.is_some() || self.status.running || self.chooser.as_ref().is_some_and(Browser::is_busy)
     }

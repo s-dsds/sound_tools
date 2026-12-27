@@ -55,6 +55,21 @@ fn back_never_leads_to_a_list_of_files_that_was_left() {
 }
 
 #[test]
+fn a_screen_knows_whether_one_comes_back_to_it_or_asks_for_it() {
+    let mut rig = Rig::new("come-back");
+    rig.press(Key::F9);
+    rig.press(Key::Esc);
+    rig.press(Key::Esc);
+    assert_eq!(rig.app.in_front(), Which::Pattern);
+    assert!(rig.probe.calls().contains(&"come back".to_owned()));
+    rig.press(Key::F9);
+    rig.press(Key::F4);
+    rig.press(Key::F2);
+    let calls = rig.probe.calls();
+    assert!(calls.contains(&"enter".to_owned()) && !calls.contains(&"come back".to_owned()), "{calls:?}");
+}
+
+#[test]
 fn help_on_the_files_screen_leads_back_to_it() {
     let mut rig = Rig::new("help-files");
     rig.press(Key::F10);

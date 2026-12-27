@@ -102,6 +102,15 @@ impl Roster {
         self.asking.is_some()
     }
 
+    /// Closes a list or a question with buttons. False if none is open, or a name or a number is being typed.
+    pub fn close_menu(&mut self) -> bool {
+        let chooses = matches!(self.asking, Some(Asking::Follow(..) | Asking::Machine(..)));
+        if chooses {
+            self.asking = None;
+        }
+        chooses
+    }
+
     /// Something still sounds, so that the marks move.
     pub fn is_lively(&self) -> bool {
         self.playing || !self.held.is_empty() || self.meters.values().any(sounds)

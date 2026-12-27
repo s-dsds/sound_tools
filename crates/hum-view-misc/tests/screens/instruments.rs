@@ -262,3 +262,19 @@ fn the_menu_opens_by_key_and_by_the_right_button_and_runs_what_is_chosen() {
     click_on(&mut h, "Remove from the list");
     assert!(h.song().instrument(10).is_none());
 }
+
+#[test]
+fn a_key_of_the_program_closes_what_is_open_to_choose_from_but_no_text() {
+    let mut h = open();
+    let close = |h: &mut Harness<InstrumentsView>| h.with(|view, _| view.captures_keys() && view.close_menu() && !view.captures_keys());
+    for open in [Key::Esc, Key::Insert] {
+        h.press(open);
+        assert!(close(&mut h), "{open:?}");
+    }
+    ctrl(&mut h, 'n');
+    h.type_text("1F");
+    assert!(!close(&mut h) && h.with(|view, _| view.captures_keys()), "a number that is being typed");
+    h.press(Key::Enter);
+    assert!(close(&mut h), "the question about the notes");
+    assert_eq!(numbers(h.song())[0], (1, "Kick"));
+}
