@@ -93,13 +93,13 @@ pub struct Filter {
 impl Filter {
     #[inline]
     pub fn ladder(&mut self, c: &Setting, x: f32, poles: usize) -> f32 {
-        let part = c.g / (1.0 + c.g);
         let keep = 1.0 / (1.0 + c.g);
+        let part = c.g * keep;
         let [a, b, d, e] = self.s;
         let rest = keep * (e + part * (d + part * (b + part * a)));
         // Feedback thins the bottom out; half of that is put back.
         let x = c.drive * x * (1.0 + 0.5 * c.k);
-        let mut y = soft((x - c.k * rest) / (1.0 + c.k * part.powi(4)));
+        let mut y = soft((x - c.k * rest) / (1.0 + c.k * (part * part) * (part * part)));
         let mut second = 0.0;
         for (i, s) in self.s.iter_mut().enumerate() {
             let v = (y - *s) * part;

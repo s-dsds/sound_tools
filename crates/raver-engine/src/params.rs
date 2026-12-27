@@ -21,6 +21,8 @@ pub struct Param {
 pub type Values = [f32; COUNT];
 
 pub const OSCS: usize = 3;
+/// Most copies of an oscillator.
+pub const COPIES: usize = 9;
 pub const ENVS: usize = 3;
 pub const LFOS: usize = 2;
 pub const SLOTS: usize = 8;
@@ -107,7 +109,7 @@ const CROSS: [Param; 3] = [
 ];
 
 const UNISON: [Param; 5] = [
-    param(150, "Unison", spec("unison", "Unison", (1.0, 9.0), 1.0, Shape::Steps, "Copies of every oscillator.")),
+    param(150, "Unison", spec("unison", "Unison", (1.0, COPIES as f32), 1.0, Shape::Steps, "Copies of every oscillator.")),
     param(151, "Unison", spec("detune", "Detune", (0.0, 100.0), 12.0, CENTS, "How far the outermost copies are from the middle.")),
     param(152, "Unison", percent("spread", "Spread", 0.5, "How far the copies are spread over the stereo field.")),
     param(153, "Unison", percent("drift", "Drift", 0.15, "Slow wandering of the oscillators, as in old hardware.")),

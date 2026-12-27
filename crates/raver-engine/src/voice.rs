@@ -8,14 +8,12 @@ use crate::drive::{self, Drive};
 use crate::filter::{self, Filter};
 use crate::matrix::{self, source, target};
 use crate::osc::{self, Bus, Cross, Line, Member, Wave, SPAN};
-use crate::params::{self, on, osc as at_osc, Values, OSCS};
+use crate::params::{self, on, osc as at_osc, Values, COPIES, OSCS};
 use crate::shape::{chance, wander, Env, EnvShape, Glide, LfoShape, Path, Turns};
 use crate::Note;
 
 /// Frames between two looks at envelopes, LFOs and parameters.
 pub const TICK: usize = 16;
-/// Most copies of an oscillator.
-pub const COPIES: usize = 9;
 /// Milliseconds a voice takes to go when it is cut.
 const CUT_MS: f32 = 3.0;
 
@@ -126,6 +124,8 @@ pub struct Voice {
     detune: f64,
     ratios: [f64; COPIES],
     gains: [(f32, f32); COPIES],
+    /// The spread those gains are for.
+    spread: f32,
     widths: [f64; OSCS],
     waves: [Wave; OSCS],
     running: [bool; OSCS],
@@ -170,6 +170,7 @@ impl Voice {
             detune: -1.0,
             ratios: [1.0; COPIES],
             gains: [(0.0, 0.0); COPIES],
+            spread: -1.0,
             widths: [0.5; OSCS],
             waves: [Wave::Saw; OSCS],
             running: [false; OSCS],
@@ -201,7 +202,7 @@ impl Voice {
         self.turns = [0.0; params::LFOS];
         (self.ms, self.up_ms, self.path_at_up, self.cut) = (0.0, 0.0, 0.0, 1.0);
         (self.left, self.ahead, self.ending, self.wide) = (0, 0, false, false);
-        (self.copies, self.detune) = (0, -1.0);
+        (self.copies, self.detune, self.spread) = (0, -1.0, -1.0);
         self.busses = Default::default();
         self.sub_bus = Bus::default();
         self.noise_dark = [0.0; 2];
@@ -356,15 +357,16 @@ impl Voice {
                 self.ratios[i] = 2f64.powf(osc::place(i, count) * detune / 1200.0);
             }
         }
-        let old = std::mem::replace(&mut self.copies, count);
-        self.detune = detune;
         let spread = v[params::SPREAD];
-        for (i, gain) in self.gains.iter_mut().enumerate().take(count) {
-            let side = osc::side(i, count) as f32 * spread;
-            let turn = (side + 1.0) * std::f32::consts::FRAC_PI_4;
+        if count != self.copies || spread != self.spread {
             let g = (2.0 / count as f32).sqrt();
-            *gain = (g * turn.cos(), g * turn.sin());
+            for (i, gain) in self.gains.iter_mut().enumerate().take(count) {
+                let turn = (osc::side(i, count) as f32 * spread + 1.0) * std::f32::consts::FRAC_PI_4;
+                *gain = (g * turn.cos(), g * turn.sin());
+            }
         }
+        let old = std::mem::replace(&mut self.copies, count);
+        (self.detune, self.spread) = (detune, spread);
         self.wide |= count > 1 && spread > 0.0;
 
         let hz = |semitones: f32| 440.0 * 2f64.powf((f64::from(semitones) - 69.0) / 12.0) / rate;

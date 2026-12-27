@@ -83,6 +83,14 @@ impl Ensemble {
         let ease = (1.0 - (-1.0 / (0.01 * self.rate)).exp()) as f32;
         let speed = f64::from(v[params::ENSEMBLE_SPEED]) / self.rate;
         let shade = (1.0 - (-std::f64::consts::TAU * 9500.0 / self.rate).exp()) as f32;
+        if kind.lines == 0 && self.wet < 1e-7 {
+            // Only remembers, for when it is switched on.
+            for (l, r) in left.iter().zip(right.iter()) {
+                self.past[self.at] = [*l, *r];
+                self.at = (self.at + 1) % LEN;
+            }
+            return;
+        }
         // Fades out with the lines of the kind that was on.
         let kind = if kind.lines == 0 { KINDS[1] } else { kind };
         for (l, r) in left.iter_mut().zip(right.iter_mut()) {
@@ -96,7 +104,7 @@ impl Ensemble {
             let mut out = [0.0; LINES];
             for (i, y) in out.iter_mut().enumerate().take(kind.lines) {
                 let turn = i as f64 / kind.lines as f64;
-                let swing = kind.slow.0 * sine((self.slow + turn).fract()) + kind.fast.0 * sine((self.fast + turn).fract());
+                let swing = kind.slow.0 * sine((self.slow + turn).fract() as f32) + kind.fast.0 * sine((self.fast + turn).fract() as f32);
                 let delay = (kind.middle + self.depth * swing).max(0.3) * ms;
                 // Of two lines each hears its own side, of three the middle one hears both.
                 let share = match (kind.lines, i) {

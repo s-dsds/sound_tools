@@ -177,7 +177,7 @@ impl Wave {
                     1.0 - 4.0 * p
                 }
             }
-            Wave::Sine => return sine(p),
+            Wave::Sine => return sine(p as f32),
             Wave::Noise => 0.0,
             Wave::CutSaw => (if after { 0.0 } else { 2.0 * p - 1.0 }) - (width * width - width),
         }) as f32
@@ -204,8 +204,8 @@ impl Wave {
 
 /// sin(2 pi p) for p in 0..=1, to about a millionth.
 #[inline]
-pub fn sine(p: f64) -> f32 {
-    let x = p as f32 - 0.5;
+pub fn sine(p: f32) -> f32 {
+    let x = p - 0.5;
     let x = if x.abs() > 0.25 { 0.5f32.copysign(x) - x } else { x };
     let y = x * std::f32::consts::TAU;
     let z = y * y;
@@ -363,20 +363,60 @@ impl Member {
         }
     }
 
+    /// A stretch without a corner is a straight line (or a smooth curve), which takes no thought;
+    /// only the samples with a corner in them go the long way.
     #[inline]
     fn plain(&mut self, wave: impl Fn() -> Wave, width: f64, n: usize, gain: (f32, f32), out: &mut Bus) {
         let wave = wave();
-        for i in 0..n {
-            let speed = self.speed.next();
-            let next = self.phase + speed;
+        let mut i = 0;
+        while i < n {
             let edge = wave.corner(self.width);
-            if next < 1.0 && (self.phase >= edge || next < edge) {
-                self.phase = next;
-            } else {
-                self.travel(wave, width, speed, (1.0, 0.0), &mut |since, jump, bend| out.corner(i, since, jump, bend, gain));
+            let after = self.phase >= edge;
+            let limit = if after || edge > 1.0 { 1.0 } else { edge };
+            let Line { at, step } = self.speed;
+            let fastest = at + step.max(step * (n - i) as f64);
+            // A little short of the corner, so that rounding never carries a stretch past it.
+            let room = (limit - self.phase) * (1.0 - 1e-9) - 1e-12;
+            let run = if fastest * (n - i) as f64 <= room { n - i } else { (room / fastest).max(0.0) as usize };
+            if run > 0 {
+                self.stretch(wave, after, run, gain, (&mut out.left[i + DELAY..][..run], &mut out.right[i + DELAY..][..run]));
+                i += run;
+                continue;
             }
+            let speed = self.speed.next();
+            self.travel(wave, width, speed, (1.0, 0.0), &mut |since, jump, bend| out.corner(i, since, jump, bend, gain));
             out.sample(i, self.value(wave), gain);
+            i += 1;
         }
+    }
+
+    /// Adds `n` samples that have no corner between them.
+    #[inline]
+    fn stretch(&mut self, wave: Wave, after: bool, n: usize, gain: (f32, f32), to: (&mut [f32], &mut [f32])) {
+        let Line { at, step } = self.speed;
+        // The phase k samples on is phase + k at + k (k + 1) / 2 step.
+        let (first, second) = (at + 0.5 * step, 0.5 * step);
+        if wave == Wave::Sine {
+            let (p, a, b) = (self.phase as f32, first as f32, second as f32);
+            fill(to, gain, |k| sine(p + k * (a + k * b)));
+        } else {
+            let slope = wave.slope(0.0, after);
+            let (v, a, b) = (wave.piece(self.phase, self.width, after), (slope * first) as f32, (slope * second) as f32);
+            fill(to, gain, |k| v + k * (a + k * b));
+        }
+        let k = n as f64;
+        self.phase += k * (first + k * second);
+        self.speed.at += k * step;
+    }
+}
+
+/// Adds `f` of 1, 2, 3... to both sides.
+#[inline]
+fn fill((left, right): (&mut [f32], &mut [f32]), gain: (f32, f32), f: impl Fn(f32) -> f32) {
+    for (k, (l, r)) in left.iter_mut().zip(right).enumerate() {
+        let v = f((k as i32 + 1) as f32);
+        *l += v * gain.0;
+        *r += v * gain.1;
     }
 }
 

@@ -91,8 +91,9 @@ pub fn all() -> Vec<Preset> {
             .tuned(2, 0.0, 3.0)
             .filter("Band 12", 1500.0, 0.3, 0.45, 1.4)
             .env(2, 0.1, 130.0, 0.1, 40.0)
-            .env(1, 0.3, 420.0, 0.0, 35.0)
+            .env(1, 0.3, 700.0, 0.0, 35.0)
             .with("filter_vel", 0.3)
+            .dist("Tube", 16.0, 0.0)
             .plays(FUNK),
     ]
 }
