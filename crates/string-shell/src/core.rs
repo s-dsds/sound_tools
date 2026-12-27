@@ -95,6 +95,8 @@ pub struct Core {
     names_changed: AtomicBool,
     /// See [`Core::in_use`].
     used: [AtomicU16; BOXES],
+    /// The list of presets is another one; see [`Core::take_presets_changed`].
+    presets_changed: AtomicBool,
     /// The sound changed and the host has not been told that the project needs saving.
     state_dirty: AtomicBool,
     /// What the right hand keys did when the host last heard their names.
@@ -163,6 +165,7 @@ impl Core {
             main_thread_notifier: Mutex::new(None),
             values_changed: AtomicBool::new(false),
             names_changed: AtomicBool::new(false),
+            presets_changed: AtomicBool::new(false),
             state_dirty: AtomicBool::new(false),
             named: AtomicU32::new(named),
         });
@@ -244,6 +247,11 @@ impl Core {
     /// host read names, texts and values again.
     pub fn take_names_changed(&self) -> bool {
         self.names_changed.swap(false, Ordering::AcqRel)
+    }
+
+    /// True once after [`Core::presets`] became another list: the caller then tells a host that lists them.
+    pub fn take_presets_changed(&self) -> bool {
+        self.presets_changed.swap(false, Ordering::AcqRel)
     }
 
     /// True once after the sound changed other than by parameters: the caller then tells the host

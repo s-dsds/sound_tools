@@ -1,6 +1,9 @@
 //! The audio thread never allocates or frees: every allocation and every free made on a watched
 //! thread while it does audio-thread work is counted.
 
+#[path = "common/hosted.rs"]
+mod hosted;
+
 use bass_engine::patch::{TableRef, UserTable};
 use bass_engine::{factory_patches, Patch, Source};
 use clack_extensions::state::PluginState;
@@ -244,4 +247,24 @@ fn processing_neither_allocates_nor_frees_whatever_the_host_sends() {
     audio(|| processor.reset());
     assert_eq!(counted(), before);
     instance.deactivate(processor.stop_processing());
+}
+
+#[test]
+fn sounds_that_a_host_loads_while_it_plays_neither_allocate_nor_free_on_the_audio_thread() {
+    use plugin_host::Event;
+    std::env::set_var("XDG_DATA_HOME", std::env::temp_dir().join("growl-realtime-tests-no-presets"));
+    let mut plugin = hosted::hosted();
+    let mut playing = hosted::Playing::new(&mut plugin);
+    let (before, mut loudest) = (counted(), 0.0f32);
+    for index in 0..plugin.sounds().len() {
+        loudest = audio(|| playing.block(&[Event::note_on(0, 40, 0.9)]).iter().fold(loudest, |m, v| m.max(v.abs())));
+        plugin.load_sound(index).unwrap();
+        for _ in 0..4 {
+            loudest = audio(|| playing.block(&[]).iter().fold(loudest, |m, v| m.max(v.abs())));
+            plugin.poll();
+        }
+        assert_eq!(counted(), before, "sound {index}: {} allocations or frees", counted() - before);
+    }
+    assert!(loudest > 0.05, "it played: {loudest}");
+    plugin.deactivate(playing.processor).unwrap();
 }

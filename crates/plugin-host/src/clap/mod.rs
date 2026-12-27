@@ -9,6 +9,7 @@ mod poll;
 mod processor;
 mod read;
 mod shared;
+mod sounds;
 mod watch;
 
 pub use file::PluginFile;

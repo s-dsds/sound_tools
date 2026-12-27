@@ -75,8 +75,17 @@ impl Setting {
         }
     }
 
+    /// `n` steps at once.
+    pub fn skip(&mut self, by: &Setting, n: usize) {
+        let n = n as f32;
+        self.g += n * by.g;
+        self.k += n * by.k;
+        self.drive += n * by.drive;
+        self.makeup += n * by.makeup;
+    }
+
     #[inline]
-    pub fn step(&mut self, by: &Setting) {
+    fn step(&mut self, by: &Setting) {
         self.g += by.g;
         self.k += by.k;
         self.drive += by.drive;

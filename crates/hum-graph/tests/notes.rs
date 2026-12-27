@@ -91,11 +91,28 @@ fn the_velocity_follows_its_curve_and_a_note_brought_to_nothing_stays_out() {
 }
 
 #[test]
+fn a_point_of_the_curve_that_is_no_number_is_left_out_and_no_note_is_louder_than_1() {
+    let curve = vec![(0.0, 3.0), (0.5, f32::NAN), (1.0, 3.0), (f32::NAN, 0.0)];
+    let (mut rig, seen) = rig(NoteRule { velocity: curve, ..NoteRule::default() });
+    assert_eq!(passed(&mut rig, &seen, &[on(note(0, 60, 1), 0.5)]), [vec![on(note(0, 60, 1), 1.0)]]);
+}
+
+#[test]
+fn a_note_played_again_is_not_ended_first_and_one_without_an_id_is_known_by_its_key() {
+    let (mut rig, seen) = rig(NoteRule::default());
+    let again = on(note(0, 60, -1), 1.0);
+    // The end names an id that the beginning did not have.
+    let sent = [again, again, off(note(0, 61, 5)), off(note(0, 60, 5)), off(note(0, 60, 5))];
+    assert_eq!(passed(&mut rig, &seen, &sent), [vec![again], vec![again], vec![], vec![off(note(0, 60, -1))], vec![]]);
+}
+
+#[test]
 fn only_the_channel_of_the_rule_passes() {
     let (mut rig, seen) = rig(NoteRule { channel: Some(2), ..NoteRule::default() });
     let wheel = |channel: u8| EventKind::Midi { port: 0, data: [0xE0 | channel, 1, 2] };
-    let sent = [on(note(1, 60, 1), 1.0), on(note(2, 60, 2), 1.0), wheel(1), wheel(2)];
-    assert_eq!(passed(&mut rig, &seen, &sent), [vec![], vec![sent[1]], vec![], vec![sent[3]]]);
+    let sent = [on(note(1, 60, 1), 1.0), on(note(2, 60, 2), 1.0), wheel(1), wheel(2), off(NoteAddress::ALL)];
+    let end = off(note(2, 60, 2));
+    assert_eq!(passed(&mut rig, &seen, &sent), [vec![], vec![sent[1]], vec![], vec![sent[3]], vec![end]]);
 }
 
 #[test]
@@ -218,6 +235,28 @@ fn a_note_ends_when_its_way_is_cut_off() {
         rig.remote.set_cable_muted(CableKey(7), false);
     });
     assert_eq!(back, whole, "the cable is muted and opened again");
+}
+
+#[test]
+fn the_notes_of_a_device_end_when_it_fails() {
+    let fails = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let failing = fails.clone();
+    let device = act(move |block| {
+        block.events.iter().for_each(|event| assert!(block.events_out.push(*event)));
+        if failing.load(std::sync::atomic::Ordering::SeqCst) {
+            Status::Failed
+        } else {
+            Status::Continue
+        }
+    });
+    let (listener, seen) = witness();
+    let mut rig = Rig::of(&wired(NoteRule::default()), vec![(FROM, device), (TO, listener)]);
+    let kind = on(note(0, 60, 1), 1.0);
+    assert_eq!(passed(&mut rig, &seen, &[kind]), [vec![kind]]);
+    fails.store(true, std::sync::atomic::Ordering::SeqCst);
+    rig.play(64);
+    let times: Vec<(u64, EventKind)> = seen.lock().unwrap().drain(..).collect();
+    assert_eq!(times, [(64, off(note(0, 60, 1)))], "with the first frame that it does not make");
 }
 
 #[test]

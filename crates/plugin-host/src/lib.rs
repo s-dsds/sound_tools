@@ -2,7 +2,7 @@
 //!
 //! * [`search_paths`], [`find_files`], [`ChildScan`] and [`Catalog`] find out what is installed.
 //! * [`PluginFile`] opens a file and makes a [`Plugin`] from it: the main thread's side, with ports, parameters,
-//!   state and editor. [`Plugin::poll`] is to be called regularly.
+//!   sounds, state and editor. [`Plugin::poll`] is to be called regularly.
 //! * [`Plugin::activate`] makes the [`Processor`], the audio thread's side.
 //! * [`Device`] is what an engine sees of it. [`Block`], [`Event`] and [`Transport`] know nothing of a plugin
 //!   format, so devices that are built in, and later other formats, fit in the same place.
@@ -27,7 +27,7 @@ pub use device::{Block, Device, Status};
 pub use error::{Error, Result};
 pub use event::{Event, EventKind, EventList, Expression, NoteAddress};
 pub use info::{
-    AudioPort, EditorSize, Host, Kind, NoteDialect, NoteName, NotePort, ParamFlags, ParamInfo, PluginInfo, Tail,
+    AudioPort, EditorSize, Host, Kind, NoteDialect, NoteName, NotePort, ParamFlags, ParamInfo, PluginInfo, Sound, Tail,
 };
 pub use scan::{find_files, print_scan, scan_file, search_paths, search_paths_from, ChildScan};
 pub use transport::{LoopRange, Transport};

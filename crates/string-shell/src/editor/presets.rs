@@ -28,6 +28,8 @@ pub(super) struct Browser {
     replace: Option<String>,
     /// Asked once whether to delete this one.
     delete: Option<PresetId>,
+    /// The sound that `name` and `category` go with: see [`Browser::follow`].
+    sound: u64,
 }
 
 /// The categories, in the order they first appear.
@@ -58,12 +60,39 @@ fn listed(presets: &[Preset], shelf: &Shelf, search: &str) -> Vec<usize> {
     (0..presets.len()).filter(|&i| (all || on_shelf(&presets[i])) && found(&presets[i])).collect()
 }
 
+/// The button that saves the sound, for `spots`: as laid out by `frame` and `save_row`.
+pub(super) fn save_button(page: Rect) -> Rect {
+    let mut inner = page.inset_xy(MARGIN, 12.0).inset(14.0);
+    inner.take_left(190.0 + 16.0);
+    let mut row = inner.take_bottom(34.0).inset_xy(0.0, 3.0);
+    row.take_left(84.0 + 230.0 + 12.0 + 18.0 + 130.0 + 4.0 + 22.0 + 10.0);
+    row.take_left(84.0)
+}
+
 impl Browser {
     pub fn new(ctx: &Ctx) -> Self {
         ctx.core.rescan_presets();
         let name = if ctx.doc.name == "Init" { String::new() } else { ctx.doc.name.clone() };
         let category = if ctx.doc.category == "Init" { "User".to_owned() } else { ctx.doc.category.clone() };
-        Self { shelf: Shelf::All, search: String::new(), name, category, replace: None, delete: None }
+        let sound = ctx.core.sound_id();
+        Self { shelf: Shelf::All, search: String::new(), name, category, replace: None, delete: None, sound }
+    }
+
+    /// A preset that the host loaded is offered for saving under its name, as after a click on it here.
+    fn follow(&mut self, ctx: &Ctx, presets: &[Preset]) {
+        let sound = ctx.core.sound_id();
+        if std::mem::replace(&mut self.sound, sound) == sound {
+            return;
+        }
+        let current = ctx.core.preset();
+        if let Some(preset) = presets.iter().find(|p| current.as_ref() == Some(&p.id)) {
+            self.load(preset);
+        }
+    }
+
+    fn load(&mut self, preset: &Preset) {
+        (self.name, self.category) = (preset.name.clone(), preset.category.clone());
+        self.replace = None;
     }
 }
 
@@ -82,6 +111,7 @@ impl Browser {
         ui.p.rrect(area, 10.0, ui.theme.panel);
         let mut inner = area.inset(14.0);
         let presets = ctx.core.presets();
+        self.follow(ctx, &presets);
         let mut left = inner.take_left(190.0);
         inner.take_left(16.0);
 
@@ -93,6 +123,7 @@ impl Browser {
         if widgets::small_button(ui, Ui::id("presets-init"), init, "Start over", false) {
             ctx.core.init();
             ctx.reload();
+            self.sound = ctx.core.sound_id();
         }
         top.take_right(10.0);
         let field = top.take_left(300.0);
@@ -220,8 +251,8 @@ impl Browser {
                     ctx.notify(format!("{}: {e}", preset.name), true);
                 }
                 ctx.reload();
-                (self.name, self.category) = (preset.name.clone(), preset.category.clone());
-                self.replace = None;
+                self.load(preset);
+                self.sound = ctx.core.sound_id();
             }
             if gone {
                 if !asked {

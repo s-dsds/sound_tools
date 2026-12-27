@@ -16,6 +16,8 @@ pub enum Error {
     Refused(&'static str),
     UnknownParam(u32),
     ReadOnlyParam(u32),
+    /// There is no sound at this place of the list.
+    UnknownSound(usize),
     /// Not possible with that sample rate or block size.
     BadConfiguration,
     /// Only possible while the plugin is not active, or after its processor has been given back.
@@ -39,6 +41,7 @@ impl Display for Error {
             Error::Refused(what) => write!(f, "the plugin refused {what}"),
             Error::UnknownParam(id) => write!(f, "the plugin has no parameter {id}"),
             Error::ReadOnlyParam(id) => write!(f, "parameter {id} can only be read"),
+            Error::UnknownSound(index) => write!(f, "the plugin has no sound {index}"),
             Error::BadConfiguration => f.write_str("not a possible sample rate or block size"),
             Error::StillActive => f.write_str("the plugin is still active"),
             Error::NotActive => f.write_str("the plugin is not active"),

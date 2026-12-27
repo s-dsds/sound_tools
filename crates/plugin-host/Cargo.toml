@@ -20,6 +20,8 @@ serde_json = { workspace = true }
 [dev-dependencies]
 clack-plugin = { workspace = true }
 clack-extensions = { workspace = true }
+# The plugin side of the sounds extension, for the fixture.
+plugin-kit = { path = "../plugin-kit" }
 # An editor to embed.
 repeater = { path = "../../plugins/repeater" }
 x11rb = "0.13.2"

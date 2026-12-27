@@ -136,6 +136,16 @@ impl NoteName {
     }
 }
 
+/// One of the sounds a plugin offers: a preset, a kit.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sound {
+    pub name: String,
+    /// The heading it stands under in the plugin's own list, or empty.
+    pub group: String,
+    /// The user's own, not one that came with the plugin.
+    pub user: bool,
+}
+
 /// How long a plugin sounds on after its input has ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tail {

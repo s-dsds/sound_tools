@@ -1,0 +1,197 @@
+//! What a view asks for is carried out: in order, and each request as the deed it stands for.
+
+mod common;
+
+use common::{pattern, put, Rig};
+use hum_link::Point;
+use hum_ops::{Deed, RenderWhat};
+use hum_screen::input::Key;
+use hum_screen::{Font, Screen, Theme};
+use hum_song::{LaneId, PatternId, SampleId};
+use hum_ui::{Action, FileRequest, Look, Which};
+
+fn chosen(request: FileRequest, path: &str) -> Action {
+    Action::Chosen { request, path: path.into(), raw: None }
+}
+
+#[test]
+fn actions_are_carried_out_in_the_order_they_were_asked_for() {
+    let mut rig = Rig::new("order");
+    let machines = put(&mut rig.app, Which::Machines, "Machines");
+    rig.view_asks(vec![
+        Action::Say("First".into()),
+        Action::Do(Deed::RecordStart(Point::Master)),
+        Action::Show(Which::Machines),
+        Action::Say("Last".into()),
+    ]);
+    assert_eq!(rig.probe.calls(), ["key Enter", "leave"]);
+    assert_eq!(machines.calls(), ["enter"]);
+    assert_eq!(rig.deeds(), ["record"]);
+    assert_eq!(rig.app.message(), Some("Last"));
+}
+
+#[test]
+fn back_leads_to_the_screen_before() {
+    let mut rig = Rig::new("back");
+    rig.press(Key::F4);
+    rig.press(Key::F2);
+    rig.view_asks(vec![Action::Back]);
+    assert_eq!(rig.app.in_front(), Which::Machines);
+    rig.press(Key::F2);
+    rig.press(Key::F3);
+    rig.press(Key::F2);
+    rig.view_asks(vec![Action::Back, Action::Back]);
+    assert_eq!(rig.app.in_front(), Which::Machines, "from the samples on to the one before them");
+}
+
+#[test]
+fn back_never_leads_to_a_list_of_files_that_was_left() {
+    let mut rig = Rig::new("back-files");
+    rig.press(Key::F4);
+    rig.press(Key::F9);
+    rig.press(Key::F2);
+    rig.view_asks(vec![Action::Back]);
+    assert_eq!(rig.app.in_front(), Which::Machines);
+}
+
+#[test]
+fn help_on_the_files_screen_leads_back_to_it() {
+    let mut rig = Rig::new("help-files");
+    rig.press(Key::F10);
+    rig.press(Key::F1);
+    rig.press(Key::F1);
+    rig.press(Key::F1);
+    assert_eq!(rig.app.in_front(), Which::Files);
+}
+
+#[test]
+fn asking_for_a_file_shows_the_files_screen_and_a_choice_leads_back() {
+    let mut rig = Rig::new("ask");
+    rig.view_asks(vec![Action::Ask(FileRequest::ImportSound { raw: false, replace: None, place: None })]);
+    assert_eq!(rig.app.in_front(), Which::Files);
+    let files = put(&mut rig.app, Which::Files, "Files");
+    files.then(|ctx| ctx.act(chosen(FileRequest::ImportSound { raw: false, replace: None, place: None }, "/kick.wav")));
+    rig.press(Key::Enter);
+    assert_eq!(rig.app.in_front(), Which::Pattern);
+    rig.rest();
+    assert_eq!(rig.deeds(), ["import /kick.wav raw false replace None place None"]);
+}
+
+#[test]
+fn each_request_becomes_its_deed() {
+    let mut rig = Rig::new("deeds");
+    let place = Some((LaneId(4), 8.0));
+    let import = FileRequest::ImportSound { raw: true, replace: Some(SampleId(3)), place };
+    let export = FileRequest::ExportSound { sample: SampleId(3), frames: Some(10..20) };
+    let render = FileRequest::RenderFile { what: RenderWhat::Pattern(PatternId(1)), point: Point::Master, tail: 2.0 };
+    let expected = [
+        (FileRequest::OpenSong, "open /a.hum"),
+        (FileRequest::SaveSong, "save /a.hum"),
+        (import, "import /a.hum raw false replace Some(SampleId(3)) place Some((LaneId(4), 8.0))"),
+        (export, "export 3 Some(10..20) /a.hum"),
+        (render, "render Pattern(PatternId(1)) Master File(\"/a.hum\") 2"),
+    ];
+    for (request, deed) in expected {
+        rig.view_asks(vec![chosen(request, "/a.hum")]);
+        rig.rest();
+        assert_eq!(rig.deeds(), [deed]);
+    }
+}
+
+#[test]
+fn a_long_deed_waits_for_a_frame_that_says_so() {
+    let mut rig = Rig::new("working");
+    let render = Deed::Render {
+        what: RenderWhat::Song,
+        point: Point::Master,
+        to: hum_ops::RenderTo::Sample("Loop".into()),
+        tail: 0.0,
+    };
+    rig.view_asks(vec![Action::Do(render), Action::Show(Which::Samples)]);
+    assert_eq!(rig.app.message(), Some("Working..."));
+    assert_eq!(rig.deeds(), Vec::<String>::new());
+    assert!(rig.app.tick(0.1), "there is something to draw first");
+    assert_eq!(rig.deeds(), Vec::<String>::new());
+    assert!(rig.text().contains("Working..."));
+    assert_eq!(rig.app.in_front(), Which::Pattern, "what comes after the deed waits for it");
+    rig.app.tick(0.2);
+    assert_eq!(rig.deeds().len(), 1);
+    assert_eq!((rig.app.message(), rig.app.in_front()), (Some("Done."), Which::Samples));
+}
+
+#[test]
+fn a_long_deed_is_done_even_if_nobody_draws() {
+    let mut rig = Rig::new("headless");
+    rig.view_asks(vec![Action::Do(Deed::SlicesToSampler(SampleId(1)))]);
+    rig.app.tick(0.1);
+    rig.app.tick(0.2);
+    assert_eq!(rig.deeds(), ["slices 1"]);
+}
+
+#[test]
+fn progress_can_be_watched_and_a_long_deed_given_up() {
+    let mut rig = Rig::new("progress");
+    rig.view_asks(vec![Action::Do(Deed::SlicesToSampler(SampleId(1)))]);
+    rig.app.tick(0.1);
+    let mut heard = Vec::new();
+    rig.app.tick_with(0.2, &mut |done| {
+        heard.push(done);
+        false
+    });
+    assert_eq!((heard, rig.app.message()), (vec![0.5], Some("Given up.")));
+}
+
+#[test]
+fn a_deed_that_fails_says_why_and_one_that_panics_does_too() {
+    let mut rig = Rig::new("failing");
+    rig.touch("One");
+    rig.view_asks(vec![chosen(FileRequest::SaveSong, "/full disk")]);
+    rig.rest();
+    assert_eq!(rig.app.message(), Some("The disk is full."));
+    rig.view_asks(vec![Action::Do(Deed::RecordStop)]);
+    assert_eq!(rig.app.message(), Some("That went wrong: the recorder is gone"));
+    assert_eq!(rig.title(), "One");
+}
+
+#[test]
+fn a_change_of_the_look_is_seen_in_the_next_frame() {
+    let mut rig = Rig::new("look");
+    rig.view_asks(vec![Action::SetLook(Look { theme: "slate", scale: 9, font: Font::Dense })]);
+    assert_eq!(rig.app.look(), Look { theme: "slate", scale: 4, font: Font::Dense });
+    let mut screen = Screen::new(800, 480);
+    rig.app.draw(&mut screen);
+    assert_eq!(screen.rows(), 60);
+    assert_eq!(rig.probe.seen().area.unwrap().rows, 58);
+    assert_eq!(screen.get(799, 470), Some(Theme::SLATE.background));
+    rig.view_asks(vec![Action::SetLook(Look { theme: "no such", scale: 0, font: Font::Tall })]);
+    assert_eq!(rig.app.look(), Look { theme: "slate", scale: 1, font: Font::Tall });
+}
+
+#[test]
+fn the_session_is_settled_after_a_view_and_after_a_deed() {
+    let mut rig = Rig::new("settle");
+    rig.view_does(|ctx| {
+        ctx.edit("Patterns", |song| Ok(song.patterns.extend([pattern(1), pattern(2)])));
+        ctx.session.pattern = Some(PatternId(2));
+    });
+    assert_eq!(rig.app.session().pattern, Some(PatternId(2)));
+    rig.view_does(|ctx| {
+        ctx.edit("Delete", |song| Ok(song.patterns.truncate(1)));
+    });
+    assert_eq!(rig.app.session().pattern, Some(PatternId(1)));
+    rig.app.workspace().mark_saved();
+    rig.view_asks(vec![Action::Do(Deed::NewSong)]);
+    assert_eq!(rig.app.session().pattern, None);
+}
+
+#[test]
+fn screens_that_show_each_other_for_ever_do_not_hang_the_program() {
+    let mut rig = Rig::new("ping-pong");
+    let samples = put(&mut rig.app, Which::Samples, "Samples");
+    samples.seen().at_enter = Some(|ctx| ctx.show(Which::Pattern));
+    rig.probe.seen().at_enter = Some(|ctx| ctx.show(Which::Samples));
+    rig.press(Key::F3);
+    rig.probe.seen().at_enter = None;
+    rig.rest();
+    assert_eq!(rig.app.in_front(), Which::Pattern);
+}

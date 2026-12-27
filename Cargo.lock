@@ -99,6 +99,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "bubble"
+version = "0.1.0"
+dependencies = [
+ "bubble-engine",
+ "clack-extensions",
+ "clack-host",
+ "clack-plugin",
+ "dsp-kit",
+ "plugin-kit",
+ "ui-kit",
+ "x11rb",
+]
+
+[[package]]
+name = "bubble-engine"
+version = "0.1.0"
+dependencies = [
+ "dsp-kit",
+ "serde_json",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -465,6 +487,7 @@ dependencies = [
  "clack-plugin",
  "clap-sys",
  "dsp-kit",
+ "plugin-host",
  "plugin-kit",
  "sample-kit",
  "serde",
@@ -481,6 +504,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 
 [[package]]
+name = "horns"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-host",
+ "clack-plugin",
+ "dsp-kit",
+ "horns-engine",
+ "plugin-kit",
+ "serde",
+ "serde_json",
+ "ui-kit",
+]
+
+[[package]]
+name = "horns-engine"
+version = "0.1.0"
+dependencies = [
+ "dsp-kit",
+ "serde_json",
+]
+
+[[package]]
 name = "hum"
 version = "0.1.0"
 dependencies = [
@@ -488,6 +534,28 @@ dependencies = [
  "hum-mcp",
  "hum-ops",
  "serde_json",
+]
+
+[[package]]
+name = "hum-app"
+version = "0.1.0"
+dependencies = [
+ "baseview",
+ "glow",
+ "hum-link",
+ "hum-ops",
+ "hum-screen",
+ "hum-song",
+ "hum-ui",
+ "hum-view-arrange",
+ "hum-view-machines",
+ "hum-view-misc",
+ "hum-view-pattern",
+ "hum-view-samples",
+ "keyboard-types",
+ "raw-window-handle",
+ "sample-kit",
+ "x11rb",
 ]
 
 [[package]]
@@ -634,6 +702,7 @@ dependencies = [
  "hum-song",
  "hum-ui",
  "sample-kit",
+ "sample-ops",
 ]
 
 [[package]]
@@ -931,6 +1000,7 @@ dependencies = [
  "drum-synth",
  "dsp-kit",
  "pads-engine",
+ "plugin-host",
  "plugin-kit",
  "sample-kit",
  "serde",
@@ -975,6 +1045,7 @@ dependencies = [
  "clack-host",
  "clack-plugin",
  "clap-sys",
+ "plugin-kit",
  "repeater",
  "serde",
  "serde_json",
@@ -986,6 +1057,7 @@ name = "plugin-kit"
 version = "0.1.0"
 dependencies = [
  "clack-extensions",
+ "clack-host",
  "clack-plugin",
  "clap-sys",
  "dsp-kit",
@@ -1325,6 +1397,7 @@ dependencies = [
  "clap-sys",
  "drum-synth",
  "dsp-kit",
+ "plugin-host",
  "plugin-kit",
  "serde",
  "serde_json",

@@ -4,8 +4,9 @@ use super::convert::{param_value, EventsIn, EventsOut};
 use super::host::{AnyThread, AudioThread, ClapHost, MainThread};
 use super::processor::Setup;
 use super::shared::{AudioWork, Shared, Waker};
+use super::sounds::PluginSounds;
 use super::{read, Processor};
-use crate::{AudioPort, Error, Host, NoteDialect, NoteName, NotePort, ParamInfo, PluginInfo, Result, Tail};
+use crate::{AudioPort, Error, Host, NoteDialect, NoteName, NotePort, ParamInfo, PluginInfo, Result, Sound, Tail};
 use clack_extensions::audio_ports::PluginAudioPorts;
 use clack_extensions::gui::PluginGui;
 use clack_extensions::latency::PluginLatency;
@@ -31,6 +32,7 @@ pub(super) struct Offers {
     pub params: Option<PluginParams>,
     pub state: Option<PluginState>,
     pub note_names: Option<PluginNoteName>,
+    pub sounds: Option<PluginSounds>,
     pub latency: Option<PluginLatency>,
     pub tail: Option<PluginTail>,
     pub gui: Option<PluginGui>,
@@ -56,11 +58,12 @@ pub struct Plugin {
     note_ports: [Vec<NotePort>; 2],
     pub(super) params: Vec<ParamInfo>,
     pub(super) note_names: Vec<NoteName>,
+    pub(super) sounds: Vec<Sound>,
     pub(super) latency: u32,
     /// Sample rate and largest block, while it is active.
     active: Option<(f64, usize)>,
     /// Values that found no room in the queue to the audio thread.
-    sets_waiting: Vec<(u32, f64)>,
+    pub(super) sets_waiting: Vec<(u32, f64)>,
     /// Parameters that are held in the editor, as far as the application has been told.
     pub(super) gestures: Vec<u32>,
     /// The hand that holds them is gone: say so with the next poll.
@@ -85,6 +88,7 @@ impl Plugin {
             params: plugin.get_extension(),
             state: plugin.get_extension(),
             note_names: plugin.get_extension(),
+            sounds: plugin.get_extension(),
             latency: plugin.get_extension(),
             tail: plugin.get_extension(),
             gui: plugin.get_extension(),
@@ -101,6 +105,7 @@ impl Plugin {
             note_ports: Default::default(),
             params: Vec::new(),
             note_names: Vec::new(),
+            sounds: Vec::new(),
             latency: 0,
             active: None,
             sets_waiting: Vec::new(),
@@ -112,6 +117,7 @@ impl Plugin {
         plugin.read_ports();
         plugin.read_params();
         plugin.read_note_names();
+        plugin.read_sounds();
         Ok(plugin)
     }
 
@@ -224,7 +230,7 @@ impl Plugin {
     /// Passes on the values that were set: all of them now, or as many as the queue has room for.
     pub(super) fn send_sets(&mut self) {
         if self.active.is_none() {
-            let sets: Vec<_> = std::iter::from_fn(|| self.shared.sets.pop()).chain(self.sets_waiting.drain(..)).collect();
+            let sets = self.take_sets();
             if !sets.is_empty() {
                 self.flush(&sets);
             }
@@ -235,6 +241,12 @@ impl Plugin {
         if !self.sets_waiting.is_empty() {
             self.shared.sets_waiting.store(true, SeqCst);
         }
+    }
+
+    /// The values that have not reached the plugin yet. Set before a state or a sound came, they are not to be applied
+    /// on top of it.
+    pub(super) fn take_sets(&mut self) -> Vec<(u32, f64)> {
+        std::iter::from_fn(|| self.shared.sets.pop()).chain(self.sets_waiting.drain(..)).collect()
     }
 
     /// Exchanges values with a plugin that is not active.
@@ -265,9 +277,7 @@ impl Plugin {
     /// lists here are already the new ones.
     pub fn load_state(&mut self, mut bytes: &[u8]) -> Result<()> {
         let state = self.offers.state.ok_or(Error::NotOffered("state"))?;
-        // Set before the state came: not to be applied on top of it.
-        while self.shared.sets.pop().is_some() {}
-        self.sets_waiting.clear();
+        self.take_sets();
         self.call(|p| state.load(p, &mut bytes)).map_err(|_| Error::Refused("the state"))?;
         self.read_params();
         self.read_note_names();

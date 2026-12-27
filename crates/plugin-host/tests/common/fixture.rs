@@ -22,6 +22,7 @@ use clack_plugin::events::Match;
 use clack_plugin::plugin::features::{AUDIO_EFFECT, INSTRUMENT};
 use clack_plugin::prelude::*;
 use clack_plugin::stream::{InputStream, OutputStream};
+use plugin_kit::sounds::PluginSounds;
 use std::cell::{Cell, RefCell};
 use std::ffi::{CStr, CString};
 use std::fmt::Write as _;
@@ -29,6 +30,11 @@ use std::io::{Read, Write as _};
 use std::os::fd::AsRawFd;
 use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::SeqCst};
+
+#[path = "fixture_editor.rs"]
+mod editor;
+#[path = "fixture_sounds.rs"]
+pub mod sounds;
 
 pub const ID: &str = "test.fixture";
 pub const LATENCY: u32 = 32;
@@ -70,6 +76,10 @@ pub mod command {
     pub const WANT_FLUSH: u32 = 16;
     /// Logs a hundred lines at once.
     pub const CHATTER: u32 = 17;
+    /// As if the user saved a sound in the editor.
+    pub const SAVE_SOUND: u32 = 18;
+    /// The same, without waiting for the callback. Only while it is not active.
+    pub const SAVE_SOUND_NOW: u32 = 19;
 }
 
 pub struct Fixture;
@@ -90,7 +100,8 @@ impl Plugin for Fixture {
             .register::<PluginTail>()
             .register::<PluginTimer>()
             .register::<PluginPosixFd>()
-            .register::<PluginGui>();
+            .register::<PluginGui>()
+            .register::<PluginSounds>();
     }
 }
 
@@ -118,7 +129,8 @@ impl DefaultPluginFactory for Fixture {
     }
 
     fn new_main_thread<'a>(host: HostMainThreadHandle<'a>, shared: &'a Shared<'a>) -> Result<Main<'a>, PluginError> {
-        Ok(Main { host, shared, timer: Cell::new(None), fired: Cell::new(0), pipe: RefCell::new(None), size: Cell::new((400, 300)) })
+        let (timer, fired, pipe) = (Cell::new(None), Cell::new(0), RefCell::new(None));
+        Ok(Main { host, shared, timer, fired, pipe, size: Cell::new((400, 300)), sounds: Default::default() })
     }
 }
 
@@ -233,6 +245,7 @@ pub struct Main<'a> {
     fired: Cell<u32>,
     pipe: RefCell<Option<[UnixStream; 2]>>,
     size: Cell<(u32, u32)>,
+    sounds: sounds::State,
 }
 
 impl<'a> PluginMainThread<'a, Shared<'a>> for Main<'a> {
@@ -257,6 +270,9 @@ impl<'a> PluginMainThread<'a, Shared<'a>> for Main<'a> {
         }
         if has(command::TELL_THREADS) {
             self.shared.say(&format!("on main: {:?}", self.shared.threads()));
+        }
+        if has(command::SAVE_SOUND) {
+            self.save_sound();
         }
         if has(command::WATCH) {
             self.timer.set(Some(host.get_extension::<HostTimer>().unwrap().register_timer(host, 10).unwrap()));
@@ -391,6 +407,9 @@ impl PluginMainThreadParams for Main<'_> {
     fn flush(&self, input: &InputEvents, output: &mut OutputEvents) {
         assert_eq!(self.shared.threads(), (Some(true), Some(false)));
         self.shared.flush(input, output);
+        if self.shared.tasks.load(SeqCst) & (1 << command::SAVE_SOUND_NOW) != 0 {
+            self.save_sound();
+        }
     }
 }
 
@@ -414,78 +433,6 @@ impl PluginStateImpl for Main<'_> {
 impl PluginLatencyImpl for Main<'_> {
     fn get(&self) -> u32 {
         self.shared.latency.load(SeqCst)
-    }
-}
-
-/// No window, only the talk about one.
-impl PluginGuiImpl for Main<'_> {
-    fn is_api_supported(&self, configuration: GuiConfiguration) -> bool {
-        configuration.api_type == GuiApiType::X11
-    }
-
-    fn get_preferred_api(&self) -> Option<GuiConfiguration<'_>> {
-        Some(GuiConfiguration { api_type: GuiApiType::X11, is_floating: false })
-    }
-
-    fn create(&self, configuration: GuiConfiguration) -> Result<(), PluginError> {
-        self.shared.say(if configuration.is_floating { "gui floating" } else { "gui embedded" });
-        Ok(())
-    }
-
-    fn destroy(&self) {
-        self.shared.say("gui destroyed");
-    }
-
-    fn set_scale(&self, scale: f64) -> Result<(), PluginError> {
-        self.size.set(((400.0 * scale) as u32, (300.0 * scale) as u32));
-        Ok(())
-    }
-
-    fn get_size(&self) -> Option<GuiSize> {
-        let (width, height) = self.size.get();
-        Some(GuiSize { width, height })
-    }
-
-    fn can_resize(&self) -> bool {
-        true
-    }
-
-    /// Only in steps of 100.
-    fn adjust_size(&self, size: GuiSize) -> Option<GuiSize> {
-        Some(GuiSize { width: size.width / 100 * 100, height: size.height / 100 * 100 })
-    }
-
-    fn set_size(&self, size: GuiSize) -> Result<(), PluginError> {
-        self.size.set((size.width, size.height));
-        Ok(())
-    }
-
-    fn set_parent(&self, window: Window) -> Result<(), PluginError> {
-        match window.as_x11_handle() {
-            Some(0) | None => Err(PluginError::Message("no window")),
-            Some(window) => {
-                self.shared.say(&format!("gui in {window}"));
-                Ok(())
-            }
-        }
-    }
-
-    fn set_transient(&self, _window: Window) -> Result<(), PluginError> {
-        Ok(())
-    }
-
-    fn suggest_title(&self, title: &str) {
-        self.shared.say(&format!("gui title {title}"));
-    }
-
-    fn show(&self) -> Result<(), PluginError> {
-        self.shared.say("gui shown");
-        Ok(())
-    }
-
-    fn hide(&self) -> Result<(), PluginError> {
-        self.shared.say("gui hidden");
-        Ok(())
     }
 }
 

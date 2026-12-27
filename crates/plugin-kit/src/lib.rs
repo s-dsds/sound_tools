@@ -11,6 +11,7 @@
 //! * [`denormal`]: flush-to-zero guard for the audio thread.
 //! * [`transport`]: the host's tempo and song position, on the audio thread and for the editor.
 //! * [`latest`]: the latest telemetry from the audio thread, for the editor.
+//! * [`sounds`]: a plugin's presets, for hosts that list and load them without its window.
 //! * `gui` (feature `gui`): hosts a ui-kit editor through the CLAP GUI extension.
 //! * `browser` (feature `gui`): an in-window file browser.
 //! * `tape` (feature `gui`): draws the recent input of a tape effect.
@@ -27,6 +28,7 @@ pub mod gui;
 pub mod latest;
 pub mod params;
 pub mod retire;
+pub mod sounds;
 #[cfg(feature = "gui")]
 pub mod tape;
 pub mod transport;

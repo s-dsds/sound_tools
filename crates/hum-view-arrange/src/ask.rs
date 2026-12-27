@@ -373,7 +373,10 @@ impl ArrangeView {
                 let (list, foot) = inside.inset_xy(1, 0).split_bottom(2);
                 picker.list.draw(screen, theme, list, true);
                 let typed = picker.list.typed();
-                let hint = if typed.is_empty() { "Type to find, Enter chooses, Esc goes back".into() } else { format!("Finding {typed}") };
+                let hint = match typed {
+                    "" => "Type to find, Enter chooses, Esc goes back".into(),
+                    typed => format!("Finding {typed}"),
+                };
                 screen.print(foot.col, foot.row + 1, &hint, theme.dim, theme.panel);
             }
             Some(Ask::Text(prompt, _)) => prompt.draw(screen, theme),

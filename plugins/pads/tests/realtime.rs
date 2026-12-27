@@ -1,6 +1,9 @@
 //! The audio thread never allocates or frees: every allocation and every free made on a watched
 //! thread while it does audio-thread work is counted.
 
+#[path = "common/hosted.rs"]
+mod hosted;
+
 use clack_host::events::event_types::{MidiEvent, NoteOffEvent, NoteOnEvent, ParamValueEvent};
 use clack_host::prelude::*;
 use pads::core::Core;
@@ -298,4 +301,26 @@ fn processing_neither_allocates_nor_frees_whatever_the_host_sends() {
     assert!(seen > 0.0, "it played");
     assert_eq!(counted(), before, "{} allocations or frees while processing", counted() - before);
     instance.deactivate(processor.stop_processing());
+}
+
+#[test]
+fn kits_that_a_host_loads_while_it_plays_neither_allocate_nor_free_on_the_audio_thread() {
+    use plugin_host::Event;
+    let mut plugin = hosted::hosted();
+    let mut playing = hosted::Playing::new(&mut plugin);
+    let (before, mut loudest) = (counted(), 0.0f32);
+    for round in 0..3 {
+        for index in 0..plugin.sounds().len() {
+            let hits: [Event; 16] = std::array::from_fn(|pad| Event::note_on(pad as u32, 36 + pad as i16, 0.9));
+            loudest = audio(|| playing.block(&hits).iter().fold(loudest, |m, v| m.max(v.abs())));
+            plugin.load_sound(index).unwrap();
+            for _ in 0..4 {
+                loudest = audio(|| playing.block(&[]).iter().fold(loudest, |m, v| m.max(v.abs())));
+                plugin.poll();
+            }
+            assert_eq!(counted(), before, "round {round}, kit {index}: {} allocations or frees", counted() - before);
+        }
+    }
+    assert!(loudest > 0.05, "it played: {loudest}");
+    plugin.deactivate(playing.processor).unwrap();
 }

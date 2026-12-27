@@ -313,7 +313,7 @@ impl Body {
         self.device = old.device.take();
         self.next = old.next.take();
         self.due = old.due;
-        self.fresh = old.fresh;
+        (self.early, self.fresh) = (old.early, old.fresh);
         std::mem::swap(&mut self.given, &mut old.given);
         std::mem::swap(&mut self.sent, &mut old.sent);
         (self.present, self.dry, self.open) = (old.present, old.dry, old.open);

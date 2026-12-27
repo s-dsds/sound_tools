@@ -33,4 +33,6 @@ ui-kit = { path = "../ui-kit", features = ["snapshot"] }
 clack-host = { version = "0.2.0", default-features = false, features = ["clack-plugin"] }
 clack-extensions = { workspace = true, features = ["clack-host"] }
 clap-sys = "0.5.0"
+# A host that lists and loads sounds.
+plugin-host = { path = "../plugin-host" }
 x11rb = "0.13.2"
