@@ -112,6 +112,20 @@ impl SamplesView {
         }
     }
 
+    /// The clicks that are left after an edit: one that was repaired by hand is none any more, and after anything else
+    /// nobody knows where they are.
+    pub(crate) fn clicks_after(&mut self, process: &Process, changed: &Range<usize>) {
+        match (&mut self.tool, process) {
+            (Some(Tool::Clicks { .. }), Process::RepairClicks(_)) => {}
+            (Some(Tool::Clicks { clicks, at, .. }), Process::Repair) => {
+                clicks.retain(|click| click.range.end <= changed.start || click.range.start >= changed.end);
+                *at = (*at).min(clicks.len().saturating_sub(1));
+            }
+            (Some(Tool::Clicks { .. }), _) => self.tool = None,
+            _ => {}
+        }
+    }
+
     fn repair(&mut self, ctx: &mut Ctx, done: Vec<Click>) {
         if done.is_empty() || !self.is_free(ctx) {
             return;

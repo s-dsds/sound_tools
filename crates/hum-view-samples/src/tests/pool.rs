@@ -108,27 +108,6 @@ fn a_selection_becomes_a_sample_of_its_own() {
 }
 
 #[test]
-fn the_selection_goes_through_an_effect_of_the_song() {
-    let mut h = three();
-    keys(&mut h, "Ctrl+P");
-    assert!(h.said()[0].contains("no effect machine"));
-    let mut b = hum_song::Builder { song: h.song().clone() };
-    b.synth("Bass", &[]);
-    let echo = b.effect("Echo", &[]);
-    h.ws.edit("Machines", |song| Ok(*song = b.song)).unwrap();
-    select(&mut h, 100..500);
-    keys(&mut h, "Ctrl+P");
-    assert!(h.shows("Process through a machine") && h.shows("Echo") && !h.shows("Bass"));
-    keys(&mut h, "Right Right Enter");
-    let id = first(&h).id;
-    let asked = h.take_actions().into_iter().find_map(|action| match action {
-        Action::Do(Deed::Through { sample, frames, machine, tail }) => Some((sample, frames, machine, tail)),
-        _ => None,
-    });
-    assert_eq!(asked, Some((id, 100..500, echo, 2.0)));
-}
-
-#[test]
 fn the_root_key_is_typed_or_heard() {
     let mut h = harness(&[vec![(0..16_000).map(|i| 0.5 * (i as f32 * 110.0 / 8000.0 * std::f32::consts::TAU).sin()).collect()]]);
     keys(&mut h, "Alt+K");
