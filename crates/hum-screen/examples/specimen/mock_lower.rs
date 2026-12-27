@@ -7,7 +7,7 @@ use hum_screen::{Cells, Color, Rect, Screen, Theme};
 const SELECTED: usize = 6;
 
 pub fn sample(s: &mut Screen, t: &Theme, area: Cells) {
-    let below = title(s, t, area, "Sample 03", "amen.wav   48000 Hz   16 bit   mono   1.392 s   11 slices", false);
+    let below = title(s, t, area, "Sample 03", "break.wav   48000 Hz   16 bit   mono   1.392 s   11 slices", false);
     let (below, info) = below.split_bottom(1);
     let ground = s.rect_of(Cells { cols: below.cols - 1, ..below });
     s.fill_rect(ground, t.background);

@@ -100,7 +100,7 @@ pub fn widgets(theme: &Theme) -> Screen {
             s.print(inside.col + 1, inside.row + row, name, theme.dim, theme.panel);
         }
         Tabs::new(["Pattern", "Machines", "Sample"]).draw(&mut s, theme, at(1, 40), focused);
-        let mut field = TextField::new("amen break.wav");
+        let mut field = TextField::new("old break.wav");
         if focused {
             field.mouse(&hum_screen::input::MouseEvent::down(0, 0));
             for _ in 0..9 {
@@ -124,7 +124,7 @@ pub fn widgets(theme: &Theme) -> Screen {
         let mut bar = ScrollBar::horizontal(100, 30);
         bar.set_position(20);
         bar.draw(&mut s, theme, at(18, 40), focused);
-        let items = [("amen.wav", "1.39 s"), ("think.wav", "2.10 s"), ("kick 909.wav", "0.42 s"), ("notepad.exe", "raw")];
+        let items = [("break.wav", "1.39 s"), ("brush.wav", "2.10 s"), ("kick 01.wav", "0.42 s"), ("notepad.exe", "raw")];
         let mut list = List::new(items.map(|(name, detail)| ListItem::new(name, detail)));
         list.select(1);
         list.draw(&mut s, theme, Cells { rows: 3, ..at(20, 40) }, focused);
@@ -132,7 +132,7 @@ pub fn widgets(theme: &Theme) -> Screen {
     menu().draw(&mut s, theme, 2, 27);
     let mut inner = Screen::new(66 * 8, 16 * 11);
     inner.clear(theme.background);
-    TextPrompt::new("Rename pattern", "Name of pattern 0A", "Amen chop").draw(&mut inner, theme);
+    TextPrompt::new("Rename pattern", "Name of pattern 0A", "Break chop").draw(&mut inner, theme);
     s.blit_screen(&inner, 70 * 8, 27 * 16, 1);
     let line = StatusLine {
         left: vec![Span::new("Pattern 0A", theme.text), Span::new("Enter chooses, Esc goes back", theme.dim)],
