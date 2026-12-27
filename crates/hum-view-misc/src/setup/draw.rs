@@ -36,7 +36,7 @@ impl SetupView {
         if self.status.running {
             let gaps = match self.status.underruns {
                 0 => "no gaps so far".to_owned(),
-                gaps => count(gaps as usize, "gap", "gaps"),
+                gaps => format!("{} since it was opened", count(gaps as usize, "gap", "gaps")),
             };
             let load = (self.status.load * 100.0).round();
             let words = format!("{} Hz   blocks of {}   load {load:.0}%   {gaps}", self.status.sample_rate, self.output.period_frames);
@@ -50,8 +50,17 @@ impl SetupView {
             for (row, line) in (from..more.rows).zip(look::wrap(&why, more.cols.max(1) as usize)) {
                 screen.print(more.col, more.row + row, &line, theme.record, theme.panel);
             }
+        } else if self.without_audio && !self.status.running {
+            let words = "Hum was started with --no-audio, so no sound card was opened. Enter on one in the list opens it.";
+            for (row, line) in (0..more.rows).zip(look::wrap(words, more.cols.max(1) as usize)) {
+                screen.print(more.col, more.row + row, &line, theme.accent, theme.panel);
+            }
         }
-        let info = if self.sources.is_empty() { "none found" } else { "■ is listened to" };
+        let info = match (self.sources.is_empty(), self.without_audio) {
+            (true, true) => "none, for Hum was started with --no-audio",
+            (true, false) => "none found",
+            _ => "■ is listened to",
+        };
         self.zone_list(screen, theme, midi, Zone::Midi, "MIDI devices", info);
         let active = self.zone == Zone::Look;
         let inside = part(screen, theme, look_cells, "Look and remote control", "", active).inset_xy(1, 0);

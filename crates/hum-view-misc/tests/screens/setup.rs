@@ -64,7 +64,7 @@ fn load_and_gaps_are_shown_while_the_card_is_open() {
     assert!(!h.shows("load"));
     let status = &mut h.fake().status;
     (status.running, status.load, status.underruns) = (true, 0.42, 3);
-    assert!(h.shows("load 42%   3 gaps"));
+    assert!(h.shows("load 42%   3 gaps since it was opened"));
     assert!(h.with(|view, ctx| view.lively(ctx)));
 }
 
@@ -167,21 +167,69 @@ fn cards(h: &mut Harness<SetupView>) {
 }
 
 #[test]
-fn the_default_card_stands_first_and_the_plumbing_only_when_it_is_asked_for() {
+fn the_default_card_stands_first_and_the_plumbing_last_under_a_line() {
     let folder = Folder::new("setup");
     let (mut h, _) = open(&folder);
     cards(&mut h);
-    let rows = ["Default", "PipeWire Sound Server", "Box, Analog", "none", "3 more"].map(|words| row_of(&mut h, words));
-    assert!(rows.is_sorted() && rows[4] < rows[0] + 7, "{rows:?}");
-    assert!(h.shows("with conversions") && !h.shows("Rate Converter") && !h.shows("Front output"), "{}", h.text());
-    h.press(Key::End);
-    h.press(Key::Enter);
-    assert!(h.shows("Rate Converter") && h.shows("Front output"), "{}", h.text());
-    assert!(!h.fake().calls.iter().any(|call| call.starts_with("open_output")));
-    h.press(Key::Enter);
-    assert!(!h.shows("Rate Converter"));
+    let rows = ["Default", "PipeWire Sound Server", "direct", "with conversions", "none", "── ", "Discard", "Rate Converter", "Front output"];
+    let rows = rows.map(|words| row_of(&mut h, words));
+    assert!(rows.windows(2).all(|two| two[1] == two[0] + 1), "{rows:?}\n{}", h.text());
     ctrl(&mut h, 'o');
     assert!(h.fake().called("open_output default"));
+}
+
+#[test]
+fn the_keys_pass_over_the_line_and_a_click_on_it_opens_nothing() {
+    let folder = Folder::new("setup");
+    let (mut h, _) = open(&folder);
+    cards(&mut h);
+    for _ in 0..5 {
+        h.press(Key::Down);
+    }
+    h.press(Key::Enter);
+    assert_eq!(h.fake().output.device, "null", "the first one below it");
+    h.press(Key::Up);
+    h.press(Key::Enter);
+    assert_eq!(h.fake().output.device, "", "and above it is none");
+    let count = h.fake().calls.len();
+    let (col, row) = h.draw().find("── ").unwrap();
+    h.click(col, row);
+    h.press(Key::Enter);
+    h.press(Key::Space);
+    assert!(!h.fake().calls[count..].iter().any(|call| call.starts_with("open_output")));
+}
+
+#[test]
+fn a_program_started_without_audio_says_so_and_opens_a_card_only_when_one_is_chosen() {
+    let folder = Folder::new("setup");
+    let (mut h, _) = open(&folder);
+    h.view.set_without_audio(true);
+    cards(&mut h);
+    assert!(h.shows("started with --no-audio") && h.shows("closed") && h.shows("■ none"), "{}", h.text());
+    h.press(Key::Tab);
+    h.press(Key::Left);
+    h.press(Key::Down);
+    h.press(Key::Right);
+    h.with(|view, ctx| view.enter(ctx));
+    assert!(!h.fake().calls.iter().any(|call| call.starts_with("open_output")), "{:?}", h.fake().calls);
+    ctrl(&mut h, 'o');
+    assert!(h.shows("Default output is open") && !h.shows("so no sound card was opened"), "{}", h.text());
+}
+
+#[test]
+fn a_rate_that_the_card_cannot_do_leaves_it_playing_at_the_one_before() {
+    let folder = Folder::new("setup");
+    let (mut h, file) = open(&folder);
+    cards(&mut h);
+    h.press(Key::Enter);
+    h.fake().refused_rates.push(96_000);
+    h.press(Key::Tab);
+    h.press(Key::Right);
+    h.press(Key::Right);
+    let open = h.fake().output.clone();
+    assert_eq!((open.device.as_str(), open.sample_rate), ("default", 88_200));
+    assert!(h.shows("does not open") && h.shows("goes on at 88200 Hz"), "{}", h.text());
+    assert_eq!(Settings::load(&file).sample_rate, 88_200);
 }
 
 #[test]

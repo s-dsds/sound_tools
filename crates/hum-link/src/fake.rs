@@ -29,6 +29,8 @@ pub struct Fake {
     /// The sound cards there are; "null" alone if this is empty. Those in `refused` do not open, for the reason given.
     pub cards: Vec<(String, String)>,
     pub refused: HashMap<String, String>,
+    /// Rates that no card does.
+    pub refused_rates: Vec<u32>,
     pub output: Output,
 }
 
@@ -262,7 +264,8 @@ impl Link for Fake {
 
     fn open_output(&mut self, device: &str, sample_rate: u32, period_frames: u32) -> Result<()> {
         self.note(format!("open_output {device}"));
-        let trouble = self.refused.get(device).cloned();
+        let no_rate = self.refused_rates.contains(&sample_rate).then(|| format!("no {sample_rate} Hz"));
+        let trouble = self.refused.get(device).cloned().or(no_rate);
         self.status.running = !device.is_empty() && trouble.is_none();
         self.status.sample_rate = sample_rate;
         let open = if self.status.running { device.to_owned() } else { String::new() };

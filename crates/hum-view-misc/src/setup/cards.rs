@@ -1,5 +1,5 @@
 //! The sound cards in the order in which a person looks for theirs. ALSA lists every way to its devices as well, rate
-//! converters and the like first: those come last, and only when they are asked for.
+//! converters and the like first: those come last, under a line of their own.
 
 /// What a row of the list stands for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -8,8 +8,8 @@ pub enum Row {
     Card(usize),
     /// No card at all.
     Silent,
-    /// Shows or hides the rows below it.
-    More,
+    /// The line above all that hardly anybody looks for.
+    Divider,
 }
 
 /// Ways to change the sound on its way that ALSA lists as devices, and the one that swallows it.
@@ -36,8 +36,8 @@ fn address(name: &str) -> &str {
     name.split_once(':').map_or(name, |(_, address)| address)
 }
 
-/// The rows, and how many cards stand below [`Row::More`]. `all` shows those too.
-pub fn rows(cards: &[(String, String)], all: bool) -> (Vec<Row>, usize) {
+/// All cards, and no card.
+pub fn rows(cards: &[(String, String)]) -> Vec<Row> {
     let mut wanted = Vec::new();
     let mut rest = Vec::new();
     for (at, (name, words)) in cards.iter().enumerate() {
@@ -53,22 +53,11 @@ pub fn rows(cards: &[(String, String)], all: bool) -> (Vec<Row>, usize) {
     wanted.sort_unstable();
     let mut rows: Vec<Row> = wanted.iter().map(|(.., at)| Row::Card(*at)).collect();
     rows.push(Row::Silent);
-    let more = rest.len();
-    if wanted.is_empty() {
-        rows.extend(rest);
-        return (rows, 0);
+    if !wanted.is_empty() && !rest.is_empty() {
+        rows.push(Row::Divider);
     }
-    if more > 0 {
-        rows.push(Row::More);
-        rows.extend(rest.into_iter().filter(|_| all));
-    }
-    (rows, more)
-}
-
-/// Whether the card stands among those that are hidden at first.
-pub fn is_hidden(cards: &[(String, String)], name: &str) -> bool {
-    let at = cards.iter().position(|(card, _)| card == name);
-    at.is_some_and(|at| !rows(cards, false).0.contains(&Row::Card(at)))
+    rows.extend(rest);
+    rows
 }
 
 /// What a person calls it, and a word on how it is reached.
@@ -106,13 +95,13 @@ mod tests {
         list.iter().map(|(name, words)| ((*name).to_owned(), (*words).to_owned())).collect()
     }
 
-    fn names<'a>(cards: &'a [(String, String)], all: bool) -> Vec<&'a str> {
+    fn names(cards: &[(String, String)]) -> Vec<&str> {
         let name = |row| match row {
             Row::Card(at) => cards[at].0.as_str(),
             Row::Silent => "-",
-            Row::More => "+",
+            Row::Divider => "+",
         };
-        rows(cards, all).0.into_iter().map(name).collect()
+        rows(cards).into_iter().map(name).collect()
     }
 
     #[test]
@@ -130,20 +119,17 @@ mod tests {
             ("front:CARD=B,DEV=0", "B, Analog, Front"),
             ("studio", ""),
         ]);
-        let first = [
+        assert_eq!(names(&cards), [
             "default", "pulse", "jack", "studio", "hw:CARD=B,DEV=0", "plughw:CARD=B,DEV=0", "hw:CARD=A,DEV=3", "plughw:CARD=A,DEV=3",
-            "-", "+",
-        ];
-        assert_eq!(names(&cards, false), first);
-        assert_eq!(names(&cards, true), [&first[..], &["null", "lavrate", "front:CARD=B,DEV=0"]].concat());
-        assert_eq!(rows(&cards, false).1, 3);
-        assert!(is_hidden(&cards, "null") && !is_hidden(&cards, "studio") && !is_hidden(&cards, "gone"));
+            "-", "+", "null", "lavrate", "front:CARD=B,DEV=0",
+        ]);
     }
 
     #[test]
-    fn with_nothing_but_plumbing_all_of_it_is_shown() {
-        assert_eq!(names(&cards(&[("null", "Nothing")]), false), ["-", "null"]);
-        assert_eq!(names(&[], false), ["-"]);
+    fn there_is_a_line_only_between_two_kinds() {
+        assert_eq!(names(&cards(&[("null", "Nothing")])), ["-", "null"]);
+        assert_eq!(names(&cards(&[("default", "")])), ["default", "-"]);
+        assert_eq!(names(&[]), ["-"]);
     }
 
     #[test]
