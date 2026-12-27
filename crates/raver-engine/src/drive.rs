@@ -16,6 +16,8 @@ pub enum Kind {
 
 /// Where the tube rests: off its middle, so it bends one side first.
 const BIAS: f64 = 0.35;
+/// tanh of that.
+const REST: f64 = 0.3363755443363322;
 
 impl Kind {
     pub const ALL: [Kind; 4] = [Kind::Off, Kind::Clip, Kind::Fold, Kind::Tube];
@@ -26,7 +28,7 @@ impl Kind {
             Kind::Off => x,
             Kind::Clip => x.clamp(-1.0, 1.0),
             Kind::Fold => (std::f64::consts::FRAC_PI_2 * x).sin(),
-            Kind::Tube => (x + BIAS).tanh() - BIAS.tanh(),
+            Kind::Tube => (x + BIAS).tanh() - REST,
         }
     }
 
@@ -44,7 +46,7 @@ impl Kind {
             Kind::Fold => -std::f64::consts::FRAC_2_PI * (std::f64::consts::FRAC_PI_2 * x).cos(),
             Kind::Tube => {
                 let u = (x + BIAS).abs();
-                u + (-2.0 * u).exp().ln_1p() - std::f64::consts::LN_2 - BIAS.tanh() * x
+                u + (1.0 + (-2.0 * u).exp()).ln() - std::f64::consts::LN_2 - REST * x
             }
         }
     }
@@ -121,6 +123,18 @@ mod tests {
             im += f64::from(*y) * t.sin();
         }
         20.0 * (2.0 * re.hypot(im) / x.len() as f64).max(1e-9).log10()
+    }
+
+    #[test]
+    fn every_curve_has_its_own_integral_and_goes_through_nothing() {
+        for kind in Kind::ALL {
+            assert_eq!(kind.bend(0.0), 0.0, "{kind:?}");
+            for i in -60..60 {
+                let x = f64::from(i) * 0.11 + 0.003;
+                let slope = (kind.area(x + 1e-5) - kind.area(x - 1e-5)) / 2e-5;
+                assert!((slope - kind.bend(x)).abs() < 1e-4, "{kind:?} at {x}: {slope}, not {}", kind.bend(x));
+            }
+        }
     }
 
     #[test]
