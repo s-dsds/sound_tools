@@ -637,3 +637,24 @@ fn a_busy_screen_is_drawn_in_under_two_milliseconds() {
         assert!(times[0] < f64::max(2.0, 7.0 * fill), "{:.2} ms", times[0]);
     }
 }
+
+#[test]
+fn a_key_of_the_program_closes_a_menu_or_a_list_but_no_text() {
+    let s = small();
+    let mut h = Harness::new(MachinesView::new()).with_song(s.song);
+    h.session.machine = Some(s.synth);
+    h.draw();
+    for open in ["Esc", "Insert", "Ctrl+F"] {
+        let event = open.parse::<hum_screen::input::Shortcut>().unwrap().event();
+        assert!(h.key(event));
+        assert!(h.view.captures_keys(), "{open} opens nothing");
+        assert!(h.view.close_menu(), "{open} stays open");
+        assert!(!h.view.captures_keys() && !h.view.close_menu());
+    }
+    // The name of the box, to be typed.
+    alt(&mut h, 'n');
+    h.type_text("Low");
+    assert!(!h.view.close_menu() && h.view.captures_keys());
+    h.press(Key::Enter);
+    named(&h, "Low");
+}

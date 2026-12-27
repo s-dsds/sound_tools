@@ -29,6 +29,7 @@ mod state;
 mod tests;
 mod words;
 
+use ask::Ask;
 use hum_link::Play;
 use hum_screen::input::{KeyEvent, MouseEvent};
 use hum_screen::{Cells, Screen};
@@ -71,6 +72,18 @@ impl View for ArrangeView {
 
     fn captures_keys(&self) -> bool {
         self.ask.is_some()
+    }
+
+    fn close_menu(&mut self) -> bool {
+        let chooses = match &self.ask {
+            Some(Ask::Menu(_) | Ask::Pick(_)) => true,
+            Some(Ask::Details(details)) => !details.is_typing(),
+            Some(Ask::Text(..)) | None => false,
+        };
+        if chooses {
+            self.ask = None;
+        }
+        chooses
     }
 
     fn play_from_cursor(&self, ctx: &Ctx) -> Option<Play> {

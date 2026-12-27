@@ -467,7 +467,7 @@ impl View for SongView {
     }
 
     fn close_menu(&mut self) -> bool {
-        self.popup.take().is_some()
+        self.popup.take().is_some() || self.roster.close_menu()
     }
 
     fn lively(&self, _ctx: &Ctx) -> bool {

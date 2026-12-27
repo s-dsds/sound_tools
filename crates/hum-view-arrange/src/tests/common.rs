@@ -319,3 +319,25 @@ fn busy() -> f64 {
     let text = std::fs::read_to_string("/proc/thread-self/schedstat").unwrap();
     text.split_whitespace().next().unwrap().parse::<f64>().unwrap() / 1e9
 }
+
+#[test]
+fn a_key_of_the_program_closes_what_is_open_to_choose_from_but_no_text() {
+    for mut bench in both() {
+        at(&mut bench, DRUMS, 0.0);
+        for open in [Key::Esc, Key::Char('p'), Key::Char('v'), Key::Char('q')] {
+            bench.press(open);
+            assert!(bench.view.captures_keys(), "{open:?} opens nothing");
+            assert!(bench.view.close_menu(), "{open:?} stays open");
+            assert!(!bench.view.captures_keys() && !bench.view.close_menu());
+        }
+        // A number of the clip that is being typed, and a name.
+        bench.press(Key::Char('q'));
+        bench.type_text("2");
+        assert!(!bench.view.close_menu() && bench.view.captures_keys());
+        bench.press(Key::Esc);
+        bench.press(Key::Esc);
+        bench.press(Key::Char('r'));
+        bench.type_text("Dr");
+        assert!(!bench.view.close_menu() && bench.view.captures_keys());
+    }
+}

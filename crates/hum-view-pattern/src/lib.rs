@@ -209,8 +209,14 @@ impl View for PatternView {
         self.loose = false;
         // What plays already does not start now: a pattern that was opened meanwhile stays.
         self.playing = ctx.link().status().playing;
-        if let Some(marked) = self.list_again.take() {
-            self.ask_pattern(ctx, Some(marked));
+        self.list_again = None;
+    }
+
+    fn come_back(&mut self, ctx: &mut Ctx) {
+        let marked = self.list_again.take();
+        self.enter(ctx);
+        if marked.is_some() {
+            self.ask_pattern(ctx, marked);
         }
     }
 
@@ -221,6 +227,14 @@ impl View for PatternView {
 
     fn captures_keys(&self) -> bool {
         self.popup.is_some()
+    }
+
+    fn close_menu(&mut self) -> bool {
+        let chooses = matches!(&self.popup, Some(popup) if !matches!(popup, Popup::Text(..)));
+        if chooses {
+            self.popup = None;
+        }
+        chooses
     }
 
     fn play_from_cursor(&self, ctx: &Ctx) -> Option<Play> {

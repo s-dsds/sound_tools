@@ -114,6 +114,11 @@ impl View for Probe {
         }
     }
 
+    fn come_back(&mut self, ctx: &mut Ctx) {
+        self.note("come back".into());
+        self.enter(ctx);
+    }
+
     fn leave(&mut self, _ctx: &mut Ctx) {
         self.note("leave".into());
     }

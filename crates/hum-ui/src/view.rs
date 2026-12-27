@@ -58,6 +58,12 @@ pub trait View {
         let _ = ctx;
     }
 
+    /// The view is in front again instead of [`enter`](Self::enter), because the screen over it was left by its own way
+    /// back: a file was chosen, or none. A key for a screen, like F2, enters.
+    fn come_back(&mut self, ctx: &mut Ctx) {
+        self.enter(ctx);
+    }
+
     /// Another view comes to the front. Notes held on the keyboard must end here.
     fn leave(&mut self, ctx: &mut Ctx) {
         let _ = ctx;
@@ -69,8 +75,8 @@ pub trait View {
     }
 
     /// One of the program's keys was pressed while [`captures_keys`](Self::captures_keys) holds. What is open only to
-    /// choose from, a menu or a list, is closed here, and with true the key does what it does everywhere. A text that is
-    /// being typed stays open, and the view gets the key.
+    /// choose from, a menu, a list or a question with buttons, is closed here, and with true the key does what it does
+    /// everywhere. A text that is being typed stays open, and the view gets the key.
     fn close_menu(&mut self) -> bool {
         false
     }

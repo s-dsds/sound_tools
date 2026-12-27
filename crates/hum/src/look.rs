@@ -19,8 +19,8 @@ pub const VIEWS: [(&str, Which); 10] = [
     ("messages", Which::Messages),
 ];
 
-/// The smallest window of the program, and more than any screen has.
-const SIZES: [std::ops::RangeInclusive<i32>; 2] = [640..=8192, 400..=8192];
+/// A small window with letters of double size, and more than any screen has.
+const SIZES: [std::ops::RangeInclusive<i32>; 2] = [320..=8192, 200..=8192];
 /// Assistants see pictures at about this size; a larger one would be made smaller, and the letters unreadable.
 const SEEN: [i32; 2] = [1280, 800];
 
@@ -35,7 +35,7 @@ pub fn view(name: &str) -> Result<Which, String> {
 pub fn size(given: &str) -> Result<[i32; 2], String> {
     let numbers = given.split_once('x').and_then(|(width, height)| Some([width.parse().ok()?, height.parse().ok()?]));
     let fits = |size: &[i32; 2]| size.iter().zip(&SIZES).all(|(size, sizes)| sizes.contains(size));
-    numbers.filter(fits).ok_or_else(|| format!("must be like 1600x1000, from 640x400 to 8192x8192, not \"{given}\"."))
+    numbers.filter(fits).ok_or_else(|| format!("must be like 1600x1000, from 320x200 to 8192x8192, not \"{given}\"."))
 }
 
 /// For the list. It needs the window, which no [`Workspace`](hum_ops::Workspace) has: the window program answers it with [`look`].
@@ -53,7 +53,7 @@ pub fn tool() -> Tool {
             "additionalProperties": false,
             "properties": {
                 "view": {"type": "string", "enum": names, "description": "The screen to draw; without it, the one in front of the user"},
-                "size": {"type": "string", "default": "1280x800", "description": "Width and height in pixels, from 640x400"}
+                "size": {"type": "string", "default": "1280x800", "description": "Width and height in pixels, from 320x200"}
             }
         }),
         effect: Effect::Reads,

@@ -20,6 +20,7 @@ mod effects;
 mod job;
 mod layout;
 mod mouse;
+mod numbers;
 mod place;
 mod play;
 mod process;
@@ -96,6 +97,8 @@ pub struct SamplesView {
     beats: bool,
     /// How many times taller than full level the wave is drawn.
     tall: f64,
+    /// Which of the numbers below the wave are seen, where not all of them fit.
+    page: usize,
     curve: usize,
     way: Way,
     clip: Option<Arc<Sound>>,
@@ -130,6 +133,7 @@ impl Default for SamplesView {
             both: true,
             beats: false,
             tall: 1.0,
+            page: 0,
             curve: 0,
             way: Way::ALL[0],
             clip: None,
@@ -394,7 +398,7 @@ impl View for SamplesView {
     }
 
     fn close_menu(&mut self) -> bool {
-        let is_menu = matches!(self.over, Over::Menu { .. } | Over::Effects(_));
+        let is_menu = matches!(self.over, Over::Menu { .. } | Over::Effects(_) | Over::Confirm { .. });
         if is_menu {
             self.over = Over::Nothing;
         }
