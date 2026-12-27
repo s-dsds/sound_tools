@@ -38,7 +38,6 @@ mod pool;
 mod rack;
 mod render;
 mod ring;
-mod sounds;
 mod stereo;
 mod tapes;
 mod values;

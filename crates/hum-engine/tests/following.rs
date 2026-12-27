@@ -85,6 +85,38 @@ fn a_machine_that_is_removed_leaves_and_one_that_is_added_plays() {
 }
 
 #[test]
+fn a_machine_that_sounds_does_not_notice_that_others_come_and_go() {
+    let mut engine = engine();
+    let (mut b, gates) = song(&mut engine);
+    // Only the second gate is heard. It holds its note from the start on.
+    let first = b.song.cables_out_of(gates[0]).next().unwrap().id;
+    b.song.set_cable_gain(first, 0.0).unwrap();
+    engine.set_song(&Arc::new(b.song.clone()));
+    engine.play(Play::Song { from: 0.0 });
+    let mut sound = pull(&mut engine, 1_000);
+    let mut then = |engine: &mut Engine, song: &Song| {
+        engine.set_song(&Arc::new(song.clone()));
+        sound.extend(pull(engine, 1_300));
+    };
+    // A silent one comes, with a cable and without, takes the place of another, and goes; a real synthesiser too.
+    let silent = add(&mut engine, &mut b, FIXTURE, "Silent");
+    then(&mut engine, &b.song);
+    b.song.remove_machine(gates[0]).unwrap();
+    then(&mut engine, &b.song);
+    let growl = add(&mut engine, &mut b, "com.dsds.growl", "Growl");
+    then(&mut engine, &b.song);
+    let echo = add(&mut engine, &mut b, "com.dsds.dubwise", "Dubwise");
+    b.through(growl, echo);
+    then(&mut engine, &b.song);
+    b.song.remove_machine(growl).unwrap();
+    b.song.remove_machine(silent).unwrap();
+    then(&mut engine, &b.song);
+    assert!(sound.iter().all(|sample| *sample == sound[0]), "a gap or a click");
+    assert_level(sound[0], HELD_LEVEL);
+    assert_eq!(news(&mut engine), []);
+}
+
+#[test]
 fn a_cable_that_is_edited_while_the_song_plays_is_heard_at_once() {
     let mut engine = engine();
     let (mut b, gates) = song(&mut engine);
