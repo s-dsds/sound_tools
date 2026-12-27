@@ -216,3 +216,44 @@ fn a_value_that_waits_for_late_sound_has_arrived_before_it_is_asked_for() {
     engine.capture(&mut song);
     assert_eq!(song.machine(gain.machine).unwrap().param(GAIN).unwrap().value, 1.5);
 }
+
+#[test]
+fn a_song_that_moves_a_parameter_starts_with_its_own_value_every_time() {
+    let mut engine = engine();
+    let Held { mut b, gate } = held(&mut engine);
+    let voice = ParamTarget { machine: gate, param: VOICE };
+    let number = b.song.instruments[0].number;
+    let tracks = [TrackSpec::notes("Gate", number, 1).value(gate, VOICE)];
+    // The voice goes from 0 to 3 and stands at 1.
+    let still = b.song.clone();
+    let moving = b.pattern("B", 4, &tracks, "00: C-4 .. 7F \n 02: ...  FF");
+    b.play(moving, 0.0);
+    engine.set_song(&Arc::new(b.song.clone()));
+    let first = |engine: &mut hum_engine::Engine, what| {
+        engine.play(what);
+        let [left, _] = pull(engine, BEAT, &[512]);
+        engine.stop();
+        assert_eq!(engine.param_now(voice), Some(3.0), "it is left where it was");
+        (left[0], left[BEAT - 1])
+    };
+    let song = Play::Song { from: 0.0 };
+    let expected = first(&mut engine, song);
+    near(expected.1 - expected.0, 0.2);
+    assert_eq!(first(&mut engine, song), expected);
+    let alone = Play::Pattern { pattern: moving, from_row: 0, looped: true };
+    let expected = first(&mut engine, alone);
+    near(expected.0, 0.1);
+    assert_eq!(first(&mut engine, alone), expected);
+    // Nor does it matter how one gets to a place.
+    engine.play(song);
+    pull(&mut engine, BEAT, &[512]);
+    engine.seek(2.0);
+    engine.pull(&mut [0.0; 512], &mut [0.0; 512]);
+    assert_eq!(engine.param_now(voice), Some(1.0));
+    engine.seek(0.0);
+    pull(&mut engine, BEAT, &[512]);
+    // Once nothing in the song moves it any more it is where the song says.
+    engine.set_song(&Arc::new(still));
+    engine.stop();
+    assert_eq!(engine.param_now(voice), Some(1.0));
+}

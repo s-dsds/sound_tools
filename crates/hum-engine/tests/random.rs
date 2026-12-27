@@ -33,7 +33,7 @@ fn edit(song: &mut Song, dice: &mut Dice, template: &(Ports, Vec<Param>)) -> Opt
     let plugins: Vec<MachineId> =
         song.machines.iter().filter(|machine| matches!(machine.kind, MachineKind::Plugin(_))).map(|machine| machine.id).collect();
     let cables: Vec<CableId> = song.cables.iter().map(|cable| cable.id).collect();
-    match dice.roll(15) {
+    match dice.roll(23) {
         0 => {
             let plugin = PluginRef { format: "clap".into(), id: FIXTURE.into(), name: "Fixture".into(), path: String::new() };
             let machine = song.add_plugin("More", plugin, template.0.clone(), template.1.clone(), (0, 0)).ok()?;
@@ -86,9 +86,70 @@ fn edit(song: &mut Song, dice: &mut Dice, template: &(Ports, Vec<Param>)) -> Opt
                 song.add_envelope_point(envelope, point).ok()?;
             }
         }
+        15 | 16 => {
+            let is_hub = |machine: &&Arc<Machine>| machine.kind == MachineKind::NoteHub;
+            let hub = match song.machines.iter().find(is_hub).map(|machine| machine.id) {
+                Some(hub) => hub,
+                None => {
+                    let hub = song.add_machine("Hub", MachineKind::NoteHub, (0, 0)).ok()?;
+                    _ = song.add_instrument(hub, None, "");
+                    hub
+                }
+            };
+            song.connect_notes(hub, dice.pick(&plugins)?, rule(dice)).ok()?;
+            // The pattern plays it from now on.
+            let number = song.instruments.iter().find(|instrument| instrument.machine == hub)?.number;
+            let pattern = song.patterns[0].id;
+            song.edit_pattern(pattern, |pattern| Ok(pattern.tracks[0].instrument = number)).ok()?;
+        }
+        17 => {
+            let of_notes = song.cables.iter().filter(|cable| matches!(cable.kind, CableKind::Notes { .. }));
+            let of_notes: Vec<CableId> = of_notes.map(|cable| cable.id).collect();
+            song.set_note_rule(dice.pick(&of_notes)?, rule(dice)).ok()?;
+        }
+        18 => {
+            let tempo = ParamTarget { machine: song.master_id(), param: MASTER_TEMPO };
+            _ = song.set_param(tempo, 120.0 + dice.roll(120) as f64).ok()?;
+        }
+        19 => {
+            let target = ParamTarget { machine: dice.pick(&plugins)?, param: [GAIN, VOICE][dice.roll(2)] };
+            let pattern = song.patterns[0].id;
+            song.add_column(pattern, 0, 1, ColumnSpec::Param { target, digits: 2 }).ok()?;
+        }
+        20 | 21 => {
+            let (pattern, row) = (song.patterns[0].id, dice.roll(8));
+            let (value, glide) = ((dice.roll(4) > 0).then(|| dice.roll(256) as u16 * 257), dice.roll(2) == 0);
+            let removes = dice.roll(6) == 0;
+            song.edit_pattern(pattern, |pattern| {
+                let columns = &mut pattern.tracks[0].columns;
+                if removes && columns.len() > 1 {
+                    columns.pop();
+                } else if let Some(Column::Param(column)) = columns.last_mut() {
+                    column.cells[row] = ParamCell { value, glide };
+                }
+                Ok(())
+            })
+            .ok()?;
+        }
+        22 => {
+            let (lane, envelopes) = (song.lanes[0].id, song.lanes[0].envelopes.iter().map(|envelope| envelope.id).collect::<Vec<_>>());
+            if let Some(envelope) = dice.pick(&envelopes) {
+                song.remove_envelope(envelope).ok()?;
+            } else {
+                let target = ParamTarget { machine: dice.pick(&plugins)?, param: GAIN };
+                let envelope = song.add_envelope(lane, EnvTarget::Param(target)).ok()?;
+                let point = Point { at: dice.unit(), value: dice.unit() as f32, shape: Shape::Smooth };
+                song.add_envelope_point(envelope, point).ok()?;
+            }
+        }
         _ => return None,
     }
     Some(())
+}
+
+fn rule(dice: &mut Dice) -> NoteRule {
+    let (key_low, transpose) = (30 + dice.roll(30) as u8, dice.roll(25) as i8 - 12);
+    NoteRule { key_low, transpose, velocity: Transfer::range(dice.unit() as f32, 1.0), ..NoteRule::default() }
 }
 
 #[test]
