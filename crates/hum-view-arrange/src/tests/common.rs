@@ -275,12 +275,18 @@ fn a_busy_screen_is_drawn_fast() {
         bench.session.horizontal = turned;
         bench.view.zoom = 8.0;
         bench.draw();
-        let started = std::time::Instant::now();
-        let times = 50;
+        let (started, times) = (busy(), 20);
         for _ in 0..times {
             bench.draw();
         }
-        println!("{name}: {:.3} ms a drawing", started.elapsed().as_secs_f64() * 1000.0 / f64::from(times));
-        assert!(started.elapsed().as_secs_f64() < 10.0);
+        let each = (busy() - started) * 1000.0 / f64::from(times);
+        println!("{name}: {each:.3} ms a drawing");
+        assert!(each < 60.0, "{name}: {each:.3} ms, and this build is only so much slower than a release");
     }
+}
+
+/// Seconds that this thread was at work. A clock on the wall would also count what else the machine does.
+fn busy() -> f64 {
+    let text = std::fs::read_to_string("/proc/thread-self/schedstat").unwrap();
+    text.split_whitespace().next().unwrap().parse::<f64>().unwrap() / 1e9
 }
