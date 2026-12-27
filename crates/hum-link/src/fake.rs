@@ -1,6 +1,6 @@
 //! An engine that does nothing but remember what it was asked, for tests of everything that talks to one.
 
-use crate::{Happened, Link, NoteSeen, Play, PluginChoice, Point, Recorded, Render, Rendered, Result, Source, Status, Template};
+use crate::{Happened, Link, NoteSeen, Output, Play, PluginChoice, Point, Recorded, Render, Rendered, Result, Source, Status, Template};
 use hum_song::{CableId, MachineId, Param, ParamTarget, PluginRef, Ports, SampleId, Song};
 use sample_kit::sample::{Peaks, SampleData};
 use std::collections::HashMap;
@@ -26,6 +26,12 @@ pub struct Fake {
     pub live: HashMap<ParamTarget, f64>,
     pub watched: [Option<Point>; 4],
     pub open_editors: Vec<MachineId>,
+    /// The sound cards there are; "null" alone if this is empty. Those in `refused` do not open, for the reason given.
+    pub cards: Vec<(String, String)>,
+    pub refused: HashMap<String, String>,
+    /// Rates that no card does.
+    pub refused_rates: Vec<u32>,
+    pub output: Output,
 }
 
 impl Fake {
@@ -249,14 +255,22 @@ impl Link for Fake {
     }
 
     fn outputs(&self) -> Vec<(String, String)> {
-        vec![("null".into(), "Nothing".into())]
+        if self.cards.is_empty() { vec![("null".into(), "Nothing".into())] } else { self.cards.clone() }
     }
 
-    fn open_output(&mut self, device: &str, sample_rate: u32, _period_frames: u32) -> Result<()> {
-        self.status.running = !device.is_empty();
-        self.status.sample_rate = sample_rate;
+    fn output(&self) -> Output {
+        self.output.clone()
+    }
+
+    fn open_output(&mut self, device: &str, sample_rate: u32, period_frames: u32) -> Result<()> {
         self.note(format!("open_output {device}"));
-        Ok(())
+        let no_rate = self.refused_rates.contains(&sample_rate).then(|| format!("no {sample_rate} Hz"));
+        let trouble = self.refused.get(device).cloned().or(no_rate);
+        self.status.running = !device.is_empty() && trouble.is_none();
+        self.status.sample_rate = sample_rate;
+        let open = if self.status.running { device.to_owned() } else { String::new() };
+        self.output = Output { device: open, sample_rate, period_frames, trouble: trouble.clone() };
+        trouble.map_or(Ok(()), Err)
     }
 
     fn sources(&self) -> Vec<Source> {

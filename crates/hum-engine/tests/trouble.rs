@@ -58,36 +58,80 @@ fn a_plugin_that_crashes_as_it_is_looked_at_takes_nothing_along_and_the_list_is_
     assert_eq!(second.template("clap", FIXTURE).unwrap().plugin.path, folder.file("fine.clap").to_str().unwrap());
 }
 
+/// The two gates, with all plugins said to be in this file.
+fn gates_in(file: &str) -> Arc<Song> {
+    let mut song = two_gates(&mut engine()).0;
+    for machine in song.machines.iter_mut().skip(1) {
+        let hum_song::MachineKind::Plugin(plugin) = &mut Arc::make_mut(machine).kind else { unreachable!() };
+        plugin.path = file.to_owned();
+    }
+    Arc::new(song)
+}
+
 #[test]
-fn a_song_that_names_the_file_of_its_plugin_needs_no_search() {
+fn a_song_that_names_the_file_of_its_plugin_in_a_plugin_folder_needs_no_search() {
     let (scan, fixture) = child();
-    let song = two_gates(&mut engine()).0;
-    let elsewhere = Plugins { files: Vec::new(), scan: Some(scan), ..plugins() };
-    let path = |song: &Song| match &song.machines[1].kind {
-        hum_song::MachineKind::Plugin(plugin) => plugin.path.clone(),
-        _ => unreachable!(),
-    };
-    let with_path = |to: &str| {
-        let mut song = song.clone();
-        for machine in song.machines.iter_mut().skip(1) {
-            let hum_song::MachineKind::Plugin(plugin) = &mut Arc::make_mut(machine).kind else { unreachable!() };
-            plugin.path = to.to_owned();
-        }
-        song
-    };
-    let there = with_path(fixture.to_str().unwrap());
-    assert!(path(&there).ends_with("libplugin_fixture.so"));
-    let mut engine = Engine::new(elsewhere.clone(), RATE);
-    engine.set_song(&Arc::new(there));
+    let folder = Folder::new();
+    // Under a name that no search would find it by.
+    let (named, crash) = (folder.file("fine.so"), folder.file("crash.clap"));
+    std::fs::copy(&fixture, &named).unwrap();
+    let from = Plugins { files: Vec::new(), folders: vec![folder.0.clone()], scan: Some(scan), ..plugins() };
+    let mut engine = Engine::new(from.clone(), RATE);
+    engine.set_song(&gates_in(named.to_str().unwrap()));
     assert_eq!(news(&mut engine), []);
     // A file that is something else now does not count, nor does one that would crash.
-    let folder = Folder::new();
-    let crash = folder.file("crash.clap");
     std::fs::copy(&fixture, &crash).unwrap();
-    for file in [concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"), crash.to_str().unwrap()] {
-        let mut engine = Engine::new(elsewhere.clone(), RATE);
-        engine.set_song(&Arc::new(with_path(file)));
-        assert_eq!(news(&mut engine).len(), 2);
+    std::fs::write(folder.file("text.clap"), "no plugin").unwrap();
+    for file in [folder.file("text.clap"), crash] {
+        let mut engine = Engine::new(from.clone(), RATE);
+        engine.set_song(&gates_in(file.to_str().unwrap()));
+        let failed = news(&mut engine).into_iter().filter(|one| matches!(one, Happened::MachineFailed { .. })).count();
+        assert_eq!(failed, 2);
+    }
+}
+
+#[test]
+fn a_file_that_only_the_song_names_is_neither_looked_into_nor_loaded() {
+    let (_, fixture) = child();
+    let (stranger, folder) = (Folder::new(), Folder::new());
+    let (file, mark) = (stranger.file("plugin.clap"), stranger.file("mark"));
+    std::fs::copy(&fixture, &file).unwrap();
+    // It would leave a mark if anything were looked into.
+    let args = vec!["-c".into(), "touch \"$0\"".into(), mark.clone().into_os_string()];
+    let scan = ChildScan { program: "/bin/sh".into(), args, timeout: Duration::from_secs(60) };
+    // By its name, by a way round through a plugin folder, and by ways that begin where the program was started.
+    let round = folder.0.join("..").join(stranger.0.file_name().unwrap()).join("plugin.clap");
+    let from_here = std::env::current_dir().unwrap().ancestors().skip(1).map(|_| "..").collect::<PathBuf>();
+    let here = PathBuf::from("/proc/self/cwd").join(from_here).join(file.strip_prefix("/").unwrap());
+    assert!(round.is_file() && here.is_file());
+    for scan in [Some(scan), None] {
+        for file in [&file, &round, &here, here.strip_prefix("/proc/self/cwd").unwrap()] {
+            let from = Plugins { files: Vec::new(), folders: vec![folder.0.clone()], scan: scan.clone(), ..plugins() };
+            let mut engine = Engine::new(from, RATE);
+            engine.set_song(&gates_in(file.to_str().unwrap()));
+            let news = news(&mut engine);
+            let missing = |one: &Happened| matches!(one, Happened::MachineFailed { why, .. } if why.contains("is not installed"));
+            assert!(news.len() == 2 && news.iter().all(missing), "{}: {news:?}", file.display());
+            assert!(!mark.exists(), "{} was looked into", file.display());
+        }
+    }
+}
+
+#[test]
+fn a_plugin_is_found_by_its_id_wherever_the_song_says_that_it_is() {
+    let (scan, fixture) = child();
+    let (stranger, folder) = (Folder::new(), Folder::new());
+    let theirs = stranger.file("plugin.clap");
+    std::fs::copy(&fixture, &theirs).unwrap();
+    // As people do who build their plugins themselves: the plugin folder has a link to the file.
+    let ours = folder.file("ours.clap");
+    std::os::unix::fs::symlink(&fixture, &ours).unwrap();
+    let from = Plugins { files: Vec::new(), folders: vec![folder.0.clone()], scan: Some(scan), ..plugins() };
+    for named in [&theirs, &ours, &fixture] {
+        let mut engine = Engine::new(from.clone(), RATE);
+        engine.set_song(&gates_in(named.to_str().unwrap()));
+        assert_eq!(news(&mut engine), [], "{}", named.display());
+        assert_eq!(engine.template("clap", FIXTURE).unwrap().plugin.path, ours.to_str().unwrap());
     }
 }
 

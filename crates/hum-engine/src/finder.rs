@@ -88,20 +88,33 @@ impl Finder {
         (self.catalog.plugins().count(), wrong)
     }
 
-    /// The file a plugin is in: the one that is named if it is there and has it, else any that has it.
+    /// The file a plugin is in: the one that is named if it is one of ours and has it, else any that has it.
     fn find(&mut self, plugin: &PluginRef) -> Result<PathBuf, String> {
         if plugin.format != "clap" {
             return Err(format!("\"{}\" is a plugin of the kind \"{}\", which Hum cannot load", plugin.name, plugin.format));
         }
-        let named = Path::new(&plugin.path);
-        if !plugin.path.is_empty() && named.is_file() && self.holds(named, &plugin.id) {
-            return Ok(named.to_owned());
+        if let Some(named) = self.ours(Path::new(&plugin.path)).filter(|named| self.holds(named, &plugin.id)) {
+            return Ok(named);
         }
         if self.catalog.find(&plugin.id).is_none_or(|found| !found.path.is_file()) && !self.searched {
             self.search();
         }
         let found = self.catalog.find(&plugin.id).map(|info| info.path.clone());
         found.ok_or_else(|| format!("the plugin \"{}\" is not installed", if plugin.name.is_empty() { &plugin.id } else { &plugin.name }))
+    }
+
+    /// The file that a song names, if it is one that was found in the folders that the person gave, or lies in one of
+    /// them. To look into any other would be to run it, and songs come from strangers. Judged with links followed; a
+    /// file that is known is meant by the name it is known by.
+    fn ours(&self, named: &Path) -> Option<PathBuf> {
+        let real = named.canonicalize().ok().filter(|real| real.is_file())?;
+        let known = || self.catalog.plugins().map(|info| &info.path).chain(&self.from.files);
+        if let Some(known) = known().find(|known| *known == named) {
+            return Some(known.clone());
+        }
+        let known = known().find(|known| known.canonicalize().is_ok_and(|known| known == real)).cloned();
+        let inside = || self.from.folders.iter().filter_map(|folder| folder.canonicalize().ok()).any(|folder| real.starts_with(folder));
+        known.or_else(|| inside().then(|| real.clone()))
     }
 
     /// Whether a file has a plugin. One that the catalogue does not know is looked into with the same care.

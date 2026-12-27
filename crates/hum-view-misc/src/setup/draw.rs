@@ -14,17 +14,21 @@ impl SetupView {
         let left = Cells { cols: left.cols - 1, ..left };
 
         // The fields always have their rows; the two lists of devices get what they need of the others.
-        let sound_rows = self.sound.rows() + 3;
+        let sound_rows = self.sound.rows() + 4;
         let look_rows = self.look.rows() + 2;
         let lists = (left.rows - sound_rows - look_rows).max(4);
         let midi_rows = (self.sources.len() as i32 + 2).clamp(3, (lists / 2).max(3));
-        let card_rows = (self.cards.len() as i32 + 3).min(lists - midi_rows);
+        let card_rows = (self.card_rows.len() as i32 + 2).min(lists - midi_rows);
         let (cards, rest) = left.split_top(card_rows);
         let (sound, rest) = rest.split_top(sound_rows);
         let (midi, look_cells) = rest.split_top(midi_rows);
 
-        let info = if self.status.running { "open" } else { "closed" };
-        self.zone_list(screen, theme, cards, Zone::Cards, "Sound card", info);
+        let info = if self.status.running { format!("{} is open", self.plain_name(&self.output.device)) } else { "closed".into() };
+        self.zone_list(screen, theme, cards, Zone::Cards, "Sound card", &info);
+        // What the system calls it, under the list.
+        if let Some(name) = self.card().filter(|name| !name.is_empty() && cards.rows > 2) {
+            screen.print(cards.col + 1, cards.bottom() - 1, &fit(&name, cards.cols - 2), theme.faint, theme.panel);
+        }
         let active = self.zone == Zone::Sound;
         let inside = part(screen, theme, sound, "Stream", "", active).inset_xy(1, 0);
         let (fields, more) = inside.split_top(self.sound.rows());
@@ -32,16 +36,31 @@ impl SetupView {
         if self.status.running {
             let gaps = match self.status.underruns {
                 0 => "no gaps so far".to_owned(),
-                gaps => count(gaps as usize, "gap", "gaps"),
+                gaps => format!("{} since it was opened", count(gaps as usize, "gap", "gaps")),
             };
             let load = (self.status.load * 100.0).round();
-            let words = format!("{} Hz   load {load:.0}%   {gaps}", self.status.sample_rate);
+            let words = format!("{} Hz   blocks of {}   load {load:.0}%   {gaps}", self.status.sample_rate, self.output.period_frames);
             let color = if self.status.underruns > 0 { theme.accent } else { theme.live };
             if !more.is_empty() {
                 screen.print(more.col + 13, more.row, &fit(&words, more.cols - 13), color, theme.panel);
             }
         }
-        let info = if self.sources.is_empty() { "none found" } else { "■ is listened to" };
+        if let Some(why) = self.trouble() {
+            let from = i32::from(self.status.running);
+            for (row, line) in (from..more.rows).zip(look::wrap(&why, more.cols.max(1) as usize)) {
+                screen.print(more.col, more.row + row, &line, theme.record, theme.panel);
+            }
+        } else if self.without_audio && !self.status.running {
+            let words = "Started with --no-audio: no sound card was opened. Enter on one opens it.";
+            for (row, line) in (0..more.rows).zip(look::wrap(words, more.cols.max(1) as usize)) {
+                screen.print(more.col, more.row + row, &line, theme.accent, theme.panel);
+            }
+        }
+        let info = match (self.sources.is_empty(), self.without_audio) {
+            (true, true) => "none: started with --no-audio",
+            (true, false) => "none found",
+            _ => "■ is listened to",
+        };
         self.zone_list(screen, theme, midi, Zone::Midi, "MIDI devices", info);
         let active = self.zone == Zone::Look;
         let inside = part(screen, theme, look_cells, "Look and remote control", "", active).inset_xy(1, 0);

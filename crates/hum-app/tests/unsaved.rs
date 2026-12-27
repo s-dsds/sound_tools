@@ -4,6 +4,7 @@ mod common;
 
 use common::{put, Rig};
 use hum_app::{view_area, Intent};
+use hum_link::{Fake, Point};
 use hum_ops::Deed;
 use hum_screen::input::{Key, Mods, MouseEvent};
 use hum_screen::Screen;
@@ -206,6 +207,59 @@ fn the_box_gets_all_keys_and_clicks_and_no_note_hangs_behind_it() {
     assert_eq!(rig.probe.calls(), Vec::<String>::new());
     assert_eq!(rig.engine(), Vec::<String>::new());
     assert!(rig.app.asks().is_some());
+}
+
+/// Records on a song without changes. Stopping gives a sample, or the words of why it did not.
+fn recording(name: &str, frames: u64, stopped: Result<(), &'static str>) -> Rig {
+    let mut rig = Rig::new(name);
+    rig.fake().status.recording = Some((Point::Master, frames));
+    let deeds = rig.deeds.clone();
+    rig.app.set_perform(Box::new(move |ws, deed, _| {
+        deeds.borrow_mut().push(common::name_of(&deed));
+        match deed {
+            Deed::RecordStop => {
+                ws.link().as_any().downcast_mut::<Fake>().unwrap().status.recording = None;
+                stopped?;
+                ws.edit("Record", |song| Ok(song.title = "With the take".into()))?;
+            }
+            Deed::NewSong => ws.replace(hum_song::Song::new(), None),
+            Deed::OpenSong(path) => ws.replace(hum_song::Song::new(), Some(path)),
+            _ => {}
+        }
+        Ok("Done.".into())
+    }));
+    rig
+}
+
+#[test]
+fn a_take_that_is_being_recorded_is_part_of_the_song_before_anybody_leaves_it() {
+    for (intent, action) in [
+        (Intent::Quit, Action::Quit),
+        (Intent::New, Action::Do(Deed::NewSong)),
+        (Intent::Open("/a.hum".into()), open("/a.hum").remove(0)),
+    ] {
+        let mut rig = recording("take", 1000, Ok(()));
+        rig.view_asks(vec![action]);
+        rig.rest();
+        assert_eq!(rig.deeds(), ["stop recording"], "{intent:?}");
+        assert_eq!((rig.app.asks(), rig.app.wants_quit()), (Some(&intent), false));
+        assert_eq!(rig.title(), "With the take");
+    }
+}
+
+#[test]
+fn a_take_that_fails_is_told_of_and_nobody_is_held_for_ever() {
+    let mut rig = recording("take-lost", 1000, Err("The recording failed: the disk is full."));
+    quit(&mut rig);
+    assert_eq!((rig.app.message(), rig.app.asks()), (Some("The recording failed: the disk is full."), None));
+    assert!(!rig.app.wants_quit(), "that has to be read first");
+    quit(&mut rig);
+    assert!(rig.app.wants_quit());
+
+    let mut rig = recording("take-empty", 0, Err("The recording is empty."));
+    quit(&mut rig);
+    assert!(rig.app.wants_quit(), "nothing is lost with it");
+    assert_eq!(rig.deeds(), ["stop recording"]);
 }
 
 #[test]

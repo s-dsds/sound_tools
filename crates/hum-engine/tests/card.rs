@@ -5,7 +5,7 @@ mod common;
 
 use common::*;
 use hum_engine::Engine;
-use hum_link::{Happened, Link, Play, Point, Status};
+use hum_link::{Happened, Link, Output, Play, Point, Status};
 use hum_song::{Builder, MachineId, ParamTarget, PatternId, TrackSpec, MASTER_TEMPO};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -116,6 +116,7 @@ fn a_card_that_does_not_open_is_said_and_everything_else_works() {
     engine.play(Play::Song { from: 0.0 });
     let why = engine.open_output("no-such-device", RATE, 256).unwrap_err();
     assert!(why.len() > 10, "{why}");
+    assert_eq!(engine.output(), Output { trouble: Some(why), ..Output::default() });
     let status = engine.status();
     assert!(!status.running && !status.playing, "{status:?}");
     engine.set_param(ParamTarget { machine: gate, param: GAIN }, 0.25);
@@ -123,6 +124,7 @@ fn a_card_that_does_not_open_is_said_and_everything_else_works() {
     assert!(peak(&hear(&mut engine, &everything(&song))[0]) > 0.05);
     open(&mut engine, RATE);
     assert!(engine.status().running);
+    assert_eq!(engine.output(), Output { device: "null".into(), sample_rate: RATE, period_frames: 256, trouble: None });
 }
 
 #[test]
@@ -184,6 +186,22 @@ fn a_note_by_hand_sounds_at_the_next_block_and_is_reported_with_its_beat_while_t
     engine.hush();
     assert_eq!(go_on(&mut engine, 100)[LATE..], [0.0; 100 - LATE]);
     assert_eq!(news(&mut engine).len(), 2);
+}
+
+#[test]
+fn the_status_says_how_far_the_song_is_ahead_of_what_is_heard() {
+    let mut engine = engine();
+    let (b, ..) = gate_song(&mut engine);
+    engine.set_song(&Arc::new(b.build()));
+    open(&mut engine, RATE);
+    assert_eq!(engine.status().ahead, 0.0, "it stands still");
+    engine.play(Play::Song { from: 4.0 });
+    assert!(engine.status().ahead < 0.01, "nothing was heard yet: {:?}", engine.status());
+    std::thread::sleep(Duration::from_millis(600));
+    // Three blocks, and what the plugins hold back. A beat is 24000 frames.
+    let frames = f64::from(3 * 256 + engine.latency());
+    let ahead = engine.status().ahead;
+    assert!((ahead - frames / 24_000.0).abs() < 1e-9, "{ahead}");
 }
 
 #[test]

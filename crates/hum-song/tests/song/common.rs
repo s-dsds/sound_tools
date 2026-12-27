@@ -63,7 +63,7 @@ pub fn rich() -> Song {
         song.machine_mut(machine).unwrap().state = Some(state);
     }
     let machine = song.machine_mut(echo).unwrap();
-    (machine.muted, machine.bypassed) = (true, true);
+    (machine.muted, machine.bypassed, machine.solo) = (true, true, true);
     machine.params.push(Param {
         id: 4_000_000_000,
         name: "Time".to_owned(),

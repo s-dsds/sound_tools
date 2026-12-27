@@ -67,12 +67,14 @@ impl Link for Engine {
     }
 
     fn status(&self) -> Status {
-        let Place { playing, beat, pattern } = self.place();
+        let place = self.place();
+        let Place { playing, beat, pattern } = place;
         let stats = self.card.as_ref().map(Card::stats).unwrap_or_default();
         Status {
             running: self.playback.is_none(),
             playing,
             beat,
+            ahead: self.ahead(&place),
             tempo: self.rack.dial().tempo(),
             pattern,
             sample_rate: self.how.sample_rate as u32,
@@ -99,6 +101,7 @@ impl Link for Engine {
                 (order, Place { playing: true, beat, pattern: Some((pattern, row)), ..place })
             }
         };
+        self.begun = Some((Instant::now(), soon.1.beat));
         self.soon = Some(soon);
         self.started = true;
     }
@@ -117,6 +120,7 @@ impl Link for Engine {
         let order = self.rack.seek(beat);
         if place.pattern.is_none() {
             self.soon = Some((order, Place { beat: beat.max(0.0), ..place }));
+            self.begun = Some((Instant::now(), beat.max(0.0)));
         } else {
             // The pattern is not disturbed.
             self.song_beat = beat.max(0.0);
@@ -269,22 +273,36 @@ impl Link for Engine {
         Ok(())
     }
 
+    /// A recording that broke off by itself is a recording as well, as far as its file is whole.
     fn record_stop(&mut self) -> Result<Recorded> {
         self.hear();
+        self.watch_recording();
         let Some(Recording { mut recorder, sample_rate, at, .. }) = self.recording.take() else {
             return Err("nothing is being recorded".to_owned());
         };
-        recorder.finish()?;
+        let was_told = recorder.has_ended();
+        if let Err(why) = recorder.finish() {
+            if recorder.whole() == 0 {
+                return Err(why);
+            }
+            if !was_told {
+                self.world.news.push(Happened::Message(format!("the end of the recording is missing: {why}")));
+            }
+        }
         let beat_at = |frame: u64| {
             let (marked, beat, tempo) = at?;
             Some(beat? + (frame as f64 - marked as f64) / f64::from(sample_rate) * tempo / 60.0)
         };
         let started_at = recorder.began().and_then(beat_at);
-        Ok(Recorded { file: recorder.file.clone(), frames: recorder.frames(), sample_rate, started_at })
+        Ok(Recorded { file: recorder.file.clone(), frames: recorder.whole(), sample_rate, started_at })
     }
 
     fn outputs(&self) -> Vec<(String, String)> {
         card::devices()
+    }
+
+    fn output(&self) -> Output {
+        self.output.clone()
     }
 
     fn open_output(&mut self, device: &str, sample_rate: u32, period_frames: u32) -> Result<()> {
@@ -304,10 +322,12 @@ impl Link for Engine {
             Ok(card) => card,
             Err(why) => {
                 self.stop();
+                self.output.trouble = Some(why.clone());
                 return Err(why);
             }
         };
-        let rate = f64::from(card.negotiated().sample_rate);
+        let agreed = card.negotiated();
+        let rate = f64::from(agreed.sample_rate);
         if rate != self.how.sample_rate {
             self.start_over(rate);
         }
@@ -316,6 +336,8 @@ impl Link for Engine {
             card.play(playback);
         }
         self.card = Some(card);
+        let (sample_rate, period_frames) = (agreed.sample_rate, agreed.period_frames);
+        self.output = Output { device: device.to_owned(), sample_rate, period_frames, trouble: None };
         Ok(())
     }
 

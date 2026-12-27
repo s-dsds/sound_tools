@@ -24,10 +24,23 @@ fn a_midi_device_is_switched_on_and_off_and_remembered_by_name() {
     h.press(Key::Enter);
     assert!(h.fake().called("connect_source 9 true"));
     assert!(h.shows("■ Pads") && h.shows("□ Keys"));
-    assert_eq!(Settings::load(&h.view.file).midi, ["Pads"]);
+    assert!(Settings::load(&h.view.file).midi_off.is_empty(), "all that is not switched off is listened to");
     h.press(Key::Space);
     assert!(h.fake().called("connect_source 9 false"));
-    assert!(Settings::load(&h.view.file).midi.is_empty());
+    assert_eq!(Settings::load(&h.view.file).midi_off, ["Pads"]);
+    end(h);
+}
+
+#[test]
+fn two_midi_devices_of_one_name_are_switched_together() {
+    let mut h = open("twins");
+    let twin = |id| Source { id, name: "Keys".into(), connected: true };
+    h.view.sources = vec![twin(4), twin(9)];
+    h.draw();
+    let (col, row) = h.screen.find("■ Keys").unwrap();
+    h.click(col, row);
+    assert!(h.fake().called("connect_source 4 false") && h.fake().called("connect_source 9 false"));
+    assert!(!h.shows("■ Keys"), "the settings could not tell them apart the next time");
     end(h);
 }
 

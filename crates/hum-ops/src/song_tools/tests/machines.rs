@@ -145,6 +145,23 @@ fn parameters_are_set_by_name_and_the_answer_tells_the_old_value() {
 }
 
 #[test]
+fn solo_is_set_and_read_like_a_mute_and_only_for_what_gives_sound() {
+    let mut bench = Bench::small();
+    let is_solo = |song: &Song, name: &str| song.machine(find::machine(song, name).unwrap()).unwrap().solo;
+    let (answer, song) = bench.change("machine_set", json!({"machine": "Bass", "solo": true}));
+    assert!(is_solo(&song, "Bass") && answer.contains("Bass is solo"), "{answer}");
+    assert!(bench.call("machine_read", json!({"machine": "Bass"})).contains(" solo"));
+    assert!(bench.call("song_read", json!({})).contains(") solo -> "));
+    let (_, song) = bench.change("machine_set", json!({"text": "Bass solo=off\nDrums solo"}));
+    assert!(!is_solo(&song, "Bass") && is_solo(&song, "Drums"));
+    let (answer, _) = bench.change("machine_set", json!({"machine": "Drums", "solo": false}));
+    assert!(answer.contains("Drums is no longer solo"), "{answer}");
+    for name in ["Master", "Heat"] {
+        assert!(bench.refused("machine_set", json!({"machine": name, "solo": true})).contains("cannot be solo"));
+    }
+}
+
+#[test]
 fn what_cannot_be_set_is_refused_with_what_to_do() {
     let mut bench = Bench::small();
     assert!(bench.refused("machine_set", json!({"machine": "Bass", "params": {"Cutoff": 1}})).contains("Bass has no parameter \"Cutoff\""));
