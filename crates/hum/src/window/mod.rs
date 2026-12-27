@@ -6,6 +6,7 @@
 
 mod door;
 mod hands;
+mod owner;
 mod start;
 
 use crate::command::{complain, Args, Command, Opt, Stop, Word};
@@ -15,6 +16,7 @@ use hands::Hands;
 use hum_app::{window, App};
 use hum_ops::{perform, Deed};
 use hum_view_misc::Settings;
+use owner::Owner;
 use start::Start;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -55,7 +57,11 @@ fn run(args: &Args) -> Result<(), Stop> {
     app.add_pump(Box::new(Hands::new(audio)));
     app.add_pump(Box::new(Door::new(socket)));
 
-    let ended = window::run(&mut app, window::Options::default());
+    let owner = Owner::default();
+    let options = window::Options { opened: Some(owner.ear()), ..window::Options::default() };
+    app.add_pump(Box::new(owner));
+
+    let ended = window::run(&mut app, options);
     let kept = if ended.is_err() { keep(&mut app) } else { None };
     app.workspace().link().stop();
     // Closes the plugins' windows and the sound card, and takes the socket away; only then the sounds may go.

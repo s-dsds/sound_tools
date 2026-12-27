@@ -255,6 +255,26 @@ fn a_song_that_cannot_be_read_leaves_an_empty_one_and_the_switch_keeps_assistant
     assert_eq!(hum.ended(), 0);
 }
 
+#[test]
+fn the_window_of_a_plugin_belongs_to_the_window_of_the_program() {
+    let home = Home::new();
+    let Some(hum) = Running::start(&home, &["--no-audio"]) else { return };
+    hum.until_title("Hum - Untitled");
+    hum.tap(F4);
+    hum.tap(INSERT);
+    hum.types("dubwise");
+    hum.tap(ENTER);
+    hum.until_title("Hum - Untitled *");
+    hum.tap(ENTER);
+    let of = |window: u32| {
+        let read = hum.conn.get_property(false, window, AtomEnum::WM_TRANSIENT_FOR, AtomEnum::WINDOW, 0, 1).unwrap().reply().ok()?;
+        read.value32().and_then(|mut value| value.next())
+    };
+    let mine = || hum.conn.query_tree(hum.root).unwrap().reply().unwrap().children.into_iter().filter(|window| of(*window) == Some(hum.window)).count();
+    until("a window that belongs to it", || mine() == 1);
+    hum.picture("test-plugin-window");
+}
+
 /// The only sound card that is ever opened here: it throws everything away.
 #[test]
 fn the_song_plays_through_the_sound_card_of_the_settings_and_stops() {

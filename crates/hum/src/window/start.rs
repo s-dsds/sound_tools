@@ -11,11 +11,13 @@ pub struct Start {
     turns: u8,
     song: Option<PathBuf>,
     audio: bool,
+    /// Why there is no sound, until that was said.
+    silent: Option<String>,
 }
 
 impl Start {
     pub fn new(song: Option<PathBuf>, audio: bool) -> Self {
-        Self { turns: 0, song, audio }
+        Self { turns: 0, song, audio, silent: None }
     }
 
     /// Searches for plugins before it opens the song, which is told what is missing when it is opened.
@@ -24,18 +26,26 @@ impl Start {
             app.act(Action::Say(format!("Could not look for plugins: {why}")));
         }
         if self.audio {
-            open_card(app);
+            self.silent = open_card(app).err();
         }
         if let Some(song) = self.song.take() {
             app.act(Action::Do(Deed::OpenSong(song)));
         }
+    }
+
+    /// Said once the song is open: the line about that would cover it at once.
+    fn explain(&mut self, app: &mut App) -> bool {
+        let Some(why) = self.silent.take_if(|_| !app.is_working()) else { return false };
+        let before = app.message().unwrap_or_default().to_owned();
+        app.act(Action::Say(format!("No sound: {why}. Another sound card can be chosen on the setup screen, F12 twice. {before}")));
+        true
     }
 }
 
 impl Pump for Start {
     fn turn(&mut self, app: &mut App) -> bool {
         if self.turns > SHOWN {
-            return false;
+            return self.explain(app);
         }
         match self.turns {
             0 => app.act(Action::Say("Looking for plugins...".into())),
@@ -47,16 +57,14 @@ impl Pump for Start {
     }
 }
 
-fn open_card(app: &mut App) {
+fn open_card(app: &mut App) -> Result<(), String> {
     let settings = app.settings();
     let (output, rate, period) = (settings.output.clone(), settings.sample_rate, settings.period_frames);
     if output.is_empty() {
-        return;
+        return Ok(());
     }
-    if let Err(why) = app.workspace().link().open_output(&output, rate, period) {
-        let why = why.trim_end_matches('.');
-        app.act(Action::Say(format!("No sound: {why}. Another sound card can be chosen on the setup screen, F12 twice.")));
-    }
+    let opened = app.workspace().link().open_output(&output, rate, period);
+    opened.map_err(|why| why.trim_end_matches('.').to_owned())
 }
 
 #[cfg(test)]
@@ -85,6 +93,18 @@ mod tests {
         assert_eq!(opened(&mut started(settings.clone(), true)), ["open_output hw:9"]);
         assert_eq!(opened(&mut started(settings.clone(), false)), [""; 0]);
         assert_eq!(opened(&mut started(Settings { output: String::new(), ..settings }, true)), [""; 0]);
+    }
+
+    #[test]
+    fn why_there_is_no_sound_stays_to_be_read_when_the_song_has_been_opened() {
+        let fake = Fake { no_card: Some("there is no sound card \"hw:9\".".into()), ..Fake::new() };
+        let settings = Settings { output: "hw:9".into(), ..Settings::default() };
+        let mut app = App::new(Box::new(fake), settings, "/dev/null/none".into());
+        app.add_pump(Box::new(Start::new(Some("/dev/null/no-song".into()), true)));
+        (0..10).for_each(|frame| _ = app.tick(f64::from(frame)));
+        let said = app.message().unwrap();
+        assert!(said.starts_with("No sound: there is no sound card \"hw:9\". Another"), "{said}");
+        assert!(said.contains("no-song"), "and what became of the song: {said}");
     }
 
     #[test]

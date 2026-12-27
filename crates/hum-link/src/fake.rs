@@ -26,6 +26,8 @@ pub struct Fake {
     pub live: HashMap<ParamTarget, f64>,
     pub watched: [Option<Point>; 4],
     pub open_editors: Vec<MachineId>,
+    /// Why no sound card can be opened.
+    pub no_card: Option<String>,
 }
 
 impl Fake {
@@ -253,9 +255,12 @@ impl Link for Fake {
     }
 
     fn open_output(&mut self, device: &str, sample_rate: u32, _period_frames: u32) -> Result<()> {
+        self.note(format!("open_output {device}"));
+        if let Some(why) = &self.no_card {
+            return Err(why.clone());
+        }
         self.status.running = !device.is_empty();
         self.status.sample_rate = sample_rate;
-        self.note(format!("open_output {device}"));
         Ok(())
     }
 
