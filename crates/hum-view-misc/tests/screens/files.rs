@@ -360,7 +360,7 @@ fn any_file_is_offered_as_raw_sound_and_its_format_can_be_chosen() {
 }
 
 #[test]
-fn a_typed_file_is_shown_before_it_is_imported() {
+fn a_typed_sound_is_imported_with_one_enter_and_a_file_of_another_kind_is_shown_first() {
     let folder = Folder::new("sounds");
     folder.dir("here");
     let file = folder.file("there/a.wav", &wav(800));
@@ -368,8 +368,14 @@ fn a_typed_file_is_shown_before_it_is_imported() {
     ctrl(&mut h, 'l');
     h.type_text("../there/a.wav");
     h.press(Key::Enter);
+    assert_eq!(chosen(&mut h), Some((file, None)));
+    let file = folder.file("there/a.bin", &wav(800));
+    let mut h = ask(IMPORT, &folder.path().join("here"));
+    ctrl(&mut h, 'l');
+    h.type_text("../there/a.bin");
+    h.press(Key::Enter);
     settle(&mut h);
-    assert!(h.actions.is_empty() && h.shows("0.10 s"));
+    assert!(h.actions.is_empty() && h.shows("a.bin") && h.shows("0.10 s"));
     h.press(Key::Enter);
     assert_eq!(chosen(&mut h), Some((file, None)));
 }

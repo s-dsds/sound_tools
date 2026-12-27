@@ -454,9 +454,10 @@ impl Browser {
             return self.take(&path);
         }
         if path.is_file() && self.purpose != Purpose::Folder {
-            // An import shows and reads the file first if it lies elsewhere, or might not be a sound.
-            if self.purpose == Purpose::Import && Some(&path) != self.entry_path().as_ref() {
-                self.all |= !SOUNDS.iter().any(|ending| path.extension().is_some_and(|e| e.eq_ignore_ascii_case(ending)));
+            // An import shows and reads the file first if it might not be a sound, or is to be read as raw bytes.
+            let is_sound = SOUNDS.iter().any(|ending| path.extension().is_some_and(|e| e.eq_ignore_ascii_case(ending)));
+            if self.purpose == Purpose::Import && (!is_sound || self.raw_on) && Some(&path) != self.entry_path().as_ref() {
+                self.all |= !is_sound;
                 self.go_beside(&path);
                 self.zone = Zone::Files;
                 self.reset_field();
