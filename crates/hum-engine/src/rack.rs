@@ -375,6 +375,24 @@ impl Rack {
         }
     }
 
+    /// Files that were read in the background are there now, or could not be read.
+    pub fn sounds_arrived(&mut self, world: &mut World) {
+        let arrived = world.pool.arrived();
+        let Some(song) = self.song.clone().filter(|_| !arrived.is_empty()) else { return };
+        for sample in &song.samples {
+            let path = world.pool.path(sample);
+            let Some((_, why)) = arrived.iter().find(|(arrived, _)| *arrived == path) else { continue };
+            world.news.push(match why {
+                None => Happened::SampleReady(sample.id),
+                Some(why) => {
+                    self.tapes.is_broken(sample.id, why.clone());
+                    Happened::SampleFailed { sample: sample.id, why: why.clone() }
+                }
+            });
+        }
+        self.tapes.refresh(&song, world);
+    }
+
     /// Returns the order's number.
     pub fn order(&mut self, order: Order) -> u64 {
         self.orders.send(order)

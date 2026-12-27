@@ -1,7 +1,9 @@
 //! The audio thread's side of the engine: a song that plays, whoever asks for the frames.
 
 use crate::late::Waiting;
+use crate::midi::{Midi, Now};
 use crate::orders::{Inbox, Order, Said, Worn, NO_PATTERN};
+use crate::voices::Voices;
 use crate::wiring::{fader, node};
 use hum_graph::{Graph, NodeDevice, NodeId};
 use hum_seq::{Player, Sink};
@@ -24,6 +26,10 @@ pub struct Playback {
     inbox: Inbox,
     /// What the song has to say to machines that get their sound late.
     waiting: Waiting,
+    voices: Voices,
+    midi: Midi,
+    /// To be answered with the next frame.
+    mark: Option<u64>,
     /// A pattern plays by itself: the tapes keep still, which play the song's clips.
     alone: Arc<AtomicBool>,
     sample_rate: f64,
@@ -55,7 +61,7 @@ impl Sink for Machines<'_> {
 
 impl Playback {
     pub(crate) fn new(player: Player, graph: Graph, inbox: Inbox, alone: Arc<AtomicBool>, sample_rate: f64, max_frames: usize) -> Self {
-        Self { player, graph, inbox, waiting: Waiting::default(), alone, sample_rate, max_frames }
+        Self { player, graph, inbox, waiting: Waiting::default(), voices: Voices::default(), midi: Midi::new(), mark: None, alone, sample_rate, max_frames }
     }
 
     pub fn sample_rate(&self) -> f64 {
@@ -80,11 +86,13 @@ impl Playback {
         while at < frames {
             at += self.piece(frames - at, &mut left[at..], &mut right[at..]);
         }
+        self.voices.play(&mut left[..frames], &mut right[..frames], &mut self.inbox);
         self.report(frames > 0);
     }
 
     /// The same for the callback of a sound card.
     pub fn fill(&mut self, block: &mut audio_io::Block) {
+        self.midi.take_in(block.time());
         let mut channels = block.split();
         match (channels.next(), channels.next()) {
             (Some(left), Some(right)) => self.process(left, right),
@@ -132,11 +140,35 @@ impl Playback {
         frames.ceil().max(0.0) as u64
     }
 
+    /// Carries out what was ordered, and takes over from another playback what does not belong to a song.
+    pub(crate) fn take_over(&mut self, other: &mut Self) {
+        other.obey();
+        std::mem::swap(&mut self.midi, &mut other.midi);
+        self.midi.start_over();
+    }
+
+    /// Passes over what came from MIDI devices while nobody played.
+    pub(crate) fn skip_midi(&mut self) {
+        self.obey();
+        self.midi.start_over();
+    }
+
     /// Plays on as far as the song goes on evenly.
     fn piece(&mut self, most: usize, left: &mut [f32], right: &mut [f32]) -> usize {
         let most = most.min(self.max_frames);
         let mut machines = Machines { graph: &mut self.graph, waiting: &mut self.waiting, except: None };
         let segment = self.player.segment(most, &mut machines);
+        let song = &segment.transport;
+        self.midi.play(segment.frames, &mut Now {
+            song,
+            sample_rate: self.sample_rate,
+            send: &mut |machine, event| machines.event(machine, event),
+            say: &mut |said| self.inbox.say(said),
+        });
+        if let Some(number) = self.mark.take() {
+            let beat = song.playing.then_some(song.position_beats);
+            self.inbox.say(Said::Mark { number, frame: self.graph.now(), beat, tempo: song.tempo });
+        }
         self.waiting.hand_over(&mut self.graph, segment.frames);
         self.alone.store(self.player.audition().is_some(), Relaxed);
         self.graph.process(segment.frames, &segment.transport, left, right);
@@ -184,7 +216,34 @@ impl Playback {
                     }
                 }
                 Order::Fader { cable, gain } => machines.cable_gain(cable, 0, gain),
-                Order::Hush => self.graph.reset(),
+                Order::Routes(mut routes) => {
+                    std::mem::swap(&mut routes, &mut self.midi.routes);
+                    self.inbox.give_back(Worn::Routes(routes));
+                }
+                Order::Listen(mut receiver) => {
+                    std::mem::swap(&mut *receiver, &mut self.midi.receiver);
+                    self.inbox.give_back(Worn::Listen(receiver));
+                }
+                Order::Unplugged(source) => {
+                    self.midi.unplugged(source, &mut Now {
+                        song: &self.player.transport(),
+                        sample_rate: self.sample_rate,
+                        send: &mut |machine, event| machines.event(machine, event),
+                        say: &mut |said| self.inbox.say(said),
+                    });
+                }
+                Order::Mark(number) => self.mark = Some(number),
+                Order::Audition(voice) => self.voices.begin(voice, &mut self.inbox),
+                Order::Hush => {
+                    self.midi.hush(&mut Now {
+                        song: &self.player.transport(),
+                        sample_rate: self.sample_rate,
+                        send: &mut |machine, event| machines.event(machine, event),
+                        say: &mut |said| self.inbox.say(said),
+                    });
+                    self.graph.reset();
+                    self.voices.begin(None, &mut self.inbox);
+                }
             }
         }
     }
@@ -196,6 +255,7 @@ impl Playback {
         dial.playing.store(self.player.is_playing(), Relaxed);
         dial.beat.store(song.position_beats.to_bits(), Relaxed);
         dial.tempo.store(song.tempo.to_bits(), Relaxed);
+        dial.frame.store(self.graph.now(), Relaxed);
         let audition = self.player.audition();
         dial.pattern.store(audition.map_or(NO_PATTERN, |(pattern, _)| pattern.0), Relaxed);
         dial.row.store(audition.map_or(0.0, |(_, row)| row).to_bits(), Relaxed);

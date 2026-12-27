@@ -3,15 +3,19 @@
 //! Two instruments of ours for eight bars, one of them through an effect of ours, with a value column and an envelope.
 //! The plugins are those built along with this program, after `cargo build --release -p hum-engine --examples`; other
 //! folders or files can be named after the sound file.
+//!
+//! With `--load` instead of the sound file it is played as with a sound card, but into ALSA's `null`, which is silent, and
+//! what is printed is how much of the time there is the playing takes.
 
 mod common;
 
 use hum_engine::Engine;
-use hum_link::{Link, Point, Render};
+use hum_link::{Link, Play, Point, Render};
 use hum_song::{Builder, EnvTarget, MachineId, Shape, Song, TrackSpec};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 const RATE: u32 = 48_000;
 
@@ -70,10 +74,13 @@ fn neighbours() -> Vec<PathBuf> {
 
 fn run() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1).map(PathBuf::from);
-    let file = args.next().ok_or("tone WAV [PLUGINS...]")?;
+    let file = args.next().ok_or("tone WAV|--load [PLUGINS...]")?;
     let named: Vec<PathBuf> = args.collect();
     let mut engine = common::engine(if named.is_empty() { neighbours() } else { named }, RATE);
     let song = Arc::new(song(&mut engine)?);
+    if file.as_os_str() == "--load" {
+        return measure(&mut engine, &song);
+    }
     let what = Render {
         pattern: None,
         from: 0.0,
@@ -87,6 +94,25 @@ fn run() -> Result<(), String> {
         song,
     };
     common::render(&mut engine, &what).map(|_| ())
+}
+
+fn measure(engine: &mut Engine, song: &Arc<Song>) -> Result<(), String> {
+    const FRAMES: u32 = 256;
+    engine.set_song(song);
+    engine.open_output("null", RATE, FRAMES)?;
+    engine.play(Play::Song { from: 0.0 });
+    let start = Instant::now();
+    let mut loads = Vec::new();
+    while engine.status().beat < song.length() {
+        std::thread::sleep(Duration::from_millis(20));
+        engine.happened(&mut Vec::new());
+        loads.push(engine.status().load);
+    }
+    loads.sort_by(f32::total_cmp);
+    let (middle, most) = (loads[loads.len() / 2], loads[loads.len() - 1]);
+    println!("load with {FRAMES} frames at {RATE} Hz: {:.1} %, at most {:.1} %", 100.0 * middle, 100.0 * most);
+    println!("{:.1} s for {} beats, {} underruns", start.elapsed().as_secs_f64(), song.length(), engine.status().underruns);
+    Ok(())
 }
 
 fn main() -> ExitCode {

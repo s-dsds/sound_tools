@@ -1,14 +1,20 @@
 //! The engine as the rest of the program sees it.
 
+mod link;
+
 use crate::card::{self, Card};
+use crate::devices::Devices;
 use crate::editors::Windows;
 use crate::finder::{Finder, Plugins};
 use crate::orders::{Order, Played, Said};
 use crate::playback::Playback;
 use crate::pool::Pool;
 use crate::rack::{How, Rack, MAX_FRAMES};
+use crate::recorder::{self, Recorder};
+use crate::voices::Voice;
 use crate::world::World;
 use crate::{render, wiring};
+use audio_io::MidiReceiver;
 use hum_editors::Key;
 use hum_graph::{NoteTap, Tap, TapPoint};
 use hum_link::*;
@@ -25,7 +31,7 @@ use std::sync::Arc;
 /// Ids of notes played by hand. The sequencer stays below.
 const FIRST_LIVE_NOTE: i32 = 1 << 30;
 /// Note cables that are listened to at one time. The graph has room for 64 listeners of all kinds.
-const SEEN: usize = 16;
+const SEEN: usize = 48;
 /// To have what was sent arrive.
 const MOST_BLOCKS: usize = 64;
 
@@ -36,6 +42,10 @@ const MOST_BLOCKS: usize = 64;
 ///
 /// The song is played at the rate of the sound card. If that is another one than so far, the plugins are loaded once
 /// more, with all that they hold; their windows close.
+///
+/// Until a card is opened for the first time, whoever asks for a sound waits for its file. From then on files are read in
+/// the background, and [`sound`](Link::sound) and [`peaks`](Link::peaks) have nothing to give until
+/// [`Happened::SampleReady`] says so.
 pub struct Engine {
     how: How,
     world: World,
@@ -55,6 +65,18 @@ pub struct Engine {
     /// Notes held by hand: instrument and key, and the machine, key and id they went out with.
     held: HashMap<(u8, u8), (MachineId, NoteAddress)>,
     notes: i32,
+    devices: Devices,
+    recording: Option<Recording>,
+    marks: u64,
+}
+
+struct Recording {
+    recorder: Recorder,
+    point: Point,
+    sample_rate: u32,
+    /// Which [`Said::Mark`] belongs to it, and once it came: frame, beat and tempo.
+    mark: u64,
+    at: Option<(u64, Option<f64>, f64)>,
 }
 
 /// Where the song is.
@@ -87,6 +109,9 @@ impl Engine {
             seen: Vec::new(),
             held: HashMap::new(),
             notes: 0,
+            devices: Devices::default(),
+            recording: None,
+            marks: 0,
         }
     }
 
@@ -117,6 +142,21 @@ impl Engine {
     /// for them. A render has this taken off already.
     pub fn latency(&self) -> u32 {
         self.rack.latency(Point::Master)
+    }
+
+    /// Listens to the MIDI devices from now on, also to those that are plugged in later. Not done by itself: a program
+    /// that only renders has no use for them.
+    pub fn open_midi(&mut self) -> Result<()> {
+        if let Some(receiver) = self.devices.open()? {
+            self.listen(receiver);
+        }
+        Ok(())
+    }
+
+    /// Plays what comes out of this receiver, as [`open_midi`](Self::open_midi) does with the devices.
+    pub fn listen(&mut self, receiver: MidiReceiver) {
+        self.rack.order(Order::Listen(Box::new(Some(receiver))));
+        self.settle();
     }
 
     /// Hands the playback out, to be called by an audio thread. None if it is out already. Meanwhile the engine counts
@@ -189,8 +229,14 @@ impl Engine {
         self.how.sample_rate = sample_rate;
         let (rack, playback) = Rack::new(self.how, None);
         let old = std::mem::replace(&mut self.rack, rack);
-        if let Some(playback) = self.playback.replace(playback) {
-            old.dismantle(playback, &mut self.world);
+        if let Some(mut before) = self.playback.replace(playback) {
+            self.playback.iter_mut().for_each(|playback| playback.take_over(&mut before));
+            old.dismantle(before, &mut self.world);
+        }
+        if let Some(recording) = &mut self.recording {
+            // Its file has one rate, and keeps what it has.
+            _ = recording.recorder.finish();
+            self.world.news.push(Happened::Message("the recording has ended, for the sample rate is another one now".to_owned()));
         }
         self.held.clear();
         self.seen.clear();
@@ -211,9 +257,43 @@ impl Engine {
         }
     }
 
+    /// Tells the audio thread where notes from MIDI devices go, if that has changed.
+    fn route(&mut self) {
+        if let Some(routes) = self.rack.song().and_then(|song| self.devices.new_routes(song)) {
+            self.rack.order(Order::Routes(Box::new(routes)));
+            self.settle();
+        }
+    }
+
+    fn watch_devices(&mut self) {
+        let Some(gone) = self.devices.changes() else { return };
+        for source in gone {
+            self.rack.order(Order::Unplugged(source));
+        }
+        self.route();
+        self.world.news.push(Happened::SourcesChanged);
+    }
+
+    fn watch_recording(&mut self) {
+        let Some(Recording { recorder, .. }) = &mut self.recording else { return };
+        let lost = recorder.newly_lost();
+        if lost > 0 {
+            let why = format!("the disk is too slow: {lost} frames are missing in the recording");
+            self.world.news.push(Happened::Message(why));
+        }
+        if let Some(why) = recorder.broke_off() {
+            self.world.news.push(Happened::Message(format!("the recording has ended: {why}")));
+        }
+    }
+
     /// Tells the program what the audio thread said.
     fn hear(&mut self) {
         while let Some(said) = self.rack.hear() {
+            if let Said::Mark { number, frame, beat, tempo } = said {
+                let recording = self.recording.as_mut().filter(|recording| recording.mark == number);
+                recording.into_iter().for_each(|recording| recording.at = Some((frame, beat, tempo)));
+                continue;
+            }
             self.world.news.push(match said {
                 Said::Note { played: Played { instrument, key }, velocity: Some(velocity), beat } => {
                     Happened::NotePlayed { instrument, key, velocity, beat }
@@ -221,6 +301,10 @@ impl Engine {
                 Said::Note { played: Played { instrument, key }, velocity: None, beat } => {
                     Happened::NoteReleased { instrument, key, beat }
                 }
+                Said::Controller { source, channel, number, value } => {
+                    Happened::Controller { source: source.0, channel, number, value }
+                }
+                Said::Mark { .. } => continue,
             });
         }
     }
@@ -235,288 +319,6 @@ fn tap_point(song: Option<&Arc<Song>>, point: Point) -> TapPoint {
         Point::Machine { machine, port } => TapPoint::Output { node: wiring::node(machine), port },
         Point::Cable(cable) => TapPoint::Cable(wiring::key(cable)),
     }
-}
-
-impl Link for Engine {
-    fn as_any(&mut self) -> &mut dyn std::any::Any {
-        self
-    }
-
-    fn set_song(&mut self, song: &Arc<Song>) {
-        self.rack.follow(song, &mut self.world);
-        self.settle();
-    }
-
-    fn capture(&mut self, song: &mut Song) {
-        self.settle();
-        self.rack.capture(song);
-    }
-
-    fn plugins(&self) -> Vec<PluginChoice> {
-        self.world.finder.choices()
-    }
-
-    fn rescan(&mut self) -> Result<usize> {
-        let (count, wrong) = self.world.finder.search();
-        self.world.news.extend(wrong.into_iter().map(Happened::Message));
-        self.rack.retry(&mut self.world);
-        self.settle();
-        Ok(count)
-    }
-
-    fn template(&mut self, format: &str, id: &str) -> Result<Template> {
-        self.world.finder.template(format, id)
-    }
-
-    fn param_text(&mut self, target: ParamTarget, plain: f64) -> Option<String> {
-        self.rack.plugin(target.machine)?.param_text(target.param, plain)
-    }
-
-    fn sounds(&mut self, machine: MachineId) -> Vec<(String, String)> {
-        let sounds = self.rack.plugin(machine).map_or(&[][..], |plugin| plugin.sounds());
-        sounds.iter().map(|sound| (sound.group.clone(), sound.name.clone())).collect()
-    }
-
-    fn load_sound(&mut self, machine: MachineId, index: usize) -> Result<()> {
-        self.rack.load_sound(machine, index)?;
-        self.settle();
-        Ok(())
-    }
-
-    fn has_editor(&self, machine: MachineId) -> bool {
-        self.rack.plugin(machine).is_some_and(|plugin| plugin.has_embedded_editor())
-    }
-
-    fn open_editor(&mut self, machine: MachineId) -> Result<()> {
-        let song = self.rack.song().cloned();
-        let name = song.as_ref().and_then(|song| song.machine(machine)).map_or("", |machine| &machine.name);
-        let plugin = self.rack.plugin_mut(machine).ok_or("this machine is no plugin that runs")?;
-        self.world.windows.open(machine, name, plugin)
-    }
-
-    fn close_editor(&mut self, machine: MachineId) {
-        if let Some(plugin) = self.rack.plugin_mut(machine) {
-            self.world.windows.close(machine, plugin);
-        }
-    }
-
-    fn status(&self) -> Status {
-        let Place { playing, beat, pattern } = self.place();
-        let stats = self.card.as_ref().map(Card::stats).unwrap_or_default();
-        Status {
-            running: self.playback.is_none(),
-            playing,
-            beat,
-            tempo: self.rack.dial().tempo(),
-            pattern,
-            sample_rate: self.how.sample_rate as u32,
-            load: stats.load.average,
-            underruns: u32::try_from(stats.underruns).unwrap_or(u32::MAX),
-            recording: None,
-        }
-    }
-
-    fn play(&mut self, what: Play) {
-        self.settle();
-        let place = self.place();
-        let song = self.rack.song().cloned();
-        let soon = match what {
-            Play::Song { from } => (self.rack.play_song(from), Place { playing: true, beat: from.max(0.0), pattern: None }),
-            Play::Pattern { pattern, from_row, looped } => {
-                let Some((song, found)) = song.as_ref().and_then(|song| Some((song, song.pattern(pattern)?))) else { return };
-                let row = f64::from(from_row % found.rows.max(1));
-                let beat = row / f64::from(song.lpb_of(found).max(1));
-                if place.pattern.is_none() {
-                    self.song_beat = place.beat;
-                }
-                let order = self.rack.play_pattern(pattern, from_row, looped);
-                (order, Place { playing: true, beat, pattern: Some((pattern, row)), ..place })
-            }
-        };
-        self.soon = Some(soon);
-        self.started = true;
-    }
-
-    fn stop(&mut self) {
-        let place = self.place();
-        self.started = false;
-        let order = self.rack.order(Order::Stop);
-        let beat = if place.pattern.is_some() { self.song_beat } else { place.beat };
-        self.soon = Some((order, Place { playing: false, beat, pattern: None }));
-        self.settle();
-    }
-
-    fn seek(&mut self, beat: f64) {
-        let place = self.place();
-        let order = self.rack.seek(beat);
-        if place.pattern.is_none() {
-            self.soon = Some((order, Place { beat: beat.max(0.0), ..place }));
-        } else {
-            // The pattern is not disturbed.
-            self.song_beat = beat.max(0.0);
-        }
-        self.settle();
-    }
-
-    fn note_on(&mut self, instrument: u8, key: u8, velocity: f32) {
-        self.note_off(instrument, key);
-        let song = self.rack.song().cloned();
-        let Some(played) = song.as_ref().and_then(|song| song.instrument(instrument)) else { return };
-        let sounding = i16::from(key) + i16::from(played.transpose);
-        if !(0..=127).contains(&sounding) {
-            return;
-        }
-        let machine = played.machine;
-        self.notes = (self.notes + 1) % (1 << 20);
-        let note = NoteAddress { id: FIRST_LIVE_NOTE + self.notes, ..NoteAddress::key(sounding) };
-        self.held.insert((instrument, key), (machine, note));
-        let velocity = Some(f64::from(velocity.clamp(0.0, 1.0)));
-        self.rack.order(Order::Note { machine, note, velocity, played: Played { instrument, key } });
-    }
-
-    fn note_off(&mut self, instrument: u8, key: u8) {
-        if let Some((machine, note)) = self.held.remove(&(instrument, key)) {
-            self.release(Played { instrument, key }, machine, note);
-        }
-    }
-
-    fn hush(&mut self) {
-        // Let go first: a note that was struck a moment ago may only get to its machine after this.
-        for ((instrument, key), (machine, note)) in std::mem::take(&mut self.held) {
-            self.release(Played { instrument, key }, machine, note);
-        }
-        self.rack.order(Order::Hush);
-    }
-
-    fn follow(&mut self, _instrument: u8) {}
-
-    fn set_param(&mut self, target: ParamTarget, plain: f64) {
-        self.rack.set(target, plain);
-        self.settle();
-    }
-
-    fn param_now(&self, target: ParamTarget) -> Option<f64> {
-        self.rack.value(target)
-    }
-
-    fn level(&mut self, point: Point) -> (f32, f32) {
-        let place = tap_point(self.rack.song(), point);
-        let remote = self.rack.remote();
-        let peak = match place {
-            TapPoint::Cable(cable) => remote.cable_peak(cable),
-            TapPoint::Output { node, port } => remote.output_peak(node, port),
-        };
-        peak.map_or((0.0, 0.0), |[left, right]| (left, right))
-    }
-
-    fn watch(&mut self, slot: usize, point: Option<Point>) {
-        let place = point.map(|point| (point, tap_point(self.rack.song(), point)));
-        let Some(watch) = self.watches.get_mut(slot) else { return };
-        if watch.as_ref().map(|(point, _)| *point) != point {
-            *watch = place.and_then(|(point, place)| Some((point, self.rack.remote().tap(place, self.how.sample_rate as usize)?)));
-        }
-    }
-
-    fn scope(&mut self, slot: usize, out: &mut Vec<[f32; 2]>) {
-        let Some(Some((_, tap))) = self.watches.get_mut(slot) else { return };
-        let start = out.len();
-        out.resize(start + tap.available(), [0.0; 2]);
-        let got = tap.read(&mut out[start..]);
-        out.truncate(start + got);
-    }
-
-    fn notes_seen(&mut self, cable: CableId, out: &mut Vec<NoteSeen>) {
-        let tap = match self.seen.iter().position(|(seen, _)| *seen == cable) {
-            Some(at) => self.seen.remove(at).1,
-            None => {
-                self.seen.drain(..(self.seen.len() + 1).saturating_sub(SEEN));
-                let Some(tap) = self.rack.remote().tap_notes(wiring::key(cable), 1024) else { return };
-                tap
-            }
-        };
-        self.seen.push((cable, tap));
-        let beat = self.rack.dial().beat();
-        let Some((_, tap)) = self.seen.last_mut() else { return };
-        while let Some(passed) = tap.read() {
-            let (note, velocity) = match passed.kind {
-                EventKind::NoteOn { note, velocity } => (note, velocity as f32),
-                EventKind::NoteOff { note, .. } => (note, 0.0),
-                _ => continue,
-            };
-            out.extend(u8::try_from(note.key).ok().map(|key| NoteSeen { key, velocity, beat }));
-        }
-    }
-
-    fn happened(&mut self, out: &mut Vec<Happened>) {
-        self.watch_card();
-        self.rack.tend(&mut self.world);
-        self.hear();
-        out.append(&mut self.world.news);
-    }
-
-    fn sound(&mut self, sample: SampleId) -> Option<Arc<SampleData>> {
-        let song = self.rack.song()?.clone();
-        self.world.pool.data(song.sample(sample)?).ok()
-    }
-
-    fn peaks(&mut self, sample: SampleId) -> Option<Arc<Peaks>> {
-        let song = self.rack.song()?.clone();
-        self.world.pool.peaks(song.sample(sample)?)
-    }
-
-    fn audition(&mut self, _sound: Arc<SampleData>, _frames: Range<usize>, _looped: bool) {}
-
-    fn audition_stop(&mut self) {}
-
-    fn render(&mut self, what: &Render, progress: &mut dyn FnMut(f32) -> bool) -> Result<Rendered> {
-        render::render(what, &mut self.world, progress)
-    }
-
-    fn record_start(&mut self, _point: Point, _file: &Path) -> Result<()> {
-        Err("Hum cannot record yet".to_owned())
-    }
-
-    fn record_stop(&mut self) -> Result<Recorded> {
-        Err("nothing is being recorded".to_owned())
-    }
-
-    fn outputs(&self) -> Vec<(String, String)> {
-        card::devices()
-    }
-
-    fn open_output(&mut self, device: &str, sample_rate: u32, period_frames: u32) -> Result<()> {
-        // First, for it may be the same one, which plays for one at a time.
-        self.close_card();
-        if self.playback.is_none() {
-            return Err("something else than a sound card plays the song".to_owned());
-        }
-        if device.is_empty() {
-            self.stop();
-            return Ok(());
-        }
-        let mut card = match Card::open(device, sample_rate, period_frames) {
-            Ok(card) => card,
-            Err(why) => {
-                self.stop();
-                return Err(why);
-            }
-        };
-        let rate = f64::from(card.negotiated().sample_rate);
-        if rate != self.how.sample_rate {
-            self.start_over(rate);
-        }
-        if let Some(playback) = self.playback.take() {
-            card.play(playback);
-        }
-        self.card = Some(card);
-        Ok(())
-    }
-
-    fn sources(&self) -> Vec<Source> {
-        Vec::new()
-    }
-
-    fn connect_source(&mut self, _id: u32, _on: bool) {}
 }
 
 impl Drop for Engine {
