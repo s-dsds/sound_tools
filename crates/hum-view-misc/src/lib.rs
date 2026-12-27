@@ -8,44 +8,23 @@
 //! * [`MessagesView`]: everything the status line has shown.
 //! * [`top_line`] and [`status_line`].
 
+mod clock;
+mod commands;
+mod files;
+mod form;
+mod look;
 mod settings;
 
+pub use files::{FilesView, SONG_ENDING};
 pub use settings::Settings;
 
 use hum_link::Status;
 use hum_screen::input::KeyEvent;
 use hum_screen::{Align, Cells, Color, Screen, Theme};
 use hum_song::Song;
-use hum_ui::{Ctx, FileRequest, HelpLine, Session, View};
-use std::path::{Path, PathBuf};
+use hum_ui::{Ctx, HelpLine, Session, View};
+use std::path::PathBuf;
 
-/// Choosing a file. The program calls [`FilesView::ask`] and then shows this screen; the answer is `Action::Chosen` or `Action::Back`.
-#[derive(Default)]
-pub struct FilesView {}
-
-impl FilesView {
-    pub fn new() -> Self {
-        Self::default()
-    }
-}
-
-impl View for FilesView {
-    fn title(&self) -> &'static str {
-        "Files"
-    }
-
-    fn draw(&mut self, ctx: &mut Ctx, screen: &mut Screen, area: Cells) {
-        screen.print_in(area.line(area.row + area.rows / 2), Align::Center, "Files: not built yet", ctx.theme.dim, Color::NONE);
-    }
-
-    fn key(&mut self, _ctx: &mut Ctx, _event: &KeyEvent) -> bool {
-        false
-    }
-
-    fn help(&self) -> Vec<HelpLine> {
-        Vec::new()
-    }
-}
 /// The song's own settings.
 #[derive(Default)]
 pub struct SongView {}
@@ -154,13 +133,6 @@ impl View for MessagesView {
         Vec::new()
     }
 }
-impl FilesView {
-    /// What the next visit is for, and the folder to start in (none: where the last visit ended).
-    pub fn ask(&mut self, request: FileRequest, start: Option<&Path>) {
-        let _ = (request, start);
-    }
-}
-
 impl HelpView {
     /// The key table to show: the title of the screen it belongs to, its lines, and the lines for the keys that
     /// work everywhere.
