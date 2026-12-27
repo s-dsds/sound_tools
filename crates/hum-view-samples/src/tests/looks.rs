@@ -16,6 +16,31 @@ fn the_numbers_tell_places_levels_and_the_loop() {
 }
 
 #[test]
+fn a_selected_slice_is_the_current_one_though_the_cursor_is_at_its_end() {
+    let mut h = one(4000);
+    h.ws.edit("Slices", |song| Ok(song.sample_mut(song.samples[0].id).unwrap().slices = vec![1000, 2000])).unwrap();
+    select(&mut h, 1000..2000);
+    assert!(h.shows("Slice    2"));
+    keys(&mut h, "Ctrl+D");
+    assert!(h.shows("Slice    3"), "without one it is the slice at the cursor");
+}
+
+#[test]
+fn loudness_is_not_told_of_a_part_too_short_for_it() {
+    let mut h = harness(&[vec![wave(4000)]]);
+    assert!(h.shows("LUFS"));
+    select(&mut h, 100..400);
+    assert!(h.shows("Loudness too short") && !h.shows("LUFS"));
+}
+
+#[test]
+fn a_small_screen_names_its_numbers_too() {
+    let mut h = one(4000);
+    h.screen.resize(1280, 720);
+    assert!(h.shows("Fades    line") && h.shows("Stretch  music"));
+}
+
+#[test]
 fn the_title_tells_what_the_sample_is() {
     let mut h = harness(&[vec![ramp(2500), ramp(2500)]]);
     assert!(h.text().contains("01 Break  Break.wav   1000 Hz   stereo   2.500 s"));
