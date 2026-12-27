@@ -90,6 +90,7 @@ pub fn set_tool() -> Tool {
                 "beats_per_bar": {"type": "integer", "minimum": 1, "maximum": 255},
                 "volume": {"type": "string", "description": "Of the whole song, in dB: \"-3 dB\""},
                 "loop": {"type": "string", "description": "\"b5 b9 on\" repeats bars 5 to 8 while playing; \"off\""},
+                "tidy": {"type": "boolean", "description": "true puts the boxes of the machine view in order and keeps them so. Only if the user asks: it moves what they placed by hand"},
                 "markers": {"type": "string", "description": "One in a line: a time and a name, \"b17 Drop\"; \"b17 remove\" takes one away"}
             }),
             &[],
@@ -101,7 +102,7 @@ pub fn set_tool() -> Tool {
 }
 
 fn run_set(ws: &mut Workspace, value: &Value) -> Result<Reply, String> {
-    let names: Vec<&str> = SETTINGS.into_iter().chain(["loop", "markers"]).collect();
+    let names: Vec<&str> = SETTINGS.into_iter().chain(["loop", "tidy", "markers"]).collect();
     let args = Args::new(value, &names)?;
     change(ws, &args, "Song settings", |ws| {
         ws.edit_linked("Song settings", |song, mut link| {
@@ -114,6 +115,10 @@ fn run_set(ws: &mut Workspace, value: &Value) -> Result<Reply, String> {
             if let Some(text) = args.text("loop")? {
                 read_loop(song, &text)?;
                 changed.push("loop".into());
+            }
+            if args.flag("tidy")? == Some(true) {
+                song.tidy_up();
+                changed.push("the machine view in order".into());
             }
             for (number, line) in (1..).zip(args.text("markers")?.unwrap_or_default().lines()).filter(|(_, line)| !line.trim().is_empty()) {
                 let line = line.trim().strip_prefix("marker ").unwrap_or(line.trim());

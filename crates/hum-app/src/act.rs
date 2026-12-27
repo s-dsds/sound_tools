@@ -327,7 +327,7 @@ impl App {
 /// Whether a deed can keep the program busy for longer than a moment. A recording begins and ends at once.
 fn takes_long(deed: &Deed) -> bool {
     match deed {
-        Deed::NewSong | Deed::RecordStart(_) | Deed::RecordStop => false,
+        Deed::NewSong | Deed::RecordStart(_) | Deed::RecordStop | Deed::Tidy => false,
         Deed::StoreSound { sound, .. } => sound.frames() * sound.channels().len() > LONG_SOUND,
         _ => true,
     }

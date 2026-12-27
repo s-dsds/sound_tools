@@ -122,8 +122,7 @@ pub(crate) fn slices(layer: &mut Layer, sample: &Sample, base: Option<u8>) -> Re
 pub(crate) fn add(song: &mut Song, made: Prepared) -> Result<Made, String> {
     let name = song.free_machine_name(&made.name);
     let Template { plugin, ports, params } = made.template;
-    // To the right of what is there, in the second row.
-    let place = (song.machines.iter().map(|machine| machine.place.0).max().unwrap_or(0) + 24, 6);
+    let place = crate::text::machine::free_place(song, true);
     let machine = song.add_plugin(&name, plugin, ports, params, place)?;
     if song.machine(machine).is_some_and(|machine| !machine.ports.audio_out.is_empty()) {
         song.connect_audio(machine, song.master_id())?;
