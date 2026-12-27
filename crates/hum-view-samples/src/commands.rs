@@ -32,6 +32,7 @@ pub enum Cmd {
     Flatter,
     Channels,
     Units,
+    Numbers,
     // Selecting.
     SelectAll,
     SelectNone,
@@ -207,6 +208,7 @@ pub const TABLE: &[Row] = &[
     row(LOOK, "Shift+Down", "Flatter wave", Cmd::Flatter, Sound),
     row(LOOK, "Alt+O", "One wave or both channels", Cmd::Channels, Sample),
     row(LOOK, "Alt+U", "Ruler in seconds or beats", Cmd::Units, Sample),
+    row(LOOK, "Alt+S", "More of the numbers below, in a small window", Cmd::Numbers, Sample),
     row(SELECT, "Ctrl+A", "Everything", Cmd::SelectAll, Sound),
     row(SELECT, "Ctrl+D", "Nothing", Cmd::SelectNone, Sound),
     row(SELECT, "Ctrl+E", "The slice at the cursor", Cmd::SelectSlice, Sound),
@@ -304,6 +306,7 @@ const MORE: &[(&str, &str, &str)] = &[
     ("Mouse", "Double click", "Select the slice"),
     ("Mouse", "Wheel", "Zoom; with Shift scroll, with Ctrl taller and flatter"),
     ("Mouse", "Drag the overview", "Scroll"),
+    ("Mouse", "Wheel on the numbers", "More of them, in a small window"),
     ("Mouse", "Right button", "All commands (as Esc)"),
 ];
 

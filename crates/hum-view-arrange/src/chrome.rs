@@ -253,9 +253,11 @@ impl ArrangeView {
             ("Row", self.step.name(), theme.text),
             ("Loop", looped, if song.loop_on { theme.live } else { theme.faint }),
         ];
-        facts_line(screen, theme, scene.layout.title, "Arrangement", &facts);
+        let end = facts_line(screen, theme, scene.layout.title, "Arrangement", &facts);
         let right = if scene.layout.across { "time runs right" } else { "time runs down" };
-        screen.print_right(scene.layout.title.right() - 1, scene.layout.title.row, right, theme.faint, theme.panel);
+        if end + right.len() as i32 + 1 < scene.layout.title.right() {
+            screen.print_right(scene.layout.title.right() - 1, scene.layout.title.row, right, theme.faint, theme.panel);
+        }
     }
 
     fn draw_info(&self, scene: &Scene, link: &mut dyn Link, screen: &mut Screen) {
@@ -317,18 +319,19 @@ impl ArrangeView {
     }
 }
 
-/// A bar with a name, then labels and their values.
-fn facts_line(screen: &mut Screen, theme: &Theme, cells: Cells, name: &str, facts: &[(&str, String, Color)]) {
+/// A bar with a name, then labels and their values, as many as have room. Gives the column where the next would begin.
+fn facts_line(screen: &mut Screen, theme: &Theme, cells: Cells, name: &str, facts: &[(&str, String, Color)]) -> i32 {
     screen.fill_cells(cells, ' ', theme.text, theme.panel);
     let mut col = screen.print(cells.col + 1, cells.row, name, theme.text, theme.panel) + 3;
     for (label, value, color) in facts {
         let long = (label.chars().count() + value.chars().count() + 1) as i32;
         if col + long >= cells.right() {
-            return;
+            break;
         }
         if !label.is_empty() {
             col = screen.print(col, cells.row, label, theme.dim, theme.panel) + 1;
         }
         col = screen.print(col, cells.row, value, *color, theme.panel) + 3;
     }
+    col
 }

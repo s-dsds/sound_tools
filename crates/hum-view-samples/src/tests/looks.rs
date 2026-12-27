@@ -40,6 +40,45 @@ fn a_small_screen_names_its_numbers_too() {
     assert!(h.shows("Fades    line") && h.shows("Stretch  music"));
 }
 
+const NUMBERS: [&str; 20] = [
+    "Cursor ", "Start ", "End ", "Length ", "Level ", "Peak ", "Mean ", "Loudness ", "Loop ", "Ctrl+L loops the", "selection", "Root     C-5 +0",
+    "Tempo    120.00", "Fades    line", "Stretch  music", "Mouse    selects", "Copied   nothing", "Tall     x1.0", "Slice    -", "zoom ",
+];
+
+#[test]
+fn a_narrow_window_puts_the_rest_of_the_numbers_below() {
+    let mut h = one(4000);
+    h.screen.resize(1024, 600);
+    let text = h.text();
+    for number in NUMBERS {
+        assert!(text.contains(number), "{number}\n{text}");
+    }
+    assert!(!text.contains("Alt+S"), "nothing is hidden\n{text}");
+}
+
+#[test]
+fn a_very_small_window_leafs_through_the_numbers_and_says_that_there_are_more() {
+    let mut h = one(4000);
+    h.screen.resize(512, 300);
+    let mut seen = String::new();
+    let first = h.text();
+    for page in 1..=4 {
+        let text = h.text();
+        assert!(text.contains(&format!("Alt+S more {page}/4")), "{text}");
+        seen.push_str(&text);
+        keys(&mut h, "Alt+S");
+    }
+    // What has no room is not there, instead of half of it.
+    assert!(first.contains("   zoom ") && first.contains("Esc all commands   ") && !first.contains("Space"), "{first}");
+    for number in NUMBERS {
+        assert!(seen.contains(number), "{number}\n{seen}");
+    }
+    assert_eq!(h.text(), first, "round and round");
+    let (col, row) = h.screen.find("more 1/4").unwrap();
+    h.click(col, row);
+    assert!(h.shows("more 2/4"));
+}
+
 #[test]
 fn the_title_tells_what_the_sample_is() {
     let mut h = harness(&[vec![ramp(2500), ramp(2500)]]);

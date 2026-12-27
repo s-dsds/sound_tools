@@ -1,11 +1,12 @@
 //! Where everything is. Worked out anew for each drawing, and used by the mouse until the next.
 
+use crate::numbers;
 use hum_screen::{Cells, Font, Rect};
 
 /// Columns left of the pictures, for their scales.
 pub const GUTTER: i32 = 5;
-/// Lines of numbers under the wave.
-const INFO: i32 = 4;
+/// Lines of the pictures that the numbers leave alone when they take more than one row of blocks.
+const LEAST: i32 = 14;
 /// Pixels above the wave in which the loop lies.
 pub const BAND: i32 = 7;
 
@@ -26,10 +27,15 @@ pub struct Layout {
 
 impl Layout {
     pub fn new(area: Cells, font: Font) -> Self {
-        let (pool, rest) = area.split_left(if area.cols >= 180 { 42 } else { 35 });
+        let (pool, rest) = area.split_left(match area.cols {
+            180.. => 42,
+            // From here on the numbers need every column there is.
+            110.. => 35,
+            cols => cols * 3 / 10,
+        });
         let (_, editor) = rest.split_left(1);
         let (above, hint) = editor.split_bottom(1);
-        let (above, info) = above.split_bottom(INFO);
+        let (above, info) = above.split_bottom(numbers::lines(editor.cols, above.rows - 1 - LEAST));
         let (_, below) = above.split_top(1);
         let picture = below.split_left(GUTTER).1;
         let high = font.height();
@@ -48,6 +54,12 @@ impl Layout {
             hint,
             menu: (editor.col + GUTTER + 2, editor.row + 6),
         }
+    }
+
+    /// The end of the last line, where it says that there are more numbers.
+    pub fn more(&self) -> Cells {
+        let cols = self.hint.cols.min(17);
+        Cells { col: self.hint.right() - cols, cols, ..self.hint }
     }
 
     /// All pictures with the space between them.

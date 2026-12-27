@@ -353,14 +353,14 @@ impl App {
         if which != from && (glance || !passing) {
             self.behind.push(from);
         }
-        self.switch(which, between);
+        self.switch(which, false, between);
         self.forget_then();
     }
 
     fn back(&mut self) {
         let to = self.behind.pop().unwrap_or(Which::Pattern);
         if to != self.front {
-            self.switch(to, |_| {});
+            self.switch(to, true, |_| {});
         }
         self.forget_then();
     }

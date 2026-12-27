@@ -444,8 +444,8 @@ impl App {
         self.broken.is_none() && self.front(|view, _| view.captures_keys()) == Some(true)
     }
 
-    /// The view goes out of sight and another comes. `between` runs when the old one has left.
-    pub(crate) fn switch(&mut self, which: Which, between: impl FnOnce(&mut Self)) {
+    /// The view goes out of sight and another comes, or comes `back`. `between` runs when the old one has left.
+    pub(crate) fn switch(&mut self, which: Which, back: bool, between: impl FnOnce(&mut Self)) {
         // Whatever is held ends in `leave`: the next view must not hear of it.
         self.front(|view, ctx| view.leave(ctx));
         self.held.clear();
@@ -453,7 +453,7 @@ impl App {
         (self.strikes, self.broken) = (0, None);
         between(self);
         self.front = which;
-        self.front(|view, ctx| view.enter(ctx));
+        self.front(|view, ctx| if back { view.come_back(ctx) } else { view.enter(ctx) });
         self.stale = true;
     }
 

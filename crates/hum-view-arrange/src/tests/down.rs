@@ -121,3 +121,16 @@ fn the_songs_patterns_are_listed_beside_the_lanes() {
     bench.mouse(hum_screen::input::MouseEvent::down(x, y).clicked(2));
     assert_eq!(numbers(&bench, VOICE), [2]);
 }
+
+#[test]
+fn in_a_narrow_window_nothing_lies_over_what_the_title_says() {
+    for width in (512..1100).step_by(8) {
+        let mut bench = down();
+        bench.screen.resize(width, 600);
+        let text = bench.text();
+        let title = text.lines().find(|line| line.contains("Arrangement")).unwrap();
+        let place = title.find("time runs");
+        assert!(place.is_none_or(|at| title[..at].ends_with("  ")), "{width}: {title}");
+        assert!(place.is_none() || title.contains("Loop"), "{width}: {title}");
+    }
+}

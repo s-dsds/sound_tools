@@ -128,6 +128,8 @@ fn writing_over_another_file_is_asked_first_and_no_is_the_answer_at_hand() {
     assert!(h.actions.is_empty(), "nothing was chosen");
     assert!(!h.shows("There is already a file"));
     h.press(Key::Enter);
+    assert!(h.with(|view, _| hum_ui::View::captures_keys(view) && hum_ui::View::close_menu(view)), "a key of the program gives it up");
+    h.press(Key::Enter);
     h.press(Key::Right);
     h.press(Key::Enter);
     assert_eq!(chosen(&mut h), Some((folder.path().join("take 2.hum"), None)));
