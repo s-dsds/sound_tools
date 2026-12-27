@@ -252,9 +252,10 @@ mod tests {
 
     #[test]
     fn a_symbol_stands_for_a_character_if_it_types_one() {
-        let chars = [0x61, 0xe9, 0x0100_20ac, 0xffb7, 0xffab, 0xffbe, 0xff0d, 0x6d1, 0, 0x0110_ffff].map(|symbol| key(symbol).char());
-        let expected = [Some('a'), Some('é'), Some('€'), Some('7'), Some('+'), None, None, None, None, char::from_u32(0x10_ffff)];
-        assert_eq!(chars, expected);
+        let char = |symbol| key(symbol).char();
+        let typing = [0x61, 0xe9, 0x0100_20ac, 0xffb7, 0xffab, 0x0110_ffff].map(char);
+        assert_eq!(typing, ['a', 'é', '€', '7', '+', '\u{10ffff}'].map(Some));
+        assert_eq!([0xffbe, 0xff0d, 0x6d1, 0].map(char), [None; 4]);
     }
 
     #[test]

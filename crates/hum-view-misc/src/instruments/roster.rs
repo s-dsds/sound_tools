@@ -8,7 +8,7 @@ use hum_screen::input::{Key, KeyEvent, Mods, MouseButton, MouseEvent, MouseKind}
 use hum_screen::widgets::{List, ListItem, Meter, Prompt, Reply, ScrollBar, TextPrompt};
 use hum_screen::Rect;
 use hum_song::{Instrument, MachineId, Song};
-use hum_ui::{piano, Ctx, Held, Which};
+use hum_ui::{piano, Ctx, Held, Session, Which};
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,6 +23,8 @@ pub enum Do {
     Higher,
     Lower,
     Machine,
+    OctaveUp,
+    OctaveDown,
 }
 
 const GROUP: &str = "Instruments";
@@ -35,9 +37,12 @@ pub const TABLE: &[Command<Do>] = &[
     command(GROUP, &["Ctrl+N"], "Give it another number", Do::Number),
     command(GROUP, &["Ctrl+Up"], "Move up; its notes follow", Do::Up),
     command(GROUP, &["Ctrl+Down"], "Move down; its notes follow", Do::Down),
-    command(GROUP, &["Alt+Up"], "Play a semitone higher", Do::Higher),
-    command(GROUP, &["Alt+Down"], "Play a semitone lower", Do::Lower),
+    command(GROUP, &["Ctrl+Right"], "Play a semitone higher", Do::Higher),
+    command(GROUP, &["Ctrl+Left"], "Play a semitone lower", Do::Lower),
     command(GROUP, &["Delete"], "Remove from the list", Do::Remove),
+    // As in the pattern editor.
+    command("Playing", &["Alt+Up", "[NumpadMultiply]"], "Piano keys an octave up", Do::OctaveUp),
+    command("Playing", &["Alt+Down", "[NumpadDivide]"], "Piano keys an octave down", Do::OctaveDown),
 ];
 
 pub enum Asking {
@@ -125,7 +130,7 @@ impl Roster {
         let row = Self::row(ctx);
         let last = ctx.song().instruments.len().saturating_sub(1);
         let on = match what {
-            Do::Add => true,
+            Do::Add | Do::OctaveUp | Do::OctaveDown => true,
             Do::Up => row.is_some_and(|row| row > 0),
             Do::Down => row.is_some_and(|row| row < last),
             _ => row.is_some(),
@@ -239,8 +244,11 @@ impl Roster {
 
     pub fn run(&mut self, ctx: &mut Ctx, what: Do) {
         let song = ctx.song().clone();
-        if what == Do::Add {
-            return self.ask_machine(ctx, &song);
+        match what {
+            Do::Add => return self.ask_machine(ctx, &song),
+            Do::OctaveUp => return ctx.session.octave = (ctx.session.octave + 1).min(Session::MAX_OCTAVE),
+            Do::OctaveDown => return ctx.session.octave = ctx.session.octave.saturating_sub(1),
+            _ => {}
         }
         let Some((row, instrument)) = Self::row(ctx).map(|row| (row, &song.instruments[row])) else {
             return ctx.say("The song has no instrument yet. Insert adds one for a machine");
@@ -279,7 +287,7 @@ impl Roster {
                     Ok(())
                 });
             }
-            Do::Up | Do::Down | Do::Add => {}
+            Do::Up | Do::Down | Do::Add | Do::OctaveUp | Do::OctaveDown => {}
         }
     }
 

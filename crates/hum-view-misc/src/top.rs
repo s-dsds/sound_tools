@@ -103,7 +103,7 @@ fn pieces(theme: &Theme, top: &Top) -> Vec<Piece> {
             (format!("● Rec {}", look::length(seconds)), theme.record)
         }
         None if session.record => ("● Rec".into(), theme.record),
-        None => ("○ Rec".into(), theme.faint),
+        None => ("● Rec".into(), theme.faint),
     };
     let instrument = match song.instrument(session.instrument) {
         Some(instrument) => format!("{:02X} {}", instrument.number, fixed(&instrument.name, 14)),

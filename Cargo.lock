@@ -652,6 +652,7 @@ dependencies = [
  "hum-song",
  "hum-ui",
  "sample-kit",
+ "sample-ops",
 ]
 
 [[package]]
@@ -694,6 +695,22 @@ checksum = "0fbe853b403ae61a04233030ae8a79d94975281ed9770a1f9e246732b534b28d"
 dependencies = [
  "bitflags",
  "serde",
+]
+
+[[package]]
+name = "keys"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-plugin",
+ "dsp-kit",
+ "keys-engine",
+ "plugin-host",
+ "plugin-kit",
+ "serde",
+ "serde_json",
+ "ui-kit",
+ "x11rb",
 ]
 
 [[package]]

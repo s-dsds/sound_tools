@@ -14,7 +14,6 @@ const RING: f64 = 1.5;
 const ECHO: f64 = 1.0;
 
 /// The notes that sound because of a key, and what was recorded of them.
-#[derive(Default)]
 pub struct Hand {
     held: Held,
     keys: Vec<(Physical, u8, u8)>,
@@ -25,6 +24,8 @@ pub struct Hand {
     /// From playing a row.
     ringing: Vec<(u8, u8)>,
     ring_until: f64,
+    /// When a note was started last.
+    struck: f64,
     /// The key that went down last.
     pub down: Option<(Physical, Key)>,
 }
@@ -36,6 +37,21 @@ struct Recorded {
     key: u8,
 }
 
+impl Default for Hand {
+    fn default() -> Self {
+        Self {
+            held: Held::default(),
+            keys: Vec::new(),
+            echoes: Vec::new(),
+            recorded: Vec::new(),
+            ringing: Vec::new(),
+            ring_until: 0.0,
+            struck: f64::NEG_INFINITY,
+            down: None,
+        }
+    }
+}
+
 impl Hand {
     /// Starts a note. False if its key was down already.
     pub fn press(&mut self, ctx: &mut Ctx, key: Physical, instrument: u8, midi: u8, velocity: f32) -> bool {
@@ -43,6 +59,7 @@ impl Hand {
             return false;
         }
         self.keys.push((key, instrument, midi));
+        self.struck = ctx.now;
         self.expect(ctx.now, true, instrument, midi);
         true
     }
@@ -65,8 +82,9 @@ impl Hand {
         }
     }
 
-    pub fn sounds(&self) -> bool {
-        !self.ringing.is_empty()
+    /// Something was struck just now, is held, or rings: there is something for the meters to show.
+    pub fn sounds(&self, now: f64) -> bool {
+        !self.ringing.is_empty() || !self.keys.is_empty() || (0.0..ECHO).contains(&(now - self.struck))
     }
 }
 
@@ -103,7 +121,7 @@ impl PatternView {
 
     /// Called for every frame: ends a row that has rung long enough.
     pub(crate) fn ring_out(&mut self, ctx: &mut Ctx) {
-        if self.hand.sounds() && ctx.now >= self.hand.ring_until {
+        if !self.hand.ringing.is_empty() && ctx.now >= self.hand.ring_until {
             self.hand.quiet(ctx);
         }
     }

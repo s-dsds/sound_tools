@@ -2,12 +2,12 @@
 
 use crate::commands::{key_of, Cmd};
 use crate::inspector::Selected;
-use crate::plane::Wire;
+use crate::plane::{leave, Wire};
 use crate::{graph, text, MachinesView, Zone};
 use hum_link::Point;
 use hum_screen::{Align, Border, Cells, Color, Font, Rect, Screen, Theme};
 use hum_song::{Cable, CableKind, Machine, MachineKind, Song};
-use hum_ui::Ctx;
+use hum_ui::{piano, Ctx};
 
 fn ink(theme: &Theme, kind: &CableKind) -> Color {
     match kind {
@@ -26,7 +26,7 @@ impl MachinesView {
         // What is selected is drawn last, over the others.
         let chosen = |wire: &&Wire| selected == Selected::Cable(wire.id);
         for wire in wires.iter().filter(|w| !chosen(w)).chain(wires.iter().filter(chosen)) {
-            if let Some(cable) = graph::cable(song, wire.id) {
+            if let Some(cable) = song.cable(wire.id) {
                 self.draw_wire(screen, theme, wire, cable, selected == Selected::Cable(wire.id), recording == Some(Point::Cable(wire.id)));
             }
         }
@@ -40,8 +40,8 @@ impl MachinesView {
     fn draw_wire(&self, screen: &mut Screen, theme: &Theme, wire: &Wire, cable: &Cable, chosen: bool, recorded: bool) {
         let level = self.levels.cable(wire.id);
         let kind = ink(theme, &cable.kind);
-        // The line gets brighter with what passes.
-        let calm = theme.background.mix(kind, 0.5);
+        // The line gets brighter with what passes, and thicker when that is much.
+        let calm = theme.background.mix(kind, 0.45);
         let color = match () {
             _ if recorded => theme.record,
             _ if chosen => theme.accent,
@@ -49,10 +49,11 @@ impl MachinesView {
             _ => calm.mix(kind, level).mix(theme.text, (level - 0.75).max(0.0)),
         };
         let at = |t: f32| {
-            let (dx, dy) = (wire.to.0 - wire.from.0, wire.to.1 - wire.from.1);
-            ((wire.from.0 + dx * t).round() as i32, (wire.from.1 + dy * t).round() as i32)
+            let (x, y) = wire.at(t);
+            (x.round() as i32, y.round() as i32)
         };
-        let thickness = if chosen { 2 } else { 1 };
+        let loud = !cable.muted && level > 0.7 && !matches!(cable.kind, CableKind::Control { .. });
+        let thickness = if chosen || loud { 2 } else { 1 };
         if cable.muted {
             // In dashes: nothing passes.
             let count = (wire.length() / 10.0).clamp(1.0, 400.0) as i32;
@@ -69,7 +70,7 @@ impl MachinesView {
             return;
         }
         let (long, wide) = if self.plane.small { (5.0, 3.5) } else { (9.0, 5.5) };
-        let (mx, my) = wire.middle();
+        let (mx, my) = wire.arrow;
         let (ux, uy) = ((wire.to.0 - wire.from.0) / length, (wire.to.1 - wire.from.1) / length);
         let corner = |along: f32, aside: f32| ((mx + ux * along - uy * aside).round() as i32, (my + uy * along + ux * aside).round() as i32);
         screen.polygon(&[corner(long, 0.0), corner(-long, wide), corner(-long, -wide)], if chosen || recorded { color } else { kind });
@@ -79,6 +80,15 @@ impl MachinesView {
             let y = my as i32 + if ux.abs() > 0.9 { 10 } else { -2 };
             screen.fill_rect(Rect::new(x, y, 24, 4), theme.raised);
             screen.fill_rect(Rect::new(x, y, (level * 24.0).round() as i32, 4), if level >= 1.0 { theme.accent } else { kind });
+            // What a level alone does not tell: the note, and the value.
+            let words = match &cable.kind {
+                CableKind::Audio { .. } => None,
+                CableKind::Notes { .. } => self.levels.key(wire.id).map(|key| (piano::name(key), theme.background.mix(kind, 0.7 + 0.3 * level))),
+                CableKind::Control { .. } => Some((format!("{:.0}%", level * 100.0), kind)),
+            };
+            if let Some((words, ink)) = words {
+                screen.with_font(Font::Dense, |screen| screen.print_px(x, y + 6, &words, ink, theme.background));
+            }
         }
     }
 
@@ -112,7 +122,13 @@ impl MachinesView {
             screen.print_in(inside.line(0), Align::Left, &machine.name, name, theme.panel);
             let mark = text::mark(machine);
             let color = if machine.muted { theme.faint } else { theme.dim };
-            screen.print_in(inside.line(1), Align::Left, &format!("{mark} {}", text::what(machine)), color, theme.panel);
+            let what = text::what(machine);
+            // Half a word in a small box says less than the kind, or than nothing.
+            let room = inside.cols as usize - 2 - if number.is_some() { 3 } else { 0 };
+            let fits = |what: &&str| !small || what.chars().count() <= room;
+            let what = [&*what, text::kind(machine)].into_iter().find(fits).unwrap_or("");
+            let line = Cells { cols: room as i32 + 2, ..inside.line(1) };
+            screen.print_in(line, Align::Left, &format!("{mark} {what}"), color, theme.panel);
             if let Some(number) = number {
                 screen.print_right(inside.right(), inside.row + 1, &format!(" {number}"), theme.note, theme.panel);
             }
@@ -133,9 +149,16 @@ impl MachinesView {
         let Some(connect) = self.connect else { return };
         let outline = |id| song.machine(id).map(|m| self.plane.outline(m.place));
         let Some(from) = outline(connect.from) else { return };
-        let end = connect.pointer.or(connect.to.and_then(outline).map(|r| (r.center().0, r.y)));
-        if let Some((x, y)) = end {
-            let start = (from.center().0, if y >= from.y { from.bottom() } else { from.y });
+        let middle = |r: Rect| (r.x as f32 + r.w as f32 / 2.0, r.y as f32 + r.h as f32 / 2.0);
+        let whole = |(x, y): (f32, f32)| (x.round() as i32, y.round() as i32);
+        // From edge to edge, so that no name is crossed out.
+        let end = match (connect.pointer, connect.to.and_then(outline)) {
+            (Some(pointer), _) => Some(pointer),
+            (None, Some(to)) => Some(whole(leave(to, middle(to), middle(from)))),
+            _ => None,
+        };
+        if let Some((x, y)) = end.filter(|(x, y)| !from.contains(*x, *y)) {
+            let start = whole(leave(from, middle(from), (x as f32, y as f32)));
             screen.thick_line(start.0, start.1, x, y, 2, theme.accent);
             screen.fill_rect(Rect::new(x - 3, y - 3, 7, 7), theme.accent);
         }
