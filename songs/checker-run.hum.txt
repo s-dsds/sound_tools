@@ -3,9 +3,11 @@
 # a singer who is not there. One melody goes through a note hub to the horns and to a second organ.
 #
 #   hum run songs/checker-run.hum.txt --save FOLDER
+#
+# 92 bars: count-in 1-8, the riff 9-16, verse 17-32, riff 33-40, drum and bass alone 41-48, the build with
+# the hat in sixteenths 49-56, second verse 57-72, riff 73-88 (the organ doubles it from 81), the stop 89-92.
 
 @song_set title="Checker Run" bpm=164 volume=-0.3dB
-@song_save path=/tmp/claude-1000/s/072286526163/scratchpad/daw/out/songs/checker-run/checker-run.hum overwrite=true
 
 @machine_add
 Out type=Strip sound="Glue" "Limiter On"=On "Limiter Drive"=10dB "High Gain"=+2dB "Low Gain"=-1.5dB "Colour On"=On "Colour Shape"=Tape "Colour Drive"=4dB Ceiling=-1.5dB to=Master
@@ -55,6 +57,7 @@ hits Kit C-3 at=70 X.......X.......
 hits Kit:2 D-3 at=70 ....X..o.o..X.XX
 hits Kit:3 F#3 step=2 at=70 x3X5x3..
 hits Kit:4 C#4 at=00 to=08 6.......
+hits Kit:2 D-3 at=3C to=40 .4X8
 
 @pattern_write pattern=Drive rows=128
 hits Kit C-3 to=78 X...9...X...9...
@@ -62,6 +65,7 @@ hits Kit:2 D-3 to=78 ....X.......X...
 hits Kit:3 A#3 step=2 to=78 .6.7.6.7
 hits Kit:4 C#4 at=00 to=08 8.......
 hits Kit:4 C#4 at=40 to=48 6.......
+hits Kit:2 D-3 at=3C to=40 .58X
 hits Kit C-3 at=78 X...X...
 hits Kit:2 D-3 at=78 X.XXooXX
 
@@ -96,6 +100,7 @@ hits Kit C-3 to=70 X.......X.X...6.
 hits Kit:2 D-3 to=70 ....X..o....X.o.
 hits Kit:3 F#3 step=2 to=70 x3X5x3X6x3X5x4X5
 hits Kit:4 D#4 step=4 to=70 7575
+hits Kit:2 D-3 at=3C to=40 8.6X
 hits Kit C-3 at=70 X.......X...X...
 hits Kit:2 D-3 at=70 ....X...X.X.XXXX
 hits Kit:3 F#3 step=2 at=70 x3X5....
@@ -327,5 +332,4 @@ lane Horns: rest 32 beats, Hook, Answer, AnswerTwo, Hook, rest 32 beats, HornPic
 @automation_write target="Section -> Echo" points="b1=off hold b24+2=-9dB hold b25=off hold b40+2=-8dB hold b41=off hold b72+1=-9dB hold b73=off hold"
 @automation_write target="Guitar -> Echo" points="b1=off hold b32+3=-10dB hold b33=off hold b56+3=-8dB hold b57=off hold b90+3=-8dB hold"
 
-@song_save overwrite=true
 @render file=checker-run.wav overwrite=true
