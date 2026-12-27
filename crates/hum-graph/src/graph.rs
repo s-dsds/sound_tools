@@ -5,7 +5,8 @@ use crate::meter::Shared;
 use crate::ramp::Ramp;
 use crate::remote::{devices, Message, TAPS};
 use crate::ring::{Reader, Writer};
-use crate::run::{run, Piece, Tools};
+use crate::crew::Crew;
+use crate::run::{run, Bench, Piece, Tools};
 use crate::stage::{Change, Stage};
 use crate::tap::{Place, TapPoint, TapWriter};
 use crate::{CableKey, NodeDevice, NodeId, Settings};
@@ -86,12 +87,11 @@ impl Graph {
             level_wanted: 1.0,
             now: 0,
             tools: Tools {
-                todo: EventList::with_capacity(4 * settings.events),
-                said: EventList::with_capacity(settings.events),
-                scratch: [(); 2].map(|_| vec![0.0; settings.max_frames].into()),
+                bench: Bench::new(&settings),
                 taps: Vec::with_capacity(TAPS),
                 messages,
                 shared,
+                crew: Crew::new(&settings),
             },
             nowhere: EventList::with_capacity(settings.events),
             expected: Transport::default(),
