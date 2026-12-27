@@ -30,13 +30,13 @@ impl ArrangeView {
             Cmd::ChooseSample => self.ask_sample(ctx),
             Cmd::Louder => self.gain_by(ctx, 1.0),
             Cmd::Softer => self.gain_by(ctx, -1.0),
-            Cmd::Reverse => self.on_sounds(ctx, "Play backwards", |_, audio, _| audio.reverse = !audio.reverse),
+            Cmd::Reverse => self.on_sounds(ctx, "Play backwards", edit::turn),
             Cmd::FadeIn | Cmd::FadeOut => {
                 let song = ctx.ws.song().clone();
                 let clip = self.clip_here(&song, ctx.session).and_then(|id| edit::find_clip(&song, id)).map(|(_, clip)| clip);
                 let Some(clip) = clip else { return ctx.say("There is no clip here") };
-                let into = edit::seconds(&song, (beat - clip.start).clamp(0.0, clip.length));
-                let left = edit::seconds(&song, clip.length) - into;
+                let into = edit::seconds(&song, clip.start, (beat - clip.start).clamp(0.0, clip.length));
+                let left = edit::lasts(&song, clip) - into;
                 let id = clip.id;
                 ctx.edit("Fade", |song| {
                     edit::each_sound(song, &[id], |_, audio, whole| match cmd {
@@ -102,7 +102,7 @@ impl ArrangeView {
                 let Some((from, to)) = around else { return ctx.say("Mark a block first, or set a loop") };
                 (RenderWhat::Range { from, to }, format!("Bars {} to {}", words::place(&song, from), words::place(&song, to)))
             }
-            _ if edit::song_end(&song) <= 0.0 => return ctx.say("The song has no clips yet"),
+            _ if song.length() <= 0.0 => return ctx.say("The song has no clips yet"),
             _ => (RenderWhat::Song, if song.title.is_empty() { "Song".into() } else { song.title.clone() }),
         };
         let tail = if what == RenderWhat::Song { RING } else { 0.0 };
