@@ -5,6 +5,7 @@ use raver_engine::presets;
 use raver_engine::{Patch, PatchError};
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 /// Extension of sound files.
@@ -91,7 +92,18 @@ impl Core {
         let mut sounds: Vec<Sound> =
             factory.map(|(i, p)| Sound { id: SoundId::Factory(i), name: p.patch.name.clone(), group: p.patch.group.clone() }).collect();
         sounds.extend(self.folder.as_deref().map(files).unwrap_or_default());
-        *lock(&self.library) = Arc::new(sounds);
+        let changed = {
+            let mut library = lock(&self.library);
+            let changed = **library != sounds;
+            *library = Arc::new(sounds);
+            changed
+        };
+        if changed {
+            self.sounds_changed.store(true, Ordering::Release);
+            if let Some(notify) = lock(&self.main_thread_notifier).as_ref() {
+                notify();
+            }
+        }
         self.touch();
     }
 

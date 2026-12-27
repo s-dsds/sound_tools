@@ -111,6 +111,21 @@ fn sounds_are_saved_listed_loaded_and_deleted() {
 }
 
 #[test]
+fn the_host_is_to_hear_of_another_list_and_only_of_another() {
+    let folder = Folder::new("told");
+    let core = Core::with_folder(Some(folder.0.clone()));
+    core.take_sounds_changed();
+    let id = core.save_sound("Mine").unwrap();
+    assert!(core.take_sounds_changed() && !core.take_sounds_changed(), "once");
+    core.save_sound("Mine").unwrap();
+    core.rescan();
+    core.load_sound(&id).unwrap();
+    assert!(!core.take_sounds_changed(), "the same names");
+    core.delete_sound(&id).unwrap();
+    assert!(core.take_sounds_changed());
+}
+
+#[test]
 fn the_mailbox_stays_bounded_and_the_mouse_holds_one_key() {
     let core = Core::with_folder(None);
     core.press_pointer(60, 1.0);
