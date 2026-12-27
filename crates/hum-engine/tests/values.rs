@@ -4,7 +4,7 @@ mod common;
 
 use common::*;
 use hum_link::{Link, Play, Point, Render};
-use hum_song::{Builder, EnvTarget, MachineKind, ParamTarget, Point as At, Shape, TrackSpec, Transfer};
+use hum_song::{Builder, EnvTarget, MachineKind, NoteRule, ParamTarget, Point as At, Shape, TrackSpec, Transfer};
 use std::sync::Arc;
 
 const BEAT: usize = 24_000;
@@ -169,4 +169,27 @@ fn the_song_can_be_played_by_hand() {
     // An instrument that is not there.
     engine.note_on(99, 60, 0.5);
     engine.note_off(99, 60);
+}
+
+#[test]
+fn notes_are_seen_on_as_many_cables_as_one_looks_at_one_after_the_other() {
+    let mut engine = engine();
+    let mut b = Builder::new("Seen", 120.0);
+    let hub = b.song.add_machine("Hub", MachineKind::NoteHub, (0, 0)).unwrap();
+    let number = b.instrument(hub);
+    let gates: Vec<_> = (0..70).map(|n| add_gate(&mut engine, &mut b, &format!("Gate {n}"))).collect();
+    let cables: Vec<_> = gates.iter().map(|gate| b.song.connect_notes(hub, *gate, NoteRule::default()).unwrap()).collect();
+    engine.set_song(&Arc::new(b.build()));
+    for cable in cables {
+        let mut seen = Vec::new();
+        engine.notes_seen(cable, &mut seen);
+        assert_eq!(seen, [], "nobody looked before");
+        engine.note_on(number, 60, 0.5);
+        engine.pull(&mut [0.0; 64], &mut [0.0; 64]);
+        engine.note_off(number, 60);
+        engine.pull(&mut [0.0; 64], &mut [0.0; 64]);
+        engine.notes_seen(cable, &mut seen);
+        let seen: Vec<_> = seen.iter().map(|note| (note.key, note.velocity)).collect();
+        assert_eq!(seen, [(60, 0.5), (60, 0.0)]);
+    }
 }

@@ -77,7 +77,11 @@ impl Seat {
 impl Rack {
     /// An empty one, and what plays it. `only` leaves machines out that nobody will hear.
     pub fn new(how: How, only: Option<HashSet<MachineId>>) -> (Self, Playback) {
-        let (remote, graph) = graph(hum_graph::Settings { events: EVENTS, ..hum_graph::Settings::new(how.sample_rate, MAX_FRAMES) });
+        // A device that sleeps through a silence may wake up elsewhere than one that did not, which nobody hears; but a file
+        // is to be the same however the song was cut into blocks.
+        let sleep = how.reading == Reading::Live;
+        let settings = hum_graph::Settings { events: EVENTS, sleep, ..hum_graph::Settings::new(how.sample_rate, MAX_FRAMES) };
+        let (remote, graph) = graph(settings);
         let (orders, inbox) = orders();
         let plan = Arc::new(Plan::compile(&Song::new(), None));
         let alone = Arc::new(AtomicBool::new(false));
@@ -237,6 +241,7 @@ impl Rack {
     /// Passes on values, states and gains that were edited.
     fn change_values(&mut self, old: Option<&Song>, song: &Song, world: &mut World) {
         let Some(old) = old else { return };
+        let obeyed = self.orders.obeyed();
         let playing = self.dial().playing.load(std::sync::atomic::Ordering::Relaxed) && self.dial().audition().is_none();
         for cable in song.cables.iter().filter(|cable| !playing && self.faders.contains(&cable.id)) {
             let gain = wiring::gain(cable);
@@ -252,7 +257,7 @@ impl Rack {
             let edited = machine.params.iter().filter(|param| before.param(param.id).is_none_or(|old| old.value != param.value));
             let edited = edited.map(|param| (param.id, param.value));
             let sets: Vec<(u32, f64)> = match self.seats.get_mut(&machine.id) {
-                Some(Seat::Plugin(hosted)) if before.state != machine.state => match hosted.follow_state(machine) {
+                Some(Seat::Plugin(hosted)) if before.state != machine.state => match hosted.follow_state(machine, obeyed) {
                     Ok(Some(differing)) => differing,
                     Ok(None) => edited.filter(|(id, value)| hosted.wants(*id, *value)).collect(),
                     Err(why) => {
@@ -298,6 +303,27 @@ impl Rack {
         let order = self.orders.send(Order::Set { target, value, itself: true });
         if let Some(Seat::Plugin(hosted)) = self.seats.get_mut(&target.machine) {
             hosted.sent(target.param, value, order);
+        }
+    }
+
+    /// Has a plugin load one of the sounds it brings.
+    pub fn load_sound(&mut self, machine: MachineId, index: usize) -> Result<(), String> {
+        let obeyed = self.orders.obeyed();
+        let Some(Seat::Plugin(hosted)) = self.seats.get_mut(&machine) else {
+            return Err("this machine is no plugin that runs".to_owned());
+        };
+        for (param, value) in hosted.load_sound(index, obeyed)? {
+            self.set(ParamTarget { machine, param }, value);
+        }
+        Ok(())
+    }
+
+    /// Looks for the files of all samples anew: names may lead elsewhere now.
+    pub fn find_sounds(&mut self, world: &mut World) {
+        if let Some(song) = self.song.clone() {
+            world.news.retain(|happened| !matches!(happened, Happened::SampleFailed { .. }));
+            self.tapes.start_over();
+            self.tapes.follow(Some(&song), &song, world);
         }
     }
 
