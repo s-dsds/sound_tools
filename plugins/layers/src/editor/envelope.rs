@@ -504,7 +504,7 @@ impl Editor {
                 self.adsr_end(own, k);
             }
         }
-        for (k, (param, label)) in [(VELOCITY, "Velocity"), (MOD_ATTACK, "Mod att"), (MOD_DECAY, "Mod dec"), (MOD_PITCH, "To pitch")].into_iter().enumerate() {
+        for (k, (param, label)) in [(VELOCITY, "Velocity"), (MOD_ATTACK, "Mod A"), (MOD_DECAY, "Mod D"), (MOD_PITCH, "To pitch")].into_iter().enumerate() {
             self.param_bar(ui, short.column(k, 4, 6.0), param, label);
         }
         ui.p.rect(area, theme.well);

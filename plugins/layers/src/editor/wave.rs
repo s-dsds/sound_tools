@@ -146,18 +146,18 @@ impl Editor {
         bar.take_left(GAP);
         self.choice(ui, bar.take_right(78.0), index, layer.quality, &QUALITIES, |l, q| l.quality = q);
         bar.take_right(GAP);
-        for (label, on, set) in [
+        for (w, label, on, set) in [
             // Off, on, and on with the same length on every key.
-            (if layer.stretch.on && layer.stretch.keep_time { "Same time" } else { "Stretch" }, layer.stretch.on, (|l| {
+            (76.0, if layer.stretch.on && layer.stretch.keep_time { "Same time" } else { "Stretch" }, layer.stretch.on, (|l| {
                 let s = &mut l.stretch;
                 (s.on, s.keep_time) = (!(s.on && s.keep_time), s.on && !s.keep_time);
             }) as fn(&mut Layer)),
-            ("Reverse", layer.reverse, |l| l.reverse = !l.reverse),
-            ("One-shot", layer.trigger == Trigger::OneShot, |l| {
+            (64.0, "Reverse", layer.reverse, |l| l.reverse = !l.reverse),
+            (72.0, "One-shot", layer.trigger == Trigger::OneShot, |l| {
                 l.trigger = if l.trigger == Trigger::Gated { Trigger::OneShot } else { Trigger::Gated };
             }),
         ] {
-            if ui.button_ex(Ui::id(label), bar.take_right(76.0), label, on, accent) {
+            if ui.button_ex(Ui::id(label), bar.take_right(w), label, on, accent) {
                 self.core.edit_layer(index, set);
             }
             bar.take_right(4.0);
@@ -212,7 +212,7 @@ impl Editor {
         // How many hits it finds: turning it cuts anew.
         bar.take_left(4.0);
         let look = Look { label: "Finer", text: &percent(self.sensitivity), bipolar: false };
-        let slide = parts_bar(ui, &mut self.grab, Ui::id("sensitivity"), bar.take_left(74.0), f64::from(self.sensitivity), 0.5, look);
+        let slide = parts_bar(ui, &mut self.grab, Ui::id("sensitivity"), bar.take_left(66.0), f64::from(self.sensitivity), 0.5, look);
         if let Some(v) = slide.value {
             self.sensitivity = v as f32;
         }
