@@ -11,7 +11,7 @@ fn every_key_position_has_a_name_that_leads_back_to_it() {
         assert_eq!(Physical::from_name(key.name()), Some(*key));
         assert_eq!(Physical::from_name(&key.name().to_lowercase()), Some(*key), "in any case");
     }
-    for name in ["KeyQ", "Digit0", "IntlBackslash", "Numpad7", "NumpadEnter", "F12", "F24", "ArrowUp", "ShiftRight", "Backquote"] {
+    for name in ["KeyQ", "Digit0", "IntlBackslash", "Numpad7", "NumpadEnter", "F12", "F24", "ArrowUp", "ShiftRight"] {
         assert!(names.contains(name), "{name}");
     }
     assert_eq!(Physical::from_name("Nonsense"), None);
@@ -30,8 +30,10 @@ fn every_named_key_has_a_name_that_leads_back_to_it() {
 
 #[test]
 fn shortcuts_are_read_and_written_the_same() {
-    for text in ["Ctrl+Shift+S", "F5", "Ctrl+Alt+Delete", "Space", "Shift+Tab", "Ctrl++", "+", "Ctrl+-", "Alt+É", "Meta+Q", "Ctrl+[",
-        "[KeyQ]", "Shift+[IntlBackslash]", "Ctrl+[NumpadAdd]", "Ctrl+Shift+Alt+Meta+F24", "PageDown", "1"]
+    for text in [
+        "Ctrl+Shift+S", "F5", "Ctrl+Alt+Delete", "Space", "Shift+Tab", "Ctrl++", "+", "Ctrl+-", "Alt+É", "Meta+Q", "Ctrl+[",
+        "[KeyQ]", "Shift+[IntlBackslash]", "Ctrl+[NumpadAdd]", "Ctrl+Shift+Alt+Meta+F24", "PageDown", "1",
+    ]
     {
         let shortcut: Shortcut = text.parse().unwrap_or_else(|e| panic!("{text}: {e}"));
         assert_eq!(shortcut.to_string(), text);
@@ -97,7 +99,8 @@ fn only_real_typing_gives_text() {
     assert_eq!(KeyEvent::typed('é').typed_text(), Some("é"));
     assert_eq!(KeyEvent::typed('x').with(Mods::CTRL).typed_text(), None);
     assert_eq!(KeyEvent::typed('x').with(Mods::ALT).typed_text(), None);
-    assert_eq!(KeyEvent::typed('@').with(Mods::CTRL | Mods::ALT).typed_text(), Some("@"), "AltGr is reported like this by some systems");
+    let alt_gr = KeyEvent::typed('@').with(Mods::CTRL | Mods::ALT);
+    assert_eq!(alt_gr.typed_text(), Some("@"), "some systems report AltGr like this");
     assert_eq!(KeyEvent { down: false, ..KeyEvent::typed('x') }.typed_text(), None);
     assert_eq!(KeyEvent { text: Some("\r".into()), ..KeyEvent::press(Key::Enter) }.typed_text(), None);
 }

@@ -100,9 +100,10 @@ impl Theme {
     /// Every colour with its name, for a page that shows or edits them.
     pub fn colors(&self) -> [(&'static str, Color); 15] {
         [
-            ("background", self.background), ("panel", self.panel), ("raised", self.raised), ("grid", self.grid), ("text", self.text),
-            ("dim", self.dim), ("faint", self.faint), ("accent", self.accent), ("on accent", self.on_accent), ("live", self.live),
-            ("audio", self.audio), ("note", self.note), ("control", self.control), ("record", self.record), ("good", self.good),
+            ("background", self.background), ("panel", self.panel), ("raised", self.raised), ("grid", self.grid),
+            ("text", self.text), ("dim", self.dim), ("faint", self.faint), ("accent", self.accent),
+            ("on accent", self.on_accent), ("live", self.live), ("audio", self.audio), ("note", self.note),
+            ("control", self.control), ("record", self.record), ("good", self.good),
         ]
     }
 }

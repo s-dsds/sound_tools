@@ -109,7 +109,8 @@ fn frame_characters_meet_their_neighbours_exactly_where_theirs_begin() {
 /// Reads a corner of the tall font around its centre, so that no line sticks out or stops short.
 #[test]
 fn double_corners_are_closed_and_double_crossings_are_hollow() {
-    let centre = |ch: char| (5..10).map(|y| (1..6).map(|x| if lit(Font::Tall, ch, x, y) { '#' } else { '.' }).collect()).collect::<Vec<String>>();
+    let sign = |ch, x, y| if lit(Font::Tall, ch, x, y) { '#' } else { '.' };
+    let centre = |ch: char| (5..10).map(|y| (1..6).map(|x| sign(ch, x, y)).collect()).collect::<Vec<String>>();
     assert_eq!(centre('╔'), [".....", ".####", ".#...", ".#.##", ".#.#."]);
     assert_eq!(centre('╬'), [".#.#.", "##.##", ".....", "##.##", ".#.#."]);
     assert_eq!(centre('╤'), [".....", "#####", ".....", "#####", "..#.."]);

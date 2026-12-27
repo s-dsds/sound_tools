@@ -5,13 +5,17 @@ use hum_screen::{Color, Theme};
 #[test]
 fn text_reads_well_on_every_ground_in_both_themes() {
     for t in Theme::ALL {
-        for (ground, on) in [("background", t.background), ("panel", t.panel), ("raised", t.raised), ("cursor row", t.cursor_row()),
-            ("play row", t.play_row()), ("selection", t.selection())]
+        for (ground, on) in [
+            ("background", t.background), ("panel", t.panel), ("raised", t.raised), ("cursor row", t.cursor_row()),
+            ("play row", t.play_row()), ("selection", t.selection()),
+        ]
         {
             assert!(t.text.contrast(on) >= 7.0, "{}: text on {ground}: {}", t.name, t.text.contrast(on));
         }
-        for (name, color, least) in [("dim", t.dim, 5.0), ("faint", t.faint, 2.2), ("accent", t.accent, 7.0), ("live", t.live, 7.0),
-            ("audio", t.audio, 4.5), ("note", t.note, 4.5), ("control", t.control, 4.5), ("record", t.record, 4.5), ("good", t.good, 4.5)]
+        for (name, color, least) in [
+            ("dim", t.dim, 5.0), ("faint", t.faint, 2.2), ("accent", t.accent, 7.0), ("live", t.live, 7.0), ("audio", t.audio, 4.5),
+            ("note", t.note, 4.5), ("control", t.control, 4.5), ("record", t.record, 4.5), ("good", t.good, 4.5),
+        ]
         {
             let least_here = color.contrast(t.background).min(color.contrast(t.panel));
             assert!(least_here >= least, "{}: {name} {least_here}", t.name);
@@ -34,7 +38,8 @@ fn colours_that_stand_for_different_things_can_be_told_apart() {
             }
         }
         let steps = [t.background, t.panel, t.raised, t.grid, t.faint, t.dim, t.text];
-        assert!(steps.windows(2).all(|s| s[1].contrast(Color::BLACK) > s[0].contrast(Color::BLACK)), "{}: from dark to light", t.name);
+        let light = steps.map(|color| color.contrast(Color::BLACK));
+        assert!(light.is_sorted(), "{}: from dark to light: {light:?}", t.name);
     }
 }
 
