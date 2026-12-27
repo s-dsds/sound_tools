@@ -204,7 +204,8 @@ With Rec on (Alt+R) the pattern editor writes down what is played:
 A pattern becomes a sample with Ctrl+R in the pattern editor. The arrangement renders a clip (Ctrl+R), its pattern alone
 (Shift+R) or the marked range (Alt+R) to a sample; its menu has the same for files, and for the whole song. Rendering
 does not need the sound card and does not wait for the time to pass. While it goes on, the last line shows how far it
-is, and Esc gives it up.
+is, and Esc gives it up. The whole song is offered its title as the name of the file; when the file is done, the last
+line says where it is.
 
 To record what one machine or cable gives, select it on the machine screen and press Ctrl+Shift+R; the same keys stop.
 Leaving Hum, a new song and opening another one end a recording as well: it is a sample of the song then, and the usual
