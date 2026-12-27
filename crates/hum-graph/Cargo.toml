@@ -1,0 +1,11 @@
+[package]
+name = "hum-graph"
+description = "Runs devices and the cables between them on the audio thread, with meters, taps and changes while it plays."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+# Only for the types that devices are made of.
+plugin-host = { path = "../plugin-host" }
