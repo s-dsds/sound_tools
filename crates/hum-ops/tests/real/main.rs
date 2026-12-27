@@ -1,0 +1,5 @@
+//! The tools of this crate on the engine that the program has, with plugins of this repository: what the demo songs do.
+//! No sound card, no window; all files go into folders of the tests.
+
+mod chain;
+mod common;

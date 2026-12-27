@@ -620,10 +620,15 @@ dependencies = [
 name = "hum-ops"
 version = "0.1.0"
 dependencies = [
+ "dubwise",
+ "hum-engine",
  "hum-link",
  "hum-song",
+ "layers",
  "layers-engine",
+ "pads",
  "png",
+ "raver",
  "rustfft",
  "sample-kit",
  "sample-ops",

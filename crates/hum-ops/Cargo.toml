@@ -15,3 +15,28 @@ sample-ops = { path = "../sample-ops" }
 serde_json = { workspace = true }
 rustfft = "6.4"
 png = "0.18"
+
+[dev-dependencies]
+hum-engine = { path = "../hum-engine" }
+layers = { path = "../../plugins/layers" }
+pads = { path = "../../plugins/pads" }
+dubwise = { path = "../../plugins/dubwise" }
+raver = { path = "../../plugins/raver" }
+
+# Plugins of ours as plugin files, for the tests in tests/real. Cargo builds the examples along with the tests, so
+# these are never older than the code. Their names differ from those of hum-engine, which land in the same folder.
+[[example]]
+name = "real-layers"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "real-pads"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "real-dubwise"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "real-raver"
+crate-type = ["cdylib"]
