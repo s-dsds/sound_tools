@@ -3,7 +3,7 @@
 use crate::gain::Gain;
 use crate::hosted::{Activation, Hosted};
 use crate::late::{Delay, Waiting};
-use crate::orders::{orders, Dial, Order, Orders};
+use crate::orders::{orders, Dial, Order, Orders, Said};
 use crate::playback::Playback;
 use crate::plumbing::{Knobs, Relay};
 use crate::stereo::PluginDevice;
@@ -275,7 +275,7 @@ impl Rack {
             let Some(param) = song.machine(target.machine).and_then(|machine| machine.param(target.param)) else { continue };
             // What hangs on it is moved as well, and has a value of its own to go back to.
             let kind = EventKind::ParamValue { id: param.id, value: param.value };
-            let order = self.orders.send(Order::Send { machine: target.machine, kind, live: false });
+            let order = self.orders.send(Order::Send { machine: target.machine, kind });
             if let Some(Seat::Plugin(hosted)) = self.seats.get_mut(&target.machine) {
                 hosted.sent(param.id, param.value, order);
                 if self.moved.contains(target) {
@@ -375,30 +375,48 @@ impl Rack {
         }
     }
 
-    pub fn order(&mut self, order: Order) {
-        self.orders.send(order);
+    /// Returns the order's number.
+    pub fn order(&mut self, order: Order) -> u64 {
+        self.orders.send(order)
     }
 
-    pub fn play_song(&mut self, from: f64) {
-        self.put_all_back();
-        self.orders.send(Order::PlaySong { from });
+    /// The dial shows what the order of this number led to.
+    pub fn is_shown(&self, order: u64) -> bool {
+        self.dial().shown.load(std::sync::atomic::Ordering::Acquire) >= order
     }
 
-    pub fn seek(&mut self, beat: f64) {
+    pub fn hear(&mut self) -> Option<Said> {
+        self.orders.hear()
+    }
+
+    pub fn play_song(&mut self, from: f64) -> u64 {
         self.put_all_back();
-        self.orders.send(Order::Seek(beat));
+        self.orders.send(Order::PlaySong { from })
+    }
+
+    pub fn seek(&mut self, beat: f64) -> u64 {
+        self.put_all_back();
+        self.orders.send(Order::Seek(beat))
     }
 
     /// Plays one pattern by itself. The song's envelopes rest, so the cables they draw go back to their own gain.
-    pub fn play_pattern(&mut self, pattern: hum_song::PatternId, from_row: u32, looped: bool) {
+    pub fn play_pattern(&mut self, pattern: hum_song::PatternId, from_row: u32, looped: bool) -> u64 {
         self.put_all_back();
-        self.orders.send(Order::PlayPattern { pattern, from_row, looped });
+        let order = self.orders.send(Order::PlayPattern { pattern, from_row, looped });
         let song = self.song.clone();
         for cable in song.iter().flat_map(|song| &song.cables).filter(|cable| self.faders.contains(&cable.id)) {
             if let Some(gain) = wiring::gain(cable) {
                 self.orders.send(Order::Fader { cable: cable.id, gain });
             }
         }
+        order
+    }
+
+    /// Follows `kept`, which is this song with what the plugins held a moment ago. What is edited from now on is the song,
+    /// so it is the one to compare with.
+    pub fn follow_kept(&mut self, kept: Song, song: Arc<Song>, world: &mut World) {
+        self.follow(&Arc::new(kept), world);
+        self.song = Some(song);
     }
 
     /// What has to be done regularly: hears the plugins and the audio thread, and drops what they are done with.

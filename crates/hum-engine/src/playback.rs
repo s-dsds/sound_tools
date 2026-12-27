@@ -1,7 +1,7 @@
 //! The audio thread's side of the engine: a song that plays, whoever asks for the frames.
 
 use crate::late::Waiting;
-use crate::orders::{Inbox, Order, Worn, NO_PATTERN};
+use crate::orders::{Inbox, Order, Said, Worn, NO_PATTERN};
 use crate::wiring::{fader, node};
 use hum_graph::{Graph, NodeDevice, NodeId};
 use hum_seq::{Player, Sink};
@@ -83,7 +83,25 @@ impl Playback {
         self.report(frames > 0);
     }
 
-    /// The same, but the song does not play on beyond a beat. Returns how many frames were made: fewer than there is
+    /// The same for the callback of a sound card.
+    pub fn fill(&mut self, block: &mut audio_io::Block) {
+        let mut channels = block.split();
+        match (channels.next(), channels.next()) {
+            (Some(left), Some(right)) => self.process(left, right),
+            // A card with a single channel gets the middle.
+            (Some(both), None) => {
+                let mut right = [0.0; 256];
+                for left in both.chunks_mut(right.len()) {
+                    let right = &mut right[..left.len()];
+                    self.process(left, right);
+                    left.iter_mut().zip(right).for_each(|(left, right)| *left = 0.5 * (*left + *right));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// As [`process`](Self::process), but the song does not play on beyond a beat. Returns how many frames were made: fewer than there is
     /// room for if the beat has come. For a song that plays, without a loop on its way there.
     pub(crate) fn process_until(&mut self, beat: f64, left: &mut [f32], right: &mut [f32]) -> usize {
         self.obey();
@@ -152,7 +170,19 @@ impl Playback {
                     machines.except = (!itself).then_some(target);
                     self.player.set_param(target, value, &mut machines);
                 }
-                Order::Send { machine, kind, live } => machines.event(machine, Event { frame: 0, live, kind }),
+                Order::Send { machine, kind } => machines.event(machine, Event::new(0, kind)),
+                Order::Note { machine, note, velocity, played } => {
+                    let kind = match velocity {
+                        Some(velocity) => EventKind::NoteOn { note, velocity },
+                        None => EventKind::NoteOff { note, velocity: 0.0 },
+                    };
+                    machines.event(machine, Event { frame: 0, live: true, kind });
+                    let song = self.player.transport();
+                    if song.playing {
+                        let velocity = velocity.map(|velocity| velocity as f32);
+                        self.inbox.say(Said::Note { played, velocity, beat: song.position_beats });
+                    }
+                }
                 Order::Fader { cable, gain } => machines.cable_gain(cable, 0, gain),
                 Order::Hush => self.graph.reset(),
             }
@@ -170,6 +200,7 @@ impl Playback {
         dial.pattern.store(audition.map_or(NO_PATTERN, |(pattern, _)| pattern.0), Relaxed);
         dial.row.store(audition.map_or(0.0, |(_, row)| row).to_bits(), Relaxed);
         dial.lost.store(self.player.lost(), Relaxed);
+        self.inbox.report_shown();
         if heard {
             self.inbox.report_done(self.graph.now(), self.waiting.longest());
         }

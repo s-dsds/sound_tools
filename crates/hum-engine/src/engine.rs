@@ -1,8 +1,9 @@
 //! The engine as the rest of the program sees it.
 
+use crate::card::{self, Card};
 use crate::editors::Windows;
 use crate::finder::{Finder, Plugins};
-use crate::orders::Order;
+use crate::orders::{Order, Played, Said};
 use crate::playback::Playback;
 use crate::pool::Pool;
 use crate::rack::{How, Rack, MAX_FRAMES};
@@ -11,7 +12,7 @@ use crate::{render, wiring};
 use hum_editors::Key;
 use hum_graph::{NoteTap, Tap, TapPoint};
 use hum_link::*;
-use hum_song::{CableId, MachineId, ParamTarget, SampleId, Song};
+use hum_song::{CableId, MachineId, ParamTarget, PatternId, SampleId, Song};
 use hum_tape::Reading;
 use plugin_host::{EventKind, NoteAddress};
 use sample_kit::sample::{Peaks, SampleData};
@@ -21,7 +22,6 @@ use std::path::Path;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::Arc;
 
-const NO_CARD: &str = "Hum cannot open a sound card yet";
 /// Ids of notes played by hand. The sequencer stays below.
 const FIRST_LIVE_NOTE: i32 = 1 << 30;
 /// Note cables that are listened to at one time. The graph has room for 64 listeners of all kinds.
@@ -33,20 +33,36 @@ const MOST_BLOCKS: usize = 64;
 ///
 /// As long as no sound card is open the engine has the playback itself. The song then stands still, unless somebody
 /// takes frames with [`pull`](Self::pull), and what is changed arrives all the same.
+///
+/// The song is played at the rate of the sound card. If that is another one than so far, the plugins are loaded once
+/// more, with all that they hold; their windows close.
 pub struct Engine {
     how: How,
     world: World,
     rack: Rack,
     /// Here while no sound card has it.
     playback: Option<Playback>,
+    card: Option<Card>,
     /// The song was told to play, so it must not be moved on to have orders carried out.
     started: bool,
+    /// What the last order to play, stop or go elsewhere leads to, as long as the audio thread has not come to it.
+    soon: Option<(u64, Place)>,
+    /// Where the song waits while a pattern plays by itself.
+    song_beat: f64,
     watches: [Option<(Point, Tap)>; 4],
     /// The one that was asked for last stands last.
     seen: Vec<(CableId, NoteTap)>,
     /// Notes held by hand: instrument and key, and the machine, key and id they went out with.
     held: HashMap<(u8, u8), (MachineId, NoteAddress)>,
     notes: i32,
+}
+
+/// Where the song is.
+#[derive(Clone, Copy)]
+struct Place {
+    playing: bool,
+    beat: f64,
+    pattern: Option<(PatternId, f64)>,
 }
 
 impl Engine {
@@ -63,7 +79,10 @@ impl Engine {
             },
             rack,
             playback: Some(playback),
+            card: None,
             started: false,
+            soon: None,
+            song_beat: 0.0,
             watches: [None, None, None, None],
             seen: Vec::new(),
             held: HashMap::new(),
@@ -129,12 +148,85 @@ impl Engine {
         }
     }
 
-    fn send(&mut self, machine: MachineId, kind: EventKind) {
-        self.rack.order(Order::Send { machine, kind, live: true });
+    fn place(&self) -> Place {
+        if let Some((_, place)) = self.soon.filter(|(order, _)| !self.rack.is_shown(*order)) {
+            return place;
+        }
+        let dial = self.rack.dial();
+        Place { playing: dial.playing.load(Relaxed), beat: dial.beat(), pattern: dial.audition() }
+    }
+
+    fn release(&mut self, played: Played, machine: MachineId, note: NoteAddress) {
+        self.rack.order(Order::Note { machine, note, velocity: None, played });
+    }
+
+    /// Closes the sound card. The song waits where it is.
+    fn close_card(&mut self) {
+        if let Some(playback) = self.card.take().and_then(Card::close) {
+            self.take_back(playback);
+        }
+    }
+
+    /// Notices that the card has stopped by itself.
+    fn watch_card(&mut self) {
+        let Some(why) = self.card.as_ref().and_then(Card::failure) else { return };
+        self.close_card();
+        if why == audio_io::Error::CallbackPanicked {
+            // Nobody knows in what state it was left.
+            self.start_over(self.how.sample_rate);
+        }
+        self.stop();
+        self.world.news.push(Happened::Message(format!("the sound card has stopped: {why}")));
+    }
+
+    /// Puts all that plays together anew, for another sample rate. The song goes on where it was.
+    fn start_over(&mut self, sample_rate: f64) {
+        let place = self.place();
+        let mut kept = self.rack.song().map(|song| ((**song).clone(), song.clone()));
+        if let Some((kept, _)) = &mut kept {
+            self.rack.capture(kept);
+        }
+        self.how.sample_rate = sample_rate;
+        let (rack, playback) = Rack::new(self.how, None);
+        let old = std::mem::replace(&mut self.rack, rack);
+        if let Some(playback) = self.playback.replace(playback) {
+            old.dismantle(playback, &mut self.world);
+        }
+        self.held.clear();
+        self.seen.clear();
+        if let Some((kept, song)) = kept {
+            self.rack.follow_kept(kept, song, &mut self.world);
+        }
+        for watch in &mut self.watches {
+            let Some((point, _)) = watch.take() else { continue };
+            let place = tap_point(self.rack.song(), point);
+            *watch = self.rack.remote().tap(place, sample_rate as usize).map(|tap| (point, tap));
+        }
+        (self.started, self.soon) = (false, None);
+        self.seek(if place.pattern.is_some() { self.song_beat } else { place.beat });
+        match place.pattern {
+            Some((pattern, row)) if place.playing => self.play(Play::Pattern { pattern, from_row: row as u32, looped: true }),
+            _ if place.playing => self.play(Play::Song { from: place.beat }),
+            _ => {}
+        }
+    }
+
+    /// Tells the program what the audio thread said.
+    fn hear(&mut self) {
+        while let Some(said) = self.rack.hear() {
+            self.world.news.push(match said {
+                Said::Note { played: Played { instrument, key }, velocity: Some(velocity), beat } => {
+                    Happened::NotePlayed { instrument, key, velocity, beat }
+                }
+                Said::Note { played: Played { instrument, key }, velocity: None, beat } => {
+                    Happened::NoteReleased { instrument, key, beat }
+                }
+            });
+        }
     }
 }
 
-fn place(song: Option<&Arc<Song>>, point: Point) -> TapPoint {
+fn tap_point(song: Option<&Arc<Song>>, point: Point) -> TapPoint {
     match point {
         Point::Master => {
             let master = song.map_or(MachineId(0), |song| song.master_id());
@@ -209,37 +301,60 @@ impl Link for Engine {
     }
 
     fn status(&self) -> Status {
-        let dial = self.rack.dial();
+        let Place { playing, beat, pattern } = self.place();
+        let stats = self.card.as_ref().map(Card::stats).unwrap_or_default();
         Status {
             running: self.playback.is_none(),
-            playing: dial.playing.load(Relaxed),
-            beat: dial.beat(),
-            tempo: dial.tempo(),
-            pattern: dial.audition(),
+            playing,
+            beat,
+            tempo: self.rack.dial().tempo(),
+            pattern,
             sample_rate: self.how.sample_rate as u32,
-            load: 0.0,
-            underruns: 0,
+            load: stats.load.average,
+            underruns: u32::try_from(stats.underruns).unwrap_or(u32::MAX),
             recording: None,
         }
     }
 
     fn play(&mut self, what: Play) {
         self.settle();
+        let place = self.place();
+        let song = self.rack.song().cloned();
+        let soon = match what {
+            Play::Song { from } => (self.rack.play_song(from), Place { playing: true, beat: from.max(0.0), pattern: None }),
+            Play::Pattern { pattern, from_row, looped } => {
+                let Some((song, found)) = song.as_ref().and_then(|song| Some((song, song.pattern(pattern)?))) else { return };
+                let row = f64::from(from_row % found.rows.max(1));
+                let beat = row / f64::from(song.lpb_of(found).max(1));
+                if place.pattern.is_none() {
+                    self.song_beat = place.beat;
+                }
+                let order = self.rack.play_pattern(pattern, from_row, looped);
+                (order, Place { playing: true, beat, pattern: Some((pattern, row)), ..place })
+            }
+        };
+        self.soon = Some(soon);
         self.started = true;
-        match what {
-            Play::Song { from } => self.rack.play_song(from),
-            Play::Pattern { pattern, from_row, looped } => self.rack.play_pattern(pattern, from_row, looped),
-        }
     }
 
     fn stop(&mut self) {
+        let place = self.place();
         self.started = false;
-        self.rack.order(Order::Stop);
+        let order = self.rack.order(Order::Stop);
+        let beat = if place.pattern.is_some() { self.song_beat } else { place.beat };
+        self.soon = Some((order, Place { playing: false, beat, pattern: None }));
         self.settle();
     }
 
     fn seek(&mut self, beat: f64) {
-        self.rack.seek(beat);
+        let place = self.place();
+        let order = self.rack.seek(beat);
+        if place.pattern.is_none() {
+            self.soon = Some((order, Place { beat: beat.max(0.0), ..place }));
+        } else {
+            // The pattern is not disturbed.
+            self.song_beat = beat.max(0.0);
+        }
         self.settle();
     }
 
@@ -255,20 +370,20 @@ impl Link for Engine {
         self.notes = (self.notes + 1) % (1 << 20);
         let note = NoteAddress { id: FIRST_LIVE_NOTE + self.notes, ..NoteAddress::key(sounding) };
         self.held.insert((instrument, key), (machine, note));
-        let velocity = f64::from(velocity.clamp(0.0, 1.0));
-        self.send(machine, EventKind::NoteOn { note, velocity });
+        let velocity = Some(f64::from(velocity.clamp(0.0, 1.0)));
+        self.rack.order(Order::Note { machine, note, velocity, played: Played { instrument, key } });
     }
 
     fn note_off(&mut self, instrument: u8, key: u8) {
         if let Some((machine, note)) = self.held.remove(&(instrument, key)) {
-            self.send(machine, EventKind::NoteOff { note, velocity: 0.0 });
+            self.release(Played { instrument, key }, machine, note);
         }
     }
 
     fn hush(&mut self) {
         // Let go first: a note that was struck a moment ago may only get to its machine after this.
-        for (_, (machine, note)) in std::mem::take(&mut self.held) {
-            self.send(machine, EventKind::NoteOff { note, velocity: 0.0 });
+        for ((instrument, key), (machine, note)) in std::mem::take(&mut self.held) {
+            self.release(Played { instrument, key }, machine, note);
         }
         self.rack.order(Order::Hush);
     }
@@ -285,7 +400,7 @@ impl Link for Engine {
     }
 
     fn level(&mut self, point: Point) -> (f32, f32) {
-        let place = place(self.rack.song(), point);
+        let place = tap_point(self.rack.song(), point);
         let remote = self.rack.remote();
         let peak = match place {
             TapPoint::Cable(cable) => remote.cable_peak(cable),
@@ -295,7 +410,7 @@ impl Link for Engine {
     }
 
     fn watch(&mut self, slot: usize, point: Option<Point>) {
-        let place = point.map(|point| (point, place(self.rack.song(), point)));
+        let place = point.map(|point| (point, tap_point(self.rack.song(), point)));
         let Some(watch) = self.watches.get_mut(slot) else { return };
         if watch.as_ref().map(|(point, _)| *point) != point {
             *watch = place.and_then(|(point, place)| Some((point, self.rack.remote().tap(place, self.how.sample_rate as usize)?)));
@@ -333,7 +448,9 @@ impl Link for Engine {
     }
 
     fn happened(&mut self, out: &mut Vec<Happened>) {
+        self.watch_card();
         self.rack.tend(&mut self.world);
+        self.hear();
         out.append(&mut self.world.news);
     }
 
@@ -356,7 +473,7 @@ impl Link for Engine {
     }
 
     fn record_start(&mut self, _point: Point, _file: &Path) -> Result<()> {
-        Err(NO_CARD.to_owned())
+        Err("Hum cannot record yet".to_owned())
     }
 
     fn record_stop(&mut self) -> Result<Recorded> {
@@ -364,11 +481,35 @@ impl Link for Engine {
     }
 
     fn outputs(&self) -> Vec<(String, String)> {
-        Vec::new()
+        card::devices()
     }
 
-    fn open_output(&mut self, device: &str, _sample_rate: u32, _period_frames: u32) -> Result<()> {
-        if device.is_empty() { Ok(()) } else { Err(NO_CARD.to_owned()) }
+    fn open_output(&mut self, device: &str, sample_rate: u32, period_frames: u32) -> Result<()> {
+        // First, for it may be the same one, which plays for one at a time.
+        self.close_card();
+        if self.playback.is_none() {
+            return Err("something else than a sound card plays the song".to_owned());
+        }
+        if device.is_empty() {
+            self.stop();
+            return Ok(());
+        }
+        let mut card = match Card::open(device, sample_rate, period_frames) {
+            Ok(card) => card,
+            Err(why) => {
+                self.stop();
+                return Err(why);
+            }
+        };
+        let rate = f64::from(card.negotiated().sample_rate);
+        if rate != self.how.sample_rate {
+            self.start_over(rate);
+        }
+        if let Some(playback) = self.playback.take() {
+            card.play(playback);
+        }
+        self.card = Some(card);
+        Ok(())
     }
 
     fn sources(&self) -> Vec<Source> {
@@ -380,6 +521,7 @@ impl Link for Engine {
 
 impl Drop for Engine {
     fn drop(&mut self) {
+        self.close_card();
         if let Some(playback) = self.playback.take() {
             let rack = std::mem::replace(&mut self.rack, Rack::new(self.how, None).0);
             rack.dismantle(playback, &mut self.world);

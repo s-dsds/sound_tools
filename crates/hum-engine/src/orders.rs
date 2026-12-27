@@ -4,7 +4,7 @@ use crate::late::Waiting;
 use crate::ring::{ring, Reader, Writer};
 use hum_seq::Plan;
 use hum_song::{MachineId, ParamTarget, PatternId};
-use plugin_host::EventKind;
+use plugin_host::{EventKind, NoteAddress};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed, Ordering::Release, Ordering::Acquire};
 use std::sync::Arc;
@@ -24,8 +24,10 @@ pub(crate) enum Order {
     /// A parameter moved by hand or by an edit; control cables follow. Without `itself` only they do: the plugin moved
     /// the parameter and has its value already.
     Set { target: ParamTarget, value: f64, itself: bool },
-    /// Straight to a machine. `live` for what is played by hand.
-    Send { machine: MachineId, kind: EventKind, live: bool },
+    /// Straight to a machine.
+    Send { machine: MachineId, kind: EventKind },
+    /// A note played by hand begins or, without a velocity, ends. `played` is what the program calls it.
+    Note { machine: MachineId, note: NoteAddress, velocity: Option<f64>, played: Played },
     /// Where a cable's fader stands while no envelope moves it.
     Fader { cable: hum_song::CableId, gain: f32 },
     /// All that sounds ends at once.
@@ -38,6 +40,20 @@ pub(crate) enum Worn {
     Late(#[allow(dead_code, reason = "as above")] Box<Waiting>),
 }
 
+/// A note as the program knows it: the key that was pressed, and the instrument it was for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Played {
+    pub instrument: u8,
+    pub key: u8,
+}
+
+/// What the audio thread has to tell.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Said {
+    /// A note began by hand while the song played or, without a velocity, ended.
+    Note { played: Played, velocity: Option<f32>, beat: f64 },
+}
+
 /// Where the song is, for whoever wants to show it. Written after every block.
 pub(crate) struct Dial {
     pub playing: AtomicBool,
@@ -48,6 +64,8 @@ pub(crate) struct Dial {
     pub row: AtomicU64,
     /// The number of the last order that has been carried out, and heard by the plugins.
     pub obeyed: AtomicU64,
+    /// The number of the last order that shows in the rest of this.
+    pub shown: AtomicU64,
     /// Things that found no room in the sequencer.
     pub lost: AtomicU32,
 }
@@ -63,6 +81,7 @@ impl Dial {
             pattern: AtomicU32::new(NO_PATTERN),
             row: AtomicU64::new(0),
             obeyed: AtomicU64::new(0),
+            shown: AtomicU64::new(0),
             lost: AtomicU32::new(0),
         }
     }
@@ -87,6 +106,7 @@ pub(crate) struct Orders {
     orders: Writer<Order>,
     waiting: VecDeque<Order>,
     worn: Reader<Worn>,
+    said: Reader<Said>,
     sent: u64,
     pub dial: Arc<Dial>,
 }
@@ -95,6 +115,7 @@ pub(crate) struct Orders {
 pub(crate) struct Inbox {
     orders: Reader<Order>,
     worn: Writer<Worn>,
+    said: Writer<Said>,
     taken: u64,
     /// So many orders were carried out, and at this frame everybody will have heard of them.
     heard: Option<(u64, u64)>,
@@ -102,10 +123,10 @@ pub(crate) struct Inbox {
 }
 
 pub(crate) fn orders() -> (Orders, Inbox) {
-    let ((orders, orders_out), (worn_in, worn)) = (ring(ORDERS), ring(ORDERS));
+    let ((orders, orders_out), (worn_in, worn), (said_in, said)) = (ring(ORDERS), ring(ORDERS), ring(ORDERS));
     let dial = Arc::new(Dial::new());
-    let main = Orders { orders, waiting: VecDeque::new(), worn, sent: 0, dial: dial.clone() };
-    (main, Inbox { orders: orders_out, worn: worn_in, taken: 0, heard: None, dial })
+    let main = Orders { orders, waiting: VecDeque::new(), worn, said, sent: 0, dial: dial.clone() };
+    (main, Inbox { orders: orders_out, worn: worn_in, said: said_in, taken: 0, heard: None, dial })
 }
 
 impl Orders {
@@ -132,6 +153,11 @@ impl Orders {
         self.dial.obeyed.load(Acquire)
     }
 
+    /// What the audio thread has to tell, one after the other.
+    pub fn hear(&mut self) -> Option<Said> {
+        self.said.pop()
+    }
+
     /// Everything that was sent has been carried out.
     pub fn is_done(&self) -> bool {
         self.obeyed() == self.sent
@@ -154,6 +180,16 @@ impl Inbox {
             // Cannot happen, see `next`. If it does, losing memory is better than freeing it here.
             std::mem::forget(worn);
         }
+    }
+
+    /// Tells the main thread. Nobody may listen for a while; then what is new gets lost.
+    pub fn say(&mut self, said: Said) {
+        _ = self.said.push(said);
+    }
+
+    /// The dial shows everything that the orders so far have led to.
+    pub fn report_shown(&mut self) {
+        self.dial.shown.store(self.taken, Release);
     }
 
     /// The plugins have been through a block since the last order was taken, and it is the frame `now`. What an order
