@@ -5,6 +5,9 @@ use crate::input::{Key, KeyEvent, Mods, MouseButton, MouseEvent, MouseKind};
 use crate::text::fit;
 use crate::{Align, Cells, Screen, Theme};
 
+/// Cells that a part of a detail is worth showing in.
+const LEAST: i32 = 8;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ListItem {
     pub text: String,
@@ -164,12 +167,18 @@ impl List {
                 (true, false) => (theme.text, theme.dim, theme.raised),
                 _ => (theme.text, theme.dim, theme.panel),
             };
-            screen.print_in(line, Align::Right, &item.detail, dim, bg);
-            let room = match item.detail.chars().count() as i32 {
-                0 => line.cols,
-                detail => (line.cols - detail - 1).max(line.cols / 2),
+            let wanted = item.detail.chars().count() as i32;
+            let left = line.cols - item.text.chars().count() as i32 - 1;
+            // A short detail keeps its place. Of a long one a part is shown where the name leaves enough for it.
+            let (text, detail) = if wanted <= left.max(line.cols / 3) {
+                (fit(&item.text, line.cols - wanted - i32::from(wanted > 0)), item.detail.clone())
+            } else if left >= LEAST {
+                (item.text.clone(), fit(&item.detail, left))
+            } else {
+                (fit(&item.text, line.cols), String::new())
             };
-            screen.print(line.col, line.row, &fit(&item.text, room), fg, bg);
+            screen.print_in(line, Align::Right, &detail, dim, bg);
+            screen.print(line.col, line.row, &text, fg, bg);
         }
     }
 
