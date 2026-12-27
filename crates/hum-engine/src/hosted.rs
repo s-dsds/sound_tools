@@ -136,6 +136,10 @@ impl Hosted {
         late.filter_map(|(id, _)| Some((id, self.plugin.param_value(id)?))).collect()
     }
 
+    fn is_read_only(&self, id: u32) -> bool {
+        self.plugin.param(id).is_some_and(|info| info.flags.read_only)
+    }
+
     /// Whether a value that the song has now is news to the plugin.
     pub fn wants(&self, id: u32, value: f64) -> bool {
         let settable = self.plugin.param(id).filter(|info| !info.flags.read_only);
@@ -160,6 +164,8 @@ impl Hosted {
         for notice in self.plugin.poll() {
             windows.hear(self.id, &mut self.plugin, &notice);
             match notice {
+                // A meter: the song has no use for where it stands.
+                Notice::Param { id, .. } if self.is_read_only(id) => {}
                 Notice::Param { id, change } => {
                     let target = ParamTarget { machine: self.id, param: id };
                     news.push(match change {
@@ -197,8 +203,8 @@ impl Hosted {
     }
 
     /// The machine as the plugin has it now, or None if the song has it like that already. Parameters in `moved` are
-    /// moved by the song itself: their value of the moment is not kept, but the one they start from. `obeyed` is the
-    /// number of the last order that the audio thread has carried out.
+    /// moved by the song itself: their value of the moment is not kept, but the one they start from. Nor is that of a
+    /// meter. `obeyed` is the number of the last order that the audio thread has carried out.
     pub fn captured(&mut self, machine: &Machine, moved: &HashSet<ParamTarget>, obeyed: u64) -> Option<Machine> {
         self.under_way.retain(|_, (_, order)| *order > obeyed);
         if std::mem::take(&mut self.dirty) {
@@ -208,9 +214,10 @@ impl Hosted {
         for param in &mut now {
             let before = machine.param(param.id);
             let is_moved = moved.contains(&ParamTarget { machine: machine.id, param: param.id });
+            let stays = is_moved || self.is_read_only(param.id);
             let value = self.under_way.get(&param.id).map_or(param.value, |(value, _)| *value);
             param.value = match before {
-                Some(before) if is_moved || same(param.min, param.max, before.value, value) => before.value.clamp(param.min, param.max),
+                Some(before) if stays || same(param.min, param.max, before.value, value) => before.value.clamp(param.min, param.max),
                 _ => value,
             };
             if !is_moved {

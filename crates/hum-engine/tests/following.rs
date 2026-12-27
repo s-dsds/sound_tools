@@ -264,3 +264,22 @@ fn what_a_plugin_reports_is_passed_on_and_a_restart_keeps_it_playing() {
     let after = news(&mut engine);
     assert_eq!(after, [Happened::StateChanged(gates[0]), Happened::ShapeChanged(gates[0])]);
 }
+
+#[test]
+fn a_meter_that_a_plugin_reports_is_neither_news_nor_a_change_of_the_song() {
+    let mut engine = engine();
+    let (b, gates) = song(&mut engine);
+    let mut song = b.build();
+    engine.set_song(&Arc::new(song.clone()));
+    engine.capture(&mut song);
+    engine.set_song(&Arc::new(song.clone()));
+    let [command, meter] = [COMMAND, METER].map(|param| ParamTarget { machine: gates[0], param });
+    engine.set_param(command, 20.0);
+    assert_eq!(engine.param_now(meter), Some(0.25), "it did move");
+    assert_eq!(news(&mut engine), []);
+    // The command is a parameter as well, and goes back so that only the meter is another one.
+    engine.set_param(command, 0.0);
+    let mut captured = song.clone();
+    engine.capture(&mut captured);
+    assert_eq!(captured, song, "the song keeps the value that it had");
+}
