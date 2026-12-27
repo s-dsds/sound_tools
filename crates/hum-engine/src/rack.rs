@@ -2,13 +2,14 @@
 
 use crate::gain::Gain;
 use crate::hosted::{Activation, Hosted};
+use crate::late::{Delay, Waiting};
 use crate::orders::{orders, Dial, Order, Orders};
 use crate::playback::Playback;
 use crate::plumbing::{Knobs, Relay};
 use crate::stereo::PluginDevice;
 use crate::tapes::Tapes;
 use crate::values::Values;
-use crate::wiring::{self, Level};
+use crate::wiring::{self, Lateness, Level};
 use crate::world::World;
 use hum_graph::{graph, Message, NodeDevice, NodeId, Remote};
 use hum_link::Happened;
@@ -44,6 +45,9 @@ pub(crate) struct Rack {
     /// Names the loadings of plugins.
     serials: u64,
     faders: HashSet<CableId>,
+    late: Lateness,
+    /// As the audio thread has them.
+    late_nodes: BTreeMap<NodeId, u32>,
     layout: Option<hum_graph::Layout>,
     plan: Arc<Plan>,
     remote: Remote,
@@ -96,6 +100,8 @@ impl Rack {
             leaving: Vec::new(),
             serials: 0,
             faders: HashSet::new(),
+            late: Lateness::default(),
+            late_nodes: BTreeMap::new(),
             layout: None,
             plan,
             remote,
@@ -129,11 +135,8 @@ impl Rack {
             return;
         }
         let old = old.as_deref();
-        let mut devices = self.change_machines(old, song, world);
-        self.change_wires(song, &mut devices, &mut world.news);
-        for (node, device) in devices {
-            self.remote.put(node, device);
-        }
+        let devices = self.change_machines(old, song, world);
+        self.change_wires(song, devices, &mut world.news);
         self.change_sequence(old, song);
         self.change_values(old, song, world);
         self.tapes.follow(old, song, world);
@@ -197,19 +200,37 @@ impl Rack {
         Some(device)
     }
 
-    fn change_wires(&mut self, song: &Song, devices: &mut Vec<(NodeId, Box<dyn NodeDevice>)>, news: &mut Vec<Happened>) {
+    /// Has the graph be what the song says, with these devices for its new machines.
+    fn change_wires(&mut self, song: &Song, mut devices: Vec<(NodeId, Box<dyn NodeDevice>)>, news: &mut Vec<Happened>) {
         let mut faders = wiring::faders(song);
         faders.retain(|cable| song.cable(*cable).is_some_and(|cable| self.takes_part(cable.from) && self.takes_part(cable.to)));
         let ports = |machine: &Machine| match self.seats.get(&machine.id) {
             Some(Seat::Plugin(hosted)) => hosted.ports(),
             _ => (machine.ports.audio_in.len() as u16, machine.ports.audio_out.len() as u16),
         };
-        let layout = wiring::layout(song, &faders, |machine| self.takes_part(machine), ports);
+        let own = |machine| self.plugin(machine).map_or(0, Plugin::latency);
+        let late = Lateness::of(song, |machine| self.takes_part(machine), own);
+        let layout = wiring::layout(song, &faders, &late, |machine| self.takes_part(machine), ports);
         for cable in song.cables.iter().filter(|cable| faders.contains(&cable.id) && !self.faders.contains(&cable.id)) {
             let gain = wiring::gain(cable).unwrap_or(1.0);
             devices.push((wiring::fader(cable.id), Box::new(Gain::new(gain.into(), None))));
         }
-        self.faders = faders;
+        for (cable, frames) in late.waits.iter().filter(|(cable, frames)| self.late.waits.get(cable) != Some(frames)) {
+            devices.push((wiring::delay(*cable), Box::new(Delay::new(*frames))));
+        }
+        let nodes = late.nodes(song, &faders);
+        if nodes != self.late_nodes {
+            self.orders.send(Order::Late(Box::new(Waiting::new(&nodes))));
+            self.late_nodes = nodes;
+        }
+        (self.faders, self.late) = (faders, late);
+        self.change_layout(layout, news);
+        for (node, device) in devices {
+            self.remote.put(node, device);
+        }
+    }
+
+    fn change_layout(&mut self, layout: hum_graph::Layout, news: &mut Vec<Happened>) {
         if let Some(levels) = self.layout.as_ref().and_then(|old| wiring::levels(old, &layout)) {
             for level in levels {
                 match level {
@@ -399,9 +420,9 @@ impl Rack {
             Ok(processor) => {
                 let device = hosted.device(processor, MAX_FRAMES);
                 self.remote.put(wiring::node(id), Box::new(device));
-                // It may have other ports now.
+                // It may have other ports now, or be late by another amount.
                 if let Some(song) = self.song.clone() {
-                    self.change_wires(&song, &mut Vec::new(), &mut world.news);
+                    self.change_wires(&song, Vec::new(), &mut world.news);
                 }
             }
             Err(error) => self.fail(id, error.to_string(), world),
@@ -445,6 +466,11 @@ impl Rack {
 
     pub fn plugin_mut(&mut self, machine: MachineId) -> Option<&mut Plugin> {
         if let Some(Seat::Plugin(hosted)) = self.seats.get_mut(&machine) { Some(&mut hosted.plugin) } else { None }
+    }
+
+    /// How many frames after the song's place its sound gets to a point.
+    pub fn latency(&self, point: hum_link::Point) -> u32 {
+        self.song.as_ref().map_or(0, |song| self.late.at(song, point))
     }
 
     /// The tempo that the song starts with.

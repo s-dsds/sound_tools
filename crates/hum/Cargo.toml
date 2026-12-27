@@ -7,7 +7,29 @@ authors.workspace = true
 license.workspace = true
 
 [dependencies]
+hum-app = { path = "../hum-app" }
+hum-engine = { path = "../hum-engine" }
 hum-link = { path = "../hum-link" }
 hum-mcp = { path = "../hum-mcp" }
 hum-ops = { path = "../hum-ops" }
+hum-screen = { path = "../hum-screen" }
+hum-song = { path = "../hum-song" }
+hum-ui = { path = "../hum-ui" }
+hum-view-misc = { path = "../hum-view-misc" }
+plugin-host = { path = "../plugin-host" }
 serde_json = { workspace = true }
+
+[dev-dependencies]
+dubwise = { path = "../../plugins/dubwise" }
+sample-kit = { path = "../sample-kit" }
+upright = { path = "../../plugins/upright" }
+
+# Plugins of ours as plugin files, for the tests. Cargo builds the examples along with the tests, so these are never
+# older than the code they are tested with.
+[[example]]
+name = "plugin-upright"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "plugin-dubwise"
+crate-type = ["cdylib"]

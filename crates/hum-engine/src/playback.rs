@@ -1,6 +1,7 @@
 //! The audio thread's side of the engine: a song that plays, whoever asks for the frames.
 
-use crate::orders::{Inbox, Order, NO_PATTERN};
+use crate::late::Waiting;
+use crate::orders::{Inbox, Order, Worn, NO_PATTERN};
 use crate::wiring::{fader, node};
 use hum_graph::{Graph, NodeDevice, NodeId};
 use hum_seq::{Player, Sink};
@@ -21,6 +22,8 @@ pub struct Playback {
     player: Player,
     graph: Graph,
     inbox: Inbox,
+    /// What the song has to say to machines that get their sound late.
+    waiting: Waiting,
     /// A pattern plays by itself: the tapes keep still, which play the song's clips.
     alone: Arc<AtomicBool>,
     sample_rate: f64,
@@ -30,6 +33,7 @@ pub struct Playback {
 /// Brings what the sequencer sends to the machines.
 struct Machines<'a> {
     graph: &'a mut Graph,
+    waiting: &'a mut Waiting,
     /// Gets nothing: the value comes from there.
     except: Option<ParamTarget>,
 }
@@ -41,17 +45,17 @@ impl Sink for Machines<'_> {
                 return;
             }
         }
-        self.graph.events_for(node(machine)).push(event);
+        self.waiting.send(self.graph, node(machine), event);
     }
 
     fn cable_gain(&mut self, cable: CableId, frame: u32, gain: f32) {
-        self.graph.events_for(fader(cable)).push(Event::param(frame, MASTER_VOLUME, gain.into()));
+        self.waiting.send(self.graph, fader(cable), Event::param(frame, MASTER_VOLUME, gain.into()));
     }
 }
 
 impl Playback {
     pub(crate) fn new(player: Player, graph: Graph, inbox: Inbox, alone: Arc<AtomicBool>, sample_rate: f64, max_frames: usize) -> Self {
-        Self { player, graph, inbox, alone, sample_rate, max_frames }
+        Self { player, graph, inbox, waiting: Waiting::default(), alone, sample_rate, max_frames }
     }
 
     pub fn sample_rate(&self) -> f64 {
@@ -113,7 +117,9 @@ impl Playback {
     /// Plays on as far as the song goes on evenly.
     fn piece(&mut self, most: usize, left: &mut [f32], right: &mut [f32]) -> usize {
         let most = most.min(self.max_frames);
-        let segment = self.player.segment(most, &mut Machines { graph: &mut self.graph, except: None });
+        let mut machines = Machines { graph: &mut self.graph, waiting: &mut self.waiting, except: None };
+        let segment = self.player.segment(most, &mut machines);
+        self.waiting.hand_over(&mut self.graph, segment.frames);
         self.alone.store(self.player.audition().is_some(), Relaxed);
         self.graph.process(segment.frames, &segment.transport, left, right);
         segment.frames
@@ -124,11 +130,16 @@ impl Playback {
         let song = self.player.transport();
         self.graph.process(0, &song, &mut [], &mut []);
         while let Some(order) = self.inbox.next() {
-            let mut machines = Machines { graph: &mut self.graph, except: None };
+            let mut machines = Machines { graph: &mut self.graph, waiting: &mut self.waiting, except: None };
             match order {
                 Order::Plan(plan) => {
                     let old = self.player.swap_plan(plan);
-                    self.inbox.give_back(old);
+                    self.inbox.give_back(Worn::Plan(old));
+                }
+                Order::Late(mut waiting) => {
+                    waiting.take_over(&mut self.waiting, &mut self.graph);
+                    std::mem::swap(&mut *waiting, &mut self.waiting);
+                    self.inbox.give_back(Worn::Late(waiting));
                 }
                 Order::PlaySong { from } => {
                     self.player.seek(from);
@@ -141,7 +152,7 @@ impl Playback {
                     machines.except = (!itself).then_some(target);
                     self.player.set_param(target, value, &mut machines);
                 }
-                Order::Send { machine, kind } => _ = self.graph.events_for(node(machine)).push(Event { frame: 0, live: true, kind }),
+                Order::Send { machine, kind } => machines.event(machine, Event { frame: 0, live: true, kind }),
                 Order::Fader { cable, gain } => machines.cable_gain(cable, 0, gain),
                 Order::Hush => self.graph.reset(),
             }
@@ -149,7 +160,7 @@ impl Playback {
     }
 
     /// `heard` if the machines have been through a block since the orders were carried out.
-    fn report(&self, heard: bool) {
+    fn report(&mut self, heard: bool) {
         let dial = &self.inbox.dial;
         let song = self.player.transport();
         dial.playing.store(self.player.is_playing(), Relaxed);
@@ -160,7 +171,7 @@ impl Playback {
         dial.row.store(audition.map_or(0.0, |(_, row)| row).to_bits(), Relaxed);
         dial.lost.store(self.player.lost(), Relaxed);
         if heard {
-            self.inbox.report_done();
+            self.inbox.report_done(self.graph.now(), self.waiting.longest());
         }
     }
 

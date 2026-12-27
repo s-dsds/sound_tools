@@ -114,18 +114,6 @@ fn the_tail_lets_go_of_the_notes_and_lasts_as_long_as_asked() {
     assert!(left[end..].iter().all(|sample| *sample == 0.0), "the note ends with the song");
 }
 
-/// What an engine without a sound card plays when it is asked for frames in blocks of these lengths, over and over.
-fn pull(engine: &mut Engine, frames: usize, blocks: &[usize]) -> Vec<f32> {
-    let (mut left, mut right) = (vec![0.0; frames], vec![0.0; frames]);
-    let (mut at, mut blocks) = (0, blocks.iter().cycle());
-    while at < frames {
-        let end = (at + blocks.next().unwrap()).min(frames);
-        assert!(engine.pull(&mut left[at..end], &mut right[at..end]));
-        at = end;
-    }
-    left
-}
-
 #[test]
 fn a_loop_goes_round_without_a_gap() {
     let mut engine = engine();
@@ -134,7 +122,7 @@ fn a_loop_goes_round_without_a_gap() {
     let song = Arc::new(b.build());
     engine.set_song(&song);
     engine.play(Play::Song { from: 1.0 });
-    let left = pull(&mut engine, 48_000 * 6, &[512, 100, 7]);
+    let [left, _] = pull(&mut engine, 48_000 * 6, &[512, 100, 7]);
     // Rows 7 and 15 of 16, with the first four gone; each round takes twelve rows. The one at row 15 sounds on
     // until the loop starts again, where its note ends.
     let expected: Vec<usize> = (0..)
@@ -156,11 +144,46 @@ fn the_length_of_the_blocks_changes_nothing() {
     let mut sounds = Vec::new();
     for blocks in [&[512][..], &[1], &[64, 3, 1000, 481], &[4096]] {
         engine.play(Play::Song { from: 0.0 });
-        sounds.push(pull(&mut engine, 100_000, blocks));
+        sounds.push(pull(&mut engine, 100_000, blocks)[0].clone());
         engine.stop();
     }
     assert!(onsets(&sounds[0]).len() > 3);
     assert!(sounds.iter().all(|sound| *sound == sounds[0]));
     let rendered = hear(&mut engine, &everything(&song));
     assert_eq!(rendered[0][..100_000], sounds[0], "nor does it matter whether it is a render");
+}
+
+#[test]
+fn what_goes_through_late_plugins_is_heard_together_with_what_does_not() {
+    let mut engine = engine();
+    let mut b = gate_song(&mut engine, 125.0, NOTES);
+    let gate = b.song.machines[1].id;
+    let mut last = (gate, HELD);
+    for n in 0..3 {
+        let effect = add(&mut engine, &mut b, FIXTURE, &format!("Effect {n}"));
+        b.song.connect_audio(last, (effect, 0)).unwrap();
+        // Each is heard for itself as well.
+        last = (effect, 0);
+    }
+    let song = Arc::new(b.build());
+    let rows = [0, 3, 7, 15, 19, 23, 31].map(|row| frame_of(f64::from(row) / 4.0, 125.0, 48_000.0));
+    let [left, _] = hear(&mut engine, &everything(&song));
+    assert_eq!(onsets(&left), rows);
+    let step = left.iter().find(|sample| **sample != 0.0 && (**sample - 0.4).abs() > 1e-6);
+    assert_eq!(step, None, "all four begin and end at the same frame");
+    // Live they come as much later as the engine says.
+    engine.set_song(&song);
+    assert_eq!(engine.latency() as usize, 4 * LATE);
+    engine.play(Play::Song { from: 0.0 });
+    assert_eq!(pull(&mut engine, left.len(), &[480])[0], left);
+    // At a point on the way, too, a render begins where the song does.
+    for (point, level) in [(hum_link::Point::Machine { machine: last.0, port: 0 }, 0.1), (to_master(&song, gate), 0.1)] {
+        let [left, _] = hear(&mut engine, &Render { point, ..everything(&song) });
+        assert_eq!((onsets(&left), left[0]), (rows.to_vec(), level));
+    }
+}
+
+/// The cable that brings a machine's sound to the master.
+fn to_master(song: &hum_song::Song, from: hum_song::MachineId) -> hum_link::Point {
+    song.cables.iter().find(|cable| cable.from == from && cable.to == song.master_id()).unwrap().id.into()
 }
