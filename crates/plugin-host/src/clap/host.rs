@@ -3,6 +3,7 @@
 
 use super::poll::LogLevel;
 use super::shared::{lock, on_audio_thread, Shared};
+use super::sounds::HostSounds;
 use clack_extensions::audio_ports::{AudioPortRescanFlags, HostAudioPorts, HostAudioPortsImpl};
 use clack_extensions::gui::{GuiSize, HostGui, HostGuiImpl};
 use clack_extensions::latency::{HostLatency, HostLatencyImpl};
@@ -43,6 +44,7 @@ impl HostHandlers for ClapHost {
             .register::<HostNoteName>()
             .register::<HostNotePorts>()
             .register::<HostParams>()
+            .register::<HostSounds>()
             .register::<HostState>()
             .register::<HostTail>()
             .register::<HostThreadCheck>()
