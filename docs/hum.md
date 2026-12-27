@@ -28,8 +28,8 @@ The sound card is chosen on the setup screen: press F12 twice. There are also th
 colours and the size of the letters, folders with more plugins, and the switch that lets assistants in.
 
 The list of sound cards begins with the default output, which is the right one for most. Then come the sound servers,
-and each output of each card twice: "direct" takes what the card does by itself and has the card to itself, "with
-conversions" plays any rate. Below the line stands all else that the system offers: rate converters, surround, other
+and each output of each card twice, both without other programs beside Hum: "direct" plays only what the card itself
+can do, "with conversions" any rate. Below the line stands all else that the system offers: rate converters, surround, other
 ways to the same cards. Enter opens a card. The screen says which one is open, at what rate, with blocks of how many
 frames, and how many gaps there were in the sound since then; if there are any, take larger blocks. A card that does
 not open leaves its reason there, and the one before goes on. If the card of the last time cannot be opened at the
