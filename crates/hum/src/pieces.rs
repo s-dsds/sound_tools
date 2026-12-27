@@ -70,10 +70,15 @@ fn cache() -> Option<PathBuf> {
     Some(base.join("hum"))
 }
 
+/// An engine that knows only the plugins that were there the last time: nothing was looked for yet.
+pub fn unready_engine(args: &Args, rate: u32) -> Engine {
+    Engine::new(plugins(args), rate)
+}
+
 /// An engine that knows what is installed, and what is wrong with files that hold no plugin. No sound card is opened,
 /// ever.
 pub fn engine(args: &Args, rate: u32) -> Result<(Engine, Vec<String>), Stop> {
-    let mut engine = Engine::new(plugins(args), rate);
+    let mut engine = unready_engine(args, rate);
     engine.rescan().map_err(|why| format!("could not look for plugins: {why}."))?;
     let mut news = Vec::new();
     engine.happened(&mut news);

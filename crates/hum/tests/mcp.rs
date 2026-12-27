@@ -3,77 +3,14 @@
 
 mod common;
 
+use common::assistant::Assistant;
 use common::Home;
-use hum::remote::{table, Remote};
+use hum::remote::{table, toolbox, Remote};
 use hum_link::Fake;
 use hum_mcp::{Server, Table};
 use hum_ops::{Effect, Reply, Tool, Toolbox, Workspace};
 use serde_json::{json, Value};
-use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
-use std::process::{Child, ChildStdin, Stdio};
-use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
-use std::time::{Duration, Instant};
-
-/// Busy machines are slow; nothing here takes longer than a moment on an idle one.
-const PATIENCE: Duration = Duration::from_secs(30);
-
-struct Assistant {
-    bridge: Child,
-    input: Option<ChildStdin>,
-    lines: Receiver<String>,
-}
-
-impl Assistant {
-    /// Starts the program and shakes hands.
-    fn start(home: &Home, words: &[&str]) -> Assistant {
-        let mut command = home.command();
-        command.arg("mcp").args(words).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit());
-        let mut bridge = command.spawn().unwrap();
-        let (output, input) = (bridge.stdout.take().unwrap(), bridge.stdin.take());
-        let (send, lines) = channel();
-        std::thread::spawn(move || {
-            for line in BufReader::new(output).lines().map_while(Result::ok) {
-                let _ = send.send(line);
-            }
-        });
-        let mut assistant = Assistant { bridge, input, lines };
-        let hello = assistant.ask(1, "initialize", json!({"protocolVersion": "2025-06-18", "capabilities": {}}));
-        assert_eq!(hello["result"]["serverInfo"]["name"], "hum");
-        assert_eq!(hello["result"]["instructions"], hum::remote::instructions());
-        assistant.send(json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
-        assistant
-    }
-
-    fn send(&mut self, message: Value) {
-        writeln!(self.input.as_mut().unwrap(), "{message}").unwrap();
-    }
-
-    fn ask(&mut self, id: u32, method: &str, params: Value) -> Value {
-        self.send(json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}));
-        self.answer(&mut || ())
-    }
-
-    /// The next line, while `meanwhile` is done over and over: the running Hum's frames.
-    fn answer(&mut self, meanwhile: &mut dyn FnMut()) -> Value {
-        let start = Instant::now();
-        loop {
-            meanwhile();
-            match self.lines.recv_timeout(Duration::from_millis(5)) {
-                Ok(line) => return serde_json::from_str(&line).unwrap_or_else(|error| panic!("{error}: {line}")),
-                Err(RecvTimeoutError::Timeout) => assert!(start.elapsed() < PATIENCE, "no answer"),
-                Err(RecvTimeoutError::Disconnected) => panic!("hum mcp ended"),
-            }
-        }
-    }
-
-    /// Ends the input; the program must then end by itself, and well.
-    fn close(mut self) {
-        drop(self.input.take());
-        assert!(self.bridge.wait().unwrap().success());
-        assert_eq!(self.lines.try_iter().count(), 0, "nothing but the protocol goes to standard output");
-    }
-}
 
 /// What the window program holds.
 struct Running {
@@ -115,9 +52,10 @@ fn an_assistant_sees_every_tool_while_hum_is_closed_and_is_told_what_to_do_when_
     let mut assistant = Assistant::start(&home, &[]);
     let list = assistant.ask(2, "tools/list", json!({}));
     let names = |all: &Value| all.as_array().unwrap().iter().map(|tool| tool["name"].clone()).collect::<Vec<_>>();
-    let known: Vec<Value> = Toolbox::new().tools().iter().map(|tool| tool.name.into()).collect();
+    let known: Vec<Value> = toolbox().tools().iter().map(|tool| tool.name.into()).collect();
     assert_eq!(names(&list["result"]["tools"]), known);
-    for (shown, tool) in list["result"]["tools"].as_array().unwrap().iter().zip(Toolbox::new().tools()) {
+    assert!(known.contains(&"look".into()));
+    for (shown, tool) in list["result"]["tools"].as_array().unwrap().iter().zip(toolbox().tools()) {
         assert_eq!((&shown["inputSchema"], &shown["description"]), (&tool.schema, &tool.description.as_str().into()));
         assert_eq!(shown["annotations"]["readOnlyHint"], tool.effect == Effect::Reads, "{}", tool.name);
         assert_eq!(shown["annotations"]["destructiveHint"], tool.effect == Effect::CanLose, "{}", tool.name);

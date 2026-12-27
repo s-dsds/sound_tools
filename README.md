@@ -9,9 +9,18 @@ sound, notes and control. Patterns are typed on the computer keyboard as on the 
 can play any number of machines, and the arrangement holds patterns, recordings and drawn envelopes side by side.
 Whatever can be done to a song can also be done by a script and by an AI assistant, through the same tools.
 
-[docs/hum.md](docs/hum.md) is its manual, [docs/hum-assistants.md](docs/hum-assistants.md) says how to let an
-assistant work on a song, [docs/design/hum.md](docs/design/hum.md) how it is built. The rest of this page is about the
-plugins, which work in any host.
+```sh
+scripts/install.sh           # the program to ~/.local/bin, the plugins to ~/.clap
+hum                          # the window, with the song that was open last
+hum songs/dub                # with this one
+hum render songs/dub -o dub.wav
+hum --help                   # the other commands: run, call, tools, plugins, shot, mcp
+```
+
+F1 shows the keys of the screen one is on. [docs/hum.md](docs/hum.md) is the manual,
+[docs/hum-assistants.md](docs/hum-assistants.md) says how to let an assistant work on a song,
+[docs/design/hum.md](docs/design/hum.md) how it is built. The rest of this page is about the plugins, which work in any
+host.
 
 ## Scratch
 

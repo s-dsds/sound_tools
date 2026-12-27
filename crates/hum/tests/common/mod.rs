@@ -1,6 +1,7 @@
 //! The program under test, in a home of its own.
 #![allow(dead_code)]
 
+pub mod assistant;
 pub mod plugins;
 pub mod song;
 

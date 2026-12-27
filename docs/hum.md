@@ -4,8 +4,8 @@ Hum is a modular tracker. A song is a graph of machines wired with cables; patte
 puts patterns, recordings and drawn envelopes in time. Every instrument and every effect is a plugin (CLAP), those of
 this repository and those you have already.
 
-This page is about the program: installing it, and what it does from a terminal. How to let an assistant work on the
-open song is in [hum-assistants.md](hum-assistants.md).
+This page is the manual: installing the program, working in its window, and what it does from a terminal. How to let an
+assistant work on the open song is in [hum-assistants.md](hum-assistants.md).
 
 ## Install
 
@@ -16,10 +16,156 @@ scripts/install.sh
 builds everything in release mode and puts the program in `~/.local/bin/hum` and the plugins in `~/.clap`. Other folders:
 `BIN_DIR=... CLAP_DIR=... scripts/install.sh`. Only one half: `scripts/install.sh hum`, `scripts/install.sh plugins`.
 
+## Start
+
+```sh
+hum                          # opens the song that was open last
+hum songs/dub                # opens this one: a folder with a song in it, or a .hum file
+hum --no-audio               # without a sound card and MIDI devices
+```
+
+The sound card is chosen on the setup screen: press F12 twice. There are also the MIDI devices to listen to, the
+colours and the size of the letters, folders with more plugins, and the switch that lets assistants in. If the sound
+card cannot be opened, Hum says so in its last line and works without sound.
+
+A song is a folder: the file `song.hum`, and beside it the sounds it uses. If the window is ever lost while a song has
+changes that were not saved, it is kept under `~/.local/share/hum/rescued`, and the terminal says where.
+
+## The screens
+
+One screen is in front at a time. **F1 shows every key of that screen.** Esc or the right mouse button opens a menu with
+most of them, except where Esc closes something first. The tables below are the ones to begin with.
+
+| Key | Screen, or what it does |
+|---|---|
+| F1 | Help for this screen; again: the messages so far |
+| F2 | Pattern editor |
+| F3 | Samples |
+| F4 | Machines; again: instruments |
+| F11 | Arrangement; again: turn it on its side, or back |
+| F12 | Song settings; again: setup |
+| F5 | Play the song from its start |
+| F6 | Play the pattern, over and over |
+| F7 | Play from the cursor |
+| F8 | Stop; again: silence, and back to the start |
+| F9 | Open a song (Shift+F9: a new one) |
+| F10 | Save under another name (Ctrl+S: save) |
+| Ctrl+Z, Ctrl+Y | Take back the last change, bring it again |
+| Ctrl+Q | Leave Hum |
+
+### Patterns (F2)
+
+Rows run down, tracks stand side by side. A track has note columns (note, instrument, volume, pan, delay, effects) and
+parameter columns. One pattern can play any number of machines.
+
+Notes are typed on two rows of keys, by their place and not by what is printed on them: `Z S X D C V` ... is one octave,
+`Q 2 W 3 E R` ... the next one up. With the cursor on a note, these keys write; elsewhere digits and letters write the
+field under the cursor.
+
+| Key | |
+|---|---|
+| `` ` ``, 1, Shift+`` ` `` | On a note: note off, cut, fade |
+| . / Space / Enter | Clear the field / write the last value again / pick up what is here |
+| Tab, Shift+Tab | Next track, previous track |
+| Alt+Up, Alt+Down | Octave up, down |
+| Ctrl+Up, Ctrl+Down | Previous, next instrument |
+| Alt+N | How many rows the cursor moves after a note |
+| Alt+B, Alt+E | A block begins, ends here; Shift with the arrows marks too |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste over |
+| Alt+Q, Alt+A | The block a semitone up, down |
+| Alt+K | Ramp the field under the cursor over the block |
+| Ctrl+N, Ctrl+P, Ctrl+Left/Right | New pattern, choose one, go to the one before or after |
+| Ctrl+L, Ctrl+B | Number of rows, rows per beat |
+| Ctrl+T | Add a track |
+| Ctrl+Shift+N, Ctrl+Shift+P | Add a note column, a parameter column |
+| Alt+H, Alt+T | Which parts of a column are shown; fold the track |
+| Ctrl+R | Render to a sample |
+| Alt+R | Write what is played into the pattern while it runs |
+
+### Machines and cables (F4)
+
+Every machine is a box; the master is where the song ends. There are three kinds of cables: sound, notes and control. A
+control cable lets a parameter of one machine move a parameter of another, along a curve that you draw. The panel at the
+side shows what is selected: the parameters of a machine, or for a cable its settings and a picture of what passes.
+
+| Key | |
+|---|---|
+| Insert | Add a machine |
+| Arrows | Select the next box; Ctrl+Arrows move it |
+| Enter | Open the plugin's own window |
+| Alt+L | Choose one of the plugin's sounds |
+| Alt+C | Connect: choose the other box, Enter |
+| PageUp, PageDown | Go through the cables of the box |
+| Alt+E | Put an effect into the cable |
+| Alt+M, Alt+B | Mute; bypass the effect |
+| Tab | To the panel and back. There: Up, Down to a line, Left, Right to change it |
+| Ctrl+Shift+R | Record what passes the box or the cable; again: stop |
+| Delete, Ctrl+Delete | Delete; take an effect out and join its cables |
+| Alt+T | Put the boxes in order |
+
+With the mouse: drag a box to move it, drag its edge to connect it, drag the arrow on a sound cable for its gain,
+double-click a box for the plugin's own window. While a plugin's window is in front, the note keys play that plugin, and
+F1 to F12, Ctrl+S, Ctrl+Z and Ctrl+Y work as in Hum's window.
+
+### Samples (F3)
+
+The song has a pool of sounds. This screen shows one of them and changes it. Every change can be taken back.
+
+| Key | |
+|---|---|
+| Space, Enter | Play the selection or from the cursor; play everything |
+| Up, Down, Ctrl+Up, Ctrl+Down | Zoom in, out, to the selection, all the way out |
+| Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+M | Cut, copy, paste in, mix in |
+| Ctrl+T | Crop to the selection |
+| Alt+M | Amplify in percent, far into distortion |
+| Ctrl+N, Ctrl+F, Ctrl+Shift+F | Normalise, fade in, fade out |
+| Alt+G | Reverse |
+| Alt+T, Alt+Shift+T, Ctrl+Shift+T | Speed, pitch at the same length, length at the same pitch |
+| Alt+X, Alt+Shift+X | Repair the selection as a click; find clicks |
+| Ctrl+L, Ctrl+U, Alt+V | Loop the selection, find a good end, crossfade the loop |
+| Ctrl+H, Ctrl+Shift+H, Insert | Slice by hits, evenly, at the cursor |
+| Ctrl+P | Process through a machine |
+
+### Arrangement (F11)
+
+Lanes hold pattern clips, pieces of recordings, and envelopes for any parameter. F11 again turns the same lanes on their
+side: time runs down as in a tracker, or to the right.
+
+| Key | |
+|---|---|
+| P, N | Put a pattern here from a list; a new pattern here |
+| Enter | Open the pattern or the sample of the clip |
+| I, O | Import a sound file here; a sample from a list |
+| S, M | Split at the cursor; mute |
+| Ctrl+D | Duplicate behind itself |
+| Alt+Arrows | Move the clip |
+| Ctrl+Shift+Up, Ctrl+Shift+Down | Shorter, longer by a row |
+| Alt+Home, Alt+End | Fade in until the cursor, fade out from it |
+| Ctrl+Enter, R, Ctrl+M, Ctrl+L | Add a lane, rename it, mute it, solo it |
+| V, Shift+Enter, Y | Add an envelope; a point at the cursor; the shape after it |
+| L, Shift+L | Loop the block or the clip; loop on or off |
+| K, J | Set a marker; go to the next one |
+
+## Rendering and recording
+
+A pattern becomes a sample with Ctrl+R in the pattern editor. The arrangement renders a clip (Ctrl+R), its pattern alone
+(Shift+R) or the marked range (Alt+R) to a sample; its menu has the same for files, and for the whole song. Rendering
+does not need the sound card and does not wait for the time to pass. While it goes on, the last line shows how far it
+is, and Esc gives it up.
+
+To record what one machine or cable gives, select it on the machine screen and press Ctrl+Shift+R; the same keys stop.
+
+## Assistants
+
+With "Assistants" switched on on the setup screen, an assistant such as Claude can work on the song that is open while
+you watch. Each thing it does is said in the last line and is one step of Ctrl+Z. Besides the tools for songs it has
+`look`, a picture of any screen. It can load sounds only from the song's folder and from the folders you last used on the
+files screen. [hum-assistants.md](hum-assistants.md) says how to set it up.
+
 ## Commands
 
-`hum --help` lists the commands, `hum COMMAND --help` explains one. Those below need no window, no sound card and never
-make a sound.
+`hum --help` lists the commands, `hum COMMAND --help` explains one. Those below need no window and
+no sound card, and never make a sound.
 
 ### Where plugins are looked for
 

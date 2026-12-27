@@ -2,7 +2,6 @@
 
 use crate::command::{Args, Command, Opt, Stop};
 use crate::remote;
-use hum_ops::Toolbox;
 
 pub const COMMAND: Command = Command {
     name: "mcp",
@@ -19,6 +18,6 @@ the Hum that is running, if assistants are allowed there. docs/hum-assistants.md
 fn run(args: &Args) -> Result<(), Stop> {
     let socket = args.path("--socket").map_or_else(hum_mcp::default_socket, Ok)?;
     // Nothing but the protocol may reach standard output from here on.
-    hum_mcp::run(&remote::table(&Toolbox::new()), &socket)
+    hum_mcp::run(&remote::table(&remote::toolbox()), &socket)
         .map_err(|error| Stop::Failed(format!("the assistant's program could not be read: {error}.")))
 }

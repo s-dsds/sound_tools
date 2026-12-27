@@ -1,6 +1,7 @@
 //! `hum shot`: what the window would show, as a picture, without a window.
 
 use crate::command::{say, Args, Command, Opt, Stop, Word};
+use crate::look;
 use crate::pieces::{self, PLUGINS, RATE};
 use hum_app::App;
 use hum_ops::{perform, Deed, RenderTo};
@@ -31,20 +32,6 @@ settings.",
     run,
 };
 
-const VIEWS: [(&str, Which); 10] = [
-    ("pattern", Which::Pattern),
-    ("machines", Which::Machines),
-    ("instruments", Which::Instruments),
-    ("samples", Which::Samples),
-    ("arrange", Which::Arrange),
-    ("song", Which::Song),
-    ("files", Which::Files),
-    ("setup", Which::Setup),
-    ("help", Which::Help),
-    ("messages", Which::Messages),
-];
-/// The smallest window of the program, and more than any screen has.
-const SIZES: [std::ops::RangeInclusive<i32>; 2] = [640..=8192, 400..=8192];
 /// Seconds between two frames, for the screens.
 const FRAME: f64 = 0.03;
 /// Frames in a row that look the same before the picture counts as finished, and frames at most.
@@ -54,21 +41,13 @@ const MOST: usize = 200;
 fn run(args: &Args) -> Result<(), Stop> {
     let song = PathBuf::from(args.word(0).unwrap_or_default());
     let file = args.path("-o").unwrap_or_default();
-    let view = match args.value("--view") {
-        None => Which::Pattern,
-        Some(name) => {
-            let known = VIEWS.iter().find(|(known, _)| *known == name).map(|(_, which)| *which);
-            known.ok_or_else(|| {
-                let names = VIEWS.map(|(name, _)| name).join(", ");
-                Stop::Usage(format!("there is no view \"{}\". They are: {names}.", name.to_string_lossy()))
-            })?
-        }
-    };
+    let view = args.value("--view").map_or(Ok(Which::Pattern), |name| look::view(&name.to_string_lossy())).map_err(Stop::Usage)?;
     let theme = args.value("--theme").unwrap_or("amber".as_ref()).to_string_lossy().into_owned();
     if Theme::by_name(&theme).is_none() {
         return Err(Stop::Usage(format!("there is no theme \"{theme}\". They are: amber, slate.")));
     }
-    let size = size(args)?;
+    let size = args.value("--size").map_or(Ok([1600, 1000]), |given| look::size(&given.to_string_lossy()));
+    let size = size.map_err(|why| Stop::Usage(format!("--size {why}")))?;
     let keys = keys(args)?;
 
     let (engine, _) = pieces::engine(args, RATE)?;
@@ -128,16 +107,6 @@ impl Camera {
             std::thread::sleep(Duration::from_millis(10));
         }
     }
-}
-
-fn size(args: &Args) -> Result<[i32; 2], Stop> {
-    let Some(given) = args.value("--size") else { return Ok([1600, 1000]) };
-    let given = given.to_string_lossy();
-    let numbers = given.split_once('x').and_then(|(width, height)| Some([width.parse().ok()?, height.parse().ok()?]));
-    let fits = |size: &[i32; 2]| size.iter().zip(&SIZES).all(|(size, sizes)| sizes.contains(size));
-    numbers.filter(fits).ok_or_else(|| {
-        Stop::Usage(format!("--size must be like 1600x1000, from 640x400 to 8192x8192, not \"{given}\"."))
-    })
 }
 
 fn keys(args: &Args) -> Result<Vec<KeyEvent>, Stop> {

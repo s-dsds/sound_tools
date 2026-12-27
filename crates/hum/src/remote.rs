@@ -9,6 +9,7 @@
 //! # }
 //! ```
 
+use crate::look;
 use hum_mcp::{Hints, Reply, Table, Tool, Tools};
 use hum_ops::{Effect, Toolbox, Workspace};
 use serde_json::Value;
@@ -19,6 +20,13 @@ pub fn instructions() -> &'static str {
      with cables, patterns of rows, and an arrangement of clips in beats. The tools read and change that song while \
      its owner watches; every call that changes it is one step of undo. A call that is refused says why and has \
      changed nothing. Begin with the tool guide: it tells how Hum works and how notes are written."
+}
+
+/// The tools an assistant has: all that work on a song, and `look`.
+pub fn toolbox() -> Toolbox {
+    let mut toolbox = Toolbox::new();
+    toolbox.add(look::tool());
+    toolbox
 }
 
 /// What is fixed when the program is built: the tools and the instructions.
@@ -58,7 +66,7 @@ impl Tools for Remote<'_> {
     }
 
     fn call(&mut self, name: &str, arguments: &Value) -> Reply {
-        let answer = self.toolbox.call(self.ws, name, arguments);
+        let answer = self.ws.by_tool(|ws| self.toolbox.call(ws, name, arguments));
         Reply { text: answer.reply.text, is_error: answer.is_error, png: answer.reply.image, ..Reply::default() }
     }
 }

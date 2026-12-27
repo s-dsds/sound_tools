@@ -5,6 +5,7 @@
 
 mod call;
 pub mod command;
+pub mod look;
 mod mcp;
 pub mod pieces;
 mod plugins;
@@ -13,6 +14,7 @@ mod render;
 mod run;
 mod shot;
 mod tools;
+mod window;
 
 use command::{Args, Command, Stop};
 use std::ffi::OsString;
@@ -62,7 +64,7 @@ pub fn main(words: Vec<OsString>) -> ExitCode {
     }
     match COMMANDS.iter().find(|command| command.name == first) {
         Some(command) => carry_out(command, words[1..].to_vec()),
-        None => window(&words),
+        None => window(words),
     }
 }
 
@@ -78,41 +80,36 @@ fn carry_out(command: &Command, words: Vec<OsString>) -> ExitCode {
     match done {
         Ok(()) => ExitCode::SUCCESS,
         Err(Stop::Failed(why)) => {
-            command::complain(&format!("hum {}: {why}", command.name));
+            command::complain(&format!("{}: {why}", command.called()));
             ExitCode::from(1)
         }
         Err(Stop::Usage(why)) => {
-            let name = command.name;
-            command::complain(&format!("hum {name}: {why}\n\n{}\n\"hum {name} --help\" says more.", command.usage()));
+            let called = command.called();
+            command::complain(&format!("{called}: {why}\n\n{}\n\"{called} --help\" says more.", command.usage()));
             ExitCode::from(2)
         }
     }
 }
 
-/// `hum` and `hum SONG`. The window program takes the place of this.
-fn window(words: &[OsString]) -> ExitCode {
-    let names = COMMANDS.iter().map(|command| command.name).collect::<Vec<_>>().join(", ");
-    match words.first() {
-        Some(word) if word.to_string_lossy().starts_with('-') => {
-            command::complain(&format!("There is no option \"{}\". \"hum --help\" shows what there is.", word.to_string_lossy()));
-        }
-        Some(word) if !Path::new(word).exists() => {
-            command::complain(&format!(
-                "\"{}\" is neither a command of Hum nor a song on this computer. The commands are: {names}. \
-                 \"hum --help\" says what they do.",
-                word.to_string_lossy()
-            ));
-        }
-        _ => command::complain(&format!(
-            "The window of Hum is not built yet. What works without it: {names}. \"hum --help\" says what they do."
-        )),
+/// `hum` and `hum SONG`: the window, unless the first word looks like a command that was mistyped.
+fn window(words: Vec<OsString>) -> ExitCode {
+    let first = words.first().filter(|word| !word.to_string_lossy().starts_with('-'));
+    if let Some(word) = first.filter(|word| !Path::new(word).exists()) {
+        let names = COMMANDS.iter().map(|command| command.name).collect::<Vec<_>>().join(", ");
+        command::complain(&format!(
+            "\"{}\" is neither a command of Hum nor a song on this computer. The commands are: {names}. \
+             \"hum --help\" says what they do.",
+            word.to_string_lossy()
+        ));
+        return ExitCode::from(2);
     }
-    ExitCode::from(2)
+    carry_out(&window::COMMAND, words)
 }
 
 fn help() -> String {
     let widest = COMMANDS.iter().map(|command| command.name.len()).max().unwrap_or(0);
-    let mut text = format!("{ABOUT}\n\nusage:\n");
+    let window = &window::COMMAND;
+    let mut text = format!("{ABOUT}\n\nusage:\n  {}\n", window.line());
     for command in COMMANDS {
         text += &format!("  {}\n", command.line());
     }
@@ -120,5 +117,5 @@ fn help() -> String {
     for command in COMMANDS {
         text += &format!("  {:widest$}  {}\n", command.name, command.about);
     }
-    text + "\n" + MORE
+    text + "\nWithout a command, Hum opens its window:\n" + &window.table() + "\n" + window.more + "\n\n" + MORE
 }

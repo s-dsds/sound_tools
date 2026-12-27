@@ -23,6 +23,7 @@ impl From<String> for Stop {
 }
 
 pub struct Command {
+    /// Empty for the program without a command, which is its window.
     pub name: &'static str,
     /// One line for the list of commands.
     pub about: &'static str,
@@ -73,6 +74,11 @@ impl Opt {
 }
 
 impl Command {
+    /// What one types: "hum run".
+    pub fn called(&self) -> String {
+        format!("hum {}", self.name).trim_end().to_owned()
+    }
+
     /// The usage on one line, without the word before it.
     pub fn line(&self) -> String {
         self.parts().join(" ")
@@ -100,11 +106,24 @@ impl Command {
             (false, true) => format!("[{}]...", option.shown()),
             (false, false) => format!("[{}]", option.shown()),
         });
-        ["hum".to_owned(), self.name.to_owned()].into_iter().chain(words).chain(options).collect()
+        [self.called()].into_iter().chain(words).chain(options).collect()
     }
 
     pub fn help(&self) -> String {
-        let mut text = format!("hum {}: {}\n\n{}\n", self.name, self.about, self.usage());
+        let mut text = format!("{}: {}\n\n{}\n{}", self.called(), self.about, self.usage(), self.table());
+        if !self.more.is_empty() {
+            text += &format!("\n{}\n", self.more);
+        }
+        text += if self.examples.len() == 1 { "\nexample:" } else { "\nexamples:" };
+        for example in self.examples {
+            text += &format!("\n  {example}");
+        }
+        text
+    }
+
+    /// Every word and option with what it is for.
+    pub fn table(&self) -> String {
+        let mut text = String::new();
         let rows: Vec<(String, &str)> = (self.words.iter().map(|word| (word.name.to_owned(), word.about)))
             .chain(self.options.iter().map(|option| (option.shown(), option.about)))
             .collect();
@@ -114,13 +133,6 @@ impl Command {
             // What goes over several lines stays in its column.
             let about = about.replace('\n', &format!("\n{}", " ".repeat(widest + 4)));
             text += &format!("  {name:widest$}  {about}\n");
-        }
-        if !self.more.is_empty() {
-            text += &format!("\n{}\n", self.more);
-        }
-        text += if self.examples.len() == 1 { "\nexample:" } else { "\nexamples:" };
-        for example in self.examples {
-            text += &format!("\n  {example}");
         }
         text
     }

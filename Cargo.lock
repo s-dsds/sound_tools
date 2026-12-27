@@ -546,6 +546,7 @@ dependencies = [
  "sample-kit",
  "serde_json",
  "upright",
+ "x11rb",
 ]
 
 [[package]]

@@ -13,6 +13,7 @@ fn help_lists_every_command_with_its_usage_and_ends_well() {
         assert!(help.out.contains(&format!("\n  hum {}", command.name)), "{} is not in {}", command.name, help.out);
         assert!(help.out.contains(command.about), "{}", command.name);
     }
+    assert!(help.out.contains("\n  hum [SONG] [--no-audio] [--plugins DIR]... [--socket PATH]\n"), "{}", help.out);
     assert_eq!(home.hum(&["help"]).out, help.out);
 }
 
@@ -58,17 +59,19 @@ fn an_unknown_command_is_answered_with_those_that_exist() {
     }
     let wrong = home.hum(&["--fast"]);
     assert_eq!(wrong.code, 2);
-    assert!(wrong.err.starts_with("There is no option \"--fast\"."), "{}", wrong.err);
+    assert!(wrong.err.starts_with("hum: there is no option --fast."), "{}", wrong.err);
 }
 
 #[test]
-fn the_window_program_says_that_it_is_not_there_yet() {
+fn without_a_screen_the_window_program_says_so_and_ends() {
     let home = Home::new();
     let no_words: [&str; 0] = [];
-    for words in [home.hum(&no_words), home.hum(&["."])] {
-        assert_eq!((words.code, words.out.as_str()), (2, ""));
-        assert!(words.err.starts_with("The window of Hum is not built yet."), "{}", words.err);
+    for words in [home.hum(&no_words), home.hum(&["--no-audio", "."])] {
+        assert_eq!((words.code, words.out.as_str()), (1, ""));
+        assert!(words.err.starts_with("hum: There is no X server to open a window on"), "{}", words.err);
     }
+    let wrong = home.hum(&["--no-audio", "nowhere"]);
+    assert!(wrong.code == 2 && wrong.err.starts_with("hum: there is no song \"nowhere\"."), "{}", wrong.err);
 }
 
 #[test]
