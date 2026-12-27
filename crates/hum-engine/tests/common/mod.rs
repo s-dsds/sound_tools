@@ -10,22 +10,27 @@ use std::sync::Arc;
 pub const RATE: u32 = 48_000;
 
 pub const FIXTURE: &str = "test.fixture";
+const FILE: &str = "libplugin_fixture.so";
 pub const GAIN: u32 = 10;
 pub const VOICE: u32 = 20;
 /// The output of the fixture that is a tenth of the velocity while a note lasts.
 pub const HELD: u16 = 1;
 
-/// Something `cargo test` has built from the folder `examples`. Where that is from here depends on the cargo.
-fn example(name: &str) -> PathBuf {
-    let tests = std::env::current_exe().unwrap();
-    let found = tests.ancestors().skip(1).map(|folder| folder.join("examples").join(name)).find(|path| path.is_file());
-    found.unwrap_or_else(|| panic!("no example {name}: `cargo test --test …` does not build it, `cargo build --examples` does"))
-}
-
-/// Only those built along with the tests, never what is installed on this computer.
+/// The plugins that `cargo test` has built from the folder `examples`, never what is installed on this computer. Where
+/// they are from here depends on the cargo.
 pub fn plugins() -> Plugins {
-    let files = ["fixture", "growl", "pads", "roots", "dubwise", "repeater"];
-    let files = files.map(|name| example(&format!("libplugin_{name}.so"))).to_vec();
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        // Plugins look for the user's presets. They are to find none, and to leave nothing there.
+        for name in ["XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"] {
+            std::env::set_var(name, Path::new(env!("CARGO_TARGET_TMPDIR")).join("home"));
+        }
+    });
+    let tests = std::env::current_exe().unwrap();
+    let folder = tests.ancestors().skip(1).map(|folder| folder.join("examples")).find(|folder| folder.join(FILE).is_file());
+    let folder = folder.expect("no plugins: `cargo test --test …` does not build them, `cargo build --examples` does");
+    let files = ["fixture", "growl", "pads", "roots", "dubwise", "repeater"].map(|name| folder.join(format!("libplugin_{name}.so")));
+    let files = files.into_iter().filter(|file| file.is_file()).collect();
     Plugins { folders: Vec::new(), files, ..Plugins::default() }
 }
 

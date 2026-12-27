@@ -34,7 +34,8 @@ fn a_value_column_moves_the_plugins_parameter_at_the_frame_of_its_row() {
     let mut b = Builder::new("Values", 120.0);
     let effect = add(&mut engine, &mut b, FIXTURE, "Effect");
     let gate = add_gate(&mut engine, &mut b, "Gate");
-    b.song.disconnect(b.song.cables_out_of(gate).next().unwrap().id).unwrap();
+    let cable = b.song.cables_out_of(gate).next().unwrap().id;
+    b.song.disconnect(cable).unwrap();
     b.song.connect_audio((gate, HELD), (effect, 0)).unwrap();
     let number = b.instrument(gate);
     let tracks = [TrackSpec::notes("Gate", number, 1).value(effect, GAIN)];
@@ -70,7 +71,8 @@ fn an_envelope_moves_the_plugins_parameter_along_its_line() {
     let lane = b.song.lanes[0].id;
     let target = ParamTarget { machine: gate, param: GAIN };
     let effect = add(&mut engine, &mut b, FIXTURE, "Effect");
-    b.song.disconnect(b.song.cables_out_of(gate).next().unwrap().id).unwrap();
+    let cable = b.song.cables_out_of(gate).next().unwrap().id;
+    b.song.disconnect(cable).unwrap();
     b.song.connect_audio((gate, HELD), (effect, 0)).unwrap();
     let envelope = b.song.add_envelope(lane, EnvTarget::Param(ParamTarget { machine: effect, ..target })).unwrap();
     for (at, value) in [(0.0, 0.0), (2.0, 1.0), (4.0, 0.5)] {

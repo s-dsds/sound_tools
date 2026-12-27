@@ -5,7 +5,7 @@ mod common;
 use common::*;
 use hum_engine::Engine;
 use hum_link::{Link, Play, Render};
-use hum_song::{Builder, EnvTarget, ParamTarget, Point, Shape, Song, TrackSpec, MASTER_TEMPO};
+use hum_song::{Builder, EnvTarget, ParamTarget, Point, Shape, TrackSpec, MASTER_TEMPO};
 use std::sync::Arc;
 
 const NOTES: &str = "00: C-4 .. 7F \n 01: === \n 03: D-4 \n 04: === \n 07: C-4 \n 0A: === \n 0F: C-4";
@@ -156,11 +156,11 @@ fn the_length_of_the_blocks_changes_nothing() {
     let mut sounds = Vec::new();
     for blocks in [&[512][..], &[1], &[64, 3, 1000, 481], &[4096]] {
         engine.play(Play::Song { from: 0.0 });
-        sounds.push(pull(&mut engine, 60_000, blocks));
+        sounds.push(pull(&mut engine, 100_000, blocks));
         engine.stop();
     }
     assert!(onsets(&sounds[0]).len() > 3);
     assert!(sounds.iter().all(|sound| *sound == sounds[0]));
     let rendered = hear(&mut engine, &everything(&song));
-    assert_eq!(rendered[0][..60_000], sounds[0], "nor does it matter whether it is a render");
+    assert_eq!(rendered[0][..100_000], sounds[0], "nor does it matter whether it is a render");
 }

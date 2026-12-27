@@ -2,7 +2,7 @@
 
 mod common;
 
-use hum_link::{Link, Point, Render};
+use hum_link::{Point, Render};
 use hum_song::{CableId, Song};
 use std::path::PathBuf;
 use std::process::ExitCode;

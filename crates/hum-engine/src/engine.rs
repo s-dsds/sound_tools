@@ -250,7 +250,10 @@ impl Link for Engine {
     }
 
     fn hush(&mut self) {
-        self.held.clear();
+        // Let go first: a note that was struck a moment ago may only get to its machine after this.
+        for (_, (machine, note)) in std::mem::take(&mut self.held) {
+            self.send(machine, EventKind::NoteOff { note, velocity: 0.0 });
+        }
         self.rack.order(Order::Hush);
     }
 
