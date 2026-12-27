@@ -271,10 +271,11 @@ impl Core {
             if library.generation != generation && !self.stopping() {
                 return true;
             }
-            library.presets = Arc::new(with_user(user));
+            self.shelve(&mut library, user);
             library.scanning = false;
         }
         self.touch();
+        self.tell_presets_changed();
         false
     }
 
@@ -286,9 +287,26 @@ impl Core {
             let mut user: Vec<Preset> = library.presets.iter().filter(|p| p.is_user()).cloned().collect();
             user.retain(|p| !matches!(&p.id, PresetId::User(p) if p == path));
             user.extend(preset);
-            library.presets = Arc::new(with_user(user));
+            self.shelve(&mut library, user);
         }
         self.touch();
+        self.tell_presets_changed();
+    }
+
+    /// Makes `user` the user's presets.
+    fn shelve(&self, library: &mut Library, user: Vec<Preset>) {
+        let presets = with_user(user);
+        if *library.presets != presets {
+            library.presets = Arc::new(presets);
+            self.presets_changed.store(true, Ordering::Release);
+        }
+    }
+
+    /// Whoever lists the presets outside the window hears of it on the main thread.
+    fn tell_presets_changed(&self) {
+        if self.presets_changed.load(Ordering::Acquire) {
+            self.notify_main_thread();
+        }
     }
 
     /// The user preset called `name` in `category`, as far as the folder has been read.

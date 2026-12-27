@@ -2,6 +2,7 @@
 //! crate with another [`Instrument`] each. So is Dubwise, which has sound going in instead of notes.
 //!
 //! * [`params`]: the engine's parameters as the host sees them; [`names`]: its key names.
+//! * [`sounds`]: the presets, for hosts that list them themselves.
 //! * [`core`]: state shared between host, audio thread and editor; undo; presets.
 //! * [`processor`]: the audio thread, on top of a [`sound`].
 //! * [`editor`]: the window; [`looks`]: what makes it five different windows.
@@ -16,6 +17,7 @@ pub mod names;
 pub mod params;
 pub mod processor;
 pub mod sound;
+mod sounds;
 
 pub use looks::Look;
 pub use string_engine::Kind;
@@ -40,6 +42,7 @@ use clack_plugin::plugin::features::{AUDIO_EFFECT, DELAY, INSTRUMENT, REVERB, ST
 use clack_plugin::prelude::*;
 use clack_plugin::stream::{InputStream, OutputStream};
 use plugin_kit::gui::Gui;
+use plugin_kit::sounds::{PluginSounds, Shelf, SoundsAsPresets};
 use std::ffi::CStr;
 use std::fmt::Write as _;
 use std::io::{Read, Write};
@@ -73,6 +76,7 @@ impl<I: Instrument> Plugin for StringPlugin<I> {
 
     fn declare_extensions(builder: &mut PluginExtensions<Self>, _shared: Option<&Shared<'_>>) {
         builder.register::<PluginAudioPorts>().register::<PluginParams>().register::<PluginState>().register::<PluginGui>();
+        builder.register::<PluginSounds>().register::<SoundsAsPresets>();
         // Hosts take whatever has a port for notes for an instrument.
         if I::KIND.is_effect() {
             builder.register::<PluginLatency>().register::<PluginTail>();
@@ -123,7 +127,7 @@ impl<I: Instrument> DefaultPluginFactory for StringPlugin<I> {
             core.set_waker(Some(Box::new(move || waker.wake())));
             Editor::new(core, look)
         });
-        Ok(MainThread { shared, host, gui })
+        Ok(MainThread { shared, host, gui, shelf: Shelf::default() })
     }
 }
 
@@ -139,6 +143,7 @@ pub struct MainThread<'a> {
     shared: &'a Shared<'a>,
     host: HostMainThreadHandle<'a>,
     gui: Gui<Editor>,
+    shelf: Shelf<sounds::SoundId>,
 }
 
 impl<'a> PluginMainThread<'a, Shared<'a>> for MainThread<'a> {
@@ -162,6 +167,9 @@ impl<'a> PluginMainThread<'a, Shared<'a>> for MainThread<'a> {
             if let Some(note_names) = self.shared.host.get_extension::<HostNoteName>() {
                 note_names.changed(&self.host);
             }
+        }
+        if core.take_presets_changed() {
+            plugin_kit::sounds::refresh(self);
         }
         if core.take_state_dirty() {
             if let Some(state) = self.shared.host.get_extension::<HostState>() {

@@ -85,3 +85,21 @@ fn a_project_comes_back_in_its_take_and_an_effect_has_none() {
     let effect = dir.core_of(Kind::Dubwise);
     assert_eq!((effect.take(), effect.set_take(1)), (None, false));
 }
+
+#[test]
+fn a_factory_sound_can_be_asked_for_in_a_take_as_one_step() {
+    let dir = TempDir::new();
+    let core = dir.core();
+    let before = sound(&core);
+    core.load_take(4, 1).unwrap();
+    assert_eq!(sound(&core), *factory_take(KIND, 4, 1));
+    assert_eq!((core.preset(), core.is_modified(), core.take_state_dirty()), (Some(PresetId::Factory(4)), false, true));
+    core.load_preset(&PresetId::Factory(5)).unwrap();
+    assert_eq!(core.take(), Some(1), "one is in that take now");
+    core.undo();
+    core.undo();
+    assert_eq!((sound(&core), core.can_undo()), (before.clone(), false));
+    let count = factory_patches(KIND).len();
+    assert!(core.load_take(count, 0).is_err() && core.load_take(0, KIND.takes().len()).is_err());
+    assert_eq!((sound(&core), core.can_undo()), (before, false));
+}

@@ -91,6 +91,8 @@ pub struct Core {
     main_thread_notifier: Mutex<Option<Waker>>,
     /// Values changed behind the host's back; it has not been told yet.
     values_changed: AtomicBool,
+    /// The list of presets is another one; see [`Core::take_presets_changed`].
+    presets_changed: AtomicBool,
     /// The sound changed and the host has not been told that the project needs saving.
     state_dirty: AtomicBool,
     /// Whether the rate keys had names when the host last heard.
@@ -146,6 +148,7 @@ impl Core {
             host_notifier: Mutex::new(None),
             main_thread_notifier: Mutex::new(None),
             values_changed: AtomicBool::new(false),
+            presets_changed: AtomicBool::new(false),
             state_dirty: AtomicBool::new(false),
             keys_named: AtomicBool::new(keys_named),
         });
@@ -217,6 +220,11 @@ impl Core {
     /// the host read them again.
     pub fn take_values_changed(&self) -> bool {
         self.values_changed.swap(false, Ordering::AcqRel)
+    }
+
+    /// True once after [`Core::presets`] became another list: the caller then tells a host that lists them.
+    pub fn take_presets_changed(&self) -> bool {
+        self.presets_changed.swap(false, Ordering::AcqRel)
     }
 
     /// True once after the sound changed other than by parameters: the caller then tells the host

@@ -47,6 +47,8 @@ pub enum Notice {
     LatencyChanged(u32),
     TailChanged(Tail),
     NoteNamesChanged,
+    /// [`Plugin::sounds`] is another list. A sound that was loaded is no reason for this notice.
+    SoundsChanged,
     /// Which ports there are, their names or their channels.
     AudioPortsChanged,
     NotePortsChanged,
@@ -182,6 +184,10 @@ impl Plugin {
         if self.shared.note_names.swap(false, SeqCst) {
             self.read_note_names();
             notices.push(Notice::NoteNamesChanged);
+        }
+        if self.shared.sounds.swap(false, SeqCst) {
+            self.read_sounds();
+            notices.push(Notice::SoundsChanged);
         }
         if self.shared.state_dirty.swap(false, SeqCst) {
             notices.push(Notice::StateDirty);
