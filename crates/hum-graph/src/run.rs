@@ -16,6 +16,8 @@ use std::time::Instant;
 
 /// A device that may sleep is left out after this many frames in which it had nothing to do and made no sound.
 const REST: u32 = 2048;
+/// Sums of what is lower than this are finite, however many cables there are.
+const HUGE: f32 = 1e30;
 
 pub(crate) struct Piece<'a> {
     /// Its first frame in the block.
@@ -70,7 +72,7 @@ pub(crate) fn run(stage: &mut Stage, level: &mut Ramp, piece: &Piece, tools: &mu
             }
         }
         let done = Instant::now();
-        body.spent += done - clock;
+        body.spent += done.saturating_duration_since(clock);
         clock = done;
     }
     tools.taps.iter_mut().for_each(|tap| tap.close_piece(piece.now, piece.frames));
@@ -79,7 +81,7 @@ pub(crate) fn run(stage: &mut Stage, level: &mut Ramp, piece: &Piece, tools: &mu
 /// Fills the inputs of a node from its cables.
 fn sum(body: &mut Body, before: &[Node], wires: &mut [Wire], range: std::ops::Range<usize>, piece: &Piece, tools: &mut Tools) {
     let frames = piece.frames;
-    body.arrived.iter_mut().for_each(|input| input.loud = false);
+    body.arrived.iter_mut().for_each(|input| (input.loud, input.huge) = (false, false));
     let inputs = body.inputs.ports_mut();
     for i in range {
         let wire = &mut wires[i];
@@ -108,6 +110,7 @@ fn sum(body: &mut Body, before: &[Node], wires: &mut [Wire], range: std::ops::Ra
                 add(into, first)
             };
         }
+        body.arrived[wire.to_port].huge |= !peaks.iter().all(|peak| *peak < HUGE);
         wire.meter.see(peaks);
         if wire.tapped {
             let [left, right] = &tools.scratch;
@@ -117,6 +120,11 @@ fn sum(body: &mut Body, before: &[Node], wires: &mut [Wire], range: std::ops::Ra
     for (port, input) in body.arrived.iter_mut().enumerate() {
         if !input.loud && !input.blank {
             inputs[port].iter_mut().for_each(|channel| channel.fill(0.0));
+        }
+        if input.huge {
+            for channel in inputs[port].iter_mut() {
+                mix::clean(&mut channel[..frames]);
+            }
         }
         input.blank = !input.loud;
     }
@@ -147,15 +155,20 @@ fn gather(
         }
         wire.end = false;
     }
-    for event in body.given.iter() {
+    let first = std::mem::take(&mut body.fresh);
+    for (i, event) in body.given.iter().enumerate() {
         let frame = event.frame as usize;
-        if frame < piece.at {
-            // Went to an earlier piece; but it may have moved the song.
+        // From a block before this one, when the node was still to come.
+        let early = i < body.early;
+        if early || frame < piece.at {
             if let EventKind::Transport(moved) = event.kind {
-                if song_frame.is_none_or(|last| last <= frame) {
+                // Went to an earlier piece; but it may have moved the song.
+                if !early && song_frame.is_none_or(|last| last <= frame) {
                     song_frame = Some(frame);
                     song = moved.after(piece.at - frame, piece.settings.sample_rate);
                 }
+            } else if first {
+                todo.push(Event { frame: 0, ..*event });
             }
         } else if frame < piece.at + piece.frames || piece.last {
             todo.push(Event { frame: (frame - piece.at).min(piece.frames - 1) as u32, ..*event });
@@ -286,7 +299,7 @@ fn shape(body: &mut Body, level: Option<&mut Ramp>, frames: usize) {
             let mut level = *level;
             let out = &mut out[..frames];
             out.iter_mut().for_each(|out| *out *= level.next());
-            peaks[0][channel] = mix::peak(out);
+            (peaks[0][channel], _) = mix::clean(out);
         }
         level.skip(frames);
     }

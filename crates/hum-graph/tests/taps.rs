@@ -144,6 +144,27 @@ fn a_recorder_in_another_thread_gets_all_of_it() {
 }
 
 #[test]
+fn whoever_has_frames_in_another_thread_also_knows_when_they_began() {
+    let mut rig = rig();
+    for _ in 0..300 {
+        let mut tap = rig.remote.tap(CABLE, 64).unwrap();
+        let (began, reader) = (rig.graph.now(), std::sync::mpsc::channel());
+        let (ready, waits) = reader;
+        let thread = std::thread::spawn(move || {
+            ready.send(()).unwrap();
+            while tap.available() == 0 {
+                std::hint::spin_loop();
+            }
+            (tap.start(), tap.read(&mut [[0.0; 2]; 1]))
+        });
+        waits.recv().unwrap();
+        rig.play(8);
+        assert_eq!(thread.join().unwrap(), (Some(began), 1));
+        rig.play(1);
+    }
+}
+
+#[test]
 fn a_tap_on_a_note_cable_shows_what_came_out_of_its_rule() {
     let mut song = layout(&[1, 2], &[]);
     song.notes = vec![NoteCable { rule: NoteRule { transpose: 3, ..NoteRule::default() }, ..NoteCable::new(7, 1, 2) }];
