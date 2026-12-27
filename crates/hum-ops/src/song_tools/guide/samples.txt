@@ -1,0 +1,45 @@
+SAMPLES
+
+No sounds come with Hum. sample_find lists the samples of the song and the files in the user's sample folders; when there are
+none, make your own out of machines: that is what a break, a stab or a hard kick is here. The way of it:
+
+  pattern -> render to_sample -> sample_edit -> instrument_set (a sampler) -> pattern_write
+
+1. RENDER WHAT SHALL BE A SAMPLE
+render what=Break to_sample=Break slice=16 sampler=true
+    the pattern Break, played alone, is the sample Break now, in 16 equal slices, and a sampler plays them on the keys from
+    C-3 up. slice=hits cuts at the hits instead. at=Grit takes the sound after that machine; at="Drums -> Echo" on a cable.
+render what=Pad notes=["C-4","D#4","G-4"] beats=2 at=Room to_sample=Stab sampler=true
+    a chord held on a machine, without any pattern: for stabs, hits, textures. One key then plays the chord.
+A machine that is only there to be sampled is muted afterwards (machine_set muted=true) or taken out (machine_remove): the
+sample stays.
+
+2. WORK ON IT
+sample_read sample=Break shows every slice: its key, how loud, how bright (which one is the kick, which the snare).
+sample_edit sample=Break op=pitch semitones=3                 up like a faster record: it is shorter afterwards
+sample_edit sample=Break op=reverse slice=15
+sample_edit sample=Kick steps=[{"op":"gain","db":18},{"op":"fade_out","length":"60 ms"}] as="Hard Kick"
+    gain goes flat at full scale, which is the distortion of a hardcore kick. "as" makes a new sample and leaves the old one.
+sample_edit sample=Break op=stretch to="8 beats" material=old     the gritty stretching of the old samplers
+sample_edit sample=Break op=slice count=16                    or hits=0.5, or beats=0.25
+What is done to the length after slicing moves the slices along. Do the pitch first, then look at sample_read.
+
+3. PLAY IT
+A sampler (plugin Layers) made by sampler=true, or by hand:
+instrument_set machine=Break layers=[{"sample":"Break","slices":"C-3"}] scope=layer new_note=cut
+    slice 1 on C-3, slice 2 on C#3 and so on; scope=layer: a slice silences the one before, as one break would.
+instrument_set machine=Kit kit=["Kick","Snare","Hat"] from_key=C-3                one sample on each key
+instrument_set machine=Stab layers=[{"sample":"Stab","root":"C-5"}]               all over the keys, C-5 as it was
+Its filter, glide and short envelope are parameters. A new sampler may start with a filter and an envelope of its own that
+make the sample dull and short. To hear it as it is, with the volumes of the pattern in full:
+machine_set machine=Break params={"Filter":"Off","Sustain":"100%","Velocity":"100%"}
+
+4. A BREAK IN ANOTHER ORDER
+With 16 slices over two bars of 32 rows, a slice is two rows. Give the slices letters and write the order:
+hits Break step=2 A=C-3 B=C#3 C=D-3 D=D#3 E=E-3  A.C. ECAB | A.CC EEEE
+or as a line, which also takes volumes and effects:
+line Break step=2  C-3 C#3 D-3 D#3 C-3 C-3 E-3/7F/Q83 F-3 | C-3 . D-3 E-3 C-3 E-3/60 E-3/50 E-3/40
+O80 begins a slice at its middle; Q83 hits it again. If the sample was made at the tempo of the song, slices fit the rows. After
+op=pitch they are shorter: the holes are part of the sound, or stretch it back to its beats.
+
+A sample of any length can also lie on a lane by itself (sequence_write text="lane Voices: audio Voice"), without a machine.

@@ -22,11 +22,17 @@
 //! Plugins may be late: [`Engine::latency`] says how many frames after the song's place its sound comes out. All that is
 //! heard together is late by the same amount, and a render has it taken off.
 //!
-//! **Whoever connects a sound card** takes the playback with [`Engine::hand_out`], calls [`Playback::process`] in the
-//! card's callback, and brings it back to the main thread for [`Engine::take_back`] when the card is closed. Meanwhile
-//! [`Link::happened`](hum_link::Link::happened) has to be called regularly, as the program does anyway.
+//! **A program that plays live** opens a sound card with [`Link::open_output`](hum_link::Link::open_output), and calls
+//! [`Link::happened`](hum_link::Link::happened) about once per frame: that also serves the plugins and their windows, and
+//! notices when the card is gone. The card's thread has the playback until the card is closed. MIDI devices are listened
+//! to from [`Engine::open_midi`] on.
+//!
+//! Something else than a card can play as well: it takes the playback with [`Engine::hand_out`], calls
+//! [`Playback::process`] where it needs the sound, and brings it back for [`Engine::take_back`].
 
 mod background;
+mod card;
+mod devices;
 mod editors;
 mod engine;
 mod finder;
@@ -34,17 +40,20 @@ mod gain;
 mod hosted;
 mod late;
 mod loudness;
+mod midi;
 mod moved;
 mod orders;
 mod playback;
 mod plumbing;
 mod pool;
 mod rack;
+mod recorder;
 mod render;
 mod ring;
 mod stereo;
 mod tapes;
 mod values;
+mod voices;
 mod wiring;
 mod world;
 

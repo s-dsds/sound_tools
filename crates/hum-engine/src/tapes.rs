@@ -82,6 +82,17 @@ impl Tapes {
         self.broken.clear();
     }
 
+    /// The file of a sample could not be read, and the program was told why.
+    pub fn is_broken(&mut self, sample: hum_song::SampleId, why: String) {
+        self.broken.insert(sample, why);
+    }
+
+    /// Gives all tapes their clips once more, now that there is more to hear.
+    pub fn refresh(&mut self, song: &Song, world: &mut World) {
+        self.blank.extend(self.handles.keys());
+        self.follow(Some(song), song, world);
+    }
+
     /// Frees what the audio thread is done with.
     pub fn tend(&mut self) {
         self.handles.values_mut().for_each(|handle| _ = handle.collect());
@@ -110,6 +121,7 @@ impl Tapes {
 
     /// The audio clips of the lanes that name this machine.
     fn clips(&mut self, machine: MachineId, song: &Song, world: &mut World) -> Vec<Clip> {
+        let wait = self.how.reading == hum_tape::Reading::Waiting;
         let any_solo = song.lanes.iter().any(|lane| lane.solo);
         let mut clips = Vec::new();
         for lane in song.lanes.iter().filter(|lane| lane.tape == Some(machine)) {
@@ -117,8 +129,10 @@ impl Tapes {
             for clip in lane.clips.iter().filter(|clip| heard && !clip.muted) {
                 let ClipContent::Audio(audio) = &clip.content else { continue };
                 let sample = song.sample(audio.sample).ok_or("the song has no such sample".to_owned());
-                let sound = match sample.and_then(|sample| world.pool.sound(sample)) {
-                    Ok(sound) => sound,
+                let sound = match sample.and_then(|sample| world.pool.sound(sample, wait)) {
+                    Ok(Some(sound)) => sound,
+                    // It is still being read.
+                    Ok(None) => silent(),
                     Err(why) => {
                         if self.broken.get(&audio.sample) != Some(&why) {
                             self.broken.insert(audio.sample, why.clone());

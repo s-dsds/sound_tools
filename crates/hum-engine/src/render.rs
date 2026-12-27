@@ -112,7 +112,7 @@ pub(crate) fn render(what: &Render, world: &mut World, progress: &mut dyn FnMut(
 }
 
 /// Whether the song has this point.
-fn check(song: &Song, point: Point) -> Result<(), String> {
+pub(crate) fn check(song: &Song, point: Point) -> Result<(), String> {
     match point {
         Point::Master => Ok(()),
         Point::Machine { machine, port } => match song.machine(machine) {
