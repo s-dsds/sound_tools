@@ -295,7 +295,7 @@ pub(super) fn renders(ws: &mut Workspace) -> Result<PathBuf, String> {
 }
 
 /// Where a file of that name goes. Only the song's own folder and the folder for songs are written to.
-fn target(ws: &Workspace, renders: &Path, name: &str) -> Result<PathBuf, String> {
+pub(super) fn target(ws: &Workspace, renders: &Path, name: &str) -> Result<PathBuf, String> {
     let name = Path::new(name);
     let mut path = renders.join(name);
     if !path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("wav")) {

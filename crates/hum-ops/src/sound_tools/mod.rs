@@ -3,6 +3,7 @@
 mod args;
 mod edit;
 mod find;
+mod from_file;
 mod instrument;
 mod instrument_text;
 mod listen;

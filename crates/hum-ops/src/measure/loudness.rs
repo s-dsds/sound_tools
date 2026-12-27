@@ -90,9 +90,17 @@ impl Loudness {
         Some(at(0.95)? - at(0.10)?)
     }
 
-    /// Mean loudness of a stretch without any gate, for a picture over time.
-    pub fn plain(&self) -> f64 {
-        lufs(mean(&self.powers)).max(-120.0)
+    /// Mean loudness between two times without any gate, for a picture over time. A stretch may be shorter than a step:
+    /// each step counts by as much as it shares with it.
+    pub fn plain(&self, from: f64, to: f64) -> f64 {
+        let (from, to) = (from.max(0.0) / STEP, to / STEP);
+        let shares = self.powers.iter().zip(0u32..).skip(from as usize).take_while(|(_, k)| f64::from(*k) < to);
+        let (mut sum, mut all) = (0.0, 0.0);
+        for (power, k) in shares {
+            let share = (to.min(f64::from(k) + 1.0) - from.max(k.into())).max(0.0);
+            (sum, all) = (sum + power * share, all + share);
+        }
+        lufs(if all > 0.0 { sum / all } else { 0.0 }).max(-120.0)
     }
 
     fn windows(&self, steps: usize) -> Vec<f64> {
@@ -212,6 +220,17 @@ mod tests {
         }
         assert_eq!(Loudness::of(&[], RATE).integrated(), None);
         assert!(Loudness::of(&[vec![0.5; 100]], RATE).integrated().is_some(), "a hit shorter than one step counts");
+    }
+
+    #[test]
+    fn a_stretch_shorter_than_a_step_is_as_loud_as_what_it_lies_in() {
+        let tone = tones(&[(-20.0, 5.0)]);
+        for k in 0..50 {
+            let from = f64::from(k) * 0.087;
+            near(Some(tone.plain(from, from + 0.087)), -20.0, 0.5);
+        }
+        near(Some(tones(&[(-20.0, 1.0), (-120.0, 1.0)]).plain(0.95, 1.05)), -23.0, 0.5);
+        assert_eq!((tone.plain(9.0, 10.0), tone.plain(2.0, 1.0)), (-120.0, -120.0));
     }
 
     #[test]
