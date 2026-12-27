@@ -8,7 +8,7 @@ use crate::plumbing::{Knobs, Relay};
 use crate::stereo::PluginDevice;
 use crate::tapes::Tapes;
 use crate::values::Values;
-use crate::wiring;
+use crate::wiring::{self, Level};
 use crate::world::World;
 use hum_graph::{graph, Message, NodeDevice, NodeId, Remote};
 use hum_link::Happened;
@@ -206,7 +206,17 @@ impl Rack {
             devices.push((wiring::fader(cable.id), Box::new(Gain::new(gain.into(), None))));
         }
         self.faders = faders;
-        if self.layout.as_ref() == Some(&layout) {
+        if let Some(levels) = self.layout.as_ref().and_then(|old| wiring::levels(old, &layout)) {
+            for level in levels {
+                match level {
+                    Level::Gain(cable, gain) => self.remote.set_gain(cable, gain),
+                    Level::Pan(cable, pan) => self.remote.set_pan(cable, pan),
+                    Level::CableMuted(cable, muted) => self.remote.set_cable_muted(cable, muted),
+                    Level::Muted(node, muted) => self.remote.set_muted(node, muted),
+                    Level::Bypassed(node, bypassed) => self.remote.set_bypassed(node, bypassed),
+                }
+            }
+            self.layout = Some(layout);
             return;
         }
         let (plan, left_out) = wiring::plan(layout.clone());

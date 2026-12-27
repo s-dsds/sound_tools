@@ -102,6 +102,48 @@ pub(crate) fn layout(
     Layout { nodes, audio, notes, master: node(song.master_id()) }
 }
 
+/// Something that a graph can change without another plan.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Level {
+    Gain(CableKey, f32),
+    Pan(CableKey, f32),
+    CableMuted(CableKey, bool),
+    Muted(NodeId, bool),
+    Bypassed(NodeId, bool),
+}
+
+/// What leads from one layout to the other, if that takes no more than levels and switches. A cable's gain is dragged
+/// with the mouse, and then this is all there is to do.
+pub(crate) fn levels(old: &Layout, new: &Layout) -> Option<Vec<Level>> {
+    if (old.nodes.len(), old.audio.len(), old.notes.len(), old.master) != (new.nodes.len(), new.audio.len(), new.notes.len(), new.master) {
+        return None;
+    }
+    let mut levels = Vec::new();
+    let mut tell = |differs: bool, level: Level| levels.extend(differs.then_some(level));
+    for (old, new) in old.nodes.iter().zip(&new.nodes) {
+        if *new != (NodeSpec { muted: new.muted, bypassed: new.bypassed, ..*old }) {
+            return None;
+        }
+        tell(old.muted != new.muted, Level::Muted(new.id, new.muted));
+        tell(old.bypassed != new.bypassed, Level::Bypassed(new.id, new.bypassed));
+    }
+    for (old, new) in old.audio.iter().zip(&new.audio) {
+        if *new != (AudioCable { gain: new.gain, pan: new.pan, muted: new.muted, ..*old }) {
+            return None;
+        }
+        tell(old.gain != new.gain, Level::Gain(new.key, new.gain));
+        tell(old.pan != new.pan, Level::Pan(new.key, new.pan));
+        tell(old.muted != new.muted, Level::CableMuted(new.key, new.muted));
+    }
+    for (old, new) in old.notes.iter().zip(&new.notes) {
+        if *new != (NoteCable { muted: new.muted, ..old.clone() }) {
+            return None;
+        }
+        tell(old.muted != new.muted, Level::CableMuted(new.key, new.muted));
+    }
+    Some(levels)
+}
+
 /// Puts the nodes in order. A song that was checked has nothing that keeps them from having one; in any other, cables
 /// that cannot be are left out, and named.
 pub(crate) fn plan(mut layout: Layout) -> (Plan, Vec<CableKey>) {
@@ -153,6 +195,44 @@ mod tests {
         let (plan, left_out) = plan(whole(&b.song));
         assert_eq!(left_out, [key(bad)]);
         assert_eq!(plan.order().map(|node| node.0).collect::<Vec<_>>(), [first.0, second.0, 0]);
+    }
+
+    #[test]
+    fn levels_and_switches_need_no_other_plan_and_everything_else_does() {
+        let mut b = Builder::new("Levels", 120.0);
+        let (synth, echo) = (b.synth("Synth", &[]), b.effect("Echo", &[]));
+        let hub = b.song.add_machine("Hub", MachineKind::NoteHub, (0, 0)).unwrap();
+        let sound = b.through(synth, echo);
+        let notes = b.song.connect_notes(hub, synth, hum_song::NoteRule::default()).unwrap();
+        let before = whole(&b.song);
+        assert_eq!(levels(&before, &before), Some(Vec::new()));
+        let plain = b.song.clone();
+        b.song.set_cable_gain(sound, 0.5).unwrap();
+        b.song.set_cable_pan(sound, 0.25).unwrap();
+        b.song.mute_cable(sound, true).unwrap();
+        b.song.mute_cable(notes, true).unwrap();
+        b.song.machine_mut(synth).unwrap().muted = true;
+        b.song.machine_mut(echo).unwrap().bypassed = true;
+        let (sound, notes) = (key(sound), key(notes));
+        let expected = [
+            Level::Muted(node(synth), true),
+            Level::Bypassed(node(echo), true),
+            Level::Gain(sound, 0.5),
+            Level::Pan(sound, 0.25),
+            Level::CableMuted(sound, true),
+            Level::CableMuted(notes, true),
+        ];
+        assert_eq!(levels(&before, &whole(&b.song)), Some(expected.to_vec()));
+        let rule = hum_song::NoteRule { transpose: 1, ..Default::default() };
+        let mut other = plain.clone();
+        other.set_note_rule(CableId(notes.0), rule).unwrap();
+        assert_eq!(levels(&before, &whole(&other)), None);
+        let mut other = plain.clone();
+        other.disconnect(CableId(sound.0)).unwrap();
+        assert_eq!(levels(&before, &whole(&other)), None);
+        let mut other = plain;
+        other.machine_mut(synth).unwrap().ports.audio_out.push("More".to_owned());
+        assert_eq!(levels(&before, &whole(&other)), None);
     }
 
     #[test]
