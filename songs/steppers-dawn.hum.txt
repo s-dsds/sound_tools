@@ -24,13 +24,13 @@
 # The desk that everything goes through, and two effects that only get what is sent to them.
 @machine_add
 Desk type=Strip sound="Dub Master" to=Master
-Echo type=Dubwise sound="Echo Chamber" to="Desk gain=-6dB"
-Spring type=Dubwise sound="Kicked Tank" to="Desk gain=-6dB"
+Echo type=Dubwise sound="Echo Chamber" to="Desk gain=-2dB"
+Spring type=Dubwise sound="Kicked Tank" to="Desk gain=-1dB"
 
 # Kick, hats and toms on one drum machine, rim and snare on another, so that only the snare side goes to the effects.
 @machine_add
-Kit type=Pads sound="One Drop" Room=12% "Pad 7 Level"=6dB "Pad 11 Level"=3dB to="Desk gain=0dB"
-Crack type=Pads sound="One Drop" Room=18% to="Desk gain=-1dB, Spring gain=-18dB, Echo gain=off"
+Kit type=Pads sound="One Drop" Room=10% Clip=45% "Pad 7 Level"=10dB "Pad 11 Level"=7dB to="Desk gain=-3.5dB"
+Crack type=Pads sound="One Drop" Room=16% Clip=30% to="Desk gain=0dB, Spring gain=-10dB, Echo gain=off"
 
 # The kick holds the bass down a little: its cable also goes into the key input of the compressor on the bass.
 Duck type=Strip sound="Bass Lightly Ducked by Key" to="Desk gain=0dB"
@@ -38,16 +38,16 @@ Duck type=Strip sound="Bass Lightly Ducked by Key" to="Desk gain=0dB"
 # One bass line, two machines: the hub hands the notes to the bass guitar and to a plain low synth under it.
 @machine_add name=Bassline type=note_hub
 @machine_add
-Bass type=Roots sound="Heavyweight (Round)" to="Duck gain=-7dB"
-Low type=Growl sound="Clean Sub" to="Duck gain=-13dB"
+Bass type=Roots sound="Heavyweight (Round)" to="Duck gain=-3dB"
+Low type=Growl sound="Clean Sub" to="Duck gain=-9dB"
 @cable_set
 Bassline -> Bass notes
 Bassline -> Low notes
 Kit -> Duck:2
 
 @machine_add
-Organ type=Bubble sound="Greasy Lead" to="Desk gain=-10dB, Echo gain=-9dB"
-Skank type=Offbeat sound="Rub-a-Dub (Worn)" to="Desk gain=-7dB, Echo gain=off, Spring gain=-20dB"
+Organ type=Bubble sound="Greasy Lead" 16'=0 to="Desk gain=-6dB, Echo gain=-7dB"
+Skank type=Offbeat sound="Rub-a-Dub (Worn)" to="Desk gain=-6dB, Echo gain=off, Spring gain=-17dB"
 @machine_set machine=Skank params={"Chord Keys":"As played","Groove On":"Off"}
 @machine_set machine=Organ params={"Rotary Speaker":"On","Rotary Speed":"Slow"}
 
@@ -59,6 +59,7 @@ Skank type=Offbeat sound="Rub-a-Dub (Worn)" to="Desk gain=-7dB, Echo gain=off, S
 Siren -> Desk gain=-29dB
 Siren -> Echo gain=-18dB
 
+@machine_set machine=Desk params={"Input Gain":"3.5dB"}
 @machine_set machine=Echo params={"Tape Echo: Time":"1/8.","Tape Echo: Repeats":"48%","Tape Echo: Mix":"100%"}
 
 # ---- one knob for the gaps ----
@@ -252,7 +253,7 @@ at b77 "Wail High"
 @automation_write target=Gap.Hold points="b1=0% hold b22+2=100% hold b25=0% hold b31+3=100% hold b37=20% hold b41=0% hold b54+2=100% hold b57=0% hold b64+3=100% hold b67=0% hold b77=45% hold b79=100%"
 # One snare or rim thrown into the echo, just before a cut or a change.
 @automation_write target="Crack -> Echo" points="b1=off hold b8+2=-8dB hold b8+3=off hold b16+2=-8dB hold b17=off hold b22+2=-2dB hold b23=off hold b31+2=-2dB hold b32=off hold b40+2=-8dB hold b41=off hold b54+2=-2dB hold b55=off hold b64+2=-4dB hold b65=off hold b80=-2dB"
-@automation_write target="Organ -> Echo" points="b1=-9dB hold b22=-3dB hold b25=-6dB hold b33=-9dB hold b80=-2dB"
+@automation_write target="Organ -> Echo" points="b1=-7dB hold b22=-2dB hold b25=-4dB hold b33=-7dB hold b80=-1dB"
 @automation_write target="Skank -> Echo" points="b1=off hold b54+3=-5dB hold b55=off hold b64+3=-5dB hold b65=off hold b72+3=-6dB hold b73=off hold b76+3=-4dB hold b77=off"
 # The siren sends more into the echo in the break-down and at the end.
 @automation_write target="Siren -> Echo" points="b1=-18dB hold b33=-12dB hold b41=-18dB hold b77=-10dB"
