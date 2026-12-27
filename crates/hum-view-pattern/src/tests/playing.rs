@@ -1,0 +1,207 @@
+use super::*;
+use hum_link::{Happened, Play};
+use hum_ui::View;
+
+/// The song plays: the pattern lies on a lane at beat 0 and at beat 8, and has four beats.
+fn on_air(text: &str) -> Stage {
+    let mut h = stage(text);
+    let id = h.session.pattern.unwrap();
+    h.ws.edit("Clips", |song| {
+        let lane = song.add_lane("Lane");
+        song.add_pattern_clip(lane, id, 0.0).map_err(|why| why.to_string())?;
+        song.add_pattern_clip(lane, id, 8.0).map_err(|why| why.to_string())
+    })
+    .unwrap();
+    h.fake().status.playing = true;
+    h.now = 100.0;
+    h
+}
+
+/// The row whose number is drawn in the colour of what plays.
+fn lit(h: &mut Stage) -> Option<String> {
+    let live = h.theme.live;
+    let screen = h.draw();
+    let row = (0..screen.rows()).find(|row| screen.cell(1, *row).is_some_and(|cell| cell.fg == live && cell.ch != ' '))?;
+    Some(screen.text_at(1, row, 2))
+}
+
+#[test]
+fn the_row_that_plays_is_shown_for_a_pattern_alone_and_for_the_song() {
+    let mut h = on_air("");
+    let id = h.session.pattern.unwrap();
+    h.fake().status.pattern = Some((id, 5.7));
+    assert_eq!(lit(&mut h).as_deref(), Some("05"));
+    h.fake().status.pattern = None;
+    h.fake().status.beat = 2.3;
+    assert_eq!(lit(&mut h).as_deref(), Some("09"));
+    h.fake().status.beat = 11.0;
+    assert_eq!(lit(&mut h).as_deref(), Some("0C"));
+    h.fake().status.beat = 5.0;
+    assert_eq!(lit(&mut h), None, "no clip plays the pattern there");
+    h.fake().status.beat = 0.0;
+    h.fake().status.playing = false;
+    assert_eq!(lit(&mut h), None);
+}
+
+#[test]
+fn another_pattern_that_plays_alone_lights_nothing_here() {
+    let mut h = on_air("");
+    let other = add_pattern(&mut h, "Two", 16, &[TrackSpec::notes("Bass", BASS, 1)], "");
+    h.fake().status.pattern = Some((other, 3.0));
+    assert_eq!(lit(&mut h), None);
+}
+
+#[test]
+fn a_note_played_while_recording_goes_into_the_row_that_plays_and_says_how_late_it_came() {
+    let mut h = on_air("");
+    h.session.record = true;
+    put(&mut h, 0, 0, Stop::Note, 9);
+    h.fake().status.beat = 1.125; // Row 4 and a half.
+    h.hold(C);
+    assert_eq!(text(&h), "04: C-4 01 .. .. 80");
+    assert_eq!(at(&h).3, 9, "the cursor stays");
+    h.fake().status.beat = 1.75;
+    h.release(C);
+    assert_eq!(text(&h), "04: C-4 01 .. .. 80\n07: ===");
+    assert!(pattern(&h).tracks[0].columns.iter().any(|c| matches!(c, Column::Notes(n) if n.shown.delay)), "what came late is seen");
+}
+
+#[test]
+fn without_record_a_note_typed_while_the_song_plays_goes_to_the_cursor() {
+    let mut h = on_air("");
+    h.fake().status.beat = 1.0;
+    put(&mut h, 0, 0, Stop::Note, 9);
+    h.tap(C);
+    assert_eq!(text(&h), "09: C-4 01");
+}
+
+#[test]
+fn notes_of_a_midi_keyboard_are_recorded_at_the_beat_they_were_played() {
+    let mut h = on_air("");
+    h.session.record = true;
+    h.fake().status.beat = 9.5; // The news come later than the note.
+    let on = |key| Happened::NotePlayed { instrument: BASS, key, velocity: 0.5, beat: 9.0 };
+    h.with(|view, ctx| view.happened(ctx, &on(62)));
+    assert_eq!(text(&h), "04: D-4 01 40".replace("D-4", "D-5"));
+    let off = Happened::NoteReleased { instrument: BASS, key: 62, beat: 9.25 };
+    h.with(|view, ctx| view.happened(ctx, &off));
+    assert_eq!(text(&h), "04: D-5 01 40\n05: ===");
+}
+
+#[test]
+fn two_notes_held_at_once_are_recorded_side_by_side() {
+    let mut h = on_air("");
+    h.session.record = true;
+    put(&mut h, 1, 0, Stop::Note, 0);
+    h.session.instrument = LEAD;
+    h.hold(C);
+    h.hold(E);
+    assert_eq!(text(&h), "00: ... | C-4 02  E-4 02");
+}
+
+#[test]
+fn with_the_song_stopped_a_midi_keyboard_types_at_the_cursor_only_while_recording() {
+    let mut h = stage("");
+    let played = Happened::NotePlayed { instrument: LEAD, key: 60, velocity: 1.0, beat: 0.0 };
+    h.with(|view, ctx| view.happened(ctx, &played));
+    assert_eq!(text(&h), "");
+    h.session.record = true;
+    h.with(|view, ctx| view.happened(ctx, &played));
+    assert_eq!(text(&h), "00: C-5 02 7F");
+    assert_eq!(at(&h).3, 1);
+}
+
+#[test]
+fn a_note_that_the_engine_reports_back_is_not_written_twice() {
+    let mut h = stage("");
+    h.session.record = true;
+    h.hold(C);
+    let echo = Happened::NotePlayed { instrument: BASS, key: 48, velocity: 0.8, beat: 0.0 };
+    h.with(|view, ctx| view.happened(ctx, &echo));
+    assert_eq!(text(&h), "00: C-4 01");
+    assert_eq!(at(&h).3, 1);
+}
+
+#[test]
+fn play_the_row_sounds_every_track_and_moves_on() {
+    let mut h = stage("00: C-4 01 | C-5 02  E-5\n01: D-4");
+    h.fake().calls.clear();
+    h.key(hum_screen::input::KeyEvent::typed('8').at(Physical::Digit8));
+    assert_eq!(h.fake().calls, ["note_on 1 48", "note_on 2 60", "note_on 2 64"]);
+    assert_eq!(at(&h), (0, 0, Stop::Note, 1));
+    h.release(Physical::Digit8);
+    assert!(h.fake().called("note_off 2 64"));
+    h.fake().calls.clear();
+    put(&mut h, 0, 1, Stop::Value(0), 0);
+    keys(&mut h, "Ctrl+Enter");
+    assert!(h.fake().called("note_on 1 48"), "a key that works in every field");
+}
+
+#[test]
+fn four_plays_the_note_under_the_cursor_with_the_instrument_named_above_it() {
+    let mut h = stage("00: C-4 02\n03: G-4");
+    put(&mut h, 0, 0, Stop::Note, 3);
+    h.fake().calls.clear();
+    h.tap(Physical::Digit4);
+    assert_eq!(h.fake().calls, ["note_on 2 55", "note_off 2 55"]);
+    assert_eq!(at(&h).3, 3);
+}
+
+#[test]
+fn playing_begins_at_the_top_or_at_the_cursor_and_goes_round() {
+    let mut h = stage("");
+    let id = h.session.pattern.unwrap();
+    put(&mut h, 0, 0, Stop::Note, 6);
+    keys(&mut h, "F6 F7 F8");
+    for call in [format!("play pattern {} 0 true", id.0), format!("play pattern {} 6 true", id.0), "stop".to_owned()] {
+        assert!(h.fake().called(&call), "{call}");
+    }
+    let from_cursor = h.with(|view, ctx| view.play_from_cursor(ctx));
+    assert_eq!(from_cursor, Some(Play::Pattern { pattern: id, from_row: 6, looped: true }));
+}
+
+#[test]
+fn following_keeps_the_playing_row_in_the_middle_until_the_cursor_is_used() {
+    let mut h = stage_of(128, |_| vec![TrackSpec::notes("Bass", BASS, 1)], "");
+    let id = h.session.pattern.unwrap();
+    h.fake().status.playing = true;
+    h.fake().status.pattern = Some((id, 64.0));
+    h.now = 10.0;
+    h.draw();
+    let middle = i64::from(h.view.grid.cells.rows / 2);
+    assert_eq!(h.view.grid.top, 64 - middle);
+    h.press(Key::Down);
+    h.draw();
+    assert_eq!(h.view.grid.top, 0, "one works at the cursor");
+    h.now = 13.0;
+    h.draw();
+    assert_eq!(h.view.grid.top, 64 - middle, "and after a while the view goes back to what plays");
+    keys(&mut h, "Ctrl+F");
+    h.now = 20.0;
+    h.draw();
+    assert_eq!(h.view.grid.top, 0);
+}
+
+#[test]
+fn the_view_goes_on_to_the_next_pattern_of_the_lane() {
+    let mut h = on_air("");
+    let first = h.session.pattern.unwrap();
+    let next = add_pattern(&mut h, "Two", 16, &[TrackSpec::notes("Bass", BASS, 1)], "");
+    let lane = h.song().lanes[0].id;
+    h.ws.edit("Clip", |song| song.add_pattern_clip(lane, next, 4.0).map_err(|why| why.to_string())).unwrap();
+    h.fake().status.beat = 1.0;
+    h.draw();
+    assert_eq!(h.session.pattern, Some(first));
+    h.fake().status.beat = 5.0;
+    h.draw();
+    assert_eq!(h.session.pattern, Some(next));
+    assert_eq!(lit(&mut h).as_deref(), Some("04"));
+}
+
+#[test]
+fn leaving_the_view_ends_what_sounds() {
+    let mut h = stage("00: C-4");
+    h.hold(C);
+    h.with(|view, ctx| view.leave(ctx));
+    assert!(h.fake().called("note_off 1 48"));
+}
