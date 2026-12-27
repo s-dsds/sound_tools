@@ -5,7 +5,7 @@
 //! * `inspector`: the panel at the right, as a list of lines, with the pictures of a cable.
 //! * `popup`, `connect`, `add`: menus, lists to choose from, new cables and new machines.
 //! * `levels`, `signal`, `strip`, `curve`: what moves, and how it is drawn.
-//! * `graph`: the changes of the song, until hum-song has them.
+//! * `graph`: changes of the song that take several of hum-song's steps.
 
 mod add;
 mod commands;
@@ -79,7 +79,7 @@ impl MachinesView {
     /// What is selected. There is always something: the master, if nothing else.
     fn selected(&self, ctx: &Ctx) -> Selected {
         let song = ctx.song();
-        match ctx.session.cable.filter(|id| graph::cable(song, *id).is_some()) {
+        match ctx.session.cable.filter(|id| song.cable(*id).is_some()) {
             Some(id) => Selected::Cable(id),
             None => self.base(ctx),
         }
@@ -104,7 +104,7 @@ impl MachinesView {
 
     /// Listens to the cable that is selected, and to no other.
     fn watch(&mut self, ctx: &mut Ctx, song: &Song, selected: Selected) {
-        let cable = if let Selected::Cable(id) = selected { graph::cable(song, id) } else { None };
+        let cable = if let Selected::Cable(id) = selected { song.cable(id) } else { None };
         if self.watched != cable.map(|c| c.id) {
             self.watched = cable.map(|c| c.id);
             self.signal.clear();

@@ -1,7 +1,7 @@
 //! What the panel lists for a machine or a cable, from the song as it is.
 
 use crate::commands::Cmd;
-use crate::{graph, text};
+use crate::text;
 use hum_song::{CableId, CableKind, MachineId, MachineKind, Song};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -120,7 +120,7 @@ fn machine(song: &Song, id: MachineId, sounds: usize, editor: bool) -> Vec<Line>
 }
 
 fn cable(song: &Song, id: CableId) -> Vec<Line> {
-    let Some(cable) = graph::cable(song, id) else { return Vec::new() };
+    let Some(cable) = song.cable(id) else { return Vec::new() };
     let fields: &[Field] = match cable.kind {
         CableKind::Audio { .. } => {
             &[Field::FromPort, Field::ToPort, Field::Gain, Field::Pan, Field::CableMute, Field::Do(Cmd::InsertEffect), Field::Do(Cmd::Record)]

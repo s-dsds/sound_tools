@@ -3,7 +3,7 @@
 use super::act::transfer;
 use crate::levels::knob_now;
 use crate::signal::{self, Signal};
-use crate::{graph, text, MachinesView};
+use crate::{text, MachinesView};
 use hum_screen::{Cells, Color, Font, Rect, Screen, Theme};
 use hum_song::{CableId, CableKind, ParamTarget, Song};
 use hum_ui::Ctx;
@@ -24,7 +24,7 @@ fn section(screen: &mut Screen, theme: &Theme, cells: Cells, title: &str, end: &
 
 impl MachinesView {
     pub(super) fn draw_pictures(&mut self, ctx: &mut Ctx, screen: &mut Screen, area: Cells, song: &Song, id: CableId, focused: bool) {
-        let Some(cable) = graph::cable(song, id) else { return };
+        let Some(cable) = song.cable(id) else { return };
         let area = Cells { cols: area.cols - 1, ..area };
         let theme = ctx.theme;
         match &cable.kind {

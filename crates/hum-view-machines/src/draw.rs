@@ -26,7 +26,7 @@ impl MachinesView {
         // What is selected is drawn last, over the others.
         let chosen = |wire: &&Wire| selected == Selected::Cable(wire.id);
         for wire in wires.iter().filter(|w| !chosen(w)).chain(wires.iter().filter(chosen)) {
-            if let Some(cable) = graph::cable(song, wire.id) {
+            if let Some(cable) = song.cable(wire.id) {
                 self.draw_wire(screen, theme, wire, cable, selected == Selected::Cable(wire.id), recording == Some(Point::Cable(wire.id)));
             }
         }

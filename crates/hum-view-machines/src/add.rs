@@ -74,10 +74,9 @@ impl MachinesView {
                 let made = ctx.edit("Add a machine", |song| {
                     let place = beside(song, near, -9);
                     let tape = kind == MachineKind::Tape;
-                    let id = graph::add_own(song, kind, place)?;
+                    let id = song.add_machine("", kind, place)?;
                     if tape {
-                        let master = song.master().id;
-                        graph::connect(song, id, master, graph::plain_audio())?;
+                        song.connect_audio(id, song.master_id())?;
                     }
                     Ok(id)
                 });
@@ -101,33 +100,31 @@ impl MachinesView {
             let master = song.master().id;
             let sounds = !template.ports.audio_out.is_empty();
             if choice.instrument || template.ports.audio_in.is_empty() {
-                let id = graph::add_plugin(song, &template, beside(song, master, -18));
+                let id = graph::add_plugin(song, &template, beside(song, master, -18))?;
                 if sounds {
-                    graph::connect(song, id, master, graph::plain_audio())?;
+                    song.connect_audio(id, master)?;
                 }
                 if !template.ports.note_in.is_empty() {
-                    let next = graph::next_number(song)?;
-                    graph::give_number(song, id, next)?;
-                    number = Some(next);
+                    number = Some(graph::new_number(song, id)?);
                 }
                 return Ok(id);
             }
-            let sound = |id: &CableId| graph::cable(song, *id).is_some_and(|c| matches!(c.kind, CableKind::Audio { .. }));
+            let sound = |id: &CableId| song.cable(*id).is_some_and(|c| matches!(c.kind, CableKind::Audio { .. }));
             if let Some(cable) = into.filter(sound) {
-                let ends = graph::cable(song, cable).map(|c| (c.from, c.to));
+                let ends = song.cable(cable).map(|c| (c.from, c.to));
                 let place = |id: MachineId| song.machine(id).map_or((0, 0), |m| m.place);
                 let (a, b) = ends.map_or(((0, 0), (0, 0)), |(from, to)| (place(from), place(to)));
                 let middle = plane::free_place(song, ((a.0 + b.0) / 2, (a.1 + b.1) / 2));
-                let id = graph::add_plugin(song, &template, middle);
+                let id = graph::add_plugin(song, &template, middle)?;
                 graph::insert(song, cable, id)?;
                 return Ok(id);
             }
             let after = after.filter(|id| song.machine(*id).is_some_and(|m| !m.ports.audio_out.is_empty()));
             let place = after.map_or_else(|| beside(song, master, -9), |id| beside(song, id, Plane::BOX.1 + 5));
-            let id = graph::add_plugin(song, &template, place);
+            let id = graph::add_plugin(song, &template, place)?;
             match after {
                 Some(after) => graph::put_after(song, after, id)?,
-                None if sounds => drop(graph::connect(song, id, master, graph::plain_audio())?),
+                None if sounds => _ = song.connect_audio(id, master)?,
                 None => {}
             }
             Ok(id)

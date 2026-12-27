@@ -260,8 +260,8 @@ impl MachinesView {
                     return Err("a name needs letters".into());
                 }
                 ctx.ws.edit(&format!("Rename to {text}"), |song| {
-                    let machine = song.machine_mut(id).ok_or("that machine is gone")?;
-                    let old = std::mem::replace(&mut machine.name, text.to_owned());
+                    let old = song.machine(id).ok_or("that machine is gone")?.name.clone();
+                    song.rename_machine(id, text)?;
                     // An instrument that was named after its machine still is.
                     for instrument in song.instruments.iter_mut().filter(|i| i.machine == id && i.name == old) {
                         instrument.name = text.to_owned();

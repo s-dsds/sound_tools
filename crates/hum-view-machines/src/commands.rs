@@ -152,7 +152,7 @@ fn applies(cmd: Cmd, song: &Song, selected: Selected) -> bool {
             }
         }
         Selected::Cable(id) => {
-            let audio = graph::cable(song, id).is_some_and(|c| matches!(c.kind, CableKind::Audio { .. }));
+            let audio = song.cable(id).is_some_and(|c| matches!(c.kind, CableKind::Audio { .. }));
             match cmd {
                 Cmd::Open | Cmd::Sound | Cmd::Rename | Cmd::Number | Cmd::Bypass | Cmd::TakeOut => false,
                 Cmd::InsertEffect | Cmd::Record => audio,
@@ -172,7 +172,7 @@ impl MachinesView {
             let checked = match (e.cmd, selected) {
                 (Cmd::Zoom, _) => self.plane.small,
                 (Cmd::Mute, Selected::Machine(id)) => song.machine(id).is_some_and(|m| m.muted),
-                (Cmd::Mute, Selected::Cable(id)) => graph::cable(song, id).is_some_and(|c| c.muted),
+                (Cmd::Mute, Selected::Cable(id)) => song.cable(id).is_some_and(|c| c.muted),
                 (Cmd::Bypass, Selected::Machine(id)) => song.machine(id).is_some_and(|m| m.bypassed),
                 _ => false,
             };
@@ -219,11 +219,7 @@ impl MachinesView {
                         Some(number) => self.popup = Some(Popup::number(m.id, number)),
                         None => {
                             let label = format!("Instrument {}", m.name);
-                            let number = ctx.edit(&label, |song| {
-                                let number = graph::next_number(song)?;
-                                graph::give_number(song, m.id, number).map(|_| number)
-                            });
-                            if let Some(number) = number {
+                            if let Some(number) = ctx.edit(&label, |song| graph::new_number(song, m.id)) {
                                 ctx.session.instrument = number;
                                 ctx.say(format!("{} is instrument {number:02X}", m.name));
                             }
@@ -255,12 +251,7 @@ impl MachinesView {
             Cmd::Zoom => self.zoom(&song, ctx),
             Cmd::Tidy => {
                 ctx.edit("Put the boxes in order", |song| {
-                    for (id, place) in plane::tidy(song) {
-                        if let Some(machine) = song.machine_mut(id) {
-                            machine.place = place;
-                        }
-                    }
-                    Ok(())
+                    plane::tidy(song).into_iter().try_for_each(|(id, place)| Ok(song.move_machine(id, place)?))
                 });
                 let song = ctx.song().clone();
                 self.show_all(&song);
@@ -303,9 +294,9 @@ impl MachinesView {
     fn delete(&mut self, ctx: &mut Ctx, song: &Song, selected: Selected, join: bool) {
         match selected {
             Selected::Cable(id) => {
-                let Some(cable) = graph::cable(song, id) else { return };
+                let Some(cable) = song.cable(id) else { return };
                 let label = format!("Delete the cable {} to {}", text::name(song, cable.from), text::name(song, cable.to));
-                ctx.edit(&label, |song| graph::remove_cable(song, id));
+                ctx.edit(&label, |song| Ok(song.disconnect(id)?));
                 ctx.session.cable = None;
             }
             Selected::Machine(id) => {
@@ -315,7 +306,7 @@ impl MachinesView {
                 let label = format!("{} {}", if join { "Take out" } else { "Delete" }, machine.name);
                 // What the plugin holds goes into the song first, so that undo brings it back as it was.
                 ctx.ws.capture_quietly();
-                let done = ctx.edit(&label, |song| if join { graph::take_out(song, id) } else { graph::remove_machine(song, id) });
+                let done = ctx.edit(&label, |song| if join { graph::take_out(song, id) } else { Ok(song.remove_machine(id)?) });
                 if done.is_some() {
                     self.select_machine(ctx, next.unwrap_or(song.master().id));
                 }
@@ -334,9 +325,9 @@ fn mute(ctx: &mut Ctx, song: &Song, selected: Selected) {
             });
         }
         Selected::Cable(id) => {
-            let Some(cable) = graph::cable(song, id) else { return };
+            let Some(cable) = song.cable(id) else { return };
             let name = format!("the cable {} to {}", text::name(song, cable.from), text::name(song, cable.to));
-            ctx.edit(&label(cable.muted, &name), |song| graph::change_cable(song, id, |c| c.muted = !c.muted));
+            ctx.edit(&label(cable.muted, &name), |song| Ok(song.mute_cable(id, !cable.muted)?));
         }
     }
 }

@@ -86,7 +86,7 @@ impl MachinesView {
         let active = self.focus == Zone::Panel;
         let title = match selected {
             Selected::Machine(id) => text::name(&song, id).to_owned(),
-            Selected::Cable(id) => graph::cable(&song, id).map_or_else(String::new, |cable| {
+            Selected::Cable(id) => song.cable(id).map_or_else(String::new, |cable| {
                 format!("{} → {}", text::name(&song, cable.from), text::name(&song, cable.to))
             }),
         };
@@ -213,7 +213,7 @@ impl MachinesView {
                 Shown { ink: theme.text, ..row(what, key_of(cmd).to_owned()) }
             }
             (Selected::Machine(id), Field::Cable(cable)) => {
-                let Some(cable) = graph::cable(song, cable) else { return row("", String::new()) };
+                let Some(cable) = song.cable(cable) else { return row("", String::new()) };
                 let (arrow, other) = if cable.to == id { ("←", cable.from) } else { ("→", cable.to) };
                 let label = format!("{arrow} {}", text::name(song, other));
                 let shown = match &cable.kind {
@@ -231,7 +231,7 @@ impl MachinesView {
                 Shown { ink: theme.text, value, ..shown }
             }
             (Selected::Machine(_), Field::Rule(cable)) => {
-                let Some(cable) = graph::cable(song, cable) else { return row("", String::new()) };
+                let Some(cable) = song.cable(cable) else { return row("", String::new()) };
                 let CableKind::Control { knob, param, transfer } = &cable.kind else { return row("", String::new()) };
                 let input = knob_now(song, link, ParamTarget { machine: cable.from, param: *knob }).unwrap_or(0.0) as f32;
                 let out = transfer.at(input);
@@ -243,7 +243,7 @@ impl MachinesView {
             }
             (Selected::Machine(id), field) => self.machine_field(link, theme, song, id, field, row, switch),
             (Selected::Cable(id), field) => {
-                let Some(cable) = graph::cable(song, id) else { return row("", String::new()) };
+                let Some(cable) = song.cable(id) else { return row("", String::new()) };
                 let port = |machine: MachineId, name: Option<&String>| {
                     format!("{}  {}", text::name(song, machine), name.map_or("port gone", |n| n.as_str()))
                 };
@@ -326,7 +326,7 @@ impl MachinesView {
     /// True if the event was for the panel.
     pub(crate) fn panel_mouse(&mut self, ctx: &mut Ctx, event: &MouseEvent, selected: Selected) -> bool {
         if let Selected::Cable(id) = selected {
-            let curve = graph::cable(ctx.song(), id).and_then(transfer).cloned();
+            let curve = ctx.song().cable(id).and_then(transfer).cloned();
             if let Some(curve) = curve {
                 let reply = self.panel.curve.mouse(event, &curve);
                 if reply != crate::curve::Reply::Ignored {

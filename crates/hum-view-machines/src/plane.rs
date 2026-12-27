@@ -274,16 +274,16 @@ mod tests {
         let mut song = Song::new();
         let master = song.master().id;
         song.machine_mut(master).unwrap().place = (40, 20);
-        let tape = graph::add_own(&mut song, MachineKind::Tape, (40, 4)).unwrap();
-        let hub = graph::add_own(&mut song, MachineKind::NoteHub, (4, 20)).unwrap();
-        let knobs = graph::add_own(&mut song, MachineKind::Macro, (80, 21)).unwrap();
+        let tape = song.add_machine("", MachineKind::Tape, (40, 4)).unwrap();
+        let hub = song.add_machine("", MachineKind::NoteHub, (4, 20)).unwrap();
+        let knobs = song.add_machine("", MachineKind::Macro, (80, 21)).unwrap();
         (song, [master, tape, hub, knobs])
     }
 
     #[test]
     fn a_click_near_the_line_finds_the_cable_and_one_beside_it_does_not() {
         let (mut song, [master, tape, ..]) = song();
-        let id = graph::connect(&mut song, tape, master, graph::plain_audio()).unwrap();
+        let id = song.connect(tape, master, graph::plain_audio()).unwrap();
         let plane = plane();
         let (x, y) = plane.wires(&song)[0].middle();
         let (x, y) = (x as i32, y as i32);
@@ -296,10 +296,10 @@ mod tests {
     fn cables_between_the_same_boxes_lie_side_by_side_and_each_can_be_hit() {
         let (mut song, [master, tape, ..]) = song();
         song.machine_mut(master).unwrap().ports.audio_out = vec!["Out".into()];
-        let sound = graph::connect(&mut song, tape, master, graph::plain_audio()).unwrap();
+        let sound = song.connect(tape, master, graph::plain_audio()).unwrap();
         song.machine_mut(tape).unwrap().params = song.master().params.clone();
-        let there = graph::connect(&mut song, tape, master, graph::plain_control(0, 0)).unwrap();
-        let back = graph::connect(&mut song, master, tape, graph::plain_control(1, 1)).unwrap();
+        let there = song.connect(tape, master, graph::plain_control(0, 0)).unwrap();
+        let back = song.connect(master, tape, graph::plain_control(1, 1)).unwrap();
         let plane = plane();
         for (wire, id) in plane.wires(&song).iter().zip([sound, there, back]) {
             let (x, y) = wire.middle();
@@ -340,7 +340,7 @@ mod tests {
     #[test]
     fn tidying_puts_sources_over_what_they_lead_to_and_no_box_on_another() {
         let (mut song, [master, tape, ..]) = song();
-        graph::connect(&mut song, tape, master, graph::plain_audio()).unwrap();
+        song.connect(tape, master, graph::plain_audio()).unwrap();
         for (id, place) in tidy(&song) {
             song.machine_mut(id).unwrap().place = place;
         }

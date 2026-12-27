@@ -3,7 +3,7 @@
 use crate::connect::Connect;
 use crate::inspector::Selected;
 use crate::plane::Hit;
-use crate::{graph, MachinesView, Zone};
+use crate::{MachinesView, Zone};
 use hum_screen::input::{MouseButton, MouseEvent, MouseKind};
 use hum_song::{CableId, MachineId};
 use hum_ui::Ctx;
@@ -153,7 +153,7 @@ impl MachinesView {
 
     /// The box it leaves counts as the one it was reached from, so that piano keys go on playing that.
     fn select_cable(&mut self, ctx: &mut Ctx, id: CableId) {
-        if let Some(from) = graph::cable(ctx.song(), id).map(|c| c.from) {
+        if let Some(from) = ctx.song().cable(id).map(|c| c.from) {
             self.select_machine(ctx, from);
             ctx.session.cable = Some(id);
         }
@@ -167,7 +167,7 @@ impl MachinesView {
     pub(crate) fn place_of_selected(&self, song: &hum_song::Song, ctx: &Ctx) -> Option<(i32, i32)> {
         match self.selected(ctx) {
             Selected::Machine(id) => song.machine(id).map(|m| m.place),
-            Selected::Cable(id) => graph::cable(song, id).and_then(|c| song.machine(c.from)).map(|m| m.place),
+            Selected::Cable(id) => song.cable(id).and_then(|c| song.machine(c.from)).map(|m| m.place),
         }
     }
 }

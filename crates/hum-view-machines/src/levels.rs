@@ -109,8 +109,8 @@ mod tests {
     fn a_bar_rises_at_once_and_falls_slowly() {
         let mut song = Song::new();
         let master = song.master().id;
-        let tape = graph::add_own(&mut song, MachineKind::Tape, (0, 0)).unwrap();
-        let cable = graph::connect(&mut song, tape, master, graph::plain_audio()).unwrap();
+        let tape = song.add_machine("", MachineKind::Tape, (0, 0)).unwrap();
+        let cable = song.connect(tape, master, graph::plain_audio()).unwrap();
         let (mut fake, mut levels) = (Fake::new(), Levels::default());
         fake.levels.insert(Point::Cable(cable), (0.5, 1.0));
         levels.listen(&song, &mut fake, None, 1.0);
@@ -129,8 +129,8 @@ mod tests {
     fn a_control_cable_shows_the_value_that_comes_out_of_it() {
         let mut song = Song::new();
         let master = song.master().id;
-        let knobs = graph::add_own(&mut song, MachineKind::Macro, (0, 0)).unwrap();
-        let cable = graph::connect(&mut song, knobs, master, graph::plain_control(2, 0)).unwrap();
+        let knobs = song.add_machine("", MachineKind::Macro, (0, 0)).unwrap();
+        let cable = song.connect(knobs, master, graph::plain_control(2, 0)).unwrap();
         let (mut fake, mut levels) = (Fake::new(), Levels::default());
         fake.live.insert(ParamTarget { machine: knobs, param: 2 }, 0.75);
         levels.listen(&song, &mut fake, None, 0.0);
