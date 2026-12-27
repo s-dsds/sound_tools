@@ -485,7 +485,10 @@ version = "0.1.0"
 dependencies = [
  "hum-link",
  "hum-song",
+ "png",
+ "rustfft",
  "sample-kit",
+ "sample-ops",
  "serde_json",
 ]
 

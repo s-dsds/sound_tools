@@ -1,0 +1,226 @@
+//! What `measure` and `render` are asked to listen to.
+
+use super::args::{short, Args};
+use super::units::{bar, beat, beat_after, key, place};
+use super::names;
+use crate::deed::render::{heard, point_name, render_song, sound_of, span};
+use crate::measure::parts::{alone, reaches};
+use crate::measure::words::time;
+use crate::{RenderWhat, Workspace};
+use hum_link::Point;
+use hum_song::{MachineId, Note, NoteCell, PatternId, Place, Song, TrackSpec, MAX_ROWS};
+use sample_ops::Sound;
+use serde_json::{json, Value};
+use std::sync::Arc;
+
+/// Longest render, in seconds.
+const LONGEST: f64 = 1200.0;
+
+/// A stretch of the song, or a pattern alone, as heard at one point.
+pub(super) struct Listen {
+    pub song: Arc<Song>,
+    pub what: RenderWhat,
+    pub point: Point,
+    /// Beats: of the song, or of the pattern.
+    pub from: f64,
+    pub to: f64,
+    /// Seconds more, for what rings on.
+    pub tail: f64,
+    /// It ends where the song or the pattern ends.
+    pub to_end: bool,
+    /// Something to know about how the arguments were taken.
+    pub note: Option<String>,
+    /// The keys that are played by hand: the machine they are for, and in the song a pattern made for them.
+    pub keys: Option<(MachineId, Vec<u8>)>,
+}
+
+/// The arguments that say what to listen to.
+pub(super) const ARGS: [&str; 7] = ["what", "from", "to", "at", "tail", "notes", "beats"];
+/// Rows in a beat of the pattern that is made for notes given by hand.
+const LPB: u8 = 8;
+
+pub(super) fn properties() -> Value {
+    let place = "a beat from 0, \"bar 17\", \"bar 17 beat 3\", \"1:30\" (minutes and seconds), a marker, or \"Beat A:16\" (a pattern and a row: where it first plays)";
+    json!({
+        "what": {"type": "string", "default": "song", "description": "\"song\", the name of a pattern (played alone, once), or a machine"},
+        "from": {"type": ["string", "number"], "description": format!("Start in the song: {place}")},
+        "to": {"type": ["string", "number"], "description": "End, written the same way"},
+        "at": {"type": "string", "description": "Listen here and not at the master: \"Bass\", \"Drums:Kick\" (an output) or \"Drums -> Room\" (a cable)"},
+        "tail": {"type": "number", "minimum": 0, "maximum": 60, "description": "Seconds more at the end, for echoes and rooms"},
+        "notes": {"type": "array", "items": {"type": ["string", "integer"]}, "description": "Play only these keys at once on the machine that \"what\" names, whatever the patterns say: [\"C-4\", \"D#4\", \"G-4\"]"},
+        "beats": {"type": "number", "description": "How long those notes are held (1)"}
+    })
+}
+
+impl Listen {
+    /// `usual` is the tail that is taken when none is given and it goes to the end.
+    pub fn parse(song: &Arc<Song>, args: &Args, usual: f64) -> Result<Self, String> {
+        let what = args.text("what")?.filter(|what| !what.is_empty()).unwrap_or("song");
+        let mut point = args.text("at")?.map(|at| names::point(song, at)).transpose()?;
+        if args.has("notes") {
+            return Self::by_hand(song, what, point, args);
+        }
+        if args.has("beats") {
+            return Err("\"beats\" is the length of \"notes\", and there are none; for a part of the song give \"from\" and \"to\".".to_owned());
+        }
+        let (from, to) = (args.get("from"), args.get("to"));
+        let mut note = None;
+        let render = if let Ok(pattern) = names::pattern(song, what) {
+            if from.or(to).is_some() {
+                return Err("A pattern is rendered from its first row to its last: leave \"from\" and \"to\" out, or say \"what\": \"song\".".to_owned());
+            }
+            if names::machine(song, what).is_ok() {
+                note = Some(format!("\"{}\" is a pattern and a machine; this is the pattern. For the machine use \"at\".", pattern.name));
+            }
+            RenderWhat::Pattern(pattern.id)
+        } else {
+            if !what.eq_ignore_ascii_case("song") {
+                if point.is_some() {
+                    return Err(format!("There is no pattern \"{}\". Listen at one place only: \"what\" and \"at\" are both given.", short(what)));
+                }
+                point = Some(names::point(song, what).map_err(|why| match song.patterns.is_empty() {
+                    true => why,
+                    false => format!("\"{}\" is neither \"song\", a pattern nor a machine. {why}", short(what)),
+                })?);
+            }
+            let from = from.map_or(Ok(0.0), |from| beat(song, from, "from"))?;
+            let to = to.map_or(Ok(song.length()), |to| beat(song, to, "to"))?;
+            match args.has("from") || args.has("to") {
+                true if to <= from => return Err(format!("There is nothing from {} to {}: \"to\" is later than \"from\".", place(song, from), place(song, to))),
+                true => RenderWhat::Range { from, to },
+                false => RenderWhat::Song,
+            }
+        };
+        let (pattern, from, to) = span(song, &render)?;
+        let to_end = pattern.is_some() || to >= song.length() - 1e-6;
+        let tail = args.number_in("tail", 0.0, 60.0)?.unwrap_or(if to_end && pattern.is_none() { usual } else { 0.0 });
+        let listen = Self { song: song.clone(), what: render, point: point.unwrap_or(Point::Master), from, to, tail, to_end, note, keys: None };
+        let long = listen.seconds() + tail;
+        if long > LONGEST {
+            return Err(format!("That is {} long; {} are the most in one call. Give \"from\" and \"to\".", time(long), time(LONGEST)));
+        }
+        Ok(listen)
+    }
+
+    /// Some keys held on one machine, in a pattern of their own that the open song never sees.
+    fn by_hand(song: &Arc<Song>, what: &str, point: Option<Point>, args: &Args) -> Result<Self, String> {
+        let machine = names::machine(song, what)?;
+        let (id, name) = (machine.id, &machine.name);
+        if machine.ports.note_in.is_empty() {
+            return Err(format!("\"{name}\" takes no notes: name a machine that does as \"what\"; \"at\" can be the effect behind it."));
+        }
+        if args.has("from") || args.has("to") {
+            return Err("\"notes\" are played by themselves: \"beats\" says for how long, \"from\" and \"to\" are not needed.".to_owned());
+        }
+        let point = point.unwrap_or(Point::Machine { machine: id, port: 0 });
+        let keys = args.list("notes").unwrap_or_default().into_iter().map(|note| key(&note, "notes").map(|key| key.round().min(119.0) as u8));
+        let mut keys = keys.collect::<Result<Vec<_>, _>>()?;
+        keys.sort_unstable();
+        keys.dedup();
+        if keys.is_empty() || keys.len() > 16 {
+            return Err("\"notes\" are 1 to 16 keys, like [\"C-4\", \"D#4\", \"G-4\"].".to_owned());
+        }
+        let beats = args.number_in("beats", 0.125, 256.0)?.unwrap_or(1.0);
+        let end = match point {
+            Point::Master => song.master_id(),
+            Point::Machine { machine, .. } => machine,
+            Point::Cable(cable) => song.cable(cable).map_or(id, |cable| cable.from),
+        };
+        if !reaches(song, id, end) {
+            return Err(format!("The sound of \"{name}\" does not get to {}.", point_name(song, point)));
+        }
+        let mut small = if end == song.master_id() { Song::clone(song) } else { alone(song, end) };
+        if let Some(machine) = small.machine_mut(id) {
+            machine.muted = false;
+        }
+        let pattern = held(&mut small, id, &keys, beats)?;
+        let (from, to) = (0.0, small.pattern(pattern).map_or(beats, |pattern| small.pattern_beats(pattern)));
+        let tail = args.number_in("tail", 0.0, 60.0)?.unwrap_or(1.0);
+        let what = RenderWhat::Pattern(pattern);
+        Ok(Self { song: Arc::new(small), what, point, from, to, tail, to_end: true, note: None, keys: Some((id, keys)) })
+    }
+
+    pub fn sound(&self, ws: &mut Workspace) -> Result<Sound, String> {
+        let song = heard(&self.song, self.point)?;
+        sound_of(render_song(ws, song, &self.what, self.point, self.tail, None, &mut |_| true)?)
+    }
+
+    pub fn is_pattern(&self) -> bool {
+        matches!(self.what, RenderWhat::Pattern(_))
+    }
+
+    /// Without the tail.
+    pub fn seconds(&self) -> f64 {
+        self.at(self.to)
+    }
+
+    /// Seconds after the start at a beat.
+    pub fn at(&self, beat: f64) -> f64 {
+        match self.is_pattern() {
+            true => (beat - self.from) * 60.0 / self.song.tempo().max(1.0),
+            false => self.song.seconds_between(self.from, beat),
+        }
+    }
+
+    /// Where in the music a time after the start is.
+    pub fn place(&self, seconds: f64) -> String {
+        let RenderWhat::Pattern(id) = self.what else {
+            let beat = beat_after(&self.song, self.from, seconds);
+            return if beat > self.to + 1e-3 { format!("{} after the end", time(seconds - self.seconds())) } else { place(&self.song, beat) };
+        };
+        let rows = self.song.pattern(id).map_or(4.0, |pattern| f64::from(self.song.lpb_of(pattern)));
+        format!("row {:.0}", (seconds * self.song.tempo() / 60.0 * rows + 1e-6).floor())
+    }
+
+    /// The times of the bar lines, with the start and the end.
+    pub fn lines(&self) -> Vec<f64> {
+        let bar = bar(&self.song);
+        let first = (self.from / bar).floor() + 1.0;
+        let inner = (0..).map(|k| (first + f64::from(k)) * bar).take_while(|beat| *beat < self.to - 1e-6);
+        std::iter::once(self.from).chain(inner).chain([self.to]).map(|beat| self.at(beat)).collect()
+    }
+
+    /// `Song "First Light", bar 1 to bar 65, at Bass`.
+    pub fn title(&self) -> String {
+        let mut title = match self.what {
+            _ if self.keys.is_some() => {
+                let (machine, keys) = self.keys.as_ref().map(|(machine, keys)| (*machine, &keys[..])).unwrap_or((self.song.master_id(), &[]));
+                let keys: Vec<String> = keys.iter().map(|key| Note::Key(*key).to_string()).collect();
+                format!("{} playing {}", self.song.machine(machine).map_or("?", |machine| &machine.name), keys.join(" "))
+            }
+            RenderWhat::Pattern(id) => {
+                let name = self.song.pattern(id).map(|pattern| pattern.name.clone()).unwrap_or_default();
+                format!("Pattern \"{}\", {} beats", short(&name), self.to - self.from)
+            }
+            _ => format!("Song \"{}\", {} to {}", short(&self.song.title), place(&self.song, self.from), place(&self.song, self.to)),
+        };
+        if self.point != Point::Master {
+            title += &format!(", at {}", point_name(&self.song, self.point));
+        }
+        title += &format!(", {}", time(self.seconds()));
+        if self.tail > 0.0 {
+            title += &format!(" and {} of tail", time(self.tail));
+        }
+        title
+    }
+}
+
+/// A pattern that holds the keys for some beats and lets go of them on its last row.
+fn held(song: &mut Song, machine: MachineId, keys: &[u8], beats: f64) -> Result<PatternId, String> {
+    let there = song.instruments.iter().find(|instrument| instrument.machine == machine).map(|instrument| instrument.number);
+    let instrument = match there {
+        Some(number) => number,
+        None => song.add_instrument(machine, None, "")?,
+    };
+    let last = ((beats * f64::from(LPB)).round() as u32).clamp(1, MAX_ROWS - 1);
+    let pattern = song.add_pattern("notes by hand", last + 1, &[TrackSpec::notes("notes", instrument, keys.len())])?;
+    song.edit_pattern(pattern, |pattern| {
+        pattern.lpb = LPB;
+        for (column, key) in keys.iter().enumerate() {
+            pattern.set_note(Place { track: 0, column, row: 0 }, NoteCell { note: Note::Key(*key), ..NoteCell::default() })?;
+            pattern.set_note(Place { track: 0, column, row: last }, NoteCell { note: Note::Off, ..NoteCell::default() })?;
+        }
+        Ok(())
+    })?;
+    Ok(pattern)
+}

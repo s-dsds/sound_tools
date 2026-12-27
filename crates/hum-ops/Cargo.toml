@@ -9,5 +9,8 @@ license.workspace = true
 [dependencies]
 hum-song = { path = "../hum-song" }
 hum-link = { path = "../hum-link" }
-sample-kit = { path = "../sample-kit" }
+sample-kit = { path = "../sample-kit", features = ["decode"] }
+sample-ops = { path = "../sample-ops" }
 serde_json = { workspace = true }
+rustfft = "6.4"
+png = "0.18"

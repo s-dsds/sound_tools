@@ -1,0 +1,39 @@
+//! The pool on disk: where the sounds of a song live, and how they come and go.
+//!
+//! **Where.** A song file keeps its sounds in one folder next to it: `samples` for a file with the usual name
+//! `song.hum`, which has a folder of its own, and `NAME-samples` for any other `NAME.hum`, so that several songs can
+//! share a folder. A song that was never saved keeps its sounds in a session folder, `unsaved-...` under the cache
+//! folder that the program gives in [`Places`]. In memory the names of all files are absolute; hum-song writes those
+//! inside the song's folder relative to it.
+//!
+//! **Files are never changed and never deleted.** An edit writes a new file under a new name and points the sample at
+//! it, so an undo only has to point back. An undone import or edit leaves its file; tidying up is for a later tool.
+//!
+//! **A song carries its sounds.** Importing copies the file in. Saving copies whatever does not lie with the song
+//! yet: the session's sounds at the first save, everything when it is saved under another name.
+
+mod files;
+mod places;
+mod sounds;
+#[cfg(test)]
+pub(crate) mod stage;
+
+pub use files::{bring, free_file, sounds_folder};
+pub(crate) use files::plain_name;
+pub(crate) use places::end_session;
+pub use places::{places, set_places, Places};
+pub(crate) use sounds::{keep, text_of, write_file, Progress};
+pub use sounds::{add_sample, free_sample_name, import, marks_of, open, read_file, record, store, write, Import};
+
+use crate::Workspace;
+use std::path::PathBuf;
+
+/// The folder for new sounds of the open song, made if it is not there.
+pub fn folder(ws: &mut Workspace) -> Result<PathBuf, String> {
+    let folder = match &ws.path {
+        Some(path) => sounds_folder(path),
+        None => places::session(ws)?,
+    };
+    std::fs::create_dir_all(&folder).map_err(|error| format!("cannot make the folder \"{}\": {error}", folder.display()))?;
+    Ok(folder)
+}

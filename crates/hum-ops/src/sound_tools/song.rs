@@ -1,0 +1,93 @@
+//! `song_open` and `song_save`.
+
+use super::args::{short, Args};
+use super::cut;
+use crate::deed::song::{new, open, save, song_file};
+use crate::pool::places;
+use crate::toolbox::{Effect, Reply, Tool};
+use crate::Workspace;
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+
+pub(super) fn open_tool() -> Tool {
+    Tool {
+        name: "song_open",
+        title: "Open a song",
+        description: "Open a song file, or start an empty song when no path is given. The song that is open now is closed: if it has changes that \
+                      are not saved the call is refused, unless \"discard\" is true. Undo does not reach back beyond it. The answer names sound \
+                      files and plugins that the song misses.\nExample: {\"path\": \"dub/song.hum\"}"
+            .to_owned(),
+        schema: json!({"type": "object", "additionalProperties": false, "properties": {
+            "path": {"type": "string", "description": "A .hum file, or a folder with a song.hum in it. A path that is not absolute counts from the open song's folder. Leave it out for an empty song"},
+            "discard": {"type": "boolean", "default": false, "description": "Throw away unsaved changes of the open song"}}}),
+        effect: Effect::CanLose,
+        idempotent: true,
+        run: open_run,
+    }
+}
+
+pub(super) fn save_tool() -> Tool {
+    Tool {
+        name: "song_save",
+        title: "Save the song",
+        description: "Save the open song: to its own file, or with \"path\" to another one that it has from then on. Its sounds are copied into a \
+                      folder next to the file. Another song's file is only written over with \"overwrite\": true.\n\
+                      Example: {\"path\": \"dub-one.hum\"}"
+            .to_owned(),
+        schema: json!({"type": "object", "additionalProperties": false, "properties": {
+            "path": {"type": "string", "description": "Name for the file; .hum is added if it is missing. A path that is not absolute counts from the open song's folder. Needed the first time"},
+            "overwrite": {"type": "boolean", "default": false, "description": "Write over a file that is there and is not this song's"}}}),
+        effect: Effect::CanLose,
+        idempotent: true,
+        run: save_run,
+    }
+}
+
+/// Where a path that is not absolute begins: at the song's folder, or at the folder for songs while it has none.
+pub(super) fn whole_path(ws: &Workspace, path: &str) -> Result<PathBuf, String> {
+    let path = Path::new(path);
+    if path.is_absolute() {
+        return Ok(path.to_owned());
+    }
+    let base = ws.folder().map(Path::to_owned).or_else(|| places(ws).songs);
+    base.map(|base| base.join(path)).ok_or_else(|| "The open song has no folder yet, so give a whole path that begins with /.".to_owned())
+}
+
+fn open_run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
+    let args = Args::new(arguments, &["path", "discard"])?;
+    let path = args.text("path")?.filter(|path| !path.is_empty()).map(|path| whole_path(ws, path)).transpose()?;
+    if ws.is_dirty() && args.flag("discard")? != Some(true) {
+        let title = short(&ws.song().title);
+        return Err(format!("The open song \"{title}\" has changes that are not saved. Save it with song_save, or call again with \"discard\": true."));
+    }
+    let Some(path) = path else {
+        new(ws);
+        return Ok(Reply::text("An empty song is open: a master at 125 beats per minute and nothing else."));
+    };
+    // The name may have been given without its ending.
+    let path = if path.exists() { path } else { song_file(&path) };
+    let opened = open(ws, &path)?;
+    let song = ws.song();
+    let mut text = opened.line();
+    text += &format!(
+        "\n{} machines, {} patterns, {} lanes, {} samples, {} beats at {} beats per minute.",
+        song.machines.len(), song.patterns.len(), song.lanes.len(), song.samples.len(), song.length(), song.tempo()
+    );
+    opened.warnings().iter().for_each(|warning| text += &format!("\nwarning: {warning}"));
+    Ok(cut(text, "the other warnings are of the same kind"))
+}
+
+fn save_run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
+    let args = Args::new(arguments, &["path", "overwrite"])?;
+    let path = args.text("path")?.filter(|path| !path.is_empty()).map(|path| whole_path(ws, path)).transpose()?;
+    if path.is_none() && ws.path.is_none() {
+        return Err("The song was never saved: give a \"path\", like \"dub-one.hum\".".to_owned());
+    }
+    let path = path.map(|path| song_file(&path));
+    if let Some(path) = path.as_ref().filter(|path| path.exists() && ws.path.as_ref() != Some(path)) {
+        if args.flag("overwrite")? != Some(true) {
+            return Err(format!("\"{}\" is there already. Choose another name, or call again with \"overwrite\": true.", path.display()));
+        }
+    }
+    save(ws, path.as_deref()).map(|saved| Reply::text(saved.line()))
+}
