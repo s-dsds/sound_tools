@@ -26,6 +26,7 @@ Music type=Strip sound="Pump by Key" to=Desk
 Boom type=Strip to=Desk
 Echo type=Dubwise sound="Stereo Eighth" to="Music gain=-4dB"
 Room type=Dubwise sound="Small Room" to="Desk gain=-6dB"
+Hall type=Dubwise sound="Great Plate" to="Desk gain=-4dB"
 Crush type=Grit sound="Screaming lead, dirtier" to="Music gain=-4dB"
 Source type=Raver sound="Clean Deep Kick"
 Drums type=Pads sound="Synthetic" to="Desk gain=5dB, Room gain=-12dB"
@@ -61,7 +62,7 @@ Dive -> Music:2
 @machine_set machine=Stab params={"Amp Decay": "170ms", "Amp Release": "90ms", "Cutoff": "900Hz", "Filter Envelope": "3.4oct", "Distortion": "Tube", "Distortion Drive": "14dB"}
 @machine_set machine=Lead params={"Cutoff": "7000Hz", "Amp Release": "90ms"}
 @machine_set machine=Music params={"Mono Bass": "On", "High-pass": "24 dB", "High-pass Freq": "170Hz", "Low Mid Freq": "500Hz", "Low Mid Gain": "-3dB", "High Mid Freq": "3000Hz", "High Mid Gain": "2dB", "High Freq": "8000Hz", "High Gain": "4dB", "Threshold": "-24dB", "Ratio": "5", "Release": "150ms", "Make-up": "4dB"}
-@machine_set machine=Desk params={"Limiter Drive": "12.5dB"}
+@machine_set machine=Desk params={"Limiter Drive": "12.5dB", "Ceiling": "-1.2dB"}
 
 # --- the tune, in thirds; F#m, D, A, E, two bars each ---
 @pattern_write pattern=TuneA rows=128
@@ -257,8 +258,16 @@ lane Crash: at b17 Crash, at b33 Crash, at b49 Crash, at b65 Crash, at b81 Crash
 # Echo throws: the ends of phrases, the break-down wide open, the last chord.
 @automation_write target="Lead -> Echo" points="b1=-18dB hold b31=-18dB b32+3=-5dB hold b33=-18dB hold b49=-10dB b63=-6dB b65=-18dB hold b79=-18dB b80+3=-5dB hold b81=-16dB hold b102=-12dB b104=-4dB"
 @automation_write target="Stab -> Echo" points="b1=-20dB hold b40+2=-7dB hold b41=-22dB hold b72+2=-7dB hold b73=-22dB hold b96+2=-6dB hold b97=-22dB"
+# The last chord goes into a plate, which holds it when the players have stopped.
+@cable_set
+Lead -> Hall gain=off
+Pad -> Hall gain=off
+@automation_write target="Lead -> Hall" points="b1=off hold b103=-6dB hold"
+@automation_write target="Pad -> Hall" points="b1=off hold b103=-8dB hold"
+@automation_write target=Pad."Amp Release" points="b1=1300ms hold b103=6000ms hold"
+
 # The intro is quiet and the break-down stands back, so that the kick is the loud thing.
-@automation_write target="Music -> Desk" points="b1=-15dB b9=-15dB b15=-12dB b17=0dB hold b49=-12dB b57=-14dB b63+3=-10dB b65=0dB hold b97=-2dB b101=-7dB b105=-9dB"
+@automation_write target="Music -> Desk" points="b1=-12dB b9=-13dB b15=-11dB b17=0dB hold b49=-12dB b57=-14dB b63+3=-10dB b65=0dB hold b97=-2dB b101=-7dB b105=-9dB"
 # The kick strip fades up into the drop: the first kicks are far away.
 @automation_write target="Boom -> Desk" points="b9=-18dB b15=-8dB b17=0dB hold"
 
