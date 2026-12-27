@@ -100,6 +100,9 @@ pub fn machine_line(song: &Song, voice: &mut dyn Voice, plugins: &[PluginChoice]
     if !is_master {
         line.extend(changed_params(song, voice, machine).into_iter().map(|setting| format!(" {setting}")));
     }
+    if crate::deed::sampler::is_sampler(machine) {
+        line.push_str("   ; a sampler. What it plays is not in this text: instrument_set with its name alone tells");
+    }
     Some(line)
 }
 
