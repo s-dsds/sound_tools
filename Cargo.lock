@@ -512,6 +512,7 @@ dependencies = [
  "clack-plugin",
  "dsp-kit",
  "horns-engine",
+ "plugin-host",
  "plugin-kit",
  "serde",
  "serde_json",
@@ -569,6 +570,28 @@ dependencies = [
  "plugin-host",
  "repeater",
  "x11rb",
+]
+
+[[package]]
+name = "hum-engine"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-plugin",
+ "dubwise",
+ "growl",
+ "hum-editors",
+ "hum-graph",
+ "hum-link",
+ "hum-seq",
+ "hum-song",
+ "hum-tape",
+ "pads",
+ "plugin-host",
+ "plugin-kit",
+ "repeater",
+ "roots",
+ "sample-kit",
 ]
 
 [[package]]
@@ -1127,6 +1150,7 @@ dependencies = [
  "clack-plugin",
  "clap-sys",
  "dsp-kit",
+ "plugin-host",
  "plugin-kit",
  "raver-engine",
  "serde_json",

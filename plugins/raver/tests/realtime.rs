@@ -127,6 +127,12 @@ fn the_audio_thread_neither_allocates_nor_frees_while_the_sound_is_edited() {
         run(&mut player, 2);
         assert_eq!(counted(), before, "round {round}: {} allocations or frees on the audio thread", counted() - before);
     }
+    core.press_pointer(48, 0.9);
+    for (i, sound) in core.sounds().iter().enumerate() {
+        core.load_sound(&sound.id).unwrap();
+        run(&mut player, 2);
+        assert_eq!(counted(), before, "sound {i}");
+    }
     audio(|| player.engine.reset());
     assert_eq!(counted(), before);
     assert!(peak > 0.05, "it played");

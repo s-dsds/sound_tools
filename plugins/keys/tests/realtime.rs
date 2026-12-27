@@ -118,6 +118,15 @@ fn nor_while_the_sound_is_edited_in_the_window() {
         });
         assert_eq!(count, 0, "round {round}");
     }
+    core.press_key(48, 0.9);
+    for preset in core.presets().iter() {
+        core.load_preset(&preset.id).unwrap();
+        let count = counted(|| {
+            player.receive(&core);
+            player.render(&core, &mut l, &mut r);
+        });
+        assert_eq!(count, 0, "{}", preset.name);
+    }
     assert!(core.take_peaks()[0] > 0.01, "it played and said so");
     assert_eq!(counted(|| player.reset()), 0);
 }

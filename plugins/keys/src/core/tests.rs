@@ -157,6 +157,24 @@ fn a_saved_preset_is_listed_loaded_and_deleted() {
 }
 
 #[test]
+fn the_host_is_to_hear_of_another_list_and_only_of_another() {
+    let folder = Folder::new();
+    let core = Core::with_folder(Some(folder.0.clone()));
+    wait(|| !core.is_scanning());
+    assert!(!core.take_presets_changed(), "an empty folder adds nothing");
+    let id = core.save_preset("Mine", "Test").unwrap();
+    assert!(core.take_presets_changed() && !core.take_presets_changed(), "once");
+    core.save_preset("Mine", "Test").unwrap();
+    core.rescan_presets();
+    wait(|| !core.is_scanning());
+    core.load_preset(&id).unwrap();
+    assert!(!core.take_presets_changed(), "the same names");
+    core.delete_preset(&id).unwrap();
+    assert!(core.take_presets_changed());
+    core.shutdown();
+}
+
+#[test]
 fn next_and_previous_go_round_every_preset() {
     let core = Core::with_folder(None);
     let count = core.presets().len();
