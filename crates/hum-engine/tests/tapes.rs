@@ -47,6 +47,24 @@ fn an_audio_clip_plays_its_file_from_its_beat_on_and_the_name_counts_from_the_so
 }
 
 #[test]
+fn files_are_found_once_the_songs_folder_is_known_and_the_report_that_they_were_not_is_taken_back() {
+    let folder = Folder::new();
+    write_wav(&folder.file("ramp.wav"), &ramp(), 48_000.0);
+    let mut b = Builder::new("Tape", 120.0);
+    let lane = b.lane("Tape");
+    let samples = ["ramp.wav", "gone.wav"].map(|file| b.sample(file, file, 48_000));
+    samples.iter().for_each(|sample| _ = b.audio(lane, *sample, 0.0));
+    let mut engine = engine();
+    engine.set_song(&Arc::new(b.build()));
+    engine.set_song_folder(Some(&folder.0));
+    assert!(matches!(&news(&mut engine)[..], [Happened::SampleFailed { sample, .. }] if *sample == samples[1]));
+    engine.play(hum_link::Play::Song { from: 0.0 });
+    let (mut left, mut right) = (vec![0.0; 25_000], vec![0.0; 25_000]);
+    engine.pull(&mut left, &mut right);
+    assert!((left[24_000] - 0.5).abs() < 1e-3, "{}", left[24_000]);
+}
+
+#[test]
 fn a_missing_file_is_silence_and_a_report_and_the_rest_plays() {
     let folder = Folder::new();
     write_wav(&folder.file("ramp.wav"), &ramp(), 48_000.0);

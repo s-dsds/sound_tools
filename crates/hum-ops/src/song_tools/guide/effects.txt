@@ -1,0 +1,44 @@
+EFFECT COMMANDS
+
+A letter and two hex digits behind a note, or in a row without one: "C-3 .. 60 .. .. Q82", "D-3 v60 O20 X40", ". . ." rows
+as ".. .. .. .. .. D04". At most two for a cell. They act on the note of their own column, on any instrument.
+
+A row has 6 ticks (tpl). A slide moves on every tick but the first: 5 steps in a row. "mem": with 00 the command does again
+what it did last in this column, so a slide over several rows is G10, G00, G00.
+
+PITCH
+  Exx  slide down   Fxx  slide up     xx sixteenths of a semitone on each tick. F10 for one row: 5 semitones up. mem
+                                      EFx FFx once a row, x sixteenths; EEx FEx once, x/64: fine detuning
+  Gxx  slide to the note in this cell. It does not start anew: the sounding note bends to it at xx/16 semitones a tick.
+       For bass slides: "F-3 .. .. .. .. G20". Big values (G60) are quick, small ones (G08) slow. mem
+  Hxy  vibrato, x how fast, y how deep (y/16 semitone): H63 is gentle. mem        Uxy  four times finer
+  Jxy  arpeggio: the note, x semitones up, y semitones up, a tick each: J37 minor, J47 major. mem
+VOLUME
+  Dxy  volume slide: D04 down by 4 (of 64) each tick, D40 up; DF2 / D2F once, down / up. mem
+  Ixy  tremor: x ticks on, y ticks off. mem       Rxy  tremolo, x speed, y depth. mem
+  Mxx  volume of the column, 00 to 40, for all its notes until the next M        Nxy  its slide
+  Kxy  vibrato goes on with a volume slide xy       Lxy  slide to the note goes on with a volume slide xy
+TIME
+  Qxy  retrigger: the note again every y ticks. x changes the volume each time: 0 or 8 not at all; 1 to 5 softer by
+       1 2 4 8 16 (of 64); 6 two thirds, 7 half; 9 to D louder by 1 2 4 8 16; E one and a half times, F twice.
+       Q03 two hits in a row, Q02 three, Q01 six; QA2 a roll that swells, Q31 a buzz that fades. A roll over several
+       rows has the command in each of them. mem
+  SCx  cut the note after x ticks (SC2: very short)       SDx  begin the note x ticks later (SD3: half a row)
+  Oxx  begin the sound at xx/100h of its length: O80 from its middle. For samplers with a parameter "Offset" (or the one
+       that the instrument names).
+PAN
+  Xxx  pan of the column: X00 left, X80 middle, XFF right       Pxy  its slide: P0y right, Px0 left       Yxy  back and forth
+THE SONG
+  Txx  tempo: 20 to FF sets it in hex (TAC is 172). T0x slower, T1x faster by x each tick
+  Vxx  volume of the whole song, 00 to 80       Wxy  its slide
+  Zxx  the parameter that the instrument names for Z, from 00 (lowest) to 7F (highest)
+
+There is no A, B or C (speed, jump, break): lengths come from the pattern's rows and from the lanes.
+
+USED A LOT
+  a snare roll into the next bar     3C: D-3 v40 QA3 | 3D: ... QA3 | 3E: ... QA2 | 3F: ... QA2
+  a flam                             D-3 v7F Q63      or the same note in a second column one row before, softly
+  a bass that slides                 00: D-3 | 06: F-3 .. .. .. .. G18
+  a chord that falls at the end      ... .. .. .. .. E20
+  a hit late by a hair (laid back)   D-3 .. 7F .. 18
+Parameter columns do what no command does: Bass.Cutoff beside the notes, with ~ to glide.

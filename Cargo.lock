@@ -107,6 +107,7 @@ dependencies = [
  "clack-host",
  "clack-plugin",
  "dsp-kit",
+ "plugin-host",
  "plugin-kit",
  "ui-kit",
  "x11rb",

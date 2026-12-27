@@ -1,0 +1,77 @@
+THE TEXT OF A SONG
+
+song_build takes it, song_read part=all gives it. One thing in a line; patterns and lanes go on until "end". What refers
+to something by name may stand before it. ; begins a comment. A name or value with blanks stands in quotes.
+
+song "First Light" bpm=168 lpb=4 beats_per_bar=4 volume=-3dB author="..."
+marker b17 "Drop"
+loop b17 b33 off
+
+machine Drums type=Pads sound="Break Room" to="Master gain=-3dB, Room gain=-16dB"
+machine Bass type=Growl sound="..." Cutoff=800Hz "Osc 1 Level"=-6dB
+machine Room type=Dubwise sound="..." to=Master
+machine Heat type=macro knobs="Filter, Dirt" Filter=20%
+
+cable Bass -> Master gain=-6dB
+cable Heat.Filter -> Bass.Cutoff  0%=200Hz 75%=1kHz 100%=8kHz
+cable Heat.Filter -> Room.Mix  0%=0% 100%=40%
+
+pattern Beat rows=64
+hits Drums C-3  X.........X.....
+hits Drums:2 D-3  ....X..o.o..X..o
+end
+
+pattern "Beat and Bass" from=Beat
+line Bass step=4 vol=70  D-3*2 . F-3 | D-3 . A-2 C-3
+end
+
+lane Drums
+  Beat x4
+  "Beat and Bass" x8
+  rest 2 bars
+  Beat x2 from=20
+  envelope Drums -> Room  b1=-20dB b9=-6dB hold b11=off
+end
+lane Extra: rest 16 bars, Beat x2
+
+THE LINES
+song      title, author, bpm, lpb (rows in a beat, 4), tpl (ticks in a row, 6), beats_per_bar (4), volume
+message   "a text for whoever opens the song"
+marker    TIME "NAME"
+loop      FROM TO on|off
+machine   NAME type=TYPE and any of:
+            sound="A preset, by its name"       loaded first; parameters given in the line are set on top of it
+            Parameter=value                      in the parameter's own words. If its name is also a setting's
+                                                 (type, name, at, ins, muted, gain, pan, to, sound ...) it stands in quotes
+            to="Master gain=-6dB, Echo"          its cables, with their settings. A machine without a cable is not heard
+            ins=02 | ins=none                    its instrument number; without it, it gets the next free one
+            muted, bypassed, at=x,y              place in the machine view, which is found by itself
+            knobs="Filter, Dirt"                 names of a macro's eight knobs
+            device="NAME"                        for midi_in
+          TYPE is the name or id of a plugin (machine_types), or macro, note_hub, midi_in, tape.
+          A macro does nothing by itself: cables carry its knobs to parameters. A note_hub passes its notes on.
+cable     FROM -> TO with settings; the word "cable" may be left out.
+            sound:    gain=-6dB pan=-0.3 muted inverted. Drums:2 -> Room takes the second output.
+            notes:    Hub -> Bass notes keys=C-3..B-4 transpose=+12 velocity=0:0.2,1:1 channel=1
+            control:  Machine.Param -> Machine.Param with points "what the first shows"="what the second then shows";
+                      between them in straight lines. No points: from lowest to highest.
+instrument  03 Bass name="Bass up" transpose=+12 offset=Param z=Machine.Param
+                                                 a second number for a machine, transposed; offset is what Oxx sets, z what
+                                                 Zxx sets
+sample    NAME file="path" root=C-5 cents=0 loop=1000-48000 pingpong slices=12000,24000
+pattern   NAME rows=64 lpb=8 from=OTHER          then its text as in guide topic=pattern, then end. from= begins with a copy
+                                                 of another pattern (which stands before it); the text changes the copy.
+lane      NAME muted solo                        then its items, one in a line or with commas between them, then end:
+            Beat            the pattern once     Beat x4   four times     Beat len=6   6 beats of it     Beat from=20
+            rest 4          4 beats of nothing   rest 2 bars
+            at b17 Beat x4                       begins there; without "at" an item begins where the one before it ended
+            audio NAME gain=-3dB offset=0.5 fade_in=0.01 fade_out=0.2 pitch=-12 reverse len=8    a sample as a clip
+            envelope Machine.Param  b1=20% b9=80% hold b11=30%        over the time of the song. Between points in a line;
+            envelope From -> To  b1=off b9=-6dB                       a word behind a point changes how it goes on:
+                                                                      line, smooth (slow, fast, slow), hold (a step)
+          In one line: lane Drums: Intro x2, Beat x8
+
+mode=new   the text is the whole song; the open one goes (undo brings it back).
+mode=add   what the text names is added. What is there already is changed: a machine gets the parameters of the line, a
+           cable its settings; a pattern and the clips of a lane are written anew.
+Mistakes are answered with their lines, several at once, and nothing is changed. dry_run=true only looks for them.

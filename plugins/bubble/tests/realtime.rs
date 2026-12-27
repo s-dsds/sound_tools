@@ -111,6 +111,13 @@ fn the_audio_thread_neither_allocates_nor_frees_while_the_sound_is_edited() {
         run(4);
         assert_eq!(counted(), before, "round {round}");
     }
+    core.press_key(60, 0.9);
+    for preset in core.presets().iter() {
+        core.load_preset(&preset.id).unwrap();
+        let count = counted();
+        run(2);
+        assert_eq!(counted(), count, "{}", preset.name);
+    }
     assert!(peak > 0.02, "it played");
 }
 
