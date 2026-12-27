@@ -1,0 +1,12 @@
+[package]
+name = "horns-engine"
+description = "A brass and reed section without the plugin: trumpet, trombone and tenor saxophone as physical models. Renders offline."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+dsp-kit = { path = "../dsp-kit" }
+serde = { workspace = true }
+serde_json = { workspace = true }
