@@ -15,6 +15,11 @@ pub struct Places {
     pub samples: Vec<PathBuf>,
     /// Where paths of songs and renders begin that are not absolute, while the open song has no folder yet.
     pub songs: Option<PathBuf>,
+    /// The file that the open song is going to have: whoever runs a script says at its start where it is saved in the
+    /// end. Until it is saved there, everything that is written for the song goes where this file will be.
+    pub home: Option<PathBuf>,
+    /// The folder for files of `render`, when it is not the one called "renders" next to the song.
+    pub renders: Option<PathBuf>,
     /// The folder of the open song while it was never saved.
     pub(super) session: Option<PathBuf>,
 }
@@ -39,6 +44,12 @@ pub(super) fn session(ws: &mut Workspace) -> Result<PathBuf, String> {
     let session = cache.join(format!("unsaved-{seconds}-{process}-{count}"));
     ws.places.session = Some(session.clone());
     Ok(session)
+}
+
+/// The song has a file now.
+pub(crate) fn settled(ws: &mut Workspace) {
+    ws.places.home = None;
+    end_session(ws);
 }
 
 /// Another song is open, or this one has a file now: the next unsaved one gets a folder of its own.

@@ -202,7 +202,7 @@ A script is a text of such calls, and a whole song can be made by one. [crates/h
 is a short one that makes four bars of double bass, looks at the numbers and renders a file:
 
 ```sh
-hum run first.hum.txt --save first     # makes the folder first with the song in it, and renders/first.wav
+hum run first.hum.txt --save first     # makes the folder first with the song in it, and first/renders/first.wav
 hum run louder.txt --song first --save first
 ```
 
@@ -211,8 +211,10 @@ hum run louder.txt --song first --save first
 - `@expect WORDS` stops the script if the answer before it does not have these words in it.
 - Every call is printed with its answer, the same one that an assistant would get. The first call that is refused stops
   the script; with `--keep-going` it goes on, and Hum still ends with 1. `--quiet` prints only what went wrong.
-- Paths count from the song's folder, or from the script's folder as long as the song has no file. A script may save by
-  itself with `@song_save path=NAME`.
+- With `--save FOLDER` the song belongs into that folder from the first call on: what the script renders goes to
+  `FOLDER/renders`, and the song is saved at the end. `--renders FOLDER` sends the renders somewhere else.
+- Without `--save`, paths count from the song's folder, or from the script's folder as long as the song has no file. A
+  script may save by itself with `@song_save path=NAME`.
 - `hum run -` reads the script from standard input.
 
 ### hum render

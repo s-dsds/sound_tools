@@ -1,8 +1,6 @@
 # Steppers Dawn: steppers dub at 140 in D minor, 80 bars.
 #
-#   hum run songs/steppers-dawn.hum.txt
-#
-# It saves the song folder and the sound file under the scratch folder named at its end.
+#   hum run songs/steppers-dawn.hum.txt --save SONGFOLDER
 #
 # The kick on every beat, a two-bar bass line that two machines play from one pattern, an organ through a tape echo,
 # a siren made of a sine, cuts to the bass alone while the echo is held, and a guitar that comes in for the second
@@ -299,5 +297,4 @@ at b77 "Wail High"
 # In the cuts the bass stands alone, and comes down a little, so that the drums come back as a blow.
 @automation_write target="Duck -> Desk" points="b1=0dB hold b23=-4dB hold b25=0dB hold b32=-4dB hold b41=0dB hold b55=-4dB hold b57=0dB hold b65=-4dB hold b67=0dB"
 
-@song_save path=/tmp/claude-1000/s/072286526163/scratchpad/daw/out/songs/steppers-dawn/steppers-dawn.hum overwrite=true
 @render file=steppers-dawn.wav tail=12 overwrite=true

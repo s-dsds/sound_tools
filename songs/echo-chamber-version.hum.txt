@@ -1,6 +1,6 @@
 # Echo Chamber Version: dub, 72 BPM, G minor.
 #
-#   hum run songs/echo-chamber-version.hum.txt
+#   hum run songs/echo-chamber-version.hum.txt --save SONGFOLDER
 #
 # A one-drop rhythm and what the hands at the desk do with it. Every instrument is a dry channel of its own; echo and
 # spring are two machines on cables that are normally shut, and the song is made by opening them.
@@ -492,9 +492,7 @@ Tank."Spring Tank: Decay" 0%=2.6s 100%=5.5s
 @automation_write target=Tank.Kick points="b1=Off hold b15=On hold b15+0.5=Off hold b21+2=On hold b21+2.5=Off hold b28=On hold b28+0.5=Off hold b43+2=On hold b43+2.5=Off hold b44+2=On hold b44+2.5=Off hold"
 
 # --- the file -----------------------------------------------------------------------------------------------------
-# Paths count from the folder of the song once it is saved. The tail lets the last echo die.
-
-@song_save path=/tmp/claude-1000/s/072286526163/scratchpad/daw/out/songs/echo-chamber-version/echo-chamber-version.hum overwrite=true
+# The tail lets the last echo die.
 
 @render file=echo-chamber-version.wav overwrite=true tail=12
 @expect Wrote

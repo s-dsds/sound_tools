@@ -129,8 +129,10 @@ fn wanted(ws: &Workspace, file: &Value) -> Result<Wanted, String> {
 fn allowed(ws: &Workspace, path: &str) -> Result<PathBuf, String> {
     let places = &ws.places;
     let mut folders = places.samples.clone();
+    folders.extend(ws.file().and_then(Path::parent).map(Path::to_owned));
     folders.extend(ws.folder().map(Path::to_owned));
-    folders.extend(places.songs.clone());
+    folders.extend(places.songs.iter().chain(&places.renders).cloned());
+    folders.dedup();
     let whole: Vec<PathBuf> = match Path::new(path).is_absolute() {
         true => vec![PathBuf::from(path)],
         false => folders.iter().map(|folder| folder.join(path)).chain(whole_path(ws, path).ok()).collect(),

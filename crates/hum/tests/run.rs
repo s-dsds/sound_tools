@@ -20,10 +20,10 @@ fn the_example_makes_a_song_that_is_heard_and_the_same_file_every_time() {
     let render = || {
         let told = run(&home, &["--save", "first"], FIRST).well();
         assert!(told.ends_with("7 calls, all went well.\n"), "{told}");
-        std::fs::read(home.path("renders/first.wav")).unwrap()
+        std::fs::read(home.path("first/renders/first.wav")).unwrap()
     };
     let once = render();
-    let sound = load(&home.path("renders/first.wav")).unwrap();
+    let sound = load(&home.path("first/renders/first.wav")).unwrap();
     let peak = sound.channels().iter().flatten().fold(0.0f32, |peak, v| peak.max(v.abs()));
     assert!((0.05..0.99).contains(&peak), "peak {peak}");
     // Four bars and the ring of the room, and something in every beat of them.
@@ -32,7 +32,8 @@ fn the_example_makes_a_song_that_is_heard_and_the_same_file_every_time() {
     for (at, beat) in sound.channels()[0].chunks(beat).take(16).enumerate() {
         assert!(beat.iter().any(|v| v.abs() > 0.01), "beat {at} is silent");
     }
-    assert_eq!(files_in(&home.path("first")), ["song.hum"]);
+    assert_eq!(files_in(&home.path("first")), ["renders/first.wav", "song.hum"]);
+    assert!(!home.path("renders").exists(), "nothing is left beside the script");
     assert!(once == render());
     // The song that was saved is the song that was heard.
     home.play(&["render", "first", "-o", "again.wav"]).well();
@@ -81,6 +82,32 @@ fn a_script_can_go_on_with_a_song_that_is_there_and_quiet_means_quiet() {
     assert!(told.contains("small/renders/a.wav"), "paths count from the song's folder: {told}");
     let song = hum_song::load(&home.path("small/song.hum")).unwrap().song;
     assert_eq!((song.title.as_str(), song.patterns.len()), ("Changed", 1));
+}
+
+#[test]
+fn the_folder_to_save_in_is_the_songs_from_the_first_call_on_and_renders_can_go_elsewhere() {
+    let home = Home::new();
+    let script = format!("{SMALL}@render file=a.wav\n@expect made/renders/a.wav\n@render what=Bass notes=[\"D-3\"] to_sample=Hit\n");
+    let told = run(&home, &["--save", "made"], &script).well();
+    assert!(told.contains("Saved as ") && !told.contains("copied"), "its sounds were with it all the time: {told}");
+    assert_eq!(files_in(&home.path("made")), ["renders/a.wav", "samples/Hit.wav", "song.hum"]);
+    // The person at the command line may name any place; the script still may not.
+    let told = run(&home, &["--save", "made", "--renders", "out/here", "--quiet"], &script.replace("made/renders", "out/here"));
+    assert_eq!((told.code, files_in(&home.path("out")).as_slice()), (0, ["here/a.wav".to_owned()].as_slice()), "{told:?}");
+    let away = home.path("away/b.wav");
+    let told = run(&home, &["--renders", "out"], &format!("{SMALL}@render file={}\n", away.display()));
+    assert!(told.code == 1 && told.err.contains("Renders are written to ") && !away.exists(), "{told:?}");
+}
+
+#[test]
+fn a_song_that_is_opened_and_saved_elsewhere_writes_to_its_new_folder_and_leaves_the_old_one_alone() {
+    let home = Home::new();
+    run(&home, &["--save", "one"], &format!("{SMALL}@render what=Bass notes=[\"D-3\"] to_sample=Hit\n")).well();
+    let before = files_in(&home.path("one"));
+    run(&home, &["--song", "one", "--save", "one/two"], "@song_set title=Two\n@render file=b.wav\n@song_save\n").well();
+    assert_eq!(files_in(&home.path("one/two")), ["renders/b.wav", "samples/Hit.wav", "song.hum"]);
+    assert_eq!(files_in(&home.path("one")).len(), before.len() + 3);
+    assert_ne!(hum_song::load(&home.path("one/song.hum")).unwrap().song.title, "Two");
 }
 
 #[test]

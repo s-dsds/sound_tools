@@ -20,7 +20,7 @@ pub(crate) mod stage;
 
 pub use files::{bring, free_file, sounds_folder};
 pub(crate) use files::plain_name;
-pub(crate) use places::end_session;
+pub(crate) use places::{end_session, settled};
 pub use places::Places;
 pub(crate) use sounds::{keep, replace, text_of, write_file, Progress};
 pub use sounds::{add_sample, free_sample_name, import, marks_of, open, read_file, record, store, write, Import};
@@ -30,7 +30,7 @@ use std::path::PathBuf;
 
 /// The folder for new sounds of the open song, made if it is not there.
 pub fn folder(ws: &mut Workspace) -> Result<PathBuf, String> {
-    let folder = match &ws.path {
+    let folder = match ws.file() {
         Some(path) => sounds_folder(path),
         None => places::session(ws)?,
     };

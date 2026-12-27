@@ -126,7 +126,7 @@ pub(crate) fn song_file(path: &Path) -> PathBuf {
 /// Writes the song, with the plugins as they are now, and brings its sounds along: see [`crate::pool`]. Until the
 /// file is whole nothing in the open song changes, and an old file stays.
 pub(crate) fn save(ws: &mut Workspace, path: Option<&Path>) -> Result<Saved, String> {
-    let wanted = path.map(song_file).or_else(|| ws.path.clone());
+    let wanted = path.map(song_file).or_else(|| ws.file().map(Path::to_owned));
     let wanted = wanted.ok_or("The song has no file yet: say where to save it.")?;
     let path = std::path::absolute(&wanted).map_err(|error| format!("Cannot save \"{}\": {error}.", wanted.display()))?;
     let folder = path.parent().ok_or("A song needs a folder to be in.")?.to_owned();
@@ -135,10 +135,11 @@ pub(crate) fn save(ws: &mut Workspace, path: Option<&Path>) -> Result<Saved, Str
 
     let mut song = Song::clone(ws.song());
     let sounds = sounds_folder(&path);
-    let (old_folder, old_sounds) = (ws.folder().map(Path::to_owned), ws.path.as_deref().map(sounds_folder));
+    let old_folder = ws.folder().map(Path::to_owned);
+    let old_sounds: Vec<PathBuf> = ws.path.iter().chain(&ws.places.home).map(|path| sounds_folder(path)).filter(|old| *old != sounds).collect();
     let cache = ws.places.cache.clone();
     let at_home = |file: &Path| {
-        let of_another_song = old_sounds.as_ref().is_some_and(|old| *old != sounds && file.starts_with(old));
+        let of_another_song = old_sounds.iter().any(|old| file.starts_with(old));
         let of_no_song = cache.as_ref().is_some_and(|cache| file.starts_with(cache) && !folder.starts_with(cache));
         file.starts_with(&folder) && !of_another_song && !of_no_song
     };
@@ -177,8 +178,8 @@ pub(crate) fn save(ws: &mut Workspace, path: Option<&Path>) -> Result<Saved, Str
     }
     if ws.path.as_ref() != Some(&path) {
         ws.path = Some(path.clone());
-        pool::end_session(ws);
     }
+    pool::settled(ws);
     ws.mark_saved();
     Ok(Saved { path, copied: moved.len(), missing })
 }
