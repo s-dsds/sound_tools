@@ -22,19 +22,19 @@
 
 @machine_add
 Drums   type=Pads sound="Dry Seventies" to="Kit"
-Kit     type=Strip sound="Drum Bus" to="Desk gain=0dB, Room gain=-20dB"
+Kit     type=Strip sound="Drum Bus" Threshold=-13dB "Output Gain"=+3dB "High Mid Gain"=+1.5dB to="Desk gain=+0.5dB, Room gain=-20dB"
 Bass    type=Roots sound="Foam and Thumb (Round)" Style=Finger Strings=Nickel "Strings Brightness"=80% "Strings Sustain"=40% "Strings Growl"=40% "Pickup Tone"=100% Place=60% Attack=60% "Console: Mid At"=900Hz "Console: Mid"=+5dB "Console: High"=+4dB "Tape Machine: Speed"=15ips "Tape Machine: Age"=10% to="Low"
-Low     type=Strip sound="Bass Mono Low End" to="Desk gain=-3dB"
-Guitar  type=Wacka sound="Init (Worn)" "Chord Keys"="One finger" Chord=9 Foot=Pedal "Strings Brightness"=60% to="Desk gain=-5dB pan=-0.35, Room gain=-22dB"
+Low     type=Strip sound="Bass Mono Low End" Threshold=-16dB to="Desk gain=-2.5dB"
+Guitar  type=Wacka sound="Init (Worn)" "Chord Keys"="One finger" Chord=9 Foot=Pedal "Strings Brightness"=60% to="Desk gain=-6dB pan=-0.35, Room gain=-22dB"
 Clav    type=Keys sound="Small Amp Funk" to="Desk gain=-6dB pan=0.35, Room gain=-26dB"
-Section type=Horns sound="Ninth Stabs" Voicing=Divide to="Desk gain=-4dB, Room gain=-12dB, Echo gain=off"
-Tenor   type=Horns sound="Growling Tenor" to="Desk gain=-3dB pan=0.1, Room gain=-12dB"
-Organ   type=Bubble sound="Funk Comp" to="Desk gain=-10dB"
+Section type=Horns sound="Ninth Stabs" Voicing=Divide to="Desk gain=-6dB, Room gain=-17dB, Echo gain=off"
+Tenor   type=Horns sound="Growling Tenor" to="Desk gain=-2dB pan=0.1, Room gain=-14dB"
+Organ   type=Bubble sound="Funk Comp" to="Desk gain=-9dB"
 Hand    type=note_hub
 Grease  type=macro knobs="Heat"
 Room    type=Dubwise sound="Small Room" to="Desk gain=0dB"
 Echo    type=Dubwise sound="Stereo Eighth" to="Desk gain=-4dB"
-Desk    type=Strip sound="Warm Tape Master" to="Master"
+Desk    type=Strip sound="Warm Tape Master" "Limiter Drive"=1.5dB to="Master"
 
 @cable_set
 Kit -> Echo gain=off
@@ -261,8 +261,8 @@ line Clav once G#4+D-5+G-5/7C*6 ===
 # ------------------------------------------------------------------------------------------------------------ the horns
 
 @pattern_write pattern="Horns Turn" rows=64
-line Section.Articulation step=16 Stab Stab Stab .
 line Section at=30 once  . . . . | . . . . | D-5+G#5+B-5/6C . D-5+G#5+B-5/60 . | C#5+G-5+A#5/74 . . .
+line Section.Articulation step=16 Stab Stab Stab .
 line Section.Articulation at=30 once  . . . . | . . . . | Stab . . . | Fall . . .
 line Section.Voicing step=64 Divide
 
@@ -306,8 +306,11 @@ line Section.Articulation at=10 once  . . . . | . . . . | Plain . . . | . . Fall
 line Section.Voicing step=32 Divide
 
 @pattern_write pattern="Horns End" rows=16
-line Section.Articulation step=16 Fall
 line Section once D-5+G#5+B-5/7F*8 ===
+line Section.Articulation step=16 Fall
+line Section."Trumpet Fall Time" step=16 1100ms
+line Section."Trombone Fall Time" step=16 1300ms
+line Section."Saxophone Fall Time" step=16 1200ms
 line Section.Voicing step=16 Divide
 
 # The tenor speaks in the second verse: phrases, and breath between them.
@@ -487,3 +490,6 @@ Organ.Drive 0%=30% 30%=60% 100%=80%
 @automation_write target="Kit -> Echo" points="b1=off hold b4+3.5=-8dB hold b5=off hold b20+3.5=-8dB hold b21=off hold b36+3=-8dB hold b37=off hold b48+3.75=-6dB hold b49=off"
 
 @automation_write target="Section -> Echo" points="b1=off hold b16+3=-6dB hold b17=off hold b28+2=-6dB hold b29=off hold b56+2=-6dB hold b57=off hold b65=-4dB"
+
+# In the unison three horns share one line an octave apart, and need more room than in a chord.
+@automation_write target="Section -> Desk" points="b1=-6dB hold b45=0dB hold b49=-6dB hold b63=0dB hold b65=-4dB"
