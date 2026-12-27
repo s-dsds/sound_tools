@@ -1,4 +1,4 @@
-# Warehouse Keys: early hardcore breakbeat rave, 140 BPM, A minor, 88 bars.
+# Warehouse Keys: early hardcore breakbeat rave, 140 BPM, A minor, 88 bars and a last hit.
 #
 #   hum run songs/warehouse-keys.hum.txt
 #
@@ -50,22 +50,23 @@ Drummer muted
 # ---------------------------------------------------------------- 2. The machines that play
 
 @machine_add
-Desk type=Strip sound="Rave Master" to="Master gain=0dB"
+Desk type=Strip sound="Rave Master" "Limiter Drive"=4dB Threshold=-14dB "Colour Drive"=5dB to="Master gain=0dB"
 Echo type=Dubwise sound="Stereo Eighth" to="Desk gain=-4dB"
-Hall type=Dubwise sound="Great Plate" to="Desk gain=-6dB"
-"Break Filter" type=Strip High-pass="24 dB" "High-pass Freq"=170Hz to="Desk gain=-2dB"
+Hall type=Dubwise sound="Great Plate" "Steel Plate: Decay"=2.2s to="Desk gain=-6dB"
+"Break Filter" type=Strip High-pass="24 dB" "High-pass Freq"=170Hz to="Desk gain=+1dB"
 "Break Rack" type=Grit sound="Break sampled fast" to="Break Filter"
-"Bass Duck" type=Strip sound="Bass Ducked by Key" to="Desk gain=-6dB"
-"Strings Pump" type=Strip sound="Pad Ducked by Key" to="Desk gain=-14dB"
-Crunch type=Grit sound="Rave stab at low rate" to="Desk gain=-7dB"
+"Bass Duck" type=Strip sound="Bass Ducked by Key" to="Desk gain=0dB"
+"Strings Pump" type=Strip sound="Pad Ducked by Key" to="Desk gain=-6dB"
+Crunch type=Grit sound="Rave stab at low rate" to="Desk gain=-10dB"
 Kick type=Raver sound="Hard Short Kick" to="Desk gain=-5dB"
-Perc type=Pads sound="Dry Seventies" to="Desk gain=-9dB, Hall gain=-16dB"
+Perc type=Pads sound="Dry Seventies" to="Desk gain=+4dB, Hall gain=-9dB"
 Bass type=Raver sound="Deep Sine" "Osc 2 Wave"=Sine "Osc 2 Octave"=2 "Osc 2 Level"=14% "Path Start"=+12st "Path Time"=14ms Glide=25ms to="Bass Duck"
 Bleep type=Raver sound="Deep Sine" "Osc 2 Wave"=Triangle "Osc 2 Level"=30% Glide=0ms Voices=Poly to="Desk gain=-17dB, Echo gain=-12dB"
 Piano type=Raver sound="Hard Digital Piano" to="Crunch gain=0dB, Desk gain=off, Hall gain=-14dB, Echo gain=off"
 Hammers type=Keys sound="Bright Comping" to="Crunch gain=-3dB, Desk gain=off, Hall gain=-16dB"
-Hoover type=Raver sound="Diving Hoover" to="Desk gain=-13dB, Echo gain=-20dB"
-Riser type=Raver sound="Rising Hoover" to="Desk gain=-16dB, Hall gain=-14dB"
+"Hoover Cut" type=Strip High-pass="24 dB" "High-pass Freq"=160Hz to="Desk gain=-6dB, Echo gain=-18dB"
+Hoover type=Raver sound="Diving Hoover" to="Hoover Cut"
+Riser type=Raver sound="Rising Hoover" to="Hoover Cut gain=-4dB, Hall gain=-14dB"
 Strings type=Raver sound="String Machine" to="Strings Pump"
 "Both Pianos" type=note_hub
 
@@ -79,7 +80,14 @@ Both Pianos -> Hammers notes
 @instrument_set machine=Stabs layers=[{"sample":"Stab","root":"A-4"}] new_note=fade
 @machine_set
 Chops Filter=Off Sustain=100% Velocity=100%
-Stabs Filter="Low 24" Cutoff=18000Hz Resonance=10% Sustain=100% Velocity=80% Release=60ms
+Stabs Filter="Low 24" Cutoff=16000Hz Resonance=10% Sustain=100% Velocity=80% Release=60ms
+
+# A new sampler goes to the master by itself; these two have their own ways.
+@cable_remove cables=["Chops -> Master", "Stabs -> Master"]
+@cable_set
+Chops -> Break Rack gain=0dB
+Stabs -> Crunch gain=0dB
+Stabs -> Hall gain=-16dB
 
 # ---------------------------------------------------------------- 3. Drums
 
@@ -135,6 +143,12 @@ hits Perc:5 D#4  6.4.7.4.6.4.7.45 6.4.7.4.6.547.4.
 @pattern_write pattern=Crash rows=32
 hits Perc:6 C#4 once 8
 
+@pattern_write pattern="Last Hit" rows=16
+hits Kick C-3 once X
+hits Perc:6 C#4 once 9
+line Stabs once gate=3 A-4/7F
+line Bass once A-2/70*6 ===
+
 @pattern_write pattern="Claps Alone" rows=32
 hits Perc:4 D#3  ....7.......8... ....7.......8.2.
 
@@ -144,15 +158,18 @@ hits Perc D-3 to=40 7...8...7...8...
 hits Perc D-3 at=40 to=60 7.6.8.6.7.6.8.6.
 hits Perc D-3 at=60 to=70 7676767687878787
 hits Perc D-3 at=70 to=7E Q=D-3/60/Q03 QQQQQQQQQQQQQQ
-@pattern_edit pattern="Snare Roll" op=ramp amount=34-7F columns=["Perc:1"]
+@pattern_edit pattern="Snare Roll" op=ramp amount=28-70 columns=["Perc:1"]
 
 # ---------------------------------------------------------------- 4. Bass and bleep
 
 @pattern_write pattern="Bass Riff" rows=32
-line Bass gate=2 vol=70  A-2 . A-2/60 . . A-2 . A-3/54 . . A-2 . . G-2 . A-2/60 | F-2 . F-2/60 . . F-2 . F-3/54 . . G-2 . . G-2 . G-3/58
+line Bass gate=2 vol=70  A-2 . A-2/60 . . A-2 . A-3/54 . . A-2 . . G-2 . A-2/60 | F-2 . F-2/60 . . G-2 . G-3/54 . . G-2 . . A-2 . G-2/60
 
 @pattern_write pattern="Bass Stab" rows=32
 line Bass gate=2 vol=70  A-2 . . A-2 . . C-3 . . . A-2/60 . G-2 . A-2 . | D-3 . . D-3 . . C-3 . . . G-2/60 . A-2 . C-3 .
+
+@pattern_write pattern="Bass Climb" rows=32
+line Bass gate=2 vol=70  A-2 . . C-3 . . D-3 . . . E-3/68 . D-3 . C-3 . | D-3 . . E-3 . . G-2 . . G-2/5C E-3/68 . D-3 . C-3 .
 
 @pattern_write pattern="Bass Lift" rows=64
 line Bass gate=2 vol=70  F-2 . F-2/60 . . F-2 . F-3/54 . . F-2 . . F-2 . G-2/60 | G-2 . G-2/60 . . G-2 . G-3/54 . . G-2 . . G-2 . A-2/60
@@ -192,6 +209,14 @@ line "Both Pianos" at=10 gate=2  D-5+G-5+B-5/74 . . D-5+G-5+B-5/62 . . D-5+G-5+B
 line "Both Pianos" at=20 gate=2  E-5+A-5+C-6/76 . . E-5+A-5+C-6/62 . . A-5+C-6+E-6/7C . . . E-5+A-5+C-6/68 . G-5+B-5+D-6/74 . E-5+A-5+C-6/60 .
 line "Both Pianos" at=30 gate=2  G-5+C-6+E-6/7A . . G-5+C-6+E-6/64 . . C-6+E-6+G-6/7F . . . G-5+C-6+E-6/6C . G-5+B-5+D-6/78 . D-5+G-5+B-5/68 .
 
+# Under the ladder of stabs the pianos leave the thirds out: roots and fifths fit every step of it.
+@pattern_write pattern="Piano Ladder" rows=32
+line "Both Pianos" gate=2  A-5+E-6+A-6/6C . . A-5+E-6+A-6/54 . . C-6+G-6+C-7/70 . . . A-5+E-6+A-6/50 . G-5+D-6+G-6/60 . A-5+E-6+A-6/70 . | D-6+A-6+D-7/74 . . D-6+A-6+D-7/58 . . C-6+G-6+C-7/6C . . . G-5+D-6+G-6/54 . A-5+E-6+A-6/64 . C-6+G-6+C-7/72 .
+@pattern_write pattern="Piano Climb" rows=32
+line "Both Pianos" gate=2  A-5+E-6+A-6/6C . . C-6+G-6+C-7/5C . . D-6+A-6+D-7/70 . . . E-6+B-6+E-7/64 . D-6+A-6+D-7/68 . C-6+G-6+C-7/58 . | D-6+A-6+D-7/74 . . E-6+B-6+E-7/60 . . G-6+D-7+G-7/78 . . E-6+B-6+E-7/58 . . D-6+A-6+D-7/6C . C-6+G-6+C-7/64 .
+
+@pattern_edit pattern="Piano Ladder" op=humanize amount=6 delay=10 seed=6
+@pattern_edit pattern="Piano Climb" op=humanize amount=6 delay=10 seed=7
 @pattern_edit pattern=Riff op=humanize amount=6 delay=10
 @pattern_edit pattern="Riff Turn" op=humanize amount=6 delay=10 seed=2
 @pattern_edit pattern="Piano Alone" op=humanize amount=8 delay=16 seed=3
@@ -201,7 +226,7 @@ line "Both Pianos" at=30 gate=2  G-5+C-6+E-6/7A . . G-5+C-6+E-6/64 . . C-6+E-6+G
 # ---------------------------------------------------------------- 6. The stab, the hoover, the strings
 
 @pattern_write pattern="Stab Hint" rows=32
-line Stabs gate=2  A-4/70 . . A-4/58 . . A-4/68 . . . . . . . . . | A-4/70 . . A-4/58 . . C-5/6C . . . G-4/60 . . . . .
+line Stabs gate=2  A-4/70 . . A-4/58 . . A-4/68 . . . . . . . . . | A-4/70 . . A-4/58 . . E-5/6C . . . D-5/60 . . . . .
 
 # One sampled chord moves in parallel: every key is the same minor seventh.
 @pattern_write pattern="Stab Ladder" rows=32
@@ -210,8 +235,9 @@ line Stabs gate=2  A-4/78 . . A-4/60 . . C-5/74 . . . A-4/58 . G-4/68 . A-4/78 .
 @pattern_write pattern="Stab Climb" rows=32
 line Stabs gate=2  A-4/78 . . C-5/68 . . D-5/74 . . . E-5/6C . D-5/70 . C-5/60 . | D-5/7A . . E-5/68 . . G-5/7C . . E-5/60 . . D-5/74 . C-5/68 .
 
-@pattern_write pattern="Stab Offbeats" rows=32
-line Stabs gate=2  . . A-4/5C . . . A-4/68 . . . A-4/58 . . . A-4/6C . | . . A-4/5C . . . C-5/70 . . . A-4/58 . . . G-4/68 .
+@pattern_write pattern="Stab Offbeats" rows=64
+line Stabs gate=2  . . A-4/5C . . . A-4/68 . . . A-4/58 . . . A-4/6C . | . . E-5/5C . . . E-5/70 . . . E-5/58 . . . D-5/68 .
+line Stabs at=20 gate=2  . . A-4/5C . . . A-4/68 . . . E-5/6C . . . A-4/60 . | . . E-5/5C . . . E-5/70 . . . A-4/64 . E-5/70 . D-5/7A .
 
 @pattern_write pattern="Hoover Answer" rows=64
 line Hoover at=18 once E-5/78*3 D-5/68*3 C-5/70*2 ===
@@ -221,8 +247,16 @@ line Hoover at=36 once G-4/70*2 A-4/7F*7 ===
 line Hoover once A-4/7F*6 . . . . C-5/70*3 B-4/68*2 G-4/70*3 A-4/7A*4 ===
 line Hoover at=28 once E-5/78*4 D-5/70*4 C-5/70*4 G-4/6C*4 A-4/7F*6 ===
 
+@pattern_write pattern="Hoover Lift" rows=64
+line Hoover at=18 once D-5/78*3 B-4/68*3 D-5/70*2 ===
+line Hoover at=36 once E-5/70*2 G-5/7F*7 ===
+
+# The tune of the last eight bars.
+@pattern_write pattern="Hoover Anthem" rows=64
+line Hoover once A-4/7A*6 . . C-5/70*4 A-4/6C*4 | B-4/7A*6 . . D-5/74*7 === | C-5/7A*6 . . E-5/78*8 | G-5/7F*6 E-5/70*4 D-5/6C*5 ===
+
 @pattern_write pattern="Riser" rows=64
-line Riser once A-3/60*32 A-4/78*28 ===
+line Riser once E-3/60*32 E-4/78*28 ===
 
 @pattern_write pattern="Strings Low" rows=64
 line Strings step=16 A-4+C-5+E-5/50 A-4+C-5+F-5/54 G-4+C-5+E-5/58 G-4+B-4+D-5/5C
@@ -257,24 +291,50 @@ at b57 "Snare Roll"
 at b65 Crash
 at b73 Crash
 at b81 Crash
+at b89 "Last Hit"
 lane Bass
-at b9 "Bass Riff" x12, "Bass Stab" x8
-at b65 "Bass Lift" x4, "Bass Stab" x2
+at b9 "Bass Riff" x12, "Bass Stab" x2, "Bass Climb", "Bass Stab" x2, "Bass Climb", "Bass Stab", "Bass Climb"
+at b65 "Bass Lift" x4, "Bass Riff" x3
 lane Bleep: Bleeps x8
 at b81 Bleeps x4
 lane Piano
 at b17 Riff x3, "Riff Turn", Riff x3, "Riff Turn"
-at b41 Riff x3
+at b41 "Piano Ladder", "Piano Climb", "Piano Ladder", "Piano Climb"
 at b49 "Piano Alone" x3, "Piano Turn", "Riff Lift" x4
 lane Stab
 at b9 "Stab Hint" x4
 at b33 "Stab Ladder" x2, "Stab Climb", "Stab Ladder", "Stab Ladder", "Stab Climb", "Stab Ladder", "Stab Climb"
-at b73 "Stab Offbeats" x4, "Stab Hint" x3
+at b73 "Stab Offbeats" x2, "Stab Hint" x3
 lane Hoover
 at b25 "Hoover Answer" x2
 at b33 "Hoover Call" x2, "Hoover Answer" x2
 at b61 Riser
-at b65 "Hoover Answer" x2, "Hoover Call" x2
+at b65 "Hoover Lift" x2, "Hoover Anthem" x2
 lane Strings
 at b57 "Strings Low", "Strings Turn", "Strings High" x4
-@expect 88 bars
+@expect 89 bars
+
+# ---------------------------------------------------------------- 8. What moves
+
+# One knob, four rules: the stab's filter opens, its edge goes, the low-cut of the break comes down to where it belongs
+# and the echo gets shorter. It rises in the intro and again under the snare roll.
+@modulation_set source=Lift.Open value=100%
+Stabs.Cutoff 0%=350Hz 60%=2500Hz 100%=16kHz
+Stabs.Resonance 0%=45% 100%=10%
+"Break Filter"."High-pass Freq" 0%=1400Hz 50%=500Hz 100%=170Hz
+Echo."Tape Echo: Repeats" 0%=62% 100%=35%
+@automation_write target=Lift.Open points="b1=0% b5=10% b9=35% b17=100% hold b57=0% hold b61=0% b65=100% hold b83=100% b89=15%"
+
+# The pianos have two ways to the desk: the crunched one, and a clean one that is open only while they are alone.
+@automation_write target="Piano -> Crunch" points="b48+3=0dB hold b49=-14dB hold b61=-14dB b65=0dB hold"
+@automation_write target="Piano -> Desk" points="b1=off hold b49=-17dB hold b57=-17dB b63=-15dB b65=off hold"
+@automation_write target="Hammers -> Crunch" points="b48+3=-3dB hold b49=-16dB hold b61=-16dB b65=-3dB hold"
+@automation_write target="Hammers -> Desk" points="b1=off hold b49=-12dB hold b57=-12dB b63=-11dB b65=off hold"
+
+# Throws into the echo: the last chord of a phrase, and nothing between.
+@automation_write target="Piano -> Echo" points="b1=off hold b24+2=-6dB hold b25=off hold b32+2=-4dB hold b33=off hold b56+2=-8dB hold b57=off hold b72+2=-5dB hold b73=off hold b80=-3dB hold b81=off hold"
+@cable_set
+Stabs -> Echo gain=off
+Chops -> Echo gain=off
+@automation_write target="Stabs -> Echo" points="b1=off hold b16=-10dB hold b17=off hold b40+2=-5dB hold b41=off hold b48=-3dB hold b49=off hold b86=-6dB hold b88+3=off hold b89=-4dB hold"
+@automation_write target="Chops -> Echo" points="b1=off hold b48+2=-8dB hold b49=off hold b80+3=-8dB hold b81=off hold"
