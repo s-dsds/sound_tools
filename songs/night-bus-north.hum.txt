@@ -11,7 +11,7 @@
 @machine_add
 Desk type=Strip sound="Glue" to=Master
 Drumbus type=Strip to=Desk
-Drummer type=Pads sound="Break Room" Room=28% Grit=40% Glue=30% Clip=0% to="Drumbus gain=-6dB"
+Drummer type=Pads sound="Break Room" Room=28% Grit=40% Glue=30% Clip=0% "Pad 3 Level"=2.5dB to="Drumbus gain=-6dB"
 Grain type=Grit sound="Break through the rack" to=Desk
 Keys type=Keys sound="Warm Ballad" to=Desk
 Chime type=Keys sound="Clear Bell" to=Desk
@@ -44,7 +44,7 @@ hits Drummer:5 C#3 once  .......o........ ......o.........
 @song_set bpm=142.544
 @render what=TakeA at=Drummer to_sample=BreakA slice=16 overwrite=true
 @machine_set machine=Drummer sound="Dry Seventies"
-@machine_set machine=Drummer params={"Room":"24%","Grit":"30%","Glue":"35%","Humanize":"35%"}
+@machine_set machine=Drummer params={"Room":"24%","Grit":"30%","Glue":"35%","Humanize":"35%","Pad 3 Level":"2.5dB"}
 @render what=TakeB at=Drummer to_sample=BreakB slice=16 overwrite=true
 @sample_edit sample=BreakB op=apply_machine machine=Grain
 @sample_edit sample=BreakB op=slice count=16
@@ -53,7 +53,7 @@ hits Drummer:5 C#3 once  .......o........ ......o.........
 @sample_edit sample=BreakA op=normalise db=-2
 @sample_edit sample=BreakB op=normalise db=-2
 @machine_set machine=Drummer sound="Break Room"
-@machine_set machine=Drummer params={"Room":"30%","Grit":"35%","Glue":"20%","Clip":"0%","Humanize":"40%"}
+@machine_set machine=Drummer params={"Room":"30%","Grit":"35%","Glue":"20%","Clip":"0%","Humanize":"40%","Pad 3 Level":"0dB"}
 @song_set bpm=160
 @instrument_set machine=BreakA layers=[{"sample":"BreakA","slices":"C-3","one_shot":true}] new_note=cut scope=layer
 @instrument_set machine=BreakB layers=[{"sample":"BreakB","slices":"C-3","one_shot":true}] new_note=cut scope=layer
@@ -380,8 +380,8 @@ line Swell step=16 once C-5/60
 @pattern_edit pattern=Bits3 op=humanize amount=6 seed=28
 
 # ---------------------------------------------------------------- the mix
-@machine_set machine=Desk params={"Limiter On":"On","Ceiling":"-1.3dB","Mono Bass":"On","Threshold":"-12dB","Limiter Drive":"5dB"}
-@machine_set machine=Drumbus params={"High-pass":"12 dB","High-pass Freq":"20Hz","Low-pass":"12 dB","Low-pass Freq":"18000Hz","Mono Bass":"On","Compressor On":"On","Threshold":"-17dB","Ratio":"3","Attack":"8ms","Release":"80ms","Make-up":"4dB","Colour On":"On","Colour Shape":"Tape","Colour Drive":"9dB","Limiter On":"On","Ceiling":"-4dB","Limiter Release":"60ms"}
+@machine_set machine=Desk params={"Limiter On":"On","Ceiling":"-1.3dB","Mono Bass":"On","Threshold":"-12dB","Attack":"40ms","Limiter Drive":"4dB"}
+@machine_set machine=Drumbus params={"High-pass":"12 dB","High-pass Freq":"20Hz","Low-pass":"12 dB","Low-pass Freq":"18000Hz","Mono Bass":"On","Compressor On":"On","Threshold":"-15dB","Ratio":"2.5","Attack":"22ms","Release":"110ms","Make-up":"3dB","Colour On":"On","Colour Shape":"Tape","Colour Drive":"4dB","Limiter On":"On","Ceiling":"-1.5dB","Limiter Release":"60ms","High Mid Freq":"3200Hz","High Mid Gain":"2dB"}
 @cable_set
 Sub -> Desk gain=-3dB
 Drumbus -> Desk gain=2dB
@@ -442,8 +442,8 @@ lane Swell: at b23 Rise, at b47 Rise, at b63 Rise
 # ---------------------------------------------------------------- drawn over time
 @automation_write target=Haze.Fog points="b1=60% b9=45% smooth b17=35% b23=20% b25=0% hold b49=0% b50=55% b57=70% b63=30% b65=0% hold b93=0% b101=90%"
 @automation_write target="Drumbus.High-pass Freq" points="b1=2200Hz b13=2200Hz b17=900Hz b21=350Hz b23=150Hz hold b24=900Hz b25=20Hz hold b57=2500Hz b63=300Hz hold b64=1200Hz b65=20Hz hold b93=20Hz b97=700Hz"
-@automation_write target="Pad -> Desk" points="b1=-26dB b9=-4dB hold b49=-4dB b50=-1dB hold b65=-5dB hold b81=-3dB hold b97=-4dB b101=-32dB"
-@automation_write target="Drumbus -> Desk" points="b1=-4dB hold b25=2dB hold b57=-4dB b65=2dB hold b89=1dB b93=-1dB b97=-12dB"
+@automation_write target="Pad -> Desk" points="b1=-26dB b9=-4dB hold b25=-8dB hold b49=-4dB b50=-1dB hold b65=-8dB hold b81=-6dB hold b89=-4dB hold b97=-4dB b101=-32dB"
+@automation_write target="Drumbus -> Desk" points="b1=-4dB hold b25=2.5dB hold b57=-4dB b65=2.5dB hold b89=1dB b93=-1dB b97=-12dB"
 @automation_write target="Sub -> Desk" points="b1=-11dB hold b25=-3dB hold b57=-8dB hold b65=-3dB hold b89=-7dB"
 @automation_write target="Desk -> Master" points="b1=-3dB b9=-3dB hold b17=-2dB hold b25=0dB hold b49=-3.5dB b57=-4dB hold b65=0dB hold b89=-1dB b93=-2dB b97=-3dB b101=-9dB"
 @automation_write target="BreakA -> Echo" points="b1=-30dB hold b18+3=-7dB hold b19=-30dB hold b28+3=-7dB hold b29=-30dB hold b34+3=-7dB hold b35=-30dB hold b44+3=-7dB hold b45=-30dB hold b60+3=-7dB hold b61=-30dB hold b68+3=-7dB hold b69=-30dB hold b76+3=-7dB hold b77=-30dB hold b84+3=-7dB hold b85=-30dB hold b92+3=-7dB hold b93=-30dB"
