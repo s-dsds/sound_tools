@@ -259,7 +259,7 @@ line Organ step=1  . D-4+G-4/50/SC4 A#4+D-5+G-5/6C/SC5 D-4+G-4/44/SC4 . D-4+G-4/
 line Organ step=1  . D#4+G-4/50/SC4 A#4+D#5+G-5/6C/SC5 D#4+G-4/44/SC4 . D#4+G-4/54/SC4 A#4+D#5+G-5/72/SC5 D#4+G-4/48/SC4 | . C-4+F-4/4C/SC4 A-4+C-5+F-5/68/SC5 C-4+F-4/46/SC4 . C-4+F-4/56/SC4 A-4+C-5+F-5/74/SC5 C-4+F-4/4A/SC4 | . D-4+G-4/50/SC4 A#4+D-5+G-5/6C/SC5 D-4+G-4/44/SC4 . D-4+G-4/54/SC4 A#4+D-5+G-5/70/SC5 D-4+G-4/48/SC4 | . D-4+G-4/4C/SC4 A#4+D-5+G-5/6A/SC5 D-4+G-4/44/SC4 . D-4+G-4/56/SC4 A#4+D-5+G-5/74/SC5 .
 
 @pattern_write pattern="Stab Once" rows=32
-line Stab gate=2 once at=02  G-4+A#4+D-5+F-5/72
+line Stab step=1 once at=02  G-4+A#4+D-5+F-5/72 . . . ===
 
 @pattern_edit pattern="Bubble One" op=swing amount=58 step=1
 @pattern_edit pattern="Bubble One" op=humanize amount=8 delay=8 seed=2
