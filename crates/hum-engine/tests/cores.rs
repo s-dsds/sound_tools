@@ -18,7 +18,8 @@ fn a_song_with_plugins_side_by_side_is_the_same_to_the_last_bit_with_one_thread_
     b.through(players[1], echoes[1]);
     let tracks: Vec<_> = players.iter().map(|player| TrackSpec::notes("Notes", b.instrument(*player), 1)).collect();
     let keys = ["C-2", "E-3", "G-3", "A-2", "D-4", "F-3"];
-    let row = |shift: usize| (0..keys.len()).map(|n| format!("{} .. 7F", keys[(n + shift) % keys.len()])).collect::<Vec<_>>().join(" | ");
+    let cell = |n: usize| format!("{} .. 7F", keys[n % keys.len()]);
+    let row = |shift: usize| (0..keys.len()).map(|n| cell(n + shift)).collect::<Vec<_>>().join(" | ");
     let text: String = (0..32).step_by(4).map(|n| format!("{n:02X}: {}\n", row(n / 4))).collect();
     let pattern = b.pattern("P", 32, &tracks, &text);
     b.play(pattern, 0.0);
