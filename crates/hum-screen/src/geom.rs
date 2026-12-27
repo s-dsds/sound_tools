@@ -139,6 +139,14 @@ impl Cells {
         Self { col: self.col + (self.cols - cols) / 2, row: self.row + (self.rows - rows) / 2, cols, rows }
     }
 
+    /// The cells of another font at the same place. Where they do not line up it is all that are touched.
+    pub fn to_font(self, from: Font, to: Font) -> Self {
+        let (from, to) = (from.height(), to.height());
+        let row = self.row.saturating_mul(from).div_euclid(to);
+        let end = self.bottom().saturating_mul(from).saturating_add(to - 1).div_euclid(to);
+        Self { row, rows: end - row, ..self }
+    }
+
     /// The pixels it covers in a font.
     pub const fn pixels(self, font: Font) -> Rect {
         let (w, h) = (font.width(), font.height());
