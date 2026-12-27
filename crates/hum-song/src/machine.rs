@@ -67,7 +67,8 @@ pub struct PluginRef {
     /// Its name when it was added, to show when it is missing.
     #[serde(default)]
     pub name: String,
-    /// The file it came from, as a hint only.
+    /// The file it came from, as a hint only: it decides between several files with this plugin, and is never used if it
+    /// is not where the user keeps plugins.
     #[serde(default)]
     pub path: String,
 }
