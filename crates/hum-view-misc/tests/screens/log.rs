@@ -5,7 +5,7 @@ use hum_link::Status;
 use hum_screen::input::{Key, MouseEvent};
 use hum_screen::{Cells, Screen, Theme};
 use hum_ui::{Action, Harness, HelpLine, Session, View};
-use hum_view_misc::{status_line, top_line, HelpView, MessagesView, Top};
+use hum_view_misc::{status_line, top_line, HelpView, MessagesView, Top, TopSpot};
 
 fn help() -> Harness<HelpView> {
     let mut view = HelpView::new();
@@ -166,6 +166,20 @@ fn the_top_line_says_everything_about_the_song_and_where_it_plays() {
     let mark = text.chars().position(|ch| ch == '●').unwrap() as i32;
     assert_eq!(screen.cell(mark, 0).unwrap().fg, Theme::AMBER.faint, "not recording");
     assert!(text.contains("■") && text.contains("Song 001.1.01") && !text.contains("not saved"));
+}
+
+#[test]
+fn the_top_line_answers_where_its_marks_stand_for_the_mouse() {
+    for cols in [200, 128, 90] {
+        let mut screen = Screen::new(cols * 8, 48);
+        let (song, status, session) = (band(), Status { running: true, ..Status::default() }, Session::default());
+        let top = Top { view: "Pattern", song: &song, name: &song.title, dirty: false, status: &status, session: &session, level: (0.0, 0.0) };
+        let spots = top_line(&mut screen, &Theme::AMBER, Cells::new(0, 0, cols, 1), &top);
+        for (spot, word) in [(TopSpot::Record, "● Rec"), (TopSpot::Follow, "Follow")] {
+            let at = spots.iter().find(|(_, other)| *other == spot).map(|(cells, _)| (cells.col, cells.row));
+            assert_eq!(at, screen.find(word), "{word} in {cols} columns");
+        }
+    }
 }
 
 #[test]

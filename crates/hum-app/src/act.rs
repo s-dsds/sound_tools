@@ -6,14 +6,18 @@ use crate::keys::{self, Global};
 use crate::question::{Answer, Intent, Question};
 use hum_link::Play;
 use hum_ops::{Deed, RenderTo};
+use hum_screen::input::{MouseButton, MouseKind};
 use hum_song::Song;
 use hum_ui::{Action, FileRequest, Session, Which};
+use hum_view_misc::TopSpot;
 use std::path::PathBuf;
 
 /// Actions carried out in one go. Two screens that show each other for ever are cut short here.
 const AT_ONCE: usize = 100;
 /// Frames of new sound (over all channels) that take long enough to say so first.
 const LONG_SOUND: usize = 10_000_000;
+/// The most rows that the cursor goes down by itself.
+const MAX_STEP: u8 = 64;
 const WORKING: &str = "Working...";
 
 /// A long deed, put off until a frame that says so is drawn.
@@ -83,6 +87,25 @@ impl App {
             Global::Quit => self.queue.push_back(Action::Quit),
         }
         self.session.settle(self.ws.song());
+    }
+
+    /// The mouse on a piece of the top line. False if that event does nothing there.
+    pub(crate) fn point_at_top(&mut self, spot: TopSpot, event: MouseKind) -> bool {
+        let clicked = event == MouseKind::Down(MouseButton::Left);
+        let turned = match event {
+            MouseKind::Wheel { y, .. } if y != 0.0 => y.signum() as i8,
+            _ => 0,
+        };
+        let session = &mut self.session;
+        match spot {
+            TopSpot::Record if clicked => session.record ^= true,
+            TopSpot::Follow if clicked => session.follow ^= true,
+            TopSpot::Instrument if clicked => self.show(Which::Instruments),
+            TopSpot::Octave if turned != 0 => session.octave = session.octave.saturating_add_signed(turned).min(Session::MAX_OCTAVE),
+            TopSpot::Step if turned != 0 => session.step = session.step.saturating_add_signed(turned).min(MAX_STEP),
+            _ => return false,
+        }
+        true
     }
 
     /// A song with nothing arranged would play silence: one hears the pattern one is writing instead.

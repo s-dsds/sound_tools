@@ -22,6 +22,16 @@ pub struct Top<'a> {
     pub level: (f32, f32),
 }
 
+/// A piece of the top line that the mouse can change.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TopSpot {
+    Octave,
+    Step,
+    Instrument,
+    Record,
+    Follow,
+}
+
 /// Seconds a message stands in full, and then takes to grow dim.
 const FRESH: f64 = 4.0;
 const FADE: f64 = 1.5;
@@ -36,11 +46,12 @@ struct Piece {
     color: Color,
     /// The order in which pieces go when there is no room: the highest first.
     rank: u8,
+    spot: Option<TopSpot>,
 }
 
 /// The first line of every screen: the program's name, the song, where it plays, tempo, octave, step, instrument,
-/// the record and follow marks, load and level.
-pub fn top_line(screen: &mut Screen, theme: &Theme, cells: Cells, top: &Top) {
+/// the record and follow marks, load and level. Answers where the pieces for the mouse stand.
+pub fn top_line(screen: &mut Screen, theme: &Theme, cells: Cells, top: &Top) -> Vec<(Cells, TopSpot)> {
     let cells = cells.line(0);
     screen.fill_cells(cells, ' ', theme.text, theme.panel);
     let mut col = screen.print(cells.col, cells.row, " HUM ", theme.on_accent, theme.accent) + 1;
@@ -81,12 +92,15 @@ pub fn top_line(screen: &mut Screen, theme: &Theme, cells: Cells, top: &Top) {
     screen.print(after, cells.row, mark, theme.dim, theme.panel);
     // The pieces stand at the right end of what is free, so that they do not move with the title.
     col = end - all;
+    let mut spots = Vec::new();
     for piece in &pieces {
+        spots.extend(piece.spot.map(|spot| (Cells::new(col, cells.row, width(piece, labels), 1), spot)));
         if labels && !piece.label.is_empty() {
             col = screen.print(col, cells.row, piece.label, theme.dim, theme.panel) + 1;
         }
         col = screen.print(col, cells.row, &piece.value, piece.color, theme.panel) + 2;
     }
+    spots
 }
 
 fn width(piece: &Piece, labels: bool) -> i32 {
@@ -96,7 +110,8 @@ fn width(piece: &Piece, labels: bool) -> i32 {
 
 fn pieces(theme: &Theme, top: &Top) -> Vec<Piece> {
     let Top { view, song, status, session, .. } = top;
-    let piece = |rank, label, value: String, color| Piece { label, value, color, rank };
+    let piece = |rank, label, value: String, color| Piece { label, value, color, rank, spot: None };
+    let for_mouse = |spot, piece: Piece| Piece { spot: Some(spot), ..piece };
     let playing = if status.playing { ("▶", theme.live) } else { ("■", theme.dim) };
     let place = if status.playing { theme.live } else { theme.text };
     let recording = match status.recording {
@@ -118,11 +133,11 @@ fn pieces(theme: &Theme, top: &Top) -> Vec<Piece> {
         piece(1, "", playing.0.into(), playing.1),
         piece(0, fixed_word(what), position(song, status), place),
         piece(2, "Tempo", format!("{:6.2}", status.tempo), theme.text),
-        piece(3, "Octave", session.octave.to_string(), theme.text),
-        piece(5, "Step", format!("{:<2}", session.step), theme.text),
-        piece(4, "Instrument", instrument, theme.text),
-        piece(6, "", recording.0, recording.1),
-        piece(7, "", "Follow".into(), if session.follow { theme.text } else { theme.faint }),
+        for_mouse(TopSpot::Octave, piece(3, "Octave", session.octave.to_string(), theme.text)),
+        for_mouse(TopSpot::Step, piece(5, "Step", format!("{:<2}", session.step), theme.text)),
+        for_mouse(TopSpot::Instrument, piece(4, "Instrument", instrument, theme.text)),
+        for_mouse(TopSpot::Record, piece(6, "", recording.0, recording.1)),
+        for_mouse(TopSpot::Follow, piece(7, "", "Follow".into(), if session.follow { theme.text } else { theme.faint })),
     ]
 }
 
