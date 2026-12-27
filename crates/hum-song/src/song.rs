@@ -92,6 +92,7 @@ impl Song {
             place: (0, 0),
             muted: false,
             bypassed: false,
+            solo: false,
             ports: Ports { audio_in: vec!["In".to_owned()], ..Ports::default() },
             params: vec![param(MASTER_VOLUME, "Volume", 0.0, 1.0, 1.0), param(MASTER_TEMPO, "Tempo", 20.0, 999.0, 125.0)],
             state: None,

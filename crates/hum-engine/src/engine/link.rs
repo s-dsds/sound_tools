@@ -287,6 +287,10 @@ impl Link for Engine {
         card::devices()
     }
 
+    fn output(&self) -> Output {
+        self.output.clone()
+    }
+
     fn open_output(&mut self, device: &str, sample_rate: u32, period_frames: u32) -> Result<()> {
         // First, for it may be the same one, which plays for one at a time.
         self.close_card();
@@ -304,10 +308,12 @@ impl Link for Engine {
             Ok(card) => card,
             Err(why) => {
                 self.stop();
+                self.output.trouble = Some(why.clone());
                 return Err(why);
             }
         };
-        let rate = f64::from(card.negotiated().sample_rate);
+        let agreed = card.negotiated();
+        let rate = f64::from(agreed.sample_rate);
         if rate != self.how.sample_rate {
             self.start_over(rate);
         }
@@ -316,6 +322,8 @@ impl Link for Engine {
             card.play(playback);
         }
         self.card = Some(card);
+        let (sample_rate, period_frames) = (agreed.sample_rate, agreed.period_frames);
+        self.output = Output { device: device.to_owned(), sample_rate, period_frames, trouble: None };
         Ok(())
     }
 

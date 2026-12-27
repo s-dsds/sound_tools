@@ -355,6 +355,23 @@ fn mute_bypass_and_rename_change_the_song() {
 }
 
 #[test]
+fn a_solo_is_a_switch_of_the_box_that_undo_takes_back() {
+    let Small { song, synth, .. } = small();
+    let mut h = open(song);
+    h.session.machine = Some(synth);
+    alt(&mut h, 's');
+    assert!(h.song().machine(synth).unwrap().solo && !h.song().machines.iter().any(|m| m.muted));
+    assert!(h.shows("solo"), "{}", h.text());
+    assert_eq!(h.said().last().unwrap(), "Only what passes through Synth is heard");
+    assert_eq!(h.ws.undo().as_deref(), Some("Solo Synth"));
+    assert!(!h.song().machine(synth).unwrap().solo);
+    let master = h.song().master_id();
+    h.session.machine = Some(master);
+    alt(&mut h, 's');
+    assert_eq!(h.said().last().unwrap(), "everything goes through the master anyway");
+}
+
+#[test]
 fn a_machine_becomes_an_instrument_and_its_number_can_be_typed() {
     let Small { mut song, synth, .. } = small();
     song.instruments.clear();

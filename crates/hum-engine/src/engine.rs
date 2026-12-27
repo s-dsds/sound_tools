@@ -53,6 +53,8 @@ pub struct Engine {
     /// Here while no sound card has it.
     playback: Option<Playback>,
     card: Option<Card>,
+    /// The card that is open, or why there is none.
+    output: Output,
     /// The song was told to play, so it must not be moved on to have orders carried out.
     started: bool,
     /// What the last order to play, stop or go elsewhere leads to, as long as the audio thread has not come to it.
@@ -102,6 +104,7 @@ impl Engine {
             rack,
             playback: Some(playback),
             card: None,
+            output: Output::default(),
             started: false,
             soon: None,
             song_beat: 0.0,
@@ -202,6 +205,7 @@ impl Engine {
 
     /// Closes the sound card. The song waits where it is.
     fn close_card(&mut self) {
+        self.output = Output::default();
         if let Some(playback) = self.card.take().and_then(Card::close) {
             self.take_back(playback);
         }
@@ -216,6 +220,7 @@ impl Engine {
             self.start_over(self.how.sample_rate);
         }
         self.stop();
+        self.output.trouble = Some(format!("it has stopped: {why}"));
         self.world.news.push(Happened::Message(format!("the sound card has stopped: {why}")));
     }
 

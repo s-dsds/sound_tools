@@ -312,6 +312,7 @@ impl MachinesView {
                 row("Sound", name.unwrap_or_else(|| format!("{} to choose from", sounds.len())))
             }
             Field::Mute => row("Muted", switch(machine.muted)),
+            Field::Solo => row("Solo", switch(machine.solo)),
             Field::Bypass => row("Bypassed", switch(machine.bypassed)),
             Field::Param(param) => {
                 let Some(param) = machine.params.iter().find(|p| p.id == param) else { return row("", String::new()) };
@@ -367,7 +368,7 @@ impl MachinesView {
                     }
                     None if event.clicks > 1 => self.press(ctx, selected, placed.field),
                     // Switches and commands are pressed at once.
-                    None if matches!(placed.field, Field::Mute | Field::Bypass | Field::CableMute | Field::Do(_)) => {
+                    None if matches!(placed.field, Field::Mute | Field::Solo | Field::Bypass | Field::CableMute | Field::Do(_)) => {
                         self.press(ctx, selected, placed.field);
                     }
                     None => {}
