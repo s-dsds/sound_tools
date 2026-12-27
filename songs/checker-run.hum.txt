@@ -8,11 +8,11 @@
 @song_save path=/tmp/claude-1000/s/072286526163/scratchpad/daw/out/songs/checker-run/checker-run.hum overwrite=true
 
 @machine_add
-Out type=Strip sound="Glue" "Limiter On"=On "Limiter Drive"=8dB Ceiling=-1.5dB to=Master
+Out type=Strip sound="Glue" "Limiter On"=On "Limiter Drive"=10dB "High Gain"=+2dB "Low Gain"=-1.5dB "Colour On"=On "Colour Shape"=Tape "Colour Drive"=4dB Ceiling=-1.5dB to=Master
 DrumDesk type=Strip sound="Drum Bus" Threshold=-13dB to=Out
 Room type=Dubwise sound="Small Room" to="Out gain=-6dB"
 Echo type=Dubwise sound="Slap Echo" "Tape Echo: Time"="1/8." "Tape Echo: Repeats"=45% "Tape Echo: Width"=60% "Big Knob: Big Knob"=600Hz to="Out gain=-5dB"
-Kit type=Pads sound="Two-Tone" Room=12% Grit=25% to="DrumDesk gain=-2dB, Echo gain=off"
+Kit type=Pads sound="Two-Tone" Room=12% Grit=25% "Pad 7 Level"=3dB "Pad 11 Level"=2dB to="DrumDesk gain=-2dB, Echo gain=off"
 Bass type=Roots sound="Init (Round)" Style=Pick Strings=Nickel "Strings Brightness"=60% "Pickup Tone"=75% "Strings Sustain"=55% Width=0% to="Out gain=-6dB"
 Guitar type=Offbeat sound="Checkered Riot (Bright)" "Chord Keys"="One finger" "Chord Direction"="By beat" "Chord Strings"="Top 4" "British Crunch: Bass"=20% to="Out gain=-8dB, Room gain=-22dB, Echo gain=off"
 Organ type=Bubble sound="Upstroke Wheels" to="Out gain=-9dB, Room gain=-22dB"
@@ -90,6 +90,26 @@ hits Kit:2 D-3 at=10 to=20 ....X...X.XXXXXX
 hits Kit C-3 at=20 to=24 X...
 hits Kit:4 C#4 at=20 to=24 X...
 
+# The second eight bars of a verse: the ride comes in on top and the kick pushes.
+@pattern_write pattern=BeatRide rows=128
+hits Kit C-3 to=70 X.......X.X...6.
+hits Kit:2 D-3 to=70 ....X..o....X.o.
+hits Kit:3 F#3 step=2 to=70 x3X5x3X6x3X5x4X5
+hits Kit:4 D#4 step=4 to=70 7575
+hits Kit C-3 at=70 X.......X...X...
+hits Kit:2 D-3 at=70 ....X...X.X.XXXX
+hits Kit:3 F#3 step=2 at=70 x3X5....
+
+# The last eight bars: the ride in eighths, everything open.
+@pattern_write pattern=DriveOut rows=128
+hits Kit C-3 to=78 X...9...X...9.7.
+hits Kit:2 D-3 to=78 ....X..o....X..o
+hits Kit:3 A#3 step=2 to=78 .5.6.5.7
+hits Kit:4 D#4 step=2 to=78 85758576
+hits Kit:4 C#4 at=00 to=02 X.
+hits Kit C-3 at=78 X...X...
+hits Kit:2 D-3 at=78 XXXXooXX
+
 # ---- the bass, in eighths ------------------------------------------------------------------------------
 # E minor | D | C | B7, twice; the second time with a run into the next part.
 @pattern_write pattern=BassVerse rows=128
@@ -112,6 +132,12 @@ line Bass at=40 once step=2 C-2/7A C-2/50 E-2/62 G-2/58 C-3/70 G-2/50 E-2/64 G-2
 line Bass at=50 once step=2 D-2/78 D-2/50 F#2/62 A-2/58 D-3/70 A-2/50 F#2/64 A-2/52
 line Bass at=60 once step=2 E-2/7A E-3/52 D-3/62 B-2/58 G-2/70 A-2/50 B-2/64 D-3/58
 line Bass at=70 once step=2 B-2/7A B-2/58 A-2/62 F#2/5C D#2/70 F#2/60 A-2/68 B-2/70
+
+# The first verse's second half: the same roots, busier at the ends of the bars.
+@pattern_write pattern=BassVerseTwo from=BassVerse rows=128
+line Bass at=10 once step=2 D-2/76 D-3/4A A-2/5E F#2/46 A-2/70 D-3/4C C#3/62 A-2/50
+line Bass at=30 once step=2 B-1/76 B-1/4A D#2/5E F#2/46 B-2/70 A-2/4C F#2/62 D#2/58
+line Bass at=50 once step=2 D-3/76 A-2/4A F#2/5E A-2/46 D-2/70 F#2/4C A-2/66 B-2/58
 
 # Second verse: the same chords, but a line that walks and leaves holes, with octave pops.
 @pattern_write pattern=BassBack rows=128
@@ -145,6 +171,11 @@ line Bass step=2 at=60 once B-1/6E B-1/54 B-1/70 B-2/58 B-1/74 B-2/5E D#2/78 F#2
 line Bass at=00 once step=2 E-2/74 E-3/50 === G-2/60 B-2/66 === E-3/6A D-3/56
 line Bass at=10 once step=2 B-1/74 B-2/50 === D#2/60 F#2/66 A-2/68 B-2/6A D#3/70
 line Bass at=20 once step=2 E-2/7F*8 ===
+
+# (bass of the second verse's second half: the walking line with its own way home)
+@pattern_write pattern=BassBackTwo from=BassBack rows=128
+line Bass at=30 once step=2 B-2/78 === F#2/64 A-2/50 B-2/66 D#3/5C F#3/68 D#3/60
+line Bass at=70 once step=2 B-1/7A B-2/58 B-1/62 B-2/5C D#2/70 F#2/66 A-2/70 D#3/78
 
 # ---- the guitar: chops on the "and", up-strokes, one key for one chord ---------------------------------
 @pattern_write pattern=GtrVerse rows=128
@@ -197,6 +228,17 @@ line Organ at=50 once step=1 . . F#5+A-5+D-6/62 === . . F#5+A-5+D-6/48 === . . F
 line Organ at=60 once step=1 . . E-5+G-5+B-5/62 === . . E-5+G-5+B-5/48 === . . E-5+G-5+B-5/66 === . . . .
 line Organ at=70 once step=1 . . D#5+F#5+A-5/66 === . . D#5+F#5+A-5/52 === D#5+F#5+A-5/58 . === . D#5+F#5+A-5/6A . === .
 
+# The organ bubbles under the second verse's second half.
+@pattern_write pattern=OrgBubble rows=128
+line Organ step=1 to=10 . . E-4+G-4+B-4/3A E-4+G-4+B-4/28 === . E-4+G-4+B-4/44 ===
+line Organ step=1 at=10 to=20 . . D-4+F#4+A-4/3A D-4+F#4+A-4/28 === . D-4+F#4+A-4/44 ===
+line Organ step=1 at=20 to=30 . . C-4+E-4+G-4/3A C-4+E-4+G-4/28 === . C-4+E-4+G-4/44 ===
+line Organ step=1 at=30 to=40 . . B-3+D#4+F#4/3A B-3+D#4+F#4/28 === . B-3+D#4+F#4/44 ===
+line Organ step=1 at=40 to=50 . . E-4+G-4+B-4/3A E-4+G-4+B-4/28 === . E-4+G-4+B-4/44 ===
+line Organ step=1 at=50 to=60 . . D-4+F#4+A-4/3A D-4+F#4+A-4/28 === . D-4+F#4+A-4/44 ===
+line Organ step=1 at=60 to=70 . . C-4+E-4+G-4/3A C-4+E-4+G-4/28 === . C-4+E-4+G-4/44 ===
+line Organ step=1 at=70 . . B-3+D#4+F#4/40 B-3+D#4+F#4/30 === . B-3+D#4+F#4/4A ===
+
 @pattern_write pattern=OrgHalt rows=64
 line Organ at=00 once step=2 . E-5+G-5+B-5/60 === . . E-5+G-5+B-5/66 === .
 line Organ at=10 once step=2 . D#5+F#5+A-5/60 === . . D#5+F#5+A-5/66 === .
@@ -224,6 +266,15 @@ line Tune at=30 once step=2 F#5/70 === D#5/62 === B-4/6C . === .
 line Tune at=60 once step=2 . . C-6/74 B-5/60 === G-5/64 E-5/6C ===
 line Tune at=70 once step=2 D#5/62 F#5/68 === A-5/7A . === . .
 
+# The same places, another answer: it climbs.
+@pattern_write pattern=AnswerTwo rows=128
+line Tune at=00 once step=2 ===
+line Tune at=20 once step=2 . E-5/66 G-5/68 . C-6/76 === B-5/6A G-5/60
+line Tune at=30 once step=2 A-5/72 === F#5/64 D#5/60 F#5/70 === . .
+line Tune at=60 once step=2 . G-5/66 . C-6/74 === E-6/7A === D-6/68
+line Tune at=70 once step=2 B-5/76 . . D#6/7C === . B-5/6A ===
+line Section."Trumpet On" step=64 On On
+
 # The second verse answers lower, with slurs: the trombone and the tenor without the trumpet.
 @pattern_write pattern=AnswerLow rows=128
 line Tune at=00 once step=2 ===
@@ -232,6 +283,13 @@ line Tune at=30 once step=2 B-4/72 A-4/5C F#4/68 === D#4/64 F#4/70 === .
 line Tune at=60 once step=2 G-4/70 G-4/58 === C-5/76 . B-4/60 G-4/66 ===
 line Tune at=70 once step=2 F#4/70 . A-4/60 . B-4/74 D#5/7A === .
 line Section."Trumpet On" step=64 Off Off
+
+@pattern_write pattern=AnswerLowTwo from=AnswerLow rows=128
+line Tune at=20 once step=2 C-5/74 === C-5/60 B-4/64 G-4/70 . A-4/62 ===
+line Tune at=30 once step=2 B-4/76 === === F#4/60 A-4/68 B-4/70 D#5/76 ===
+line Tune at=60 once step=2 E-4/66 G-4/68 C-5/74 E-5/7A === . D-5/64 ===
+line Tune at=70 once step=2 D#5/76 === B-4/60 === F#4/68 B-4/6E D#5/74 F#5/7C
+line Tune at=7F once step=1 ===
 
 @pattern_write pattern=HornPickup rows=128
 line Tune at=00 once step=2 ===
@@ -248,17 +306,22 @@ line Section."Trumpet On" step=32 On On
 
 # ---- the song ----------------------------------------------------------------------------------------
 @sequence_write mode=all
-lane Drums: HatsIn, Drive, Beat x2, Drive, Alone, Build, Beat x2, Drive x2, Halt
-lane Bass: rest 16 beats, BassVerse from=40, BassChorus, BassVerse x2, BassChorus, BassAlone, BassBuild, BassBack x2, BassChorus x2, BassHalt
+lane Drums: HatsIn, Drive, Beat, BeatRide, Drive, Alone, Build, Beat, BeatRide, Drive, DriveOut, Halt
+lane Bass: rest 16 beats, BassVerse from=40, BassChorus, BassVerse, BassVerseTwo, BassChorus, BassAlone, BassBuild, BassBack, BassBackTwo, BassChorus x2, BassHalt
 lane Guitar: GtrVerse, GtrChorus, GtrVerse x2, GtrChorus, rest 32 beats, GtrBuild, GtrVerse x2, GtrChorus x2, GtrHalt
-lane Organ: rest 32 beats, OrgChorus, OrgVerse x2, OrgChorus, rest 32 beats, rest 32 beats, OrgVerse x2, OrgChorus x2, OrgHalt
-lane Horns: rest 32 beats, Hook, Answer x2, Hook, rest 32 beats, HornPickup, AnswerLow x2, Hook x2, HornHalt
+lane Organ: rest 32 beats, OrgChorus, OrgVerse x2, OrgChorus, rest 32 beats, rest 32 beats, OrgVerse, OrgBubble, OrgChorus x2, OrgHalt
+lane Horns: rest 32 beats, Hook, Answer, AnswerTwo, Hook, rest 32 beats, HornPickup, AnswerLow, AnswerLowTwo, Hook x2, HornHalt
 
 # ---- drawn over time -----------------------------------------------------------------------------------
 # The lift: held back in the verses, open in the choruses, down to nothing for drums and bass, then all the way up.
 @automation_write target=Lift.Rise points="b1=35% hold b9=60% hold b17=40% hold b33=65% hold b41=10% hold b49=5% b57=100% hold b57+0.1=45% hold b73=70% hold b81=85% hold"
 # The organ doubles the horns an octave up only in the last chorus.
-@automation_write target="Lead -> Out" points="b1=off hold b73=-6dB hold b81=-1dB hold b89=0dB hold"
+@automation_write target="Lead -> Out" points="b1=off hold b81=-8dB hold b89=-6dB hold"
+# The limiter evens everything out, so the quiet parts are drawn quieter behind it.
+@automation_write target="Out.Output Gain" points="b1=-4dB hold b5=-2.5dB hold b9=-0.5dB hold b17=-1.2dB hold b33=-0.3dB hold b41=-0.8dB hold b49=-3.5dB b57=0dB hold b57+0.1=-1dB hold b73=0dB hold"
+# In the second verse the trombone comes forward and the bubbling organ goes under it.
+@automation_write target="Section -> Out" points="b1=-7dB hold b57=-3dB hold b73=-7dB hold"
+@automation_write target="Organ -> Out" points="b1=-9dB hold b65=-14dB hold b73=-9dB hold"
 # Echo throws: the snare at the end of a part, and the horns' last word before the drop and the build.
 @automation_write target="Kit -> Echo" points="b1=off hold b16+2=-8dB hold b17=off hold b40+2=-6dB hold b41=off hold b44+3=-8dB hold b45=off hold b48+3=-6dB hold b49=off hold b56+2=-5dB hold b57=off hold b72+3=-8dB hold b73=off hold"
 @automation_write target="Section -> Echo" points="b1=off hold b24+2=-9dB hold b25=off hold b40+2=-8dB hold b41=off hold b72+1=-9dB hold b73=off hold"
