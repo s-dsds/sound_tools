@@ -77,5 +77,13 @@ fn the_audio_thread_neither_allocates_nor_frees_while_the_sound_is_edited() {
             core.release_pointer();
         }
     }
+    core.press_pointer(58, 0.9);
+    for preset in presets.iter() {
+        core.load_preset(&preset.id).unwrap();
+        let before = CALLS.with(Cell::get);
+        player.receive(&core);
+        player.render(&core, &mut l, &mut r);
+        assert_eq!(CALLS.with(Cell::get), before, "{}", preset.name);
+    }
     assert!(peak > 0.05, "and it did play: {peak}");
 }

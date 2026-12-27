@@ -158,6 +158,7 @@ Which plugins offer what:
   from anywhere, without a list, so they are not in this one either.
 * Raver: its sounds, group by group, then the user's own.
 * Keys: its presets by category, then the user's own.
+* Horns: the presets of its menu, then the user's own.
 * Scratch, Repeater and Glitch have no list of sounds in their windows, and do not offer the extension. Glitch's "Restore
   the factory pads" is a way back, not a choice; Scratch's moves belong to keys and are all there at once.
 
