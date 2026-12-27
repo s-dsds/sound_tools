@@ -92,7 +92,7 @@ impl PatternView {
 
     /// While Shift is held notes stay in the row and go from column to column; a new column is made when the
     /// track has no more.
-    fn chord_note(&mut self, ctx: &mut Ctx, instrument: u8, midi: u8) {
+    pub(crate) fn chord_note(&mut self, ctx: &mut Ctx, instrument: u8, midi: u8) {
         let Some((_, id)) = self.open(ctx) else { return };
         let (start, grow) = self.chord.unwrap_or((self.cursor, false));
         let (last, mask) = (self.last, self.mask);

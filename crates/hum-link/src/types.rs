@@ -11,6 +11,8 @@ pub struct Status {
     pub playing: bool,
     /// Beats from the song's start. Stands still when stopped.
     pub beat: f64,
+    /// By how many beats that is ahead of what is heard at this moment: the sound card has a buffer.
+    pub ahead: f64,
     pub tempo: f64,
     /// Some while a single pattern is auditioned outside the arrangement: the pattern and the row it is at.
     pub pattern: Option<(PatternId, f64)>,
@@ -28,6 +30,7 @@ impl Default for Status {
             running: false,
             playing: false,
             beat: 0.0,
+            ahead: 0.0,
             tempo: 125.0,
             pattern: None,
             sample_rate: 48_000,
@@ -163,7 +166,8 @@ pub enum Happened {
     /// A plugin could not be found or loaded, or failed while running.
     MachineFailed { machine: MachineId, why: String },
     EditorClosed(MachineId),
-    /// A note played by hand or on a MIDI device while the song runs: for recording into a pattern.
+    /// A note played on a MIDI device, or by hand while the song runs: for writing it into a pattern. The beat is the one
+    /// that was heard as it was played.
     NotePlayed { instrument: u8, key: u8, velocity: f32, beat: f64 },
     NoteReleased { instrument: u8, key: u8, beat: f64 },
     /// A controller was moved on a MIDI device.

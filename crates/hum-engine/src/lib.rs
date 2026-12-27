@@ -41,6 +41,7 @@ mod gain;
 mod hosted;
 mod late;
 mod loudness;
+mod heard;
 mod midi;
 mod moved;
 mod orders;

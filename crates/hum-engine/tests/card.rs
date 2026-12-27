@@ -189,6 +189,22 @@ fn a_note_by_hand_sounds_at_the_next_block_and_is_reported_with_its_beat_while_t
 }
 
 #[test]
+fn the_status_says_how_far_the_song_is_ahead_of_what_is_heard() {
+    let mut engine = engine();
+    let (b, ..) = gate_song(&mut engine);
+    engine.set_song(&Arc::new(b.build()));
+    open(&mut engine, RATE);
+    assert_eq!(engine.status().ahead, 0.0, "it stands still");
+    engine.play(Play::Song { from: 4.0 });
+    assert!(engine.status().ahead < 0.01, "nothing was heard yet: {:?}", engine.status());
+    std::thread::sleep(Duration::from_millis(600));
+    // Three blocks, and what the plugins hold back. A beat is 24000 frames.
+    let frames = f64::from(3 * 256 + engine.latency());
+    let ahead = engine.status().ahead;
+    assert!((ahead - frames / 24_000.0).abs() < 1e-9, "{ahead}");
+}
+
+#[test]
 fn an_engine_that_goes_while_it_plays_takes_its_thread_along() {
     for _ in 0..3 {
         let mut engine = engine();
