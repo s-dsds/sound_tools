@@ -11,6 +11,8 @@ use plugin_host::{Notice, Plugin};
 pub(crate) struct Windows {
     /// None for the one that the environment names.
     display: Option<String>,
+    /// The program's main window, which these belong to.
+    owner: Option<u32>,
     editors: Option<Editors>,
     /// Keys that the windows had no use for.
     pub keys: Vec<(MachineId, Key)>,
@@ -25,10 +27,20 @@ impl Windows {
         Self { display, ..Self::default() }
     }
 
+    /// The program's main window by its X11 number: the plugins' windows stay above it and go with it.
+    pub fn set_owner(&mut self, owner: Option<u32>) {
+        self.owner = owner;
+        if let Some(editors) = &mut self.editors {
+            editors.set_owner(owner);
+        }
+    }
+
     /// Opens a plugin's window, or brings it to the front.
     pub fn open(&mut self, machine: MachineId, name: &str, plugin: &mut Plugin) -> Result<(), String> {
         if !self.editors.as_ref().is_some_and(Editors::is_connected) {
-            self.editors = Some(Editors::connect(self.display.as_deref()).map_err(|error| error.to_string())?);
+            let mut editors = Editors::connect(self.display.as_deref()).map_err(|error| error.to_string())?;
+            editors.set_owner(self.owner);
+            self.editors = Some(editors);
         }
         let Some(editors) = &mut self.editors else { return Ok(()) };
         editors.open(id(machine), name, plugin).map_err(|error| error.to_string())

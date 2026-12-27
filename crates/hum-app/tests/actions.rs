@@ -162,6 +162,21 @@ fn progress_can_be_watched_and_a_long_deed_given_up() {
 }
 
 #[test]
+fn what_becomes_of_long_work_stays_to_be_read_however_long_it_took() {
+    let mut rig = Rig::new("minutes");
+    rig.view_asks(vec![Action::Do(Deed::ToSampler(SampleId(1)))]);
+    rig.app.tick(0.1);
+    rig.app.tick(0.2);
+    // Three minutes went by in there.
+    rig.app.tick(180.2);
+    assert!(rig.text().contains("Done."));
+    rig.app.tick(190.0);
+    assert!(rig.text().contains("Done."));
+    rig.app.tick(196.0);
+    assert!(!rig.text().contains("Done."), "but not for ever");
+}
+
+#[test]
 fn a_deed_that_fails_says_why_and_one_that_panics_does_too() {
     let mut rig = Rig::new("failing");
     rig.touch("One");

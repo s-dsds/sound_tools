@@ -43,6 +43,15 @@ impl Card {
     }
 }
 
+#[track_caller]
+fn wait_for_sound(engine: &mut Engine) {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while engine.level(hum_link::Point::Master).0 < 0.05 {
+        assert!(std::time::Instant::now() < end, "nothing is heard");
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+}
+
 #[test]
 fn a_key_sounds_at_its_frame_on_the_followed_instrument_and_is_reported_with_its_beat() {
     let mut engine = engine();
@@ -150,10 +159,45 @@ fn what_came_while_no_card_was_open_is_not_played_when_one_opens() {
     assert_eq!(engine.level(hum_link::Point::Master), (0.0, 0.0));
     // And now it is.
     keys.send(MidiEvent { time_ns: 1, source: KEYS, bytes: [0x90, 60, 127] });
-    let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
-    while engine.level(hum_link::Point::Master).0 < 0.05 {
-        assert!(std::time::Instant::now() < end, "nothing is heard");
-        std::thread::sleep(std::time::Duration::from_millis(1));
+    wait_for_sound(&mut engine);
+}
+
+#[test]
+fn a_key_that_is_held_while_the_card_is_opened_anew_does_not_sound_for_ever() {
+    // Straight from one block length to another, and with a while in between in which there is no card.
+    for closed_first in [false, true] {
+        let mut engine = engine();
+        let mut b = Builder::new("Keys", 120.0);
+        let gate = add_gate(&mut engine, &mut b, "Gate");
+        let number = b.instrument(gate);
+        engine.set_song(&Arc::new(b.build()));
+        engine.follow(number);
+        let (mut keys, receiver) = midi_queue(64);
+        engine.listen(receiver);
+        let mut send = |bytes| assert!(keys.send(MidiEvent { time_ns: 1, source: KEYS, bytes }));
+        engine.open_output("null", RATE, 256).unwrap();
+        send([0x90, 60, 127]);
+        wait_for_sound(&mut engine);
+        if closed_first {
+            engine.open_output("", RATE, 256).unwrap();
+            send([0x80, 60, 0]);
+            send([0x90, 62, 127]);
+        }
+        engine.open_output("null", RATE, 512).unwrap();
+        if !closed_first {
+            send([0x80, 60, 0]);
+        }
+        // Once the song has got on, the machines have been through blocks of the new card.
+        engine.play(Play::Song { from: 0.0 });
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while engine.status().beat < 1.0 {
+            assert!(std::time::Instant::now() < end, "the card does not play");
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        engine.level(hum_link::Point::Master);
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        let level = engine.level(hum_link::Point::Master);
+        assert_eq!(level, (0.0, 0.0), "the old note, or what was pressed while there was no card");
     }
 }
 

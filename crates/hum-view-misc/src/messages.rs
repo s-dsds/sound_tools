@@ -190,4 +190,8 @@ impl View for MessagesView {
     fn captures_keys(&self) -> bool {
         self.popup.is_some()
     }
+
+    fn close_menu(&mut self) -> bool {
+        self.popup.take().is_some()
+    }
 }

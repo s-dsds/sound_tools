@@ -147,9 +147,17 @@ impl Playback {
         self.midi.start_over();
     }
 
-    /// Passes over what came from MIDI devices while nobody played.
+    /// Passes over what came from MIDI devices while nobody played. The end of a note may be among it, so all that they
+    /// hold is let go: the machines are those from before and still sound.
     pub(crate) fn skip_midi(&mut self) {
         self.obey();
+        let mut machines = Machines { graph: &mut self.graph, waiting: &mut self.waiting, except: None };
+        self.midi.let_all_go(&mut Now {
+            song: &self.player.transport(),
+            sample_rate: self.sample_rate,
+            send: &mut |machine, event| machines.event(machine, event),
+            say: &mut |said| self.inbox.say(said),
+        });
         self.midi.start_over();
     }
 

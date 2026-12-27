@@ -137,6 +137,7 @@ impl Editor {
         if let Some([group, item]) = ui.menu_tree_result(menu).as_deref() {
             if let Some(preset) = all.iter().filter(|p| Some(&p.group) == groups.get(*group)).nth(*item) {
                 self.core.take_preset(preset);
+                self.files = None;
             }
         }
         bar.take_left(GAP);

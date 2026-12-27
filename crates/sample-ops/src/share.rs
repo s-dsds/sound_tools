@@ -35,10 +35,19 @@ pub fn fill<T: Send>(
         for _ in 1..workers {
             scope.spawn(|| while step() {});
         }
-        while step() {
+        let ask = || {
             if !progress(done.load(Ordering::Relaxed) as f64 / blocks as f64) {
                 stop.store(true, Ordering::Relaxed);
             }
+        };
+        let mut asked = false;
+        while step() {
+            ask();
+            asked = true;
+        }
+        // On a busy machine the others may have been done before this thread had its first block.
+        if !asked {
+            ask();
         }
     });
     if stop.load(Ordering::Relaxed) {

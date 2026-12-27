@@ -142,6 +142,12 @@ impl Engine {
         true
     }
 
+    /// The program's main window by its X11 number. The plugins' windows, also those that are open already, stay above
+    /// it and are minimised with it.
+    pub fn set_owner(&mut self, window: Option<u32>) {
+        self.world.windows.set_owner(window);
+    }
+
     /// Keys pressed or let go in the plugins' windows for which these had no use, since the last call: for playing notes
     /// on the computer's keyboard while such a window is in front.
     pub fn editor_keys(&mut self) -> Vec<(MachineId, Key)> {

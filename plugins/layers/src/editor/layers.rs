@@ -31,6 +31,8 @@ impl Editor {
         }
         if let Some(wave) = ui.menu_result(menu).and_then(|i| Wave::ALL.get(i)) {
             self.core.add_layer(Layer::wave(*wave));
+            // The new layer is to be seen, not the files it was not chosen from.
+            self.files = None;
         }
         let instrument = self.core.instrument();
         let chosen = self.core.view().layer.min(instrument.layers.len().saturating_sub(1));

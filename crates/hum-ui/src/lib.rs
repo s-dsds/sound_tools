@@ -22,4 +22,4 @@ pub use piano::Held;
 pub use session::Session;
 pub use view::{HelpLine, View};
 
-pub use hum_ops::{Deed, RenderTo, RenderWhat, Workspace};
+pub use hum_ops::{sounds_of, Deed, RenderTo, RenderWhat, Station, Workspace, MOST_STATIONS};
