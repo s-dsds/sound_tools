@@ -462,7 +462,6 @@ name = "horns-engine"
 version = "0.1.0"
 dependencies = [
  "dsp-kit",
- "serde",
  "serde_json",
 ]
 

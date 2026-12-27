@@ -9,6 +9,7 @@
 //! * [`brass`], [`reed`], [`valve`]: the models; [`instrument`]: the three instruments built on
 //!   them; [`tuning`]: what was measured on those.
 //! * [`gesture`]: how a note is played; [`player`]: one player with an instrument.
+//! * [`measure`]: pitch, partials and level of a recording, to calibrate and test.
 //! * [`voicing`]: who plays what; [`bell`]: mutes and tone.
 
 pub mod bell;
@@ -18,6 +19,7 @@ pub mod gesture;
 mod halve;
 pub mod horn;
 pub mod instrument;
+pub mod measure;
 pub mod params;
 pub mod patch;
 pub mod player;

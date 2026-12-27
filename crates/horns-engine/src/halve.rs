@@ -69,7 +69,9 @@ mod tests {
         let mut h = Halve::default();
         let at = |i: usize| (std::f64::consts::TAU * cycles_per_input * i as f64).sin() as f32;
         let out: Vec<f32> = (0..4000).map(|i| h.tick(at(2 * i), at(2 * i + 1))).collect();
-        20.0 * f64::from(out[1000..].iter().fold(0.0f32, |m, x| m.max(x.abs()))).max(1e-9).log10()
+        // Of the power, as few samples lie on the crests; whole cycles at every frequency below.
+        let power = out[1000..].iter().map(|x| f64::from(*x).powi(2)).sum::<f64>() / 3000.0;
+        10.0 * (2.0 * power).max(1e-18).log10()
     }
 
     #[test]

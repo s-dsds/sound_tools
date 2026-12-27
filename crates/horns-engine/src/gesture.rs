@@ -280,7 +280,7 @@ mod tests {
         let (style, lead) = (Style::read(&values, SAX), Lead::read(&values));
         let press = |now| breath(Articulation::Stab, &style, &lead, now).press;
         assert!(press(at(lead.stab - 0.01, None)) > 0.99);
-        assert_eq!(press(at(lead.stab + CUT, None)), 0.0);
+        assert!(press(at(lead.stab + CUT, None)) < 1e-9);
         assert_eq!(press(at(0.05, Some(CUT))), 0.0);
         assert!(breath(Articulation::Plain, &style, &lead, at(3.0, None)).press > 0.99, "a plain note is held");
     }

@@ -8,5 +8,4 @@ license.workspace = true
 
 [dependencies]
 dsp-kit = { path = "../dsp-kit" }
-serde = { workspace = true }
 serde_json = { workspace = true }

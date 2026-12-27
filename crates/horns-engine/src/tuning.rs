@@ -2,7 +2,7 @@
 //!
 //! On the real thing lips, reed and bell pull a note away from what the length of the tube says,
 //! by an amount that depends on the note and on how hard it is blown, and players learn to make up
-//! for it. The rows were measured on the models themselves by `examples/calibrate.rs`; run it again
+//! for it. The rows were measured on the models themselves by `examples/horns-calibrate.rs`; run it again
 //! after any change to the instruments.
 
 /// Breaths at which the notes were measured.

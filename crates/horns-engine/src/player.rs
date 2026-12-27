@@ -1,7 +1,7 @@
 //! One player with an instrument: takes notes, breathes, tongues and bends them, and gives back
 //! what the bell sends out, one sample at a time at the rate of the models.
 
-use crate::bell::{Bell, Mute, Shape};
+use crate::bell::{Bell, Shape};
 use crate::gesture::{self, Lead, Moment, Style};
 use crate::horn::Horn;
 use crate::instrument;
@@ -319,7 +319,7 @@ impl Player {
             self.bell.retune(f64::from(self.rate));
         }
 
-        let start = (-self.age as f32 / self.rate / 0.018).exp() * style.tongue;
+        let start = (-(self.age as f32) / self.rate / 0.018).exp() * style.tongue;
         self.slit = 0.012 + lead.air * (0.05 + 0.35 * start);
         self.hiss = lead.air * (0.0035 + 0.012 * start) * (self.horn.mouth() as f32).min(1.0).sqrt();
         self.click *= (-seconds / 0.005).exp();
@@ -362,5 +362,4 @@ impl Player {
         self.heard = self.heard.max(y.abs());
         y
     }
-
 }

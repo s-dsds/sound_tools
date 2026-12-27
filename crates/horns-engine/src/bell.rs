@@ -21,6 +21,7 @@ struct Stage {
     /// Hz as a power of two, so that smoothing moves in even steps.
     octave: f32,
     q: f32,
+    /// 1, 1, 1 lets everything through as it is.
     low: f32,
     band: f32,
     high: f32,
@@ -59,11 +60,11 @@ impl Shape {
         let stage = |hz: f32, q: f32, low: f32, band: f32, high: f32| Stage { octave: (hz * size).log2(), q, low, band, high };
         // Away from the axis of the bell the high partials are missing; on it they beam.
         let shelf = 10f32.powf(bright * if bright < 0.0 { 14.0 } else { 7.0 } / 20.0);
-        let tone = Stage { octave: (2400.0 * size).log2(), q: 0.6, low: 1.0, band: mix(1.0, shelf, 0.6) / 0.6, high: shelf };
+        let tone = Stage { octave: (2400.0 * size).log2(), q: 0.6, low: 1.0, band: mix(1.0, shelf, 0.6), high: shelf };
         let stages = match mute {
-            Mute::Open => [tone, stage(6000.0, 0.7, 1.0, 1.0 / 0.7, 1.0)],
+            Mute::Open => [tone, stage(6000.0, 0.7, 1.0, 1.0, 1.0)],
             Mute::Straight => [stage(1900.0, 1.1, 0.10, 0.75, 1.0 * shelf), stage(900.0, 0.8, 0.28, 0.9, 1.15)],
-            Mute::Cup => [stage(1050.0, 1.0, 0.22, 1.0, 0.24 * shelf.sqrt()), stage(2300.0, 0.7, 1.0, 1.0, 0.12 * shelf)],
+            Mute::Cup => [stage(1050.0, 1.0, 0.22, 1.0, 0.24 * shelf.sqrt()), stage(2300.0, 0.7, 1.0, 0.5, 0.12 * shelf)],
             Mute::Hand => {
                 let open = hand.clamp(0.0, 1.0);
                 let hz = 480.0 * (1750.0f32 / 480.0).powf(open);
