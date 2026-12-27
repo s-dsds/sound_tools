@@ -1,0 +1,106 @@
+use super::*;
+use crate::place::Place;
+
+#[test]
+fn the_numbers_tell_places_levels_and_the_loop() {
+    let mut h = harness(&[vec![vec![0.5; 4000]]]);
+    select(&mut h, 1000..2000);
+    keys(&mut h, "Ctrl+L");
+    let text = h.text();
+    for part in ["Start         1000    1.0000 s     2.000 b", "End           2000    2.0000 s     4.000 b"] {
+        assert!(text.contains(part), "{part}\n{text}");
+    }
+    assert!(text.contains("Length        1000    1.0000 s     2.000 b"));
+    assert!(text.contains("Peak     -6.0 dB") && text.contains("Level    -6.0 dB"));
+    assert!(text.contains("Loop     forward") && text.contains("Length   2.000 b"));
+}
+
+#[test]
+fn the_title_tells_what_the_sample_is() {
+    let mut h = harness(&[vec![ramp(2500), ramp(2500)]]);
+    assert!(h.text().contains("01 Break  Break.wav   1000 Hz   stereo   2.500 s"));
+    keys(&mut h, "Ctrl+Shift+H");
+    answer(&mut h, "4");
+    assert!(h.shows("4 slices"));
+}
+
+#[test]
+fn a_sample_that_is_still_loading_or_cannot_be_loaded_says_so() {
+    let mut h = one(1000);
+    let id = first(&h).id;
+    h.fake().sounds.clear();
+    assert!(h.shows("Loading…"));
+    keys(&mut h, "Alt+G");
+    assert_eq!(h.said(), ["There is no sound yet"]);
+    let failed = hum_link::Happened::SampleFailed { sample: id, why: "no such file".into() };
+    h.with(|view, ctx| hum_ui::View::happened(view, ctx, &failed));
+    assert!(h.shows("This sound could not be loaded") && h.shows("no such file"));
+}
+
+#[test]
+fn both_channels_or_one_wave() {
+    let buzz = (0..8000).map(|i| if i % 2 == 0 { 0.5 } else { -0.5 }).collect();
+    let mut h = harness(&[vec![buzz, vec![0.0; 8000]]]);
+    let lit = |h: &mut H, share: f32| {
+        let (wave, audio) = (h.view.layout.wave, h.theme.audio);
+        h.draw().get(wave.x + 100, wave.y + (wave.h as f32 * share) as i32) == Some(audio)
+    };
+    assert!(lit(&mut h, 0.14) && !lit(&mut h, 0.4), "the left one above");
+    keys(&mut h, "Alt+O");
+    assert!(!lit(&mut h, 0.14) && lit(&mut h, 0.4), "the mix at a quarter of full level");
+}
+
+#[test]
+fn no_size_of_screen_and_no_zoom_breaks_the_drawing() {
+    for (width, height) in [(1600, 1000), (1280, 720), (640, 480), (320, 200), (80, 30)] {
+        let mut h = harness(&[vec![wave(5000), wave(5000)]]);
+        h.screen.resize(width, height);
+        for key in ["Ctrl+Shift+H", "Enter", "Ctrl+L", "Alt+Up", "Up", "End", "Ctrl+Down", "Esc", "Enter", "Esc", "Esc", "Alt+U"] {
+            keys(&mut h, key);
+            h.draw();
+        }
+    }
+}
+
+/// How long this thread has had the processor: other programs do not count.
+#[cfg(target_os = "linux")]
+fn worked() -> std::time::Duration {
+    let read = std::fs::read_to_string("/proc/thread-self/schedstat").ok();
+    let nanos = read.and_then(|text| text.split(' ').next()?.parse().ok());
+    std::time::Duration::from_nanos(nanos.expect("Linux tells it"))
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn a_busy_screen_is_drawn_in_no_time() {
+    let mut h = harness(&[vec![wave(3_000_000), wave(3_000_000)]]);
+    let began = std::time::Instant::now();
+    while h.view.wave.is_busy() || h.view.measured.is_busy() {
+        h.draw();
+        assert!(began.elapsed().as_secs() < 60);
+    }
+    // The stand-in builds new peaks at every question; the real engine keeps them.
+    h.ws.edit("Slices", |song| Ok(song.sample_mut(song.samples[0].id).unwrap().slices = (1..200).map(|i| i * 15_000).collect())).unwrap();
+    // All of it is measured in plain fills of the screen, which are slowed down by other programs just as much.
+    let mut plain = hum_screen::Screen::new(1600, 1000);
+    let mut worst = 0.0f64;
+    for zoom in 0..24 {
+        let began = worked();
+        (0..10).for_each(|_| _ = h.draw());
+        let drawn = worked() - began;
+        (0..10).for_each(|_| std::hint::black_box(&mut plain).clear(h.theme.panel));
+        let filled = worked() - began - drawn;
+        // The harness clears the screen first.
+        let fills = drawn.as_secs_f64() / filled.as_secs_f64().max(1e-6) - 1.0;
+        println!("{:>7} {:6.2} ms, {fills:.1} fills", h.view.place.scale.name(), drawn.as_secs_f64() * 100.0);
+        worst = worst.max(fills);
+        let factor = if zoom % 2 == 0 { 0.5 } else { 0.6 };
+        h.view.place.scale = h.view.place.scale.zoomed(factor, 1_500_000, 3_000_000);
+    }
+    assert!(worst < 25.0, "{worst}");
+}
+
+#[test]
+fn a_new_place_shows_everything() {
+    assert!(Place::new(1000, 500).scale.is_whole(1000));
+}

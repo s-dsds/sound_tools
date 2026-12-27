@@ -44,7 +44,9 @@ pub struct Settings {
     pub max_frames: usize,
     /// How many events a node can get, and send, in one block of the graph. More are left out and counted.
     pub events: usize,
-    /// Leaves devices out that said they may [`Sleep`](plugin_host::Status::Sleep), while nothing comes in.
+    /// Leaves devices out that said they may [`Sleep`](plugin_host::Status::Sleep), while nothing comes in and they
+    /// have been silent for a while. Nobody hears it as long as they keep that promise: one that counts the time by
+    /// what it is given, for a vibrato that runs on through the silence, wakes up elsewhere than it would have been.
     pub sleep: bool,
 }
 
