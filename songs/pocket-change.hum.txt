@@ -21,12 +21,12 @@
 @song_set title="Pocket Change" bpm=102 volume=0dB
 
 @machine_add
-Drums   type=Pads sound="Dry Seventies" to="Kit"
+Drums   type=Pads sound="Dry Seventies" "Pad 2 Level"=8dB "Pad 7 Level"=2.5dB to="Kit"
 Kit     type=Strip sound="Drum Bus" Threshold=-13dB "Output Gain"=+3dB "High Mid Gain"=+1.5dB to="Desk gain=+0.5dB, Room gain=-20dB"
 Bass    type=Roots sound="Foam and Thumb (Round)" Style=Finger Strings=Nickel "Strings Brightness"=80% "Strings Sustain"=40% "Strings Growl"=40% "Pickup Tone"=100% Place=60% Attack=60% "Console: Mid At"=900Hz "Console: Mid"=+5dB "Console: High"=+4dB "Tape Machine: Speed"=15ips "Tape Machine: Age"=10% to="Low"
-Low     type=Strip sound="Bass Mono Low End" Threshold=-16dB to="Desk gain=-2.5dB"
+Low     type=Strip sound="Bass Mono Low End" Threshold=-16dB to="Desk gain=-1dB"
 Guitar  type=Wacka sound="Init (Worn)" "Chord Keys"="One finger" Chord=9 Foot=Pedal "Strings Brightness"=60% to="Desk gain=-6dB pan=-0.35, Room gain=-22dB"
-Clav    type=Keys sound="Small Amp Funk" to="Desk gain=-6dB pan=0.35, Room gain=-26dB"
+Clav    type=Keys sound="Small Amp Funk" to="Desk gain=-5dB pan=0.35, Room gain=-26dB"
 Section type=Horns sound="Ninth Stabs" Voicing=Divide to="Desk gain=-6dB, Room gain=-17dB, Echo gain=off"
 Tenor   type=Horns sound="Growling Tenor" to="Desk gain=-3.5dB pan=0.1, Room gain=-14dB"
 Organ   type=Bubble sound="Funk Comp" to="Desk gain=-9dB"
@@ -261,7 +261,7 @@ line Clav once G#4+D-5+G-5/7C*6 ===
 # ------------------------------------------------------------------------------------------------------------ the horns
 
 @pattern_write pattern="Horns Turn" rows=64
-line Section at=30 once  . . . . | . . . . | D-5+G#5+B-5/6C . D-5+G#5+B-5/60 . | C#5+G-5+A#5/74 . . .
+line Section at=30 once  . . . . | . . . . | D-5+G#5+B-5/6C . D-5+G#5+B-5/60 . | C#5+G-5+A#5/74 . === .
 line Section.Articulation step=16 Stab Stab Stab .
 line Section.Articulation at=30 once  . . . . | . . . . | Stab . . . | Fall . . .
 line Section.Voicing step=64 Divide
@@ -271,18 +271,18 @@ line Section at=30 once  . . . . | . . . . | E-5/64 G-5/68 G#5/6E . | D-5+G#5+B-
 line Section.Articulation at=30 once  . . . . | . . . . | Plain . . . | Doit . . .
 
 @pattern_write pattern="Horns Chorus" rows=128
-line Section at=00 once  . . . C#5+G-5+B-5/6A | . . C#5+G-5+B-5/70 . | . . C#5+G-5+B-5/7A . | . . . .
+line Section at=00 once  . . . C#5+G-5+B-5/6A | . . C#5+G-5+B-5/70 . | . . C#5+G-5+B-5/7A . | === . . .
 line Section at=10 once  . . . . | . . . . | E-5/62 . G-5/68 . | A-5/70 . . ===
-line Section at=20 once  . . . D-5+G#5+B-5/6A | . . D-5+G#5+B-5/70 . | . . D-5+G#5+B-5/7A . | . . . .
-line Section at=30 once  . . . . | . . . . | . . . . | B-4+D-5+G#5/60 . D-5+F#5+B-5/74 .
-line Section at=40 once  . . . C#5+G-5+B-5/6A | . . C#5+G-5+B-5/70 . | . . C#5+G-5+B-5/7A . | . . . .
+line Section at=20 once  . . . D-5+G#5+B-5/6A | . . D-5+G#5+B-5/70 . | . . D-5+G#5+B-5/7A . | === . . .
+line Section at=30 once  . . . . | . . . . | . . . . | B-4+D-5+G#5/60 D-5+F#5+B-5/74 . ===
+line Section at=40 once  . . . C#5+G-5+B-5/6A | . . C#5+G-5+B-5/70 . | . . C#5+G-5+B-5/7A . | === . . .
 line Section at=50 once  . . . . | C#5+E-5+A-5/60*10 === .
 line Section at=60 once  D-5+E-5+A#5/72 . . D-5+E-5+A#5/60 | . . D-5+E-5+A#5/74 . | . . . . | . . . .
 line Section at=70 once  D#5+A-5+D-6/74 . . D#5+A-5+D-6/64 | . . . . | D#5+A-5+D-6/7E*4 | === . . .
 line Section.Articulation at=00 once  Stab . . . | . . . . | Fall . . . | . . . .
 line Section.Articulation at=10 once  . . . . | . . . . | Plain . . . | Scoop . . .
 line Section.Articulation at=20 once  Stab . . . | . . . . | Fall . . . | . . . .
-line Section.Articulation at=30 once  . . . . | . . . . | . . . . | Stab . Doit .
+line Section.Articulation at=30 once  . . . . | . . . . | . . . . | Stab Doit . .
 line Section.Articulation at=40 once  Stab . . . | . . . . | Fall . . . | . . . .
 line Section.Articulation at=50 once  . . . . | Swell . . . | . . . . | . . . .
 line Section.Articulation at=60 once  Accent . . Stab | . . . . | . . . . | . . . .
@@ -292,7 +292,7 @@ line Section.Voicing step=128 Divide
 # The last chorus: the same tune, answered by the same horns, higher and shaken.
 @pattern_write pattern="Horns Chorus Hot" from="Horns Chorus"
 line Section at=10 once  E-5+G-5+C#6/70 . . . | . . E-5/5C G-5/64 | A-5/6C . B-5/70 . | C#6/74 . . ===
-line Section at=30 once  D-5+G#5+B-5/70 . . . | . . . . | B-4/60 D-5/64 E-5/6A G-5/6E | G#5+B-5+E-6/7C*4
+line Section at=30 once  D-5+G#5+B-5/70 . . . | . . . . | B-4/60 D-5/64 E-5/6A G-5/6E | G#5+B-5+E-6/7C*3 ===
 line Section at=50 once  . . . . | E-5+A-5+C#6/64*12
 line Section.Articulation at=10 once  Stab . . . | . . Plain . | . . . . | Scoop . . .
 line Section.Articulation at=30 once  Stab . . . | . . . . | Plain . . . | Shake . . .
@@ -300,9 +300,9 @@ line Section.Articulation at=50 once  . . . . | Swell . . . | . . . . | . . . .
 
 @pattern_write pattern="Horns Out" rows=32
 line Section at=00 once  . . . . | . . . D-5+G#5+B-5/64 | . . D-5+G#5+B-5/70 . | . . . .
-line Section at=10 once  . . . . | . . . . | E-5/5E G-5/62 G#5/68 . | B-5/72 . D-5+G#5+B-5/76 .
+line Section at=10 once  . . . . | . . . . | E-5/5E G-5/62 G#5/68 . | B-5/72 D-5+G#5+B-5/76 . ===
 line Section.Articulation at=00 once  Stab . . . | . . . . | . . . . | . . . .
-line Section.Articulation at=10 once  . . . . | . . . . | Plain . . . | . . Fall .
+line Section.Articulation at=10 once  . . . . | . . . . | Plain . . . | . Fall . .
 line Section.Voicing step=32 Divide
 
 @pattern_write pattern="Horns End" rows=16
@@ -494,4 +494,8 @@ Organ.Drive 0%=30% 30%=60% 100%=80%
 @automation_write target="Section -> Echo" points="b1=off hold b16+3=-6dB hold b17=off hold b28+2=-6dB hold b29=off hold b56+2=-6dB hold b57=off hold b65=-4dB"
 
 # In the unison three horns share one line an octave apart, and need more room than in a chord.
-@automation_write target="Section -> Desk" points="b1=-6dB hold b45=0dB hold b49=-6dB hold b63=0dB hold b65=-4dB"
+@automation_write target="Section -> Desk" points="b1=-6dB hold b45=+2dB hold b49=-6dB hold b63=+2dB hold b65=-4dB"
+
+# The whole song as a sound file, with its most important numbers.
+@render file=pocket-change.wav overwrite=true tail=2
+@expect Wrote
