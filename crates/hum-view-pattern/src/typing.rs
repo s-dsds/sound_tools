@@ -356,7 +356,8 @@ impl PatternView {
 
     /// Enter: what is under the cursor is what will be typed next.
     pub(crate) fn pick_up(&mut self, ctx: &mut Ctx) {
-        let Some((song, id)) = self.open(ctx) else { return };
+        // Without any pattern Enter makes the first one, as the empty screen says.
+        let Some((song, id)) = self.open(ctx) else { return self.shape(ctx, crate::commands::Command::NewPattern) };
         let Some(pattern) = song.pattern(id) else { return };
         let at = self.cursor.place();
         if let Ok(cell) = pattern.note(at) {

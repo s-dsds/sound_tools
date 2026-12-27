@@ -405,7 +405,7 @@ impl PatternView {
         let machines = || song.machines.iter().filter(|machine| machine.params.iter().any(|param| param.automatable && !param.hidden));
         let line = |machine: &std::sync::Arc<hum_song::Machine>| {
             let count = machine.params.iter().filter(|param| param.automatable && !param.hidden).count();
-            ListItem::new(machine.name.clone(), format!("{count} parameters"))
+            ListItem::new(machine.name.clone(), format!("{count} parameter{}", if count == 1 { "" } else { "s" }))
         };
         let ids: Vec<_> = machines().map(|machine| machine.id).collect();
         // The machine that this track plays is the likeliest.
@@ -457,7 +457,7 @@ impl ListBox {
     fn draw(&mut self, screen: &mut Screen, theme: &Theme) {
         screen.fill_rect(screen.area(), Color::BLACK.alpha(120));
         let rows = (self.list.items().len() as i32).clamp(1, (screen.rows() - 10).max(1));
-        let cells = screen.cells().centered(64, rows + 5);
+        let cells = screen.cells().centered(64, rows + 6);
         let inside = panel(screen, theme, cells, &self.title, true).inset_xy(2, 1);
         let (list, hint) = inside.split_bottom(1);
         self.list.draw(screen, theme, list.split_bottom(1).0, true);

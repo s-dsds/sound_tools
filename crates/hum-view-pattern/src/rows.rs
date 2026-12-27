@@ -80,7 +80,10 @@ impl<'a> RowPainter<'a> {
                 let ground = self.ground(&rows);
                 if ground != self.theme.background {
                     let cols = grid.numbers + end - grid.left;
-                    screen.fill_rect(Cells::new(grid.cells.col, y, cols, 1).pixels(grid.font), ground);
+                    let all = Cells::new(grid.cells.col, y, cols, 1).pixels(grid.font);
+                    // Not beyond the line behind the last track, which is drawn in the middle of its cell.
+                    let over = if end == grid.layout.width { grid.font.width() / 2 } else { 0 };
+                    screen.fill_rect(Rect { w: all.w - over, ..all }, ground);
                 }
                 self.number(screen, y, &rows);
                 screen.clipped(grid.tracks_rect(), |screen| {

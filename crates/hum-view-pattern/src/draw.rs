@@ -33,8 +33,8 @@ pub enum Spot {
     Follow,
 }
 
-/// Lines above the rows for the names of tracks and columns.
-const HEADS: i32 = 3;
+/// Lines above the rows: names of tracks, instruments, names of columns, meters.
+const HEADS: i32 = 4;
 
 impl PatternView {
     pub(crate) fn paint(&mut self, ctx: &mut Ctx, screen: &mut Screen, area: Cells) {

@@ -25,11 +25,11 @@ impl PatternView {
         let mut col = line.col + 1;
         let mut item = |screen: &mut Screen, spot: Spot, label: &str, value: &str, color: Color| {
             let start = col;
-            col += screen.print(col, line.row, label, theme.dim, theme.panel);
+            col = screen.print(col, line.row, label, theme.dim, theme.panel);
             if !label.is_empty() && !value.is_empty() {
                 col += 1;
             }
-            col += screen.print(col, line.row, value, color, theme.panel);
+            col = screen.print(col, line.row, value, color, theme.panel);
             self.places.header.push((Cells::new(start, line.row, col - start, 1), spot));
             col += 3;
         };
@@ -79,8 +79,8 @@ impl PatternView {
                 };
                 head(screen, theme, song, pattern, grid, track, (number, name));
                 if let Some(level) = self.level_of(song, content.instrument) {
-                    let bar = screen.rect_of(Cells::new(grid.col(track.at), heads.row + 2, track.width, 1));
-                    meter(screen, theme, Rect { y: bar.bottom() - 2, h: 2, ..bar }, if content.muted { 0.0 } else { level });
+                    let bar = screen.rect_of(Cells::new(grid.col(track.at), heads.row + 3, track.width, 1));
+                    meter(screen, theme, Rect { y: bar.y + 6, h: 2, ..bar }, if content.muted { 0.0 } else { level });
                 }
             }
             for column in grid.layout.columns.iter() {

@@ -22,11 +22,11 @@ impl PatternView {
         };
         let place = format!("Track {} {}", self.cursor.track + 1, track.name);
         let mut col = line.col + 1;
-        col += screen.print(col, line.row, &place, theme.text, theme.panel) + 3;
+        col = screen.print(col, line.row, &place, theme.text, theme.panel) + 3;
         let (what, value) = self.meaning(ctx, pattern);
-        col += screen.print(col, line.row, &what, theme.dim, theme.panel);
+        col = screen.print(col, line.row, &what, theme.dim, theme.panel);
         if !value.is_empty() {
-            col += 1 + screen.print(col + 1, line.row, &value, theme.text, theme.panel);
+            col = screen.print(col + 1, line.row, &value, theme.text, theme.panel);
         }
         if let Some(block) = self.mark.map(crate::block_edit::sorted) {
             let (columns, rows) = crate::block_edit::span(pattern, block);

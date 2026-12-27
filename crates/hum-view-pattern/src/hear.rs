@@ -1,7 +1,6 @@
 //! Sound under the hand: notes as they are typed, the row or the note under the cursor, and recording what is
 //! played while the song runs.
 
-use crate::cursor::Cursor;
 use crate::playing::{lane_of, pattern_on, row_and_delay, row_at};
 use crate::PatternView;
 use hum_link::Happened;
@@ -265,10 +264,5 @@ impl PatternView {
     /// The cursor was used a moment ago: the view stays with it.
     pub(crate) fn stays(&self, ctx: &Ctx) -> bool {
         self.stay.is_some_and(|until| ctx.now < until)
-    }
-
-    /// A MIDI keyboard types into the note field of the column, wherever in it the cursor is.
-    pub(crate) fn cursor_at(&self) -> Cursor {
-        self.cursor
     }
 }

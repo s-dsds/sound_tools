@@ -12,7 +12,7 @@ const TRACK_GAP: i32 = 3;
 const STRIP: i32 = 3;
 /// Room for a track's name even if its cells are narrow.
 const NARROWEST: i32 = 8;
-/// The widest that the name of a parameter makes its column.
+/// The widest that the name of a parameter or its machine makes a column.
 const NAME: usize = 9;
 const GRAPH: i32 = 14;
 
@@ -51,6 +51,7 @@ impl Layout {
         for (track, content) in pattern.tracks.iter().enumerate() {
             let strip = content.collapsed || content.columns.is_empty();
             let mut end = at;
+            let mut machine = song.instrument(content.instrument).map(|instrument| instrument.machine);
             for (column, shown) in content.columns.iter().enumerate().filter(|_| !strip) {
                 let from = if column == 0 { at } else { end + COLUMN_GAP };
                 let fields = Fields::of(shown);
@@ -62,7 +63,13 @@ impl Layout {
                         graph = Some((from + width + 1, GRAPH));
                         width += 1 + GRAPH;
                     }
-                    width = width.max(param_name(song, param.target).chars().count().min(NAME) as i32);
+                    let wide = |name: &str| name.chars().count().min(NAME) as i32;
+                    width = width.max(wide(param_name(song, param.target)));
+                    // The name of another machine than the track's stands above.
+                    if machine != Some(param.target.machine) {
+                        machine = Some(param.target.machine);
+                        width = width.max(wide(song.machine(param.target.machine).map_or("gone", |machine| &machine.name)));
+                    }
                 }
                 layout.columns.push(ColumnBox { track, column, at: from, width, fields, graph });
                 end = from + width;
