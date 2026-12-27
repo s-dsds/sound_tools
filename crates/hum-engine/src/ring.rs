@@ -78,16 +78,6 @@ impl<T: Send> Reader<T> {
         self.0.taken.store(taken.wrapping_add(1), Ordering::Release);
         Some(item)
     }
-
-    /// The next item, left where it is.
-    pub fn peek(&self) -> Option<&T> {
-        let taken = self.0.taken.load(Ordering::Relaxed);
-        if self.0.put.load(Ordering::Acquire) == taken {
-            return None;
-        }
-        // SAFETY: as in `pop`; only this reader moves `taken`, and it takes `&mut self` for that.
-        Some(unsafe { (*self.0.slot(taken)).assume_init_ref() })
-    }
 }
 
 #[cfg(test)]
@@ -102,7 +92,6 @@ mod tests {
                 assert_eq!(writer.push(Box::new(10 * round + n)), Ok(()));
             }
             assert_eq!(writer.push(Box::new(99)), Err(Box::new(99)));
-            assert_eq!(reader.peek(), Some(&Box::new(10 * round)));
             assert_eq!(std::iter::from_fn(|| reader.pop()).map(|n| *n).collect::<Vec<_>>(), [0, 1, 2, 3].map(|n| 10 * round + n));
             assert_eq!(writer.free(), 4);
         }

@@ -588,6 +588,7 @@ dependencies = [
 name = "hum-engine"
 version = "0.1.0"
 dependencies = [
+ "audio-io",
  "clack-extensions",
  "clack-plugin",
  "dubwise",
