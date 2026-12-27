@@ -71,7 +71,8 @@ lane      NAME muted solo                        then its items, one in a line o
                                                                       line, smooth (slow, fast, slow), hold (a step)
           In one line: lane Drums: Intro x2, Beat x8
 
-mode=new   the text is the whole song; the open one goes (undo brings it back).
+mode=new   the text is the whole song; the open one goes (undo brings it back). What is not in the text, like the
+           samples that a sampler plays (instrument_set), stays with a machine of the same name and type.
 mode=add   what the text names is added. What is there already is changed: a machine gets the parameters of the line, a
            cable its settings; a pattern and the clips of a lane are written anew.
 Mistakes are answered with their lines, several at once, and nothing is changed. dry_run=true only looks for them.

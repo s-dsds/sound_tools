@@ -78,6 +78,9 @@ impl MachineLine {
     fn set(&mut self, setting: Setting) -> Result<(), String> {
         let Setting { key, value, quoted_key } = setting;
         let own = key.to_lowercase();
+        if !quoted_key && ["params", "parameters"].contains(&own.as_str()) {
+            return Err(format!("In a line the parameters stand one by one, without \"{key}\": {} type=Growl \"Filter 1 Cutoff\"=800Hz Volume=-3dB.", self.name));
+        }
         if quoted_key || !OWN.contains(&own.as_str()) {
             self.params.push((key, value));
             return Ok(());
@@ -236,7 +239,11 @@ pub fn find_sound(sounds: &[(String, String)], text: &str, machine: &str) -> Res
         found.next().filter(|_| found.next().is_none()).map(|(index, _)| index)
     };
     let wanted = loose(text);
+    // Some plugins have a sound once for each of their bodies: "Old Flats (Round)" and "Old Flats (Wood)". The name
+    // without its bracket means the first of them.
+    let is_variant = |name: &str| name.to_lowercase().strip_prefix(&text.to_lowercase()).is_some_and(|rest| rest.starts_with(" (") && rest.ends_with(')'));
     let found = by(&|sound| full(sound).eq_ignore_ascii_case(text) || sound.1.eq_ignore_ascii_case(text))
+        .or_else(|| by(&|sound| !wanted.is_empty() && (is_variant(&sound.1) || is_variant(&full(sound)))))
         .or_else(|| only(&|sound| !wanted.is_empty() && (loose(&full(sound)) == wanted || loose(&sound.1) == wanted)))
         .or_else(|| only(&|sound| wanted.len() > 2 && loose(&full(sound)).contains(&wanted)));
     found.ok_or_else(|| {
@@ -319,4 +326,28 @@ pub fn changed_params(song: &Song, voice: &mut dyn Voice, machine: &Machine) -> 
         }
     }
     changed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_sound_is_found_by_its_name_with_or_without_its_group_and_bracket() {
+        let sounds = [("Init", "Init (Round)"), ("Dub", "Old Flats (Round)"), ("Dub", "Old Flats (Wood)"), ("Dub", "Big Knob"), ("Echo", "Big Knob Two")];
+        let sounds = sounds.map(|(group, name)| (group.to_owned(), name.to_owned()));
+        let find = |text: &str| find_sound(&sounds, text, "Bass");
+        assert_eq!(find("old flats"), Ok(1));
+        assert_eq!(find("Dub/Old Flats"), Ok(1));
+        assert_eq!(find("Old Flats (Wood)"), Ok(2));
+        assert_eq!((find("big knob"), find("bigknob"), find("knob two")), (Ok(3), Ok(3), Ok(4)));
+        assert!(find("Old").unwrap_err().contains("Bass has no sound \"Old\""));
+        assert!(find("").is_err());
+    }
+
+    #[test]
+    fn a_line_with_a_list_of_parameters_is_told_how_to_write_them() {
+        assert!(MachineLine::read("Echo type=Dubwise params={Mix=100%}").unwrap_err().contains("one by one"));
+        assert_eq!(MachineLine::read("Echo \"Params\"=3").unwrap().params, [("Params".to_owned(), "3".to_owned())]);
+    }
 }

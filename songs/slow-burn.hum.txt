@@ -16,10 +16,10 @@
 @machine_add type=macro name=Heat knobs="Pressure" to=[]
 @machine_add
 # The desk: a gentle tape colour, nothing under 28 Hz, the bass in mono and a limiter at the end.
-Desk type=Strip sound="Warm Tape Master" "Limiter Drive"=9.5dB "Low Gain"=0dB to=Master
-Kit type=Pads sound="Dry Seventies" to="Desk gain=0dB, Room gain=-22dB, Echo gain=off"
+Desk type=Strip sound="Warm Tape Master" "High-pass Freq"=33Hz Ceiling=-1.1dB "Limiter Drive"=14.5dB "Low Gain"=0dB "High Freq"=7500Hz "High Gain"=2dB to=Master
+Kit type=Pads sound="Dry Seventies" Clip=25% to="Desk gain=-2.5dB, Room gain=-25dB, Echo gain=off"
 Bass type=Growl sound="Liquid Round" to="Desk gain=-13dB"
-Keys type=Keys sound="Wandering Suitcase" "Preamp Bass"=-3dB to="Desk gain=-7dB, Room gain=-20dB"
+Keys type=Keys sound="Wandering Suitcase" "Preamp Bass"=-3dB "Tremolo Rate"=2.93Hz to="Desk gain=-7dB, Room gain=-20dB"
 Clav type=Keys sound="Half Muted" to="Desk gain=-10dB pan=-0.4, Room gain=-24dB"
 Gtr type=Wacka sound="Slow Foot (Worn)" Foot=Pedal "Chord Keys"="Single notes" Style=Line Clip=35% to="Desk gain=-5dB pan=0.4, Echo gain=-17dB"
 Horns type=Horns sound="Slow Crescendo" Voicing=Divide to="Desk gain=-10dB, Hall gain=-12dB"
@@ -188,10 +188,15 @@ line Keys step=1 once at=20  C-5+D-5+F-5+G#5/46*14 ===*2 B-4+D-5+F-5+G#5/4C*14 =
 line Keys step=1 once at=40  C-5+D#5+G-5+A#5/4A*24 ===*2 D#5+G-5+A#5+D-6/36*6
 line Keys step=1 once at=60  C-5+D#5+F-5+G#5/48*14 ===*2 B-4+D#5+F-5+A#5/54*10 B-4+D#5+G#5+B-5/50*5 ===
 
+# The tremolo (eighth notes of this tempo) swings wider in the bridge, and only there.
+@pattern_write pattern=KeysBridge
+line Keys."Tremolo Depth" once 90%
+
 # Verse two: piano comes back after two bars of drums and bass.
 @pattern_write pattern=KeysB rows=64
 line Keys step=1 once at=20  . . G#4+C-5+D#5+G-5/54*4 ===*4 G#4+C-5+D#5+G-5/42*3 ===*3
 line Keys step=1 once at=30  . . B-4+D#5+F-5+A#5/58*4 ===*4 B-4+D#5+G#5+B-5/4C*4 ===*2
+line Keys."Tremolo Depth" once 60%
 
 @pattern_write pattern=KeysOut rows=64
 line Keys step=1 once at=00  C-5+D#5+G-5+A#5/58*6 ===*4 C-5+D#5+G-5+A#5/3A*2 ===*4
@@ -393,14 +398,16 @@ Horns."Saxophone Brightness" 0%=-35% 100%=40%
 @automation_write target=Heat.Pressure points="b1=0% hold b45=5% b49=45% b52+3=100% hold b53=100% b56=30%"
 
 # The snare is thrown into the echo at the end of a phrase, and the send shuts again.
-@automation_write target="Kit -> Echo" points="b1=off hold b12+3=-7dB hold b13=off hold b20+3=-6dB hold b21=off hold b28+3=-5dB hold b29=off hold b36+3=-6dB hold b37=off hold b44+3=-6dB hold b45=off hold b52+3=-4dB hold b53=off"
+@automation_write target="Kit -> Echo" points="b1=off hold b12+3=-10dB hold b13=off hold b20+3=-9dB hold b21=off hold b28+3=-8dB hold b29=off hold b36+3=-9dB hold b37=off hold b44+3=-9dB hold b45=off hold b52+3=-7dB hold b53=off"
 # In the bridge the guitar is heard through its echo.
 @automation_write target="Gtr -> Echo" points="b1=-17dB hold b29=-7dB hold b37=-17dB hold b55=-8dB"
 # The bridge and the start of verse two stand back; the choruses come forward.
-@automation_write target="Kit -> Desk" points="b1=1dB hold b5=0dB hold b21=0.5dB hold b29=-3dB hold b37=-1dB hold b45=0.5dB hold b53=0dB"
+@automation_write target="Kit -> Desk" points="b1=-0.5dB hold b5=-2.5dB hold b21=-2dB hold b29=-6.5dB hold b37=-3.5dB hold b45=-2dB hold b53=-2.5dB"
+# The bridge is the break-down: bass and piano stand back with the drums.
+@automation_write target="Bass -> Desk" points="b1=-13dB hold b29=-17dB hold b37=-13dB"
+@automation_write target="Keys -> Desk" points="b1=-7dB hold b29=-10dB hold b37=-7dB"
 # The horns come from far away into both choruses.
 @automation_write target="Horns -> Desk" points="b1=-10dB hold b19=-18dB b21=-9dB hold b29=-12dB hold b43=-18dB b45=-9dB"
 
-@measure
 
 @render file=slow-burn.wav overwrite=true

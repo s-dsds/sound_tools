@@ -195,6 +195,16 @@ fn a_line_is_a_melody_with_lengths_volumes_and_note_offs() {
 }
 
 #[test]
+fn a_gate_releases_a_note_before_a_rest_and_never_the_note_that_follows() {
+    let (mut song, id) = song();
+    put(&mut song, id, "line Bass gate=1 once  D-3 . . . E-3 F-3 . .", Mode::Merge).unwrap();
+    assert_eq!(hits(&song, id, 0, 0), "00:D-3:.. 01:===:.. 04:E-3:.. 05:F-3:.. 06:===:..");
+    put(&mut song, id, "line Bass gate=2.5 once  D-3 E-3 . . . G-3 . === .", Mode::Replace).unwrap();
+    assert_eq!(hits(&song, id, 0, 0), "00:D-3:.. 01:E-3:.. 03:===:.. 05:G-3:.. 07:===:..");
+    assert_eq!(notes(&song, id, 0, 0)[2].1.delay, 128);
+}
+
+#[test]
 fn a_word_is_repeated_by_a_number_behind_it() {
     let (mut song, id) = song();
     put(&mut song, id, "line Bass step=2 once  D-3 x3 | F-3*2 X2", Mode::Merge).unwrap();
