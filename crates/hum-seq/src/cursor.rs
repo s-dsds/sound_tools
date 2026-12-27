@@ -49,8 +49,9 @@ pub(crate) struct Cursor {
     pass: u32,
     /// Points of this pass that are behind.
     passed: usize,
-    /// The beat of the next point or of the next pass.
+    /// The beat of the next point or of the next pass, and its frame.
     ahead: f64,
+    arrival: i64,
     moving: bool,
     /// When to look at it again.
     pub next: i64,
@@ -78,13 +79,14 @@ impl Cursor {
             }
         }
         let passed = spots.partition_point(|spot| ruler.beat(pass, spot.at) <= from);
-        Self { pass, passed, ahead: from, moving: false, next: NEVER, last: f64::NAN }
+        Self { pass, passed, ahead: from, arrival: i64::MIN, moving: false, next: NEVER, last: f64::NAN }
     }
 
     /// Moves on to `frame` and reads the line there.
     pub fn read(&mut self, frame: i64, spots: &[Spot], kind: Kind, ruler: &Ruler, clock: &Clock, origin: i64) -> Option<Reading> {
         let mut arrived = false;
-        loop {
+        let arrives = self.arrival <= frame;
+        while arrives {
             if ruler.rows.is_finite() && clock.frame_of(ruler.beat(self.pass + 1, 0.0)) <= frame {
                 (self.pass, self.passed, arrived) = (self.pass + 1, 0, false);
                 continue;
@@ -97,8 +99,11 @@ impl Cursor {
                 _ => break,
             }
         }
-        self.look_ahead(spots, ruler);
-        self.retime(frame, clock, origin);
+        if arrives {
+            self.set_out(frame, spots, ruler, clock, origin);
+        } else {
+            self.plan_next(frame, origin);
+        }
         let value = self.value(clock.beat_at(frame), arrived, spots, kind, ruler)?;
         Some(Reading { value, written: arrived && kind == Kind::Column })
     }
@@ -112,18 +117,32 @@ impl Cursor {
         self.moving = here.zip(next).is_some_and(|(a, b)| a.shape != Shape::Hold && a.value != b.value);
     }
 
-    /// The tempo changed at `frame`, or the cursor moved on to it: finds the next frame again.
+    /// The tempo changed at `frame`. What is due there stays due.
     pub fn retime(&mut self, frame: i64, clock: &Clock, origin: i64) {
-        let grid = if self.moving { grid_after(origin, frame) } else { NEVER };
-        self.next = clock.frame_of(self.ahead).max(frame + 1).min(grid);
+        if self.arrival > frame {
+            self.arrival = clock.frame_of(self.ahead).max(frame + 1);
+        }
+        if self.next > frame {
+            self.plan_next(frame, origin);
+        }
+    }
+
+    /// Finds the next point and the frame of it, when `frame` and all before it are done.
+    fn set_out(&mut self, frame: i64, spots: &[Spot], ruler: &Ruler, clock: &Clock, origin: i64) {
+        self.look_ahead(spots, ruler);
+        self.arrival = clock.frame_of(self.ahead).max(frame + 1);
+        self.plan_next(frame, origin);
+    }
+
+    fn plan_next(&mut self, frame: i64, origin: i64) {
+        self.next = if self.moving { grid_after(origin, frame).min(self.arrival) } else { self.arrival };
     }
 
     /// Goes on for a cursor of the plan before, which sent `last`, when `frame` is played next. A line that did not
     /// change goes on as if nothing had happened.
     pub fn follow(&mut self, last: f64, frame: i64, spots: &[Spot], ruler: &Ruler, clock: &Clock, origin: i64) {
         self.last = last;
-        self.look_ahead(spots, ruler);
-        self.retime(frame - 1, clock, origin);
+        self.set_out(frame - 1, spots, ruler, clock, origin);
     }
 
     /// The value while it does not move.

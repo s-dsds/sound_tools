@@ -25,6 +25,15 @@ fn a_clip_plays_its_pattern_from_its_first_row_and_again_from_the_top_while_it_l
 }
 
 #[test]
+fn clips_may_stand_in_any_order() {
+    let mut song = song();
+    let pattern = add_pattern(&mut song, 4, vec![track(1, vec![notes(4, &[(0, "C-5")])])]);
+    add_lane(&mut song, &[(pattern, 2.0, 0.5, 0), (pattern, 0.0, 0.5, 0), (pattern, 1.0, 0.5, 0)]);
+    let starts: Vec<i64> = play(&song, 3 * BEAT).events.iter().step_by(2).map(|event| event.0).collect();
+    assert_eq!(starts, [0, BEAT, 2 * BEAT]);
+}
+
+#[test]
 fn rows_follow_the_patterns_own_rows_per_beat_or_else_the_songs() {
     let mut song = one_column(&[(3, "C-5")]);
     song.lpb = 8;
@@ -220,6 +229,18 @@ fn a_note_sounds_on_into_the_clip_that_touches_and_ends_with_the_next_note_there
     add_lane(&mut song, &[]);
     Arc::make_mut(&mut song.lanes[1]).clips.push(clip);
     assert_eq!(play(&song, 3 * BEAT).lines()[1], "23040 m2 off 72 #1");
+}
+
+#[test]
+fn a_note_goes_on_as_loud_and_as_high_as_it_is_into_another_pattern() {
+    let mut song = song();
+    let first = add_pattern(&mut song, 4, vec![track(1, vec![notes(4, &[(3, "C-5 M20 FF8")])])]);
+    let second = add_pattern(&mut song, 4, vec![track(1, vec![notes(4, &[(1, "M20")])])]);
+    add_lane(&mut song, &[(first, 0.0, 1.0, 0), (second, 1.0, 1.0, 0)]);
+    let tape = play(&song, 2 * BEAT);
+    // The volume of a column is its own: half of it was the first one's, and the second takes half again.
+    assert_eq!(tape.expression(Expression::Volume), [(3 * ROW, 0.5), (5 * ROW, 0.25)]);
+    assert_eq!(tape.expression(Expression::Tuning), [(3 * ROW, 0.5)]);
 }
 
 #[test]

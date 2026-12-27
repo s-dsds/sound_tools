@@ -188,6 +188,9 @@ fn o_sets_the_offset_before_the_note_and_takes_it_back_before_the_next() {
         "17280 m1 on 60 1 #3",
     ];
     assert_eq!(lines, expected);
+    // Not back and forth between two notes that both have one.
+    let tape = play(&one_column(&[(0, "C-5 O80"), (1, "C-5 O40")]), 4 * ROW);
+    assert_eq!(tape.param(at(LEAD, OFFSET)), [(0, 0.5), (ROW, 0.25)]);
 }
 
 #[test]
