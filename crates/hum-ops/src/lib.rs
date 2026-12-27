@@ -8,6 +8,8 @@
 //! * [`script`]: tool calls in a text file.
 
 mod deed;
+pub mod measure;
+pub mod pool;
 pub mod script;
 pub mod song_tools;
 pub mod sound_tools;

@@ -3,6 +3,17 @@
 //! A view asks for one of these and the program carries it out with [`perform`]; the remote control for
 //! assistants and scripts call the same function, so there is one way in which a sound enters the pool or a song
 //! is written.
+//!
+//! Each deed is a function in one of the modules below, with an answer for programs; [`perform`] makes one line for
+//! people of it. The tools in [`crate::sound_tools`] are made of the same functions.
+
+mod record;
+pub(crate) mod render;
+pub(crate) mod sampler;
+pub(crate) mod slices;
+pub(crate) mod song;
+pub(crate) mod sounds;
+pub(crate) mod through;
 
 use crate::Workspace;
 use hum_link::Point;
@@ -69,6 +80,25 @@ pub enum Deed {
 /// Carries a deed out. Gives a line for the status bar. `progress` gets 0 to 1 during long work and returns false
 /// to give up.
 pub fn perform(ws: &mut Workspace, deed: Deed, progress: &mut dyn FnMut(f32) -> bool) -> Result<String, String> {
-    let _ = (ws, deed, progress);
-    Err("not built yet".into())
+    match deed {
+        Deed::NewSong => {
+            song::new(ws);
+            Ok("A new song.".to_owned())
+        }
+        Deed::OpenSong(path) => song::open(ws, &path).map(|opened| opened.line()),
+        Deed::SaveSong(path) => song::save(ws, path.as_deref()).map(|saved| saved.line()),
+        Deed::ImportSound { path, raw, replace, place } => sounds::import(ws, &path, raw.as_ref(), replace, place, progress),
+        Deed::ExportSound { sample, frames, path } => sounds::export(ws, sample, frames, &path),
+        Deed::StoreSound { sound, sample, replace, label } => sounds::store(ws, &sound, &sample, replace, &label),
+        Deed::SlicesToSampler(sample) => slices::to_sampler(ws, sample).map(|made| made.line(ws.song())),
+        Deed::SlicesToPattern(sample) => slices::to_pattern(ws, sample, None).map(|made| made.line(ws.song())),
+        Deed::SlicesToSamples(sample) => slices::to_samples(ws, sample).map(|made| made.line()),
+        Deed::Through { sample, frames, machine, tail } => through::perform(ws, sample, frames, machine, tail, progress),
+        Deed::Render { what, point, to, tail } => render::perform(ws, &what, point, &to, tail, progress),
+        Deed::RecordStart(point) => record::start(ws, point),
+        Deed::RecordStop => record::stop(ws),
+    }
 }
+
+#[cfg(test)]
+mod tests;
