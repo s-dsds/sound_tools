@@ -382,7 +382,7 @@ line Swell step=16 once C-5/60
 @pattern_edit pattern=Bits3 op=humanize amount=6 seed=28
 
 # ---------------------------------------------------------------- the mix
-@machine_set machine=Desk params={"Limiter On":"On","Ceiling":"-1.3dB","Mono Bass":"On","Threshold":"-12dB","Attack":"40ms","Limiter Drive":"5.2dB"}
+@machine_set machine=Desk params={"Limiter On":"On","Ceiling":"-1.3dB","Mono Bass":"On","Threshold":"-12dB","Attack":"40ms","Limiter Drive":"6dB"}
 @machine_set machine=Drumbus params={"High-pass":"12 dB","High-pass Freq":"20Hz","Low-pass":"12 dB","Low-pass Freq":"18000Hz","Mono Bass":"On","Compressor On":"On","Threshold":"-15dB","Ratio":"2.5","Attack":"22ms","Release":"110ms","Make-up":"3dB","Colour On":"On","Colour Shape":"Tape","Colour Drive":"4dB","Limiter On":"On","Ceiling":"-1.5dB","Limiter Release":"60ms","High Mid Freq":"3200Hz","High Mid Gain":"2dB"}
 @cable_set
 Sub -> Desk gain=-3dB
@@ -447,7 +447,7 @@ lane Swell: at b23 Rise, at b47 Rise, at b63 Rise
 @automation_write target="Pad -> Desk" points="b1=-26dB b9=-4dB hold b25=-8dB hold b49=-4dB b50=-1dB hold b65=-8dB hold b81=-6dB hold b89=-4dB hold b97=-4dB b101=-32dB"
 @automation_write target="Drumbus -> Desk" points="b1=-4dB hold b25=2.5dB hold b57=-4dB b65=2.5dB hold b89=1dB b93=-1dB b97=-12dB"
 @automation_write target="Sub -> Desk" points="b1=-11dB hold b25=-3dB hold b57=-8dB hold b65=-3dB hold b89=-7dB"
-@automation_write target="Desk -> Master" points="b1=-3dB b9=-3dB hold b17=-2dB hold b25=0dB hold b49=-3.5dB b57=-4dB hold b65=0dB hold b89=-1dB b93=-2dB b97=-3dB b101=-9dB"
+@automation_write target="Desk -> Master" points="b1=-2dB hold b9=-3dB hold b17=-2.5dB hold b25=0dB hold b49=-2.5dB b57=-3dB hold b65=0dB hold b89=-0.5dB b93=-1.5dB b97=-2.5dB b101=-8dB"
 @automation_write target="BreakA -> Echo" points="b1=-30dB hold b18+3=-7dB hold b19=-30dB hold b28+3=-7dB hold b29=-30dB hold b34+3=-7dB hold b35=-30dB hold b44+3=-7dB hold b45=-30dB hold b60+3=-7dB hold b61=-30dB hold b68+3=-7dB hold b69=-30dB hold b76+3=-7dB hold b77=-30dB hold b84+3=-7dB hold b85=-30dB hold b92+3=-7dB hold b93=-30dB"
 @automation_write target="BreakB -> Echo" points="b1=-22dB hold b24+3=-4dB hold b25=-22dB hold b32+3=-4dB hold b33=-22dB hold b40+3=-4dB hold b41=-22dB hold b48+3=-4dB hold b49=-22dB hold b64+3=-4dB hold b65=-22dB hold b72+3=-4dB hold b73=-22dB hold b80+3=-4dB hold b81=-22dB hold b88+3=-4dB hold b89=-22dB hold b96+3=-4dB hold b97=-22dB"
 @automation_write target="Keys -> Echo" points="b1=-18dB hold b8+3=-5dB hold b9=-18dB hold b24+2=-5dB hold b25=-18dB hold b40+2=-5dB hold b41=-18dB hold b56+3=-5dB hold b57=-18dB hold b64+2=-5dB hold b65=-18dB hold b80+2=-5dB hold b81=-18dB hold b98+0=-5dB hold b99=-18dB"
