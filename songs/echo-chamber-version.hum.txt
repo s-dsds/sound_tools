@@ -13,21 +13,21 @@
 # --- the desk, from the back to the front -------------------------------------------------------------------------
 
 @machine_add
-Desk type=Strip sound="Dub Master" "High Gain"=1.5dB "Limiter Drive"=3dB to=Master
+Desk type=Strip sound="Dub Master" "High Mid Gain"=1.5dB "High Gain"=2.5dB "Limiter Drive"=4.8dB "Limiter Release"=70ms to=Master
 Tank type=Dubwise sound="Kicked Tank" to="Desk gain=-7dB"
 Echo type=Dubwise sound="Echo Chamber" "Tape Echo: Time"=1/8. "Tape Echo: Width"=100% "Spring Tank: On"=Off to="Desk gain=-3dB, Tank gain=-14dB"
-"Drum Desk" type=Strip High-pass="24 dB" "High-pass Freq"=20Hz "Filter Resonance"=30% "Compressor On"=On Threshold=-26dB Ratio=4 Attack=9ms Release=140ms Make-up=8dB "Compressor Mix"=80% "Colour On"=On "Colour Drive"=8dB "High Mid Freq"=3000Hz "High Mid Gain"=2.5dB "High Freq"=8000Hz "High Gain"=4dB to="Desk gain=4dB"
-"Bass Desk" type=Strip sound="Dub Bass" to="Desk gain=0dB"
+"Drum Desk" type=Strip High-pass="24 dB" "High-pass Freq"=20Hz "Filter Resonance"=30% "Compressor On"=On Threshold=-26dB Ratio=4 Attack=5ms Release=140ms Make-up=8dB "Compressor Mix"=80% "Colour On"=On "Colour Drive"=8dB "High Mid Freq"=3000Hz "High Mid Gain"=2.5dB "High Freq"=8000Hz "High Gain"=4dB "Limiter On"=On "Limiter Drive"=4dB Ceiling=-8.5dB "Limiter Release"=50ms to="Desk gain=5dB"
+"Bass Desk" type=Strip sound="Dub Bass" "Low Gain"=2dB "Low Mid Freq"=420Hz "Low Mid Gain"=5dB "Colour Drive"=9dB to="Desk gain=0.7dB"
 "Guitar Desk" type=Strip sound="Skank Chop" to="Desk gain=-4dB pan=-0.35"
 
 @machine_add
 Kit type=Pads sound="One Drop" "Pad 1 Tune"=-3.5st "Pad 7 Level"=4dB "Pad 11 Level"=2dB Grit=30% to="Drum Desk gain=0dB"
 Rim type=Pads sound="One Drop" "Pad 2 Level"=2dB Grit=30% to="Drum Desk gain=0dB, Echo gain=off, Tank gain=-20dB"
-Bass type=Roots sound="Heavyweight (Round)" to="Bass Desk"
+Bass type=Roots sound="Heavyweight (Round)" "Big Knob: Low Pass"=1300Hz "Strings Brightness"=55% "Pickup Tone"=45% to="Bass Desk"
 Skank type=Offbeat sound="Rub-a-Dub (Worn)" "Chord Keys"="As played" to="Guitar Desk gain=0dB, Echo gain=off, Tank gain=-20dB"
-Organ type=Bubble sound="The Bubble" "16'"=2 "Low Cut"=300Hz Velocity=45% to="Desk gain=-8dB pan=0.35, Echo gain=off"
-Horns type=Horns sound="Dread Octaves" to="Desk gain=-9dB, Echo gain=off, Tank gain=-20dB"
-Bone type=Horns sound="Faraway Trombone" to="Desk gain=-10dB pan=0.15, Echo gain=-16dB, Tank gain=-16dB"
+Organ type=Bubble sound="The Bubble" "16'"=2 "Low Cut"=300Hz Velocity=45% to="Desk gain=-6dB pan=0.35, Echo gain=off"
+Horns type=Horns sound="Dread Octaves" to="Desk gain=-7.5dB, Echo gain=off, Tank gain=-20dB"
+Bone type=Horns sound="Faraway Trombone" to="Desk gain=-11dB pan=0.15, Echo gain=-12dB, Tank gain=-14dB"
 Stab type=Bubble sound="Dub Stab" to="Desk gain=-18dB pan=0.3, Echo gain=-8dB, Tank gain=-16dB"
 Siren type=Raver sound="Dub Siren" to="Echo gain=-14dB, Tank gain=-20dB"
 
@@ -232,21 +232,33 @@ row: Bass | Kit | Kit:3 | Rim
 # --- guitar and organ ---------------------------------------------------------------------------------------------
 
 @pattern_write pattern="Skank One" rows=32
-line Skank  . . A#4+D-5+G-5/5C . . . A#4+D-5+G-5/6E . | . . A#4+D-5+G-5/56 . . . A#4+D-5+G-5/70 A#4+D-5+G-5/2A | . . C-5+D#5+G-5/5E . . . C-5+D#5+G-5/6C . | . . A-4+D-5+F-5/58 . . . A-4+D-5+F-5/72 .
+line Skank step=1  . . A#4+D-5+G-5/5C . . . A#4+D-5+G-5/6E . | . . A#4+D-5+G-5/56 . . . A#4+D-5+G-5/70 A#4+D-5+G-5/2A | . . C-5+D#5+G-5/5E . . . C-5+D#5+G-5/6C . | . . A-4+D-5+F-5/58 . . . A-4+D-5+F-5/72 .
 
 @pattern_write pattern="Skank Two" rows=32
-line Skank  . . A#4+D#5+G-5/5E . . . A#4+D#5+G-5/6E . | . . A-4+C-5+F-5/5A . . . A-4+C-5+F-5/70 A-4+C-5+F-5/2C | . . A#4+D-5+G-5/60 . . . A#4+D-5+G-5/6C . | . . A#4+D-5+G-5/54 . . A#4+D-5+G-5/28 A#4+D-5+G-5/74 .
+line Skank step=1  . . A#4+D#5+G-5/5E . . . A#4+D#5+G-5/6E . | . . A-4+C-5+F-5/5A . . . A-4+C-5+F-5/70 A-4+C-5+F-5/2C | . . A#4+D-5+G-5/60 . . . A#4+D-5+G-5/6C . | . . A#4+D-5+G-5/54 . . A#4+D-5+G-5/28 A#4+D-5+G-5/74 .
+
+# the same hand a little looser: a doubled up-stroke, a dead scratch, a push before the bar
+@pattern_write pattern="Skank One Loose" rows=32
+line Skank step=1  . . A#4+D-5+G-5/60 . . . A#4+D-5+G-5/6A A#4+D-5+G-5/3E | . . A#4+D-5+G-5/52 . . D-5+G-5/24 A#4+D-5+G-5/74 . | . . C-5+D#5+G-5/5A . . . C-5+D#5+G-5/70 . | . C-5+D-5/20 A-4+D-5+F-5/5C . . . A-4+D-5+F-5/6A A-4+D-5+F-5/44
+
+@pattern_write pattern="Skank Two Loose" rows=32
+line Skank step=1  . . A#4+D#5+G-5/62 . . . A#4+D#5+G-5/68 . | . C-5+F-5/22 A-4+C-5+F-5/56 . . . A-4+C-5+F-5/74 . | . . A#4+D-5+G-5/5C . . . A#4+D-5+G-5/70 A#4+D-5+G-5/3A | . . A#4+D-5+G-5/58 . . . D-5+G-5+A#5/72 D-5+G-5+A#5/40
+
+@pattern_edit pattern="Skank One" op=swing amount=57 step=1
+@pattern_edit pattern="Skank One Loose" op=swing amount=57 step=1
+@pattern_edit pattern="Skank Two" op=swing amount=57 step=1
+@pattern_edit pattern="Skank Two Loose" op=swing amount=57 step=1
 
 # one chop in a whole bar: for the echo
 @pattern_write pattern="Skank Once" rows=32
-line Skank once  . . A#4+D-5+G-5/70 . . . . . | . . . . . . A#4+D-5+G-5/64 . | . . . . . . C-5+D#5+G-5/72 .
+line Skank step=1 once  . . A#4+D-5+G-5/70 . . . . . | . . . . . . A#4+D-5+G-5/64 . | . . . . . . C-5+D#5+G-5/72 .
 
 # left hand, right hand, left hand, each cut short: the bubble between the chops
 @pattern_write pattern="Bubble One" rows=32
-line Organ  . D-4+G-4/50/SC4 A#4+D-5+G-5/6C/SC4 D-4+G-4/44/SC4 . D-4+G-4/54/SC4 A#4+D-5+G-5/72/SC4 D-4+G-4/48/SC4 | . D-4+G-4/4C/SC4 A#4+D-5+G-5/68/SC4 D-4+G-4/46/SC4 . D-4+G-4/56/SC4 A#4+D-5+G-5/74/SC4 D-4+G-4/4A/SC4 | . D#4+G-4/50 C-5+D#5+G-5/6C D#4+G-4/44 . D#4+G-4/54 C-5+D#5+G-5/70 D#4+G-4/48 | . D-4+A-4/4C/SC4 A-4+D-5+F-5/6A/SC5 D-4+A-4/44/SC4 . D-4+A-4/56/SC4 A-4+D-5+F-5/74/SC5 .
+line Organ step=1  . D-4+G-4/50/SC4 A#4+D-5+G-5/6C/SC5 D-4+G-4/44/SC4 . D-4+G-4/54/SC4 A#4+D-5+G-5/72/SC5 D-4+G-4/48/SC4 | . D-4+G-4/4C/SC4 A#4+D-5+G-5/68/SC5 D-4+G-4/46/SC4 . D-4+G-4/56/SC4 A#4+D-5+G-5/74/SC5 D-4+G-4/4A/SC4 | . D#4+G-4/50/SC4 C-5+D#5+G-5/6C/SC5 D#4+G-4/44/SC4 . D#4+G-4/54/SC4 C-5+D#5+G-5/70/SC5 D#4+G-4/48/SC4 | . D-4+A-4/4C/SC4 A-4+D-5+F-5/6A/SC5 D-4+A-4/44/SC4 . D-4+A-4/56/SC4 A-4+D-5+F-5/74/SC5 .
 
 @pattern_write pattern="Bubble Two" rows=32
-line Organ  . D#4+G-4/50 A#4+D#5+G-5/6C D#4+G-4/44 . D#4+G-4/54 A#4+D#5+G-5/72 D#4+G-4/48 | . C-4+F-4/4C/SC4 A-4+C-5+F-5/68/SC5 C-4+F-4/46/SC4 . C-4+F-4/56/SC4 A-4+C-5+F-5/74/SC5 C-4+F-4/4A/SC4 | . D-4+G-4/50/SC4 A#4+D-5+G-5/6C/SC4 D-4+G-4/44/SC4 . D-4+G-4/54/SC4 A#4+D-5+G-5/70/SC4 D-4+G-4/48/SC4 | . D-4+G-4/4C/SC4 A#4+D-5+G-5/6A/SC4 D-4+G-4/44/SC4 . D-4+G-4/56/SC4 A#4+D-5+G-5/74/SC4 .
+line Organ step=1  . D#4+G-4/50/SC4 A#4+D#5+G-5/6C/SC5 D#4+G-4/44/SC4 . D#4+G-4/54/SC4 A#4+D#5+G-5/72/SC5 D#4+G-4/48/SC4 | . C-4+F-4/4C/SC4 A-4+C-5+F-5/68/SC5 C-4+F-4/46/SC4 . C-4+F-4/56/SC4 A-4+C-5+F-5/74/SC5 C-4+F-4/4A/SC4 | . D-4+G-4/50/SC4 A#4+D-5+G-5/6C/SC5 D-4+G-4/44/SC4 . D-4+G-4/54/SC4 A#4+D-5+G-5/70/SC5 D-4+G-4/48/SC4 | . D-4+G-4/4C/SC4 A#4+D-5+G-5/6A/SC5 D-4+G-4/44/SC4 . D-4+G-4/56/SC4 A#4+D-5+G-5/74/SC5 .
 
 @pattern_write pattern="Stab Once" rows=32
 line Stab gate=2 once at=02  G-4+A#4+D-5+F-5/72
@@ -344,6 +356,41 @@ row: Bone
 18: G-4 .. 68
 1E: ===
 
+@pattern_write pattern="Bone Three" rows=32
+row: Bone
+01: A#4 .. 4C
+02: D#5 .. 6A
+05: F-5 .. 58
+06: G-5 .. 76
+0B: ===
+0C: F-5 .. 62
+0E: D#5 .. 56
+10: D-5 .. 70
+13: C-5 .. 50
+14: D-5 .. 68
+19: ===
+1C: G-4 .. 58
+1E: A#4 .. 62
+
+@pattern_write pattern="Bone Four" rows=32
+row: Bone
+00: D#5 .. 72
+03: F-5 .. 5E
+04: G-5 .. 74
+08: A-5 .. 7A
+0B: F-5 .. 64
+0C: C-5 .. 5C
+0F: ===
+10: D-5 .. 72
+18: ===
+1A: C-5 .. 5A
+1B: A#4 .. 50
+1C: A-4 .. 62
+1E: F#4 .. 6A
+
+@pattern_edit pattern="Bone Three" op=swing amount=57 step=1
+@pattern_edit pattern="Bone Four" op=swing amount=57 step=1
+
 @pattern_write pattern="Bone Answer" rows=32
 row: Bone
 0A: D-5 .. 5C
@@ -366,10 +413,10 @@ rest 2 bars
 "Bass Rest", "Bass One", "Bass One Answer", "Bass One", "Bass One Answer", "Bass One", "Bass One Answer", "Bass One", "Bass Rest", "Bass Talk", "Bass One", "Bass Talk", "Bass Rest", "Bass Two", "Bass Two Answer", "Bass Two", "Bass Two Answer", "Bass One", "Bass One Answer", "Bass One", "Last Note"
 lane Guitar
 at b3 "Skank Once"
-at b5 "Skank One" x6
+at b5 "Skank One", "Skank One Loose", "Skank One", "Skank One Loose", "Skank One", "Skank One Loose"
 at b19 "Skank Once"
-at b29 "Skank Two" x4
-at b37 "Skank One" x3
+at b29 "Skank Two", "Skank Two Loose", "Skank Two", "Skank Two Loose"
+at b37 "Skank One", "Skank One Loose", "Skank One"
 at b43 "Skank Once"
 lane Organ
 at b9 "Bubble One" x2
@@ -382,7 +429,7 @@ lane Horns
 at b1 "Call"
 at b5 "Tune One", "Tune Two", "Tune One", "Tune Two"
 at b17 "Call"
-at b29 "Bone One", "Bone Two", "Bone One", "Bone Two"
+at b29 "Bone One", "Bone Two", "Bone Three", "Bone Four"
 at b37 "Tune One", "Tune Two", "Tune Last"
 lane Else
 at b19 "Siren Call"
@@ -404,7 +451,7 @@ at b37 "Bone Answer" x3
 @automation_write target="Horns -> Echo" points="b1=off hold b1+2.9=-4dB hold b2+2=off hold b6+2=-9dB hold b7=off hold b8+1.9=-8dB hold b8+3.8=off hold b12+0=-14dB b12+3.8=0dB hold b13=off hold b17+2.9=-2dB hold b19=off hold b38+2=-9dB hold b39=off hold b40+1.9=-7dB hold b41=off hold b42=-12dB b42+3.8=1dB hold b43=off hold"
 
 # the call comes back in the version, near for three notes and then only far away
-@automation_write target="Horns -> Desk" points="b1=-9dB hold b17=-9dB hold b17+3.4=-22dB hold b19=-9dB hold"
+@automation_write target="Horns -> Desk" points="b1=-7.5dB hold b17+3.4=-22dB hold b19=-7.5dB hold"
 
 # one knob for the tape: more repeats, darker and more worn, each by its own rule
 @modulation_set source=Smoke.Depth value=20%
@@ -417,6 +464,9 @@ Tank."Spring Tank: Decay" 0%=2.6s 100%=5.5s
 
 # the drums are thinned out by the high-pass until only their edges are left, and drop back on the fill
 @automation_write target="Drum Desk"."High-pass Freq" points="b1=420Hz hold b2=420Hz b2+3.9=20Hz hold b25=20Hz b26=70Hz b27+2=700Hz b28+1.9=2200Hz hold b28+2=20Hz hold"
+
+# the organ's speaker turns up for the end of the second part and for the last tune
+@automation_write target=Organ."Rotary Speed" points="b1=Slow hold b35=Fast hold b36+2=Slow hold b41+2=Fast hold b43=Slow hold"
 
 # somebody kicks the spring
 @automation_write target=Tank.Kick points="b1=Off hold b15=On hold b15+0.5=Off hold b21+2=On hold b21+2.5=Off hold b28=On hold b28+0.5=Off hold b43+2=On hold b43+2.5=Off hold b44+2=On hold b44+2.5=Off hold"
