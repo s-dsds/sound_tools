@@ -1,33 +1,35 @@
 # Night Bus North: atmospheric jungle, 160 BPM, A minor.
 #
-#   hum run songs/night-bus-north.hum.txt --plugins DIR
+#   hum run songs/night-bus-north.hum.txt --save SONGFOLDER
 #
 # Electric piano chords with ninths, a two-bar break that the drummer plays once and the sampler
 # then plays in sixteen slices, a second take of it through the old sampler that answers,
 # the ride on top, a deep detuned bass that moves little, high strings, and echo throws drawn on cables.
+# 100 bars: intro 1, bass far off 9, the break in pieces 17, drop 25, bell 41, break-down 49,
+# second drop 65, higher 81, outro 89. No sound comes with it: every sample is made here.
 
 @song_set title="Night Bus North" bpm=160 volume=0dB
 
 @machine_add
 Desk type=Strip sound="Glue" to=Master
 Drumbus type=Strip to=Desk
-Drummer type=Pads sound="Break Room" Room=28% Grit=40% Glue=30% Clip=0% to="Drumbus gain=-6dB"
+Drummer type=Pads sound="Break Room" Room=28% Grit=40% Glue=30% Clip=0% "Pad 3 Level"=2.5dB to="Drumbus gain=-6dB"
 Grain type=Grit sound="Break through the rack" to=Desk
-Keys type=Keys sound="Late Night" to=Desk
+Keys type=Keys sound="Warm Ballad" to=Desk
 Chime type=Keys sound="Clear Bell" to=Desk
 Sub type=Growl sound="Reese" to=Desk
-Pad type=Raver sound="Soft Strings" to=Desk
+Pad type=Raver sound="String Machine" to=Desk
 Echo type=Dubwise "Spring Tank: On"=Off "Tape Echo: Time"=1/8. "Tape Echo: Repeats"=48% "Tape Echo: Mix"=100% "Big Knob: Big Knob"=300Hz "Big Knob: Low Pass"=4200Hz to=Desk
 Room type=Dubwise sound="Great Plate" to=Desk
-BreakA type=Layers Filter=Off Sustain=100% Velocity=100% Release=25ms to=Drumbus
-BreakB type=Layers Filter=Off Sustain=100% Velocity=100% Release=25ms to=Drumbus
-Swell type=Layers Filter=Off Sustain=100% Velocity=100% Release=80ms to=Desk
+BreakA type=Layers to=Drumbus
+BreakB type=Layers to=Drumbus
+Swell type=Layers to=Desk
 
 @cable_remove cables=["Grain -> Desk"]
 
-@machine_set machine=Sub params={"Filter 1 Cutoff":"340Hz","Phaser Mix":"22%","Voice Glide":"70ms"}
-@machine_set machine=Pad params={"Amp Attack":"600ms","Amp Release":"1800ms","Cutoff":"3800Hz"}
-@machine_set machine=Keys params={"Tremolo On":"On","Tremolo Rate":"3.4Hz","Tremolo Depth":"28%","Tine Bell":"32%"}
+@machine_set machine=Sub params={"Filter 1 Cutoff":"260Hz","Phaser Mix":"22%","Voice Glide":"70ms"}
+@machine_set machine=Pad params={"Amp Attack":"600ms","Amp Release":"1800ms","Cutoff":"1100Hz"}
+@machine_set machine=Keys params={"Tremolo On":"On","Tremolo Rate":"3.4Hz","Tremolo Depth":"28%","Tine Bell":"32%","Preamp Bass":"-4dB"}
 
 @pattern_write pattern=TakeA rows=32
 hits Drummer C-3 X.x.......Xx.... X.x.......X..... 
@@ -44,7 +46,7 @@ hits Drummer:5 C#3 once  .......o........ ......o.........
 @song_set bpm=142.544
 @render what=TakeA at=Drummer to_sample=BreakA slice=16 overwrite=true
 @machine_set machine=Drummer sound="Dry Seventies"
-@machine_set machine=Drummer params={"Room":"24%","Grit":"30%","Glue":"35%","Humanize":"35%"}
+@machine_set machine=Drummer params={"Room":"24%","Grit":"30%","Glue":"35%","Humanize":"35%","Pad 3 Level":"2.5dB"}
 @render what=TakeB at=Drummer to_sample=BreakB slice=16 overwrite=true
 @sample_edit sample=BreakB op=apply_machine machine=Grain
 @sample_edit sample=BreakB op=slice count=16
@@ -53,7 +55,7 @@ hits Drummer:5 C#3 once  .......o........ ......o.........
 @sample_edit sample=BreakA op=normalise db=-2
 @sample_edit sample=BreakB op=normalise db=-2
 @machine_set machine=Drummer sound="Break Room"
-@machine_set machine=Drummer params={"Room":"30%","Grit":"35%","Glue":"20%","Clip":"0%","Humanize":"40%"}
+@machine_set machine=Drummer params={"Room":"30%","Grit":"35%","Glue":"20%","Clip":"0%","Humanize":"40%","Pad 3 Level":"0dB"}
 @song_set bpm=160
 @instrument_set machine=BreakA layers=[{"sample":"BreakA","slices":"C-3","one_shot":true}] new_note=cut scope=layer
 @instrument_set machine=BreakB layers=[{"sample":"BreakB","slices":"C-3","one_shot":true}] new_note=cut scope=layer
@@ -63,6 +65,10 @@ Keys -> Room gain=-8dB
 @render what=Keys notes=["A-4","C-5","E-5","G-5","B-5"] beats=4 tail=1.5 to_sample=Swell overwrite=true
 @sample_edit sample=Swell steps=[{"op":"reverse"},{"op":"normalise","db":-4},{"op":"fade_out","length":"30 ms"}]
 @instrument_set machine=Swell layers=[{"sample":"Swell","root":"C-5","one_shot":true}]
+# instrument_set leaves a sampler with a low-pass and a short decay; these three play their samples as they are
+@machine_set machine=BreakA params={"Filter":"Off","Sustain":"100%","Velocity":"85%","Release":"25ms"}
+@machine_set machine=BreakB params={"Filter":"Off","Sustain":"100%","Velocity":"85%","Release":"25ms"}
+@machine_set machine=Swell params={"Filter":"Off","Sustain":"100%","Velocity":"100%","Release":"80ms"}
 
 @pattern_write pattern=Call1 rows=64
 line BreakA step=2 at=00 to=20 once C-3/7F C#3/72 D-3/7F D#3/72 E-3/7F F-3/72 F#3/7F G-3/72 G#3/7F A-3/72 A#3/7F B-3/72 C-4/7F C#4/72 D-4/7F D#4/72
@@ -73,7 +79,7 @@ line BreakB.Tune step=1 at=00 once 0st
 
 @pattern_write pattern=Call2 rows=64
 line BreakA step=2 at=00 to=20 once C-3/7F C#3/72 D-3/7F D#3/72 C-3/7F C#3/72 F#3/7F G-3/72 G#3/7F A-3/72 E-3/50 B-3/72 C-4/7F C#4/72 F#3/7F D#4/72
-line BreakB step=2 at=20 to=40 once C-3/7F C#3/72 D-3/7F D#3/72 G#3/7F A-3/72 F#3/7F G-3/72 G#3/7F G#3/55 A#3/7F B-3/72 C-4/7F C#4/72 D-4/7F D#4/72
+line BreakB step=2 at=20 to=40 once C-3/7F C#3/72 D-3/7F D#3/72 G#3/7F A-3/72 F#3/7F G-3/72 G#3/7F G#3/55 A#3/7F B-3/72 C-4/7F C#4/72 E-3/60/Q32 D#4/7F/Q03
 line BreakB.Reverse step=1 at=00 once Off
 line BreakA.Tune step=1 at=00 once 0st
 line BreakB.Tune step=1 at=00 once 0st
@@ -253,7 +259,7 @@ row: Sub
 5E: ===
 60: E-2 .. 52
 7C: ===
-line Sub."Filter 1 Cutoff" step=128 once 300Hz
+line Sub."Filter 1 Cutoff" step=128 once 260Hz
 
 @pattern_write pattern=SubA rows=128
 row: Sub
@@ -281,7 +287,7 @@ row: Sub
 78: G-2 .. 48 G18
 7C: G#2 .. 54 G18
 7F: ===
-line Sub."Filter 1 Cutoff" step=128 once 300Hz
+line Sub."Filter 1 Cutoff" step=128 once 260Hz
 
 @pattern_write pattern=SubB rows=128
 row: Sub
@@ -315,7 +321,7 @@ row: Sub
 74: B-2 .. 58 G0C
 7A: G#2 .. 5C G08
 7F: ===
-line Sub."Filter 1 Cutoff" step=16 once 300Hz~ 420Hz~ 280Hz~ 520Hz~ 320Hz~ 460Hz~ 300Hz~ 700Hz~
+line Sub."Filter 1 Cutoff" step=16 once 260Hz~ 380Hz~ 240Hz~ 480Hz~ 280Hz~ 420Hz~ 260Hz~ 700Hz~
 
 @pattern_write pattern=SubBridge rows=128
 row: Sub
@@ -349,19 +355,46 @@ row: Pad | Pad:2
 @pattern_write pattern=Rise rows=32
 line Swell step=16 once C-5/60
 
+@pattern_edit pattern=Ride1 op=swing amount=54 step=1
+@pattern_edit pattern=Ride2 op=swing amount=54 step=1
+@pattern_edit pattern=RideFill op=swing amount=54 step=1
+@pattern_edit pattern=Crash op=swing amount=54 step=1
+@pattern_edit pattern=KeysA op=swing amount=55 step=1
+@pattern_edit pattern=KeysB op=swing amount=55 step=1
+@pattern_edit pattern=Ride1 op=humanize amount=9 delay=10 seed=3
+@pattern_edit pattern=Ride2 op=humanize amount=9 delay=10 seed=4
+@pattern_edit pattern=RideSoft op=humanize amount=9 delay=10 seed=5
+@pattern_edit pattern=RideFill op=humanize amount=9 delay=10 seed=6
+@pattern_edit pattern=Crash op=humanize amount=9 delay=10 seed=7
+@pattern_edit pattern=KeysA op=humanize amount=9 delay=10 seed=8
+@pattern_edit pattern=KeysB op=humanize amount=9 delay=10 seed=9
+@pattern_edit pattern=KeysIntro op=humanize amount=9 delay=10 seed=10
+@pattern_edit pattern=KeysBridge op=humanize amount=9 delay=10 seed=11
+@pattern_edit pattern=Motif op=humanize amount=9 delay=10 seed=12
+@pattern_edit pattern=Motif2 op=humanize amount=9 delay=10 seed=13
+@pattern_edit pattern=Call1 op=humanize amount=6 seed=21
+@pattern_edit pattern=Call2 op=humanize amount=6 seed=22
+@pattern_edit pattern=Call3 op=humanize amount=6 seed=23
+@pattern_edit pattern=Fill1 op=humanize amount=6 seed=24
+@pattern_edit pattern=Fill2 op=humanize amount=6 seed=25
+@pattern_edit pattern=Bits1 op=humanize amount=6 seed=26
+@pattern_edit pattern=Bits2 op=humanize amount=6 seed=27
+@pattern_edit pattern=Bits3 op=humanize amount=6 seed=28
+
 # ---------------------------------------------------------------- the mix
-@machine_set machine=Desk params={"Limiter On":"On","Ceiling":"-1.3dB","Mono Bass":"On","Threshold":"-12dB"}
-@machine_set machine=Drumbus params={"High-pass":"12 dB","High-pass Freq":"20Hz","Low-pass":"12 dB","Low-pass Freq":"18000Hz","Mono Bass":"On"}
+@machine_set machine=Desk params={"Limiter On":"On","Ceiling":"-1.3dB","Mono Bass":"On","Threshold":"-12dB","Attack":"40ms","Limiter Drive":"6dB"}
+@machine_set machine=Drumbus params={"High-pass":"12 dB","High-pass Freq":"20Hz","Low-pass":"12 dB","Low-pass Freq":"18000Hz","Mono Bass":"On","Compressor On":"On","Threshold":"-15dB","Ratio":"2.5","Attack":"22ms","Release":"110ms","Make-up":"3dB","Colour On":"On","Colour Shape":"Tape","Colour Drive":"4dB","Limiter On":"On","Ceiling":"-1.5dB","Limiter Release":"60ms","High Mid Freq":"3200Hz","High Mid Gain":"2dB"}
 @cable_set
-Sub -> Desk gain=-9dB
-Drumbus -> Desk gain=1dB
+Sub -> Desk gain=-3dB
+Drumbus -> Desk gain=2dB
 Drummer -> Drumbus gain=1dB
 BreakA -> Drumbus gain=0dB
 BreakB -> Drumbus gain=3dB pan=0.12
 Keys -> Desk gain=-1dB
-Pad -> Desk gain=-9dB
-Chime -> Desk gain=-7dB
-Swell -> Desk gain=-7dB
+Pad -> Desk gain=-4dB
+Chime -> Desk gain=-3dB
+Swell -> Desk gain=-9dB
+Swell -> Echo gain=-16dB
 Echo -> Desk gain=0dB
 Room -> Desk gain=-2dB
 BreakA -> Echo gain=-30dB
@@ -372,9 +405,9 @@ Chime -> Room gain=-12dB
 Pad -> Room gain=-10dB
 Drumbus -> Room gain=-24dB
 
-# one knob for the weather: the strings and the piano close and the drums go under water together
+# one knob for the weather: the strings thin out, the piano dulls and the drums go under water together
 @modulation_set source=Haze.Fog
-Pad.Cutoff 0%=3800Hz 100%=900Hz
+Pad.Cutoff 0%=1100Hz 100%=3500Hz
 Keys."Preamp Treble" 0%=0dB 100%=-12dB
 Keys."Tremolo Depth" 0%=26% 100%=60%
 Drumbus."Low-pass Freq" 0%=18000Hz 50%=5500Hz 100%=1400Hz
@@ -396,8 +429,8 @@ Call3, Call2, Call3, Fill1
 Call2, Fill2
 Call1, Bits2
 lane Ride
-rest 12 bars
-RideSoft, RideSoft, Ride1
+rest 4 bars
+RideSoft x4, Ride1
 Crash, Ride1, Ride1, RideFill
 Ride2, RideFill
 rest 8 bars
@@ -405,17 +438,32 @@ RideSoft, RideFill
 Crash, Ride2, Ride2, RideFill
 Ride2, RideFill
 Ride1, RideSoft
-lane Bell: rest 40 bars, Motif, Motif2, rest 16 bars, Motif, Motif2
+lane Bell: rest 8 bars, Motif, rest 24 bars, Motif, Motif2, rest 16 bars, Motif, Motif2
 lane Swell: at b23 Rise, at b47 Rise, at b63 Rise
 
 # ---------------------------------------------------------------- drawn over time
-@automation_write target=Haze.Fog points="b1=85% b9=65% smooth b17=45% b23=25% b25=0% hold b49=0% b50=55% b57=70% b63=30% b65=0% hold b93=0% b101=90%"
+@automation_write target=Haze.Fog points="b1=60% b9=45% smooth b17=35% b23=20% b25=0% hold b49=0% b50=55% b57=70% b63=30% b65=0% hold b93=0% b101=90%"
 @automation_write target="Drumbus.High-pass Freq" points="b1=2200Hz b13=2200Hz b17=900Hz b21=350Hz b23=150Hz hold b24=900Hz b25=20Hz hold b57=2500Hz b63=300Hz hold b64=1200Hz b65=20Hz hold b93=20Hz b97=700Hz"
-@automation_write target="Pad -> Desk" points="b1=-30dB b9=-9dB hold b49=-9dB b50=-6dB hold b65=-10dB hold b81=-8dB hold b97=-9dB b101=-36dB"
-@automation_write target="Drumbus -> Desk" points="b1=-2dB hold b25=1dB hold b57=-4dB b65=1dB hold b89=1dB b93=-1dB b97=-12dB"
+@automation_write target="Pad -> Desk" points="b1=-26dB b9=-4dB hold b25=-8dB hold b49=-4dB b50=-1dB hold b65=-8dB hold b81=-6dB hold b89=-4dB hold b97=-4dB b101=-32dB"
+@automation_write target="Drumbus -> Desk" points="b1=-4dB hold b25=2.5dB hold b57=-4dB b65=2.5dB hold b89=1dB b93=-1dB b97=-12dB"
+@automation_write target="Sub -> Desk" points="b1=-11dB hold b25=-3dB hold b57=-8dB hold b65=-3dB hold b89=-7dB"
+@automation_write target="Desk -> Master" points="b1=-2dB b9=-2dB hold b17=-1dB hold b25=0dB hold b49=-2.5dB b57=-3dB hold b65=0dB hold b89=-0.5dB b93=-1.5dB b97=-2.5dB b101=-8dB"
 @automation_write target="BreakA -> Echo" points="b1=-30dB hold b18+3=-7dB hold b19=-30dB hold b28+3=-7dB hold b29=-30dB hold b34+3=-7dB hold b35=-30dB hold b44+3=-7dB hold b45=-30dB hold b60+3=-7dB hold b61=-30dB hold b68+3=-7dB hold b69=-30dB hold b76+3=-7dB hold b77=-30dB hold b84+3=-7dB hold b85=-30dB hold b92+3=-7dB hold b93=-30dB"
 @automation_write target="BreakB -> Echo" points="b1=-22dB hold b24+3=-4dB hold b25=-22dB hold b32+3=-4dB hold b33=-22dB hold b40+3=-4dB hold b41=-22dB hold b48+3=-4dB hold b49=-22dB hold b64+3=-4dB hold b65=-22dB hold b72+3=-4dB hold b73=-22dB hold b80+3=-4dB hold b81=-22dB hold b88+3=-4dB hold b89=-22dB hold b96+3=-4dB hold b97=-22dB"
 @automation_write target="Keys -> Echo" points="b1=-18dB hold b8+3=-5dB hold b9=-18dB hold b24+2=-5dB hold b25=-18dB hold b40+2=-5dB hold b41=-18dB hold b56+3=-5dB hold b57=-18dB hold b64+2=-5dB hold b65=-18dB hold b80+2=-5dB hold b81=-18dB hold b98+0=-5dB hold b99=-18dB"
 
+# the three samplers again, as envelopes: what machine_set gave them does not come back when a saved song is opened
+@automation_write target=BreakA.Filter points="b1=Off hold b101=Off"
+@automation_write target=BreakA.Sustain points="b1=100% hold b101=100%"
+@automation_write target=BreakA.Velocity points="b1=85% hold b101=85%"
+@automation_write target=BreakA.Release points="b1=25ms hold b101=25ms"
+@automation_write target=BreakB.Filter points="b1=Off hold b101=Off"
+@automation_write target=BreakB.Sustain points="b1=100% hold b101=100%"
+@automation_write target=BreakB.Velocity points="b1=85% hold b101=85%"
+@automation_write target=BreakB.Release points="b1=25ms hold b101=25ms"
+@automation_write target=Swell.Filter points="b1=Off hold b101=Off"
+@automation_write target=Swell.Sustain points="b1=100% hold b101=100%"
+@automation_write target=Swell.Velocity points="b1=100% hold b101=100%"
+@automation_write target=Swell.Release points="b1=80ms hold b101=80ms"
 
 @render file=night-bus-north.wav overwrite=true
