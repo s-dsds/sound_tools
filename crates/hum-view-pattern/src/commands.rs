@@ -266,6 +266,7 @@ const BY_HAND: &[(&str, &str, &str)] = &[
     ("Typing", "A to Z, then two digits", "An effect"),
     ("Moving", "Arrows", "One field, or as many rows as the step"),
     ("Hand", "Alt+0 to Alt+9", "Set the step"),
+    ("Hand", "MIDI keyboard, Record on", "Notes go to the row that is heard, or to the cursor while nothing plays"),
     ("Hand", "A knob, with Record on", "Moves of a parameter are written into its column, if the pattern has one"),
     ("Block", "Shift+arrows, pages, Home, End", "Mark while moving"),
     ("Mouse", "Click, drag", "Place the cursor, mark a block"),

@@ -103,8 +103,9 @@ impl Now<'_> {
     }
 
     fn report(&mut self, frame: u32, played: Option<Played>, velocity: Option<f32>) {
-        if let Some(played) = played.filter(|_| self.song.playing) {
-            let beat = self.song.position_beats + f64::from(frame) * self.song.tempo / 60.0 / self.sample_rate;
+        if let Some(played) = played {
+            let into = if self.song.playing { f64::from(frame) * self.song.tempo / 60.0 / self.sample_rate } else { 0.0 };
+            let beat = self.song.position_beats + into;
             (self.say)(Said::Note { played, velocity, beat });
         }
     }

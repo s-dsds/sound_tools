@@ -39,18 +39,18 @@ impl Hands {
         }
     }
 
-    /// The engine listens to every device. If the settings name some, all others are let go as soon as they turn up;
-    /// after that the setup screen decides.
+    /// The engine listens to every device. Those that were switched off are let go as soon as they turn up; after that
+    /// the setup screen decides.
     fn listen(&mut self, app: &mut App) {
         if self.looked.is_some_and(|at| at.elapsed() < LOOK_EVERY) {
             return;
         }
         self.looked = Some(Instant::now());
-        let wanted = app.settings().midi.clone();
+        let off = app.settings().midi_off.clone();
         let link = app.workspace().link();
         let sources = link.sources();
         for source in sources.iter().filter(|source| !self.known.contains(&source.id)) {
-            if let Some(on) = switch(source, &wanted) {
+            if let Some(on) = switch(source, &off) {
                 link.connect_source(source.id, on);
             }
         }
@@ -92,8 +92,8 @@ impl Hands {
 }
 
 /// Whether to turn a new device on or off. None if it is as it should be.
-fn switch(source: &Source, wanted: &[String]) -> Option<bool> {
-    let on = wanted.is_empty() || wanted.contains(&source.name);
+fn switch(source: &Source, off: &[String]) -> Option<bool> {
+    let on = !off.contains(&source.name);
     (on != source.connected).then_some(on)
 }
 
@@ -179,12 +179,13 @@ mod tests {
     }
 
     #[test]
-    fn all_devices_are_listened_to_unless_the_settings_name_some() {
+    fn all_devices_are_listened_to_but_those_that_the_settings_name() {
         let source = |name: &str, connected| Source { id: 1, name: name.into(), connected };
         assert_eq!(switch(&source("Keys", true), &[]), None);
-        assert_eq!(switch(&source("Keys", true), &["Pads".into()]), Some(false));
-        assert_eq!(switch(&source("Pads", true), &["Pads".into()]), None);
-        assert_eq!(switch(&source("Pads", false), &["Pads".into()]), Some(true));
+        assert_eq!(switch(&source("Keys", true), &["Pads".into()]), None);
+        assert_eq!(switch(&source("Pads", true), &["Pads".into()]), Some(false));
+        assert_eq!(switch(&source("Pads", false), &["Pads".into()]), None);
+        assert_eq!(switch(&source("Keys", false), &["Pads".into()]), Some(true));
     }
 
     #[test]
