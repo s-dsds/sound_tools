@@ -9,7 +9,8 @@ fn clips_are_named_in_their_first_row_and_a_line_runs_down_their_length() {
     let text = bench.text();
     let layout = layout(&bench);
     let screen = &bench.screen;
-    let (top, drums, bass, voice) = (layout.body.row, layout.slots[0].clips.col, layout.slots[1].clips.col, layout.slots[2].clips.col);
+    let col = |slot: usize| layout.slots[slot].clips.col;
+    let (top, drums, bass, voice) = (layout.body.row, col(0), col(1), col(2));
     assert_eq!(screen.text_at(drums, top, 7), "00 Beat", "{text}");
     for row in 1..3 {
         assert_eq!(screen.text_at(drums, top + row, 1), "│");
@@ -18,7 +19,7 @@ fn clips_are_named_in_their_first_row_and_a_line_runs_down_their_length() {
     assert_eq!(screen.text_at(drums, top + 4, 7), "01 Fill");
     assert_eq!(screen.text_at(drums, top + 6, 2), "··");
     assert_eq!(screen.text_at(bass, top + 2, 7), "02 Line");
-    assert_eq!(screen.text_at(voice, top + 1, 12), "~ voice take".replacen("~ ", "~  ", 1)[..13].trim_end().chars().take(12).collect::<String>());
+    assert_eq!(screen.text_at(voice, top + 1, 13), "~  voice take");
     assert_eq!(screen.find("Drums"), Some((layout.slots[0].head.col + 3, layout.heads.row)));
 }
 
@@ -70,7 +71,8 @@ fn the_playing_row_the_loop_and_the_songs_end_are_drawn() {
     let x = layout.lanes_px().right() - 40;
     assert_eq!(bench.screen.get(x, layout.px_of(10.0)), Some(theme.live));
     let word = layout.px(layout.slots[0].clips).x;
-    assert!((word..word + 8).all(|x| bench.screen.get(x, layout.px_of(10.0)) != Some(theme.live)), "it does not run through a sign");
+    let through = (word..word + 8).any(|x| bench.screen.get(x, layout.px_of(10.0)) == Some(theme.live));
+    assert!(!through, "it does not run through a sign");
     assert_eq!(bench.screen.get(x, layout.px_of(24.0)), Some(theme.dim));
     let left = layout.px(layout.ruler).x + 1;
     assert_eq!(bench.screen.get(left, layout.px_of(12.0)), Some(theme.live));
