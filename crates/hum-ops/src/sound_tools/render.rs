@@ -57,7 +57,7 @@ pub(super) fn tool() -> Tool {
     }
 }
 
-fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
+pub(super) fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
     let args = Args::new(arguments, &[&ARGS[..], &MINE[..]].concat())?;
     let overwrite = args.flag("overwrite")? == Some(true);
     let looped = args.flag("loop")? == Some(true);

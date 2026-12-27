@@ -52,7 +52,7 @@ pub(super) fn whole_path(ws: &Workspace, path: &str) -> Result<PathBuf, String> 
     base.map(|base| base.join(path)).ok_or_else(|| "The open song has no folder yet, so give a whole path that begins with /.".to_owned())
 }
 
-fn open_run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
+pub(super) fn open_run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
     let args = Args::new(arguments, &["path", "discard"])?;
     let path = args.text("path")?.filter(|path| !path.is_empty()).map(|path| whole_path(ws, path)).transpose()?;
     if ws.is_dirty() && args.flag("discard")? != Some(true) {
@@ -79,7 +79,7 @@ fn open_run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
     Ok(cut(text, "the other warnings are of the same kind"))
 }
 
-fn save_run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
+pub(super) fn save_run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
     let args = Args::new(arguments, &["path", "overwrite"])?;
     let path = args.text("path")?.filter(|path| !path.is_empty()).map(|path| whole_path(ws, path)).transpose()?;
     if path.is_none() && ws.file().is_none() {

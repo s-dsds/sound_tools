@@ -26,9 +26,31 @@ fn a_kit_puts_each_sample_on_a_key_where_it_sounds_as_it_is() {
     assert!(text.starts_with("3 samples on keys from C-3.\n\nsampler \"Kit\", instrument 01\n"), "{text}");
     assert!(text.contains("\n   1  \"Kick\"  C-3, root C-3\n   2  \"Snare\"  C#3, root C#3\n   3  \"Break\"  D-3, root D-3"), "{text}");
     let read = call(&mut ws, "instrument_set", json!({"machine": "kit"}));
-    assert!(text.ends_with(&read), "with nothing to change it only shows: {read}");
+    assert!(text.contains(&read), "with nothing to change it only shows: {read}");
     assert_eq!(ws.undo().as_deref(), Some("New sampler"));
     assert_eq!(ws.song().machines.len(), 1);
+}
+
+#[test]
+fn a_new_sampler_goes_where_it_is_told() {
+    let folder = Folder::new();
+    let mut ws = with_samples(&folder);
+    let gains = |ws: &Workspace, name: &str| {
+        let song = ws.song();
+        let id = super::super::names::machine(song, name).unwrap().id;
+        let gain = |cable: &hum_song::Cable| if let hum_song::CableKind::Audio { gain, .. } = cable.kind { (20.0 * gain.log10()).round() } else { 0.0 };
+        song.cables_out_of(id).map(|cable| (song.machine(cable.to).unwrap().name.clone(), gain(cable))).collect::<Vec<_>>()
+    };
+    let template = ws.link().template("clap", "test.echo").unwrap();
+    ws.edit("Add", |song| Ok(song.add_plugin("Drum Bus", template.plugin, template.ports, template.params, (0, 0))?)).unwrap();
+    call(&mut ws, "instrument_set", json!({"machine": "Kit", "kit": ["Kick"], "to": "\"Drum Bus\" gain=-3dB, Master gain=-12dB"}));
+    assert_eq!(gains(&ws, "Kit"), [("Drum Bus".to_owned(), -3.0), ("Master".to_owned(), -12.0)]);
+    assert_eq!(ws.undo().as_deref(), Some("New sampler"));
+    call(&mut ws, "instrument_set", json!({"machine": "Kit", "kit": ["Kick"], "to": ["Drum Bus"]}));
+    call(&mut ws, "instrument_set", json!({"machine": "Lone Kit", "kit": ["Kick"], "to": "none"}));
+    assert_eq!((gains(&ws, "Kit"), gains(&ws, "Lone Kit")), (vec![("Drum Bus".to_owned(), 0.0)], vec![]));
+    assert!(refused(&mut ws, "instrument_set", json!({"machine": "New", "kit": ["Kick"], "to": "Drum Buss"})).contains("Did you mean \"Drum Bus\""));
+    assert!(refused(&mut ws, "instrument_set", json!({"machine": "Kit", "to": "Master"})).contains("cable_set"));
 }
 
 #[test]

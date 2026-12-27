@@ -61,6 +61,24 @@ fn every_tool_says_what_it_does_within_the_limits() {
 }
 
 #[test]
+fn a_change_is_a_step_of_a_tool_and_is_refused_for_an_older_song() {
+    let folder = Folder::new();
+    let mut ws = with_break(&folder);
+    assert!(ws.undo_steps().iter().all(|step| step.by == crate::Hand::Tool));
+    let old = ws.revision();
+    ws.edit("Title", |song| Ok(song.title = "Mine".into())).unwrap();
+    let kit = |revision: u64| json!({"machine": "Kit", "kit": ["Break"], "expect_revision": revision});
+    let why = refused(&mut ws, "instrument_set", kit(old));
+    assert!(why.contains("\"Title\" by the user") && why.contains(&format!("expect_revision={}", old + 1)), "{why}");
+    let text = call(&mut ws, "instrument_set", kit(old + 1));
+    assert!(text.ends_with(&format!("\n\nrevision {}", ws.revision())), "{text}");
+    for tool in super::tools().iter().filter(|tool| tool.effect != crate::Effect::Reads) {
+        assert!(refused(&mut ws, tool.name, json!({"expect_revision": 1})).contains("not 1"), "{}", tool.name);
+        assert!(tool.schema["properties"].get("expect_revision").is_some(), "{}", tool.name);
+    }
+}
+
+#[test]
 fn every_operation_and_its_arguments_are_in_the_schema() {
     let tools = super::tools();
     let edit = tools.iter().find(|tool| tool.name == "sample_edit").unwrap();

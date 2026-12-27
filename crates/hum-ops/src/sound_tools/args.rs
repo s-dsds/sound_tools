@@ -16,7 +16,8 @@ impl<'a> Args<'a> {
             _ => return Err("The arguments are an object, like {\"sample\": \"Break\"}.".to_owned()),
         };
         for name in values.into_iter().flat_map(|values| values.keys()) {
-            if !known.contains(&name.as_str()) {
+            // What a change expects is looked at before the tool is called.
+            if !known.contains(&name.as_str()) && name != "expect_revision" {
                 let near = nearest(name, known.iter().copied(), 1);
                 let hint = near.first().map(|near| format!("Did you mean \"{near}\"? ")).unwrap_or_default();
                 return Err(format!("There is no argument \"{}\". {hint}The arguments are: {}.", short(name), known.join(", ")));

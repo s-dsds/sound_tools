@@ -52,7 +52,7 @@ struct Wanted {
     lane: Option<(String, f64)>,
 }
 
-fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
+pub(super) fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
     let args = Args::new(arguments, &["files", "raw"])?;
     let raw = raw(&args)?;
     let files = args.list("files").filter(|files| !files.is_empty());

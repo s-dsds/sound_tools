@@ -175,6 +175,11 @@ pub fn change(ws: &mut Workspace, args: &Args, label: &str, work: impl FnOnce(&m
     Ok(page(&text, 1, "").into())
 }
 
+/// The same as [`check_revision`] for a tool that reads its arguments in its own way.
+pub fn check_revision_in(ws: &Workspace, arguments: &Value) -> Result<(), String> {
+    check_revision(ws, &Args { all: arguments.as_object() })
+}
+
 pub fn check_revision(ws: &Workspace, args: &Args) -> Result<(), String> {
     let (Some(wanted), now) = (args.number("expect_revision")?, ws.revision()) else { return Ok(()) };
     if wanted == now as f64 {
