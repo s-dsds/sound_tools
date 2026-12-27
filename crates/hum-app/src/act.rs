@@ -6,6 +6,7 @@ use crate::keys::{self, Global};
 use crate::question::{Answer, Intent, Question};
 use hum_link::Play;
 use hum_ops::{Deed, RenderTo};
+use hum_song::Song;
 use hum_ui::{Action, FileRequest, Session, Which};
 use std::path::PathBuf;
 
@@ -207,6 +208,7 @@ impl App {
             Deed::SaveSong(_) => After::Saved,
             _ => After::Nothing,
         };
+        let before = self.ws.song().clone();
         let (perform, ws) = (&mut self.perform, &mut self.ws);
         let done = guard(|| perform(ws, deed, progress)).unwrap_or_else(|why| Err(format!("That went wrong: {why}")));
         self.session.settle(self.ws.song());
@@ -220,10 +222,24 @@ impl App {
                     After::New => self.begin_song(None),
                     After::Opened(path) => self.begin_song(Some(path)),
                     After::Saved => self.saved(then),
-                    After::Nothing => {}
+                    After::Nothing => self.take_up(&before),
                 }
             }
             Err(why) => self.say(if why.trim().is_empty() { "That did not work.".into() } else { why }),
+        }
+    }
+
+    /// What a deed added to the song is what one goes on with: the screens show it, and the keys play it.
+    fn take_up(&mut self, before: &Song) {
+        let (song, session) = (self.ws.song(), &mut self.session);
+        if let Some(sample) = song.samples.iter().find(|sample| before.sample(sample.id).is_none()) {
+            session.sample = Some(sample.id);
+        }
+        if let Some(made) = song.instruments.iter().find(|made| before.instrument(made.number).is_none()) {
+            (session.instrument, session.machine, session.cable) = (made.number, Some(made.machine), None);
+        }
+        if let Some(pattern) = song.patterns.iter().find(|pattern| before.pattern(pattern.id).is_none()) {
+            session.pattern = Some(pattern.id);
         }
     }
 
@@ -236,6 +252,15 @@ impl App {
         let Session { octave, step, velocity, follow, horizontal, .. } = self.session;
         self.session = Session { octave, step, velocity, follow, horizontal, ..Session::default() };
         self.session.settle(self.ws.song());
+        // The machine view would go on looking at the place where the boxes of the other song were.
+        let watching = self.front == Which::Machines;
+        if watching {
+            self.front(|view, ctx| view.leave(ctx));
+        }
+        self.views.renew(Which::Machines);
+        if watching {
+            self.front(|view, ctx| view.enter(ctx));
+        }
         self.remember(path);
     }
 
