@@ -46,6 +46,7 @@ fn edits_reach_the_audio_thread_and_undo_takes_them_back() {
     assert_eq!(core.add_layer(Layer::wave(Wave::Saw)), Some(0));
     let program = core.take_program().expect("published");
     assert!(program.samples[0].is_some() && core.take_program().is_none());
+    assert_eq!(program.instrument.name, "Saw", "called after its first layer");
     assert!(core.take_news().dirty);
     core.edit_layer(0, |l| l.gain = 99.0);
     assert_eq!(core.instrument().layers[0].gain, 36.0, "brought into range");

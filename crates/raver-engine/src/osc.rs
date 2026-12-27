@@ -248,11 +248,9 @@ impl Line {
         self.at
     }
 
-    /// The same as taking the next `n`.
+    /// As far as after taking the next `n`.
     pub fn skip(&mut self, n: usize) {
-        for _ in 0..n {
-            self.next();
-        }
+        self.at += n as f64 * self.step;
     }
 }
 

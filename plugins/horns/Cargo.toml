@@ -1,0 +1,33 @@
+[package]
+name = "horns"
+description = "Horn section plugin: trumpet, trombone and tenor saxophone, modelled, for ska, rocksteady, dub and funk."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[features]
+default = []
+# Standalone editor window for development and screenshots.
+dev = ["ui-kit/snapshot"]
+
+[[bin]]
+name = "horns-dev"
+required-features = ["dev"]
+
+[dependencies]
+ui-kit = { path = "../../crates/ui-kit" }
+horns-engine = { path = "../../crates/horns-engine" }
+dsp-kit = { path = "../../crates/dsp-kit" }
+plugin-kit = { path = "../../crates/plugin-kit", features = ["gui"] }
+clack-plugin = { workspace = true }
+clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "note-ports", "gui"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+clack-host = { version = "0.2.0", default-features = false, features = ["clack-plugin"] }
+clack-extensions = { workspace = true, features = ["clack-host"] }

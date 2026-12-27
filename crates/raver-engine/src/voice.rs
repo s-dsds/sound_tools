@@ -9,7 +9,7 @@ use crate::filter::{self, Filter};
 use crate::matrix::{self, source, target};
 use crate::osc::{self, Bus, Cross, Line, Member, Wave, SPAN};
 use crate::params::{self, on, osc as at_osc, Values, COPIES, OSCS};
-use crate::shape::{chance, wander, Env, EnvShape, Glide, LfoShape, Path, Turns};
+use crate::shape::{chance, exp2, wander, Env, EnvShape, Glide, LfoShape, Path, Turns};
 use crate::Note;
 
 /// Frames between two looks at envelopes, LFOs and parameters.
@@ -138,6 +138,10 @@ pub struct Voice {
     filters: [Filter; 2],
     drives: [Drive; 2],
     drive: drive::Setting,
+    /// What the filter and the distortion were last set to: kind, cutoff, resonance and drive, and
+    /// kind, drive, tone and mix.
+    filter_for: Option<((filter::Kind, f32, f32, f32), filter::Setting)>,
+    drive_for: Option<(drive::Kind, f32, f32, f32)>,
     /// For drawing.
     pub cutoff: f32,
 }
@@ -183,6 +187,8 @@ impl Voice {
             filters: Default::default(),
             drives: Default::default(),
             drive: drive::Setting::default(),
+            filter_for: None,
+            drive_for: None,
             cutoff: 0.0,
         }
     }
@@ -317,7 +323,7 @@ impl Voice {
         for n in 0..params::LFOS {
             let shape = LfoShape::of(v, n);
             if shape.mode == 0 {
-                let faster = if n == 0 { 2f64.powf(f64::from(sums[target::LFO1_SPEED])) } else { 1.0 };
+                let faster = if n == 0 { exp2(f64::from(sums[target::LFO1_SPEED])) } else { 1.0 };
                 self.turns[n] += shape.hz(common.bpm) * faster * f64::from(ms) / 1000.0;
             }
         }
@@ -343,8 +349,11 @@ impl Voice {
         self.lines.left.aim_or_jump(side(turn.cos()), steps);
         self.lines.right.aim_or_jump(side(turn.sin()), steps);
         let kind = if params::index(v, params::DIST_PLACE) == 0 { drive::Kind::ALL[params::index(v, params::DIST).min(3)] } else { drive::Kind::Off };
-        let rate = common.rate * common.over as f64;
-        self.drive = drive::Setting::new(kind, v[params::DIST_DRIVE] + sums[target::DIST], v[params::DIST_TONE], v[params::DIST_MIX], rate);
+        let asked = (kind, v[params::DIST_DRIVE] + sums[target::DIST], v[params::DIST_TONE], v[params::DIST_MIX]);
+        if self.drive_for != Some(asked) {
+            self.drive_for = Some(asked);
+            self.drive = drive::Setting::new(asked.0, asked.1, asked.2, asked.3, common.rate * common.over as f64);
+        }
     }
 
     fn pitches(&mut self, common: &Common, pitch: f32, sums: &matrix::Sums, steps: usize) {
@@ -354,7 +363,7 @@ impl Voice {
         let detune = f64::from((v[params::DETUNE] + sums[target::DETUNE]).clamp(0.0, 200.0));
         if count != self.copies || detune != self.detune {
             for i in 0..count {
-                self.ratios[i] = 2f64.powf(osc::place(i, count) * detune / 1200.0);
+                self.ratios[i] = exp2(osc::place(i, count) * detune / 1200.0);
             }
         }
         let spread = v[params::SPREAD];
@@ -369,7 +378,7 @@ impl Voice {
         (self.detune, self.spread) = (detune, spread);
         self.wide |= count > 1 && spread > 0.0;
 
-        let hz = |semitones: f32| 440.0 * 2f64.powf((f64::from(semitones) - 69.0) / 12.0) / rate;
+        let hz = |semitones: f32| 440.0 * exp2((f64::from(semitones) - 69.0) / 12.0) / rate;
         // Old hardware is never quite in tune, and never stays where it was.
         let wandering = 0.1 * v[params::DRIFT];
         let slow = self.ms * 0.0006;
@@ -417,14 +426,14 @@ impl Voice {
             + v[params::FILTER_KEY] * (self.glide.now() - 60.0) / 12.0
             + v[params::FILTER_VEL] * 5.0 * (self.velocity - 1.0)
             + sums[target::CUTOFF];
-        self.cutoff = (v[params::CUTOFF] * 2f32.powf(octaves)).clamp(12.0, 22_000.0);
-        let to = filter::Setting::new(
-            self.filter_kind(v),
-            f64::from(self.cutoff),
-            v[params::RESO] + sums[target::RESO],
-            v[params::FILTER_DRIVE] + sums[target::FILTER_DRIVE],
-            common.rate * common.over as f64,
-        );
+        self.cutoff = (v[params::CUTOFF] * exp2(f64::from(octaves)) as f32).clamp(12.0, 22_000.0);
+        let asked = (self.filter_kind(v), self.cutoff, v[params::RESO] + sums[target::RESO], v[params::FILTER_DRIVE] + sums[target::FILTER_DRIVE]);
+        // Where nothing moves there is nothing to work out.
+        let to = match self.filter_for {
+            Some((known, setting)) if known == asked => setting,
+            _ => filter::Setting::new(asked.0, f64::from(asked.1), asked.2, asked.3, common.rate * common.over as f64),
+        };
+        self.filter_for = Some((asked, to));
         if steps == 0 {
             self.lines.filter = to;
         } else {
@@ -510,9 +519,7 @@ impl Voice {
             self.filters[1] = self.filters[0];
             self.drives[1] = self.drives[0];
         }
-        for _ in 0..n {
-            self.lines.filter.step(&self.lines.filter_step);
-        }
+        self.lines.filter.skip(&self.lines.filter_step, n);
         for i in 0..n {
             let amp = self.lines.amp.next() as f32;
             let (l, r) = (self.lines.left.next() as f32, self.lines.right.next() as f32);
