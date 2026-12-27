@@ -3,7 +3,8 @@
 use super::args::{change, changes, Args, Done};
 use super::read;
 use crate::text::names::in_quotes;
-use crate::text::song_in::{self, read_loop, read_marker, set_song};
+use crate::text::settings::{read_loop, read_marker, set_song};
+use crate::text::song_in;
 use crate::text::song_out;
 use crate::toolbox::{Effect, Reply, Tool};
 use crate::Workspace;

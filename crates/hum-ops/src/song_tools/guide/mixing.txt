@@ -24,7 +24,7 @@ Values between two points go in a line that sounds even; "hold" stays until the 
 
 ONE KNOB THAT MOVES MANY
 A macro machine has eight knobs. modulation_set ties a knob to parameters, each by its own rule:
-  modulation_set source=Heat.Filter targets=
+  modulation_set source=Heat.Filter text=
     Bass.Cutoff  0%=200Hz 75%=1kHz 100%=8kHz
     Echo.Mix     0%=0% 50%=10% 100%=60%
     Bass.Drive   0%=40% 100%=0%          (the other way around)

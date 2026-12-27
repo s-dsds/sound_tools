@@ -5,7 +5,7 @@
 //! * [`units`] and [`value`]: gains, times, rows, and the values of parameters in their own words.
 //! * [`head`], [`grid`], [`pattern`] and [`strokes`]: the text of a pattern.
 //! * [`points`] and [`sequence`]: curves over time, and lanes of clips.
-//! * [`song_out`] and [`song_in`]: the text of a whole song.
+//! * [`song_out`], [`song_in`] and [`settings`]: the text of a whole song.
 //!
 //! What is written here reads back as the same song. Reading is forgiving where that cannot mislead.
 
@@ -18,6 +18,7 @@ pub(crate) mod names;
 pub(crate) mod pattern;
 pub(crate) mod points;
 pub(crate) mod sequence;
+pub(crate) mod settings;
 pub(crate) mod song_in;
 pub(crate) mod song_out;
 pub(crate) mod strokes;

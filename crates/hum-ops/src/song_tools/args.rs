@@ -175,7 +175,7 @@ pub fn change(ws: &mut Workspace, args: &Args, label: &str, work: impl FnOnce(&m
     Ok(page(&text, 1, "").into())
 }
 
-fn check_revision(ws: &Workspace, args: &Args) -> Result<(), String> {
+pub fn check_revision(ws: &Workspace, args: &Args) -> Result<(), String> {
     let (Some(wanted), now) = (args.number("expect_revision")?, ws.revision()) else { return Ok(()) };
     if wanted == now as f64 {
         return Ok(());

@@ -178,6 +178,11 @@ pub fn end(song: &Song, raw: &str) -> Result<End, String> {
 }
 
 impl End {
+    /// Whether it can mean this port: it does if it names none.
+    pub fn fits(&self, song: &Song, side: PortSide, port: u16) -> bool {
+        self.port.is_none() || self.port(song, side) == Ok(port)
+    }
+
     /// The number of the port on one side of the machine, from 0; the first if none is named.
     pub fn port(&self, song: &Song, side: PortSide) -> Result<u16, String> {
         let Some(port) = &self.port else { return Ok(0) };

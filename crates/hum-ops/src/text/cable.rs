@@ -1,7 +1,7 @@
 //! Cables as lines: `Drums -> Room  gain=-14dB pan=-0.3`, `Hub -> Bass  notes keys=C-3..B-4 transpose=+12`, and
 //! `Heat."Knob 1" -> Bass.Cutoff  0%=200Hz 75%=1kHz 100%=8kHz`, where one parameter moves another through a curve.
 
-use super::find::{self, cable_name, End};
+use super::find::{self, cable_name, machine_name, End};
 use super::names::{cut, setting, short, words};
 use super::units::{parse_number, read_gain, read_key, read_pan, show_gain, show_key};
 use super::value::{Scale, Voice};
@@ -206,6 +206,13 @@ fn put_wire(song: &mut Song, line: &CableLine, from: &End, to: &End) -> Result<(
             song.mute_cable(id, muted)?;
         }
         return Ok((id, there.is_none()));
+    }
+    for (id, side, why) in [(from.machine, PortSide::AudioOut, "gives no sound"), (to.machine, PortSide::AudioIn, "takes no sound")] {
+        if !has(id, side) {
+            let role = if has(id, PortSide::NoteIn) { ": it makes its own from notes" } else { "" };
+            let role = if side == PortSide::AudioIn { role } else { "" };
+            return Err(format!("{} {why}{role}. machine_read shows the inputs and outputs of a machine.", machine_name(song, id)));
+        }
     }
     let ports = (from.port(song, PortSide::AudioOut)?, to.port(song, PortSide::AudioIn)?);
     let is_it = |cable: &&Cable| {

@@ -9,7 +9,7 @@
 //! curve Bass.Cutoff 00=20% 3F=80%
 //! ```
 
-use super::find::{param_label, target, target_name};
+use super::find::{target, target_name};
 use super::grid::{row_name, shown_by_itself};
 use super::head::{needs_four_digits, track_name, voices, At, Columns};
 use super::names::{cut, setting, short, split, unquote, without_comment, words};
@@ -196,12 +196,15 @@ impl Reader<'_> {
         }
         let row = read_row(label, self.rows()?)?;
         self.rows_seen.push(label.to_owned());
-        let cells = cells.trim_start_matches([':', ' ']);
-        let cells = cells.strip_prefix('|').unwrap_or(cells);
+        let cells = cells.strip_prefix([':', '|']).unwrap_or(cells).trim();
         let places = self.grid()?;
         let mut texts = split(cells, '|');
+        // A frame around the cells is no cell.
         while texts.len() > places.len() && texts.last().is_some_and(|text| text.is_empty()) {
             texts.pop();
+        }
+        if texts.len() == places.len() + 1 && texts[0].is_empty() {
+            texts.remove(0);
         }
         if texts.len() > places.len() {
             return Err(format!("Row {label} has {} cells, but the head names {}.", texts.len(), super::units::count(places.len(), "column")));
@@ -573,9 +576,4 @@ pub fn column_names(song: &Song, id: PatternId, places: &[At]) -> Vec<String> {
         Column::Param(param) => target_name(song, param.target),
     };
     places.iter().map(name).collect()
-}
-
-/// `Cutoff`: for a sentence that names the machine already.
-pub fn param_word(song: &Song, target: hum_song::ParamTarget) -> String {
-    song.machine(target.machine).map_or_else(String::new, |machine| param_label(machine, target.param))
 }

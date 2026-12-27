@@ -68,8 +68,16 @@ pub fn read_head(text: &str) -> Result<LaneHead<'_>, String> {
     Ok(head)
 }
 
-/// Writes the text of one lane into the song; `make` always makes a new one. After an error the song is half changed.
-pub fn write_lane(song: &mut Song, voice: &mut dyn Voice, head: &LaneHead, body: &[Line], fill: Fill, make: bool) -> Result<LaneId, String> {
+/// Writes the text of one lane into the song; `make` always makes a new one. Answers the lane and where the text ends.
+/// After an error the song is half changed.
+pub fn write_lane(
+    song: &mut Song,
+    voice: &mut dyn Voice,
+    head: &LaneHead,
+    body: &[Line],
+    fill: Fill,
+    make: bool,
+) -> Result<(LaneId, f64), String> {
     let there = find::lane(song, &head.name).ok().filter(|_| !make);
     let id = match there {
         Some(id) => id,
@@ -98,7 +106,7 @@ pub fn write_lane(song: &mut Song, voice: &mut dyn Voice, head: &LaneHead, body:
     for (number, item) in items.chain(body).filter(|(_, item)| !item.is_empty()) {
         write_item(song, voice, id, item, &mut cursor).map_err(|why| if number > 0 { format!("Line {number}: {why}") } else { why })?;
     }
-    Ok(id)
+    Ok((id, cursor))
 }
 
 const ITEM: &str = "In a lane stand patterns (Beat, Beat x4, Beat len=6, at b17 Beat), rests (rest 4, rest 2 bars), audio clips \

@@ -23,8 +23,10 @@ impl Voice for &mut dyn Link {
 }
 
 /// Nobody to ask: numbers stay numbers.
+#[cfg(test)]
 pub struct Silent;
 
+#[cfg(test)]
 impl Voice for Silent {
     fn say(&mut self, _: ParamTarget, _: f64) -> Option<String> {
         None

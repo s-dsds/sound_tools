@@ -9,7 +9,7 @@ use crate::text::units::{bar_in_words, clock, count, number};
 use crate::text::{cable, song_out};
 use crate::toolbox::{Effect, Reply, Tool};
 use crate::Workspace;
-use hum_song::{CableKind, ClipContent, Machine, MachineKind, Pattern, PortSide, Song};
+use hum_song::{CableKind, ClipContent, Machine, MachineKind, Pattern, Song};
 use serde_json::{json, Value};
 
 const PARTS: [&str; 9] = ["overview", "machines", "cables", "instruments", "patterns", "samples", "sequence", "automation", "all"];
@@ -127,15 +127,6 @@ pub fn kind_in_words(machine: &Machine) -> String {
         MachineKind::Tape => "tape".into(),
         MachineKind::Macro => "macro".into(),
         MachineKind::Master => "master".into(),
-    }
-}
-
-/// `sound` for what makes it from notes, `effect` for what changes it.
-pub fn role(machine: &Machine) -> &'static str {
-    match machine.kind {
-        MachineKind::Plugin(_) if !machine.ports.side(PortSide::AudioIn).is_empty() && machine.ports.note_in.is_empty() => "effect",
-        MachineKind::Plugin(_) => "plays notes",
-        _ => "built in",
     }
 }
 

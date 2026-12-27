@@ -13,11 +13,6 @@ fn shape_named(word: &str) -> Option<Shape> {
     }
 }
 
-pub fn read_shape(word: &str) -> Result<Shape, String> {
-    let wrong = || format!("\"{}\" is not a shape: line (straight to the next point), hold (stays, then jumps) or smooth.", short(word, 30));
-    shape_named(word).ok_or_else(wrong)
-}
-
 pub fn show(points: &[Point], mut at: impl FnMut(f64) -> String, mut value: impl FnMut(f32) -> String) -> String {
     let word = |point: &Point| {
         let shape = match point.shape {

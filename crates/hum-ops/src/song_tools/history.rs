@@ -1,6 +1,6 @@
 //! `history`: what was done, and taking it back.
 
-use super::args::{reads, Args};
+use super::args::{changes, check_revision, Args};
 use crate::toolbox::{Effect, Reply, Tool};
 use crate::{Hand, Step, Workspace};
 use serde_json::{json, Value};
@@ -13,7 +13,7 @@ pub fn tool() -> Tool {
                       that the user made on the screen, so that their work is not lost. action=list shows the last steps, who made them and the \
                       revision before each; to_revision goes back to the song as it was at that revision. Example: action=undo steps=2."
             .into(),
-        schema: reads(
+        schema: changes(
             json!({
                 "action": {"type": "string", "enum": ["list", "undo", "redo"], "default": "list"},
                 "steps": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 1, "description": "How many"},
@@ -44,6 +44,7 @@ fn run(ws: &mut Workspace, value: &Value) -> Result<Reply, String> {
     if action == "list" {
         return Ok(list(ws, steps.unwrap_or(20) as usize).into());
     }
+    check_revision(ws, &args)?;
     let undo = action == "undo";
     let steps = match target {
         Some(_) if !undo => return Err("to_revision goes with action=undo.".into()),

@@ -5,10 +5,17 @@
 
 pub(crate) mod args;
 mod build;
+mod cables;
 mod guide;
 mod history;
+mod machine_read;
+mod machines;
+mod pattern_edit;
+mod pattern_manage;
 mod patterns;
+mod play;
 mod read;
+mod sequence;
 mod warn;
 
 use crate::toolbox::Tool;
@@ -19,8 +26,21 @@ pub fn tools() -> Vec<Tool> {
         read::tool(),
         build::build_tool(),
         build::set_tool(),
+        machines::types_tool(),
+        machine_read::tool(),
+        machines::add_tool(),
+        machines::set_tool(),
+        machines::remove_tool(),
+        cables::set_tool(),
+        cables::remove_tool(),
+        cables::modulation_tool(),
         patterns::read_tool(),
         patterns::write_tool(),
+        pattern_edit::tool(),
+        pattern_manage::tool(),
+        sequence::write_tool(),
+        sequence::automation_tool(),
+        play::tool(),
         history::tool(),
     ]
 }

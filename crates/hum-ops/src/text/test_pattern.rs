@@ -173,6 +173,15 @@ fn a_line_is_a_melody_with_lengths_volumes_and_note_offs() {
 }
 
 #[test]
+fn a_word_is_repeated_by_a_number_behind_it() {
+    let (mut song, id) = song();
+    put(&mut song, id, "line Bass step=2 once  D-3 x3 | F-3*2 X2", Mode::Merge).unwrap();
+    assert_eq!(hits(&song, id, 0, 0), "00:D-3:.. 02:D-3:.. 04:D-3:.. 06:F-3:.. 0A:F-3:..");
+    assert!(put(&mut song, id, "line Bass x2 D-3", Mode::Merge).unwrap_err().contains("there is none"));
+    assert!(put(&mut song, id, "line Bass D-3 x99999999999999999999", Mode::Merge).unwrap_err().contains("too many"));
+}
+
+#[test]
 fn chords_take_columns_side_by_side_and_leave_no_voice_hanging() {
     let (mut song, id) = song();
     put(&mut song, id, "line Bass step=4  C-5+D#5+G-5/50 C-5+F-5 A-4 ===", Mode::Merge).unwrap();

@@ -3,7 +3,7 @@
 //! * `hits Drums:2 D-3 step=2  ..X...X.`: one sound, a mark for every `step` rows. `X` is loud, `x` less, `o` a ghost,
 //!   `1` to `9` are tenths, `.` is nothing, `-` ends the note, `^` cuts it. `R=D-3/60/Q82` gives a letter a meaning.
 //! * `line Bass step=2  D-3*3 F-3/60 . ===`: a melody, or values: one word for every `step` rows, `*3` for one that
-//!   lasts three steps, `C-5+E-5+G-5` for a chord in columns side by side.
+//!   lasts three steps, `x3` behind one that is played three times, `C-5+E-5+G-5` for a chord in columns side by side.
 //!
 //! Both fill the pattern from `at` on (its first row) and start again until its end, unless `once` or `to` ends them.
 
@@ -241,6 +241,24 @@ fn split_length(word: &str) -> Result<(&str, f64), String> {
     Ok((what, length.ok_or_else(|| format!("\"{}\": behind the * stands for how many steps it lasts, like D-3*4.", short(word, 40)))?))
 }
 
+/// The words of a line, with those that `x4` repeats.
+fn steps<'a>(body: &[&'a str]) -> Result<Vec<&'a str>, String> {
+    const MOST: usize = 65_536;
+    let mut all: Vec<&str> = Vec::new();
+    for word in body.iter().filter(|word| **word != "|") {
+        let times = word.strip_prefix(['x', 'X']).filter(|digits| !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()));
+        let Some(times) = times else {
+            all.push(word);
+            continue;
+        };
+        let last = *all.last().ok_or_else(|| format!("\"{word}\" repeats the word before it, and there is none."))?;
+        let times = times.parse::<usize>().ok().filter(|times| (1..=MOST).contains(times) && all.len() + times <= MOST);
+        let times = times.ok_or_else(|| format!("\"{}\" are too many.", short(word, 20)))?;
+        all.extend(std::iter::repeat_n(last, times - 1));
+    }
+    Ok(all)
+}
+
 /// What a word of a melody does.
 enum Tone {
     Hold,
@@ -280,7 +298,7 @@ fn read_tone(word: &str) -> Result<Tone, String> {
 fn read_melody(columns: &mut Columns, name: &str, body: &[&str], settings: &Settings) -> Result<Strokes, String> {
     let mut events = Vec::new();
     let mut at = 0.0;
-    for word in body.iter().filter(|word| **word != "|") {
+    for word in steps(body)? {
         let (what, length) = split_length(word)?;
         events.push(Event { at, length, what: read_tone(what)? });
         at += length;
@@ -353,7 +371,7 @@ fn read_values(columns: &mut Columns, voice: &mut dyn Voice, name: &str, body: &
     let mut scale = Scale::new(columns.song, voice, target)?;
     let mut events = Vec::new();
     let mut time = 0.0;
-    for word in body.iter().filter(|word| **word != "|") {
+    for word in steps(body)? {
         let (what, length) = split_length(word)?;
         let cell = Some(what).filter(|what| !what.chars().all(|c| c == '.' || c == '_'));
         let cell = cell.map(|what| read_value(&mut scale, what)).transpose()?;

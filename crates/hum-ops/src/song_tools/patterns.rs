@@ -4,8 +4,9 @@ use super::args::{change, changes, page, reads, Args, Done};
 use crate::text::find::{self, new_name, pattern_name};
 use crate::text::grid::{self, View};
 use crate::text::head::select;
-use crate::text::names::{list, unquote};
+use crate::text::names::{list, unquote, without_comment};
 use crate::text::pattern::{self, column_names, lines, Line, Mode};
+use crate::text::song_in::{pattern_settings, PatternSettings};
 use crate::text::song_out::pattern_head;
 use crate::text::units::{bar_in_words, count, number, read_rows};
 use crate::toolbox::{Effect, Reply, Tool};
@@ -115,6 +116,7 @@ pub fn write_tool() -> Tool {
                 "text": {"type": "string", "description": "Grid, hits and line, in any mixture"},
                 "rows": {"type": "integer", "minimum": 1, "maximum": MAX_ROWS, "description": "Its length, in decimal. A new pattern has 64 (4 bars at 4 rows in a beat); another stays as it is"},
                 "lpb": {"type": "integer", "minimum": 0, "maximum": 255, "description": "Rows in a beat for this pattern alone, like 8 for fast rolls; 0 takes the song's"},
+                "from": {"type": "string", "description": "Begin with a copy of this pattern; the text then changes the copy"},
                 "mode": {"type": "string", "enum": ["merge", "replace"], "default": "merge", "description": "merge keeps the cells that the text leaves out; replace empties the named columns first"}
             }),
             &["pattern", "text"],
@@ -125,44 +127,59 @@ pub fn write_tool() -> Tool {
     }
 }
 
-/// Without the first and last line that `pattern_read` and the song text put around a grid.
-fn inner(text: &str) -> Vec<Line<'_>> {
+/// The lines between the first and last one that `pattern_read` and the song text put around a grid, and what the first
+/// one says besides the name.
+fn inner(text: &str) -> Result<(PatternSettings, Vec<Line<'_>>), String> {
     let mut lines = lines(text);
-    let is_head = |line: &Line| line.1.trim().to_lowercase().starts_with("pattern ");
-    if let Some(at) = lines.iter().position(|line| !line.1.trim().is_empty()).filter(|&at| is_head(&lines[at])) {
-        lines.remove(at);
+    let mut settings = PatternSettings::default();
+    if let Some(at) = lines.iter().position(|line| !line.1.trim().is_empty()) {
+        let (number, first) = lines[at];
+        let first = without_comment(first);
+        if first.get(..8).is_some_and(|word| word.eq_ignore_ascii_case("pattern ")) {
+            settings = pattern_settings(&first[8..]).map_err(|why| format!("Line {number}: {why}"))?.1;
+            lines.remove(at);
+        }
     }
     lines.retain(|line| !line.1.trim().eq_ignore_ascii_case("end"));
-    lines
+    Ok((settings, lines))
 }
 
 fn run_write(ws: &mut Workspace, value: &Value) -> Result<Reply, String> {
-    let args = Args::new(value, &["pattern", "text", "rows", "lpb", "mode"])?;
+    let args = Args::new(value, &["pattern", "text", "rows", "lpb", "from", "mode"])?;
     let name = args.need("pattern", "Beat")?;
     let text = args.text("text")?.unwrap_or_default();
-    let rows = args.whole("rows", 1, MAX_ROWS)?;
-    let lpb = args.whole("lpb", 0, 255)?;
+    let (head, body) = inner(&text)?;
+    let rows = args.whole("rows", 1, MAX_ROWS)?.or(head.rows);
+    let lpb = args.whole("lpb", 0, 255)?.or(head.lpb.map(u32::from));
+    let from = args.text("from")?.or(head.from);
     let mode = if args.choice("mode", &["merge", "replace"], "merge")? == "replace" { Mode::Replace } else { Mode::Merge };
     change(ws, &args, &format!("Write {}", unquote(&name)), |ws| {
         ws.edit_linked("Write", |song, mut link| {
             let there = find::pattern(song, &name).ok();
+            let copy = from.as_deref().map(|from| find::pattern(song, from)).transpose()?.and_then(|from| song.pattern(from)).cloned();
             let id = match there {
                 Some(id) => id,
                 None => song.add_pattern(&new_name(&name), rows.unwrap_or(64), &[])?,
             };
-            if let (Some(rows), Some(_)) = (rows, there) {
-                song.edit_pattern(id, |pattern| pattern.resize(rows))?;
+            let pattern = song.pattern_mut(id).ok_or("the pattern is gone")?;
+            if let Some(copy) = &copy {
+                (pattern.rows, pattern.lpb) = (copy.rows, copy.lpb);
+                (pattern.tracks, pattern.curves) = (copy.tracks.clone(), copy.curves.clone());
+            }
+            if let Some(rows) = rows {
+                pattern.resize(rows)?;
             }
             if let Some(lpb) = lpb {
                 song.pattern_mut(id).ok_or("the pattern is gone")?.lpb = lpb as u8;
             }
-            let written = pattern::write(song, &mut link, id, &inner(&text), mode)?;
+            let written = pattern::write(song, &mut link, id, &body, mode)?;
             let pattern = song.pattern(id).ok_or("the pattern is gone")?;
             let what = if there.is_none() { "Made" } else { "Wrote" };
+            let copied = copy.map_or(String::new(), |copy| format!(" from {}", pattern_name(song, copy.id)));
             let made = if written.made.is_empty() { String::new() } else { format!(" New: {}.", list(&written.made)) };
             let columns = column_names(song, id, &written.places);
             let into = if columns.is_empty() { String::new() } else { format!(" in {}", list(&columns)) };
-            let what = format!("{what} pattern {}: {}{into}.{made}", pattern_name(song, id), count(written.cells, "cell"));
+            let what = format!("{what} pattern {}{copied}: {}{into}.{made}", pattern_name(song, id), count(written.cells, "cell"));
             let view = View { places: Some(written.places).filter(|places| !places.is_empty()), ..View::default() };
             let state = format!("{}\n{}", head_line(song, pattern), grid::show(song, &mut link, pattern, &view));
             Ok(Done { what, warnings: written.warnings, state })

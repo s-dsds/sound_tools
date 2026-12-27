@@ -1,6 +1,9 @@
 //! The tools as somebody calls them who sees nothing but their answers.
 
+mod edits;
+mod machines;
 mod patterns;
+mod sequence;
 mod song;
 
 use crate::text::samples::rich;

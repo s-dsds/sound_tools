@@ -1,0 +1,51 @@
+# A short piece of drum and bass, written the way an assistant would: machines first, then patterns, then the form.
+# Run by tests/assistant.
+
+@song_set title="Two Step Sketch" bpm=174
+@expect tempo 174
+
+@machine_add
+Drums type=Pads sound="Break Room" to="Master gain=-7dB, Room gain=-18dB"
+Bass type=Raver sound="Dark Reese" "Filter Drive"=35% to="Master gain=-9dB"
+Stab type=Raver sound="Minor Stab" to="Master gain=-16dB, Echo gain=-10dB"
+Room type=Dubwise sound="Drum Room" Mix=100% to="Master gain=-4dB"
+Echo type=Dubwise sound="Echo Chamber" Mix=100% to="Master gain=-6dB"
+@expect Added Drums with instrument 01, Bass with instrument 02, Stab with instrument 03, Room and Echo
+
+# One knob for the bass and its echo: each goes its own way.
+@modulation_set source=Heat.Open value=20%
+Bass.Cutoff 0%=200Hz 75%=1kHz 100%=6kHz
+"Bass"."Filter Drive" 0%=20% 100%=70%
+Echo.Volume 0%=-12dB 100%=0dB
+@expect Made macro Heat and knob Heat.Open
+
+@pattern_write pattern=Beat rows=64
+hits Drums   C-3  X.........X..... X.........X..X..
+hits Drums:2 D-3  ....X.......X..o ....X..o....X.oo
+hits Drums:3 F#3 step=2  XxXxXxXo
+line Bass vol=70  F#3*10 F#3*6 | A-3*4 . . F#3*2 E-3*4 C#3*4
+@expect Made pattern Beat
+
+@pattern_write pattern="Beat Turn" from=Beat
+row: Drums:2
+3A: D-3 v40
+3C: D-3 v7F Q82
+3E: D-3 v7F Q82
+
+@pattern_write pattern=Stabs rows=128
+row: Stab | Heat.Open
+00: F#4 v60 | 20%~
+02: === | 
+40: A-4 v60 |
+42: === |
+7F: | 100%
+
+@pattern_edit pattern=Beat op=humanize columns="Drums:2, Drums:3" amount=12
+
+@sequence_write mode=all
+lane Drums: rest 4 bars, Beat x3, "Beat Turn", Beat x3, "Beat Turn"
+lane Stabs: Stabs x4
+lane Automation
+
+@automation_write target="Stab -> Echo" lane=Automation
+@expect points

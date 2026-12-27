@@ -61,3 +61,27 @@ fn replacing_empties_the_named_columns_only() {
     let old = 2 + 4;
     assert_eq!(song.patterns[0].note_count(), 1 + old, "the snare and the bass stay");
 }
+
+#[test]
+fn a_pattern_can_begin_as_a_copy_and_the_head_of_a_text_counts() {
+    let mut bench = Bench::small();
+    let (answer, song) = bench.change("pattern_write", json!({"pattern": "Beat 2", "from": "beat", "text": "row: Drums:2\n0E: D-3"}));
+    assert_eq!((song.patterns[2].rows, song.patterns[2].note_count()), (16, song.patterns[0].note_count() + 1));
+    assert!(answer.contains("Made pattern \"Beat 2\" from Beat: 1 cell in Drums:2."), "{answer}");
+    let (_, song) = bench.change("pattern_write", json!({"pattern": "Half", "text": "pattern Half rows=8 lpb=2 ; as it was read\nhits Drums C-3 X...\nend"}));
+    assert_eq!((song.patterns[3].rows, song.patterns[3].lpb, song.patterns[3].note_count()), (8, 2, 2));
+    assert!(bench.refused("pattern_write", json!({"pattern": "X", "from": "Baet", "text": "row: Bass"})).contains("Did you mean Beat"));
+    assert!(bench.refused("pattern_write", json!({"pattern": "X", "text": "pattern X rows=many\nrow: Bass"})).starts_with("Line 1:"));
+}
+
+#[test]
+fn a_frame_of_bars_around_the_cells_does_no_harm() {
+    let mut bench = Bench::small();
+    let text = "| row | Drums | Bass |\n| 00 | C-3 | |\n04: | D-3\n08 | | F-3 |\n0C: | E-3 | G-3 |";
+    let (_, song) = bench.change("pattern_write", json!({"pattern": "P", "rows": 16, "text": text}));
+    let column = |track: usize| {
+        let Column::Notes(notes) = &song.patterns[2].tracks[track].columns[0] else { panic!("notes") };
+        notes.cells.iter().enumerate().filter(|(_, cell)| !cell.is_empty()).map(|(row, cell)| format!("{row:X}:{}", cell.note)).collect::<Vec<_>>().join(" ")
+    };
+    assert_eq!((column(0), column(1)), ("0:C-3 C:E-3".to_owned(), "4:D-3 8:F-3 C:G-3".to_owned()));
+}
