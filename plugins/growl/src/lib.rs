@@ -1,6 +1,7 @@
 //! Growl: a bass synth for drum'n'bass, dubstep and brostep.
 //!
 //! * [`params`]: the engine's parameter table as the host sees it.
+//! * [`sounds`]: the presets, for hosts that list them themselves.
 //! * [`core`]: state shared between host, audio thread and editor; undo; presets; background work.
 //! * [`processor`]: the audio thread.
 //! * [`editor`]: the window.
@@ -12,6 +13,7 @@ pub mod core;
 pub mod editor;
 pub mod params;
 pub mod processor;
+mod sounds;
 
 use crate::core::{Core, MAX_PATCH_BYTES, RATE_KEY, RATE_KEY_NAMES};
 use crate::editor::Editor;
@@ -30,6 +32,7 @@ use clack_plugin::plugin::features::{INSTRUMENT, STEREO, SYNTHESIZER};
 use clack_plugin::prelude::*;
 use clack_plugin::stream::{InputStream, OutputStream};
 use plugin_kit::gui::Gui;
+use plugin_kit::sounds::{PluginSounds, Shelf, SoundsAsPresets};
 use std::ffi::CStr;
 use std::io::{Read, Write};
 use std::sync::Arc;
@@ -51,7 +54,9 @@ impl Plugin for GrowlPlugin {
             .register::<PluginNoteName>()
             .register::<PluginParams>()
             .register::<PluginState>()
-            .register::<PluginGui>();
+            .register::<PluginGui>()
+            .register::<PluginSounds>()
+            .register::<SoundsAsPresets>();
     }
 }
 
@@ -92,7 +97,7 @@ impl DefaultPluginFactory for GrowlPlugin {
             core.set_waker(Some(Box::new(move || waker.wake())));
             Editor::new(core)
         });
-        Ok(MainThread { shared, host, gui })
+        Ok(MainThread { shared, host, gui, shelf: Shelf::default() })
     }
 }
 
@@ -107,6 +112,7 @@ pub struct MainThread<'a> {
     shared: &'a Shared<'a>,
     host: HostMainThreadHandle<'a>,
     gui: Gui<Editor>,
+    shelf: Shelf<core::PresetId>,
 }
 
 impl<'a> PluginMainThread<'a, Shared<'a>> for MainThread<'a> {
@@ -122,6 +128,9 @@ impl<'a> PluginMainThread<'a, Shared<'a>> for MainThread<'a> {
             if let Some(note_names) = self.shared.host.get_extension::<HostNoteName>() {
                 note_names.changed(&self.host);
             }
+        }
+        if core.take_presets_changed() {
+            plugin_kit::sounds::refresh(self);
         }
         if core.take_state_dirty() {
             if let Some(state) = self.shared.host.get_extension::<HostState>() {

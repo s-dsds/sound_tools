@@ -2,7 +2,7 @@
 //! sounds come in the take one is in, one's own as they were saved.
 
 use super::history::{split, Origin};
-use super::{lock, Core, PresetId};
+use super::{lock, Core, PresetError, PresetId};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use string_engine::{factory_patches, factory_take, takes, Patch};
@@ -41,6 +41,17 @@ impl Core {
         drop(history);
         self.after_change();
         true
+    }
+
+    /// Loads factory sound `index` in take `take` as one undo step: a click on the preset by somebody who is in that
+    /// take. The sound stays as it is if there is no such one.
+    pub fn load_take(&self, index: usize, take: usize) -> Result<(), PresetError> {
+        if index >= factory_patches(self.kind).len() || take >= self.kind.takes().len().max(1) {
+            return Err(PresetError::NotFound);
+        }
+        self.liked.store(take, Ordering::Relaxed);
+        self.replace(factory_take(self.kind, index, take).clone(), Some(PresetId::Factory(index)));
+        Ok(())
     }
 
     /// The take that one is in, for the next sound.

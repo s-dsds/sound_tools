@@ -43,6 +43,7 @@ pub(super) struct Shared {
     pub audio_ports_rescan: AtomicU32,
     pub note_ports_rescan: AtomicU32,
     pub note_names: AtomicBool,
+    pub sounds: AtomicBool,
     pub state_dirty: AtomicBool,
     pub latency: AtomicBool,
     /// Parameter id and flags.
@@ -92,6 +93,7 @@ impl Shared {
             audio_ports_rescan: AtomicU32::new(0),
             note_ports_rescan: AtomicU32::new(0),
             note_names: no(),
+            sounds: no(),
             state_dirty: no(),
             latency: no(),
             cleared: Mutex::default(),
