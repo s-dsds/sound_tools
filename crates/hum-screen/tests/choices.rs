@@ -149,6 +149,30 @@ fn a_menu_shows_its_shortcuts_and_stays_on_the_screen() {
 }
 
 #[test]
+fn a_menu_keeps_inside_the_clip_and_one_longer_than_that_shows_the_part_around_what_is_selected() {
+    let mut s = screen(320, 160);
+    s.push_clip(hum_screen::Rect::new(0, 16, 320, 128));
+    menu().draw(&mut s, T, 0, 9);
+    assert_eq!(s.find("Render pattern").unwrap().1, 3, "its frame ends where the clip does");
+    s.pop_clip();
+    s.clear(T.background);
+    s.push_clip(hum_screen::Rect::new(0, 16, 320, 96));
+    let mut long = Menu::new((0..12).map(|i| MenuItem::new(&format!("Item {i}"), i)));
+    long.draw(&mut s, T, 0, 0);
+    assert!(s.find("Item 0").is_some() && s.find("Item 3").is_some() && s.find("Item 4").is_none(), "{}", s.dump_text());
+    assert!(s.find("↓").is_some() && s.find("↑").is_none());
+    long.key(&key("End"));
+    s.clear(T.background);
+    long.draw(&mut s, T, 0, 0);
+    assert!(s.find("Item 11").is_some() && s.find("Item 7").is_none() && s.find("↑").is_some());
+    let (x, y) = s.find_px("Item 9").unwrap();
+    long.mouse(&MouseEvent::down(x + 4, y + 8));
+    assert_eq!(long.mouse(&MouseEvent::up(x + 4, y + 8)), Reply::Chosen(9));
+    long.mouse(&MouseEvent { kind: MouseKind::Wheel { x: 0.0, y: 1.0 }, ..MouseEvent::moved(x + 4, y + 8) });
+    assert_eq!(long.selected(), Some(8), "the wheel walks through it");
+}
+
+#[test]
 fn a_menu_is_used_with_the_mouse() {
     let mut m = menu();
     let mut s = screen(320, 160);

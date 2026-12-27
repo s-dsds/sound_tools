@@ -458,8 +458,9 @@ impl MenuBox {
     fn draw(&mut self, screen: &mut Screen, theme: &Theme, cursor: (i32, i32)) {
         let width = menu_cols(group_label("").chars().count(), 0);
         let (col, row) = self.at.unwrap_or((cursor.0 + 4, cursor.1 + 1));
+        let seen = screen.clip_cells();
         let col = col.min(screen.cols() - width).max(0);
-        let row = row.min(screen.rows() - GROUPS.len() as i32 - 2).max(0);
+        let row = row.min(seen.bottom() - GROUPS.len() as i32 - 2).max(seen.row);
         self.groups.draw(screen, theme, col, row);
         if let Some((group, commands)) = &mut self.open {
             let sub = commands_of(GROUPS[*group], |_| false).1;
