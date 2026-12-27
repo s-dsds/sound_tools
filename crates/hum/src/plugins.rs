@@ -2,7 +2,7 @@
 
 use crate::command::{say, Args, Command, Stop};
 use crate::pieces::{self, PLUGINS, RATE};
-use hum_link::{Happened, Link, PluginChoice};
+use hum_link::{Link, PluginChoice};
 use hum_song::Ports;
 use plugin_host::Kind;
 
@@ -19,9 +19,7 @@ its ports a plugin has to be loaded, which can take a moment.",
 };
 
 fn run(args: &Args) -> Result<(), Stop> {
-    let mut engine = pieces::engine(args, RATE)?;
-    let mut news = Vec::new();
-    engine.happened(&mut news);
+    let (mut engine, failed) = pieces::engine(args, RATE)?;
     let found = engine.plugins();
     for choice in &found {
         // One by one, so that the last line names the culprit should one of them take the program down.
@@ -31,7 +29,6 @@ fn run(args: &Args) -> Result<(), Stop> {
             Err(why) => format!("    cannot be loaded: {why}"),
         });
     }
-    let failed: Vec<String> = news.into_iter().filter_map(|one| if let Happened::Message(why) = one { Some(why) } else { None }).collect();
     let folders = pieces::plugin_folders(args);
     let folders = folders.iter().map(|folder| folder.display().to_string()).collect::<Vec<_>>().join(", ");
     let count = match found.len() {

@@ -40,6 +40,12 @@ fn the_list_is_that_of_the_window() {
     names.sort();
     names.dedup();
     assert_eq!(names.len(), listed.len(), "every name is there once");
+    let mut headings: Vec<_> = listed.iter().map(|sound| &sound.1).collect();
+    headings.dedup();
+    let count = headings.len();
+    headings.sort();
+    headings.dedup();
+    assert_eq!(headings.len(), count, "the sounds of one group stand together");
     let current = plugin.current_sound().unwrap();
     assert_eq!(listed[current].0, sound(&plugin).name, "the one a new instance starts with");
     println!("Raver: {} sounds: {}", listed.len(), listed.iter().map(|s| s.0.as_str()).collect::<Vec<_>>().join(", "));
