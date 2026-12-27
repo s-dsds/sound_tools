@@ -274,6 +274,18 @@ fn the_menu_runs_a_command_and_so_does_its_key_from_anywhere_in_it() {
     assert!(!h.view_captures());
 }
 
+#[test]
+fn a_key_of_the_program_closes_what_is_open_to_choose_from_but_no_text() {
+    let mut h = one(1000);
+    for open in ["Esc", "Ctrl+P"] {
+        keys(&mut h, open);
+        assert!(h.view_captures(), "{open} opens nothing");
+        assert!(hum_ui::View::close_menu(&mut h.view) && !h.view_captures(), "{open} stays open");
+    }
+    keys(&mut h, "Alt+M");
+    assert!(!hum_ui::View::close_menu(&mut h.view) && h.view_captures());
+}
+
 trait Captures {
     fn view_captures(&self) -> bool;
 }

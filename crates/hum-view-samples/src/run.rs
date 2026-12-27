@@ -101,6 +101,11 @@ impl SamplesView {
             Cmd::Flatter => self.taller(1.0 / ZOOM),
             Cmd::Channels => self.both = !self.both,
             Cmd::Units => self.beats = !self.beats,
+            Cmd::Numbers => {
+                if !self.turn_page(false) {
+                    ctx.say("All the numbers are on the screen");
+                }
+            }
             Cmd::SelectAll => self.place.select(0..frames, frames),
             Cmd::SelectNone => self.place.deselect(),
             Cmd::SelectSlice => self.place.select(self.slice_at(self.place.cursor), frames),
