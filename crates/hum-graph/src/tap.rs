@@ -118,10 +118,11 @@ impl TapWriter {
 
     fn put(&mut self, now: u64, frames: impl ExactSizeIterator<Item = [f32; 2]>) {
         let Feed::Sound(writer, start) = &mut self.feed else { return };
-        writer.push_all(frames);
+        // Before the frames, so that whoever sees a frame also finds this.
         if start.load(Ordering::Relaxed) == NOT_YET {
             start.store(now, Ordering::Release);
         }
+        writer.push_all(frames);
         self.fed = true;
     }
 
