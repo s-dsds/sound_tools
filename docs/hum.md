@@ -85,7 +85,7 @@ one plays meanwhile.
 | Ctrl+Shift+N, Ctrl+Shift+P | Add a note column, a parameter column |
 | Alt+H, Alt+T | Which parts of a column are shown; fold the track |
 | Ctrl+R | Render to a sample |
-| Alt+R | Write what is played into the pattern while it runs |
+| Alt+R | Rec: write what is played into the pattern, see [MIDI keyboards](#midi-keyboards) |
 
 ### Machines and cables (F4)
 
@@ -154,6 +154,24 @@ side: time runs down as in a tracker, or to the right.
 | V, Shift+Enter, Y | Add an envelope; a point at the cursor; the shape after it |
 | L, Shift+L | Loop the block or the clip; loop on or off |
 | K, J | Set a marker; go to the next one |
+
+## MIDI keyboards
+
+Hum listens to every MIDI device, also to one that is plugged in later. The setup screen (F12 twice) lists them; Enter or a
+click switches one off, and it stays off the next time. Other programs find Hum as the MIDI port `Hum` and can send to it.
+
+What is played goes to the instrument in hand, with its velocity. Pitch bend, controllers, the pedal and pressure go to the
+same plugin, which does with them what it does; Hum itself does not tie a knob to a controller. To send a keyboard elsewhere,
+add a "MIDI in" machine (F4, Insert) and draw a notes cable from it to an instrument or a note hub: then its notes go there
+and no longer to the instrument in hand. In the panel it can be told to listen to one device only.
+
+With Rec on (Alt+R) the pattern editor writes down what is played:
+
+- While the pattern in view plays, each note goes into the row in which you heard it, on the track of the cursor. If it
+  came later than the row, the delay column says by how much (80 is half a row). Letting go writes a note off. What the
+  buffer of the sound card holds back is taken off; the delay of a sound server or of the loudspeakers is not known to Hum.
+- While nothing plays, a note goes to the cursor, which moves on by the step (Alt+N). The end of a note is not written.
+- Notes that are struck together go into note columns side by side. If the track has too few, new ones are made.
 
 ## Rendering and recording
 
