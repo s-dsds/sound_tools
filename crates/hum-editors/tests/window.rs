@@ -285,6 +285,18 @@ fn a_window_destroyed_behind_our_back_is_reported_and_can_be_opened_again() {
 }
 
 #[test]
+fn what_was_asked_of_a_window_that_was_already_gone_is_no_error() {
+    let Some(mut desk) = desk(GOOD) else { return };
+    let window = desk.open_panel(1, "One");
+    desk.x.destroy_window(window).unwrap().check().unwrap();
+    desk.editors.hear(1, desk.plugins.get_mut(&1).unwrap(), &Notice::EditorShow(true));
+    desk.editors.set_owner(Some(desk.root));
+    // Looks for errors.
+    desk.rest();
+    assert_eq!(desk.events(), [Event::Closed(1)]);
+}
+
+#[test]
 fn a_plugin_that_is_gone_or_replaced_leaves_no_window_behind() {
     let Some(mut desk) = desk(GOOD) else { return };
     let (first, second) = (desk.open_panel(1, "One"), desk.open_panel(2, "Two"));

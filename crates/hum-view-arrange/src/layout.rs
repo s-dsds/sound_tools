@@ -117,7 +117,8 @@ impl Layout {
             let lines = if shown(lane) { LINES.min(room - cols) } else { 0 };
             let clips = Cells { col, cols: cols - 1, ..body };
             let head = Cells { cols: cols + lines - 1, ..heads };
-            slots.push(Slot { index, id: lane.id, head: Cells { col, ..head }, clips, lines: Cells { col: col + cols, cols: lines, ..body } });
+            let beside = Cells { col: col + cols, cols: lines, ..body };
+            slots.push(Slot { index, id: lane.id, head: Cells { col, ..head }, clips, lines: beside });
             col += cols + lines;
         }
         let heads = Cells { col: body.col, cols: body.cols, ..heads };
