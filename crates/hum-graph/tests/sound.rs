@@ -194,6 +194,27 @@ fn what_is_not_a_number_goes_no_further() {
 }
 
 #[test]
+fn numbers_too_great_for_their_sum_reach_neither_a_device_nor_the_sound_card() {
+    let greatest = Arc::new(Mutex::new(0.0f32));
+    let seen = greatest.clone();
+    let through = act(move |block| {
+        let mut seen = seen.lock().unwrap();
+        for i in 0..block.frames {
+            *seen = seen.max(block.inputs[0][0][i].abs());
+            block.outputs[0].iter_mut().for_each(|channel| channel[i] = 1e38);
+        }
+        Status::Continue
+    });
+    // Each of them is a number, the two together are none, except in the frames where one of them is quiet.
+    let loud = source(|frame, _| if frame % 5 == 0 { 1.0 } else { f32::MAX });
+    let song = layout(&[1, 2, 3], &[(1, 3), (2, 3), (3, MASTER)]);
+    let mut rig = Rig::of(&song, vec![(1, loud), (2, constant(f32::MAX)), (3, through)]);
+    rig.remote.set_level(10.0);
+    assert_eq!(rig.play(300)[1], [0.0; 300], "the level alone can also be too much");
+    assert_eq!(*greatest.lock().unwrap(), f32::MAX);
+}
+
+#[test]
 fn the_level_turns_what_arrives_at_the_master() {
     let mut rig = Rig::of(&layout(&[1], &[(1, MASTER)]), vec![(1, numbers())]);
     rig.remote.set_level(0.5);
@@ -252,6 +273,14 @@ fn a_long_block_reaches_the_devices_in_pieces_that_know_their_time() {
         (88, 612, time(512.0), vec![87, 87]),
     ];
     assert_eq!(*pieces.lock().unwrap(), expected);
+}
+
+#[test]
+fn a_graph_made_for_blocks_of_no_length_plays_all_the_same() {
+    let mut rig = Rig::with(Settings { max_frames: 0, ..Settings::new(RATE, 256) });
+    rig.apply(&layout(&[1], &[(1, MASTER)]));
+    rig.remote.put(NodeId(1), numbers());
+    assert_eq!(rig.play(5)[0], numbers_from(0, 5, 0));
 }
 
 #[test]

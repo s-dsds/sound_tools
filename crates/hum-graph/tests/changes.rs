@@ -4,7 +4,7 @@ mod common;
 
 use common::*;
 use hum_graph::*;
-use plugin_host::{Block, Device, Status, Transport};
+use plugin_host::{Block, Device, Event, EventKind, Status, Transport};
 use std::sync::{Arc, Mutex};
 
 /// The greatest step of a full sine of 440 Hz, and of something that moves by all of its level in the time of a ramp.
@@ -125,6 +125,18 @@ fn a_node_with_other_ports_keeps_its_device() {
 }
 
 #[test]
+fn a_device_that_fails_is_still_known_to_fail_when_its_node_gets_other_ports() {
+    let mut song = layout(&[1], &[]);
+    let mut rig = Rig::of(&song, vec![(1, act(|_| Status::Failed))]);
+    rig.play(100);
+    song.nodes[0].audio_out = 2;
+    rig.apply(&song);
+    rig.play(100);
+    assert!(rig.remote.is_failing(NodeId(1)));
+    assert_eq!(rig.messages.len(), 1, "it was said before");
+}
+
+#[test]
 fn a_device_comes_back_as_itself_after_one_last_call() {
     let (log, mut addresses) = (Log::default(), Vec::new());
     let mut rig = Rig::of(&layout(&[1, 2, 3], &[(1, MASTER)]), vec![]);
@@ -191,7 +203,7 @@ fn a_device_sent_before_the_first_frame_is_there_from_the_first_frame_on() {
     rig.apply(&layout(&[1, 2], &[(1, MASTER)]));
     rig.remote.put(NodeId(2), device);
     // Its node has been sent, but no block has been played yet.
-    rig.send(2, plugin_host::Event::note_on(0, 60, 1.0));
+    rig.send(2, Event::note_on(0, 60, 1.0));
     assert_eq!(rig.play(300)[0], numbers_from(0, 300, 0));
     assert_eq!((rig.back.len(), seen.lock().unwrap().len()), (1, 1));
 }
@@ -214,6 +226,39 @@ fn what_is_sent_behind_a_change_that_takes_time_waits_for_it() {
     assert!(step(out) < 0.0043, "{}", step(out));
     assert_eq!(*log.lock().unwrap(), [(2, "plays"), (2, "stops"), (3, "plays")]);
     assert_eq!(rig.back.len(), 2);
+}
+
+#[test]
+fn events_for_a_node_that_is_still_to_come_are_played_with_its_first_frame() {
+    // Plays 1 until it has faded out, and gives 2 a note and more long before 2 is there.
+    let heard = |block: usize, ports: u16| {
+        let mut rig = Rig::of(&layout(&[1], &[(1, MASTER)]), vec![(1, constant(1.0))]);
+        rig.play(256);
+        let (device, seen) = witness();
+        let mut next = layout(&[2], &[]);
+        rig.apply(&next);
+        // A second plan right behind, in which the node may need other buffers.
+        next.nodes[0].audio_out = ports;
+        rig.apply(&next);
+        rig.remote.put(NodeId(2), device);
+        rig.block = block;
+        // One in the first block, one shortly before the change, one behind it. The song's place is old news by then.
+        let kinds = [Event::note_on(0, 60, 1.0).kind, EventKind::Transport(Transport::default()), Event::param(0, 1, 0.5).kind];
+        let events = [(3, kinds[0]), (3, kinds[1]), (200, kinds[2]), (250, Event::note_off(0, 60).kind)];
+        for at in (0..512).step_by(block) {
+            for (frame, kind) in events.iter().filter(|(frame, _)| (at..at + block).contains(frame)) {
+                rig.send(2, Event::new((frame - at) as u32, *kind));
+            }
+            rig.play(block);
+        }
+        assert_eq!(rig.remote.lost(), Lost::default());
+        let seen = seen.lock().unwrap().clone();
+        assert_eq!(seen, [(256 + 240, kinds[2]), (256 + 240, kinds[0]), (256 + 250, events[3].1)], "in blocks of {block}");
+    };
+    for block in [512, 256, 64, 16] {
+        heard(block, 1);
+        heard(block, 2);
+    }
 }
 
 #[test]
@@ -302,4 +347,22 @@ fn a_graph_that_is_taken_apart_gives_all_its_devices_back_stopped() {
     numbers.sort();
     assert_eq!(numbers, [(1, 1), (2, 2), (3, 1), (4, 2)]);
     assert_eq!(log.lock().unwrap().iter().filter(|(_, what)| *what == "stops").count(), 4);
+}
+
+#[test]
+fn devices_that_never_left_the_remote_come_back_when_the_graph_is_gone() {
+    let log = Log::default();
+    let mut rig = Rig::of(&layout(&[1], &[]), vec![]);
+    // More than the queue holds, so that some of them wait in the remote.
+    (0..2000).for_each(|number| rig.remote.put(NodeId(1), Marked::new(number, 1.0, &log)));
+    let number = |device: Box<dyn NodeDevice>| device.downcast::<Marked>().ok().unwrap().number;
+    let mut numbers: Vec<u32> = rig.graph.dismantle().into_iter().map(|(_, device)| number(device)).collect();
+    // And one that is sent when it is too late.
+    rig.remote.put(NodeId(1), Marked::new(2000, 1.0, &log));
+    while let Some(Message::Device { device, .. }) = rig.remote.receive() {
+        numbers.push(number(device));
+    }
+    assert_eq!(numbers, (0..2001).collect::<Vec<_>>());
+    assert_eq!(log.lock().unwrap().len(), 2001, "all of them stopped");
+    assert_eq!(rig.remote.pending(), 0);
 }
