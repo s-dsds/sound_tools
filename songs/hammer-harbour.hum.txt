@@ -263,7 +263,7 @@ line Lead:2 step=2 to=40  F-5/60 . F-5/48 E-5/50 D-5/58 D-5/44 C-5/50 . | D-5/5A
 line Lead:2 step=2 at=40  F-5/62 . F-5/4A E-5/52 D-5/58 D-5/44 F-5/54 . | A#5/66*3 A#5/4C F-5/58*2 A-5/54 . | A#5/62 . A-5/58 . G-5/56 . D-5/4C G-5/52 | E-5/5E*2 E-5/4C G-5/54 A-5/66*3 ===
 
 @pattern_write pattern="Siren" rows=64
-line Siren step=30 once D-5/70 ===
+line Siren step=60 once D-5/70 ===
 
 # ---- What plays when ---------------------------------------------------------------------------------------------------
 
@@ -340,6 +340,5 @@ Anvil."Colour Drive" 0%=0dB 50%=12dB 100%=36dB
 
 @song_set markers="b1 Slipway\nb17 Hammer\nb33 Claps\nb49 Harbour\nb65 \"Low Hammer\"\nb81 Riot\nb97 \"Tide Out\""
 
-# ---- Numbers, and the sound file: renders/hammer-harbour.wav next to this script ----------------------------------------
-@measure each=section tail=4
+# ---- The sound file: renders/hammer-harbour.wav next to this script. Its answer has the numbers of the whole song --------
 @render file=hammer-harbour.wav tail=4 overwrite=true
