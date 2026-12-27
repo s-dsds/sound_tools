@@ -1,16 +1,137 @@
-//! The machine view (F4): machines as boxes, cables between them, and an inspector for what is selected.
+//! The machine view (F4): machines as boxes, cables between them, and a panel for what is selected.
+//!
+//! * [`plane`]: where boxes and cables are in pixels, what is under the pointer, which box lies next to which.
+//! * `draw`, `keys`, `mouse`, `commands`: the plane on the screen and what one does there.
+//! * `inspector`: the panel at the right, as a list of lines, with the pictures of a cable.
+//! * `popup`, `connect`, `add`: menus, lists to choose from, new cables and new machines.
+//! * `levels`, `signal`, `strip`, `trace`, `curve`: what moves, and how it is drawn.
+//! * `graph`: changes of the song that take several of hum-song's steps.
 
-use hum_screen::input::KeyEvent;
-use hum_screen::{Align, Cells, Color, Screen};
-use hum_ui::{Ctx, HelpLine, View};
+mod add;
+mod commands;
+mod connect;
+mod curve;
+mod draw;
+mod graph;
+mod inspector;
+mod keys;
+mod levels;
+mod mouse;
+mod plane;
+mod popup;
+mod signal;
+mod strip;
+mod text;
+mod trace;
+
+use add::Working;
+use connect::Connect;
+use hum_link::{Happened, Point};
+use hum_screen::input::{KeyEvent, MouseEvent};
+use hum_screen::{Align, Border, Cells, Color, Screen};
+use hum_song::{CableId, CableKind, MachineId, ParamTarget, Song};
+use hum_ui::{Ctx, Held, HelpLine, View};
+use inspector::{Panel, Selected};
+use levels::Levels;
+use mouse::Drag;
+use plane::Plane;
+use popup::{Input, Popup};
+use signal::Signal;
+use strip::Strip;
+use trace::Trace;
+
+/// The slot of the engine's watches that this view uses.
+const SLOT: usize = 0;
+
+/// Which half of the view the keys go to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Zone {
+    #[default]
+    Plane,
+    Panel,
+}
 
 /// The machine view.
 #[derive(Default)]
-pub struct MachinesView {}
+pub struct MachinesView {
+    plane: Plane,
+    /// The boxes have been brought into sight once.
+    placed: bool,
+    focus: Zone,
+    panel: Panel,
+    popup: Option<Popup>,
+    connect: Option<Connect>,
+    drag: Drag,
+    working: Option<Working>,
+    held: Held,
+    clipboard: String,
+    levels: Levels,
+    signal: Signal,
+    strip: Strip,
+    trace: Trace,
+    /// The cable that the pictures show.
+    watched: Option<CableId>,
+    heard: Vec<[f32; 2]>,
+}
 
 impl MachinesView {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// What is selected. There is always something: the master, if nothing else.
+    fn selected(&self, ctx: &Ctx) -> Selected {
+        let song = ctx.song();
+        match ctx.session.cable.filter(|id| song.cable(*id).is_some()) {
+            Some(id) => Selected::Cable(id),
+            None => self.base(ctx),
+        }
+    }
+
+    /// The selected box, also while one of its cables is selected.
+    fn base(&self, ctx: &Ctx) -> Selected {
+        let song = ctx.song();
+        let id = ctx.session.machine.filter(|id| song.machine(*id).is_some());
+        Selected::Machine(id.unwrap_or(song.master().id))
+    }
+
+    fn select_machine(&mut self, ctx: &mut Ctx, id: MachineId) {
+        (ctx.session.machine, ctx.session.cable) = (Some(id), None);
+        if let Some(number) = graph::number_of(ctx.song(), id) {
+            ctx.session.instrument = number;
+        }
+        if let Some(place) = ctx.song().machine(id).map(|m| m.place).filter(|_| self.placed) {
+            self.plane.reveal(place);
+        }
+    }
+
+    /// Listens to the cable that is selected, and to no other.
+    fn watch(&mut self, ctx: &mut Ctx, song: &Song, selected: Selected) {
+        let cable = if let Selected::Cable(id) = selected { song.cable(id) } else { None };
+        if self.watched != cable.map(|c| c.id) {
+            self.watched = cable.map(|c| c.id);
+            self.signal.clear();
+            self.strip.clear();
+            self.trace.clear();
+            let sound = cable.filter(|c| matches!(c.kind, CableKind::Audio { .. }));
+            ctx.link().watch(SLOT, sound.map(|c| Point::Cable(c.id)));
+        }
+        self.levels.listen(song, ctx.ws.link(), self.watched, ctx.now);
+        match cable.map(|c| &c.kind) {
+            Some(CableKind::Audio { .. }) => {
+                self.heard.clear();
+                let link = ctx.ws.link();
+                link.scope(SLOT, &mut self.heard);
+                self.signal.feed(&self.heard, link.status().sample_rate);
+            }
+            Some(CableKind::Notes { .. }) => self.strip.feed(&self.levels.notes, ctx.now),
+            Some(CableKind::Control { knob, transfer, .. }) => {
+                let from = cable.map_or(song.master_id(), |c| c.from);
+                let input = levels::knob_now(song, ctx.ws.link(), ParamTarget { machine: from, param: *knob }).unwrap_or(0.0) as f32;
+                self.trace.feed(ctx.now, input, transfer.at(input));
+            }
+            None => {}
+        }
     }
 }
 
@@ -20,14 +141,84 @@ impl View for MachinesView {
     }
 
     fn draw(&mut self, ctx: &mut Ctx, screen: &mut Screen, area: Cells) {
-        screen.print_in(area.line(area.row + area.rows / 2), Align::Center, "Machines: not built yet", ctx.theme.dim, Color::NONE);
+        self.work(ctx);
+        let song = ctx.song().clone();
+        let selected = self.selected(ctx);
+        if self.connect.is_some_and(|c| song.machine(c.from).is_none() || c.to.is_some_and(|to| song.machine(to).is_none())) {
+            self.connect = None;
+        }
+        let (left, panel) = area.split_right(if area.cols >= 180 { 60 } else { 52 });
+        let (head, rest) = left.split_top(1);
+        let (plane, foot) = rest.split_bottom(1);
+        self.plane.area = screen.rect_of(plane);
+        if !self.placed {
+            self.placed = true;
+            self.show_all(&song);
+        }
+        self.watch(ctx, &song, selected);
+
+        self.draw_plane(ctx, screen, &song, selected);
+        self.draw_head(ctx, screen, head, &song);
+        self.draw_foot(ctx.theme, screen, foot);
+        self.draw_panel(ctx, screen, panel, selected);
+        if let Some(popup) = &mut self.popup {
+            popup.draw(screen, ctx.theme);
+        }
+        if let Some(working) = &mut self.working {
+            let text = working.text();
+            let cells = area.centered(text.chars().count() as i32 + 8, 3);
+            screen.fill_cells(cells, ' ', ctx.theme.text, ctx.theme.panel);
+            screen.frame(cells, Border::Double, None, ctx.theme.accent, ctx.theme.panel);
+            screen.print_in(cells.inset(1), Align::Center, &text, ctx.theme.text, Color::NONE);
+            working.drawn = true;
+        }
     }
 
-    fn key(&mut self, _ctx: &mut Ctx, _event: &KeyEvent) -> bool {
-        false
+    fn key(&mut self, ctx: &mut Ctx, event: &KeyEvent) -> bool {
+        self.answer(ctx, Input::Key(event)) || self.on_key(ctx, event)
+    }
+
+    fn mouse(&mut self, ctx: &mut Ctx, event: &MouseEvent, _area: Cells) -> bool {
+        if self.answer(ctx, Input::Mouse(event)) {
+            return true;
+        }
+        if self.mouse_over_panel(ctx, event) || self.panel.is_held() {
+            let selected = self.selected(ctx);
+            return self.panel_mouse(ctx, event, selected);
+        }
+        self.plane_mouse(ctx, event)
+    }
+
+    fn happened(&mut self, _ctx: &mut Ctx, what: &Happened) {
+        if let Happened::ShapeChanged(_) | Happened::StateChanged(_) = what {
+            self.panel.forget_sounds();
+        }
     }
 
     fn help(&self) -> Vec<HelpLine> {
-        Vec::new()
+        commands::help()
+    }
+
+    fn enter(&mut self, ctx: &mut Ctx) {
+        // The box of the instrument that the other views work with, unless one was chosen here before.
+        if ctx.session.machine.is_none() {
+            ctx.session.machine = ctx.song().instrument(ctx.session.instrument).map(|i| i.machine);
+        }
+    }
+
+    fn leave(&mut self, ctx: &mut Ctx) {
+        self.held.release_all(ctx.ws.link());
+        ctx.link().watch(SLOT, None);
+        self.watched = None;
+        (self.connect, self.popup, self.drag) = (None, None, Drag::None);
+    }
+
+    fn captures_keys(&self) -> bool {
+        self.popup.is_some()
+    }
+
+    /// Levels move all the time.
+    fn lively(&self, _ctx: &Ctx) -> bool {
+        true
     }
 }
