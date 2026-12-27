@@ -43,7 +43,8 @@ impl Screen {
             self.segment(pair[0], pair[1], thickness, i > 0 && thickness == 1, color);
             if i > 0 && thickness > 1 {
                 let half = (thickness - 1) / 2;
-                self.paint(Rect::new(pair[0].0.saturating_sub(half), pair[0].1.saturating_sub(half), thickness, thickness), color);
+                let (x, y) = pair[0];
+                self.paint(Rect::new(x.saturating_sub(half), y.saturating_sub(half), thickness, thickness), color);
             }
         }
     }

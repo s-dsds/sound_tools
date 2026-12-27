@@ -23,3 +23,15 @@ pub fn lit(screen: &Screen) -> Vec<(i32, i32)> {
     let all = (0..screen.height()).flat_map(|y| (0..screen.width()).map(move |x| (x, y)));
     all.filter(|(x, y)| screen.get(*x, *y) != Some(BG)).collect()
 }
+
+use hum_screen::input::{KeyEvent, Shortcut};
+
+/// `key("Ctrl+A")`: the key press of a shortcut.
+pub fn key(name: &str) -> KeyEvent {
+    name.parse::<Shortcut>().unwrap().event()
+}
+
+/// The key press of every character in turn.
+pub fn typed(text: &str) -> impl Iterator<Item = KeyEvent> + '_ {
+    text.chars().map(KeyEvent::typed)
+}

@@ -19,7 +19,8 @@ impl Image {
 
     /// A sprite in one colour, drawn as text: `#` is a pixel, anything else a hole.
     pub fn from_art(rows: &[&str], color: Color) -> Self {
-        let mut image = Self::filled(rows.iter().map(|row| row.chars().count()).max().unwrap_or(0) as i32, rows.len() as i32, Color::NONE);
+        let width = rows.iter().map(|row| row.chars().count()).max().unwrap_or(0);
+        let mut image = Self::filled(width as i32, rows.len() as i32, Color::NONE);
         for (y, row) in rows.iter().enumerate() {
             for (x, _) in row.chars().enumerate().filter(|(_, ch)| *ch == '#') {
                 image.px[y * image.w as usize + x] = color.bytes();

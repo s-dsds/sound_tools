@@ -5,6 +5,7 @@
 //! * [`Cells`]: a rectangle of cells, and ways to cut it up. Views lay themselves out with it.
 //! * [`Theme`]: the named colours everything is drawn in.
 //! * [`input`]: keys, mouse and shortcuts, without any windowing crate.
+//! * [`widgets`]: text field, list, menu, prompt and the like: state, `draw`, `key`, `mouse`.
 //!
 //! No window is needed for any of it. A view is drawn into a [`Screen`] and looked at as a PNG
 //! ([`Screen::save_png`]) or read as text: the screen remembers what was printed on it
@@ -21,6 +22,7 @@ mod screen;
 mod shapes;
 mod text;
 mod theme;
+pub mod widgets;
 
 pub use cells::{Cell, TextRun};
 pub use color::Color;

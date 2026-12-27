@@ -94,7 +94,8 @@ impl Screen {
         if bg.a == 255 {
             self.forget_labels(seen);
         }
-        let ((left, top), (right, bottom)) = (self.cell_under(seen.x, seen.y), self.cell_under(seen.right() - 1, seen.bottom() - 1));
+        let (left, top) = self.cell_under(seen.x, seen.y);
+        let (right, bottom) = self.cell_under(seen.right() - 1, seen.bottom() - 1);
         for row in top..=bottom {
             for col in left..=right {
                 self.put_glyph(Cells::new(col, row, 1, 1).pixels(self.font), col, row, ch, fg, bg);
