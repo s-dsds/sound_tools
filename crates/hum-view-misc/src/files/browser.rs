@@ -106,7 +106,7 @@ impl Browser {
         Self {
             purpose: Purpose::Open,
             title: String::new(),
-            folder: Folder::closed(),
+            folder: Folder::closed(PathBuf::new()),
             list: List::new(Vec::<ListItem>::new()),
             rows: Vec::new(),
             arrive_at: None,
@@ -506,7 +506,7 @@ impl Browser {
             self.used_folders.truncate(PLACES);
             // A place beside the last visit's folder may have been taken.
             if folder != self.folder.path {
-                self.folder = Folder { path: folder, ..Folder::closed() };
+                self.folder = Folder::closed(folder);
             }
         }
         Outcome::Chosen(path.to_owned(), self.raw_on.then_some(self.raw.format))
@@ -520,7 +520,7 @@ impl Browser {
         let path = self.resolve(name);
         match std::fs::create_dir(&path) {
             Ok(()) => self.go_beside(&path),
-            Err(why) if why.kind() == std::io::ErrorKind::AlreadyExists => ctx.say(format!("There is already a {name}")),
+            Err(why) if why.kind() == std::io::ErrorKind::AlreadyExists => ctx.say(format!("{name} is there already")),
             Err(why) => ctx.say(format!("No folder {name}: {}", plainly(&why))),
         }
     }

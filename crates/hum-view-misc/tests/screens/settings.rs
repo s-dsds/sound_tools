@@ -1,6 +1,4 @@
-mod common;
-
-use common::Folder;
+use crate::common::Folder;
 use hum_view_misc::Settings;
 use std::path::PathBuf;
 

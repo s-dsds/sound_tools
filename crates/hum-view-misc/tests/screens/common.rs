@@ -1,7 +1,9 @@
 //! What the tests of this crate share.
 #![allow(dead_code)]
 
+use hum_screen::input::{Key, Mods, MouseEvent};
 use hum_song::{Instrument, Machine, MachineId, MachineKind, NoteCell, NoteColumn, Note, Pattern, PatternId, PluginRef, Ports, Shown, Song, Track};
+use hum_ui::{Harness, View};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
@@ -12,6 +14,9 @@ pub struct Folder(pub PathBuf);
 impl Folder {
     pub fn new(name: &str) -> Self {
         static COUNT: AtomicUsize = AtomicUsize::new(0);
+        static HOME: std::sync::Once = std::sync::Once::new();
+        // No test looks into the user's home folder, not even by way of the place called Home.
+        HOME.call_once(|| std::env::set_var("HOME", "/nonexistent"));
         let count = COUNT.fetch_add(1, Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!("hum-misc-{}-{count}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
@@ -86,4 +91,75 @@ pub fn named(song: &Song) -> Vec<u8> {
         hum_song::Column::Notes(column) => column.cells.iter().map(|cell| cell.instrument).collect(),
         hum_song::Column::Param(_) => Vec::new(),
     }
+}
+
+/// Draws again and again, a little later each time, until nothing of the view moves or is still to come.
+pub fn settle<V: View>(h: &mut Harness<V>) {
+    for _ in 0..2000 {
+        h.now += 0.05;
+        h.draw();
+        if !h.with(|view, ctx| view.lively(ctx)) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    panic!("it never comes to rest:\n{}", h.text());
+}
+
+/// The row of the screen that this text is in.
+pub fn row_of<V: View>(h: &mut Harness<V>, text: &str) -> i32 {
+    match h.draw().find(text) {
+        Some((_, row)) => row,
+        None => panic!("\"{text}\" is not on the screen:\n{}", h.text()),
+    }
+}
+
+pub fn click_on<V: View>(h: &mut Harness<V>, text: &str) {
+    let (col, row) = h.draw().find(text).unwrap_or_else(|| panic!("\"{text}\" is not on the screen"));
+    h.click(col, row);
+}
+
+pub fn double_click_on<V: View>(h: &mut Harness<V>, text: &str) {
+    let (col, row) = h.draw().find(text).unwrap_or_else(|| panic!("\"{text}\" is not on the screen"));
+    let (x, y) = h.middle_of(col, row);
+    for clicks in 1..=2 {
+        h.mouse(MouseEvent::down(x, y).clicked(clicks));
+        h.mouse(MouseEvent::up(x, y).clicked(clicks));
+    }
+}
+
+/// The colour of the ground a text stands on.
+pub fn ground<V: View>(h: &mut Harness<V>, text: &str) -> hum_screen::Color {
+    let (col, row) = h.draw().find(text).unwrap_or_else(|| panic!("\"{text}\" is not on the screen"));
+    h.screen.cell(col, row).unwrap().bg
+}
+
+pub fn ctrl<V: View>(h: &mut Harness<V>, key: char) -> bool {
+    h.press_with(Mods::CTRL, Key::Char(key))
+}
+
+pub fn alt<V: View>(h: &mut Harness<V>, key: char) -> bool {
+    h.press_with(Mods::ALT, Key::Char(key))
+}
+
+/// A sound file: 16 bit, mono, 8000 Hz.
+pub fn wav(frames: usize) -> Vec<u8> {
+    let size = frames as u32 * 2;
+    let mut bytes = Vec::new();
+    bytes.extend(b"RIFF");
+    bytes.extend((36 + size).to_le_bytes());
+    bytes.extend(b"WAVEfmt ");
+    bytes.extend(16u32.to_le_bytes());
+    for half in [1u16, 1] {
+        bytes.extend(half.to_le_bytes());
+    }
+    bytes.extend(8000u32.to_le_bytes());
+    bytes.extend(16000u32.to_le_bytes());
+    for half in [2u16, 16] {
+        bytes.extend(half.to_le_bytes());
+    }
+    bytes.extend(b"data");
+    bytes.extend(size.to_le_bytes());
+    bytes.extend((0..frames).flat_map(|i| (((i as f32 * 0.3).sin() * 20_000.0) as i16).to_le_bytes()));
+    bytes
 }

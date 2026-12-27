@@ -66,6 +66,7 @@ impl<T: Copy + PartialEq> Form<T> {
     }
 
     /// The field that has the keys.
+    #[cfg(test)]
     pub fn at(&self) -> T {
         self.lines[self.at].id
     }
@@ -86,11 +87,6 @@ impl<T: Copy + PartialEq> Form<T> {
     pub fn line(&mut self, id: T) -> &mut Line<T> {
         let at = self.lines.iter().position(|line| line.id == id).expect("a field of this form");
         &mut self.lines[at]
-    }
-
-    /// Letters typed here are text and no commands.
-    pub fn is_text(&self) -> bool {
-        matches!(self.lines[self.at].field, Field::Text(_))
     }
 
     /// Shows what the value is now. A field one is typing a number into keeps what was typed.

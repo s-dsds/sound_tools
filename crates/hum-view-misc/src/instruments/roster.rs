@@ -99,7 +99,7 @@ impl Roster {
 
     /// Something still sounds, so that the marks move.
     pub fn is_lively(&self) -> bool {
-        self.playing || !self.held.is_empty() || self.meters.values().any(|meter| meter.level_db() > -59.0)
+        self.playing || !self.held.is_empty() || self.meters.values().any(sounds)
     }
 
     pub fn leave(&mut self, ctx: &mut Ctx) {
@@ -367,6 +367,11 @@ fn open_window(ctx: &mut Ctx, instrument: &Instrument) {
     }
 }
 
+/// There is something to show: a level, or the peak of a moment ago.
+pub fn sounds(meter: &Meter) -> bool {
+    meter.peak_db() > -60.0
+}
+
 /// The level at a machine's first output, for its mark.
 pub fn feed(roster: &mut Roster, ctx: &mut Ctx) {
     let seconds = (ctx.now - roster.fed).clamp(0.0, 1.0) as f32;
@@ -379,7 +384,11 @@ pub fn feed(roster: &mut Roster, ctx: &mut Ctx) {
         let first = song.instruments[..i].iter().all(|other| other.machine != instrument.machine);
         if first && song.machine(instrument.machine).is_some() {
             let (left, right) = ctx.link().level(Point::Machine { machine: instrument.machine, port: 0 });
-            roster.meters.entry(instrument.machine).or_default().feed(left.max(right), seconds);
+            let meter = roster.meters.entry(instrument.machine).or_default();
+            meter.feed(left.max(right), seconds);
+            if !sounds(meter) {
+                meter.reset();
+            }
         }
     }
 }

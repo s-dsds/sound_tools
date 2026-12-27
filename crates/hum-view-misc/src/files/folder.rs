@@ -61,9 +61,9 @@ impl Drop for Job {
 }
 
 impl Folder {
-    /// None yet.
-    pub fn closed() -> Self {
-        Self { path: PathBuf::new(), state: State::Ready(Vec::new()), job: None }
+    /// Not read yet: it only says where the next visit starts.
+    pub fn closed(path: PathBuf) -> Self {
+        Self { path, state: State::Ready(Vec::new()), job: None }
     }
 
     /// Begins to read it.

@@ -1,6 +1,8 @@
 //! The setup screen: sound card, MIDI devices, the look, plugin folders and what was found in them.
 
 mod draw;
+#[cfg(test)]
+mod tests;
 
 use crate::commands::{self, command, Command, Popup, State};
 use crate::files::browser::{Browser, Outcome, Purpose};
@@ -290,7 +292,9 @@ impl SetupView {
             Do::Font => self.take(ctx, Part::Font, Value::Choice(usize::from(self.settings.tall_font))),
             Do::AddFolder => {
                 let mut chooser = Browser::new();
-                chooser.visit(Purpose::Folder, "A folder with plugins", None, "", None);
+                // Beside the last one, if there is one.
+                let near = self.settings.plugin_folders.last().and_then(|folder| folder.parent());
+                chooser.visit(Purpose::Folder, "A folder with plugins", near, "", None);
                 self.chooser = Some(chooser);
             }
             Do::RemoveFolder => {

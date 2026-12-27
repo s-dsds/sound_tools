@@ -1,7 +1,7 @@
 //! What the instrument list looks like.
 
 use super::edit;
-use super::roster::{feed, Asking, Roster};
+use super::roster::{feed, sounds, Asking, Roster};
 use crate::look::{self, count, fit, part};
 use hum_screen::widgets::panel;
 use hum_screen::{Cells, Color, Screen, Theme};
@@ -127,7 +127,7 @@ impl Roster {
             let cells = Cells::new(columns.level.0, line.row, columns.level.1, 1);
             if machine.muted {
                 print(screen, columns.level, "muted", dim);
-            } else if let Some(meter) = self.meters.get_mut(&machine.id).filter(|meter| meter.level_db() > -59.9) {
+            } else if let Some(meter) = self.meters.get_mut(&machine.id).filter(|meter| sounds(meter)) {
                 meter.draw(screen, theme, cells);
             }
         }
