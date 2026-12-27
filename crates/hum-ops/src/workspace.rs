@@ -11,10 +11,23 @@ const HISTORY: usize = 2000;
 /// Edits under the same name closer together than this are one step: typing, dragging.
 const TOGETHER: Duration = Duration::from_millis(700);
 
+/// Who made a change.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Hand {
+    /// Somebody at the screen.
+    #[default]
+    User,
+    /// An assistant or a script, through a tool.
+    Tool,
+}
+
 /// One step of the history: what was done, and the song before it.
 #[derive(Clone)]
 pub struct Step {
     pub label: String,
+    pub by: Hand,
+    /// The revision of the song before it.
+    pub before: u64,
     song: Arc<Song>,
 }
 
@@ -28,6 +41,15 @@ pub struct Workspace {
     /// The song as it is on disk, to know whether there is something to save.
     saved: Arc<Song>,
     last_edit: Option<(Instant, bool)>,
+    revision: u64,
+    hand: Hand,
+    /// Inside [`together`](Self::together): the step that all edits belong to, and whether it is there yet.
+    group: Option<Group>,
+}
+
+struct Group {
+    label: String,
+    pushed: bool,
 }
 
 impl Workspace {
@@ -35,11 +57,28 @@ impl Workspace {
     pub fn new(mut link: Box<dyn Link>) -> Self {
         let song = Arc::new(Song::new());
         link.set_song(&song);
-        Self { saved: song.clone(), song, undo: Vec::new(), redo: Vec::new(), link, path: None, last_edit: None }
+        Self {
+            saved: song.clone(),
+            song,
+            undo: Vec::new(),
+            redo: Vec::new(),
+            link,
+            path: None,
+            last_edit: None,
+            revision: 1,
+            hand: Hand::User,
+            group: None,
+        }
     }
 
     pub fn song(&self) -> &Arc<Song> {
         &self.song
+    }
+
+    /// A number that grows with every change of the song, whoever makes it; undo and redo are changes too. Two equal
+    /// numbers mean that nothing happened in between.
+    pub fn revision(&self) -> u64 {
+        self.revision
     }
 
     pub fn link(&mut self) -> &mut dyn Link {
@@ -68,19 +107,74 @@ impl Workspace {
         let result = change(&mut next)?;
         let now = Instant::now();
         let joins = more
-            && self.undo.last().is_some_and(|step| step.label == label)
+            && self.group.is_none()
+            && self.undo.last().is_some_and(|step| step.label == label && step.by == self.hand)
             && self.last_edit.is_some_and(|(at, was_more)| was_more && now.duration_since(at) < TOGETHER);
         if !joins {
-            self.undo.push(Step { label: label.to_owned(), song: self.song.clone() });
-            if self.undo.len() > HISTORY {
-                self.undo.remove(0);
-            }
+            self.push_step(label);
         }
         self.redo.clear();
         self.last_edit = Some((now, more));
-        self.song = Arc::new(next);
-        self.link.set_song(&self.song);
+        self.take_over(Arc::new(next));
         Ok(result)
+    }
+
+    /// Remembers the song as it is now as the one before a step. Within a group only the first edit does.
+    fn push_step(&mut self, label: &str) {
+        let label = match &mut self.group {
+            Some(group) if group.pushed => return,
+            Some(group) => {
+                group.pushed = true;
+                group.label.clone()
+            }
+            None => label.to_owned(),
+        };
+        self.undo.push(Step { label, by: self.hand, before: self.revision, song: self.song.clone() });
+        if self.undo.len() > HISTORY {
+            self.undo.remove(0);
+        }
+    }
+
+    fn take_over(&mut self, song: Arc<Song>) {
+        self.song = song;
+        self.revision += 1;
+        self.link.set_song(&self.song);
+    }
+
+    /// Several edits as one: all that `work` does to the song is a single undo step under `label`, and if it fails
+    /// the song, the history and the revision are as they were. A step that changed nothing leaves no trace either.
+    pub fn together<T>(&mut self, label: &str, work: impl FnOnce(&mut Self) -> Result<T, String>) -> Result<T, String> {
+        let before = (self.song.clone(), self.revision);
+        if self.group.is_some() {
+            // Within another group: a failure takes back only this part.
+            let result = work(self);
+            if result.is_err() && !Arc::ptr_eq(&self.song, &before.0) {
+                self.take_over(before.0);
+            }
+            return result;
+        }
+        let redo = self.redo.clone();
+        self.group = Some(Group { label: label.to_owned(), pushed: false });
+        let result = work(self);
+        let pushed = self.group.take().is_some_and(|group| group.pushed);
+        self.last_edit = None;
+        let is_same = || *self.song == *before.0;
+        if pushed && (result.is_err() || is_same()) {
+            self.undo.pop();
+            self.redo = redo;
+            self.song = before.0;
+            self.link.set_song(&self.song);
+            self.revision = before.1;
+        }
+        result
+    }
+
+    /// The steps that `work` makes are marked as made through a tool.
+    pub fn by_tool<T>(&mut self, work: impl FnOnce(&mut Self) -> T) -> T {
+        let hand = std::mem::replace(&mut self.hand, Hand::Tool);
+        let result = work(self);
+        self.hand = hand;
+        result
     }
 
     /// Brings what the plugins hold (their state, their parameters' values and lists) into the song as one undo
@@ -88,14 +182,10 @@ impl Workspace {
     pub fn capture(&mut self, label: &str) {
         let mut next = (*self.song).clone();
         self.link.capture(&mut next);
-        self.undo.push(Step { label: label.to_owned(), song: self.song.clone() });
-        if self.undo.len() > HISTORY {
-            self.undo.remove(0);
-        }
+        self.push_step(label);
         self.redo.clear();
         self.last_edit = None;
-        self.song = Arc::new(next);
-        self.link.set_song(&self.song);
+        self.take_over(Arc::new(next));
     }
 
     /// The same without an undo step, and without telling the engine (it is where the news came from): before
@@ -118,17 +208,17 @@ impl Workspace {
     /// Takes back the last step. Gives its label.
     pub fn undo(&mut self) -> Option<String> {
         let step = self.undo.pop()?;
-        self.redo.push(Step { label: step.label.clone(), song: std::mem::replace(&mut self.song, step.song) });
+        self.redo.push(Step { song: self.song.clone(), before: self.revision, ..step.clone() });
         self.last_edit = None;
-        self.link.set_song(&self.song);
+        self.take_over(step.song);
         Some(step.label)
     }
 
     pub fn redo(&mut self) -> Option<String> {
         let step = self.redo.pop()?;
-        self.undo.push(Step { label: step.label.clone(), song: std::mem::replace(&mut self.song, step.song) });
+        self.undo.push(Step { song: self.song.clone(), before: self.revision, ..step.clone() });
         self.last_edit = None;
-        self.link.set_song(&self.song);
+        self.take_over(step.song);
         Some(step.label)
     }
 
@@ -141,6 +231,16 @@ impl Workspace {
         self.redo.last().map(|step| step.label.as_str())
     }
 
+    /// The steps that can be taken back, the oldest first.
+    pub fn undo_steps(&self) -> &[Step] {
+        &self.undo
+    }
+
+    /// The steps that can be brought again; the next one is the last.
+    pub fn redo_steps(&self) -> &[Step] {
+        &self.redo
+    }
+
     /// Another song altogether (new, or read from a file): the history starts again.
     pub fn replace(&mut self, song: Song, path: Option<PathBuf>) {
         self.song = Arc::new(song);
@@ -149,6 +249,7 @@ impl Workspace {
         self.redo.clear();
         self.last_edit = None;
         self.path = path;
+        self.revision += 1;
         self.link.set_song(&self.song);
     }
 
@@ -273,5 +374,97 @@ mod tests {
         let before = ws.song().clone();
         ws.edit("Title", |song| Ok(song.title = "One".into())).unwrap();
         assert!(Arc::ptr_eq(&before.machines[0], &ws.song().machines[0]));
+    }
+
+    #[test]
+    fn the_revision_grows_with_every_change_and_stays_after_one_that_failed() {
+        let mut ws = workspace();
+        let start = ws.revision();
+        ws.edit("Title", |song| Ok(song.title = "One".into())).unwrap();
+        assert_eq!(ws.revision(), start + 1);
+        _ = ws.edit("Broken", |_| Err::<(), _>("no".into()));
+        assert_eq!(ws.revision(), start + 1);
+        ws.undo();
+        ws.redo();
+        ws.capture("Sound");
+        assert_eq!(ws.revision(), start + 4, "undo, redo and a captured sound are changes");
+        ws.capture_quietly();
+        assert_eq!(ws.revision(), start + 4);
+        ws.replace(Song::new(), None);
+        assert_eq!(ws.revision(), start + 5);
+    }
+
+    #[test]
+    fn edits_made_together_are_one_step() {
+        let mut ws = workspace();
+        ws.together("Both", |ws| {
+            ws.edit("Title", |song| Ok(song.title = "One".into()))?;
+            ws.edit("Author", |song| Ok(song.author = "Me".into()))
+        })
+        .unwrap();
+        assert_eq!(ws.undo_steps().len(), 1);
+        assert_eq!(ws.undo().as_deref(), Some("Both"));
+        assert_eq!((ws.song().title.as_str(), ws.song().author.as_str()), ("", ""));
+        ws.edit("Title", |song| Ok(song.title = "Two".into())).unwrap();
+        assert_eq!(ws.undo_label(), Some("Title"), "the group is over");
+    }
+
+    #[test]
+    fn edits_made_together_that_fail_leave_song_history_and_revision_as_they_were() {
+        let mut ws = workspace();
+        ws.edit("Title", |song| Ok(song.title = "One".into())).unwrap();
+        ws.undo();
+        let (song, revision) = (ws.song().clone(), ws.revision());
+        let failed = ws.together("Both", |ws| {
+            ws.edit("Author", |song| Ok(song.author = "Me".into()))?;
+            ws.capture("Sound");
+            Err::<(), _>("no".to_owned())
+        });
+        assert!(failed.is_err());
+        assert!(Arc::ptr_eq(ws.song(), &song));
+        assert_eq!((ws.revision(), ws.undo_label(), ws.redo_label()), (revision, None, Some("Title")));
+        let fake = ws.link().as_any().downcast_mut::<Fake>().unwrap();
+        assert_eq!(fake.song.as_deref(), Some(&*song), "the engine plays the old song again");
+    }
+
+    #[test]
+    fn edits_made_together_that_change_nothing_in_the_end_leave_no_step() {
+        let mut ws = workspace();
+        let revision = ws.revision();
+        ws.together("Same", |ws| ws.edit("Title", |song| Ok(song.title = String::new()))).unwrap();
+        assert_eq!((ws.undo_label(), ws.revision()), (None, revision));
+    }
+
+    #[test]
+    fn a_group_within_a_group_that_fails_takes_back_only_its_own_part() {
+        let mut ws = workspace();
+        ws.together("Outer", |ws| {
+            ws.edit("Title", |song| Ok(song.title = "One".into()))?;
+            _ = ws.together("Inner", |ws| {
+                ws.edit("Title", |song| Ok(song.title = "Two".into()))?;
+                Err::<(), _>("no".to_owned())
+            });
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(ws.song().title, "One");
+        ws.undo();
+        assert_eq!(ws.song().title, "");
+    }
+
+    #[test]
+    fn a_step_tells_whether_a_tool_made_it_and_keeps_that_through_undo_and_redo() {
+        let mut ws = workspace();
+        ws.edit("Title", |song| Ok(song.title = "One".into())).unwrap();
+        ws.by_tool(|ws| ws.edit("Author", |song| Ok(song.author = "Me".into()))).unwrap();
+        let hands = |ws: &Workspace| ws.undo_steps().iter().map(|step| step.by).collect::<Vec<_>>();
+        assert_eq!(hands(&ws), [Hand::User, Hand::Tool]);
+        ws.undo();
+        ws.undo();
+        ws.redo();
+        ws.redo();
+        assert_eq!(hands(&ws), [Hand::User, Hand::Tool]);
+        ws.edit("Title", |song| Ok(song.title = "Two".into())).unwrap();
+        assert_eq!(hands(&ws).last(), Some(&Hand::User));
     }
 }
