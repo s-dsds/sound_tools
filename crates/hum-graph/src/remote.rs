@@ -61,6 +61,7 @@ pub struct Remote {
 
 /// A graph without nodes, and its remote.
 pub fn graph(settings: Settings) -> (Remote, Graph) {
+    let settings = Settings { max_frames: settings.max_frames.max(1), ..settings };
     let shared = Arc::new(Shared::default());
     let (commands, commands_out) = ring(COMMANDS);
     let (returns_in, returns) = ring(RETURNS);
@@ -184,6 +185,9 @@ impl Remote {
 
     /// The next message, or None if there is none now. Also sends what had to wait and drops what is worn out.
     pub fn receive(&mut self) -> Option<Message> {
+        if self.commands.is_closed() {
+            self.keep_devices();
+        }
         while let Some(command) = self.waiting.pop_front() {
             if let Err(command) = self.commands.push(command) {
                 self.waiting.push_front(command);
@@ -203,8 +207,19 @@ impl Remote {
         self.came_back.pop_front().or_else(|| self.messages.pop())
     }
 
+    /// The graph is gone. What was still to go there stays here, and the devices among it come back.
+    fn keep_devices(&mut self) {
+        for command in self.waiting.drain(..) {
+            if let Command::Put(node, mut device) = command {
+                device.stop();
+                self.came_back.push_back(Message::Device { node, device });
+            }
+        }
+    }
+
     fn send(&mut self, command: Command) {
-        let command = if self.waiting.is_empty() { self.commands.push(command) } else { Err(command) };
+        let goes = self.waiting.is_empty() && !self.commands.is_closed();
+        let command = if goes { self.commands.push(command) } else { Err(command) };
         let Err(command) = command else { return };
         // A level that is not on its way yet only needs its last value, as long as the plan stays the same.
         let later = self.waiting.iter_mut().rev().take_while(|other| !matches!(other, Command::Stage(_)));
