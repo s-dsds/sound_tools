@@ -13,3 +13,7 @@ dsp-kit = { path = "../dsp-kit" }
 [[example]]
 name = "grit-render"
 path = "examples/render.rs"
+
+[[example]]
+name = "grit-bench"
+path = "examples/bench.rs"
