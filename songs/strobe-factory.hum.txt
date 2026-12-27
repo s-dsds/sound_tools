@@ -35,34 +35,35 @@ hits Kit:4 O=A#3/50 ..............O. ................
 
 @render what=Thump notes=["G#2"] beats=1 to_sample=Thud overwrite=true
 @render what=Stabber notes=["E-4"] beats=1 to_sample=Chord overwrite=true
+@sample_edit sample=Thud op=dc
 @machine_set machine=Thump muted=true
 @machine_set machine=Stabber muted=true
 
 # ---------------------------------------------------------------- the machines
 
 @machine_add
-Desk type=Strip sound="Rave Master" to=Master
+Desk type=Strip sound="Rave Master" "Limiter Drive"=9.5dB to=Master
 DrumBus type=Strip sound="Drum Bus" Threshold=-12dB to="Desk gain=-2dB"
 BreakEQ type=Strip High-pass="24 dB" "High-pass Freq"=130Hz Low-pass="24 dB" "Low-pass Freq"=18000Hz to="DrumBus gain=-1dB"
-Duck type=Strip sound="Bass Ducked by Key" to="Desk gain=-7dB"
-Pumpy type=Strip sound="Pad Ducked by Key" High-pass="24 dB" "High-pass Freq"=120Hz "Mono Bass"=on "Mono Below"=200Hz to="Desk gain=-7dB"
-Echo type=Dubwise sound="Dark Buckets" "Buckets: Repeats"=52% "Buckets: Tone"=45% to="Desk gain=-4dB"
+Duck type=Strip sound="Bass Ducked by Key" Threshold=-24dB to="Desk gain=-4.5dB"
+Pumpy type=Strip sound="Pad Ducked by Key" Threshold=-24dB Release=150ms Make-up=2dB "Low Mid Freq"=500Hz "Low Mid Gain"=-3dB "High Freq"=2800Hz "High Gain"=+3dB High-pass="24 dB" "High-pass Freq"=120Hz "Mono Bass"=on "Mono Below"=200Hz to="Desk gain=0dB"
+Echo type=Dubwise sound="Dark Buckets" "Buckets: Repeats"=52% "Buckets: Tone"=45% to="Desk gain=-2dB"
 Throw type=Strip to="Echo gain=0dB"
 
 Kick type=Layers to="DrumBus gain=-2dB"
 Chops type=Layers to="BreakEQ gain=0dB"
-Stab type=Layers to="Desk gain=-9dB, Echo gain=-13dB"
-Siren type=Layers to="Desk gain=-13dB, Echo gain=-5dB"
+Stab type=Layers to="Desk gain=-7dB, Echo gain=-13dB"
+Siren type=Layers to="Desk gain=-14dB, Echo gain=-7dB"
 Sub type=Raver sound="Rolling Sub" to="Duck gain=0dB"
 Hoover type=Raver sound="Dark Hoover" Cutoff=1900Hz to="Pumpy gain=-3dB"
-Cloud type=Raver sound="Hoover Pad" to="Pumpy gain=-8dB, Echo gain=-18dB"
-Climb type=Raver sound="Saw Pluck" Distortion=Tube "Distortion Place"=Together "Filter Envelope"=+2.0oct "Amp Decay"=260ms to="Desk gain=-15dB, Throw gain=-4dB"
+Cloud type=Raver sound="Hoover Pad" Cutoff=2200Hz to="Pumpy gain=-7dB, Echo gain=-20dB"
+Climb type=Raver sound="Saw Pluck" Distortion=Tube "Distortion Place"=Together "Filter Envelope"=+2.0oct "Amp Decay"=260ms to="Desk gain=-20dB, Throw gain=-4dB"
 Furnace type=macro knobs="Pressure"
 @expect Added Desk
 
 @cable_remove cables=["Kit -> Master"]
 @cable_set
-Kit -> DrumBus gain=-7dB
+Kit -> DrumBus gain=+1dB
 Kick -> Duck:2
 Kick -> Pumpy:2
 Pumpy -> Echo gain=-19dB
@@ -70,7 +71,7 @@ BreakEQ -> Echo gain=off
 
 @instrument_set machine=Kick layers=[{"sample":"Thud","root":"C-3","gain":9,"clip":"soft","level":-3,"one_shot":true}] new_note=cut
 @instrument_set machine=Chops layers=[{"sample":"Break","slices":"C-3","one_shot":true,"gain":4,"clip":"soft"}] new_note=cut scope=layer
-@instrument_set machine=Stab layers=[{"sample":"Chord","root":"E-4","gain":19,"clip":"hard","level":-7,"one_shot":true}] new_note=cut scope=channel
+@instrument_set machine=Stab layers=[{"sample":"Chord","root":"E-4","gain":19,"clip":"hard","level":-4,"one_shot":true}] new_note=cut scope=channel
 @instrument_set machine=Siren layers=[{"wave":"sine","root":"C-3","level":-9}] envelopes={"pitch":{"points":[[0,0],[0.75,7],[1.5,0]],"unit":"beats","loop":[1,3]}} new_note=cut
 # A sampler that instrument_set has just made has a low-pass and a short decay: taken off here.
 @machine_set
@@ -85,7 +86,7 @@ Climb.Cutoff 0%=260Hz 60%=1200Hz 100%=9000Hz
 @modulation_set source=Furnace.Pressure
 Climb."Distortion Drive" 0%=2dB 50%=6dB 100%=26dB
 @modulation_set source=Furnace.Pressure
-Throw."Output Gain" 0%=-30dB 50%=-18dB 100%=0dB
+Throw."Output Gain" 0%=-30dB 50%=-20dB 100%=-7dB
 
 # ---------------------------------------------------------------- the drums
 
@@ -195,33 +196,33 @@ row: Sub
 @pattern_write pattern="Sub B" rows=64
 row: Sub
 02: E-3 .. 74
-04: ===
+05: ===
 06: E-3 .. 60
-08: ===
+09: ===
 0A: E-3 .. 74
-0C: ===
+0D: ===
 0E: E-4 .. 46
 0F: ===
 12: G-3 .. 74
-14: ===
+15: ===
 16: G-3 .. 60
-18: ===
+19: ===
 1A: G-3 .. 74
-1C: ===
+1D: ===
 1E: F#3 .. 56
 1F: ===
 22: A-3 .. 74
-24: ===
+25: ===
 26: A-3 .. 60
-28: ===
+29: ===
 2A: A-3 .. 70
-2C: ===
+2D: ===
 2E: G-3 .. 50
 2F: ===
 32: B-2 .. 7F
-34: ===
+35: ===
 36: B-2 .. 62
-38: ===
+39: ===
 3A: B-2 .. 70
 3C: D#3 .. 68
 3F: ===
@@ -431,6 +432,9 @@ lane Climb: at b49 "Climb One", at b53 "Climb Two", at b65 "Climb One" x2
 # The stabs swim in the breakdown.
 @automation_write target="Stab -> Echo" points="b1=-9dB hold b17=-14dB hold b41=-3dB hold b49=-14dB hold b85=-4dB"
 @automation_write target="Pumpy -> Echo" points="b1=-19dB hold b45=-9dB hold b49=-19dB hold b84+2=-6dB"
+
+# The sections are set apart behind the limiter.
+@automation_write target="Desk -> Master" points="b1=-2dB hold b17=-0.4dB hold b41=-1dB hold b49=-3.5dB b56+3=-2dB hold b57=+0.2dB hold b73=-0.3dB hold b85=-1dB b89=-3dB"
 
 # The ending: the drums leave, the siren and the echo stay.
 @automation_write target="DrumBus -> Desk" points="b1=-4dB hold b9=-2dB hold b85=-2dB smooth b87=-12dB"
