@@ -71,15 +71,26 @@ impl Rack {
     }
 
     /// Writes what the plugins hold into the song.
-    pub fn capture(&mut self, song: &mut Song) {
+    pub fn capture(&mut self, song: &mut Song, news: &mut Vec<Happened>) {
         let obeyed = self.orders.obeyed();
         for machine in &mut song.machines {
             let Some(Seat::Plugin(hosted)) = self.seats.get_mut(&machine.id) else { continue };
             let same = matches!(&machine.kind, MachineKind::Plugin(plugin) if plugin.id == hosted.named.id);
+            let was_told = hosted.keeps_back;
             if let Some(now) = same.then(|| hosted.captured(machine, &self.moved, obeyed)).flatten() {
                 *machine = Arc::new(now);
             }
+            if hosted.keeps_back && !was_told {
+                let why = "its plugin could not save its sound, so the song keeps the one from before. It is asked again with the next save";
+                news.push(Happened::Message(format!("{}: {why}", machine.name)));
+            }
         }
+    }
+
+    /// The machines whose plugins could not save their state at the last capture.
+    pub fn not_captured(&self) -> Vec<MachineId> {
+        let keeps_back = |seat: &Seat| matches!(seat, Seat::Plugin(hosted) if hosted.keeps_back);
+        self.seats.iter().filter(|(_, seat)| keeps_back(seat)).map(|(id, _)| *id).collect()
     }
 
     /// Tries again to get the plugins that could not be had.

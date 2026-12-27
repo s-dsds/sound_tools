@@ -172,6 +172,9 @@ impl Link for Stage {
     fn capture(&mut self, song: &mut Song) {
         self.fake.capture(song)
     }
+    fn not_captured(&self) -> Vec<MachineId> {
+        self.fake.not_captured()
+    }
     fn plugins(&self) -> Vec<PluginChoice> {
         self.fake.plugins()
     }

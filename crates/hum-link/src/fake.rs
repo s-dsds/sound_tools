@@ -31,6 +31,8 @@ pub struct Fake {
     pub refused: HashMap<String, String>,
     /// Rates that no card does.
     pub refused_rates: Vec<u32>,
+    /// What `not_captured` says.
+    pub not_captured: Vec<MachineId>,
     pub output: Output,
 }
 
@@ -97,6 +99,10 @@ impl Link for Fake {
 
     fn capture(&mut self, _song: &mut Song) {
         self.note("capture".into());
+    }
+
+    fn not_captured(&self) -> Vec<MachineId> {
+        self.not_captured.clone()
     }
 
     fn plugins(&self) -> Vec<PluginChoice> {

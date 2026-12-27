@@ -31,6 +31,8 @@ pub(crate) struct Hosted {
     first: Option<Blob>,
     /// Its state has to be asked for at the next capture: it says that it or a value changed, or the song never had one.
     dirty: bool,
+    /// It could not save its state when it was asked last, and is asked again.
+    pub keeps_back: bool,
     /// Values that came from here or from the plugin's own window, so that nothing is sent back to where it came from.
     known: HashMap<u32, f64>,
     /// Those of them that the audio thread may not have passed on yet: value, and the number of the order.
@@ -62,6 +64,7 @@ impl Hosted {
             state: machine.state.clone().or_else(|| first.clone()),
             first,
             dirty: false,
+            keeps_back: false,
             known: HashMap::new(),
             under_way: HashMap::new(),
         };
@@ -90,7 +93,7 @@ impl Hosted {
     /// What the plugin says because of something that was done to it from here is no news.
     fn forget_news(&mut self) {
         self.plugin.poll();
-        self.dirty = false;
+        (self.dirty, self.keeps_back) = (false, false);
     }
 
     /// The values of the song that the plugin does not have. Only those it can be given.
@@ -210,8 +213,11 @@ impl Hosted {
     /// meter. `obeyed` is the number of the last order that the audio thread has carried out.
     pub fn captured(&mut self, machine: &Machine, moved: &HashSet<ParamTarget>, obeyed: u64) -> Option<Machine> {
         self.under_way.retain(|_, (_, order)| *order > obeyed);
-        if std::mem::take(&mut self.dirty) {
-            self.state = self.plugin.save_state().ok().map(Blob::from_bytes).or(self.state.take());
+        if self.dirty && self.plugin.has_state() {
+            // After an error it stays due, and the state from before is better than none.
+            let saved = self.plugin.save_state();
+            (self.dirty, self.keeps_back) = (saved.is_err(), saved.is_err());
+            self.state = saved.ok().map(Blob::from_bytes).or(self.state.take());
         }
         let mut now = params(&self.plugin);
         for param in &mut now {

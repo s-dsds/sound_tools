@@ -93,6 +93,8 @@ pub(crate) struct Saved {
     pub copied: usize,
     /// Names of samples whose files are not there.
     pub missing: Vec<String>,
+    /// Names of machines whose plugins could not save their sound.
+    pub kept_back: Vec<String>,
 }
 
 impl Saved {
@@ -103,6 +105,10 @@ impl Saved {
         }
         if !self.missing.is_empty() {
             line += &format!("; the sound files of these samples are missing: {}", self.missing.join(", "));
+        }
+        if !self.kept_back.is_empty() {
+            let names = self.kept_back.join(", ");
+            line += &format!("; the plugins of these machines could not save their sound, so the file has the one from before: {names}");
         }
         line + "."
     }
@@ -132,6 +138,8 @@ pub(crate) fn save(ws: &mut Workspace, path: Option<&Path>) -> Result<Saved, Str
     let folder = path.parent().ok_or("A song needs a folder to be in.")?.to_owned();
     std::fs::create_dir_all(&folder).map_err(|error| format!("Cannot make the folder \"{}\": {error}.", folder.display()))?;
     ws.capture_quietly();
+    let not_captured = ws.link().not_captured();
+    let kept_back = not_captured.iter().filter_map(|id| ws.song().machine(*id)).map(|machine| machine.name.clone()).collect();
 
     let mut song = Song::clone(ws.song());
     let sounds = sounds_folder(&path);
@@ -181,7 +189,7 @@ pub(crate) fn save(ws: &mut Workspace, path: Option<&Path>) -> Result<Saved, Str
     }
     pool::settled(ws);
     ws.mark_saved();
-    Ok(Saved { path, copied: moved.len(), missing })
+    Ok(Saved { path, copied: moved.len(), missing, kept_back })
 }
 
 /// hum-song's errors begin small and have no full stop.

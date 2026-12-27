@@ -246,7 +246,7 @@ impl Engine {
         let place = self.place();
         let mut kept = self.rack.song().map(|song| ((**song).clone(), song.clone()));
         if let Some((kept, _)) = &mut kept {
-            self.rack.capture(kept);
+            self.rack.capture(kept, &mut self.world.news);
         }
         self.how.sample_rate = sample_rate;
         let (rack, playback) = Rack::new(self.how, None);

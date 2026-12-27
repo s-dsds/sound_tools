@@ -39,6 +39,10 @@ A song is one file, `NAME.hum`, and the folder `NAME-samples` beside it with the
 the file `song.hum` and the folder `samples` is as good. Without a name Hum opens the song you had last. If the window is ever lost while a song has
 changes that were not saved, it is kept under `~/.local/share/hum/rescued`, and the terminal says where.
 
+The file holds the sound of every plugin as it is at that moment. If a plugin cannot save its sound, the last line names the
+machine, and so does the answer to Ctrl+S. The song then has the sound that the plugin gave before, and the plugin
+is asked again with the next save.
+
 ## The screens
 
 One screen is in front at a time. **F1 shows every key of that screen.** Esc or the right mouse button opens a menu with

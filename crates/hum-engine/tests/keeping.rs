@@ -11,6 +11,7 @@ use std::sync::Arc;
 /// Commands that the fixture takes, see `fixture_commands.rs` of plugin-host.
 const TURN: f64 = 2.0;
 const METER_UP: f64 = 20.0;
+const NO_SAVE: f64 = 21.0;
 
 fn note_song(b: &mut Builder, machine: MachineId) {
     let number = b.instrument(machine);
@@ -216,4 +217,46 @@ fn a_value_that_a_plugin_reports_makes_its_state_due_for_saving() {
     assert!(!news.is_empty() && !news.contains(&Happened::StateChanged(gate)), "no more than the move is news: {news:?}");
     engine.capture(&mut song);
     assert_eq!(state(&song, gate), "fixture 0.25 2");
+}
+
+#[test]
+fn a_plugin_that_cannot_save_its_state_is_named_once_and_asked_again() {
+    let mut engine = engine();
+    let (mut song, gate) = captured_gate(&mut engine);
+    let command = ParamTarget { machine: gate, param: COMMAND };
+    engine.set_param(ParamTarget { machine: gate, param: GAIN }, 0.5);
+    engine.set_param(command, NO_SAVE);
+    assert_eq!(news(&mut engine), [Happened::StateChanged(gate)]);
+    engine.capture(&mut song);
+    assert_eq!((state(&song, gate), engine.not_captured()), ("fixture 1 1", vec![gate]));
+    // The plugin may log an error of its own besides, under its own name.
+    let told = |engine: &mut Engine| {
+        news(engine).iter().filter(|news| matches!(news, Happened::Message(text) if text.starts_with("Gate: "))).count()
+    };
+    assert_eq!(told(&mut engine), 1);
+    engine.capture(&mut song);
+    assert_eq!((told(&mut engine), engine.not_captured()), (0, vec![gate]), "told once, and still due");
+    // It says nothing when it can do it again.
+    engine.set_param(command, NO_SAVE);
+    assert_eq!(news(&mut engine), []);
+    engine.capture(&mut song);
+    assert_eq!((state(&song, gate), engine.not_captured()), ("fixture 0.5 1", vec![]));
+}
+
+#[test]
+fn a_plugin_that_has_no_state_to_save_is_nothing_to_speak_of() {
+    let folder = Folder::new();
+    let mut plugins = plugins();
+    let there = plugins.files.iter().find(|file| file.ends_with("libplugin_fixture.so")).unwrap().clone();
+    let file = folder.file("stateless.clap");
+    std::fs::copy(there, &file).unwrap();
+    plugins.files = vec![file];
+    let mut engine = Engine::new(plugins, RATE);
+    let mut b = Builder::new("Stateless", 125.0);
+    let gate = add_gate(&mut engine, &mut b, "Gate");
+    let mut song = b.build();
+    engine.set_song(&Arc::new(song.clone()));
+    engine.capture(&mut song);
+    assert_eq!(song.machine(gate).unwrap().state, None);
+    assert_eq!((news(&mut engine), engine.not_captured()), (vec![], vec![]));
 }

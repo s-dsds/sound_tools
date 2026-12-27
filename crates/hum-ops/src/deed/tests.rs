@@ -206,6 +206,18 @@ fn saving_elsewhere_brings_the_sounds_along_and_leaves_the_old_song_whole() {
 }
 
 #[test]
+fn whoever_saves_hears_whose_sound_is_not_in_the_file() {
+    let folder = Folder::new();
+    let mut ws = workspace(&folder);
+    let bass = machine(&mut ws, "test.synth", "Bass");
+    stage(&mut ws).fake.not_captured = vec![bass];
+    let line = act(&mut ws, Deed::SaveSong(Some(folder.join("one.hum")))).unwrap();
+    assert!(line.starts_with("Saved as ") && line.ends_with("could not save their sound, so the file has the one from before: Bass."), "{line}");
+    stage(&mut ws).fake.not_captured.clear();
+    assert!(!act(&mut ws, Deed::SaveSong(None)).unwrap().contains("Bass"));
+}
+
+#[test]
 fn a_song_that_cannot_be_written_stays_as_it_was() {
     let folder = Folder::new();
     let mut ws = workspace(&folder);
