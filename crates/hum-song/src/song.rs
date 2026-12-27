@@ -27,6 +27,10 @@ pub struct Song {
     pub beats_per_bar: u8,
     pub machines: Vec<Arc<Machine>>,
     pub cables: Vec<Cable>,
+    /// The boxes stand where the layout put them, and it may move them when machines or cables change
+    /// ([`stay_tidy`](Self::stay_tidy)). False once somebody has moved one, and in files from before there was a layout.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub tidy: bool,
     /// What the instrument column of a pattern names. Sorted by number.
     pub instruments: Vec<Instrument>,
     pub patterns: Vec<Arc<Pattern>>,
@@ -102,6 +106,7 @@ impl Song {
             beats_per_bar: 4,
             machines: vec![Arc::new(master)],
             cables: Vec::new(),
+            tidy: true,
             instruments: Vec::new(),
             patterns: Vec::new(),
             lanes: Vec::new(),

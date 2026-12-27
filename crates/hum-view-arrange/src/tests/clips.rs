@@ -2,7 +2,7 @@
 
 use super::*;
 use hum_screen::input::{Key, Mods, Physical};
-use hum_ui::{Action, FileRequest, Which};
+use hum_ui::{Action, FileRequest, View, Which};
 
 /// The key that goes later in time, and the one that goes to the lane after.
 fn later(bench: &Bench) -> Key {
@@ -404,6 +404,28 @@ fn importing_asks_for_a_file_for_the_lane_and_beat_of_the_cursor() {
     let actions = bench.take_actions();
     let wanted = FileRequest::ImportSound { raw: false, replace: None, place: Some((BASS, 8.0)) };
     assert!(matches!(&actions[..], [Action::Ask(request)] if *request == wanted));
+}
+
+#[test]
+fn the_sound_that_was_asked_for_is_the_clip_one_works_on_though_a_pattern_lies_over_it() {
+    let mut bench = down();
+    at(&mut bench, BASS, 0.0);
+    let before = clips(&bench, BASS);
+    bench.press(Key::Char('i'));
+    bench.with(|view, ctx| view.leave(ctx));
+    bench.with(|view, ctx| view.enter(ctx));
+    bench.draw();
+    bench.ws.edit("Import", |song| song.add_audio_clip(BASS, TAKE, 0.0).map_err(|why| why.to_string())).unwrap();
+    bench.draw();
+    bench.press_with(Mods::ALT, Key::Down);
+    let after = clips(&bench, BASS);
+    assert_eq!(after.len(), before.len() + 1);
+    assert!(before.iter().all(|clip| after.contains(clip)), "the patterns stay: {after:?}");
+    // Nothing came, and one goes on with something else: that ends the waiting.
+    bench.press(Key::Char('i'));
+    assert!(bench.view.awaited.is_some());
+    bench.press(Key::Down);
+    assert!(bench.view.awaited.is_none());
 }
 
 #[test]

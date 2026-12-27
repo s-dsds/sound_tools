@@ -2,7 +2,7 @@
 
 use crate::inspector::Selected;
 use crate::popup::Popup;
-use crate::{add, graph, plane, text, MachinesView, Zone};
+use crate::{add, graph, text, MachinesView, Zone};
 use hum_link::Point;
 use hum_screen::input::{KeyEvent, Shortcut};
 use hum_screen::widgets::{Menu, MenuItem};
@@ -63,7 +63,7 @@ pub const ENTRIES: &[Entry] = &[
     entry(Cmd::Find, "Screen", "Find a machine", &["Ctrl+F"]),
     entry(Cmd::ShowAll, "Screen", "Show all boxes", &["Home"]),
     entry(Cmd::Zoom, "Screen", "Small boxes, or large ones", &["Alt+Z"]),
-    entry(Cmd::Tidy, "Screen", "Put the boxes in order", &["Alt+T"]),
+    entry(Cmd::Tidy, "Screen", "Put all boxes in order, and keep them so", &["Alt+T"]),
 ];
 
 /// What keys and the mouse do that is no command of the menu.
@@ -251,9 +251,7 @@ impl MachinesView {
             Cmd::ShowAll => self.show_all(&song),
             Cmd::Zoom => self.zoom(&song, ctx),
             Cmd::Tidy => {
-                ctx.edit("Put the boxes in order", |song| {
-                    plane::tidy(song).into_iter().try_for_each(|(id, place)| Ok(song.move_machine(id, place)?))
-                });
+                ctx.edit("Put the boxes in order", |song| Ok(song.tidy_up()));
                 let song = ctx.song().clone();
                 self.show_all(&song);
             }

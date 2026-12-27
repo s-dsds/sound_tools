@@ -42,6 +42,8 @@ pub type Perform = Box<dyn FnMut(&mut Workspace, Deed, &mut dyn FnMut(f32) -> bo
 
 /// The status line dims a message between these ages, in seconds.
 const DIMS: std::ops::Range<f64> = 4.0..5.5;
+/// After so many seconds a message leaves the status line: what it says may not be true any more. The log keeps it.
+const GONE: f64 = 15.0;
 /// The load of the sound thread always moves a little; it is not worth more than a picture in this many seconds.
 const LOAD_EVERY: f64 = 1.0;
 const HINT: &str = "F1 Help  F2 Pattern  F3 Samples  F4 Machines  F5 Play  F8 Stop  F9 Open  F10 Save  F11 Arrange  F12 Song";
@@ -364,7 +366,10 @@ impl App {
         let status = self.ws.link().status();
         let (shown, since) = (&self.shown, self.now - self.shown.at);
         // From its first dimming until a frame has shown it at its dimmest.
-        let dims = self.message.as_ref().is_some_and(|(_, said)| self.now - said > DIMS.start && shown.at - said < DIMS.end);
+        let dims = self.message.as_ref().is_some_and(|(_, said)| {
+            let (now, then) = (self.now - said, shown.at - said);
+            now > DIMS.start && then < DIMS.end || now > GONE && then <= GONE
+        });
         let load = (status.load * 100.0).round() != (shown.status.load * 100.0).round() && since >= LOAD_EVERY;
         let moved = Status { load: 0.0, ..status.clone() } != Status { load: 0.0, ..shown.status.clone() };
         let changed = !Arc::ptr_eq(&shown.song, self.ws.song()) || shown.session != self.session || shown.steps != self.meter.steps();
@@ -537,15 +542,17 @@ impl App {
         }
         let (theme, now) = (self.theme, self.now);
         let view = self.front(|view, _| view.title()).unwrap_or("");
+        let name = self.song_name();
         let top = Top {
             view,
             song: self.ws.song(),
+            name: &name,
             dirty: self.ws.is_dirty(),
             status,
             session: &self.session,
             level: self.meter.level,
         };
-        let message = self.message.as_ref().map(|(text, at)| (text.as_str(), now - at));
+        let message = self.message.as_ref().map(|(text, at)| (text.as_str(), now - at)).filter(|(_, age)| *age <= GONE);
         let length = message.map_or(0, |(text, _)| text.chars().count()) + HINT.len() + 4;
         let hint = if length <= all.cols as usize { HINT } else { SHORT_HINT };
         // Drawn in every frame of every screen: a mistake in here must not end the program.

@@ -457,11 +457,12 @@ fn a_patch_is_built_played_ruled_and_taken_back_without_the_mouse() {
         h.type_text("macro");
         h.press(Key::Enter);
         alt(&mut h, 'c');
-        // The synth is the next one down, the echo the one after.
-        for _ in 0..if machine == synth { 1 } else { 2 } {
-            h.press(Key::Down);
-        }
-        assert!(h.shows(&format!("Connect Macro to {name}:")), "{}", h.text().lines().nth(1).unwrap());
+        // The arrows go from box to box; which way it is depends on where the layout has put them.
+        let found = [Key::Left, Key::Left, Key::Up, Key::Down, Key::Right].into_iter().any(|key| {
+            h.press(key);
+            h.shows(&format!("Connect Macro to {name}:"))
+        });
+        assert!(found, "{}", h.text().lines().nth(1).unwrap());
         h.press(Key::Enter);
         assert!(h.shows(&format!("Which knob of Macro moves {name}?")));
         h.press(Key::Enter);

@@ -48,7 +48,7 @@ impl App {
             Global::Arrange if self.front == Which::Arrange => self.session.horizontal ^= true,
             Global::Arrange => self.show(Which::Arrange),
             Global::Song => self.show(if self.front == Which::Song { Which::Setup } else { Which::Song }),
-            Global::PlaySong => self.ws.link().play(Play::Song { from: 0.0 }),
+            Global::PlaySong => self.play_song(),
             Global::PlayPattern => match self.session.pattern {
                 Some(pattern) => self.ws.link().play(Play::Pattern { pattern, from_row: 0, looped: true }),
                 None => self.say("There is no pattern to play.".into()),
@@ -82,6 +82,18 @@ impl App {
             Global::Quit => self.queue.push_back(Action::Quit),
         }
         self.session.settle(self.ws.song());
+    }
+
+    /// A song with nothing arranged would play silence: one hears the pattern one is writing instead.
+    fn play_song(&mut self) {
+        let arranged = self.ws.song().lanes.iter().any(|lane| !lane.clips.is_empty());
+        match self.session.pattern.filter(|_| !arranged) {
+            Some(pattern) => {
+                self.ws.link().play(Play::Pattern { pattern, from_row: 0, looped: true });
+                self.say("Nothing is arranged yet (F11): this is the pattern.".into());
+            }
+            None => self.ws.link().play(Play::Song { from: 0.0 }),
+        }
     }
 
     /// Carries out what the views asked for, in order. What comes after a long deed or a question waits for it.
@@ -315,9 +327,10 @@ impl App {
     }
 
     fn ask(&mut self, request: FileRequest) {
-        // Songs are looked for beside the one that is open; everything else where one was last.
+        // Songs are looked for beside the one that is open or was open last; everything else where one was last.
         let song = matches!(request, FileRequest::OpenSong | FileRequest::SaveSong);
-        let start = self.ws.folder().filter(|_| song).map(PathBuf::from);
+        let last = || self.settings().recent.first().and_then(|path| path.parent()).filter(|folder| folder.is_dir());
+        let start = song.then(|| self.ws.folder().or_else(last).map(PathBuf::from)).flatten();
         let then = self.then.take();
         self.move_to(Which::Files, |app| app.views.ask(request, start));
         self.then = then;
@@ -327,7 +340,7 @@ impl App {
 /// Whether a deed can keep the program busy for longer than a moment. A recording begins and ends at once.
 fn takes_long(deed: &Deed) -> bool {
     match deed {
-        Deed::NewSong | Deed::RecordStart(_) | Deed::RecordStop => false,
+        Deed::NewSong | Deed::RecordStart(_) | Deed::RecordStop | Deed::Tidy => false,
         Deed::StoreSound { sound, .. } => sound.frames() * sound.channels().len() > LONG_SOUND,
         _ => true,
     }

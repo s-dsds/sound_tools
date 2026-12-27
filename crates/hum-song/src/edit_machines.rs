@@ -156,8 +156,10 @@ impl Song {
         Ok(())
     }
 
+    /// Puts a box somewhere by hand: from now on all of them stay where they are.
     pub fn move_machine(&mut self, id: MachineId, place: (i32, i32)) -> Edit {
         self.machine_mut(id).ok_or(EditError::NoMachine(id))?.place = place;
+        self.tidy = false;
         Ok(())
     }
 

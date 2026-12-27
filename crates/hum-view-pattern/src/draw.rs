@@ -53,6 +53,11 @@ impl PatternView {
                 self.places.bar = None;
                 let middle = body.line(body.rows / 2);
                 screen.print_in(middle, Align::Center, "This song has no pattern. Enter makes the first one.", ctx.theme.dim, Color::NONE);
+                if song.instruments.is_empty() {
+                    let below = body.line((body.rows / 2 + 1).min(body.rows - 1));
+                    let text = "Nor a machine that plays: F4 shows the machines, Insert adds one there.";
+                    screen.print_in(below, Align::Center, text, ctx.theme.dim, Color::NONE);
+                }
             }
         }
         self.draw_info(ctx, screen, info, pattern);

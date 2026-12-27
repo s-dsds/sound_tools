@@ -175,7 +175,7 @@ impl ArrangeView {
                     let value = value.unwrap_or_default();
                     let room = line.cols - value.chars().count() as i32 - 1;
                     let ink = if edited { theme.accent } else { theme.control };
-                    screen.print_in(Cells { cols: room, ..line }, Align::Left, &words::target(song, envelope.target).1, ink, ground);
+                    screen.print_in(Cells { cols: room, ..line }, Align::Left, &words::head(song, envelope.target), ink, ground);
                     screen.print_right(line.right(), line.row, &value, theme.text, ground);
                 }
                 screen.hline(head.x, head.bottom() - 1, head.w, theme.grid);
@@ -184,7 +184,7 @@ impl ArrangeView {
                 if let Some(envelope) = edited.or_else(|| shown.next()) {
                     let place = Cells { row: slot.head.row, rows: 1, col: slot.lines.col, cols: slot.lines.cols - 1 };
                     let ink = if edited.is_some() { theme.accent } else { theme.control };
-                    screen.print_in(place, Align::Left, &words::target(song, envelope.target).1, ink, ground);
+                    screen.print_in(place, Align::Left, &words::head(song, envelope.target), ink, ground);
                     if let Some(value) = edit::value_at(&envelope.points, scene.beat) {
                         let text = value_text(link, song, envelope.target, value);
                         screen.print_in(place.line(1), Align::Left, &text, theme.text, ground);

@@ -96,6 +96,10 @@ pattern, a range or the song, and recording from any cable. A level on every cab
 10. **Keys follow the DOS tracker.** F1 help, F2 pattern editor, F3 samples, F4 machines, F5 play song, F6 play
     pattern, F7 play from cursor, F8 stop, F9 load, F10 save, F11 arrangement (again: vertical / horizontal),
     F12 song settings. Notes are typed on the two piano rows *by key position*, not by letter.
+11. **The boxes of the machine view lay themselves out** (`Song::tidy_up`): sources left, the master at the right edge.
+    `Song::tidy` says that the places are still the layout's own. While it is true, every edit that adds or removes
+    machines or cables lays the song out again within the same undo step (`Workspace`). A box that is moved by hand or
+    a place given to a tool makes it false, and then nothing moves by itself; Alt+T makes it true again.
 
 ## Crates
 

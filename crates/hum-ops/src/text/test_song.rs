@@ -196,12 +196,25 @@ fn a_master_can_have_another_name_and_place() {
 }
 
 #[test]
+fn a_song_that_the_layout_keeps_in_order_says_no_places_and_comes_back_the_same() {
+    let mut song = rich();
+    song.tidy_up();
+    let mut ws = workspace(song.clone());
+    let text = text(&mut ws);
+    assert!(!text.contains(" at="), "{text}");
+    put(&mut ws, &text, true).unwrap_or_else(|why| panic!("{why}\n{text}"));
+    same(&song, ws.song(), &text);
+    assert!(ws.song().tidy);
+}
+
+#[test]
 fn a_macro_can_have_odd_names_for_its_knobs() {
     let mut song = Song::new();
     let id = song.add_machine("Knobs", MachineKind::Macro, (0, 0)).unwrap();
     let names = ["a, b", "", "x\"y", "Knob 4", "type", "Dirt", "Dirt"];
     song.machine_mut(id).unwrap().params.iter_mut().zip(names).for_each(|(param, name)| (param.name, param.value) = (name.into(), 0.4));
     song.machine_mut(id).unwrap().params[1].name = "Two".into();
+    song.tidy_up();
     let mut ws = workspace(song.clone());
     let text = text(&mut ws);
     put(&mut ws, &text, true).unwrap_or_else(|why| panic!("{why}\n{text}"));

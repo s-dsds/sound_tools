@@ -105,7 +105,7 @@ fn state_is_text_when_it_is_text_and_base64_otherwise() {
 
 #[test]
 fn missing_fields_get_their_usual_values() {
-    assert_eq!(read("{\"format\": 1}").song, Song::new());
+    assert_eq!(read("{\"format\": 1}").song, Song { tidy: false, ..Song::new() });
     let text = r#"{"format": 1, "some_later_field": [1],
         "machines": [{"id": 0, "kind": "master"},
                      {"id": 1, "kind": {"plugin": {"id": "x"}}, "ports": {"note_in": ["N"], "audio_out": ["O"]},

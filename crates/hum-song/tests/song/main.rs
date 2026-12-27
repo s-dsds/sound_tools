@@ -11,3 +11,4 @@ mod machines;
 mod notation;
 mod patterns;
 mod sharing;
+mod tidy;

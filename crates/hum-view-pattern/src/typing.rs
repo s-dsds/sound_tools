@@ -19,6 +19,13 @@ pub struct Last {
     pub value: ParamCell,
 }
 
+impl Last {
+    /// The volume that goes along with a note. One that was silenced on purpose does not silence what is typed next.
+    pub fn loudness(&self) -> Option<u8> {
+        self.volume.filter(|volume| *volume > 0)
+    }
+}
+
 /// The fields that a typed note writes besides itself and its instrument.
 #[derive(Clone, Copy, Debug)]
 pub struct Mask {
@@ -45,7 +52,7 @@ impl PatternView {
         let Some(midi) = piano::key_of(key, ctx.session.octave).filter(|midi| *midi <= TOP_KEY) else { return };
         let instrument = ctx.session.instrument;
         let shown = self.shown(ctx);
-        let volume = self.last.volume.filter(|_| self.mask.volume && shown.volume);
+        let volume = self.last.loudness().filter(|_| self.mask.volume && shown.volume);
         let velocity = volume.map_or(ctx.session.velocity, |volume| f32::from(volume) / 127.0);
         if !self.hand.press(ctx, key, instrument, midi, velocity) {
             return;
@@ -455,7 +462,7 @@ fn set_note(pattern: &mut Pattern, at: Place, note: Note, instrument: u8, last: 
     cell.instrument = if instrument == track.instrument && !shown.instrument { 0 } else { instrument };
     if matches!(note, Note::Key(_)) {
         if mask.volume && shown.volume {
-            cell.volume = last.volume.or(cell.volume);
+            cell.volume = last.loudness().or(cell.volume);
         }
         if mask.pan && shown.pan {
             cell.pan = last.pan.or(cell.pan);

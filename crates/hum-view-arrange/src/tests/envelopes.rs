@@ -44,6 +44,22 @@ fn an_envelope_for_the_gain_of_a_cable_stands_in_decibels() {
 }
 
 #[test]
+fn the_head_of_a_lane_says_which_cable_an_envelope_turns_up() {
+    for mut bench in both() {
+        bench.ws.edit("Envelope", |song| edit::add_envelope(song, BASS, EnvTarget::CableGain(CableId(60)))).unwrap();
+        let text = bench.text();
+        assert!(text.contains("Growl → "), "{text}");
+    }
+}
+
+#[test]
+fn a_length_is_told_in_bars_and_beats() {
+    let song = song();
+    let told = [0.5, 1.0, 4.0, 6.0, 406.303].map(|beats| crate::words::length(&song, beats));
+    assert_eq!(told, ["0.5 beats", "1 beat", "1 bar", "1 bar 2 beats", "101 bars 2.3 beats"]);
+}
+
+#[test]
 fn points_are_typed_nudged_moved_and_removed_at_the_cursor() {
     for (bench, later, more) in [(down(), Key::Down, Key::Right), (across(), Key::Right, Key::Up)] {
         let mut bench = with_cutoff(bench);
