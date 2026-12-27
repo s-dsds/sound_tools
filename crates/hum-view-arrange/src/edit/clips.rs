@@ -17,15 +17,18 @@ pub fn place_pattern(song: &mut Song, at: LaneId, beat: f64, cell: f64, pattern:
     let own = pattern_beats(song, pattern).ok_or("that pattern is gone")?;
     let span = length.unwrap_or(own);
     let id = ClipId(song.fresh_id());
+    let mut cut = Vec::new();
     let lane = lane(song, at)?;
     let taken = beat + length.unwrap_or(cell).max(LEAST);
     lane.clips.retain(|clip| clip.start < beat - SAME || clip.start >= taken - SAME);
     for clip in lane.clips.iter_mut().filter(|clip| clip.start < beat && end(clip) > beat) {
         clip.length = beat - clip.start;
+        cut.push(clip.id);
     }
     let next = lane.clips.iter().map(|clip| clip.start).filter(|start| *start > beat).fold(f64::MAX, f64::min);
     let content = ClipContent::Pattern { pattern, first_row: 0 };
     lane.clips.push(Clip { id, start: beat, length: span.min(next - beat), muted: false, content });
+    fit_fades(song, &cut);
     Ok(id)
 }
 
@@ -206,6 +209,12 @@ pub fn each(song: &mut Song, ids: &[ClipId], change: impl Fn(&Song, &mut Clip) -
     Ok(())
 }
 
+/// For clips that something else has made shorter.
+pub fn fit_fades(song: &mut Song, ids: &[ClipId]) {
+    // An error only says that there are no such clips.
+    let _ = each(song, ids, |_, _| Ok(()));
+}
+
 /// Fades never reach past each other or the clip.
 fn keep_fades(song: &Song, clip: &mut Clip) {
     let whole = lasts(song, clip);
@@ -228,7 +237,7 @@ pub fn split_clips(song: &mut Song, ids: &[ClipId], beat: f64) -> Done<Vec<ClipI
         if beat - clip.start >= LEAST && end(clip) - beat >= LEAST {
             let later = song.split_clip(*id, beat)?;
             // A fade that was longer than what is left of its clip.
-            each(song, &[*id, later], |_, _| Ok(()))?;
+            fit_fades(song, &[*id, later]);
             halves.push(later);
         }
     }
