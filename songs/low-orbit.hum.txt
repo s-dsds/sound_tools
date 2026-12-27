@@ -41,7 +41,7 @@ hits Drummer:5  D#4  ..3...4...3...4. ..3...4...3.....
 @render what=Drummer notes=["D-3"] beats=1 to_sample="Snare Room" tail=0
 @render what=Dry notes=["E-3"] beats=1 to_sample="Snare Skin" tail=0
 @sample_edit sample="Snare Room" steps=[{"op":"pitch","semitones":2}]
-@sample_edit sample=Snare steps=[{"op":"mix","with":"Snare Room","at":0,"db":2},{"op":"mix","with":"Snare Skin","at":0,"db":2},{"op":"gain","db":4,"over":"soft"},{"op":"fade_out","length":"120 ms"},{"op":"normalise","db":-1}]
+@sample_edit sample=Snare steps=[{"op":"mix","with":"Snare Room","at":0,"db":-1},{"op":"mix","with":"Snare Skin","at":0,"db":2},{"op":"mono"},{"op":"gain","db":9,"over":"soft"},{"op":"envelope","points":[[0,0],[0.07,0],[0.16,-9],[0.3,-24],[0.42,-50]]},{"op":"normalise","db":-1}]
 @render what=Dry notes=["D-3"] beats=1 to_sample=Ghost tail=0
 @sample_edit sample=Ghost steps=[{"op":"pitch","semitones":3},{"op":"normalise","db":-3}]
 @render what=Dry notes=["F#3"] beats=1 to_sample="Hat" tail=0
@@ -59,18 +59,18 @@ hits Drummer:5  D#4  ..3...4...3...4. ..3...4...3.....
 
 @song_set bpm=172 markers="b1 Intro\nb9 Approach\nb17 Drop\nb33 Second Line\nb49 Weightless\nb57 Climb\nb65 Turned Round\nb81 Bells\nb97 Out"
 
-# One desk at the end. The drums go together through the old sampler; the kick is also the key that makes room in the
-# bass. The hub gives one bass line to two machines: the growl above 120 Hz, and a clean sub below it, in the middle.
+# One desk at the end. The drums go together through the old sampler; kick and snare are also the key that makes room
+# in the bass. The hub gives one bass line to two machines: the growl above 120 Hz, and a clean sub below it, in the middle.
 @machine_add
-Desk     type=Strip sound="Loud Master" Threshold=-11dB "Limiter Drive"=6.5dB
+Desk     type=Strip sound="Loud Master" Threshold=-11dB "Limiter Drive"=7.5dB
 Tank     type=Dubwise sound="Great Plate" "Steel Plate: Decay"=2.4s "Big Knob: Big Knob"=350Hz to="Desk gain=-7dB"
 Echo     type=Dubwise sound="Dark Buckets" "Buckets: Repeats"=62% to="Desk gain=-5dB, Tank gain=-14dB"
-Drums    type=Strip sound="Drum Bus" Threshold=-13dB Make-up=1.5dB "High Freq"=9kHz "High Gain"=5dB to="Desk gain=-1dB, Echo gain=off, Tank gain=-24dB"
+Drums    type=Strip sound="Drum Bus" "Low Mid Freq"=230Hz "Low Mid Gain"=2dB Threshold=-13dB Make-up=1.5dB "High Freq"=9kHz "High Gain"=5dB to="Desk gain=-1dB, Echo gain=off, Tank gain=-24dB"
 Crush    type=Grit sound="Break sampled fast" to=Drums
 Slim     type=Strip High-pass=24dB "High-pass Freq"=140Hz to="Crush gain=-8dB"
 Duck     type=Strip sound="Bass Ducked by Key" Threshold=-20dB Ratio=2.2 Release=80ms to="Desk gain=-3dB"
 Growler  type=Growl sound="Tech Step" "Sub On"=Off "Distortion 2 Tone"=15% "EQ High Freq"=3kHz "EQ High"=4dB to="Duck gain=-5dB"
-Sub      type=Growl sound="Clean Sub" to="Duck gain=-6dB"
+Sub      type=Growl sound="Clean Sub" to="Duck gain=-7.5dB"
 Bassist  type=note_hub
 Orbit    type=macro knobs="Pull, Far"
 Air      type=Raver sound="String Machine" to="Desk gain=-19dB, Tank gain=-16dB"
@@ -88,7 +88,7 @@ Bassist -> Sub notes
 @pattern_manage action=remove pattern=Take
 
 @instrument_set machine=Hits kit=["Kick","Snare","Ghost","Hat","Hat Foot","Hat Open","Ride","Crash"] from_key=C-3
-@instrument_set machine=Hits change=[{"layer":1,"one_shot":true,"output":2},{"layer":2,"one_shot":true},{"layer":3,"one_shot":true,"level":-3},{"layer":4,"one_shot":true,"level":-3,"choke":1,"pan":0.15},{"layer":5,"one_shot":true,"level":-3,"choke":1,"pan":0.15},{"layer":6,"one_shot":true,"level":-6,"choke":1,"pan":0.15},{"layer":7,"one_shot":true,"level":-8,"pan":-0.25},{"layer":8,"one_shot":true,"level":-4,"pan":-0.1}]
+@instrument_set machine=Hits change=[{"layer":1,"one_shot":true,"output":2},{"layer":2,"one_shot":true,"level":6,"output":3},{"layer":3,"one_shot":true,"level":0},{"layer":4,"one_shot":true,"level":4,"choke":1,"pan":0.15},{"layer":5,"one_shot":true,"level":4,"choke":1,"pan":0.15},{"layer":6,"one_shot":true,"level":-1,"choke":1,"pan":0.15},{"layer":7,"one_shot":true,"level":-2,"pan":-0.25},{"layer":8,"one_shot":true,"level":-4,"pan":-0.1}]
 @machine_set machine=Hits params={"Filter":"Off","Sustain":"100%","Velocity":"100%"}
 @instrument_set machine=Chop layers=[{"sample":"Break","slices":"C-3","one_shot":true}] new_note=cut scope=layer
 @machine_set machine=Chop params={"Filter":"Low 24","Cutoff":"20000 Hz","Resonance":"0%","Sustain":"100%","Velocity":"100%"}
@@ -99,8 +99,10 @@ Bassist -> Sub notes
 @cable_set 
 Hits -> Master gain=off
 Hits -> Crush gain=0dB
-Hits:2 -> Crush gain=0dB
+Hits:2 -> Crush gain=-2.5dB
+Hits:3 -> Crush gain=0dB
 Hits:2 -> Duck:2 gain=0dB
+Hits:3 -> Duck:2 gain=-2dB
 Chop -> Master gain=off
 Chop -> Slim gain=0dB
 Stabs -> Master gain=off
@@ -212,7 +214,7 @@ line Growler."Filter 2 Cutoff" step=8  700Hz~ 4kHz~ | 500Hz~ 2500Hz~ | 5kHz~ 600
 line Growler."Distortion 1 Drive" step=16  55%~ 80% 60%~ 85%
 # The line of the first drop from its last note to its first.
 @pattern_write pattern="Bass Turned" rows=64
-line Bassist to=20  E-2/7F*2 F#2/60 F#2/70 === G-2/7A*4 === A-2/74*2 B-2/7F*4 | C-3/78*2 === A-2/78*3 === F#2/50*2 === F#2/7F*6
+line Bassist to=20  E-2/7F*2 F#2/60 F#2/70 === G-2/7A*4 === A-2/74*2 B-2/7F/G28*4 | C-3/78/G20*2 === A-2/78*3 === F#2/50*2 === F#2/7F*6
 line Bassist at=20  E-2/78*4 === F#2/7F*11 | G-2/70*2 === A-2/78*3 === F#2/50*2 === F#2/7F*5 ===
 line Orbit.Pull step=4  30%~ 70%~ 55%~ 85% | 95%~ 60%~ 40%~ 75% | 30%~ 50%~ 80%~ 100% | 70%~ 90%~ 45%~ 65%
 line Growler."Filter 2 Cutoff" step=8  2500Hz~ 400Hz~ | 1500Hz~ 4kHz | 600Hz~ 3kHz~ | 800Hz~ 300Hz
@@ -231,6 +233,16 @@ line Bassist at=20  F#2/7F*4 === F#3/60 === F#2/74*3 === . A-2/70*4 | G-2/7F*8 =
 line Orbit.Pull step=4  60%~ 90% 70%~ 40% | 50%~ 80%~ 95% 50% | 60%~ 95% 75%~ 45% | 40%~ 100%~ 80%~ 60%
 line Growler."Filter 2 Cutoff" step=4  500Hz~ 3kHz 900Hz~ 2kHz | 4kHz~ 1kHz~ 400Hz~ 2kHz
 line Growler."Distortion 1 Drive" step=16  65%~ 85%
+# Its last two beats in triplets, against the drums that do the same.
+@pattern_write pattern="Bass Three Turn" from="Bass Three"
+row: Bassist
+38: ---
+3A: ---
+3C: ---
+3D: ---
+3F: ---
+line Bassist at=36 to=38 step=1 === .
+line Bassist at=38 step=4/3 once F#2/7F A-2/6C C-3/78 B-2/70 A-2/64 G-2/7F
 @pattern_write pattern="Bass Hint" rows=64
 line Bassist  F#2/60*12 === . . . | . . . . . . . . . . E-2/50*4 === . | F#2/64*12 === . . . | . . . . . . . . A-2/58*3 === G-2/58*3 ===
 line Orbit.Pull step=16  5%~ 25%~ 10%~ 45%
@@ -301,7 +313,7 @@ at b33 "Bass Two", "Bass Two" len=8
 at b41 "Bass One Open" x2
 at b57 "Bass Hint" x2
 at b65 "Bass Turned", "Bass Turned Stop", "Bass Three", "Bass Turned" len=12
-at b81 "Bass Three" x2, "Bass Turned", "Bass Turned Stop"
+at b81 "Bass Three", "Bass Three Turn", "Bass Turned", "Bass Turned Stop"
 at b97 "Bass Hint"
 at b105 "Last Low"
 lane Stabs: "Stab One" x2, "Stab Call", "Stab One"
@@ -315,6 +327,7 @@ lane Air: Strings len=32
 at b49 Strings, "Strings High"
 at b81 "Strings High" x2
 lane Bells
+at b5 "Bell Thought" len=14
 at b49 "Bell Thought" x2
 at b81 "Bell Thought"
 lane Swells
@@ -334,10 +347,11 @@ at b104 "Swell In"
 
 # The echo is shut but for single snares and chords. In bar 32 it is all there is.
 @automation_write target="Drums -> Echo" points="b1=off hold b24+3=-8dB hold b25=off hold b31+3=+2dB hold b32=off hold b38+3=-6dB hold b39=off hold b48+3=-4dB hold b49=off hold b72+2=-8dB hold b73=off hold b79+3=0dB hold b80=off hold b88+2=-8dB hold b89=off hold b96+2=-5dB hold b97=off"
+@automation_write target="Echo -> Desk" points="b1=-5dB hold b32=+3dB hold b33=-5dB"
 @automation_write target="Stabs -> Echo" points="b1=-8dB hold b17=-16dB hold b31=0dB hold b32=-16dB hold b49=-6dB hold b65=-16dB hold b97=-8dB"
 
 # ---------------------------------------------------------------- 5. the numbers, and the file
 
 @measure from="bar 17" to="bar 25"
 @expect clipped samples 0
-@render file=low-orbit.wav overwrite=true tail=6
+@render file=low-orbit.wav overwrite=true tail=1
