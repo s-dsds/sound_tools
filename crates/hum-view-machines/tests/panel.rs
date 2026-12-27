@@ -5,7 +5,7 @@ mod common;
 use common::{param, small, Small};
 use hum_link::Point;
 use hum_screen::input::{Key, KeyEvent, Mods, MouseEvent, Physical};
-use hum_song::{CableId, CableKind, MachineId, NoteRule, ParamTarget, Song, Transfer};
+use hum_song::{Blob, CableId, CableKind, MachineId, NoteRule, ParamTarget, Song, Transfer};
 use hum_ui::Harness;
 use hum_view_machines::MachinesView;
 
@@ -151,6 +151,7 @@ fn a_sound_of_the_plugin_is_chosen_from_a_list_and_comes_into_the_song() {
     h.press_with(Mods::ALT, Key::Char('l'));
     assert!(h.shows("A sound for Synth"));
     h.type_text("sec");
+    h.fake().states.insert(synth, Blob::from_bytes(vec![1]));
     h.press(Key::Enter);
     assert!(h.fake().called(&format!("load_sound {} 1", synth.0)));
     assert_eq!(h.ws.undo_label(), Some("Sound Second"));
