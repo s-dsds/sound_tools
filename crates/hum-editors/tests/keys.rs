@@ -56,7 +56,8 @@ fn a_key_comes_with_its_modifiers_and_with_what_shift_makes_of_it() {
     assert_eq!((key.char(), key.mods), (Some('A'), Mods { shift: true, ctrl: true, ..Mods::default() }));
     desk.rest();
     let released = desk.events();
-    assert!(matches!(released.last(), Some(Event::Key(7, key)) if key.symbol == 0x41 && !key.down && key.mods.is_none()), "{released:?}");
+    let Some(Event::Key(7, key)) = released.last() else { panic!("{released:?}") };
+    assert!(key.symbol == 0x41 && !key.down && key.mods.is_none(), "{released:?}");
 }
 
 #[test]
@@ -82,7 +83,8 @@ fn a_key_that_an_editor_hands_on_counts_like_any_other() {
         event_x: 0, event_y: 0, state: KeyButMask::default(), same_screen: true,
     };
     desk.x.send_event(false, window, EventMask::NO_EVENT, key).unwrap().check().unwrap();
-    desk.x.send_event(false, window, EventMask::NO_EVENT, KeyReleaseEvent { response_type: KEY_RELEASE_EVENT, ..key }).unwrap().check().unwrap();
+    let release = KeyReleaseEvent { response_type: KEY_RELEASE_EVENT, ..key };
+    desk.x.send_event(false, window, EventMask::NO_EVENT, release).unwrap().check().unwrap();
     desk.rest();
     assert_eq!(desk.keys(), [(A, true), (A, false)]);
 }
@@ -97,7 +99,8 @@ fn a_key_held_down_repeats_and_is_let_go_of_once() {
     desk.up(A);
     desk.rest();
     let events = desk.events();
-    let keys: Vec<_> = events.iter().map(|event| if let Event::Key(7, key) = event { (key.down, key.repeat) } else { panic!() }).collect();
+    let key = |event: &Event| if let Event::Key(7, key) = event { (key.down, key.repeat) } else { panic!() };
+    let keys: Vec<_> = events.iter().map(key).collect();
     assert!(keys.len() > 5, "it repeats: {keys:?}");
     assert_eq!(keys[0], (true, false));
     assert_eq!(*keys.last().unwrap(), (false, false));
@@ -139,6 +142,22 @@ fn no_note_hangs_when_the_pointer_moves_to_an_editor_that_takes_the_release() {
     desk.up(A);
     desk.rest_for(Duration::from_millis(200));
     assert_eq!(desk.keys(), [(A, true), (A, false)]);
+}
+
+#[test]
+fn a_note_goes_on_while_the_editor_itself_takes_the_keyboard_and_ends_with_the_key() {
+    let Some(mut desk) = desk(Manners { takes_keys: true, ..GOOD }) else { return };
+    let window = desk.open_panel(7, "One");
+    desk.focus(window);
+    desk.down(A);
+    desk.rest();
+    // As for a text field.
+    desk.focus(desk.children(window)[0]);
+    desk.rest_for(Duration::from_millis(200));
+    assert_eq!(desk.keys(), [(A, true)]);
+    desk.up(A);
+    desk.rest_for(Duration::from_millis(200));
+    assert_eq!(desk.keys(), [(A, false)]);
 }
 
 #[test]
