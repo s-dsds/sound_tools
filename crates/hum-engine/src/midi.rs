@@ -188,7 +188,7 @@ impl Midi {
             0xB0 | 0xD0 | 0xE0 => {
                 if kind == 0xB0 {
                     if first == SOUND_OFF || first == NOTES_OFF {
-                        self.release(now, |held| (held.source, held.channel) == (event.source, channel));
+                        self.let_go(frame, now, |held| (held.source, held.channel) == (event.source, channel));
                     }
                     (now.say)(Said::Controller { source: event.source, channel, number: first, value: second });
                 }
@@ -334,6 +334,24 @@ mod tests {
         assert_eq!(send(PADS, [0xB2, 123, 0]), ["6: off 0/72", "controller 123 0", "6: [b0, 7b, 0]"]);
         assert_eq!(send(KEYS, [0x90, 120, 1]), ["5: on 0/120"]);
         assert_eq!(send(KEYS, [0xF8, 0, 0]), [""; 0]);
+    }
+
+    #[test]
+    fn all_notes_off_ends_a_note_at_its_own_frame_and_not_before_the_note_began() {
+        for number in [NOTES_OFF, SOUND_OFF] {
+            let mut midi = midi();
+            let mut frames = Vec::new();
+            let song = Transport::default();
+            let mut now = Now {
+                song: &song,
+                sample_rate: 48_000.0,
+                send: &mut |_, event| frames.push((event.frame, matches!(event.kind, EventKind::NoteOff { .. }))),
+                say: &mut |_| (),
+            };
+            midi.event(300, event(PADS, [0x90, 60, 100]), &mut now);
+            midi.event(400, event(PADS, [0xB0, number, 0]), &mut now);
+            assert_eq!(frames, [(300, false), (400, true), (400, false)], "on, off, and the controller itself");
+        }
     }
 
     #[test]
