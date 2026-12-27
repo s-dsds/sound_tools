@@ -7,7 +7,7 @@
 # three parts; a tag, and a held chord that falls.
 #
 # Things to turn: Baton.Lungs is how hard the whole band plays. The tune is written once, in the track Section, a hub
-# that hands it to the three horns, each in its own octave. Trumpet -> Master and Trumpet -> Square are drawn over time:
+# that hands it to the three horns, each in its own octave. Trumpet -> Desk and Trumpet -> Square are drawn over time:
 # that is the bugler walking up. Notes are written straight; the swing and the unevenness are put on at the end of
 # each pattern.
 
