@@ -1,0 +1,485 @@
+# CONCRETE CANOPY: jungle, 165 beats per minute, F minor.
+#
+#   hum run songs/concrete-canopy.hum.txt --save SONGFOLDER
+#
+# A drummer plays two bars, they are recorded slower than the song and pitched up three semitones into its
+# tempo, cut in sixteen slices, and from then on the break is played on the sampler: letter A to P is slice 1 to 16.
+# What the slices hold: A k  B k  C SNARE  D ghost  E ghost  F k-k  G SNARE  H ghost
+#                       I k  J k  K SNARE  L ghost  M ghost  N kick O crash  P SNARE
+
+@song_set title="Concrete Canopy" bpm=138.75 lpb=4 volume=0dB message="Jungle in F minor. The break is played by Drummer and Timekeeper (muted), recorded, pitched up and cut; Chops and Shuffle play the slices."
+
+# ---------------------------------------------------------------- the two takes, 138.75 is 165 three semitones down
+@machine_add
+Drummer type=Pads sound="Break Room" "Pad 3 Level"=3dB Humanize=45% to="Master"
+Timekeeper type=Pads sound="Dry Seventies" Humanize=50% to="Master"
+
+@pattern_write pattern="Take One" rows=32
+hits Drummer   K=C-3/7A k=C-3/5C          K.k.......Kk.... K.k.......K.....
+hits Drummer:2 S=D-3/76 s=D-3/6C g=D-3/20 h=D-3/2E   ...gS..g.h..s..g ....S..h.g....Sg
+hits Drummer:3 R=D#4/5E r=D#4/3A q=D#4/4A C=C#4/62   R.r.q.r.R.r.q.r. R.r.q.r.R.r.C.r.
+@pattern_edit pattern="Take One" op=swing amount=54 step=1
+
+@pattern_write pattern="Take Two" rows=32
+hits Timekeeper   K=C-3/60 k=C-3/40       K......k..K..... K..k......K..k..
+hits Timekeeper:2 S=D-3/6A g=D-3/1C h=D-3/28  ....S.gh.g..S..h .g..S..g.hg.S.gh
+hits Timekeeper:3 H=F#3/60 h=F#3/38 i=F#3/24 O=A#3/50  HihiHihiHihiHiOi HihiHihhHihiHhOi
+@pattern_edit pattern="Take Two" op=swing amount=56 step=1
+@pattern_edit pattern="Take Two" op=humanize amount=10 delay=14 seed=5
+
+@render what="Take One" to_sample=Slow slice=16
+@sample_edit sample=Slow op=pitch semitones=3 as=Break
+@render what="Take Two" to_sample="Slow Two" slice=16
+@sample_edit sample="Slow Two" op=pitch semitones=3 as=Hats
+
+# ---------------------------------------------------------------- three more recordings
+# A crash turned round leads into the changes; the same crash, slow and far down, is the leaves in the rain.
+@render what=Drummer notes=["C#4"] beats=6 to_sample=Crash
+@sample_edit sample=Crash steps=[{"op":"reverse"},{"op":"crop","range":[0.741,"end"]},{"op":"fade_in","length":0.3}] as=Pull
+@sample_edit sample=Crash steps=[{"op":"pitch","semitones":-7},{"op":"stretch","percent":350,"material":"old","cycle":55,"fade":25}] as=Leaves
+# The stab: one chord, through an old converter, then stretched the way the first samplers did it: it stutters.
+# One snare torn to three times its length: the machine repeats what it has.
+@sample_edit sample=Break steps=[{"op":"crop","slice":3},{"op":"stretch","percent":320,"material":"old","cycle":28,"fade":2}] as="Torn Snare"
+@song_set bpm=165
+@machine_add
+"Chord Box" type=Raver sound="Smoky Chord" to=Master
+Converter type=Grit sound="Rave stab at low rate" to=Master
+@render what="Chord Box" notes=["F-4"] beats=2 tail=0.4 to_sample=Chord
+@sample_edit sample=Chord steps=[{"op":"apply_machine","machine":"Converter","tail":0},{"op":"normalise","db":-3}] as=Stab
+@sample_edit sample=Stab steps=[{"op":"stretch","percent":260,"material":"old","cycle":42,"fade":6},{"op":"normalise","db":-3}] as="Long Stab"
+@machine_remove machines=["Chord Box","Converter"]
+@machine_set
+Drummer muted
+Timekeeper muted
+
+# ---------------------------------------------------------------- the machines
+@machine_add
+Final type=Strip sound="Rave Master" Threshold=-11dB "Limiter Drive"=3dB to=Master
+Drumbus type=Strip sound="Drum Bus" Threshold=-13dB to="Final gain=0dB"
+Shutter type=Strip sound="Break Glue" Low-pass="12 dB" "Low-pass Freq"=20000Hz to="Drumbus gain=0dB"
+Crunch type=Grit sound="Crushed layer under a clean break" to="Drumbus gain=-14dB"
+Echo type=Dubwise sound="Echo Chamber" to="Final gain=-3dB"
+Hall type=Dubwise sound="Great Plate" to="Final gain=-8dB"
+Subfloor type=Strip sound="Bass Lightly Ducked by Key" to="Final gain=-2dB"
+Mist type=Strip sound="Pad Ducked by Key" Threshold=-22dB "High-pass Freq"=170Hz Low-pass="12 dB" "Low-pass Freq"=5000Hz to="Final gain=-10dB, Hall gain=-8dB"
+Grain type=Strip sound="Make Room" High-pass="24 dB" "High-pass Freq"=115Hz Low-pass="12 dB" "Low-pass Freq"=900Hz to="Final gain=-9dB"
+Sub type=Growl sound="Clean Sub" "Sub Harmonics"=30% to=Subfloor
+Reese type=Growl sound="Dark Water" to=Grain
+Hub type=note_hub
+Pad type=Raver sound="Soft Strings" to=Mist
+Tines type=Keys sound="Late Night" to="Final gain=-2dB, Echo gain=-6dB, Hall gain=-8dB"
+Skank type=Offbeat sound="Rub-a-Dub (Worn)" to="Final gain=-12dB, Echo gain=-9dB, Hall gain=-14dB"
+Kit type=Pads sound="Break Room" Humanize=45% to="Drumbus gain=-5dB"
+Light type=macro knobs="Canopy"
+
+@instrument_set machine=Chops layers=[{"sample":"Break","slices":"C-3","one_shot":true}] new_note=cut scope=layer
+@instrument_set machine=Shuffle layers=[{"sample":"Hats","slices":"C-3","one_shot":true}] new_note=cut scope=layer
+@instrument_set machine=Hits layers=[{"sample":"Stab","keys":"C-3 to B-5","root":"F-4"},{"sample":"Long Stab","keys":"C-6 to B-7","root":"F-6"}] new_note=fade scope=all
+@instrument_set machine=Air layers=[{"sample":"Pull","keys":"C-5","root":"C-5","one_shot":true},{"sample":"Leaves","keys":"D-5","root":"D-5","one_shot":true},{"sample":"Torn Snare","keys":"E-5","root":"E-5","one_shot":true,"gain":6,"clip":"soft"}] new_note=continue
+@machine_set
+Chops Filter=Off Sustain=100% Velocity=100%
+Shuffle Filter="High 12" Cutoff=420Hz Resonance=0% Sustain=100% Velocity=100%
+Hits Filter=Off Sustain=100% Velocity=100% Release=60ms
+Air Filter="High 12" Cutoff=700Hz Resonance=0% Sustain=100% Velocity=100%
+@cable_remove cables=["Chops -> Master","Shuffle -> Master","Hits -> Master","Air -> Master"]
+@cable_set
+Chops -> Shutter gain=0dB
+Shutter -> Crunch gain=0dB
+Shuffle -> Drumbus gain=+1dB
+Drumbus -> Subfloor:2 gain=0dB
+Drumbus -> Mist:2 gain=0dB
+Drumbus -> Echo gain=off
+Hits -> Final gain=-6dB
+Hits -> Echo gain=-5dB
+Air -> Final gain=-3dB
+Air -> Hall gain=-8dB
+Hub -> Sub notes
+Hub -> Reese notes transpose=+12
+
+# One knob is the light that falls through the leaves: it opens the break, the pad less, and dries the echo.
+@modulation_set source=Light.Canopy value=100%
+Shutter."Low-pass Freq" 0%=180Hz 40%=1200Hz 75%=6kHz 100%=20kHz
+Mist."Low-pass Freq" 0%=700Hz 60%=1800Hz 100%=5kHz
+Echo."Tape Echo: Repeats" 0%=70% 100%=45%
+
+# ---------------------------------------------------------------- the break, as slices
+@pattern_write pattern=Straight rows=32
+hits Chops A=C-3 B=C#3 C=D-3 D=D#3 E=E-3 F=F-3 G=F#3 H=G-3 I=G#3 J=A-3 K=A#3 L=B-3 M=C-4 N=C#4 O=D-4 P=D#4 b=C#3/50 c=D-3/54 d=D#3/50 h=G-3/58 k=A#3/4C n=C#4/50 q=A#3/50/Q82 w=A#3/66/Q82  A.B.C.D.E.F.G.H. I.J.K.L.M.N.O.P.
+line Chops.Tune once  0st
+
+@pattern_write pattern="Chop One" rows=64
+hits Chops A=C-3 B=C#3 C=D-3 D=D#3 E=E-3 F=F-3 G=F#3 H=G-3 I=G#3 J=A-3 K=A#3 L=B-3 M=C-4 N=C#4 O=D-4 P=D#4 b=C#3/50 c=D-3/54 d=D#3/50 h=G-3/58 k=A#3/4C n=C#4/50 q=A#3/50/Q82 w=A#3/66/Q82  A.B.C.D.E.F.G.H. I.J.K.L.A.N.P.kH A.B.C.D.E.nFG.d. I.F.K.c.A.N.C.qw
+line Chops.Tune once  0st
+
+@pattern_write pattern="Chop Two" rows=64
+hits Chops A=C-3 B=C#3 C=D-3 D=D#3 E=E-3 F=F-3 G=F#3 H=G-3 I=G#3 J=A-3 K=A#3 L=B-3 M=C-4 N=C#4 O=D-4 P=D#4 b=C#3/50 c=D-3/54 d=D#3/50 h=G-3/58 k=A#3/4C n=C#4/50 q=A#3/50/Q82 w=A#3/66/Q82  A.F.C..kA..C.hN. I.D.K.A.E.C.kkF. A..AC.L.N.A.K.H. I.F.KdC.A.N.C.P.
+line Chops.Tune once  0st
+line Chops.Reverse once at=00  off
+line Chops.Reverse once at=3C  on . off
+
+@pattern_write pattern="Chop Three" rows=64
+hits Chops A=C-3 B=C#3 C=D-3 D=D#3 E=E-3 F=F-3 G=F#3 H=G-3 I=G#3 J=A-3 K=A#3 L=B-3 M=C-4 N=C#4 O=D-4 P=D#4 b=C#3/50 c=D-3/54 d=D#3/50 h=G-3/58 k=A#3/4C n=C#4/50 q=A#3/50/Q82 w=A#3/66/Q82  A.B.K.h.N.bAC.D. I.k.C.L.F.A.G.qw N.N.C.hkA.F.K.M. A.J.G.dEN.CkP.K.
+line Chops.Tune once  0st
+line Chops.Reverse once at=00  off
+line Chops.Reverse once at=18  on . off
+
+# Second verses: the same hand, another thought in the last two bars.
+@pattern_write pattern="Chop One B" rows=64
+hits Chops A=C-3 B=C#3 C=D-3 D=D#3 E=E-3 F=F-3 G=F#3 H=G-3 I=G#3 J=A-3 K=A#3 L=B-3 M=C-4 N=C#4 O=D-4 P=D#4 b=C#3/50 c=D-3/54 d=D#3/50 h=G-3/58 k=A#3/4C n=C#4/50 q=A#3/50/Q82 w=A#3/66/Q82  A.B.C.dkE.F.G.H. I.k.K.L.A.N.PhP. A.b.C.D.k.nFGkd. N.F.K.C.I.h.CcPw
+line Chops.Tune once  0st
+
+@pattern_write pattern="Chop Two B" rows=64
+hits Chops A=C-3 B=C#3 C=D-3 D=D#3 E=E-3 F=F-3 G=F#3 H=G-3 I=G#3 J=A-3 K=A#3 L=B-3 M=C-4 N=C#4 O=D-4 P=D#4 b=C#3/50 c=D-3/54 d=D#3/50 h=G-3/58 k=A#3/4C n=C#4/50 q=A#3/50/Q82 w=A#3/66/Q82  A.F.C..kA..C.hN. I.D.K.kAE.C.O... A..AC.L.bAN.K.H. F.k.CcG.I.d.K.qw
+line Chops.Tune once  0st
+line Chops.Reverse once at=00  off
+line Chops.Reverse once at=2C  on . . off
+
+@pattern_write pattern="Chop Three B" rows=64
+hits Chops A=C-3 B=C#3 C=D-3 D=D#3 E=E-3 F=F-3 G=F#3 H=G-3 I=G#3 J=A-3 K=A#3 L=B-3 M=C-4 N=C#4 O=D-4 P=D#4 b=C#3/50 c=D-3/54 d=D#3/50 h=G-3/58 k=A#3/4C n=C#4/50 q=A#3/50/Q82 w=A#3/66/Q82  A.B.K.hAN.b.C.D. I.k.CkL.F.A.G.K. N.N.O...A.F.KkM. F.F.G.dEB.CkPcqw
+line Chops.Tune once  0st
+line Chops.Reverse once at=00  off
+line Chops.Reverse once at=26  on . off
+
+@pattern_write pattern="Fill Low" rows=16
+hits Chops A=C-3 B=C#3 C=D-3 D=D#3 E=E-3 F=F-3 G=F#3 H=G-3 I=G#3 J=A-3 K=A#3 L=B-3 M=C-4 N=C#4 O=D-4 P=D#4 b=C#3/50 c=D-3/54 d=D#3/50 h=G-3/58 k=A#3/4C n=C#4/50 q=A#3/50/Q82 w=A#3/66/Q82  A.C.B.C.FkK.N.P.
+line Chops.Tune step=2 once  0st 0st -2st -3st -5st -7st -9st -12st
+
+@pattern_write pattern="Fill Roll" rows=16
+row: Chops
+00: C-3
+02: C#3
+04: D-3
+06: A#3 .. 50
+08: A#3 .. 30 .. .. Q03
+09: A#3 .. 36 .. .. Q03
+0A: A#3 .. 40 .. .. Q03
+0B: A#3 .. 48 .. .. Q03
+0C: A#3 .. 50 .. .. Q02
+0D: A#3 .. 5C .. .. Q02
+0E: A#3 .. 6A .. .. Q02
+0F: A#3 .. 7C .. .. Q02
+line Chops.Tune once  0st
+
+@pattern_write pattern="Fill Stop" rows=16
+hits Chops A=C-3 B=C#3 C=D-3 D=D#3 E=E-3 F=F-3 G=F#3 H=G-3 I=G#3 J=A-3 K=A#3 L=B-3 M=C-4 N=C#4 O=D-4 P=D#4 b=C#3/50 c=D-3/54 d=D#3/50 h=G-3/58 k=A#3/4C n=C#4/50 q=A#3/50/Q82 w=A#3/66/Q82  A.B.C.D.O...C...
+line Chops.Tune once  0st
+line Chops.Reverse once at=00  off
+line Chops.Reverse once at=0C  on . . off
+
+@pattern_write pattern="Shuffle One" rows=32
+hits Shuffle A=C-3 B=C#3 C=D-3 D=D#3 E=E-3 F=F-3 G=F#3 H=G-3 I=G#3 J=A-3 K=A#3 L=B-3 M=C-4 N=C#4 O=D-4 P=D#4 b=C#3/50 c=D-3/54 d=D#3/50 h=G-3/58 k=A#3/4C n=C#4/50 q=A#3/50/Q82 w=A#3/66/Q82  A.B.C.D.E.F.G.H. I.J.K.L.M.N.O.P.
+@pattern_write pattern="Shuffle Two" rows=32
+hits Shuffle A=C-3 B=C#3 C=D-3 D=D#3 E=E-3 F=F-3 G=F#3 H=G-3 I=G#3 J=A-3 K=A#3 L=B-3 M=C-4 N=C#4 O=D-4 P=D#4 b=C#3/50 c=D-3/54 d=D#3/50 h=G-3/58 k=A#3/4C n=C#4/50 q=A#3/50/Q82 w=A#3/66/Q82  A.D.C.H.B.F.E.H. I.B.K.E.D.N.C.PP
+
+@pattern_write pattern=Open rows=16
+hits Kit   C-3  once  7
+hits Kit:2 C#4  once  8
+@pattern_write pattern=Ride rows=32
+hits Kit:3 D#4 step=2  6.4.6.45 6.4.6.5.
+@pattern_write pattern=Toms rows=16
+hits Kit:4 X=D-4/6A x=D-4/40 Y=A-3/6A y=A-3/44 Z=G-3/72 z=G-3/4C  ........XxY.yZz.
+
+# ---------------------------------------------------------------- the bass
+@pattern_write pattern="Low One" rows=64
+row: Sub
+00: F-2 .. 78
+0A: ===
+0C: F-2 .. 60
+0E: G#2 .. .. .. .. G18
+10: C-3 .. .. .. .. G10
+16: ===
+18: A#2 .. 70
+1C: G#2 .. .. .. .. G18
+20: F-2 .. 78
+2B: ===
+2D: D#2 .. 60
+2F: F-2 .. .. .. .. G18
+30: C#3 .. 74
+36: ===
+38: C-3 .. 70
+3C: E-2 .. .. .. .. G30
+
+@pattern_write pattern="Low One B" from="Low One"
+row: Sub
+20: F-2 .. 78
+24: ===
+26: F-2 .. 5C
+28: G#2 .. 70
+2B: A#2 .. .. .. .. G18
+2D: G#2 .. .. .. .. G18
+2F: F-2 .. .. .. .. G18
+30: C#3 .. 74
+36: ===
+38: D#2 .. 70
+3C: E-2 .. .. .. .. G10
+
+@pattern_write pattern="Low Two" rows=64
+row: Hub
+00: F-2 .. 7C
+03: ===
+06: F-2 .. 60
+08: F-3 .. 70
+0A: F-2 .. .. .. .. G40
+0F: ===
+10: A#2 .. 74
+13: ===
+16: A#2 .. 64
+1A: G#2 .. 6C
+1C: F-2 .. .. .. .. G18
+20: C#3 .. 78
+23: ===
+26: C#3 .. 60
+28: C-3 .. 70
+2C: G#2 .. .. .. .. G18
+30: C-3 .. 78
+38: E-2 .. .. .. .. G0C
+3D: ===
+3E: E-2 .. 64
+
+@pattern_write pattern="Low Two B" from="Low Two"
+row: Hub
+20: C#3 .. 78
+23: ===
+24: C#3 .. 54
+26: F-3 .. 6C
+28: C#3 .. .. .. .. G40
+2C: C-3 .. 70
+2F: ===
+30: C-3 .. 78
+34: G-2 .. .. .. .. G20
+38: E-2 .. .. .. .. G0C
+3D: ===
+3E: E-2 .. 64
+
+@pattern_write pattern="Low Long" rows=128
+line Sub step=32 vol=5C  F-2 C#3 F-2 C-3
+
+# ---------------------------------------------------------------- pad, stab, keys, air
+@pattern_write pattern=Clouds rows=128
+line Pad step=32 vol=58  F-3+C-4+G-4+G#4 F-3+C-4+D#4+G#4 C#3+C-4+F-4+G#4 C-3+A#3+E-4+G#4
+
+@pattern_write pattern="Stab Sparse" rows=64
+row: Hits
+06: F-4 .. 6C
+26: F-4 .. 60
+2E: G#4 .. 48
+
+@pattern_write pattern="Stab Answer" rows=64
+row: Hits
+06: F-4 .. 70
+09: F-4 .. 44
+16: G#4 .. 60
+26: F-4 .. 70
+29: D#4 .. 50
+36: C#4 .. 68
+39: C-4 .. 50
+
+@pattern_write pattern="Stab Long" rows=128
+row: Hits
+00: F-6 .. 60
+20: G#6 .. 50
+40: C#6 .. 58
+60: C-6 .. 54
+
+@pattern_write pattern=Lanterns rows=64
+line Tines once  . . . . C-6/50*3 A#5/34*3 G#5/48*4 G-5/3C*2 D#5/50*12 . . . . . . . . C-6/54*3 D#6/5A*3 C-6/44*4 G#5/3A*2 G-5/50*10
+
+@pattern_write pattern="Lanterns B" rows=64
+line Tines once  . . . . . . G#5/44*2 A#5/4C*2 C-6/58*6 D#5/38*3 F-5/46*11 . . . . . . D#6/52*3 C#6/40*3 C-6/4A*4 G#5/3C*2 A#5/50*6 G-5/40*10
+
+# The guitar answers behind the beat, two bars out of four; the echo carries it over the other two.
+@pattern_write pattern=Skank rows=64
+row: Skank | Skank:2 | Skank:3
+04: F-4 .. 60 | G#4 .. 5A | C-5 .. 64
+06: ===
+0C: F-4 .. 48 | G#4 .. 44 | C-5 .. 50
+0D: ===
+14: F-4 .. 64 | G#4 .. 5E | C-5 .. 68
+17: ===
+1E: D#4 .. 4C | G-4 .. 48 | A#4 .. 54
+1F: ===
+24: F-4 .. 5A | G#4 .. 54 | C-5 .. 60
+26: ===
+34: C-4 .. 60 | E-4 .. 5A | A#4 .. 66
+37: ===
+
+@pattern_write pattern=Pull rows=32
+row: Air
+00: C-5 .. 70
+@pattern_write pattern=Torn rows=16
+row: Air:3
+08: E-5 .. 6C
+09: ... .. .. .. .. E08
+0A: ... .. .. .. .. E08
+0B: ... .. .. .. .. E08
+0C: ... .. .. .. .. E08
+0D: ... .. .. .. .. E08
+@pattern_write pattern=Leaves rows=128
+row: Air:2
+00: D-5 .. 50
+60: D-5 .. 44
+
+# The end: one kick with a crash, the low note and the pad under the echo.
+@pattern_write pattern=Last rows=16
+hits Kit   C-3  once  X
+hits Kit:2 C#4  once  9
+@pattern_write pattern="Last Low" rows=16
+row: Sub
+00: F-2 .. 70
+0E: ===
+@pattern_write pattern="Last Cloud" rows=32
+line Pad once  F-3+C-4+G-4+G#4/50 . . . . . . . . . . . . . . . . . . . . . . . === 
+
+# The hand is never a machine's: a little of it in what is played on the keys and the guitar, and in the slices.
+@pattern_edit pattern="Chop One" op=humanize amount=8 seed=1
+@pattern_edit pattern="Chop One B" op=humanize amount=8 seed=2
+@pattern_edit pattern="Chop Two" op=humanize amount=8 seed=3
+@pattern_edit pattern="Chop Two B" op=humanize amount=8 seed=4
+@pattern_edit pattern="Chop Three" op=humanize amount=8 seed=5
+@pattern_edit pattern="Chop Three B" op=humanize amount=8 seed=6
+@pattern_edit pattern=Lanterns op=humanize amount=10 delay=40 seed=7
+@pattern_edit pattern="Lanterns B" op=humanize amount=10 delay=40 seed=8
+@pattern_edit pattern=Skank op=humanize amount=10 delay=30 seed=9
+
+# ---------------------------------------------------------------- the arrangement
+@sequence_write mode=all
+lane Break
+Straight x4
+"Chop One"
+"Chop One B" len=12
+"Fill Stop"
+"Chop One"
+"Chop One B" len=12
+"Fill Roll"
+"Chop One"
+"Chop Two" len=12
+"Fill Low"
+"Chop Two"
+"Chop Two B" len=12
+"Fill Roll"
+"Chop Two"
+"Chop One B" len=12
+"Fill Low"
+at b57 Straight x3
+Straight len=4
+"Fill Roll"
+"Chop Three"
+"Chop Three B" len=12
+"Fill Stop"
+"Chop Three"
+"Chop One B" len=12
+"Fill Low"
+"Chop Two B"
+"Chop Three" len=12
+"Fill Roll"
+"Chop Three B"
+"Chop Two" len=12
+"Fill Low"
+Straight x2
+end
+lane Shuffle
+at b9 "Shuffle One" x3
+"Shuffle One" len=4
+at b17 "Shuffle One" x4
+"Shuffle Two" x12
+at b61 "Shuffle Two" x2
+"Shuffle One" x3
+"Shuffle One" len=4
+at b73 "Shuffle Two" x12
+end
+lane Kit
+at b17 Open
+at b33 Open
+at b41 Open
+at b48 Toms
+at b49 Open
+at b65 Open
+at b73 Open
+at b80 Toms
+at b81 Ride x4
+at b89 Open
+at b101 Last
+end
+lane Cymbal
+at b81 Open
+end
+lane Bass
+at b17 "Low One"
+"Low One B"
+"Low One"
+"Low One B"
+"Low One"
+"Low One B"
+"Low One"
+"Low One B"
+"Low Long"
+at b65 "Low Two"
+"Low Two B"
+"Low Two"
+"Low Two B"
+"Low Two"
+"Low Two B"
+"Low One"
+at b101 "Last Low"
+end
+lane Pad
+Clouds x2
+at b25 Clouds
+at b41 Clouds x3
+at b73 Clouds x2
+at b97 Clouds len=16
+"Last Cloud"
+end
+lane Stab
+at b9 "Stab Sparse" x2
+at b25 "Stab Sparse" x2
+at b49 "Stab Long"
+"Stab Sparse" x2
+at b73 "Stab Answer" x4
+"Stab Sparse" x2
+end
+lane Tines
+at b13 Lanterns
+at b41 Lanterns
+"Lanterns B"
+Lanterns
+"Lanterns B"
+Lanterns
+at b81 "Lanterns B"
+Lanterns
+at b97 "Lanterns B"
+end
+lane Guitar
+at b33 Skank x2
+at b61 Skank
+Skank x2
+end
+lane Air
+at b15 Pull
+at b31 Pull
+at b47 Pull
+at b56 Torn
+at b63 Pull
+at b79 Pull
+at b100 Torn
+end
+lane Rain
+Leaves
+at b49 Leaves x2
+at b97 Leaves len=16
+end
+
+# ---------------------------------------------------------------- what is drawn
+@automation_write target=Light.Canopy points="b1=12% b9=38% b16=78% b17=100% hold b49=100% b50=30% hold b57=30% b64=85% b65=100% hold b93=100% b101=22%"
+# The parts stand back in the intro and the clearing, so that a drop is a drop.
+@automation_write target="Shutter -> Drumbus" points="b1=-9dB b16+3=-7dB hold b17=0dB hold b57=-9dB b64+3=-3dB hold b65=0dB hold b93=0dB b101=-6dB"
+@automation_write target="Mist -> Final" points="b1=-19dB b13=-14dB hold b16=-22dB hold b25=-11dB hold b41=-11dB hold b49=-15dB hold b61=-15dB b65=-18dB hold b73=-10dB hold b97=-13dB"
+@automation_write target="Subfloor -> Final" points="b1=-2dB hold b49=-12dB b57=-13dB hold b65=-0.5dB hold b89=-2dB hold b101=-11dB"
+@automation_write target="Tines -> Final" points="b1=-2dB hold b49=-5dB hold b81=-2dB"
+# Echo throws: the send of the whole drum bus is open for one snare, and shut again before the next kick.
+@automation_write target="Drumbus -> Echo" points="b1=off hold b8+3=-6dB hold b9=off hold b16+3=-3dB hold b17=off hold b24+1=-6dB hold b24+2=off hold b28+3=-6dB hold b28+3.5=off hold b32+3=-3dB hold b33=off hold b40+1=-6dB hold b40+2=off hold b44+3=-6dB hold b44+3.5=off hold b48+3=-2dB hold b49=off hold b72+3=-3dB hold b73=off hold b80+3=-3dB hold b81=off hold b84+1=-6dB hold b84+2=off hold b92+3=-6dB hold b92+3.5=off hold b96+3=-3dB hold b97=off hold b98+3=-6dB hold b99=off hold b100+3=-2dB hold b101=off"
+@automation_write target="Shutter -> Crunch" points="b1=off hold b17=0dB hold b49=off hold b65=+3dB hold b97=off"
+@song_set markers="b1 Intro\nb17 \"First drop\"\nb33 Switch\nb49 Clearing\nb65 \"Second drop\"\nb81 \"Full light\"\nb89 Out"
+
+# The whole song, with what rings on behind it: renders/concrete-canopy.wav next to this script.
+@render file=concrete-canopy.wav format=wav24 tail=4 overwrite=true
