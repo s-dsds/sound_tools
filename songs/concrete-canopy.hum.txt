@@ -6,6 +6,10 @@
 # tempo, cut in sixteen slices, and from then on the break is played on the sampler: letter A to P is slice 1 to 16.
 # What the slices hold: A k  B k  C SNARE  D ghost  E ghost  F k-k  G SNARE  H ghost
 #                       I k  J k  K SNARE  L ghost  M ghost  N kick O crash  P SNARE
+# Small letters are the same slices played softer; q and w are rolls on a snare. A mark is a sixteenth, a slice two.
+#
+# Bars: 1 filtered break, 17 first drop, 33 the slices in another order and the guitar, 49 clearing,
+# 65 second drop with the other bass line on two machines, 81 everything, 89 out, 101 the last note.
 
 @song_set title="Concrete Canopy" bpm=138.75 lpb=4 volume=0dB message="Jungle in F minor. The break is played by Drummer and Timekeeper (muted), recorded, pitched up and cut; Chops and Shuffle play the slices."
 
@@ -37,10 +41,10 @@ hits Timekeeper:3 H=F#3/60 h=F#3/38 i=F#3/24 O=A#3/50  HihiHihiHihiHiOi HihiHihh
 @render what=Drummer notes=["C#4"] beats=6 to_sample=Crash
 @sample_edit sample=Crash steps=[{"op":"reverse"},{"op":"crop","range":[0.741,"end"]},{"op":"fade_in","length":0.3}] as=Pull
 @sample_edit sample=Crash steps=[{"op":"pitch","semitones":-7},{"op":"stretch","percent":350,"material":"old","cycle":55,"fade":25}] as=Leaves
-# The stab: one chord, through an old converter, then stretched the way the first samplers did it: it stutters.
 # One snare torn to three times its length: the machine repeats what it has.
 @sample_edit sample=Break steps=[{"op":"crop","slice":3},{"op":"stretch","percent":320,"material":"old","cycle":28,"fade":2}] as="Torn Snare"
 @song_set bpm=165
+# The stab: one chord, through an old converter, then stretched the way the first samplers did it: it stutters.
 @machine_add
 "Chord Box" type=Raver sound="Smoky Chord" to=Master
 Converter type=Grit sound="Rave stab at low rate" to=Master
@@ -54,9 +58,9 @@ Timekeeper muted
 
 # ---------------------------------------------------------------- the machines
 @machine_add
-Final type=Strip sound="Rave Master" Threshold=-11dB "Limiter Drive"=3dB to=Master
+Final type=Strip sound="Rave Master" Threshold=-11dB "Colour Drive"=4dB "Limiter Drive"=3dB to=Master
 Drumbus type=Strip sound="Drum Bus" Threshold=-13dB to="Final gain=0dB"
-Shutter type=Strip sound="Break Glue" Low-pass="12 dB" "Low-pass Freq"=20000Hz to="Drumbus gain=0dB"
+Shutter type=Strip sound="Break Glue" Threshold=-17dB "Colour Mix"=50% Low-pass="12 dB" "Low-pass Freq"=20000Hz to="Drumbus gain=0dB"
 Crunch type=Grit sound="Crushed layer under a clean break" to="Drumbus gain=-14dB"
 Echo type=Dubwise sound="Echo Chamber" to="Final gain=-3dB"
 Hall type=Dubwise sound="Great Plate" to="Final gain=-8dB"
@@ -474,10 +478,10 @@ end
 # The parts stand back in the intro and the clearing, so that a drop is a drop.
 @automation_write target="Shutter -> Drumbus" points="b1=-9dB b16+3=-7dB hold b17=0dB hold b57=-9dB b64+3=-3dB hold b65=0dB hold b93=0dB b101=-6dB"
 @automation_write target="Mist -> Final" points="b1=-19dB b13=-14dB hold b16=-22dB hold b25=-11dB hold b41=-11dB hold b49=-15dB hold b61=-15dB b65=-18dB hold b73=-10dB hold b97=-13dB"
-@automation_write target="Subfloor -> Final" points="b1=-2dB hold b49=-12dB b57=-13dB hold b65=-0.5dB hold b89=-2dB hold b101=-11dB"
+@automation_write target="Subfloor -> Final" points="b1=-1dB hold b49=-12dB b57=-13dB hold b65=0.5dB hold b89=-1dB hold b101=-10dB"
 @automation_write target="Tines -> Final" points="b1=-2dB hold b49=-5dB hold b81=-2dB"
 # Echo throws: the send of the whole drum bus is open for one snare, and shut again before the next kick.
-@automation_write target="Drumbus -> Echo" points="b1=off hold b8+3=-6dB hold b9=off hold b16+3=-3dB hold b17=off hold b24+1=-6dB hold b24+2=off hold b28+3=-6dB hold b28+3.5=off hold b32+3=-3dB hold b33=off hold b40+1=-6dB hold b40+2=off hold b44+3=-6dB hold b44+3.5=off hold b48+3=-2dB hold b49=off hold b72+3=-3dB hold b73=off hold b80+3=-3dB hold b81=off hold b84+1=-6dB hold b84+2=off hold b92+3=-6dB hold b92+3.5=off hold b96+3=-3dB hold b97=off hold b98+3=-6dB hold b99=off hold b100+3=-2dB hold b101=off"
+@automation_write target="Drumbus -> Echo" points="b1=off hold b8+3=-5dB hold b9=off hold b16+3=+1dB hold b17=off hold b24+1=-1dB hold b24+2=off hold b28+3=-1dB hold b28+3.5=off hold b32+3=+1dB hold b33=off hold b40+1=-1dB hold b40+2=off hold b44+3=-1dB hold b44+3.5=off hold b48+3=+1dB hold b49=off hold b72+3=+1dB hold b73=off hold b80+3=+1dB hold b81=off hold b84+1=-1dB hold b84+2=off hold b92+3=-1dB hold b92+3.5=off hold b96+3=+1dB hold b97=off hold b98+3=-1dB hold b99=off hold b100+3=+1dB hold b101=off"
 @automation_write target="Shutter -> Crunch" points="b1=off hold b17=0dB hold b49=off hold b65=+3dB hold b97=off"
 @song_set markers="b1 Intro\nb17 \"First drop\"\nb33 Switch\nb49 Clearing\nb65 \"Second drop\"\nb81 \"Full light\"\nb89 Out"
 
