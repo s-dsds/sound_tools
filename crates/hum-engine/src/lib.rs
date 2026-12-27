@@ -19,6 +19,9 @@
 //! an audio thread touches; orders go to it, and worn-out things come back, through rings that never wait. A render has
 //! a rack and a playback of its own.
 //!
+//! Plugins may be late: [`Engine::latency`] says how many frames after the song's place its sound comes out. All that is
+//! heard together is late by the same amount, and a render has it taken off.
+//!
 //! **Whoever connects a sound card** takes the playback with [`Engine::hand_out`], calls [`Playback::process`] in the
 //! card's callback, and brings it back to the main thread for [`Engine::take_back`] when the card is closed. Meanwhile
 //! [`Link::happened`](hum_link::Link::happened) has to be called regularly, as the program does anyway.

@@ -16,7 +16,7 @@ use hum_link::Happened;
 use hum_seq::{Plan, Player};
 use hum_song::{Blob, CableId, Machine, MachineId, MachineKind, ParamTarget, PluginRef, Song, MASTER_TEMPO};
 use hum_tape::Reading;
-use plugin_host::Plugin;
+use plugin_host::{EventKind, Plugin};
 use std::collections::{BTreeMap, HashSet};
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
@@ -256,7 +256,34 @@ impl Rack {
         }
         self.plan = Arc::new(Plan::compile(song, Some(&self.plan)));
         self.orders.send(Order::Plan(self.plan.clone()));
-        self.moved = crate::moved::moved(song);
+        let before = std::mem::replace(&mut self.moved, crate::moved::moved(song));
+        let left_alone: Vec<ParamTarget> = before.difference(&self.moved).copied().collect();
+        self.put_back(&left_alone);
+    }
+
+    /// Has the parameters that the song moves stand where the song has them, whatever was played last. Without this a
+    /// song would not begin twice in the same way.
+    fn put_all_back(&mut self) {
+        let moved: Vec<ParamTarget> = self.moved.iter().copied().collect();
+        self.put_back(&moved);
+    }
+
+    fn put_back(&mut self, targets: &[ParamTarget]) {
+        let Some(song) = self.song.clone() else { return };
+        // The sequencer sees to the master itself.
+        for target in targets.iter().filter(|target| target.machine != song.master_id()) {
+            let Some(param) = song.machine(target.machine).and_then(|machine| machine.param(target.param)) else { continue };
+            // What hangs on it is moved as well, and has a value of its own to go back to.
+            let kind = EventKind::ParamValue { id: param.id, value: param.value };
+            let order = self.orders.send(Order::Send { machine: target.machine, kind, live: false });
+            if let Some(Seat::Plugin(hosted)) = self.seats.get_mut(&target.machine) {
+                hosted.sent(param.id, param.value, order);
+                if self.moved.contains(target) {
+                    // The song goes on from there at once, and only the plugin can say how far it is.
+                    hosted.is_moved(param.id);
+                }
+            }
+        }
     }
 
     /// Passes on values, states and gains that were edited.
@@ -352,8 +379,19 @@ impl Rack {
         self.orders.send(order);
     }
 
+    pub fn play_song(&mut self, from: f64) {
+        self.put_all_back();
+        self.orders.send(Order::PlaySong { from });
+    }
+
+    pub fn seek(&mut self, beat: f64) {
+        self.put_all_back();
+        self.orders.send(Order::Seek(beat));
+    }
+
     /// Plays one pattern by itself. The song's envelopes rest, so the cables they draw go back to their own gain.
     pub fn play_pattern(&mut self, pattern: hum_song::PatternId, from_row: u32, looped: bool) {
+        self.put_all_back();
         self.orders.send(Order::PlayPattern { pattern, from_row, looped });
         let song = self.song.clone();
         for cable in song.iter().flat_map(|song| &song.cables).filter(|cable| self.faders.contains(&cable.id)) {

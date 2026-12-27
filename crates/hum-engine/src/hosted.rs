@@ -148,6 +148,11 @@ impl Hosted {
         self.under_way.insert(id, (value, order));
     }
 
+    /// The song moves this parameter from the value on that was sent last.
+    pub fn is_moved(&mut self, id: u32) {
+        self.under_way.remove(&id);
+    }
+
     /// Asks the plugin how it is and says what is to be known of it. True if it wants to be restarted.
     pub fn poll(&mut self, windows: &mut Windows, news: &mut Vec<Happened>) -> bool {
         let mut restart = false;
