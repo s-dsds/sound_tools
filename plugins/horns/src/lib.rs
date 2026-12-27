@@ -2,6 +2,7 @@
 //!
 //! * [`params`]: the engine's parameter table as the host sees it.
 //! * [`core`]: state shared between host, audio thread and editor; undo; presets; notes.
+//! * [`sounds`]: the presets, for hosts that list them themselves.
 //! * [`processor`]: the audio thread.
 //! * [`editor`]: the window.
 //!
@@ -12,6 +13,7 @@ pub mod core;
 pub mod editor;
 pub mod params;
 pub mod processor;
+mod sounds;
 
 use crate::core::{Core, MAX_PATCH_BYTES};
 use crate::editor::Editor;
@@ -28,6 +30,7 @@ use clack_plugin::plugin::features::{INSTRUMENT, STEREO, SYNTHESIZER};
 use clack_plugin::prelude::*;
 use clack_plugin::stream::{InputStream, OutputStream};
 use plugin_kit::gui::Gui;
+use plugin_kit::sounds::{PluginSounds, Shelf, SoundsAsPresets};
 use std::ffi::CStr;
 use std::io::{Read, Write};
 use std::sync::Arc;
@@ -48,7 +51,9 @@ impl Plugin for HornsPlugin {
             .register::<PluginNotePorts>()
             .register::<PluginParams>()
             .register::<PluginState>()
-            .register::<PluginGui>();
+            .register::<PluginGui>()
+            .register::<PluginSounds>()
+            .register::<SoundsAsPresets>();
     }
 }
 
@@ -89,7 +94,7 @@ impl DefaultPluginFactory for HornsPlugin {
             core.set_waker(Some(Box::new(move || waker.wake())));
             Editor::new(core)
         });
-        Ok(MainThread { shared, host, gui })
+        Ok(MainThread { shared, host, gui, shelf: Shelf::default() })
     }
 }
 
@@ -104,12 +109,16 @@ pub struct MainThread<'a> {
     shared: &'a Shared<'a>,
     host: HostMainThreadHandle<'a>,
     gui: Gui<Editor>,
+    shelf: Shelf<core::PresetId>,
 }
 
 impl<'a> PluginMainThread<'a, Shared<'a>> for MainThread<'a> {
     fn on_main_thread(&self) {
         self.gui.on_main_thread();
         let core = &self.shared.core;
+        if core.take_presets_changed() {
+            plugin_kit::sounds::refresh(self);
+        }
         if core.take_values_changed() {
             if let Some(params) = self.shared.host.get_extension::<HostParams>() {
                 params.rescan(&self.host, ParamRescanFlags::VALUES);

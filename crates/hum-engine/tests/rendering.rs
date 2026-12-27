@@ -37,6 +37,28 @@ fn a_song_of_real_plugins_is_heard_and_sounds_the_same_twice() {
 }
 
 #[test]
+fn real_plugins_sound_the_same_live_in_blocks_of_any_length_as_in_a_render() {
+    let mut engine = engine();
+    let song = small_song(&mut engine);
+    let rendered = hear(&mut engine, &everything(&song));
+    let frames = rendered[0].len();
+    for blocks in [&[512][..], &[64], &[1, 300, 77, 2048]] {
+        // Another engine each time: an echo remembers what it heard.
+        let mut live = common::engine();
+        live.set_song(&song);
+        live.play(hum_link::Play::Song { from: 0.0 });
+        let (mut left, mut right) = (vec![0.0; frames], vec![0.0; frames]);
+        let (mut at, mut blocks) = (0, blocks.iter().cycle());
+        while at < frames {
+            let end = (at + blocks.next().unwrap()).min(frames);
+            live.pull(&mut left[at..end], &mut right[at..end]);
+            at = end;
+        }
+        assert_same(&[left, right], &rendered);
+    }
+}
+
+#[test]
 fn a_rendered_file_holds_what_was_heard() {
     let folder = Folder::new();
     let mut engine = engine();
