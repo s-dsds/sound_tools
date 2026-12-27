@@ -2,7 +2,7 @@
 
 use super::browser::{Asking, Browser, Outcome, Purpose, Zone};
 use super::commands::{Do, TABLE};
-use crate::commands;
+use crate::commands::{self, Answer};
 use hum_screen::input::{Key, KeyEvent, Mods, MouseButton, MouseEvent, MouseKind};
 use hum_screen::widgets::Reply;
 use hum_ui::Ctx;
@@ -135,7 +135,7 @@ impl Browser {
             return None;
         }
         match (self.asking.take(), reply) {
-            (Some(Asking::WriteOver(path, _)), Answer::Button(1)) => return Some(self.taken(&path)),
+            (Some(Asking::WriteOver(path, _)), Answer::Index(1)) => return Some(self.taken(&path)),
             (Some(Asking::NewFolder(_)), Answer::Text(name)) => self.make_folder(ctx, &name),
             _ => {}
         }
@@ -204,34 +204,5 @@ impl Browser {
         let rows = self.places_place.contains(event.x, event.y);
         let row = (event.y - self.places_place.y) / self.row_height.max(1);
         self.place_list.selected().filter(|_| rows && (row as usize) < self.places.len())
-    }
-}
-
-/// The answer of either kind of question.
-#[derive(Clone, Debug, PartialEq)]
-enum Answer {
-    None,
-    Cancel,
-    Button(usize),
-    Text(String),
-}
-
-impl From<Reply<usize>> for Answer {
-    fn from(reply: Reply<usize>) -> Self {
-        match reply {
-            Reply::Chosen(button) => Answer::Button(button),
-            Reply::Cancelled => Answer::Cancel,
-            _ => Answer::None,
-        }
-    }
-}
-
-impl From<Reply<String>> for Answer {
-    fn from(reply: Reply<String>) -> Self {
-        match reply {
-            Reply::Chosen(text) => Answer::Text(text),
-            Reply::Cancelled => Answer::Cancel,
-            _ => Answer::None,
-        }
     }
 }

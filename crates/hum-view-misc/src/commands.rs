@@ -1,6 +1,6 @@
 //! A view's commands as one table: its keys, its menu and its help all come from there.
 
-use hum_screen::input::{Key, KeyEvent, Mods, MouseEvent, Shortcut};
+use hum_screen::input::{Key, KeyEvent, Mods, MouseButton, MouseEvent, MouseKind, Shortcut};
 use hum_screen::widgets::{Menu, MenuItem, Reply};
 use hum_screen::{Screen, Theme};
 use hum_ui::HelpLine;
@@ -30,6 +30,11 @@ pub fn find<T: Copy>(table: &[Command<T>], event: &KeyEvent) -> Option<T> {
 
 pub fn help<T>(table: &[Command<T>]) -> Vec<HelpLine> {
     table.iter().map(|command| HelpLine::new(command.group, &command.keys.join("  "), command.what)).collect()
+}
+
+/// The right button goes down: it opens the menu everywhere.
+pub fn is_right_press(event: &MouseEvent) -> bool {
+    event.kind == MouseKind::Down(MouseButton::Right)
 }
 
 /// The menu of a view while it is open.
@@ -92,6 +97,36 @@ impl<T: Copy> Popup<T> {
     pub fn draw(&mut self, screen: &mut Screen, theme: &Theme) {
         let (col, row) = screen.cell_under(self.at.0, self.at.1);
         self.menu.draw(screen, theme, col, row);
+    }
+}
+
+/// The answer to a question, whichever widget asked it.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Answer {
+    /// Not yet.
+    None,
+    Cancel,
+    Index(usize),
+    Text(String),
+}
+
+impl From<Reply<usize>> for Answer {
+    fn from(reply: Reply<usize>) -> Self {
+        match reply {
+            Reply::Chosen(index) => Answer::Index(index),
+            Reply::Cancelled => Answer::Cancel,
+            _ => Answer::None,
+        }
+    }
+}
+
+impl From<Reply<String>> for Answer {
+    fn from(reply: Reply<String>) -> Self {
+        match reply {
+            Reply::Chosen(text) => Answer::Text(text),
+            Reply::Cancelled => Answer::Cancel,
+            _ => Answer::None,
+        }
     }
 }
 

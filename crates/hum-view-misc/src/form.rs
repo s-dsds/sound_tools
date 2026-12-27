@@ -41,6 +41,13 @@ impl<T> Line<T> {
     pub fn new(id: T, label: &'static str, width: i32, field: Field) -> Self {
         Self { id, label, field, width, note: String::new(), place: Rect::default() }
     }
+
+    /// Other words on a button.
+    pub fn rename(&mut self, label: &str) {
+        if let Field::Press(button) = &mut self.field {
+            button.set_label(label);
+        }
+    }
 }
 
 pub fn choice(names: &[&str]) -> Field {
