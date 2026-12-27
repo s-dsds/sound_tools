@@ -120,6 +120,21 @@ fn the_users_presets_are_files_that_come_and_go() {
 }
 
 #[test]
+fn the_host_is_to_hear_of_another_list_and_only_of_another() {
+    let folder = Folder::new("told");
+    let core = with_presets(&folder.0);
+    core.take_presets_changed();
+    let id = core.save_preset("Mine", "Test").unwrap();
+    assert!(core.take_presets_changed() && !core.take_presets_changed(), "once");
+    core.save_preset("Mine", "Test").unwrap();
+    core.load_preset(&id).unwrap();
+    assert!(!core.take_presets_changed(), "the same names");
+    core.delete_preset(&id).unwrap();
+    assert!(core.take_presets_changed());
+    core.shutdown();
+}
+
+#[test]
 fn the_mailbox_does_not_grow_and_the_pointer_holds_one_key() {
     let core = core();
     core.press_pointer(60, 0.8);
