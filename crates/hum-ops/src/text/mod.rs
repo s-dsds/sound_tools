@@ -18,6 +18,8 @@ pub(crate) mod names;
 pub(crate) mod pattern;
 pub(crate) mod points;
 pub(crate) mod sequence;
+pub(crate) mod song_in;
+pub(crate) mod song_out;
 pub(crate) mod strokes;
 pub(crate) mod units;
 pub(crate) mod value;
@@ -26,3 +28,5 @@ pub(crate) mod value;
 pub(crate) mod samples;
 #[cfg(test)]
 mod test_pattern;
+#[cfg(test)]
+mod test_song;

@@ -14,7 +14,7 @@
 //! What names no time begins where the one before it ended.
 
 use super::find::{self, audio_cable, cable_name, lane_name, machine_name, new_name, pattern_name, sample_name, target, target_name};
-use super::names::{cut, find_outside, setting, short, split, words};
+use super::names::{cut, find_outside, setting, short, split, without_comment, words};
 use super::pattern::Line;
 use super::points::{read as read_points, read_gain_share, show as show_points, show_gain_share};
 use super::units::{parse_number, read_gain, read_row, read_switch, read_time, show_gain, time_text};
@@ -94,7 +94,7 @@ pub fn write_lane(song: &mut Song, voice: &mut dyn Voice, head: &LaneHead, body:
         Fill::From(beat) => beat,
     };
     let items = head.items.into_iter().flat_map(|items| split(items, ',')).map(|item| (0, item));
-    let body = body.iter().flat_map(|&(number, line)| split(line, ',').into_iter().map(move |item| (number, item)));
+    let body = body.iter().flat_map(|&(number, line)| split(without_comment(line), ',').into_iter().map(move |item| (number, item)));
     for (number, item) in items.chain(body).filter(|(_, item)| !item.is_empty()) {
         write_item(song, voice, id, item, &mut cursor).map_err(|why| if number > 0 { format!("Line {number}: {why}") } else { why })?;
     }

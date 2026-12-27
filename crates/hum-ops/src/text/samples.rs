@@ -1,6 +1,6 @@
 //! Songs for the tests of the texts.
 
-use hum_song::{Builder, CableKind, ClipContent, Column, Curve, EnvTarget, Loop, LoopMode, MachineKind, Marker, MidiSource, NoteRule};
+use hum_song::{Builder, ClipContent, Column, Curve, EnvTarget, Loop, LoopMode, MachineKind, Marker, MidiSource, NoteRule};
 use hum_song::{ParamTarget, Point, Shape, Song, TrackSpec, Transfer};
 use std::sync::Arc;
 
@@ -111,4 +111,60 @@ pub fn rich() -> Song {
     b.song.markers = vec![Marker { at: 0.0, name: "Intro".into() }, Marker { at: 64.0, name: "The Drop".into() }, Marker { at: 65.5, name: String::new() }];
     (b.song.loop_on, b.song.loop_start, b.song.loop_end) = (true, 16.0, 80.5);
     b.build()
+}
+
+/// The song with its parts numbered by their order, so that two songs can be compared that are the same but were
+/// made one after the other.
+pub fn renumbered(song: &Song) -> Song {
+    use hum_song::{CableId, ClipId, EnvelopeId, LaneId, MachineId, PatternId, SampleId};
+    let mut song = song.clone();
+    let place = |ids: Vec<u32>| move |id: u32| ids.iter().position(|&other| other == id).map_or(9999, |at| at as u32);
+    let machine = place(song.machines.iter().map(|part| part.id.0).collect());
+    let cable = place(song.cables.iter().map(|part| part.id.0).collect());
+    let pattern = place(song.patterns.iter().map(|part| part.id.0).collect());
+    let sample = place(song.samples.iter().map(|part| part.id.0).collect());
+    let target = |target: &mut ParamTarget| target.machine = MachineId(machine(target.machine.0));
+    song.machines.iter_mut().map(Arc::make_mut).for_each(|part| part.id = MachineId(machine(part.id.0)));
+    for part in &mut song.cables {
+        (part.id, part.from, part.to) = (CableId(cable(part.id.0)), MachineId(machine(part.from.0)), MachineId(machine(part.to.0)));
+    }
+    for part in &mut song.instruments {
+        part.machine = MachineId(machine(part.machine.0));
+        part.z_param.iter_mut().for_each(target);
+    }
+    for part in song.patterns.iter_mut().map(Arc::make_mut) {
+        part.id = PatternId(pattern(part.id.0));
+        part.curves.iter_mut().for_each(|curve| target(&mut curve.target));
+        for column in part.tracks.iter_mut().flat_map(|track| &mut track.columns) {
+            if let Column::Param(param) = column {
+                target(&mut param.target);
+            }
+        }
+    }
+    song.samples.iter_mut().map(Arc::make_mut).for_each(|part| part.id = SampleId(sample(part.id.0)));
+    let mut next = 0;
+    let mut fresh = || {
+        next += 1;
+        next
+    };
+    for (index, part) in song.lanes.iter_mut().map(Arc::make_mut).enumerate() {
+        part.id = LaneId(index as u32);
+        part.tape = part.tape.map(|tape| MachineId(machine(tape.0)));
+        for clip in &mut part.clips {
+            clip.id = ClipId(fresh());
+            match &mut clip.content {
+                ClipContent::Pattern { pattern: id, .. } => *id = PatternId(pattern(id.0)),
+                ClipContent::Audio(audio) => audio.sample = SampleId(sample(audio.sample.0)),
+            }
+        }
+        for envelope in &mut part.envelopes {
+            envelope.id = EnvelopeId(fresh());
+            match &mut envelope.target {
+                EnvTarget::Param(param) => target(param),
+                EnvTarget::CableGain(id) => *id = CableId(cable(id.0)),
+            }
+        }
+    }
+    song.next_id = 0;
+    song
 }

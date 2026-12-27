@@ -282,8 +282,9 @@ impl<'a> Scale<'a> {
     fn search(&mut self, wanted: Quantity, looks: &[f64]) -> Option<f64> {
         let (goal, unit) = (wanted.value, wanted.unit);
         let near = |shown: f64, step: f64| shown == goal || (shown - goal).abs() <= step.max(goal.abs() * 1e-9) * 0.501;
-        // Most often the number itself is the value, or a hundredth or thousandth of it.
-        for plain in [goal, goal / 100.0, goal / 1000.0, goal * 1000.0, wanted.number] {
+        // Most often the number itself is the value, or a hundredth or thousandth of it. 0 dB is most often the default.
+        let ends = [self.param.default, self.param.max, self.param.min];
+        for plain in [goal, goal / 100.0, goal / 1000.0, goal * 1000.0, wanted.number].into_iter().chain(ends) {
             let in_range = plain >= self.param.min && plain <= self.param.max;
             if in_range && self.shown_as(plain, unit).is_some_and(|(shown, step)| near(shown, step)) {
                 return Some(plain);

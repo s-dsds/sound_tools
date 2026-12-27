@@ -102,6 +102,22 @@ impl Workspace {
         self.change(label, true, change)
     }
 
+    /// Like [`edit`](Self::edit), for a change that has to ask the engine: for the words of a parameter's values, for
+    /// what a plugin offers. The engine still has the song from before the change.
+    pub fn edit_linked<T>(
+        &mut self,
+        label: &str,
+        change: impl FnOnce(&mut Song, &mut dyn Link) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let mut next = (*self.song).clone();
+        let result = change(&mut next, &mut *self.link)?;
+        self.push_step(label);
+        self.redo.clear();
+        self.last_edit = None;
+        self.take_over(Arc::new(next));
+        Ok(result)
+    }
+
     fn change<T>(&mut self, label: &str, more: bool, change: impl FnOnce(&mut Song) -> Result<T, String>) -> Result<T, String> {
         let mut next = (*self.song).clone();
         let result = change(&mut next)?;

@@ -5,10 +5,10 @@ use super::names::{in_quotes, loose, quote, setting, short, unknown, words, Sett
 use super::units::{parse_number, read_instrument, read_switch};
 use super::value::{Scale, Voice};
 use hum_link::{Link, PluginChoice};
-use hum_song::{Machine, MachineId, MachineKind, MidiSource, ParamTarget, Song};
+use hum_song::{Machine, MachineId, MachineKind, MidiSource, ParamTarget, Song, MACRO_KNOBS};
 
 /// Settings of a machine line that are not parameters. A parameter with such a name stands in quotes.
-const OWN: [&str; 15] = ["type", "name", "at", "ins", "instrument", "muted", "mute", "bypassed", "bypass", "device", "sound", "preset", "to", "gain", "pan"];
+const OWN: [&str; 16] = ["type", "name", "knobs", "at", "ins", "instrument", "muted", "mute", "bypassed", "bypass", "device", "sound", "preset", "to", "gain", "pan"];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Number {
@@ -31,6 +31,8 @@ pub struct MachineLine {
     pub bypassed: Option<bool>,
     pub device: Option<String>,
     pub sound: Option<String>,
+    /// Names for the knobs of a macro; an empty one leaves a knob as it is.
+    pub knobs: Vec<String>,
     /// Where its sound goes, if the line says it: names of machines, or whole cables without their beginning.
     pub to: Option<Vec<String>>,
     pub params: Vec<(String, String)>,
@@ -41,6 +43,15 @@ pub fn read_place(text: &str) -> Result<(i32, i32), String> {
     place.filter(|(x, y)| x.abs() < 1_000_000 && y.abs() < 1_000_000).ok_or_else(|| {
         format!("\"{}\" is not a place in the machine view: write two whole numbers, like at=20,4.", short(text, 30))
     })
+}
+
+/// `Filter, Dirt,, Space`; a comma within a name has a backslash before it.
+pub fn read_knobs(text: &str) -> Result<Vec<String>, String> {
+    let names: Vec<_> = text.replace("\\,", "\0").split(',').map(|name| name.trim().replace('\0', ",")).collect();
+    if names.len() > MACRO_KNOBS as usize {
+        return Err(format!("A macro has {MACRO_KNOBS} knobs, and these are {} names.", names.len()));
+    }
+    Ok(names)
 }
 
 impl MachineLine {
@@ -74,6 +85,7 @@ impl MachineLine {
         match own.as_str() {
             "type" => self.kind = Some(value),
             "name" => self.rename = Some(value),
+            "knobs" => self.knobs = read_knobs(&value)?,
             "at" => self.at = Some(read_place(&value)?),
             "ins" | "instrument" => {
                 self.number = if value.eq_ignore_ascii_case("none") { Number::None } else { Number::This(read_instrument(&value)?) }
@@ -131,6 +143,18 @@ pub fn type_word(plugins: &[PluginChoice], machine: &Machine) -> String {
     }
 }
 
+/// Whether a word names the type that a machine has.
+pub fn is_type(plugins: &[PluginChoice], machine: &Machine, word: &str) -> bool {
+    let is_plugin = matches!(&machine.kind, MachineKind::Plugin(plugin) if plugin.id == word || plugin.name.eq_ignore_ascii_case(word));
+    is_plugin
+        || match (choice(plugins, word), &machine.kind) {
+            (Ok(Choice::Plugin(choice)), MachineKind::Plugin(plugin)) => choice.id == plugin.id,
+            (Ok(Choice::Own(MachineKind::MidiIn(_))), MachineKind::MidiIn(_)) => true,
+            (Ok(Choice::Own(kind)), own) => kind == *own,
+            _ => false,
+        }
+}
+
 fn own_kind(text: &str) -> Option<MachineKind> {
     Some(match loose(text).as_str() {
         "tape" => MachineKind::Tape,
@@ -181,10 +205,12 @@ pub fn add(song: &mut Song, link: &mut dyn Link, line: &MachineLine, old: Option
         let mut params = known.params.clone();
         params.iter_mut().for_each(|param| param.value = param.default);
         let id = song.add_plugin(&name, plugin, known.ports.clone(), params, place)?;
+        // Under its old number the engine knows the plugin again and does not load it anew.
+        let kept = if song.machine(known.id).is_none() { known.id } else { id };
         let machine = song.machine_mut(id).ok_or("the machine is gone")?;
         // An empty name was given one.
-        (machine.name, machine.state) = (name, known.state.clone());
-        return Ok(id);
+        (machine.id, machine.name, machine.state) = (kept, name, known.state.clone());
+        return Ok(kept);
     }
     let id = match choice(&link.plugins(), kind)? {
         Choice::Own(MachineKind::MidiIn(_)) => {
@@ -244,6 +270,12 @@ pub fn change(song: &mut Song, id: MachineId, line: &MachineLine) -> Result<(), 
         }
     }
     let machine = song.machine_mut(id).ok_or("the machine is gone")?;
+    if !line.knobs.is_empty() && machine.kind != MachineKind::Macro {
+        return Err(format!("{} has no knobs to name: only a macro has.", line.name));
+    }
+    for (param, name) in machine.params.iter_mut().zip(&line.knobs).filter(|(_, name)| !name.is_empty()) {
+        param.name.clone_from(name);
+    }
     machine.muted = line.muted.unwrap_or(machine.muted);
     machine.bypassed = line.bypassed.unwrap_or(machine.bypassed);
     if let (Some(device), MachineKind::MidiIn(source)) = (&line.device, &mut machine.kind) {
