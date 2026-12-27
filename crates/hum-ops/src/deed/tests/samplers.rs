@@ -38,6 +38,9 @@ fn slices_lie_on_the_keys_of_a_new_sampler_that_is_heard_and_has_a_number() {
     assert_eq!((instrument.machine, instrument.offset_param), (machine.id, Some(5)));
     let scope = machine.params.iter().find(|param| param.name == "New Note Scope").unwrap();
     assert_eq!(scope.value, 1.0, "a slice ends the one before it, and the song says so too");
+    // The plugin starts with an instrument of its own, whose filter would stay if the state did not speak of it.
+    let known = |param: &layers_engine::Param| state.params.contains_key(param.spec.key);
+    assert!(layers_engine::PARAMS.iter().all(known), "all is said: {:?}", state.params);
     ws.undo();
     assert_eq!(ws.song().machines.len(), 1);
 }

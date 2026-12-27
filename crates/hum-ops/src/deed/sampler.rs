@@ -129,8 +129,17 @@ pub(crate) fn add(song: &mut Song, made: Prepared) -> Result<Made, String> {
         song.connect_audio(machine, song.master_id())?;
     }
     let instrument = song.add_instrument(machine, None, "")?;
-    write(song, machine, made.state)?;
+    write(song, machine, spelled_out(made.state))?;
     Ok(Made { machine, instrument, keys: made.keys })
+}
+
+/// The state with every parameter in it. The plugin starts with a ready-made instrument, whose filter and envelope
+/// would otherwise stay in whatever a new state does not speak of.
+fn spelled_out(state: State) -> State {
+    PARAMS.iter().enumerate().fold(state, |state, (index, param)| {
+        let value = f64::from(state.value(index));
+        state.with(param.spec.key, value)
+    })
 }
 
 pub(crate) fn is_sampler(machine: &Machine) -> bool {
