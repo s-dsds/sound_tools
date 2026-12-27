@@ -74,6 +74,9 @@ impl Crew {
     /// none, or if the system gives no thread.
     pub fn new(settings: &Settings) -> Option<Self> {
         let wanted = settings.threads.clamp(1, MOST) - 1;
+        if wanted == 0 {
+            return None;
+        }
         let desk = Arc::new(Desk {
             ticket: AtomicU64::new(0),
             done: AtomicUsize::new(0),
@@ -91,7 +94,10 @@ impl Crew {
                 Err(_) => break,
             }
         }
-        (!workers.is_empty()).then_some(Self { desk, workers, number: 0 })
+        if workers.is_empty() {
+            return None;
+        }
+        Some(Self { desk, workers, number: 0 })
     }
 
     /// Runs the nodes of a level together with the workers, and returns when all of them have run. `helpers` is

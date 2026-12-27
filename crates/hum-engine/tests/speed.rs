@@ -91,3 +91,24 @@ fn a_song_is_rendered() {
     (0..4).for_each(|n| _ = b.play(pattern, 8.0 * f64::from(n)));
     say("a hundred hubs and no plugin", &Arc::new(b.build()), hum_link::Point::Machine { machine: hubs[99], port: 0 });
 }
+
+/// With ALSA's `null`, which plays nothing and takes blocks as fast as they come. Run it once with `HUM_THREADS=1` and
+/// once with more, and compare.
+#[test]
+#[ignore = "measures"]
+fn a_song_plays_live() {
+    let mut engine = engine();
+    let song = side_by_side(&mut engine, 8);
+    engine.set_song(&song);
+    engine.open_output("null", RATE, 256).expect("the ALSA device `null` is needed for this and did not open");
+    engine.play(hum_link::Play::Song { from: 0.0 });
+    let (mut loads, mut news) = (Vec::new(), Vec::new());
+    while engine.status().beat < 60.0 {
+        std::thread::sleep(Duration::from_millis(20));
+        engine.happened(&mut news);
+        loads.push(engine.status().load);
+    }
+    let (mean, most) = (loads.iter().sum::<f32>() / loads.len() as f32, loads.iter().fold(0.0f32, |most, load| most.max(*load)));
+    let threads = std::env::var("HUM_THREADS").unwrap_or_else(|_| "not set".into());
+    println!("HUM_THREADS {threads}: the engine reports a load of {mean:.3} on average and {most:.3} at most");
+}

@@ -58,6 +58,26 @@ pub fn add_gate(engine: &mut Engine, b: &mut Builder, name: &str) -> MachineId {
     gate
 }
 
+/// Six instruments of this repository side by side, two of them through an effect each: something to share out
+/// between threads. A pattern of eight beats in which each plays another key, this many times.
+#[track_caller]
+pub fn side_by_side(engine: &mut Engine, times: u32) -> Arc<Song> {
+    let mut b = Builder::new("Wide", 140.0);
+    let ids = ["com.dsds.growl", "com.dsds.roots", "com.dsds.pads", "com.dsds.growl", "com.dsds.roots", "com.dsds.pads"];
+    let players: Vec<_> = ids.iter().zip(0..).map(|(id, n)| add(engine, &mut b, id, &format!("{} {n}", &id[9..]))).collect();
+    let echoes = ["com.dsds.dubwise", "com.dsds.repeater"].map(|id| add(engine, &mut b, id, &id[9..]));
+    b.through(players[0], echoes[0]);
+    b.through(players[1], echoes[1]);
+    let tracks: Vec<_> = players.iter().map(|player| hum_song::TrackSpec::notes("Notes", b.instrument(*player), 1)).collect();
+    let keys = ["C-2", "E-3", "G-3", "A-2", "D-4", "F-3"];
+    let cell = |n: usize| format!("{} .. 7F", keys[n % keys.len()]);
+    let row = |shift: usize| (0..keys.len()).map(|n| cell(n + shift)).collect::<Vec<_>>().join(" | ");
+    let text: String = (0..32).step_by(4).map(|n| format!("{n:02X}: {}\n", row(n / 4))).collect();
+    let pattern = b.pattern("P", 32, &tracks, &text);
+    (0..times).for_each(|n| _ = b.play(pattern, 8.0 * f64::from(n)));
+    Arc::new(b.build())
+}
+
 pub fn everything(song: &Arc<Song>) -> Render {
     Render {
         song: song.clone(),

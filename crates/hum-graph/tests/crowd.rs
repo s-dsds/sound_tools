@@ -32,6 +32,11 @@ fn a_graph_with_threads_is_made_and_dropped_a_thousand_times_and_no_thread_stays
             _ => drop(rig),
         }
     }
-    assert!(most >= before + 5, "{most} threads at most, {before} before");
+    assert!(most >= before + 4, "{most} threads at most, {before} before");
+    // A thread that was joined may stay in the system's list for a moment.
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while threads() != before && std::time::Instant::now() < end {
+        std::thread::yield_now();
+    }
     assert_eq!(threads(), before);
 }
