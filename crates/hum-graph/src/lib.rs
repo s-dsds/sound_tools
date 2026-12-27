@@ -33,7 +33,7 @@ pub use graph::Graph;
 pub use layout::{AudioCable, CableKey, Layout, NodeId, NodeSpec, NoteCable, NoteRule};
 pub use meter::Load;
 pub use plan::{LayoutError, Plan};
-pub use remote::{graph, Lost, Message, Remote};
+pub use remote::{graph, graph_with, Lost, Message, Remote};
 pub use tap::{NoteTap, PassedNote, Tap, TapPoint};
 
 /// How long a change of level takes, in seconds.
