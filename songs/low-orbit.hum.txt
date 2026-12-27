@@ -338,5 +338,6 @@ at b104 "Swell In"
 
 # ---------------------------------------------------------------- 5. the numbers, and the file
 
-@measure each=section
+@measure from="bar 17" to="bar 25"
+@expect clipped samples 0
 @render file=low-orbit.wav overwrite=true tail=6
