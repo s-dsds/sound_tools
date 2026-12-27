@@ -125,6 +125,67 @@ fn a_node_with_other_ports_keeps_its_device() {
 }
 
 #[test]
+fn a_node_that_gets_other_ports_and_another_switch_at_once_is_still_faded() {
+    for (bypassed, muted, end) in [(true, false, 1.0), (false, true, 0.0)] {
+        let mut song = layout(&[1, 2], &[(1, 2), (2, MASTER)]);
+        let mut rig = Rig::of(&song, vec![(1, constant(1.0)), (2, gain(0.25))]);
+        assert_eq!(rig.play(300)[0], [0.25; 300]);
+        song.nodes[1] = NodeSpec { bypassed, muted, ..NodeSpec::new(2, 1, 2) };
+        rig.apply(&song);
+        let mut out = vec![0.25];
+        out.extend(&rig.play(600)[0]);
+        assert!(step(&out) < 0.0043 && out[600] == end, "{}", step(&out));
+    }
+}
+
+#[test]
+fn a_device_on_its_way_out_is_faded_to_the_end_when_its_node_gets_other_ports() {
+    let mut song = layout(&[1], &[(1, MASTER)]);
+    let mut rig = Rig::of(&song, vec![(1, constant(1.0))]);
+    rig.play(100);
+    rig.remote.put(NodeId(1), constant(-1.0));
+    let mut out = rig.play(50)[0].clone();
+    song.nodes[0].audio_out = 2;
+    rig.apply(&song);
+    out.extend(&rig.play(600)[0]);
+    assert!(step(&out) < 0.0043 && out[649] == -1.0, "{}", step(&out));
+}
+
+#[test]
+fn events_are_played_once_when_their_node_gets_other_ports_within_the_block() {
+    let (device, seen) = witness();
+    let mut song = layout(&[1, 2], &[(1, MASTER)]);
+    let mut rig = Rig::of(&song, vec![(1, constant(1.0)), (2, device)]);
+    rig.play(100);
+    // The cable goes, so that all of it changes 240 frames later.
+    song.audio.clear();
+    song.nodes[1].audio_out = 2;
+    rig.apply(&song);
+    rig.send(2, Event::note_on(10, 60, 1.0));
+    rig.send(2, Event::note_on(250, 61, 1.0));
+    rig.block = 512;
+    rig.play(512);
+    let times: Vec<u64> = seen.lock().unwrap().iter().map(|(time, _)| *time).collect();
+    assert_eq!(times, [110, 350]);
+}
+
+#[test]
+fn a_master_that_only_moves_on_is_still_faded() {
+    // No cable goes, so nothing but the change of the master asks for a fade.
+    let mut song = layout(&[1], &[(1, MASTER)]);
+    let mut rig = Rig::of(&song, vec![(1, constant(1.0)), (MASTER, gain(1.0))]);
+    rig.play(300);
+    song.nodes.push(NodeSpec::new(50, 1, 1));
+    song.audio.push(AudioCable::new(1, MASTER, 50));
+    song.master = NodeId(50);
+    rig.apply(&song);
+    let mut out = vec![1.0];
+    out.extend(&rig.play(600)[0]);
+    // The level, the new cable and the new master come up together.
+    assert!(step(&out) < 3.1 / RAMP as f32 && out[600] == 1.0, "{}", step(&out));
+}
+
+#[test]
 fn a_device_that_fails_is_still_known_to_fail_when_its_node_gets_other_ports() {
     let mut song = layout(&[1], &[]);
     let mut rig = Rig::of(&song, vec![(1, act(|_| Status::Failed))]);
@@ -244,7 +305,8 @@ fn events_for_a_node_that_is_still_to_come_are_played_with_its_first_frame() {
         rig.block = block;
         // One in the first block, one shortly before the change, one behind it. The song's place is old news by then.
         let kinds = [Event::note_on(0, 60, 1.0).kind, EventKind::Transport(Transport::default()), Event::param(0, 1, 0.5).kind];
-        let events = [(3, kinds[0]), (3, kinds[1]), (200, kinds[2]), (250, Event::note_off(0, 60).kind)];
+        let later = [Event::note_off(0, 60).kind, Event::note_on(0, 61, 1.0).kind];
+        let events = [(3, kinds[0]), (3, kinds[1]), (200, kinds[2]), (250, later[0]), (500, later[1])];
         for at in (0..512).step_by(block) {
             for (frame, kind) in events.iter().filter(|(frame, _)| (at..at + block).contains(frame)) {
                 rig.send(2, Event::new((frame - at) as u32, *kind));
@@ -253,7 +315,8 @@ fn events_for_a_node_that_is_still_to_come_are_played_with_its_first_frame() {
         }
         assert_eq!(rig.remote.lost(), Lost::default());
         let seen = seen.lock().unwrap().clone();
-        assert_eq!(seen, [(256 + 240, kinds[2]), (256 + 240, kinds[0]), (256 + 250, events[3].1)], "in blocks of {block}");
+        let expected = [(256 + 240, kinds[2]), (256 + 240, kinds[0]), (256 + 250, later[0]), (256 + 500, later[1])];
+        assert_eq!(seen, expected, "in blocks of {block}");
     };
     for block in [512, 256, 64, 16] {
         heard(block, 1);
@@ -294,6 +357,38 @@ fn nothing_gets_lost_when_nobody_picks_up_what_comes_back() {
         back.extend(rig.back.drain(..).map(|(_, device)| device.downcast::<Marked>().ok().unwrap().number));
     }
     assert_eq!(back, (0..2999).collect::<Vec<_>>(), "all but the last one, which is still there");
+}
+
+#[test]
+fn a_change_is_only_begun_when_there_is_room_for_what_will_come_back() {
+    let nodes = [1, 2, 3];
+    let mut rig = Rig::of(&layout(&nodes, &[]), nodes.map(|node| (node, constant(1.0))).into());
+    rig.play(1);
+    let process = |rig: &mut Rig| rig.graph.process(256, &Transport::default(), &mut [0.0; 256], &mut [0.0; 256]);
+    // Fills the way back but for one place, and nobody listens.
+    (0..1023).for_each(|_| rig.remote.put(NodeId(77), constant(0.0)));
+    process(&mut rig);
+    nodes.iter().for_each(|node| rig.remote.put(NodeId(*node), constant(0.5)));
+    (0..5).for_each(|_| process(&mut rig));
+    assert_eq!(rig.remote.pending(), 2, "one of them took the last place");
+    rig.listen();
+    rig.play(1000);
+    assert_eq!((rig.remote.pending(), rig.back.len()), (0, 1023 + 3));
+}
+
+#[test]
+fn a_node_that_goes_while_its_device_changes_leaves_nothing_behind() {
+    let mut rig = Rig::new();
+    rig.play(1);
+    // More often than there are places on the way back: one that stayed taken each time would stop everything.
+    for _ in 0..1100 {
+        rig.apply(&layout(&[1], &[]));
+        rig.remote.put(NodeId(1), constant(1.0));
+        rig.remote.put(NodeId(1), constant(1.0));
+        rig.apply(&layout(&[], &[]));
+        rig.play(1);
+    }
+    assert_eq!((rig.remote.pending(), rig.back.len()), (0, 2200));
 }
 
 #[test]
@@ -362,7 +457,12 @@ fn devices_that_never_left_the_remote_come_back_when_the_graph_is_gone() {
     while let Some(Message::Device { device, .. }) = rig.remote.receive() {
         numbers.push(number(device));
     }
-    assert_eq!(numbers, (0..2001).collect::<Vec<_>>());
-    assert_eq!(log.lock().unwrap().len(), 2001, "all of them stopped");
+    // Also when nothing else waits any more.
+    rig.remote.put(NodeId(1), Marked::new(2001, 1.0, &log));
+    while let Some(Message::Device { device, .. }) = rig.remote.receive() {
+        numbers.push(number(device));
+    }
+    assert_eq!(numbers, (0..2002).collect::<Vec<_>>());
+    assert_eq!(log.lock().unwrap().len(), 2002, "all of them stopped");
     assert_eq!(rig.remote.pending(), 0);
 }
