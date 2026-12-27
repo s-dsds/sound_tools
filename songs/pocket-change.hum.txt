@@ -28,7 +28,7 @@ Low     type=Strip sound="Bass Mono Low End" Threshold=-16dB to="Desk gain=-2.5d
 Guitar  type=Wacka sound="Init (Worn)" "Chord Keys"="One finger" Chord=9 Foot=Pedal "Strings Brightness"=60% to="Desk gain=-6dB pan=-0.35, Room gain=-22dB"
 Clav    type=Keys sound="Small Amp Funk" to="Desk gain=-6dB pan=0.35, Room gain=-26dB"
 Section type=Horns sound="Ninth Stabs" Voicing=Divide to="Desk gain=-6dB, Room gain=-17dB, Echo gain=off"
-Tenor   type=Horns sound="Growling Tenor" to="Desk gain=-2dB pan=0.1, Room gain=-14dB"
+Tenor   type=Horns sound="Growling Tenor" to="Desk gain=-3.5dB pan=0.1, Room gain=-14dB"
 Organ   type=Bubble sound="Funk Comp" to="Desk gain=-9dB"
 Hand    type=note_hub
 Grease  type=macro knobs="Heat"
@@ -234,26 +234,26 @@ line Guitar."Wah: Position" once step=8 100%~ 10%
 # ------------------------------------------------------------------------------------ the keyboard, in the guitar's holes
 
 @pattern_write pattern="Clav Verse" rows=64
-line Clav at=00 once gate=1  . E-4/54 . . | G-4/46 G#4/60 . . | B-4/66 E-4/38 . . | D-5/6A . B-4/54 E-4/3C
-line Clav at=10 once gate=1  . E-4/54 . . | G-4/46 G#4/5E . D-5/62 | . . B-4/58 . | . E-4/50 . .
-line Clav at=20 once gate=1  . E-4/54 . . | G-4/46 G#4/60 . . | B-4/66 E-4/38 . . | D-5/68 E-5/70 . .
-line Clav at=30 once gate=1  . E-4/54 . E-4/30 | G#4/60 D-5/6C . B-4/58 | . E-4/3C . G-4/50 | . . . G#4+D-5/70
+line Clav at=00 once  . E-4/54 === . | G-4/46 G#4/60 === . | B-4/66 E-4/38 === . | D-5/6A === B-4/54 E-4/3C
+line Clav at=10 once  === E-4/54 === . | G-4/46 G#4/5E === D-5/62 | === . B-4/58 === | . E-4/50 === .
+line Clav at=20 once  . E-4/54 === . | G-4/46 G#4/60 === . | B-4/66 E-4/38 === . | D-5/68 E-5/70 === .
+line Clav at=30 once  . E-4/54 === E-4/30 | G#4/60 D-5/6C === B-4/58 | === E-4/3C === G-4/50 | === . . G#4+D-5/70/SC5
 
 @pattern_write pattern="Clav Walk" rows=64
-line Clav at=00 once gate=1  E-4/5A . E-4/40 . | G#4+D-5/6C . . . | G-4/50 G#4/60 . E-4/38 | B-4/64 . D-5/5C .
-line Clav at=10 once gate=1  E-4/58 . . E-4/40 | . G#4+D-5/6A . . | E-4/40 . . . | B-4/60 A-4/54 G-4/50 G#4/5C
-line Clav at=20 once gate=1  E-4/5A . E-4/40 . | G#4+D-5/6C . . . | G-4/50 G#4/60 . E-4/38 | B-4/64 . D-5/5C .
-line Clav at=30 once gate=1  E-4/58 . . E-4/40 | . G#4+D-5/6A . B-4/50 | . . D-5/60 . | E-5/6C . . .
+line Clav at=00 once  E-4/5A === E-4/40 === | G#4+D-5/6C === . . | G-4/50 G#4/60 === E-4/38 | B-4/64 === D-5/5C ===
+line Clav at=10 once  E-4/58 === . E-4/40 | === G#4+D-5/6A === . | E-4/40 === . . | B-4/60 A-4/54 G-4/50 G#4/5C
+line Clav at=20 once  E-4/5A === E-4/40 === | G#4+D-5/6C === . . | G-4/50 G#4/60 === E-4/38 | B-4/64 === D-5/5C ===
+line Clav at=30 once  E-4/58 === . E-4/40 | === G#4+D-5/6A === B-4/50 | === . D-5/60 === | E-5/6C === . .
 
 @pattern_write pattern="Clav Chorus" rows=128
-line Clav at=00 once gate=1  A-4/60 . . A-4/3C | . G-4+C#5/6C . . | A-4/40 . . . | E-5/60 . G-5/6A .
-line Clav at=10 once gate=1  A-4/60 . . A-4/3C | . G-4+C#5/6C . . | . E-5/58 . D#5/50 | . E-5/60 . .
-line Clav at=20 once gate=1  E-4/60 . . E-4/3C | . G#4+D-5/6C . . | E-4/40 . . . | B-4/60 . D-5/6A .
-line Clav at=30 once gate=1  E-4/60 . . E-4/3C | . G#4+D-5/6C . . | . B-4/58 . A#4/50 | . B-4/60 . .
-line Clav at=40 once gate=1  A-4/60 . . A-4/3C | . G-4+C#5/6C . . | A-4/40 . . . | E-5/60 . G-5/6A .
-line Clav at=50 once gate=1  A-4/60 . . A-4/3C | . G-4+C#5/6C . . | . E-5/58 . G-5/64 | . A-5/70 . .
-line Clav at=60 once gate=1  C-5/64 . . C-5/3C | . A#4+E-5/70 . . | C-5/40 . . . | G-5/64 . E-5/60 .
-line Clav at=70 once gate=1  B-4/68 . . B-4/3C | . A-4+D#5/74 . . | D-5/70 . . . | . . . .
+line Clav at=00 once  A-4/60 === . A-4/3C | === G-4+C#5/6C === . | A-4/40 === . . | E-5/60 === G-5/6A ===
+line Clav at=10 once  A-4/60 === . A-4/3C | === G-4+C#5/6C === . | . E-5/58 === D#5/50 | === E-5/60 === .
+line Clav at=20 once  E-4/60 === . E-4/3C | === G#4+D-5/6C === . | E-4/40 === . . | B-4/60 === D-5/6A ===
+line Clav at=30 once  E-4/60 === . E-4/3C | === G#4+D-5/6C === . | . B-4/58 === A#4/50 | === B-4/60 === .
+line Clav at=40 once  A-4/60 === . A-4/3C | === G-4+C#5/6C === . | A-4/40 === . . | E-5/60 === G-5/6A ===
+line Clav at=50 once  A-4/60 === . A-4/3C | === G-4+C#5/6C === . | . E-5/58 === G-5/64 | === A-5/70 === .
+line Clav at=60 once  C-5/64 === . C-5/3C | === A#4+E-5/70 === . | C-5/40 === . . | G-5/64 === E-5/60 ===
+line Clav at=70 once  B-4/68 === . B-4/3C | === A-4+D#5/74 === . | D-5/70 === . . | . . . .
 
 @pattern_write pattern="Clav End" rows=16
 line Clav once G#4+D-5+G-5/7C*6 ===
@@ -364,9 +364,9 @@ line Organ once E-4+G#4+D-5+F#5*14 ===
 # ------------------------------------------------------------ the unison: one line for bass, keyboard and horns at once
 
 @pattern_write pattern=Unison rows=64
-line Hand at=00 once gate=1.5  E-4/74 . G-4/60 G#4/6C | . B-4/66 . D-5/6C | . E-5/76 . D-5/62 | B-4/66 . G-4/5C .
-line Hand at=10 once gate=1.5  E-4/70 . E-4/58 G-4/62 | . G#4/6C . B-4/66 | . D-5/70 . B-4/60 | D-5/68 . E-5/74 .
-line Hand at=20 once gate=1.5  E-4/76 . . E-4/70 | . . . . | D-5/74 . E-5/7C . | . . . .
+line Hand at=00 once  E-4/74 === G-4/60 G#4/6C | === B-4/66 === D-5/6C | === E-5/76 === D-5/62 | B-4/66 === G-4/5C ===
+line Hand at=10 once  E-4/70 === E-4/58 G-4/62 | === G#4/6C === B-4/66 | === D-5/70 === B-4/60 | D-5/68 === E-5/74 ===
+line Hand at=20 once  E-4/76 === . E-4/70 | === . . . | D-5/74 === E-5/7C === | . . . .
 line Section.Articulation step=16 Accent Accent Accent Plain
 line Section.Voicing step=64 Octaves
 
