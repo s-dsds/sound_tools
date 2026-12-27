@@ -60,6 +60,16 @@ row: Drums (01) | Drums:2             | Bass (02) | Bass.Cutoff
 }
 
 #[test]
+fn notes_are_heard_whether_they_come_before_or_after_the_values_of_their_machine() {
+    for text in ["line Bass.Cutoff once 0.5\nrow: Bass\n00: D-3", "row: Bass.Cutoff | Bass\n00: 0.5 | D-3"] {
+        let (mut song, id) = song();
+        put(&mut song, id, text, Mode::Merge).unwrap();
+        let track = &song.pattern(id).unwrap().tracks[0];
+        assert_eq!((track.name.as_str(), track.instrument), ("Bass", 2), "{text}");
+    }
+}
+
+#[test]
 fn what_is_read_can_be_written_back_and_changes_nothing() {
     let song = rich();
     for pattern in &song.patterns {

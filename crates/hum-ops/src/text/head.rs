@@ -203,6 +203,9 @@ impl<'a> Columns<'a> {
 
     fn notes(&mut self, name: &str, voice: Option<usize>, instrument: Option<u8>, used: &[At]) -> Result<At, String> {
         let track = self.track(name, instrument)?;
+        if instrument.is_none() {
+            self.give_instrument(track)?;
+        }
         loop {
             let voices = voices(&self.pattern()?.tracks[track]);
             let wanted = match voice {
@@ -245,6 +248,19 @@ impl<'a> Columns<'a> {
             },
         };
         self.add_track(&name, number)
+    }
+
+    /// A track that a column of values made plays nothing yet. With its first notes it plays the machine it is named after.
+    fn give_instrument(&mut self, track: usize) -> Result<(), String> {
+        let (name, plays) = {
+            let track = &self.pattern()?.tracks[track];
+            (quote(&track.name), track.instrument != 0 || !voices(track).is_empty())
+        };
+        let machine = if plays { None } else { find::machine(self.song, &name).ok() };
+        let Some(machine) = machine else { return Ok(()) };
+        let number = self.number_for(machine)?;
+        self.song.pattern_mut(self.pattern).ok_or("the pattern is gone")?.tracks[track].instrument = number;
+        Ok(())
     }
 
     fn number_for(&mut self, machine: MachineId) -> Result<u8, String> {
