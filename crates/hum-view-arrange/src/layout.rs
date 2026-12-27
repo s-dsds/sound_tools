@@ -2,7 +2,7 @@
 
 use crate::edit;
 use hum_screen::{Cells, Font, Rect};
-use hum_song::{Lane, LaneId, Song};
+use hum_song::{ClipContent, Lane, LaneId, Song};
 use std::collections::HashMap;
 
 /// Cells of the lane names beside the timeline.
@@ -17,9 +17,11 @@ pub struct Size {
     pub cols: i32,
 }
 
-impl Default for Size {
-    fn default() -> Self {
-        Self { rows: 4, cols: 18 }
+impl Size {
+    /// What a lane takes until someone changes it: a waveform and a curve need more room than dashes for notes.
+    pub fn usual(lane: &Lane) -> Self {
+        let sound = lane.clips.iter().any(|clip| matches!(clip.content, ClipContent::Audio(_)));
+        Self { rows: if sound { 7 } else if shown(lane) { 6 } else { 4 }, cols: 18 }
     }
 }
 
@@ -76,7 +78,7 @@ impl Layout {
         let font = looks.font;
         let (title, rest) = area.split_top(1);
         let (rest, info) = rest.split_bottom(1);
-        let size = |id: &LaneId| looks.sizes.get(id).copied().unwrap_or_default();
+        let size = |lane: &Lane| looks.sizes.get(&lane.id).copied().unwrap_or(Size::usual(lane));
         let mut slots = Vec::new();
         let lanes = song.lanes.iter().enumerate().skip(looks.first_lane);
         if looks.across {
@@ -85,7 +87,7 @@ impl Layout {
             let (heads, body) = body.split_left(HEAD);
             let mut row = body.row;
             for (index, lane) in lanes {
-                let rows = size(&lane.id).rows.min(body.bottom() - row);
+                let rows = size(lane).rows.min(body.bottom() - row);
                 if rows <= 0 {
                     break;
                 }
@@ -111,7 +113,7 @@ impl Layout {
             if room < 6 {
                 break;
             }
-            let cols = size(&lane.id).cols.min(room);
+            let cols = size(lane).cols.min(room);
             let lines = if shown(lane) { LINES.min(room - cols) } else { 0 };
             let clips = Cells { col, cols: cols - 1, ..body };
             let head = Cells { cols: cols + lines - 1, ..heads };
@@ -145,6 +147,17 @@ impl Layout {
     pub fn picture_of(&self, place: Rect) -> Rect {
         let name = self.font.height();
         if place.h >= name * 2 { Rect { y: place.y + name, h: place.h - name, ..place } } else { place }
+    }
+
+    /// The part of the body that has lanes in it.
+    pub fn lanes_px(&self) -> Rect {
+        let body = self.body_px();
+        let (last, across) = (self.slots.last(), self.across);
+        match last.map(|slot| (self.px(slot.clips).bottom(), self.px(slot.head).right())) {
+            Some((bottom, _)) if across => Rect { h: bottom - body.y, ..body },
+            Some((_, right)) => Rect { w: right - body.x, ..body },
+            None => Rect { w: 0, h: 0, ..body },
+        }
     }
 
     pub fn body_px(&self) -> Rect {
@@ -225,6 +238,6 @@ pub fn shown(lane: &Lane) -> bool {
 
 /// The pixels of a beat with which the whole song is seen.
 pub fn whole_song(song: &Song, body: Rect) -> f64 {
-    let beats = edit::song_end(song).max(song.loop_end).max(edit::bar(song) * 4.0);
+    let beats = song.length().max(song.loop_end).max(edit::bar(song) * 4.0);
     f64::from(body.w) / (beats * 1.02)
 }

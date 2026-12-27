@@ -1,0 +1,23 @@
+[package]
+name = "raver-engine"
+description = "The Raver polyphonic synthesiser without the plugin: parameters, patches, voices, ensemble. Renders offline."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+dsp-kit = { path = "../dsp-kit" }
+serde_json = { workspace = true }
+
+[[example]]
+name = "raver-demo"
+path = "examples/demo.rs"
+
+[[example]]
+name = "raver-levels"
+path = "examples/levels.rs"
+
+[[example]]
+name = "raver-bench"
+path = "examples/bench.rs"

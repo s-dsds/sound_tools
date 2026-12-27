@@ -264,7 +264,7 @@ fn place(song: &Song, beat: f64) -> String {
 
 /// How long the song is and how much of everything it has.
 fn draw_counts(song: &Song, screen: &mut Screen, theme: &Theme, cells: Cells) {
-    let inside = part(screen, theme, cells, "In it", "", false).inset_xy(1, 0);
+    let inside = part(screen, theme, cells, "Contents", "", false).inset_xy(1, 0);
     let beats = song.length();
     let bars = beats / f64::from(song.beats_per_bar.max(1));
     let length = if beats > 0.0 {

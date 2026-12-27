@@ -67,12 +67,31 @@ fn the_playing_row_the_loop_and_the_songs_end_are_drawn() {
     bench.draw();
     let layout = layout(&bench);
     let theme = bench.theme;
-    let x = layout.body_px().x + 600;
+    let x = layout.lanes_px().right() - 40;
     assert_eq!(bench.screen.get(x, layout.px_of(10.0)), Some(theme.live));
+    let word = layout.px(layout.slots[0].clips).x;
+    assert!((word..word + 8).all(|x| bench.screen.get(x, layout.px_of(10.0)) != Some(theme.live)), "it does not run through a sign");
     assert_eq!(bench.screen.get(x, layout.px_of(24.0)), Some(theme.dim));
     let left = layout.px(layout.ruler).x + 1;
     assert_eq!(bench.screen.get(left, layout.px_of(12.0)), Some(theme.live));
     assert_ne!(bench.screen.get(left, layout.px_of(17.0)), Some(theme.live));
+}
+
+#[test]
+fn a_waveform_runs_down_behind_the_text_also_of_a_clip_that_is_picked() {
+    let mut bench = down();
+    bench.view.clicked = Some(SUNG);
+    bench.draw();
+    let layout = layout(&bench);
+    let theme = bench.theme;
+    let place = layout.px(layout.slots[2].clips);
+    let lit = |beat: f64| {
+        let y = layout.px_of(beat);
+        (place.x + 16..place.right()).filter(|x| bench.screen.get(*x, y) == Some(theme.background.mix(theme.audio, 0.6))).count()
+    };
+    // Its second and its fourth second are loud, on the rows of bars 2 and 3; the first row holds the name.
+    assert!(lit(6.5) == 0 && lit(8.5) < 3 && lit(10.5) > 60, "{} {} {}", lit(6.5), lit(8.5), lit(10.5));
+    assert_eq!(bench.screen.get(place.right() - 2, layout.px_of(8.5)), Some(theme.selection()));
 }
 
 #[test]
