@@ -3,7 +3,7 @@
 
 use crate::command::{complain, Args, Opt, Stop};
 use hum_engine::{Engine, Plugins};
-use hum_link::Happened;
+use hum_link::{Happened, Link};
 use hum_ops::pool::{set_places, Places};
 use hum_ops::{perform, Deed, Workspace};
 use hum_view_misc::Settings;
@@ -70,11 +70,15 @@ fn cache() -> Option<PathBuf> {
     Some(base.join("hum"))
 }
 
-/// An engine that knows what is installed. No sound card is opened, ever.
-pub fn engine(args: &Args, rate: u32) -> Result<Engine, Stop> {
+/// An engine that knows what is installed, and what is wrong with files that hold no plugin. No sound card is opened,
+/// ever.
+pub fn engine(args: &Args, rate: u32) -> Result<(Engine, Vec<String>), Stop> {
     let mut engine = Engine::new(plugins(args), rate);
-    hum_link::Link::rescan(&mut engine).map_err(|why| format!("could not look for plugins: {why}."))?;
-    Ok(engine)
+    engine.rescan().map_err(|why| format!("could not look for plugins: {why}."))?;
+    let mut news = Vec::new();
+    engine.happened(&mut news);
+    let wrong = news.into_iter().filter_map(|one| if let Happened::Message(why) = one { Some(why) } else { None });
+    Ok((engine, wrong.collect()))
 }
 
 /// The open song of a command, and the folder for the sounds of a song that has no file, which goes with it.
@@ -86,9 +90,8 @@ pub struct Open {
 /// A song on an engine without a sound card: the one that is named, or an empty one. Names of files that are not
 /// absolute count from `base`, as long as the song has no folder of its own.
 pub fn workspace(args: &Args, song: Option<&Path>, base: &Path, rate: u32) -> Result<Open, Stop> {
-    let mut engine = engine(args, rate)?;
     // Files that hold no plugin are of interest to "hum plugins" alone.
-    hum_link::Link::happened(&mut engine, &mut Vec::new());
+    let (engine, _) = engine(args, rate)?;
     let mut ws = Workspace::new(Box::new(engine));
     let sounds = settle_places(&mut ws, base)?;
     if let Some(song) = song {
