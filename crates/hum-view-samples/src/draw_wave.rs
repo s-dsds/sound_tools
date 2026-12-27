@@ -295,7 +295,7 @@ impl SamplesView {
                 if at_x > wave.right() {
                     break;
                 }
-                let held = matches!(self.drag, Some(Drag::Slice(held)) if held as usize == at);
+                let held = matches!(self.drag, Some(Drag::Slice(held, _)) if held as usize == at);
                 let color = if new.is_some() { t.live } else if held || at == here { t.accent } else { t.dim };
                 if at > 0 {
                     s.vline(at_x, flags.y, high, color);

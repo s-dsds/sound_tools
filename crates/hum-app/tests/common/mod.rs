@@ -291,7 +291,7 @@ pub fn name_of(deed: &Deed) -> String {
         Deed::Render { what, point, to, tail } => format!("render {what:?} {point:?} {to:?} {tail}"),
         Deed::RecordStart(_) => "record".into(),
         Deed::RecordStop => "stop recording".into(),
-        Deed::SlicesToSampler(sample) => format!("slices {}", sample.0),
+        Deed::ToSampler(sample) => format!("slices {}", sample.0),
         _ => "something else".into(),
     }
 }

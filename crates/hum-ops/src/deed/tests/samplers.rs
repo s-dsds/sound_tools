@@ -26,7 +26,7 @@ fn slices_lie_on_the_keys_of_a_new_sampler_that_is_heard_and_has_a_number() {
     let folder = Folder::new();
     let mut ws = workspace(&folder);
     let id = sliced(&mut ws, &folder, 125.0);
-    let line = act(&mut ws, Deed::SlicesToSampler(id)).unwrap();
+    let line = act(&mut ws, Deed::ToSampler(id)).unwrap();
     assert_eq!(line, "Instrument 01 \"Break\" plays the 4 slices of \"Break\" on the keys C-3 to D#3.");
     let (song, state) = (ws.song(), state(&ws));
     let layer = &state.instrument.layers[0];
@@ -64,7 +64,7 @@ fn a_sampler_follows_its_sample_through_an_edit_and_back() {
     let folder = Folder::new();
     let mut ws = workspace(&folder);
     let id = sliced(&mut ws, &folder, 125.0);
-    act(&mut ws, Deed::SlicesToSampler(id)).unwrap();
+    act(&mut ws, Deed::ToSampler(id)).unwrap();
     let before = state(&ws);
     let (sample, mut sound) = pool::open(&mut ws, id).unwrap();
     sound.marks.markers.pop();
@@ -91,6 +91,29 @@ fn a_whole_sample_plays_at_its_root_with_its_loop() {
 }
 
 #[test]
+fn a_sample_without_slices_becomes_an_instrument_over_all_keys_and_another_one_its_second_layer() {
+    let folder = Folder::new();
+    let mut ws = workspace(&folder);
+    let low = load(&mut ws, &folder.wav("Low.wav", &sine(220.0, -6.0, 1.0)));
+    let high = load(&mut ws, &folder.wav("High.wav", &sine(880.0, -6.0, 1.0)));
+    let why = act(&mut ws, Deed::ToLayer(high, 1)).unwrap_err();
+    assert_eq!(why, "There is no instrument 01: make one of the sample first.");
+    let line = act(&mut ws, Deed::ToSampler(low)).unwrap();
+    assert!(line.starts_with("Instrument 01 \"Low\" plays \"Low\" on all keys, as it was recorded on "), "{line}");
+    assert_eq!(state(&ws).instrument.layers[0].keys, [0, 127]);
+    let line = act(&mut ws, Deed::ToLayer(high, 1)).unwrap();
+    assert!(line.starts_with("\"High\" is layer 2 of instrument 01 \"Low\"."), "{line}");
+    let files: Vec<_> = state(&ws).instrument.layers.iter().map(|layer| layer.source.path().unwrap().to_owned()).collect();
+    assert_eq!(files, [file_of(&ws, low), file_of(&ws, high)]);
+    ws.undo();
+    assert_eq!(state(&ws).instrument.layers.len(), 1, "one step");
+    let master = ws.song().master_id();
+    ws.edit("Other", |song| Ok(song.instruments[0].machine = master)).unwrap();
+    let why = act(&mut ws, Deed::ToLayer(high, 1)).unwrap_err();
+    assert!(why.contains("is no sampler"), "{why}");
+}
+
+#[test]
 fn too_many_slices_for_the_keys_are_refused_and_many_begin_lower() {
     let folder = Folder::new();
     let mut ws = workspace(&folder);
@@ -113,7 +136,7 @@ fn the_sampler_plays_from_the_song_folder_after_saving_and_after_moving() {
     let folder = Folder::new();
     let mut ws = workspace(&folder);
     let id = sliced(&mut ws, &folder, 125.0);
-    act(&mut ws, Deed::SlicesToSampler(id)).unwrap();
+    act(&mut ws, Deed::ToSampler(id)).unwrap();
     fs::create_dir(folder.join("Song")).unwrap();
     act(&mut ws, Deed::SaveSong(Some(folder.join("Song")))).unwrap();
     let path = |ws: &Workspace| state(ws).instrument.layers[0].source.path().unwrap().to_owned();
@@ -133,7 +156,7 @@ fn a_value_that_was_set_on_a_sampler_survives_an_edit_of_its_sample_and_saving()
     let folder = Folder::new();
     let mut ws = workspace(&folder);
     let id = sliced(&mut ws, &folder, 125.0);
-    act(&mut ws, Deed::SlicesToSampler(id)).unwrap();
+    act(&mut ws, Deed::ToSampler(id)).unwrap();
     let gain = |ws: &Workspace| sampler_of(ws).params.iter().find(|param| param.name == "Gain").map(|param| (param.id, param.value)).unwrap();
     // The plugin was asked for its state, which names every parameter.
     let (machine, held) = (sampler_of(&ws).id, state(&ws).with("gain", 0.0));
@@ -158,6 +181,6 @@ fn without_the_plugin_there_is_no_sampler_and_a_word_why() {
     let mut ws = workspace(&folder);
     stage(&mut ws).fake.templates.clear();
     let id = sliced(&mut ws, &folder, 125.0);
-    let why = act(&mut ws, Deed::SlicesToSampler(id)).unwrap_err();
+    let why = act(&mut ws, Deed::ToSampler(id)).unwrap_err();
     assert!(why.contains("Layers could not be loaded"), "{why}");
 }

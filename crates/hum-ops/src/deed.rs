@@ -61,8 +61,10 @@ pub enum Deed {
     /// loop, slices) except for its file and id; with `replace` it takes that sample's place, otherwise it is new.
     /// One undo step under `label`.
     StoreSound { sound: Arc<SampleData>, sample: Sample, replace: Option<SampleId>, label: String },
-    /// A sampler machine whose keys play the slices, with an instrument number.
-    SlicesToSampler(SampleId),
+    /// A new sampler machine with an instrument number. Its keys play the slices, or the whole sample if it has none.
+    ToSampler(SampleId),
+    /// One more layer of the sampler with this instrument number, in the same way.
+    ToLayer(SampleId, u8),
     /// A new pattern that plays the slices in order at the song's tempo, on a sampler made as above.
     SlicesToPattern(SampleId),
     /// Each slice as a sample of its own.
@@ -90,7 +92,8 @@ pub fn perform(ws: &mut Workspace, deed: Deed, progress: &mut dyn FnMut(f32) -> 
         Deed::ImportSound { path, raw, replace, place } => sounds::import(ws, &path, raw.as_ref(), replace, place, progress),
         Deed::ExportSound { sample, frames, path } => sounds::export(ws, sample, frames, &path),
         Deed::StoreSound { sound, sample, replace, label } => sounds::store(ws, &sound, &sample, replace, &label),
-        Deed::SlicesToSampler(sample) => slices::to_sampler(ws, sample).map(|made| made.line(ws.song())),
+        Deed::ToSampler(sample) => slices::to_instrument(ws, sample).map(|made| made.line(ws.song())),
+        Deed::ToLayer(sample, instrument) => slices::to_layer(ws, sample, instrument),
         Deed::SlicesToPattern(sample) => slices::to_pattern(ws, sample, None).map(|made| made.line(ws.song())),
         Deed::SlicesToSamples(sample) => slices::to_samples(ws, sample).map(|made| made.line()),
         Deed::Through { sample, frames, machine, tail } => through::perform(ws, sample, frames, machine, tail, progress),
