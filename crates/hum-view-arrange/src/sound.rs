@@ -24,6 +24,8 @@ impl ArrangeView {
                 };
                 if let Some(lane) = lane {
                     ctx.session.lane = Some(lane);
+                    let known = ctx.song().lane(lane).map_or(Vec::new(), |lane| lane.clips.iter().map(|clip| clip.id).collect());
+                    self.awaited = Some((lane, known));
                     ctx.act(Action::Ask(FileRequest::ImportSound { raw: false, replace: None, place: Some((lane, beat)) }));
                 }
             }
