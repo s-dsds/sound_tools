@@ -9,6 +9,15 @@ quiet). If it is all too hot, take every cable to Master down by the same amount
 The kick and the bass should not fight: one of them owns 40 to 60 Hz. Bass and kick in the middle (pan 0).
 Drums lead: nothing but the bass comes near them.
 
+THE STRIP: EQ, COMPRESSOR, LIMITER
+The plugin Strip is what a mixing desk has on each channel. Three places where it is worth its cable:
+  Mix       everything goes to one Strip, and that to Master: machine Mix type=Strip sound="Clean Master" to=Master, and
+            to=Mix instead of to=Master on all others. It holds the peaks at -1 dB; its drive makes the song louder.
+  Drums     a "Drum Bus" or "Break Glue" for all that is drums, before the Mix.
+  Bass      "Bass Ducked by Key" with the kick on its second input: Bass -> BassBus, Kick -> BassBus:2, BassBus -> Mix.
+            The bass makes room for every kick. "Pump by Key" does it to a pad, so that one hears it.
+"Make Room" and "Rumble Out" clear a crowded middle or bottom: machine_add insert="Pad -> Mix".
+
 ROOMS AND ECHOES ARE SENDS
 One echo and one room for the whole song, each on its own machine, fed by cables with their own gains:
   machine Echo type=Dubwise sound="..." to="Master gain=-3dB"

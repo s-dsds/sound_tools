@@ -99,8 +99,8 @@ Drums: Pads "Two-Tone" (hard) or "Dry Seventies". Fills of snare and toms into e
 Bass: Upright "Velvet Walker" for the old way, Roots "Plug-In Yard" or "Rockers Cut" in eighths for the later one.
 Guitar: Offbeat "Sixty-Four", "Pork Pie", "Checkered Riot": short and dry. Organ in the gaps: Bubble "Ska Stabs",
 "Upstroke Wheels".
-Horns: Raver "Offbeat Horns", "Horn Section Stab", "Solo Horn"; the tune in octaves or thirds, long notes with a fall at
-the end.
+Horns: the plugin Horns "Unison Shout", "Marching Riff" for the tune, "Offbeat Stabs" behind the verse, "Tenor Lead" or
+"Blaring Trumpet" for the solo; one line of notes, long ones with a fall at the end (E20 on the last row).
 Swing: op=swing amount=54 step=2 for the old way, none for the later. A little room on the horns, everything else dry.
 Form: 4 bars of drum fill and riff | tune 16 | verse 16 | tune 16 | solo 12 to 16 | tune 16 | a held chord, stop. Only
 bass and drums for 8 bars somewhere.
@@ -130,7 +130,8 @@ sixteenths between the chops.
 Echo and spring: two machines of Dubwise ("Echo Chamber", "Kicked Tank") on sends that are normally off. Open them with
 automation_write on the cable (target="Skank -> Echo") for one chop, one snare, one horn; let the repeats ring into a
 gap.
-Siren: Raver "Dub Siren" into the echo, rarely.
+Siren: Raver "Dub Siren" into the echo, rarely. A tune of eight bars for Horns "Faraway Trombone" or Keys, once or
+twice.
 Form: 8 bars with everything, then take away: 16 bars drums and bass | skank in and out with throws | 16 bars bass alone
 with the hat | a high-pass sweep over the drums | everything for 8 bars | end in the echo. Swing the hats: op=swing
 amount=57 step=2.
@@ -152,8 +153,8 @@ end
 Drums: Pads "Dry Seventies". Swing of 53 to 57 (op=swing), kick exactly on time, snare a hair late (delay 08).
 Bass: Roots "Foam and Thumb", Upright "Knuckle Funk"; dead notes (v30), octaves, a hole on the third beat.
 Guitar: Wacka "Tambourine Time", "Slow Foot" (wah). Keyboard: Keys "Funk Sixteenths", "Small Amp Funk", "Muted
-Percussive". Organ in the bridge: Bubble "Funk Comp". Horns: Raver "Funk Punch Horns" on the turnaround, one hit, one
-fall.
+Percussive". Organ in the bridge: Bubble "Funk Comp". Horns "Hits with Falls" or "Ninth Stabs" on the turnaround, one
+hit, one fall.
 Form: 4 bars drums | 8 bars with bass | 16 verse | 8 chorus with horns | 16 verse | 8 bridge on another chord | 2 bars
 drums alone | 16 out. Nothing long but the bridge.
 
