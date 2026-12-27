@@ -70,7 +70,7 @@ Crush    type=Grit sound="Break sampled fast" to=Drums
 Slim     type=Strip High-pass=24dB "High-pass Freq"=140Hz to="Crush gain=-8dB"
 Duck     type=Strip sound="Bass Ducked by Key" Threshold=-20dB Ratio=2.2 Release=80ms to="Desk gain=-3dB"
 Growler  type=Growl sound="Tech Step" "Sub On"=Off "Distortion 2 Tone"=15% "EQ High Freq"=3kHz "EQ High"=4dB to="Duck gain=-5dB"
-Sub      type=Growl sound="Clean Sub" to="Duck gain=-7.5dB"
+Sub      type=Growl sound="Clean Sub" to="Duck gain=-6dB"
 Bassist  type=note_hub
 Orbit    type=macro knobs="Pull, Far"
 Air      type=Raver sound="String Machine" to="Desk gain=-19dB, Tank gain=-16dB"
@@ -196,7 +196,8 @@ row: Chop
 38: A#3 .. 7F .. .. Q02
 
 # The bass. The notes go to the hub; beside them the filter that cuts a notch into the growl and the first distortion
-# have columns of their own, and so has the knob.
+# have columns of their own, and so has the knob; from the second
+# line on the spread of its two voices too.
 @pattern_write pattern="Bass One" rows=64
 line Bassist to=20  F#2/7F*6 === F#2/50*2 === A-2/78*3 === G-2/60*2 | F#2/7F*11 === E-2/70*4
 line Bassist at=20  F#2/7F*6 === F#2/50*2 === A-2/78*3 === C-3/74*2 | B-2/7F*4 A-2/70/G30*2 === G-2/7A*4 === F#2/64 F#2/50 E-2/6C*2
@@ -212,6 +213,7 @@ line Bassist at=20  F#2/7F*10 === . E-2/76*4 | C-3/7C*3 === B-2/70*3 === A-2/74*
 line Orbit.Pull step=2  20%~ 50%~ 30%~ 65%~ 40%~ 80%~ 95% 40% | 60% 60% 85%~ 30%~ 50% 70%~ 90% 40% | 30%~ 60%~ 35%~ 75%~ 45%~ 90%~ 40%~ 70% | 90% 70% 85% 65% 75% 55% 65%~ 25%
 line Growler."Filter 2 Cutoff" step=8  700Hz~ 4kHz~ | 500Hz~ 2500Hz~ | 5kHz~ 600Hz | 1500Hz~ 350Hz
 line Growler."Distortion 1 Drive" step=16  55%~ 80% 60%~ 85%
+line Growler."Osc 1 Spread" step=16  10%~ 100%~ 30%~ 50%
 # The line of the first drop from its last note to its first.
 @pattern_write pattern="Bass Turned" rows=64
 line Bassist to=20  E-2/7F*2 F#2/60 F#2/70 === G-2/7A*4 === A-2/74*2 B-2/7F/G28*4 | C-3/78/G20*2 === A-2/78*3 === F#2/50*2 === F#2/7F*6
@@ -233,6 +235,7 @@ line Bassist at=20  F#2/7F*4 === F#3/60 === F#2/74*3 === . A-2/70*4 | G-2/7F*8 =
 line Orbit.Pull step=4  60%~ 90% 70%~ 40% | 50%~ 80%~ 95% 50% | 60%~ 95% 75%~ 45% | 40%~ 100%~ 80%~ 60%
 line Growler."Filter 2 Cutoff" step=4  500Hz~ 3kHz 900Hz~ 2kHz | 4kHz~ 1kHz~ 400Hz~ 2kHz
 line Growler."Distortion 1 Drive" step=16  65%~ 85%
+line Growler."Osc 1 Spread" step=16  100%~ 20%~ 100%~ 50%
 # Its last two beats in triplets, against the drums that do the same.
 @pattern_write pattern="Bass Three Turn" from="Bass Three"
 row: Bassist
@@ -322,7 +325,7 @@ at b33 "Stab One", "Stab Answer" len=8
 at b41 "Stab Call", "Stab Answer", "Stab One"
 at b65 "Stab Answer", "Stab Call", "Stab Answer", "Stab Call" len=12
 at b81 "Stab One", "Stab Call", "Stab Answer", "Stab Call", "Stab One" x2
-at b105 "Stab One"
+at b105 "Stab One" len=8
 lane Air: Strings len=32
 at b49 Strings, "Strings High"
 at b81 "Strings High" x2
@@ -354,4 +357,4 @@ at b104 "Swell In"
 
 @measure from="bar 17" to="bar 25"
 @expect clipped samples 0
-@render file=low-orbit.wav overwrite=true tail=1
+@render file=low-orbit.wav overwrite=true tail=2
