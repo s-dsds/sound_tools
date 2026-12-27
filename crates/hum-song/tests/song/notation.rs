@@ -275,3 +275,13 @@ fn errors_in_a_pattern_name_line_and_column_and_change_nothing() {
     }
     assert_eq!(pattern, before);
 }
+
+#[test]
+fn a_damaged_pattern_can_still_be_written_out() {
+    let small = small();
+    let mut pattern = small.song.pattern(small.pattern).unwrap().clone();
+    let Column::Notes(notes) = &mut pattern.tracks[0].columns[0] else { panic!() };
+    notes.cells.truncate(2);
+    assert_eq!(pattern.to_text(TextForm::Sparse), "00: C-3 01 7F  E-3  40~ | 8000\n08: ...  ===  80\n0F: ... | FFFF\n");
+    assert_eq!(pattern.row_text(99, TextForm::Sparse), "63:");
+}

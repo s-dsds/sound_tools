@@ -71,8 +71,8 @@ fn a_loop_of_sound_and_notes_is_refused_and_the_machines_on_it_are_named() {
     assert_eq!(song, before);
     let text = song.connect_audio(third, first).unwrap_err().to_string();
     assert_eq!(text, "that would close a loop: C -> A -> B -> C");
-    song.connect_audio(first, third).unwrap();
     song.connect_control(target(third, 0), target(first, 0), Transfer::identity()).expect("control may go back");
+    song.connect_audio(first, third).expect("and does not count when the next cable is looked at");
     let own = song.connect_control(target(first, 0), target(first, 0), Transfer::identity());
     assert_eq!(own, names(&["A", "A"]), "a parameter cannot move itself");
 }
