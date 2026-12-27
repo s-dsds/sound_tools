@@ -62,7 +62,11 @@ impl Editor {
         let it = self.grip(ui, param_id(speed), inner, Some(Axis::new(speed, inner.w)), Some(Axis::new(depth, 0.8 * inner.h)));
         let kind = self.get(params::ENSEMBLE_KIND) as usize;
         let lines = [0, 2, 2, 3][kind.min(3)];
-        let area = inner.inset_xy(2.0, 6.0);
+        let mut area = inner.inset_xy(2.0, 6.0);
+        if lines > 0 {
+            // Room for the numbers under it.
+            area.take_bottom(8.0);
+        }
         let turns = 0.6 + 3.0 * self.position(speed) + if kind == 2 { 1.5 } else { 0.0 };
         let points = 100;
         for n in 0..lines.max(1) {

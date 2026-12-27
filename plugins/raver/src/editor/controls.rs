@@ -204,11 +204,16 @@ impl Editor {
         self.say(ui, rect, index);
     }
 
-    /// All the choices side by side, named by `labels`.
+    /// All the choices side by side, named by `labels`, each as wide as its name asks for.
     pub(super) fn segments(&mut self, ui: &mut Ui, index: usize, rect: Rect, labels: &[&str], color: Color) {
+        const BETWEEN: f32 = 2.0;
         let current = self.get(index) as usize;
+        let widths: Vec<f32> = labels.iter().map(|l| ui.p.text_width(l, Text::new(11.0, Color::WHITE).bold())).collect();
+        let spare = rect.w - widths.iter().sum::<f32>() - BETWEEN * (labels.len() - 1) as f32;
+        let mut rest = rect;
         for (i, label) in labels.iter().enumerate() {
-            let cell = rect.column(i, labels.len(), 2.0);
+            let cell = rest.take_left(widths[i] + spare / labels.len() as f32);
+            rest.take_left(BETWEEN);
             if look::button(ui, Ui::id_n(param_id(index), i + 1), cell, label, (i == current).then_some(color)) && i != current {
                 self.core.param_set(index, i as f64);
             }

@@ -48,6 +48,22 @@ fn param(instance: &mut Instance, index: usize) -> f64 {
     params.get_value(&plugin, ClapId::new(TABLE[index].id)).unwrap()
 }
 
+/// The value once it has stopped moving: on a busy machine the window still works through the last
+/// moves of the mouse when they have long been sent.
+fn settled(instance: &mut Instance, index: usize) -> f64 {
+    let (mut last, mut calm) = (param(instance, index), 0);
+    for _ in 0..100 {
+        pump(instance, 50);
+        let now = param(instance, index);
+        calm = if now == last { calm + 1 } else { 0 };
+        last = now;
+        if calm == 8 {
+            break;
+        }
+    }
+    last
+}
+
 /// Runs the main-thread callbacks the plugin asks for, like a host's event loop.
 fn pump(instance: &mut Instance, milliseconds: u64) {
     for _ in 0..milliseconds.div_ceil(5) {
@@ -194,10 +210,9 @@ fn dragging_in_the_filters_picture_moves_cutoff_and_resonance_together() {
         param(&mut instance, CUTOFF) < 0.8 * before.0 && param(&mut instance, RESO) > before.1 + 0.1
     });
     assert!(moved, "from {before:?} to {:?}", (param(&mut instance, CUTOFF), param(&mut instance, RESO)));
-    let after = param(&mut instance, CUTOFF);
+    let after = settled(&mut instance, CUTOFF);
     mouse.go(false, (from.0 + 80.0, from.1));
-    pump(&mut instance, 200);
-    assert_eq!(param(&mut instance, CUTOFF), after, "without a button the mouse moves nothing");
+    assert_eq!(settled(&mut instance, CUTOFF), after, "without a button the mouse moves nothing");
 
     // It can be closed and opened again.
     gui.hide(&instance.plugin_handle()).unwrap();
