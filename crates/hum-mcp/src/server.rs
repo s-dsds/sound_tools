@@ -135,6 +135,9 @@ impl Client {
             }
             // Not for somebody who has left: nobody would learn what was done.
             called = !self.gone && self.rpc.work(tools);
+            if self.rpc.was_given_up() {
+                self.turn_away(tools);
+            }
         }
         self.rpc.look(tools);
         while let Some(line) = self.rpc.next_out() {
@@ -146,6 +149,21 @@ impl Client {
             self.rpc.leave(tools);
         }
         called
+    }
+
+    /// Refuses the calls that came in while the one went on that the user gave up.
+    fn turn_away(&mut self, tools: &mut dyn Tools) {
+        // What was read before, and then what is in the socket.
+        for _ in 0..2 {
+            self.read();
+            while let Some(line) = self.lines.next().filter(|_| !self.gone) {
+                self.hear(line, tools);
+                if self.rpc.is_full() {
+                    self.rpc.turn_away();
+                }
+            }
+        }
+        self.rpc.turn_away();
     }
 
     fn hear(&mut self, line: Line, tools: &mut dyn Tools) {

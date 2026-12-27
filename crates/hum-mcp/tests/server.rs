@@ -164,6 +164,34 @@ fn a_client_that_leaves_takes_its_waiting_calls_with_it() {
 }
 
 #[test]
+fn once_the_user_has_given_a_call_up_those_that_wait_behind_it_are_refused_and_later_ones_are_not() {
+    let folder = Folder::new();
+    let (mut server, mut tools) = (Server::open(&folder.socket()).unwrap(), Demo::new());
+    let (mut line, mut other) = (Line::greeted(&folder.socket()), Line::greeted(&folder.socket()));
+    line.send(&call(0, "stopped", json!({})));
+    (1..4).for_each(|id| line.send(&call(id, "echo", json!({}))));
+    other.send(&call("other", "echo", json!({"text": "ok"})));
+    // More of them than may wait at a time come in while it goes on, and one is taken back.
+    let mut late = Line::new(line.stream.try_clone().unwrap());
+    tools.meanwhile.push(Box::new(move || {
+        (4..40).for_each(|id| late.send(&call(id, "echo", json!({}))));
+        late.send(&json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 39}}));
+    }));
+    next(&mut line, &mut server, &mut tools);
+    assert_eq!(text_of(&next(&mut line, &mut server, &mut tools)), "Stopped.");
+    for id in 1..39 {
+        let answer = next(&mut line, &mut server, &mut tools);
+        assert_eq!((&answer["id"], &answer["result"]["isError"]), (&json!(id), &json!(true)));
+        assert!(text_of(&answer).contains("gave up") && text_of(&answer).contains("Nothing was done"), "{answer}");
+    }
+    next(&mut other, &mut server, &mut tools);
+    assert_eq!(text_of(&next(&mut other, &mut server, &mut tools)), "ok", "somebody else has nothing to do with it");
+    line.send(&call(40, "echo", json!({"text": "again"})));
+    assert_eq!(text_of(&next(&mut line, &mut server, &mut tools)), "again");
+    assert_eq!(tools.log, ["stopped", "echo", "echo"]);
+}
+
+#[test]
 fn garbage_half_a_line_and_silence_harm_nobody() {
     let folder = Folder::new();
     let (mut server, mut tools) = (Server::open(&folder.socket()).unwrap(), Demo::new());
