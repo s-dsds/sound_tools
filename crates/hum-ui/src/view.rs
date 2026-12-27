@@ -68,6 +68,13 @@ pub trait View {
         false
     }
 
+    /// One of the program's keys was pressed while [`captures_keys`](Self::captures_keys) holds. What is open only to
+    /// choose from, a menu or a list, is closed here, and with true the key does what it does everywhere. A text that is
+    /// being typed stays open, and the view gets the key.
+    fn close_menu(&mut self) -> bool {
+        false
+    }
+
     /// What "play from the cursor" (F7) plays in this view. None: the song from where it stands.
     fn play_from_cursor(&self, ctx: &Ctx) -> Option<Play> {
         let _ = ctx;

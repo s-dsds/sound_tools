@@ -157,6 +157,17 @@ fn a_view_that_takes_text_gets_the_programs_keys_too() {
 }
 
 #[test]
+fn the_programs_keys_close_a_menu_and_do_what_they_always_do() {
+    let mut rig = Rig::new("menus");
+    (rig.probe.seen().captures, rig.probe.seen().menu) = (true, true);
+    rig.press(Key::Down);
+    assert_eq!(rig.probe.calls(), ["key Down", "up Down"], "the menu's own keys are the menu's");
+    rig.press(Key::F5);
+    assert_eq!((rig.probe.calls(), rig.engine()), (Vec::new(), vec!["play song 0".to_owned()]));
+    assert!(!rig.probe.seen().captures);
+}
+
+#[test]
 fn other_keys_go_to_the_view_and_so_do_function_keys_with_a_modifier() {
     let mut rig = Rig::new("others");
     rig.press(Key::Char('a'));

@@ -215,6 +215,11 @@ impl App {
         self.message.as_ref().map(|(text, _)| text.as_str())
     }
 
+    /// A deed that takes long waits for its turn.
+    pub fn is_working(&self) -> bool {
+        self.job.is_some()
+    }
+
     /// For the title bar: the song's name, or its file's, and a mark if it has changes that no file holds.
     pub fn title(&self) -> String {
         format!("Hum - {}{}", self.song_name(), if self.ws.is_dirty() { " *" } else { "" })
@@ -257,7 +262,7 @@ impl App {
             }
             return self.carry_out();
         }
-        let mut ours = keys::is_global(event) && !self.captures_keys();
+        let mut ours = keys::is_global(event) && (!self.captures_keys() || self.front(|view, _| view.close_menu()) == Some(true));
         if !ours || keys::is_offered(event) {
             self.broken = None;
             if !self.held.iter().any(|held| same_key(held, event)) {
