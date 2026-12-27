@@ -134,7 +134,7 @@ fn with_window<R: Send + 'static>(rig: &mut Rig, size: (u32, u32), user: impl Fn
     let options = Options {
         size: Some(size),
         spy: Some(Box::new(move |frame| spied.lock().unwrap().push(frame))),
-        opened: Some(Box::new(move |outer, inner| drop(tell.send((outer, inner))))),
+        opened: Some(Box::new(move |outer, inner| tell.send((outer, inner)).unwrap_or_default())),
     };
     let (finished, finish) = mpsc::channel();
     let (ended, end) = mpsc::channel();

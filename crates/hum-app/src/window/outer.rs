@@ -8,7 +8,7 @@ use raw_window_handle::{HandleError, HasWindowHandle, RawWindowHandle, WindowHan
 use std::num::NonZeroU32;
 use x11rb::connection::Connection;
 use x11rb::errors::ReplyOrIdError;
-use x11rb::properties::{WmClass, WmSizeHints};
+use x11rb::properties::WmSizeHints;
 use x11rb::protocol::randr::ConnectionExt as _;
 use x11rb::protocol::xproto::{
     AtomEnum, ConnectionExt as _, CreateWindowAux, EventMask, InputFocus, NotifyDetail, NotifyMode, PropMode, WindowClass,
@@ -19,7 +19,7 @@ use x11rb::wrapper::ConnectionExt as _;
 
 x11rb::atom_manager! {
     /// The words the window and its manager use with each other.
-    Words: WordsCookie { WM_PROTOCOLS, WM_DELETE_WINDOW, _NET_WM_NAME, _NET_WM_PID, UTF8_STRING }
+    Words: WordsCookie { WM_PROTOCOLS, WM_DELETE_WINDOW, _NET_WM_NAME, _NET_WM_PID, UTF8_STRING, }
 }
 
 pub struct Outer {
@@ -62,7 +62,7 @@ impl Outer {
         conn.create_window(x11rb::COPY_DEPTH_FROM_PARENT, id, root, 0, 0, w, h, 0, WindowClass::INPUT_OUTPUT, 0, &look)?.check()?;
         conn.change_property32(PropMode::REPLACE, id, words.WM_PROTOCOLS, AtomEnum::ATOM, &[words.WM_DELETE_WINDOW])?;
         conn.change_property32(PropMode::REPLACE, id, words._NET_WM_PID, AtomEnum::CARDINAL, &[std::process::id()])?;
-        WmClass::set(&conn, id, b"hum\0Hum\0")?;
+        conn.change_property8(PropMode::REPLACE, id, AtomEnum::WM_CLASS, AtomEnum::STRING, b"hum\0Hum\0")?;
         let hints = WmSizeHints { min_size: Some((least.0 as i32, least.1 as i32)), ..WmSizeHints::new() };
         hints.set_normal_hints(&conn, id)?;
         conn.flush()?;

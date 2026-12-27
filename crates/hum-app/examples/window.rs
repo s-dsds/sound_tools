@@ -37,6 +37,10 @@ mod linux {
             }
         }
 
+        fn key(&mut self, _: &mut Ctx, _: &KeyEvent) -> bool {
+            false
+        }
+
         fn help(&self) -> Vec<HelpLine> {
             Vec::new()
         }

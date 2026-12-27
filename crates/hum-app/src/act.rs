@@ -145,9 +145,10 @@ impl App {
 
     fn want(&mut self, intent: Intent) {
         if self.ws.is_dirty() {
-            // The box gets the keys from here on: the view would never hear of them coming up.
-            self.let_go();
             self.question = Some(Question { intent, song: self.song_name() });
+            // The box gets the keys from here on: the view would never hear of them coming up. Only once the box is
+            // there, or what the view asked for next would be done before the answer.
+            self.let_go();
         } else {
             self.go(intent);
         }

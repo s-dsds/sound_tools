@@ -49,11 +49,11 @@ fn a_new_song_after_save_discard_and_cancel() {
     assert_eq!(rig.app.asks(), Some(&Intent::New));
     assert_eq!(rig.deeds(), Vec::<String>::new());
     rig.press(Key::Char('c'));
-    assert_eq!((rig.app.asks(), rig.title().as_str()), (None, "Precious"));
+    assert_eq!((rig.title().as_str(), rig.app.asks()), ("Precious", None));
 
     new_song(&mut rig);
     rig.press(Key::Esc);
-    assert_eq!((rig.app.asks(), rig.title().as_str()), (None, "Precious"), "Esc is cancel");
+    assert_eq!((rig.title().as_str(), rig.app.asks()), ("Precious", None), "Esc is cancel");
 
     new_song(&mut rig);
     rig.press(Key::Char('s'));
@@ -200,7 +200,7 @@ fn the_box_gets_all_keys_and_clicks_and_no_note_hangs_behind_it() {
 #[test]
 fn the_answers_can_be_clicked_at_any_size() {
     for (width, height) in [(1600, 1000), (320, 200), (160, 80)] {
-        for (word, left) in [("Save", false), ("Discard", true), ("Cancel", false)] {
+        for (word, left) in [("S  Save", false), ("D  Discard", true), ("C  Cancel", false)] {
             let mut rig = changed("clicks", None);
             rig.app.leave();
             let mut screen = Screen::new(width, height);
@@ -210,7 +210,7 @@ fn the_answers_can_be_clicked_at_any_size() {
             rig.app.mouse(&MouseEvent::down(x, y));
             assert_eq!(rig.app.asks(), None, "{word} at {width} by {height}");
             assert_eq!(rig.app.wants_quit(), left, "{word}");
-            assert_eq!(rig.app.in_front(), if word == "Save" { Which::Files } else { Which::Pattern });
+            assert_eq!(rig.app.in_front(), if word == "S  Save" { Which::Files } else { Which::Pattern });
         }
     }
 }

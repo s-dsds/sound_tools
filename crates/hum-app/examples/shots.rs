@@ -95,6 +95,10 @@ impl hum_ui::View for Broken {
         panic!("attempt to divide by zero");
     }
 
+    fn key(&mut self, _: &mut hum_ui::Ctx, _: &KeyEvent) -> bool {
+        false
+    }
+
     fn help(&self) -> Vec<hum_ui::HelpLine> {
         Vec::new()
     }

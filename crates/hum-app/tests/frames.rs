@@ -37,7 +37,7 @@ fn input_and_changes_of_the_song_and_the_session_ask_for_one_frame() {
         ("an edit from outside", |rig| rig.touch("One")),
         ("the session", |rig| rig.app.session().octave = 7),
         ("a jump while stopped", |rig| rig.fake().status.beat = 16.0),
-        ("a level", |rig| drop(rig.fake().levels.insert(Point::Master, (0.5, 0.5)))),
+        ("a level", |rig| rig.fake().levels = [(Point::Master, (0.5, 0.5))].into()),
     ];
     for (what, step) in steps {
         step(&mut rig);
