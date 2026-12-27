@@ -3,7 +3,7 @@
 #[path = "../tests/common/mod.rs"]
 mod common;
 
-use hum_link::{NoteSeen, Point};
+use hum_link::Point;
 use hum_screen::input::{Key, Mods};
 use hum_song::{CableKind, MachineId, ParamTarget};
 use hum_ui::Harness;
@@ -11,7 +11,7 @@ use hum_view_machines::MachinesView;
 use std::path::PathBuf;
 
 fn harness(width: i32, height: i32) -> Harness<MachinesView> {
-    let mut h = Harness::sized(MachinesView::new(), width, height).with_song(common::busy());
+    let mut h = common::with_notes(width, height, common::busy());
     let song = h.song().clone();
     let fake = h.fake();
     for (i, machine) in song.machines.iter().enumerate() {
@@ -80,18 +80,42 @@ fn main() {
     run(&mut h, 200);
     shot(&mut h, "2-sound-cable");
 
+    // A chord on the keys, just struck, on every note cable.
+    let notes: Vec<_> = h.song().cables.iter().filter(|c| matches!(c.kind, CableKind::Notes { .. })).map(|c| c.id).collect();
+    let play = |h: &mut Harness<MachinesView>| {
+        for (i, key) in [48, 55, 51, 60, 63, 55, 58, 48, 51, 55].into_iter().enumerate() {
+            for cable in &notes {
+                common::passes(*cable, key, 0.4 + 0.06 * i as f32);
+            }
+            run(h, 11);
+            if i < 7 {
+                for cable in &notes {
+                    common::passes(*cable, key, 0.0);
+                }
+            }
+        }
+    };
+    play(&mut h);
+
     select_cable(&mut h, "Macro", "Stab");
+    let knobs = ParamTarget { machine: machine(&h, "Macro"), param: 0 };
+    for frame in 0..300 {
+        let t = f64::from(frame) / 30.0;
+        h.fake().live.insert(knobs, (0.5 + 0.45 * (t * 0.9).sin()) * if t < 7.0 { 1.0 } else { 0.0 } + if t < 7.0 { 0.0 } else { 0.75 });
+        h.now += 1.0 / 30.0;
+        h.draw();
+    }
     h.press(Key::Tab);
     for _ in 0..3 {
         h.press(Key::Down);
     }
+    h.press(Key::Down);
     h.press(Key::Right);
     shot(&mut h, "3-control-cable");
     h.press(Key::Tab);
 
     select_cable(&mut h, "Split", "Growl");
-    h.draw();
-    let _ = NoteSeen { key: 60, velocity: 1.0, beat: 0.0 };
+    play(&mut h);
     shot(&mut h, "4-note-cable");
 
     select(&mut h, "Macro");

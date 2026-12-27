@@ -75,7 +75,8 @@ impl Details {
         for (what, _, field) in &mut self.fields {
             match field {
                 Field::Number(field) if !field.is_editing() => field.set(number(clip, *what)),
-                Field::Switch(toggle) => toggle.set(if *what == What::Muted { clip.muted } else { sound(clip).is_some_and(|a| a.reverse) }),
+                Field::Switch(toggle) if *what == What::Muted => toggle.set(clip.muted),
+                Field::Switch(toggle) => toggle.set(sound(clip).is_some_and(|audio| audio.reverse)),
                 _ => {}
             }
         }
@@ -122,7 +123,8 @@ fn number(clip: &Clip, what: What) -> f64 {
 }
 
 fn set(song: &mut Song, id: ClipId, what: What, value: f64) -> Done<()> {
-    edit::each(song, &[id], |_, clip| {
+    edit::each(song, &[id], |song, clip| {
+        let lasts = edit::lasts(song, clip);
         match (what, &mut clip.content) {
             (What::Start, _) => clip.start = value.max(0.0),
             (What::Length, _) => clip.length = value.max(edit::LEAST),
@@ -133,7 +135,9 @@ fn set(song: &mut Song, id: ClipId, what: What, value: f64) -> Done<()> {
             (What::Pitch, ClipContent::Audio(audio)) => audio.pitch = value as f32,
             (What::FadeIn, ClipContent::Audio(audio)) => audio.fade_in = value,
             (What::FadeOut, ClipContent::Audio(audio)) => audio.fade_out = value,
-            (What::Reverse, ClipContent::Audio(audio)) => audio.reverse = value > 0.5,
+            (What::Reverse, ClipContent::Audio(audio)) => if audio.reverse != (value > 0.5) {
+                edit::turn(song, audio, lasts);
+            },
             _ => {}
         }
         Ok(())

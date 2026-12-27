@@ -162,7 +162,7 @@ impl ArrangeView {
                 return;
             }
             Under::LaneEdge(id) => {
-                let size = self.sizes.get(&id).copied().unwrap_or_default();
+                let Some(size) = song.lane(id).map(|lane| self.size(lane)) else { return };
                 Grab::LaneSize(id, if layout.across { size.rows } else { size.cols })
             }
             Under::Point { envelope, index } => {
@@ -276,7 +276,7 @@ impl ArrangeView {
                 self.mark = Some(Mark { lanes: (first, last), from, to, anchor: grid::down(drag.from.beat, step) });
             }
             (Grab::LaneSize(id, before), ..) => {
-                let mut size = self.sizes.get(id).copied().unwrap_or_default();
+                let Some(mut size) = song.lane(*id).map(|lane| self.size(lane)) else { return true };
                 let (x, y) = (spot.x - drag.from.x, spot.y - drag.from.y);
                 let by = |px: i32, cell: i32| (f64::from(px) / f64::from(cell)).round() as i32;
                 match layout.across {
@@ -375,7 +375,7 @@ fn clip_under(song: &Song, layout: &Layout, slot: &Slot, x: i32, y: i32) -> Opti
         ClipContent::Audio(audio) if layout.across => {
             let picture = layout.picture_of(place);
             let top = y - place.y < NEAR || (y - picture.y).abs() <= NEAR;
-            let px = |seconds: f64| (edit::beats(song, seconds) * layout.px_per_beat).round() as i32;
+            let px = |seconds: f64| (clip.length * seconds / edit::lasts(song, clip) * layout.px_per_beat).round() as i32;
             match () {
                 _ if top && (after - px(audio.fade_in)).abs() <= NEAR + 2 => Part::FadeIn,
                 _ if top && (before - px(audio.fade_out)).abs() <= NEAR + 2 => Part::FadeOut,

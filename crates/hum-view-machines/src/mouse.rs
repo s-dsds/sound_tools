@@ -2,10 +2,10 @@
 
 use crate::connect::Connect;
 use crate::inspector::Selected;
-use crate::plane::Hit;
-use crate::{graph, MachinesView, Zone};
+use crate::plane::{Hit, Wire};
+use crate::{graph, text, MachinesView, Zone};
 use hum_screen::input::{MouseButton, MouseEvent, MouseKind};
-use hum_song::{CableId, MachineId};
+use hum_song::{CableId, CableKind, MachineId};
 use hum_ui::Ctx;
 
 /// Pixels the pointer moves before a click becomes a drag.
@@ -80,7 +80,11 @@ impl MachinesView {
             MouseKind::Up(_) => {
                 match std::mem::take(&mut self.drag) {
                     Drag::Pull { menu: true, .. } if self.connect.is_none() => self.open_menu(ctx, Some((x / 8, y / 16))),
-                    Drag::Box { moves: true, .. } | Drag::Gain { .. } => ctx.ws.settle(),
+                    Drag::Box { moves: true, machine, .. } => {
+                        ctx.ws.settle();
+                        self.drop_box(ctx, machine);
+                    }
+                    Drag::Gain { .. } => ctx.ws.settle(),
                     _ => {}
                 }
                 if let Some(connect) = self.connect.take_if(|c| c.pointer.is_some()) {
@@ -151,9 +155,35 @@ impl MachinesView {
         true
     }
 
+    /// An effect that no sound cable reaches yet goes into the cable it was put on.
+    fn drop_box(&mut self, ctx: &mut Ctx, id: MachineId) {
+        let song = ctx.song().clone();
+        let Some(machine) = song.machine(id) else { return };
+        let ports = &machine.ports;
+        let sound = |c: &hum_song::Cable| matches!(c.kind, CableKind::Audio { .. });
+        if ports.audio_in.is_empty() || ports.audio_out.is_empty() || song.cables.iter().any(|c| (c.from == id || c.to == id) && sound(c)) {
+            return;
+        }
+        let outline = self.plane.outline(machine.place);
+        let wires = self.plane.wires(&song);
+        // The cable that runs through its middle, if there are several.
+        let (x, y) = outline.center();
+        let near = |wire: &&Wire| wire.distance(x as f32, y as f32) <= outline.h as f32 / 2.0 && song.cable(wire.id).is_some_and(sound);
+        let nearest = wires.iter().filter(near).min_by(|a, b| {
+            a.distance(x as f32, y as f32).total_cmp(&b.distance(x as f32, y as f32))
+        });
+        if let Some(cable) = nearest.and_then(|wire| song.cable(wire.id)) {
+            let (from, to) = (text::name(&song, cable.from), text::name(&song, cable.to));
+            let (label, said) = (format!("Put {} into a cable", machine.name), format!("{} is between {from} and {to}", machine.name));
+            if ctx.edit(&label, |song| graph::insert(song, cable.id, id)).is_some() {
+                ctx.say(said);
+            }
+        }
+    }
+
     /// The box it leaves counts as the one it was reached from, so that piano keys go on playing that.
     fn select_cable(&mut self, ctx: &mut Ctx, id: CableId) {
-        if let Some(from) = graph::cable(ctx.song(), id).map(|c| c.from) {
+        if let Some(from) = ctx.song().cable(id).map(|c| c.from) {
             self.select_machine(ctx, from);
             ctx.session.cable = Some(id);
         }
@@ -167,7 +197,7 @@ impl MachinesView {
     pub(crate) fn place_of_selected(&self, song: &hum_song::Song, ctx: &Ctx) -> Option<(i32, i32)> {
         match self.selected(ctx) {
             Selected::Machine(id) => song.machine(id).map(|m| m.place),
-            Selected::Cable(id) => graph::cable(song, id).and_then(|c| song.machine(c.from)).map(|m| m.place),
+            Selected::Cable(id) => song.cable(id).and_then(|c| song.machine(c.from)).map(|m| m.place),
         }
     }
 }

@@ -3,7 +3,7 @@
 use crate::edit;
 use crate::layout::{Layout, Slot};
 use hum_screen::{Color, Rect, Screen, Theme};
-use hum_song::{AudioClip, Column, Envelope, Note, Pattern, PatternId, Shape, Song};
+use hum_song::{AudioClip, Clip, Column, Envelope, Note, Pattern, PatternId, Shape, Song};
 use sample_kit::sample::Peaks;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -99,29 +99,37 @@ pub fn draw_notes(screen: &mut Screen, notes: &Notes, place: Rect, first_row: u3
     screen.pop_clip();
 }
 
-/// What is needed to know which sound a clip has at a time.
+/// Which sound a clip has at each of its pixels.
 pub struct Sound<'a> {
-    pub audio: &'a AudioClip,
-    pub peaks: &'a Peaks,
-    pub rate: f64,
-    /// Seconds of the clip, and of a pixel.
-    pub length: f64,
-    pub per_px: f64,
+    audio: &'a AudioClip,
+    peaks: &'a Peaks,
+    rate: f64,
+    speed: f64,
+    /// Seconds of the clip, of its whole sample, and of a pixel.
+    lasts: f64,
+    whole: f64,
+    per_px: f64,
 }
 
-impl Sound<'_> {
+impl<'a> Sound<'a> {
+    pub fn new(song: &Song, clip: &Clip, audio: &'a AudioClip, peaks: &'a Peaks, px_per_beat: f64) -> Option<Self> {
+        let rate = f64::from(song.sample(audio.sample)?.rate.max(1));
+        let lasts = edit::lasts(song, clip);
+        let (speed, whole) = (audio.speed(), edit::sample_seconds(song, audio)?);
+        Some(Self { audio, peaks, rate, speed, lasts, whole, per_px: lasts / (clip.length * px_per_beat).max(1e-9) })
+    }
+
     /// The lowest and the highest level between two pixels of the clip, with its gain and its fades.
     pub fn level(&self, px: i32) -> [f32; 2] {
-        let speed = edit::speed(self.audio);
         let (from, to) = (f64::from(px) * self.per_px, f64::from(px + 1) * self.per_px);
-        let begin = |time: f64| match self.audio.reverse {
-            false => self.audio.offset + time * speed,
-            true => self.audio.offset + (self.length - time) * speed,
+        let place = |time: f64| {
+            let at = self.audio.offset + time * self.speed;
+            (if self.audio.reverse { self.whole - at } else { at }) * self.rate
         };
-        let (a, b) = (begin(from) * self.rate, begin(to) * self.rate);
+        let (a, b) = (place(from), place(to));
         let [low, high] = self.peaks.range(a.min(b), a.max(b), (b - a).abs());
         let into = if self.audio.fade_in > 0.0 { (from / self.audio.fade_in).min(1.0) } else { 1.0 };
-        let out = if self.audio.fade_out > 0.0 { ((self.length - from) / self.audio.fade_out).clamp(0.0, 1.0) } else { 1.0 };
+        let out = if self.audio.fade_out > 0.0 { ((self.lasts - from) / self.audio.fade_out).clamp(0.0, 1.0) } else { 1.0 };
         let gain = self.audio.gain * (into * out) as f32;
         [low * gain, high * gain]
     }

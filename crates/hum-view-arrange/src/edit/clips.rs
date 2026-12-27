@@ -17,27 +17,24 @@ pub fn place_pattern(song: &mut Song, at: LaneId, beat: f64, cell: f64, pattern:
     let own = pattern_beats(song, pattern).ok_or("that pattern is gone")?;
     let span = length.unwrap_or(own);
     let id = ClipId(song.fresh_id());
+    let mut cut = Vec::new();
     let lane = lane(song, at)?;
     let taken = beat + length.unwrap_or(cell).max(LEAST);
     lane.clips.retain(|clip| clip.start < beat - SAME || clip.start >= taken - SAME);
     for clip in lane.clips.iter_mut().filter(|clip| clip.start < beat && end(clip) > beat) {
         clip.length = beat - clip.start;
+        cut.push(clip.id);
     }
     let next = lane.clips.iter().map(|clip| clip.start).filter(|start| *start > beat).fold(f64::MAX, f64::min);
     let content = ClipContent::Pattern { pattern, first_row: 0 };
     lane.clips.push(Clip { id, start: beat, length: span.min(next - beat), muted: false, content });
+    fit_fades(song, &cut);
     Ok(id)
 }
 
 /// Puts a whole sample of the pool on a lane. The lane gets a tape machine if it has none.
 pub fn place_sample(song: &mut Song, at: LaneId, beat: f64, sample: SampleId) -> Done<ClipId> {
-    let audio = AudioClip { sample, offset: 0.0, gain: 1.0, fade_in: 0.0, fade_out: 0.0, pitch: 0.0, reverse: false };
-    let length = sample_seconds(song, &audio).ok_or("that sample is gone")?;
-    let length = beats(song, length).max(LEAST);
-    tape_for(song, at)?;
-    let id = ClipId(song.fresh_id());
-    lane(song, at)?.clips.push(Clip { id, start: beat, length, muted: false, content: ClipContent::Audio(audio) });
-    Ok(id)
+    Ok(song.add_audio_clip(at, sample, beat)?)
 }
 
 pub fn remove_clips(song: &mut Song, ids: &[ClipId]) -> Done<()> {
@@ -85,7 +82,7 @@ pub fn move_clips(song: &mut Song, ids: &[ClipId], by: f64, lanes: i32) -> Done<
 fn put(song: &mut Song, at: usize, clip: Clip) -> Done<()> {
     let id = song.lanes.get(at).map(|lane| lane.id).ok_or("there is no lane there")?;
     if matches!(clip.content, ClipContent::Audio(_)) {
-        tape_for(song, id)?;
+        song.tape_for(id)?;
     }
     lane(song, id)?.clips.push(clip);
     Ok(())
@@ -166,17 +163,8 @@ pub fn duplicate_clips(song: &mut Song, ids: &[ClipId], by: f64) -> Done<Vec<Cli
 pub fn move_ends(song: &mut Song, ids: &[ClipId], by: f64) -> Done<()> {
     each(song, ids, |song, clip| {
         let mut length = (clip.length + by).max(LEAST);
-        if let ClipContent::Audio(audio) = &mut clip.content {
-            let (rate, second) = (speed(audio), beats(song, 1.0));
-            let whole = sample_seconds(song, audio).unwrap_or(f64::MAX);
-            if audio.reverse {
-                // Backwards the end of the clip is the beginning of the piece.
-                let played = clip.length / second * rate;
-                length = length.min((audio.offset + played) / rate * second);
-                audio.offset = (audio.offset + played - length / second * rate).max(0.0);
-            } else if by > 0.0 {
-                length = length.min(((whole - audio.offset) / rate * second).max(clip.length));
-            }
+        if matches!(clip.content, ClipContent::Audio(_)) && by > 0.0 {
+            length = length.min(own_length(song, clip).map_or(length, |own| own.max(clip.length)));
         }
         clip.length = length;
         Ok(())
@@ -197,15 +185,9 @@ pub fn move_starts(song: &mut Song, ids: &[ClipId], by: f64) -> Done<()> {
                 *first_row = (i64::from(*first_row) + moved as i64).rem_euclid(rows) as u32;
             }
             ClipContent::Audio(audio) => {
-                let (rate, second) = (speed(audio), beats(song, 1.0));
-                if audio.reverse {
-                    let whole = sample_seconds(song, audio).unwrap_or(f64::MAX);
-                    let room = whole - audio.offset - clip.length / second * rate;
-                    by = by.max(-(room.max(0.0) / rate * second));
-                } else {
-                    by = by.max(-audio.offset / rate * second);
-                    audio.offset = (audio.offset + by / second * rate).max(0.0);
-                }
+                // Not before the beginning of the sample.
+                by = by.max(beats(song, clip.start, -audio.offset / audio.speed()));
+                audio.offset = (audio.offset + seconds(song, clip.start, by) * audio.speed()).max(0.0);
             }
         }
         clip.start += by;
@@ -227,9 +209,15 @@ pub fn each(song: &mut Song, ids: &[ClipId], change: impl Fn(&Song, &mut Clip) -
     Ok(())
 }
 
+/// For clips that something else has made shorter.
+pub fn fit_fades(song: &mut Song, ids: &[ClipId]) {
+    // An error only says that there are no such clips.
+    let _ = each(song, ids, |_, _| Ok(()));
+}
+
 /// Fades never reach past each other or the clip.
 fn keep_fades(song: &Song, clip: &mut Clip) {
-    let whole = seconds(song, clip.length);
+    let whole = lasts(song, clip);
     if let ClipContent::Audio(audio) = &mut clip.content {
         audio.fade_in = audio.fade_in.clamp(0.0, whole);
         audio.fade_out = audio.fade_out.clamp(0.0, whole - audio.fade_in);
@@ -240,32 +228,20 @@ fn keep_fades(song: &Song, clip: &mut Clip) {
 pub fn split_clips(song: &mut Song, ids: &[ClipId], beat: f64) -> Done<Vec<ClipId>> {
     let mut halves = Vec::new();
     for id in ids {
-        let Some((at, clip)) = find_clip(song, *id) else { continue };
+        let Some((_, clip)) = find_clip(song, *id) else { continue };
         let mut beat = beat;
         if let ClipContent::Pattern { pattern, .. } = clip.content {
             let lpb = song.pattern(pattern).map_or(4.0, |pattern| f64::from(song.lpb_of(pattern)));
             beat = clip.start + ((beat - clip.start) * lpb).round() / lpb;
         }
-        let (into, left) = (beat - clip.start, end(clip) - beat);
-        if into < LEAST || left < LEAST {
-            continue;
+        if beat - clip.start >= LEAST && end(clip) - beat >= LEAST {
+            let later = song.split_clip(*id, beat)?;
+            // A fade that was longer than what is left of its clip.
+            fit_fades(song, &[*id, later]);
+            halves.push(later);
         }
-        let mut later = clip.clone();
-        later.id = ClipId(song.fresh_id());
-        halves.push(later.id);
-        put(song, at, later)?;
-        each(song, &[*id], |_, clip| Ok(without_fade(clip, false)))?;
-        each(song, &halves[halves.len() - 1..], |_, clip| Ok(without_fade(clip, true)))?;
-        move_ends(song, &[*id], -left)?;
-        move_starts(song, &halves[halves.len() - 1..], into)?;
     }
     if halves.is_empty() { Err("no clip plays across the cursor".into()) } else { Ok(halves) }
-}
-
-fn without_fade(clip: &mut Clip, into: bool) {
-    if let ClipContent::Audio(audio) = &mut clip.content {
-        *(if into { &mut audio.fade_in } else { &mut audio.fade_out }) = 0.0;
-    }
 }
 
 /// Mutes them all, or if all are muted wakes them.
@@ -286,7 +262,7 @@ pub fn each_sound(song: &mut Song, ids: &[ClipId], change: impl Fn(&Song, &mut A
         return Err("there is no sound clip here".into());
     }
     each(song, &ids, |song, clip| {
-        let length = seconds(song, clip.length);
+        let length = lasts(song, clip);
         if let ClipContent::Audio(audio) = &mut clip.content {
             change(song, audio, length);
         }

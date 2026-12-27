@@ -79,7 +79,7 @@ impl MachinesView {
                 let place = song.machine(id).map_or((0, 0), |m| m.place);
                 plane::neighbour(&song, place, Some(id), direction)
             }
-            Selected::Cable(id) => graph::cable(&song, id).map(|cable| {
+            Selected::Cable(id) => song.cable(id).map(|cable| {
                 let place = |id| song.machine(id).map_or((0, 0), |m| m.place);
                 let (a, b) = (place(cable.from), place(cable.to));
                 let ahead = (b.0 - a.0) * direction.0 + (b.1 - a.1) * 2 * direction.1;
@@ -102,7 +102,7 @@ impl MachinesView {
         let song = ctx.song().clone();
         if song.machine(id).is_some_and(|m| m.place != place) {
             ctx.edit_more(&format!("Move {}", text::name(&song, id)), |song| {
-                song.machine_mut(id).map(|m| m.place = place).ok_or_else(|| "that machine is gone".into())
+                Ok(song.move_machine(id, place)?)
             });
         }
     }
@@ -111,7 +111,7 @@ impl MachinesView {
         let lines = self.panel_lines(ctx, selected);
         let Some(field) = self.panel.at(&lines) else { return false };
         if let (Selected::Cable(id), Field::Curve) = (selected, field) {
-            let curve = graph::cable(ctx.song(), id).and_then(transfer).cloned();
+            let curve = ctx.song().cable(id).and_then(transfer).cloned();
             let reply = curve.map_or(crate::curve::Reply::Ignored, |curve| self.panel.curve.key(event, &curve));
             if self.curve_replied(ctx, id, reply) {
                 return true;
@@ -156,7 +156,7 @@ impl MachinesView {
             }
             Key::Delete if fine == 1.0 => match field {
                 Field::Cable(id) | Field::Rule(id) => {
-                    ctx.edit("Delete a cable", |song| graph::remove_cable(song, id));
+                    ctx.edit("Delete a cable", |song| Ok(song.disconnect(id)?));
                     return true;
                 }
                 _ => Move::Default,
