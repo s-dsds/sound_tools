@@ -1,0 +1,22 @@
+[package]
+name = "strip-engine"
+description = "Channel strip engine: filters, equaliser, compressor with a key input, colour, stereo, true-peak limiter, meters. No plugin or UI code."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+dsp-kit = { path = "../dsp-kit" }
+
+[dev-dependencies]
+drum-synth = { path = "../drum-synth" }
+bass-engine = { path = "../bass-engine" }
+
+[[example]]
+name = "strip-mix"
+path = "examples/strip-mix.rs"
+
+[[example]]
+name = "strip-bench"
+path = "examples/strip-bench.rs"

@@ -13,6 +13,7 @@ use clack_extensions::note_name::*;
 use clack_extensions::note_ports::*;
 use clack_extensions::params::*;
 use clack_extensions::posix_fd::*;
+use clack_extensions::render::{PluginRender, PluginRenderImpl, RenderMode};
 use clack_extensions::state::{HostState, PluginState, PluginStateImpl};
 use clack_extensions::tail::{HostTail, PluginTail, PluginTailImpl, TailLength};
 use clack_extensions::thread_check::HostThreadCheck;
@@ -100,6 +101,7 @@ impl Plugin for Fixture {
             .register::<PluginTail>()
             .register::<PluginTimer>()
             .register::<PluginPosixFd>()
+            .register::<PluginRender>()
             .register::<PluginGui>()
             .register::<PluginSounds>();
     }
@@ -433,6 +435,17 @@ impl PluginStateImpl for Main<'_> {
 impl PluginLatencyImpl for Main<'_> {
     fn get(&self) -> u32 {
         self.shared.latency.load(SeqCst)
+    }
+}
+
+impl PluginRenderImpl for Main<'_> {
+    fn has_hard_realtime_requirement(&self) -> bool {
+        false
+    }
+
+    fn set(&self, mode: RenderMode) -> Result<(), PluginError> {
+        self.shared.say(&format!("render {mode:?}"));
+        Ok(())
     }
 }
 

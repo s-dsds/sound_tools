@@ -10,7 +10,7 @@ license.workspace = true
 clack-host = "0.2.0"
 # Not the workspace's entry: that one is for plugins.
 clack-extensions = { version = "0.2.0", features = [
-    "clack-host", "audio-ports", "gui", "latency", "log", "note-name", "note-ports", "params", "posix-fd", "state", "tail",
+    "clack-host", "audio-ports", "gui", "latency", "log", "note-name", "note-ports", "params", "posix-fd", "render", "state", "tail",
     "thread-check", "timer",
 ] }
 clap-sys = "0.5.0"
