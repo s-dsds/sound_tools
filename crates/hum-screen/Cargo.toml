@@ -1,0 +1,10 @@
+[package]
+name = "hum-screen"
+description = "The screen of Hum: a pixel buffer drawn on the CPU, two bitmap fonts, text cells, input types and plain widgets."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+png = "0.18"

@@ -474,6 +474,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hum-screen"
+version = "0.1.0"
+dependencies = [
+ "png",
+]
+
+[[package]]
 name = "hum-song"
 version = "0.1.0"
 dependencies = [
