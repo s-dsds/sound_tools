@@ -145,10 +145,17 @@ fn history(screen: &mut Screen, theme: &Theme, area: Rect, signal: &Signal) {
     for db in [-12.0, -24.0, -36.0, -48.0, -60.0] {
         screen.hline(area.x, y(db), area.w, theme.raised);
     }
-    // One pixel for each step, the newest at the right.
-    for (i, db) in signal.history().rev().take(area.w.max(0) as usize).enumerate() {
-        let top = y(db);
-        screen.vline(area.right() - 1 - i as i32, top, area.bottom() - top, theme.audio);
+    // One pixel for each step, the newest at the right. Neighbours of one height are one rectangle: many thin lines
+    // cost much more.
+    let mut steps = signal.history().rev().take(area.w.max(0) as usize).map(y).peekable();
+    let mut right = area.right();
+    while let Some(top) = steps.next() {
+        let mut wide = 1;
+        while steps.next_if_eq(&top).is_some() {
+            wide += 1;
+        }
+        right -= wide;
+        screen.fill_rect(Rect::new(right, top, wide, area.bottom() - top), theme.audio);
     }
     let held = signal.held();
     if held > signal::FLOOR {

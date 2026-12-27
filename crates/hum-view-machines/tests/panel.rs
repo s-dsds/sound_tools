@@ -304,6 +304,62 @@ fn the_knob_and_the_target_of_a_control_cable_can_be_chosen_again() {
 }
 
 #[test]
+fn a_control_cable_names_what_else_its_knob_moves() {
+    let Small { mut song, synth, knobs, knob_echo, .. } = small();
+    let other = common::cable(&mut song, knobs, synth, common::control(0, 1, &[(0.0, 0.0), (1.0, 1.0)]));
+    common::cable(&mut song, knobs, synth, common::control(1, 0, &[(0.0, 0.0), (1.0, 1.0)]));
+    let mut h = on_cable(song, knob_echo);
+    assert!(h.shows("75 % here is 33 % there") && h.shows("The same knob moves"));
+    let text = h.text();
+    assert!(text.lines().any(|line| line.contains("→ Synth Tone") && line.contains("75 %")));
+    assert!(!text.contains("→ Synth Level"), "that is another knob's");
+    go(&mut h, "→ Synth Tone");
+    h.press(Key::Enter);
+    assert_eq!(h.session.cable, Some(other));
+}
+
+#[test]
+fn the_values_of_a_control_cable_are_drawn_over_time() {
+    let Small { song, knobs, knob_echo, .. } = small();
+    let mut h = on_cable(song, knob_echo);
+    let control = h.theme.control;
+    // The height of the line at the right edge, from the lower edge of the picture.
+    let height = |h: &mut Harness<MachinesView>| {
+        let screen = h.draw();
+        let (_, top) = screen.find_px("Values").unwrap();
+        (top + 16..top + 192).find(|y| screen.get(1588, *y) == Some(control)).map(|y| top + 192 - y)
+    };
+    for (value, at) in [(0.75, 0.33), (1.0, 1.0), (0.0, 0.0)] {
+        h.now += 3.0;
+        h.fake().live.insert(ParamTarget { machine: knobs, param: 0 }, value);
+        h.draw();
+        h.now += 1.0;
+        let there = height(&mut h).expect("a line") as f32 / 176.0;
+        assert!((there - at).abs() < 0.04, "{value} comes out as {at}, drawn at {there}");
+    }
+}
+
+#[test]
+fn notes_that_pass_a_cable_are_named_on_it_and_drawn_in_the_panel() {
+    let Small { song, hub_synth, .. } = small();
+    let mut h = common::with_notes(1600, 1000, song);
+    h.session.cable = Some(hub_synth);
+    h.draw();
+    let count = |h: &mut Harness<MachinesView>| {
+        let live = h.theme.live;
+        let screen = h.draw();
+        (1130..1590).filter(|x| screen.get(*x, 970) == Some(live)).count()
+    };
+    assert_eq!(count(&mut h), 0, "no key is down");
+    common::passes(hub_synth, 63, 0.5);
+    assert!(count(&mut h) >= 6, "its key is down");
+    assert!(h.shows("D#5 50 %"));
+    assert!(h.draw().runs().iter().any(|run| run.text == "D#5" && run.x < 1100), "the note stands at the cable");
+    common::passes(hub_synth, 63, 0.0);
+    assert_eq!(count(&mut h), 0, "and up again");
+}
+
+#[test]
 fn a_macro_lists_under_each_knob_what_it_moves_and_how_far() {
     let Small { song, knobs, knob_echo, .. } = small();
     let mut h = on_machine(song, knobs);
@@ -381,7 +437,7 @@ fn a_bar_is_pulled_with_the_mouse_as_one_undo_step() {
     let mut h = on_machine(song, synth);
     let (col, row) = h.screen.find("Tone").unwrap();
     // The bar begins behind the label.
-    let start = (col + 18, row);
+    let start = (col + 22, row);
     h.drag(start, (start.0 + 10, row));
     let changed = value(&h, synth, 1);
     assert!(changed > 0.2 && changed < 0.6, "{changed}");

@@ -92,6 +92,7 @@ const MORE: &[(&str, &str, &str)] = &[
     ("Curve", "Insert Delete", "Add a point, remove it"),
     ("Curve", "Enter", "Type the point: in and out in percent"),
     ("Mouse", "Drag a box", "Move it"),
+    ("Mouse", "Drop an effect on a cable", "Put it into the cable, if it has no cables yet"),
     ("Mouse", "Drag its edge", "Connect; also with Shift or the right button"),
     ("Mouse", "Click a cable", "Select it"),
     ("Mouse", "Drag its arrow", "Gain of a sound cable, up and down"),

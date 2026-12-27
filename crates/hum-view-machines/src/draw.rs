@@ -83,7 +83,7 @@ impl MachinesView {
             // What a level alone does not tell: the note, and the value.
             let words = match &cable.kind {
                 CableKind::Audio { .. } => None,
-                CableKind::Notes { .. } => self.levels.key(wire.id).map(|key| (piano::name(key), calm.mix(kind, level))),
+                CableKind::Notes { .. } => self.levels.key(wire.id).map(|key| (piano::name(key), theme.background.mix(kind, 0.7 + 0.3 * level))),
                 CableKind::Control { .. } => Some((format!("{:.0}%", level * 100.0), kind)),
             };
             if let Some((words, ink)) = words {
@@ -123,10 +123,12 @@ impl MachinesView {
             let mark = text::mark(machine);
             let color = if machine.muted { theme.faint } else { theme.dim };
             let what = text::what(machine);
-            // Half a word in a small box says less than none.
-            let room = inside.cols as usize - 2 - number.as_ref().map_or(0, |_| 3);
-            let what = if small && what.chars().count() > room { "" } else { &what };
-            screen.print_in(inside.line(1), Align::Left, &format!("{mark} {what}"), color, theme.panel);
+            // Half a word in a small box says less than the kind, or than nothing.
+            let room = inside.cols as usize - 2 - if number.is_some() { 3 } else { 0 };
+            let fits = |what: &&str| !small || what.chars().count() <= room;
+            let what = [&*what, text::kind(machine)].into_iter().find(fits).unwrap_or("");
+            let line = Cells { cols: room as i32 + 2, ..inside.line(1) };
+            screen.print_in(line, Align::Left, &format!("{mark} {what}"), color, theme.panel);
             if let Some(number) = number {
                 screen.print_right(inside.right(), inside.row + 1, &format!(" {number}"), theme.note, theme.panel);
             }

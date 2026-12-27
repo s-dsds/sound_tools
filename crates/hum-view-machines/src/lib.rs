@@ -157,7 +157,6 @@ impl View for MachinesView {
         }
         self.watch(ctx, &song, selected);
 
-        screen.fill_rect(self.plane.area, ctx.theme.background);
         self.draw_plane(ctx, screen, &song, selected);
         self.draw_head(ctx, screen, head, &song);
         self.draw_foot(ctx.theme, screen, foot);

@@ -54,7 +54,7 @@ impl Wire {
         (self.to.0 - self.from.0).hypot(self.to.1 - self.from.1)
     }
 
-    fn distance(&self, x: f32, y: f32) -> f32 {
+    pub fn distance(&self, x: f32, y: f32) -> f32 {
         let (dx, dy) = (self.to.0 - self.from.0, self.to.1 - self.from.1);
         let square = dx * dx + dy * dy;
         let t = if square > 0.0 { (((x - self.from.0) * dx + (y - self.from.1) * dy) / square).clamp(0.0, 1.0) } else { 0.0 };

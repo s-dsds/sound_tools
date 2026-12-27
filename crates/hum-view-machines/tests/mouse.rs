@@ -97,6 +97,48 @@ fn a_click_on_a_cable_selects_it_and_its_arrow_pulls_the_gain() {
 }
 
 #[test]
+fn an_effect_that_is_dropped_on_a_cable_goes_into_it() {
+    let Small { mut song, synth, echo, .. } = small();
+    let two = common::ports(true, true, false, false);
+    let loose = common::machine(&mut song, "Filter", common::plugin("Test Echo"), two, Vec::new(), (70, 25));
+    let mut h = open(song);
+    let (from, _) = spots(&mut h, "Filter");
+    // Halfway between Synth and Echo.
+    let (a, b) = (spots(&mut h, "Synth").0, spots(&mut h, "Echo").0);
+    let sound = |h: &Harness<MachinesView>| -> Vec<(MachineId, MachineId)> {
+        h.song().cables.iter().filter(|c| matches!(c.kind, CableKind::Audio { .. })).map(|c| (c.from, c.to)).collect()
+    };
+    let before = sound(&h);
+    drag(&mut h, from, (from.0, from.1 + 32), MouseButton::Left, Mods::NONE);
+    assert_eq!(sound(&h), before, "it only moved");
+    let (from, _) = spots(&mut h, "Filter");
+    drag(&mut h, from, (a.0, (a.1 + b.1) / 2), MouseButton::Left, Mods::NONE);
+    let now = sound(&h);
+    assert!(now.contains(&(synth, loose)) && now.contains(&(loose, echo)) && !now.contains(&(synth, echo)));
+    assert_eq!(h.said(), ["Filter is between Synth and Echo"]);
+    assert_eq!(h.ws.undo().as_deref(), Some("Put Filter into a cable"));
+    // Once it has its cables it is only moved.
+    h.ws.redo();
+    let (from, _) = spots(&mut h, "Filter");
+    let (_, edge) = spots(&mut h, "Echo");
+    drag(&mut h, from, edge, MouseButton::Left, Mods::NONE);
+    assert_eq!(sound(&h), now);
+}
+
+#[test]
+fn a_click_on_the_name_of_a_cable_in_the_panel_leads_to_it() {
+    let Small { song, knobs, knob_echo, echo, echo_master, .. } = small();
+    let mut h = open(song);
+    for (machine, name, cable) in [(knobs, "→ Echo Tone", knob_echo), (echo, "→ Master", echo_master)] {
+        (h.session.machine, h.session.cable) = (Some(machine), None);
+        h.draw();
+        let (col, row) = h.screen.find(name).unwrap();
+        h.click(col + 2, row);
+        assert_eq!(h.session.cable, Some(cable));
+    }
+}
+
+#[test]
 fn a_double_click_opens_the_plugins_window() {
     let Small { song, synth, .. } = small();
     let mut h = open(song);

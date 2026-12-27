@@ -13,7 +13,7 @@ use hum_song::{CableKind, MachineId, MachineKind, ParamTarget, Song};
 use hum_ui::{piano, Ctx};
 
 /// Columns for labels, and for values at the right.
-const LABEL: i32 = 18;
+const LABEL: i32 = 22;
 const VALUE: i32 = 13;
 
 /// How one line looks: a label, perhaps a bar, a value.
@@ -78,7 +78,7 @@ impl MachinesView {
     pub(crate) fn draw_panel(&mut self, ctx: &mut Ctx, screen: &mut Screen, area: Cells, selected: Selected) {
         let song = ctx.song().clone();
         let theme = *ctx.theme;
-        screen.fill_cells(area, ' ', theme.text, theme.panel);
+        screen.fill_rect(screen.rect_of(area), theme.panel);
         screen.rule_v(area.col, area.row, area.rows, Border::Single, theme.grid, theme.panel);
         let (_, area) = area.split_left(2);
         let (head, body) = area.split_top(1);
