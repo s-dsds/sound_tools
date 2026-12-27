@@ -30,6 +30,20 @@ impl Border {
     }
 }
 
+/// For each row of a glyph its eight pixels as masks, all bits set where one is lit. Whole pages of
+/// text go through here on every frame, and like this eight pixels take a few instructions.
+static LIT: [[u32; 8]; 256] = {
+    let mut lit = [[0; 8]; 256];
+    let mut i = 0;
+    while i < 256 * 8 {
+        if (i / 8) & (0x80 >> (i % 8)) != 0 {
+            lit[i / 8][i % 8] = u32::MAX;
+        }
+        i += 1;
+    }
+    lit
+};
+
 impl Screen {
     /// One character in one cell. A background of [`Color::NONE`] leaves what is behind it.
     pub fn put(&mut self, col: i32, row: i32, ch: char, fg: Color, bg: Color) {
@@ -186,12 +200,13 @@ impl Screen {
         let glyph = self.font.glyph(ch);
         let clip = self.clip;
         if clip.covers(place) && fg.a == 255 && bg.a == 255 {
-            let inks = [bg.bytes(), fg.bytes()];
-            let mut at = self.at(place.x, place.y);
-            for bits in glyph {
-                let line: [[u8; 4]; 8] = std::array::from_fn(|x| inks[usize::from(bits >> (7 - x) & 1)]);
-                self.px[at..at + 8].copy_from_slice(&line);
-                at += self.w as usize;
+            let ground = u32::from_ne_bytes(bg.bytes());
+            let change = u32::from_ne_bytes(fg.bytes()) ^ ground;
+            let start = self.at(place.x, place.y);
+            for (bits, row) in glyph.iter().zip(self.px[start..].chunks_mut(self.w as usize)) {
+                for (pixel, lit) in row[..8].iter_mut().zip(&LIT[*bits as usize]) {
+                    *pixel = (ground ^ (change & lit)).to_ne_bytes();
+                }
             }
         } else {
             let seen = place.intersect(clip);

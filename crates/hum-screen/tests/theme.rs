@@ -13,8 +13,9 @@ fn text_reads_well_on_every_ground_in_both_themes() {
             assert!(t.text.contrast(on) >= 7.0, "{}: text on {ground}: {}", t.name, t.text.contrast(on));
         }
         for (name, color, least) in [
-            ("dim", t.dim, 5.0), ("faint", t.faint, 2.2), ("accent", t.accent, 7.0), ("live", t.live, 7.0), ("audio", t.audio, 4.5),
-            ("note", t.note, 4.5), ("control", t.control, 4.5), ("record", t.record, 4.5), ("good", t.good, 4.5),
+            ("dim", t.dim, 5.0), ("faint", t.faint, 2.2), ("accent", t.accent, 7.0), ("live", t.live, 7.0),
+            ("audio", t.audio, 4.5), ("note", t.note, 4.5), ("control", t.control, 4.5), ("record", t.record, 4.5),
+            ("good", t.good, 4.5),
         ]
         {
             let least_here = color.contrast(t.background).min(color.contrast(t.panel));

@@ -80,7 +80,7 @@ impl<T: Clone> Menu<T> {
         let at = self.selected.unwrap_or(0);
         // Every other item once, in the direction of the key.
         let after = (1..=count).map(|i| (at + i) % count);
-        let enabled = |i: &usize| self.items[*i].enabled;
+        let enabled = |i: &usize| self.items.get(*i).is_some_and(|item| item.enabled);
         match event.key {
             Key::Esc => return Reply::Cancelled,
             Key::Enter => return self.command(self.selected),
@@ -90,7 +90,8 @@ impl<T: Clone> Menu<T> {
             Key::End => self.selected = (0..count).rev().find(enabled),
             _ => {
                 let typed = event.typed_text().map(str::to_lowercase);
-                let begins = |i: &usize| typed.as_ref().is_some_and(|typed| self.items[*i].label.to_lowercase().starts_with(typed));
+                let label = |i: &usize| self.items[*i].label.to_lowercase();
+                let begins = |i: &usize| typed.as_ref().is_some_and(|typed| label(i).starts_with(typed));
                 self.selected = after.clone().find(|i| enabled(i) && begins(i)).or(self.selected);
             }
         }
