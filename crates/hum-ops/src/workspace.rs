@@ -40,6 +40,8 @@ pub struct Workspace {
     link: Box<dyn Link>,
     /// The song file, once the song has one.
     pub path: Option<PathBuf>,
+    /// The file that the song was read from, if it holds more than was understood and was not kept as it is yet.
+    pub(crate) unknown_in: Option<PathBuf>,
     /// The folders for sounds and songs, as the program gave them.
     pub places: Places,
     /// Is told how far a tool is that renders, from 0 to 1, and gives it up by answering false. For a program with
@@ -73,6 +75,7 @@ impl Workspace {
             redo: Vec::new(),
             link,
             path: None,
+            unknown_in: None,
             places: Places::default(),
             watch: None,
             memory: Memory::default(),
@@ -289,6 +292,7 @@ impl Workspace {
         self.redo.clear();
         self.last_edit = None;
         self.path = path;
+        self.unknown_in = None;
         self.revision += 1;
         self.link.set_song(&self.song);
     }

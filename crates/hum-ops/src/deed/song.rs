@@ -3,7 +3,7 @@
 use super::{rescue, sampler};
 use crate::pool::{self, bring, sounds_folder};
 use crate::Workspace;
-use hum_song::{missing_samples, sample_path, MachineKind, Problem, Song, FILE_NAME};
+use hum_song::{missing_samples, sample_path, MachineKind, Problem, Song, Unknown, FILE_NAME};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -18,6 +18,8 @@ pub(crate) struct Opened {
     pub title: String,
     pub path: PathBuf,
     pub repairs: Vec<Problem>,
+    /// What the file holds that is not in the song.
+    pub unknown: Unknown,
     /// Name of the sample, and where its file should be.
     pub missing_sounds: Vec<(String, PathBuf)>,
     /// Name of the machine, and of its plugin.
@@ -46,6 +48,9 @@ impl Opened {
             (self.repairs.len(), "things mended"),
         ];
         counts.iter().filter(|(count, _)| *count > 0).for_each(|(count, what)| line += &format!(", {count} {what}"));
+        if !self.unknown.is_empty() {
+            line += &format!(", but {}; the first save leaves that out and keeps this file beside the new one", self.unknown);
+        }
         line += ".";
         self.rescued.iter().for_each(|told| line += &format!(" {told}"));
         line
@@ -89,11 +94,13 @@ pub(crate) fn open(ws: &mut Workspace, path: &Path) -> Result<Opened, String> {
         title: song.title.clone(),
         path: path.clone(),
         repairs: loaded.repairs,
+        unknown: loaded.unknown,
         missing_sounds,
         missing_plugins,
         rescued: rescue::told(&path),
     };
-    ws.replace(song, Some(path));
+    ws.replace(song, Some(path.clone()));
+    ws.unknown_in = Some(path).filter(|_| !opened.unknown.is_empty());
     pool::end_session(ws);
     Ok(opened)
 }
@@ -104,6 +111,8 @@ pub(crate) struct Saved {
     pub copied: usize,
     /// Names of samples whose files are not there.
     pub missing: Vec<String>,
+    /// Where the file is now that held more than was understood.
+    pub kept: Option<PathBuf>,
 }
 
 impl Saved {
@@ -111,6 +120,9 @@ impl Saved {
         let mut line = format!("Saved as {}", self.path.display());
         if self.copied > 0 {
             line += &format!(", {} sounds copied next to it", self.copied);
+        }
+        if let Some(kept) = &self.kept {
+            line += &format!("; the file as it was before is now \"{}\"", name_of(kept));
         }
         if !self.missing.is_empty() {
             line += &format!("; the sound files of these samples are missing: {}", self.missing.join(", "));
@@ -183,6 +195,7 @@ pub(crate) fn save(ws: &mut Workspace, path: Option<&Path>) -> Result<Saved, Str
         Ok(())
     };
     settle(&mut song)?;
+    let kept = keep_unknown(ws, &path)?;
     hum_song::save(&song, &path).map_err(|error| sentence(&error.to_string()))?;
     if !moved.is_empty() {
         ws.edit("Sounds copied to the song", settle)?;
@@ -190,9 +203,28 @@ pub(crate) fn save(ws: &mut Workspace, path: Option<&Path>) -> Result<Saved, Str
     if ws.path.as_ref() != Some(&path) {
         ws.path = Some(path.clone());
     }
+    if kept.is_some() {
+        ws.unknown_in = None;
+    }
     pool::settled(ws);
     ws.mark_saved();
-    Ok(Saved { path, copied: moved.len(), missing })
+    Ok(Saved { path, copied: moved.len(), missing, kept })
+}
+
+/// Copies the file that is going to be written over, if it holds more than this Hum understood.
+fn keep_unknown(ws: &Workspace, target: &Path) -> Result<Option<PathBuf>, String> {
+    let Some(file) = ws.unknown_in.as_ref().filter(|file| is_same(file, target)) else { return Ok(None) };
+    let name = file.file_stem().unwrap_or_default().to_string_lossy();
+    let copy = pool::free_file(target.parent().unwrap_or(Path::new("")), &format!("{name} as it was"), "hum");
+    pool::copy_whole(file, &copy).map_err(|error| {
+        format!("This file holds what is not known here, and it cannot be kept as \"{}\": {error}. Not saved.", copy.display())
+    })?;
+    Ok(Some(copy))
+}
+
+/// Two names of one file that is there.
+fn is_same(a: &Path, b: &Path) -> bool {
+    matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
 }
 
 /// hum-song's errors begin small and have no full stop.

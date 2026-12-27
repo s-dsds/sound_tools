@@ -221,6 +221,48 @@ fn a_rescued_copy_says_what_it_is_and_where_it_came_from() {
 }
 
 #[test]
+fn a_song_that_is_not_understood_in_all_opens_and_its_file_is_kept_at_the_first_save() {
+    let folder = Folder::new();
+    let mut ws = workspace(&folder);
+    let file = folder.join("dub.hum");
+    act(&mut ws, Deed::SaveSong(Some(file.clone()))).unwrap();
+    let text = fs::read_to_string(&file).unwrap().replacen('{', "{\"swing\": 3, \"shade\": [1, 2],", 1);
+    fs::write(&file, &text).unwrap();
+    let line = act(&mut ws, Deed::OpenSong(file.clone())).unwrap();
+    assert!(line.contains("2 keys") && line.contains("\"swing\"") && line.contains("keeps this file"), "{line}");
+    assert!(!ws.is_dirty(), "nobody is asked about it");
+    // Under another name nothing is lost, and the old file is as it was.
+    let line = act(&mut ws, Deed::SaveSong(Some(folder.join("other.hum")))).unwrap();
+    assert!(!line.contains("as it was"), "{line}");
+    assert_eq!(fs::read_to_string(&file).unwrap(), text);
+    // Over the file: once, and never over a copy that is there.
+    fs::write(folder.join("dub as it was.hum"), "mine").unwrap();
+    let line = act(&mut ws, Deed::SaveSong(Some(file.clone()))).unwrap();
+    let kept: Vec<_> = fs::read_dir(&*folder).unwrap().map(|entry| entry.unwrap().file_name().into_string().unwrap()).collect();
+    let copy = kept.iter().find(|name| name.starts_with("dub as it was") && *name != "dub as it was.hum").unwrap();
+    assert!(line.contains(copy.as_str()), "{line}");
+    assert_eq!(fs::read_to_string(folder.join(copy)).unwrap(), text);
+    assert_eq!(fs::read_to_string(folder.join("dub as it was.hum")).unwrap(), "mine");
+    assert!(!act(&mut ws, Deed::SaveSong(None)).unwrap().contains("as it was"), "only the first time");
+    assert_eq!(act(&mut ws, Deed::OpenSong(file)).unwrap(), "Opened \"dub.hum\".");
+}
+
+#[test]
+fn a_file_that_cannot_be_kept_is_not_written_over() {
+    use std::os::unix::fs::PermissionsExt;
+    let folder = Folder::new();
+    let mut ws = workspace(&folder);
+    let file = folder.join("dub.hum");
+    fs::write(&file, "{\"format\": 1, \"swing\": 3}").unwrap();
+    act(&mut ws, Deed::OpenSong(file.clone())).unwrap();
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o000)).unwrap();
+    let why = act(&mut ws, Deed::SaveSong(None));
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
+    assert!(why.unwrap_err().contains("Not saved"));
+    assert_eq!(fs::read_to_string(&file).unwrap(), "{\"format\": 1, \"swing\": 3}");
+}
+
+#[test]
 fn a_song_that_cannot_be_written_stays_as_it_was() {
     let folder = Folder::new();
     let mut ws = workspace(&folder);

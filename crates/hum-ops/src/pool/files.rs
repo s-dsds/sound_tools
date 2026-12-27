@@ -46,13 +46,18 @@ pub fn bring(source: &Path, folder: &Path) -> io::Result<PathBuf> {
     let stem = source.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
     let extension = source.extension().map(|extension| extension.to_string_lossy().into_owned()).unwrap_or_default();
     let target = free_file(folder, &stem, &extension);
-    // Under another name until it is whole: a full disk must not leave half a sound under a good name.
-    let part = target.with_extension(format!("{extension}.{}.part", std::process::id()));
-    let done = fs::copy(source, &part).and_then(|_| fs::rename(&part, &target));
+    copy_whole(source, &target).map(|()| target)
+}
+
+/// Copies a file, under another name until it is whole: a full disk must not leave half a sound under a good name.
+pub(crate) fn copy_whole(source: &Path, target: &Path) -> io::Result<()> {
+    let mut part = target.as_os_str().to_owned();
+    part.push(format!(".{}.part", std::process::id()));
+    let done = fs::copy(source, &part).and_then(|_| fs::rename(&part, target));
     if done.is_err() {
         let _ = fs::remove_file(&part);
     }
-    done.map(|()| target)
+    done
 }
 
 fn same_content(a: &Path, b: &Path) -> io::Result<bool> {
