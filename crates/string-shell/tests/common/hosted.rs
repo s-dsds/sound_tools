@@ -62,10 +62,10 @@ impl Playing {
 }
 
 /// What a note in the middle of the neck makes, or the effect of what goes in.
-pub fn heard(mut plugin: Plugin) -> Vec<f32> {
+pub fn heard(mut plugin: Plugin, blocks: usize) -> Vec<f32> {
     let kind = sound(&plugin).kind;
     let mut playing = Playing::new(&mut plugin);
     let notes = [Event::note_on(0, i16::from(kind.range().0) + 12, 0.9)];
     let notes = if kind.is_effect() { &[][..] } else { &notes };
-    (0..12).flat_map(|i| playing.block(if i == 0 { notes } else { &[] }).to_vec()).collect()
+    (0..blocks).flat_map(|i| playing.block(if i == 0 { notes } else { &[] }).to_vec()).collect()
 }

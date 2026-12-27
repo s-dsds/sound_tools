@@ -51,7 +51,7 @@ fn the_list_is_that_of_the_window_with_every_take() {
 fn every_sound_loads_as_the_engine_has_it_and_sounds_like_it() {
     for kind in Kind::ALL {
         let mut one = hosted(kind);
-        let mut silent = 0;
+        let mut silent = Vec::new();
         for (index, (name, _, patch)) in browser(kind).into_iter().enumerate() {
             one.load_sound(index).unwrap();
             assert_eq!(sound(&one), *patch, "{name}");
@@ -60,11 +60,19 @@ fn every_sound_loads_as_the_engine_has_it_and_sounds_like_it() {
             other.load_sound(index).unwrap();
             opened.load_state(patch.to_json().as_bytes()).unwrap();
             assert_eq!(opened.current_sound(), Some(index), "{name}: a project knows it too");
-            let made = heard(other);
-            assert!(made == heard(opened), "{name} does not sound like itself");
-            silent += usize::from(peak(&made) < 0.001);
+            // One that plays a groove may begin with a rest: that is listened to for longer.
+            let mut made = heard(other, 12);
+            assert!(made == heard(opened, 12), "{name} does not sound like itself");
+            if peak(&made) < 0.001 {
+                let mut again = hosted(kind);
+                again.load_sound(index).unwrap();
+                made = heard(again, 100);
+            }
+            if peak(&made) < 0.001 {
+                silent.push(name);
+            }
         }
-        assert_eq!(silent, 0, "{kind:?}");
+        assert!(silent.is_empty(), "{kind:?}: {silent:?}");
     }
 }
 
