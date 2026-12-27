@@ -76,6 +76,12 @@ impl Tapes {
         self.blank.remove(&machine);
     }
 
+    /// Has all tapes be given their clips once more, and what cannot be read be reported again.
+    pub fn start_over(&mut self) {
+        self.blank.extend(self.handles.keys());
+        self.broken.clear();
+    }
+
     /// Frees what the audio thread is done with.
     pub fn tend(&mut self) {
         self.handles.values_mut().for_each(|handle| _ = handle.collect());

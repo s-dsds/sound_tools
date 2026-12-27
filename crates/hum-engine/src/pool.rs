@@ -31,8 +31,11 @@ struct Held {
 }
 
 impl Pool {
-    pub fn set_folder(&mut self, folder: Option<&Path>) {
+    /// True if it is another one than before.
+    pub fn set_folder(&mut self, folder: Option<&Path>) -> bool {
+        let differs = self.folder.as_deref() != folder;
         self.folder = folder.map(Path::to_owned);
+        differs
     }
 
     fn path(&self, sample: &Sample) -> PathBuf {

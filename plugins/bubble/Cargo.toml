@@ -27,6 +27,8 @@ clack-plugin = { workspace = true }
 clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "note-ports", "gui"] }
 
 [dev-dependencies]
+# A host that lists and loads sounds.
+plugin-host = { path = "../../crates/plugin-host" }
 clack-host = { version = "0.2.0", default-features = false, features = ["clack-plugin"] }
 clack-extensions = { workspace = true, features = ["clack-host"] }
 x11rb = "0.13.2"

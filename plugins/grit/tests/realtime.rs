@@ -76,4 +76,8 @@ fn playing_changing_and_holding_never_allocates() {
         });
         assert_eq!(count, 0, "{}", preset.name);
     }
+    for index in 0..plugin.sounds().len() {
+        plugin.load_sound(index).unwrap();
+        assert_eq!(counted(|| rig.block([&mut left, &mut right], &[])), 0, "{index}");
+    }
 }

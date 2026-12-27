@@ -29,5 +29,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]
+# A host that lists and loads sounds.
+plugin-host = { path = "../../crates/plugin-host" }
 clack-host = { version = "0.2.0", default-features = false, features = ["clack-plugin"] }
 clack-extensions = { workspace = true, features = ["clack-host"] }
