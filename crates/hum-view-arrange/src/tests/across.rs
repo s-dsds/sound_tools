@@ -28,7 +28,8 @@ fn the_notes_of_a_pattern_are_drawn_where_they_sound() {
     let bass = layout.px(layout.slots[1].clips);
     let picture = |from: i32, to: i32| {
         let rows = bass.y + 18..bass.bottom() - 2;
-        rows.flat_map(|y| (from..to).map(move |x| (x, y))).filter(|(x, y)| bench.screen.get(*x, *y) == Some(bench.theme.note)).map(|(_, y)| y).min()
+        let all = rows.flat_map(|y| (from..to).map(move |x| (x, y)));
+        all.filter(|(x, y)| bench.screen.get(*x, *y) == Some(bench.theme.note)).map(|(_, y)| y).min()
     };
     let start = layout.px_of(8.0);
     // The first note lasts for six rows of four pixels, then a higher one follows.
@@ -79,6 +80,26 @@ fn a_name_ends_where_a_later_clip_lies_over_it() {
         for dy in 1..14 {
             assert_eq!(bench.screen.get(x, y + dy), Some(bench.theme.raised));
         }
+    }
+}
+
+#[test]
+fn clips_that_were_picked_are_filled_and_the_one_at_the_cursor_only_has_an_outline() {
+    for mut bench in both() {
+        bench.draw();
+        let shown = layout(&bench);
+        // On the grid's own ground, a little before the end of the clip and beside its line, notes and text.
+        let ground = |bench: &Bench, lane: usize, beat: f64| {
+            let (x, y) = shown.point(&shown.slots[lane], beat, 0.0);
+            let place = shown.px(shown.slots[lane].clips);
+            let (x, y) = if shown.across { (x - 5, place.bottom() - 4) } else { (place.right() - 3, y - 5) };
+            bench.screen.get(x, y) == Some(bench.theme.selection())
+        };
+        let all = |bench: &Bench| [ground(bench, 0, 16.0), ground(bench, 0, 24.0), ground(bench, 1, 16.0)];
+        assert_eq!(all(&bench), [false; 3], "the cursor is on the first clip");
+        bench.view.picks = vec![C1, C3];
+        bench.draw();
+        assert_eq!(all(&bench), [true, false, true]);
     }
 }
 
