@@ -1,6 +1,9 @@
 //! The program under test, in a home of its own.
 #![allow(dead_code)]
 
+pub mod plugins;
+pub mod song;
+
 use std::ffi::OsStr;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -57,6 +60,17 @@ impl Home {
         command
     }
 
+    /// The program with the plugins of this repository, and no others.
+    pub fn with_plugins(&self) -> Command {
+        let mut command = self.command();
+        command.env("HUM_PLUGINS", plugins::folder());
+        command
+    }
+
+    pub fn play<S: AsRef<OsStr>>(&self, words: &[S]) -> Ended {
+        finish(self.with_plugins().args(words), "")
+    }
+
     pub fn hum<S: AsRef<OsStr>>(&self, words: &[S]) -> Ended {
         self.hum_with(words, "")
     }
@@ -83,6 +97,15 @@ pub fn finish(command: &mut Command, input: &str) -> Ended {
         code: ended.status.code().unwrap_or(-1),
         out: String::from_utf8(ended.stdout).unwrap(),
         err: String::from_utf8(ended.stderr).unwrap(),
+    }
+}
+
+impl Ended {
+    /// What a command printed that must have gone well.
+    #[track_caller]
+    pub fn well(self) -> String {
+        assert_eq!((self.code, self.err.as_str()), (0, ""), "{}", self.out);
+        self.out
     }
 }
 

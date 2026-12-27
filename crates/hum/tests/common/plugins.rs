@@ -1,4 +1,5 @@
 //! Plugins of this repository as files that the program can load.
+#![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;

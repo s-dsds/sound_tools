@@ -32,7 +32,7 @@ fn run(args: &Args) -> Result<(), Stop> {
         });
     }
     let failed: Vec<String> = news.into_iter().filter_map(|one| if let Happened::Message(why) = one { Some(why) } else { None }).collect();
-    let folders = pieces::plugins(args).folders;
+    let folders = pieces::plugin_folders(args);
     let folders = folders.iter().map(|folder| folder.display().to_string()).collect::<Vec<_>>().join(", ");
     let count = match found.len() {
         0 => "No plugins".to_owned(),

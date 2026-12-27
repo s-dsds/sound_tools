@@ -1,0 +1,56 @@
+//! `hum call`: one call of a tool from the shell.
+
+mod common;
+
+use common::{files_in, song, Home};
+
+#[test]
+fn the_answer_is_that_of_the_tool_and_the_song_on_disk_stays_as_it_is() {
+    let home = Home::new();
+    let folder = song::small(&home);
+    let before = std::fs::read(folder.join("song.hum")).unwrap();
+    let told = home.play(&["call", "render", r#"{"what": "B", "to_sample": "Low"}"#, "--song", "small"]);
+    assert_eq!((told.code, told.err.as_str()), (0, "note: the song was changed but not saved; --save writes it back.\n"), "{told:?}");
+    assert!(told.out.starts_with("New sample \"Low\""), "{}", told.out);
+    assert_eq!(std::fs::read(folder.join("song.hum")).unwrap(), before);
+}
+
+#[test]
+fn save_writes_the_song_back_with_its_sounds() {
+    let home = Home::new();
+    let folder = song::small(&home);
+    let told = home.play(&["call", "render", r#"{"what": "B", "to_sample": "Low"}"#, "--song", "small", "--save"]).well();
+    assert!(told.contains("Saved as "), "{told}");
+    assert_eq!(files_in(&folder), ["samples/Low.wav", "song.hum"]);
+    let read = home.play(&["call", "sample_read", r#"{"sample": "Low"}"#, "--song", "small"]).well();
+    assert!(read.contains("Low"), "{read}");
+}
+
+#[test]
+fn without_a_song_nothing_is_left_behind() {
+    let home = Home::new();
+    song::small(&home);
+    home.play(&["call", "song_open", r#"{"path": "small"}"#]).well();
+    home.write("noise.raw", vec![90u8; 9000]);
+    let told = home.play(&["call", "sample_load", r#"{"files": ["noise.raw"], "raw": {}}"#]);
+    assert_eq!(told.code, 0, "{told:?}");
+    let left = files_in(&home.path("cache"));
+    assert!(left.iter().all(|file| file.starts_with("hum/plugins-")), "{left:?}");
+}
+
+#[test]
+fn a_refusal_ends_with_1_and_a_wrong_command_line_with_2() {
+    let home = Home::new();
+    for (words, code, why) in [
+        (vec!["call", "no_such_tool"], 1, "There is no tool \"no_such_tool\"."),
+        (vec!["call", "song_open", r#"{"path": "nowhere"}"#], 1, "nowhere"),
+        (vec!["call", "song_open", "path=x"], 2, "the arguments are no JSON"),
+        (vec!["call", "song_open", "[]"], 2, "must be a JSON object"),
+        (vec!["call", "song_open", "{}", "--save"], 2, "it needs --song DIR"),
+        (vec!["call", "song_open", "{}", "--song", "nowhere"], 1, "nowhere"),
+    ] {
+        let told = home.hum(&words);
+        assert_eq!((told.code, told.out.as_str()), (code, ""), "{told:?}");
+        assert!(told.err.starts_with("hum call: ") && told.err.contains(why), "{told:?}");
+    }
+}

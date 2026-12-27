@@ -43,7 +43,7 @@ Hum ends with 0 when all went well, 1 when the work failed, and 2 when the comma
 pub fn main(words: Vec<OsString>) -> ExitCode {
     let first = words.first().and_then(|word| word.to_str()).unwrap_or("");
     match first {
-        // This program itself, started to look into one plugin file: see [`pieces::plugins`].
+        // This program itself, started to look into one plugin file: see [`pieces::SCAN`].
         pieces::SCAN => {
             if let Some(file) = words.get(1) {
                 plugin_host::print_scan(Path::new(file));

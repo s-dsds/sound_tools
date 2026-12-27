@@ -60,6 +60,9 @@ fn run(args: &Args) -> Result<(), Stop> {
         complain(&format!("hum run: line {line}: {why}"));
         text = rest_of(&text, line);
     }
+    if calls == 0 && mistakes == 0 {
+        return Err(Stop::Failed("the script calls nothing. A call is a line like: @song_set bpm=140".into()));
+    }
     if let Some(folder) = args.path("--save") {
         let line = save(&mut open, &folder)?;
         if !quiet {

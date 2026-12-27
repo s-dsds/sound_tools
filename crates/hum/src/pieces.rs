@@ -27,18 +27,25 @@ pub const PLUGINS: Opt = Opt {
 
 pub const SONG: Opt = Opt::value("--song", "DIR", "the song to work on: its folder, or its file; without it, an empty song");
 
-/// What there is to know about plugins, for an [`Engine`].
-pub fn plugins(args: &Args) -> Plugins {
-    let mut plugins = Plugins::default();
+/// Where plugins are looked for. The names are absolute, for a song remembers the files of its plugins.
+pub fn plugin_folders(args: &Args) -> Vec<PathBuf> {
     let given: Vec<PathBuf> = args.values(PLUGINS.name).map(PathBuf::from).collect();
-    if !given.is_empty() {
-        plugins.folders = given;
+    let folders = if !given.is_empty() {
+        given
     } else if let Some(named) = std::env::var_os("HUM_PLUGINS").filter(|named| !named.is_empty()) {
-        plugins.folders = std::env::split_paths(&named).filter(|path| !path.as_os_str().is_empty()).collect();
+        std::env::split_paths(&named).filter(|path| !path.as_os_str().is_empty()).collect()
     } else {
-        let own = Settings::load(&Settings::path()).plugin_folders;
-        plugins.folders = own.into_iter().chain(plugins.folders).collect();
+        Settings::load(&Settings::path()).plugin_folders.into_iter().chain(Plugins::default().folders).collect()
+    };
+    folders.into_iter().map(|folder| std::path::absolute(&folder).unwrap_or(folder)).collect()
+}
+
+/// What there is to know about plugins, for an [`Engine`].
+fn plugins(args: &Args) -> Plugins {
+    for folder in args.values(PLUGINS.name).filter(|folder| !Path::new(folder).is_dir()) {
+        complain(&format!("note: there is no folder \"{}\" to look for plugins in.", folder.to_string_lossy()));
     }
+    let mut plugins = Plugins { folders: plugin_folders(args), ..Plugins::default() };
     if let Ok(program) = std::env::current_exe() {
         plugins.scan = Some(ChildScan { program, args: vec![SCAN.into()], timeout: Duration::from_secs(20) });
     }
@@ -107,7 +114,9 @@ impl Drop for Scratch {
 pub fn settle_places(ws: &mut Workspace, base: &Path) -> Result<Scratch, Stop> {
     let base = std::path::absolute(base).map_err(|error| format!("\"{}\" is no folder: {error}.", base.display()))?;
     let sounds = cache().map(|cache| cache.join(format!("command-{}", std::process::id())));
-    set_places(ws, Places { cache: sounds.clone(), samples: vec![base.clone()], songs: Some(base), ..Places::default() });
+    let mut places = Places::default();
+    (places.cache, places.samples, places.songs) = (sounds.clone(), vec![base.clone()], Some(base));
+    set_places(ws, places);
     Ok(Scratch(sounds))
 }
 
