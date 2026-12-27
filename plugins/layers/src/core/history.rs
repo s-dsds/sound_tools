@@ -84,10 +84,14 @@ impl Core {
         });
     }
 
-    /// Adds a layer and shows it; its index, or None if there are [`LAYERS`] already.
+    /// Adds a layer and shows it; its index, or None if there are [`LAYERS`] already. An instrument without
+    /// a name is called after its first.
     pub fn add_layer(&self, layer: Layer) -> Option<usize> {
         let at = self.edit(|i| {
             (i.layers.len() < LAYERS).then(|| {
+                if i.name.is_empty() && i.layers.is_empty() {
+                    i.name = layer.label();
+                }
                 i.layers.push(layer);
                 i.layers.len() - 1
             })

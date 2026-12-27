@@ -112,8 +112,8 @@ impl Editor {
                 let on = n as f32 <= level * 8.0 + 0.01;
                 ui.p.rrect(Rect::new(body.right() - 18.0, y, 10.0, 4.0), 1.5, if on { ui.theme.accent } else { INK.alpha(0.45) });
             }
-            let words = Color::WHITE.mix(INK, if color == RUST { 0.0 } else { 1.0 });
-            let text = if level > 0.0 { words } else { ui.theme.text };
+            // The upper half darkens as it goes back.
+            let text = if up.1 > 100 { INK } else { CREAM };
             look::centred(ui, Rect::new(body.x, body.y + 8.0, body.w, 24.0), label, 16.0, text);
             if lit {
                 ui.p.rrect_stroke(rect, 8.0, 1.5, ui.theme.accent);
