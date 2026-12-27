@@ -202,6 +202,11 @@ impl App {
         self.views.setup.settings()
     }
 
+    /// Puts a song first among those opened lately, which is the one that the next start opens.
+    pub fn comes_first(&mut self, song: PathBuf) -> std::io::Result<()> {
+        self.views.used(Some(song))
+    }
+
     pub fn look(&self) -> Look {
         self.look
     }

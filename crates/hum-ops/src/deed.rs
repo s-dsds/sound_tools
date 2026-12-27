@@ -9,11 +9,14 @@
 
 mod record;
 pub(crate) mod render;
+mod rescue;
 pub(crate) mod sampler;
 pub(crate) mod slices;
 pub(crate) mod song;
 pub(crate) mod sounds;
 pub(crate) mod through;
+
+pub use rescue::mark_rescued;
 
 use crate::Workspace;
 use hum_link::Point;
