@@ -1,32 +1,43 @@
 //! What the audio thread needs: no allocation, and next to no work in silence.
-//! Every allocation in this test binary is counted, so there is only one test in it.
+//! Counted are the allocations and frees of the test's own thread: the test runner allocates on
+//! its threads whenever it has something to say.
 
 use raver_engine::render::engine;
 use raver_engine::{factory_patches, Expression, Note, Who};
 use std::alloc::{GlobalAlloc, Layout, System};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::cell::Cell;
 use std::time::Instant;
 
 struct Counting;
 
-static CALLS: AtomicUsize = AtomicUsize::new(0);
+thread_local! {
+    static CALLS: Cell<usize> = const { Cell::new(0) };
+}
+
+fn count() {
+    CALLS.with(|c| c.set(c.get() + 1));
+}
+
+fn calls() -> usize {
+    CALLS.with(Cell::get)
+}
 
 // SAFETY: every call goes to the system's allocator as it came; counting changes nothing.
 unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        CALLS.fetch_add(1, Ordering::SeqCst);
+        count();
         // SAFETY: the caller's promises are passed on.
         unsafe { System.alloc(layout) }
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        CALLS.fetch_add(1, Ordering::SeqCst);
+        count();
         // SAFETY: as above.
         unsafe { System.dealloc(ptr, layout) }
     }
 
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-        CALLS.fetch_add(1, Ordering::SeqCst);
+        count();
         // SAFETY: as above.
         unsafe { System.realloc(ptr, layout, new_size) }
     }
@@ -44,11 +55,14 @@ fn playing_never_allocates_or_frees_and_silence_is_free() {
         all = all.with(key, value);
     }
     patches.push(all);
+    let before = calls();
+    drop(std::hint::black_box(Box::new(1u64)));
+    assert_eq!(calls() - before, 2, "the counter counts");
     let mut e = engine(&patches[0], 48_000.0);
     let (mut l, mut r) = ([0.0f32; 300], [0.0f32; 300]);
     let who = |key| Who { key: Some(key), channel: None, id: None };
     for p in &patches {
-        let before = CALLS.load(Ordering::SeqCst);
+        let before = calls();
         e.set_values(&p.values);
         for i in 0..60usize {
             e.transport(140.0, (i % 30 != 0).then_some(i as f64 * 0.01));
@@ -74,8 +88,7 @@ fn playing_never_allocates_or_frees_and_silence_is_free() {
         e.all_off();
         e.process(&mut l, &mut r);
         e.reset();
-        let calls = CALLS.load(Ordering::SeqCst) - before;
-        assert_eq!(calls, 0, "{}", p.name);
+        assert_eq!(calls() - before, 0, "{}", p.name);
     }
 
     // Once the last note is over, a minute takes no time at all.
@@ -86,10 +99,14 @@ fn playing_never_allocates_or_frees_and_silence_is_free() {
         e.process(&mut l, &mut r);
     }
     assert!(e.is_idle());
-    let start = Instant::now();
-    for _ in 0..9600 {
-        e.process(&mut l, &mut r);
-    }
-    // A hundredth of the time at most, also on a busy machine.
-    assert!(start.elapsed().as_secs_f64() < 0.6, "{:?}", start.elapsed());
+    let mut minute = || {
+        let start = Instant::now();
+        for _ in 0..9600 {
+            e.process(&mut l, &mut r);
+        }
+        start.elapsed().as_secs_f64()
+    };
+    // A hundredth of the time at most. A busy machine gets a few tries.
+    let best = (0..8).map(|_| minute()).fold(f64::MAX, f64::min);
+    assert!(best < 0.6, "{best} s");
 }

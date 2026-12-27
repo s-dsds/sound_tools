@@ -37,13 +37,22 @@ fn perform(patch: &Patch, sizes: &[usize]) -> [Vec<f32>; 2] {
     out
 }
 
+/// The largest difference between two sounds.
+fn furthest(a: &[Vec<f32>; 2], b: &[Vec<f32>; 2]) -> f32 {
+    assert_eq!((a[0].len(), a[1].len()), (b[0].len(), b[1].len()));
+    a.iter().flatten().zip(b.iter().flatten()).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max)
+}
+
 #[test]
 fn every_sound_is_the_same_in_blocks_of_any_size() {
     for patch in factory_patches() {
         let whole = perform(&patch, &[1 << 20]);
         assert!(peak(&whole[0]) > 0.01, "{} sounds", patch.name);
         for sizes in [&[64][..], &[1, 2, 3, 500], &[17, 256, 31]] {
-            assert!(perform(&patch, sizes) == whole, "{} in blocks of {sizes:?}", patch.name);
+            // Straight pieces of a wave begin where a block does, so the last bit may be rounded
+            // another way. More than that would be a difference.
+            let far = furthest(&perform(&patch, sizes), &whole);
+            assert!(far < 5e-6, "{} in blocks of {sizes:?}: {far}", patch.name);
         }
     }
 }
@@ -59,8 +68,7 @@ fn a_kick_is_the_same_kick_wherever_it_falls() {
     };
     let first = at(0);
     for frame in [3, 16, 1001] {
-        let other = at(frame);
-        let far = first[0].iter().zip(&other[0]).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+        let far = furthest(&first, &at(frame));
         assert!(far < 1e-6, "at frame {frame}: {far}");
     }
 }

@@ -61,7 +61,7 @@ fn areas(bounds: Rect) -> Areas {
     let mut low = rest.take_bottom(94.0);
     rest.take_bottom(GAP);
     let middle = rest;
-    let mut next = |row: &mut Rect, w: f32| {
+    let next = |row: &mut Rect, w: f32| {
         let part = row.take_left(w);
         row.take_left(GAP);
         part
