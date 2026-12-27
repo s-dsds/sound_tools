@@ -18,8 +18,8 @@ use serde_json::Value;
 pub fn instructions() -> &'static str {
     "Hum is a modular tracker. The song that is open in it is a graph of machines (instruments and effects) wired \
      with cables, patterns of rows, and an arrangement of clips in beats. The tools read and change that song while \
-     its owner watches; every call that changes it is one step of undo. A call that is refused says why and has \
-     changed nothing. Begin with the tool guide: it tells how Hum works and how notes are written."
+     its owner watches; every call that changes it is one step of undo. Only song_open cannot be undone: it closes the \
+     song. A call that is refused says why and has changed nothing. Begin with the tool guide: it tells how Hum works and how notes are written."
 }
 
 /// The tools an assistant has: all that work on a song, and `look`.
@@ -66,7 +66,12 @@ impl Tools for Remote<'_> {
     }
 
     fn call(&mut self, name: &str, arguments: &Value) -> Reply {
-        let answer = self.ws.by_tool(|ws| self.toolbox.call(ws, name, arguments));
-        Reply { text: answer.reply.text, is_error: answer.is_error, png: answer.reply.image, ..Reply::default() }
+        self.ws.gave_up = false;
+        let mut answer = self.ws.by_tool(|ws| self.toolbox.call(ws, name, arguments));
+        let gave_up = std::mem::take(&mut self.ws.gave_up);
+        if gave_up && answer.is_error {
+            answer.reply.text += " The user gave it up: ask them before you try again.";
+        }
+        Reply { text: answer.reply.text, is_error: answer.is_error, png: answer.reply.image, gave_up, ..Reply::default() }
     }
 }

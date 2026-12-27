@@ -66,12 +66,21 @@ Codex: `/mcp`), and `hum tools` in a terminal lists those that work on songs. It
 and by what Hum measures. It loads sounds only from the song's folder and from the folders you last used on the files
 screen.
 
-Your song stays yours: every change it makes is one step of undo, like your own. What the assistant reads of the song is
-sent to the company that runs it, as everything is that you write to it.
+Your song stays yours: every change that the assistant makes to it is one step of undo, like your own. Undo does not
+reach back behind the opening of another song, though. So if you have changed something yourself and not saved it when the
+assistant opens another song, Hum first puts a copy of yours aside and says where it is. The copy is the first in the list
+of songs you opened last, and the next start of Hum opens it if you open or save no other song before. If no copy can be
+made, your song stays open. What only the assistant has changed is not kept.
+
+While something it asked for takes long, a render or a measurement, the last line of the window says how far it is. Esc
+gives it up, and whatever else the assistant had asked for by then is not begun.
+
+What the assistant reads of the song is sent to the company that runs it, as everything is that you write to it.
 
 ## Turning it off
 
-- **For now**: switch **Assistants** off in Hum. A connected assistant is cut off at once.
+- **For now**: switch **Assistants** off in Hum. A connected assistant is cut off at once. A render or
+  measurement of its that is going on has to be over first: Esc gives it up.
 - **For good**: remove the entry again: `claude mcp remove hum`, `codex mcp remove hum`, or delete the part you added
   to the file.
 

@@ -7,7 +7,6 @@ use hum_song::{missing_samples, sample_path, MachineKind, Problem, Song, FILE_NA
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 pub(crate) fn new(ws: &mut Workspace) {
     ws.replace(Song::new(), None);
@@ -23,7 +22,7 @@ pub(crate) struct Opened {
     pub missing_sounds: Vec<(String, PathBuf)>,
     /// Name of the machine, and of its plugin.
     pub missing_plugins: Vec<(String, String)>,
-    /// What it is, if it was kept when a window was lost.
+    /// What it is, if it is a copy that was kept of something unsaved.
     pub rescued: Option<String>,
 }
 
@@ -154,7 +153,7 @@ pub(crate) fn save(ws: &mut Workspace, path: Option<&Path>) -> Result<Saved, Str
 }
 
 /// What came along with a song that was written.
-struct Written {
+pub(super) struct Written {
     /// The folder that the song's files were counted from.
     base: PathBuf,
     /// Sounds that were copied: from where, and to where.
@@ -177,7 +176,7 @@ impl Written {
 }
 
 /// Writes the song to a file, with its sounds beside it. The open song and what is known of its file stay as they are.
-fn write(ws: &mut Workspace, path: &Path) -> Result<Written, String> {
+pub(super) fn write(ws: &mut Workspace, path: &Path) -> Result<Written, String> {
     let folder = path.parent().ok_or("A song needs a folder to be in.")?.to_owned();
     std::fs::create_dir_all(&folder).map_err(|error| format!("Cannot make the folder \"{}\": {error}.", folder.display()))?;
     ws.capture_quietly();
@@ -214,31 +213,6 @@ fn write(ws: &mut Workspace, path: &Path) -> Result<Written, String> {
     written.settle(&mut song)?;
     hum_song::save(&song, path).map_err(|error| sentence(&error.to_string()))?;
     Ok(written)
-}
-
-/// Before a tool closes the song: what the user did to it and did not save is written into a folder of its own, for
-/// there is no way back to it. Gives the song file that was made, or none if nothing of the user's would be lost.
-pub(crate) fn put_aside(ws: &mut Workspace) -> Result<Option<PathBuf>, String> {
-    if !ws.has_unsaved_of_user() {
-        return Ok(None);
-    }
-    let place = ws.places.rescue.clone().ok_or("There is no folder for it.")?;
-    let seconds = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_secs());
-    let names = std::iter::once(seconds.to_string()).chain((2..).map(|number| format!("{seconds}-{number}")));
-    let folder = names.map(|name| place.join(name)).find(|folder| !folder.exists()).ok_or("There is no folder for it.")?;
-    let file = folder.join(FILE_NAME);
-    if let Err(why) = write(ws, &file) {
-        forget_aside(&file);
-        return Err(why);
-    }
-    Ok(Some(file))
-}
-
-/// The song is open after all, so its copy goes again.
-pub(crate) fn forget_aside(file: &Path) {
-    if let Some(folder) = file.parent() {
-        let _ = std::fs::remove_dir_all(folder);
-    }
 }
 
 /// hum-song's errors begin small and have no full stop.

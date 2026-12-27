@@ -38,7 +38,8 @@ fn a_sound_that_is_too_long_already_can_still_be_raised() {
     let mut sound = long(MOST + 10_000, RATE);
     step(&mut ws, &mut sound, json!({"op": "pitch", "semitones": 12, "range": ["0 frames", "4000 frames"]})).unwrap();
     assert_eq!(sound.frames(), MOST + 8000);
-    let why = step(&mut ws, &mut sound, json!({"op": "pitch", "semitones": -12, "range": ["0 frames", "4000 frames"]})).unwrap_err();
+    let lower = json!({"op": "pitch", "semitones": -12, "range": ["0 frames", "4000 frames"]});
+    let why = step(&mut ws, &mut sound, lower).unwrap_err();
     assert!(why.contains(REFUSED), "{why}");
 }
 

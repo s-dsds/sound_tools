@@ -2,7 +2,8 @@
 
 use super::args::{short, Args};
 use super::cut;
-use crate::deed::song::{forget_aside, new, open, put_aside, save, song_file};
+use crate::deed::rescue::{forget_aside, put_aside};
+use crate::deed::song::{new, open, save, song_file};
 use crate::toolbox::{Effect, Reply, Tool};
 use crate::Workspace;
 use serde_json::{json, Value};

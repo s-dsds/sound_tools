@@ -35,6 +35,7 @@ fn what_the_user_did_not_save_is_put_aside_before_another_song_is_opened() {
     // It is whole, with its sounds.
     let text = call(&mut ws, "song_open", json!({"path": files[0]}));
     assert!(text.starts_with("Opened \"An hour of work\".") && text.contains("1 samples"), "{text}");
+    assert!(text.contains("kept when an assistant opened another song; it was never saved before"), "{text}");
     assert!(ws.song().samples[0].file.contains("rescued"), "{}", ws.song().samples[0].file);
     // Twice in a second is two places.
     for name in ["One", "Two"] {
