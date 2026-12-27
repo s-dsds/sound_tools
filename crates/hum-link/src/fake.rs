@@ -1,7 +1,7 @@
 //! An engine that does nothing but remember what it was asked, for tests of everything that talks to one.
 
 use crate::{Happened, Link, NoteSeen, Output, Play, PluginChoice, Point, Recorded, Render, Rendered, Result, Source, Status, Template};
-use hum_song::{CableId, MachineId, Param, ParamTarget, PluginRef, Ports, SampleId, Song};
+use hum_song::{Blob, CableId, MachineId, Param, ParamTarget, PluginRef, Ports, SampleId, Song};
 use sample_kit::sample::{Peaks, SampleData};
 use std::collections::HashMap;
 use std::path::Path;
@@ -31,6 +31,8 @@ pub struct Fake {
     pub refused: HashMap<String, String>,
     /// Rates that no card does.
     pub refused_rates: Vec<u32>,
+    /// The states that `capture` finds in the plugins of these machines.
+    pub states: HashMap<MachineId, Blob>,
     /// What `not_captured` says.
     pub not_captured: Vec<MachineId>,
     pub output: Output,
@@ -97,7 +99,12 @@ impl Link for Fake {
         self.note("set_song".into());
     }
 
-    fn capture(&mut self, _song: &mut Song) {
+    fn capture(&mut self, song: &mut Song) {
+        for (machine, state) in &self.states {
+            if let Some(machine) = song.machine_mut(*machine) {
+                machine.state = Some(state.clone());
+            }
+        }
         self.note("capture".into());
     }
 

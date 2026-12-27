@@ -206,10 +206,14 @@ impl Workspace {
     }
 
     /// Brings what the plugins hold (their state, their parameters' values and lists) into the song as one undo
-    /// step: after a sound was chosen in a plugin's own window, or its parameter list changed.
+    /// step: after a sound was chosen in a plugin's own window, or its parameter list changed. If the song has all of
+    /// that already it is no step: a plugin may say again and again that something changed, and after an undo as well.
     pub fn capture(&mut self, label: &str) {
         let mut next = (*self.song).clone();
         self.link.capture(&mut next);
+        if next == *self.song {
+            return;
+        }
         self.push_step(label);
         self.redo.clear();
         self.last_edit = None;

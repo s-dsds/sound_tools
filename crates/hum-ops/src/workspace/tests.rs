@@ -7,6 +7,13 @@ fn workspace() -> Workspace {
     Workspace::new(Box::new(Fake::new()))
 }
 
+/// The next capture finds this state in one of the machines.
+fn plugin_has(ws: &mut Workspace, state: u8) {
+    let machine = ws.song().master_id();
+    let fake = ws.link().as_any().downcast_mut::<Fake>().unwrap();
+    fake.states.insert(machine, hum_song::Blob::from_bytes(vec![state]));
+}
+
 #[test]
 fn an_edit_can_be_taken_back_and_brought_again() {
     let mut ws = workspace();
@@ -117,6 +124,7 @@ fn a_song_that_somebody_laid_out_by_hand_keeps_its_places_until_it_is_tidied() {
 fn capturing_the_plugins_is_a_step_that_can_be_taken_back() {
     let mut ws = workspace();
     ws.edit("Title", |song| Ok(song.title = "One".into())).unwrap();
+    plugin_has(&mut ws, 1);
     ws.capture("Sound chosen");
     assert_eq!(ws.undo_label(), Some("Sound chosen"));
     ws.undo();
@@ -154,6 +162,7 @@ fn the_revision_grows_with_every_change_and_stays_after_one_that_failed() {
     assert_eq!(ws.revision(), start + 1);
     ws.undo();
     ws.redo();
+    plugin_has(&mut ws, 1);
     ws.capture("Sound");
     assert_eq!(ws.revision(), start + 4, "undo, redo and a captured sound are changes");
     ws.capture_quietly();
@@ -185,6 +194,7 @@ fn edits_made_together_that_fail_leave_song_history_and_revision_as_they_were() 
     let (song, revision) = (ws.song().clone(), ws.revision());
     let failed = ws.together("Both", |ws| {
         ws.edit("Author", |song| Ok(song.author = "Me".into()))?;
+        plugin_has(ws, 1);
         ws.capture("Sound");
         Err::<(), _>("no".to_owned())
     });
@@ -234,4 +244,14 @@ fn a_step_tells_whether_a_tool_made_it_and_keeps_that_through_undo_and_redo() {
     assert_eq!(hands(&ws), [Hand::User, Hand::Tool]);
     ws.edit("Title", |song| Ok(song.title = "Two".into())).unwrap();
     assert_eq!(hands(&ws).last(), Some(&Hand::User));
+}
+
+#[test]
+fn a_capture_that_finds_nothing_new_is_no_step_and_leaves_what_could_be_brought_again() {
+    let mut ws = workspace();
+    ws.edit("Title", |song| Ok(song.title = "One".into())).unwrap();
+    ws.undo();
+    let revision = ws.revision();
+    ws.capture("Sound");
+    assert_eq!((ws.undo_label(), ws.redo_label(), ws.revision()), (None, Some("Title"), revision));
 }
