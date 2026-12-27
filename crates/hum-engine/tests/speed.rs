@@ -51,3 +51,34 @@ fn a_song_is_taken_over_after_an_edit() {
     println!("set_song after an edit of one cell: {:?}, at worst {:?}", times[times.len() / 2], times[times.len() - 1]);
     engine.take_back(playback);
 }
+
+#[test]
+#[ignore = "measures"]
+fn a_song_is_rendered() {
+    let mut engine = engine();
+    let mut b = Builder::new("Bars", 170.0);
+    let gates: Vec<_> = (0..16).map(|n| add_gate(&mut engine, &mut b, &format!("Gate {n}"))).collect();
+    let names = ["com.dsds.growl", "com.dsds.roots", "com.dsds.dubwise"];
+    let [growl, roots, echo] = names.map(|id| add(&mut engine, &mut b, id, &id[9..]));
+    b.through(growl, echo);
+    let players = [&gates[..], &[growl, roots]].concat();
+    let tracks: Vec<_> = players.iter().map(|player| TrackSpec::notes("Notes", b.instrument(*player), 1)).collect();
+    let row = vec!["C-3 .. 7F"; players.len()].join(" | ");
+    let text: String = (0..32).step_by(4).map(|n| format!("{n:02X}: {row}\n")).collect();
+    let pattern = b.pattern("P", 32, &tracks, &text);
+    (0..4).for_each(|n| _ = b.play(pattern, 8.0 * f64::from(n)));
+    let song = Arc::new(b.build());
+    let mut say = |what: &str, song: &Arc<hum_song::Song>, point| {
+        let start = Instant::now();
+        let rendered = render(&mut engine, &hum_link::Render { point, keep: false, ..everything(song) });
+        let seconds = rendered.frames as f64 / f64::from(RATE);
+        println!("{what}: {:.1} times faster than real time", seconds / start.elapsed().as_secs_f64());
+    };
+    say("all", &song, hum_link::Point::Master);
+    for machine in [growl, roots, echo, gates[0]] {
+        say(&song.machine(machine).unwrap().name, &song, hum_link::Point::Machine { machine, port: 0 });
+    }
+    let mut only_gates = (*song).clone();
+    [growl, roots, echo].iter().for_each(|machine| _ = only_gates.remove_machine(*machine));
+    say("sixteen plugins that do next to nothing", &Arc::new(only_gates), hum_link::Point::Master);
+}
