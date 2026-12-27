@@ -9,12 +9,22 @@ quiet). If it is all too hot, take every cable to Master down by the same amount
 The kick and the bass should not fight: one of them owns 40 to 60 Hz. Bass and kick in the middle (pan 0).
 Drums lead: nothing but the bass comes near them.
 
+THE STRIP: EQ, COMPRESSOR, LIMITER
+The plugin Strip is what a mixing desk has on each channel. Three places where it is worth its cable:
+  Mix       everything goes to one Strip, and that to Master: machine Mix type=Strip sound="Clean Master" to=Master, and
+            to=Mix instead of to=Master on all others. It holds the peaks at -1 dB; its drive makes the song louder.
+  Drums     a "Drum Bus" or "Break Glue" for all that is drums, before the Mix.
+  Bass      "Bass Ducked by Key" with the kick on its second input: Bass -> BassBus, Kick -> BassBus:2, BassBus -> Mix.
+            The bass makes room for every kick. "Pump by Key" does it to a pad, so that one hears it.
+"Make Room" and "Rumble Out" clear a crowded middle or bottom: machine_add insert="Pad -> Mix".
+
 ROOMS AND ECHOES ARE SENDS
 One echo and one room for the whole song, each on its own machine, fed by cables with their own gains:
   machine Echo type=Dubwise sound="..." to="Master gain=-3dB"
   Drums -> Echo gain=-16dB
   Skank -> Echo gain=-8dB
-On a send the effect gives only its wet sound: set its Mix to 100% (or its dry level to nothing).
+On a send the effect gives only its wet sound. The sounds of Dubwise in the groups Echo, Springs and Rooms & Plates are
+like that already; elsewhere look for the mix (machine_read machine=Echo find=mix) and set it to 100%.
 An insert sits in the way instead: machine_add insert="Drums -> Master" puts an effect into a cable.
 
 THE GAIN OF A CABLE CAN BE DRAWN
@@ -25,11 +35,21 @@ Values between two points go in a line that sounds even; "hold" stays until the 
 ONE KNOB THAT MOVES MANY
 A macro machine has eight knobs. modulation_set ties a knob to parameters, each by its own rule:
   modulation_set source=Heat.Filter text=
-    Bass.Cutoff  0%=200Hz 75%=1kHz 100%=8kHz
-    Echo.Mix     0%=0% 50%=10% 100%=60%
-    Bass.Drive   0%=40% 100%=0%          (the other way around)
+    Bass."Filter 1 Cutoff" 0%=200Hz 75%=1kHz 100%=8kHz
+    Pad.Cutoff            0%=300Hz 100%=6kHz
+    Bass."Filter 1 Drive" 0%=40% 100%=0%          ; the other way around
 Then draw the knob: automation_write target=Heat.Filter points="b1=0% b9=100% smooth", or give it a column in a pattern:
 Heat.Filter in the head, with ~ to glide.
+
+KNOBS WORTH MOVING, by the names they have (machine_read machine=NAME find=WORD shows them with their ranges)
+  Growl     Filter 1 Cutoff, Filter 1 Drive, Osc 1 Position, Wobble Speed, Wobble Depth, Macro 1 to Macro 8
+  Raver     Cutoff, Resonance, Filter Drive, Detune, Distortion Drive, Amp Release, Osc 1 Width
+  Layers    Gain (into clipping), Cutoff, Resonance, Decay, Offset, Tune
+  Pads      Room, Glue, Clip, Grit, Pad 1 Tune, Pad 1 Decay (the kick; Pad 3 is the snare)
+  Dubwise   Tape Echo: Repeats, Tape Echo: Time, Tape Echo: Tone, Big Knob: Big Knob (the high-pass sweep), Throw
+  Grit      Rate, Bits, Drive, Cutoff, Mix        Strip     High-pass Freq, Low-pass Freq, Width
+  Bubble    Rotary Speed, Percussion, Swell       Wacka     Wah: Position      Repeater, Glitch   Mix, Amount, Rate
+Names with blanks or signs stand in quotes: Echo."Tape Echo: Repeats".
 
 NOT DULL
 - Velocities: no two hits in a row the same. Hats x X x o; ghost snares at 20 to 40. pattern_edit op=humanize moves them a little.

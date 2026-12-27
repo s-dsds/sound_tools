@@ -12,7 +12,8 @@ For all of them:
 - Roots and Upright (basses), Offbeat and Wacka (guitars) are played like a player: short velocities are ghost notes, a
   new note before the last has ended slides or hammers. Take a sound that is not in the group Grooves: those play a line
   of their own while a key is held. Their lowest octave of keys and those from C-7 up choose how strings are struck.
-- A bass has one column. Chords have a column for each note: line Skank D-4+F-4+A-4.
+- Basses live from E-2 (41 Hz, the lowest string) to about C-4; a sub from D-2 to A-2 (37 to 55 Hz). A bass has one
+  column. Chords have a column for each note: line Skank D-4+F-4+A-4.
 - A song needs an intro, a part, something that takes away, the part again but different, and an end. Copy a pattern
   (from=) and change a bar of it, rather than play the same eight times.
 
@@ -27,7 +28,7 @@ hits Drums:2 D-3  ....X..o.o..X..o ....X..o.o.o..X.
 hits Drums:3 step=2 F=F#3/68 f=F#3/40 O=A#3/60  FfFfFfFf FfFfFfOf
 end
 pattern Bass rows=32
-line Bass vol=70  F-3*6 F-3*4 . . G#3*4 | C-3*8 D#3*6 . .     ; long notes and holes; glides belong here
+line Bass vol=70  F-2*6 F-2*4 . . G#2*4 | C-3*8 D#2*6 . .     ; long notes and holes; glides belong here
 end
 
 Drums: Pads with the kit Break Room, sent through Grit ("Break through the rack"). Better still: render the pattern to a
@@ -50,7 +51,7 @@ hits Drums   C-3  X.....X...X..... X.....X.X.X.....
 hits Drums:2 D-3  ....X..o.o..X..o ....X..o.o..X.XX
 hits Drums:3 F#3  step=2 .X
 line Stab gate=2  A-4 . . A-4 . . A-4 . | C-5 . . C-5 . . G-4 . | A-4 . . A-4 . . A-4 . | E-5 . D-5 . . C-5 . .
-line Bass gate=2 vol=70  A-3 . . A-3 . . A-3 . | A-3 . . . G-3 . . .
+line Bass gate=2 vol=70  A-2 . . A-2 . . A-2 . | A-2 . . . G-2 . . .
 end
 
 Drums: Pads "Break Room" for the break, Raver "Hard Short Kick" or Layers "Hard Kick" for the straight kick; the break
@@ -90,7 +91,7 @@ pattern Verse rows=32
 hits Drums   C-3  ........X.......         ; old way: kick and rim together on 3. Later way: X...X...X...X...
 hits Drums:2 C#3  ....X.......X...         ; rim or snare on 2 and 4
 hits Drums:3 F#3  step=2 xX
-line Bass step=4 vol=70  A#3 D-4 F-4 G-4 | D#3 G-3 A-3 F-3
+line Bass step=4 vol=70  A#2 D-3 F-3 G-3 | D#3 G-3 A-3 F-3
 line Skank step=4 at=02 gate=1 vol=60  A#4+D-5+F-5 x4 | D#4+G-4+A#4 x2 F-4+A-4+C-5 x2
 line Horns step=2  A#4*2 D-5 F-5*3 D-5 . | G-5*2 F-5 D#5 C-5*2 . .
 end
@@ -99,8 +100,8 @@ Drums: Pads "Two-Tone" (hard) or "Dry Seventies". Fills of snare and toms into e
 Bass: Upright "Velvet Walker" for the old way, Roots "Plug-In Yard" or "Rockers Cut" in eighths for the later one.
 Guitar: Offbeat "Sixty-Four", "Pork Pie", "Checkered Riot": short and dry. Organ in the gaps: Bubble "Ska Stabs",
 "Upstroke Wheels".
-Horns: Raver "Offbeat Horns", "Horn Section Stab", "Solo Horn"; the tune in octaves or thirds, long notes with a fall at
-the end.
+Horns: the plugin Horns "Unison Shout", "Marching Riff" for the tune, "Offbeat Stabs" behind the verse, "Tenor Lead" or
+"Blaring Trumpet" for the solo; one line of notes, long ones with a fall at the end (E20 on the last row).
 Swing: op=swing amount=54 step=2 for the old way, none for the later. A little room on the horns, everything else dry.
 Form: 4 bars of drum fill and riff | tune 16 | verse 16 | tune 16 | solo 12 to 16 | tune 16 | a held chord, stop. Only
 bass and drums for 8 bars somewhere.
@@ -114,7 +115,7 @@ pattern OneDrop rows=32
 hits Drums   C-3  ....X.......X...              ; one drop: kick and side stick together on 2 and 4, nothing on 1
 hits Drums:2 C#3  ....X.......X..o
 hits Drums:3 F#3  X.o.x.o.X.o.x.oo
-line Bass vol=72  G-3*3 G-3 . A#3*3 | C-4*2 . A#3 G-3*4 | . . . . D-3*2 F-3*2 | G-3*6 . .
+line Bass vol=72  G-2*3 G-2 . A#2*3 | C-3*2 . A#2 G-2*4 | . . . . D-3*2 C-3*2 | G-2*6 . .
 line Skank at=02 step=4 gate=1 vol=58  G-4+A#4+D-5 x4 | C-4+D#4+G-4 x4
 end
 pattern Steppers rows=32
@@ -130,7 +131,8 @@ sixteenths between the chops.
 Echo and spring: two machines of Dubwise ("Echo Chamber", "Kicked Tank") on sends that are normally off. Open them with
 automation_write on the cable (target="Skank -> Echo") for one chop, one snare, one horn; let the repeats ring into a
 gap.
-Siren: Raver "Dub Siren" into the echo, rarely.
+Siren: Raver "Dub Siren" into the echo, rarely. A tune of eight bars for Horns "Faraway Trombone" or Keys, once or
+twice.
 Form: 8 bars with everything, then take away: 16 bars drums and bass | skank in and out with throws | 16 bars bass alone
 with the hat | a high-pass sweep over the drums | everything for 8 bars | end in the echo. Swing the hats: op=swing
 amount=57 step=2.
@@ -144,7 +146,7 @@ pattern Pocket rows=32
 hits Drums   C-3  X..X......X..X.. X..X...X..X.....
 hits Drums:2 D-3  ....X..o.o..X..o ....X..o.o..X.oo   ; loud on 2 and 4, the rest ghosts
 hits Drums:3 F#3  XxoxXxoxXxoxXxox                    ; accents on the beat
-line Bass vol=70  E-3*2 . E-3/30 . . E-4/60 . D-4/50 . E-3 . G-3 G#3 . . | E-3*2 . E-3/30 . . . . B-2 . D-3 . E-3/40 . D-3 C#3
+line Bass vol=70  E-2*2 . E-2/30 . . E-3/60 . D-3/50 . E-2 . G-2 G#2 . . | E-2*2 . E-2/30 . . . . B-2 . D-3 . E-3/40 . D-3 C#3
 line Guitar vol=50  . . B-4+D-5+F#5 . . . . B-4+D-5+F#5/70 | . . . B-4+D-5+F#5/30 . B-4+D-5+F#5 . .
 line Clav gate=1 vol=60  . E-4 . . G-4 . E-4 . | . . D-4 E-4 . . . B-3
 end
@@ -152,8 +154,8 @@ end
 Drums: Pads "Dry Seventies". Swing of 53 to 57 (op=swing), kick exactly on time, snare a hair late (delay 08).
 Bass: Roots "Foam and Thumb", Upright "Knuckle Funk"; dead notes (v30), octaves, a hole on the third beat.
 Guitar: Wacka "Tambourine Time", "Slow Foot" (wah). Keyboard: Keys "Funk Sixteenths", "Small Amp Funk", "Muted
-Percussive". Organ in the bridge: Bubble "Funk Comp". Horns: Raver "Funk Punch Horns" on the turnaround, one hit, one
-fall.
+Percussive". Organ in the bridge: Bubble "Funk Comp". Horns "Hits with Falls" or "Ninth Stabs" on the turnaround, one
+hit, one fall.
 Form: 4 bars drums | 8 bars with bass | 16 verse | 8 chorus with horns | 16 verse | 8 bridge on another chord | 2 bars
 drums alone | 16 out. Nothing long but the bridge.
 
@@ -166,7 +168,7 @@ hits Drums   C-3  X.........X..... X.........X..X..
 hits Drums:2 D-3  ....X.......X... ....X..o....X..o
 hits Drums:3 F#3  step=2 XxXxXxXo
 hits Break   D-3  .......o.o.....o                   ; ghosts, or a quiet break below it all
-line Bass vol=70  F#3*10 F#3*6 | A-3*4 . . F#3*2 E-3*4 C#3*4
+line Bass vol=70  F#2*10 F#2*6 | A-2*4 . . F#2*2 E-2*4 C#3*4
 end
 
 Drums: Pads "Break Room", or single hits rendered and driven (Grit "Break sampled fast"). A real break quiet underneath

@@ -5,7 +5,7 @@ use super::song_in::{build, Built};
 use super::song_out::show;
 use crate::Workspace;
 use hum_link::Fake;
-use hum_song::{CableKind, Column, EnvTarget, MachineKind, Note, Song};
+use hum_song::{Blob, CableKind, Column, EnvTarget, MachineKind, Note, PluginRef, Ports, Song};
 
 fn workspace(song: Song) -> Workspace {
     let mut ws = Workspace::new(Box::new(Fake::with_plugins()));
@@ -47,6 +47,21 @@ fn a_song_with_everything_in_it_comes_back_from_its_text_as_the_same_song() {
     assert_eq!(self::text(&mut ws), text, "and its text is the same again");
     assert_eq!(ws.undo().as_deref(), Some("Build"));
     assert_eq!(**ws.song(), song);
+}
+
+/// The text cannot say it, but the song that is open knows it.
+#[test]
+fn a_sampler_says_what_the_text_leaves_out_and_keeps_it() {
+    let mut song = Song::new();
+    let plugin = PluginRef { format: "clap".into(), id: crate::deed::sampler::PLUGIN.into(), name: "Layers".into(), path: String::new() };
+    let ports = Ports { audio_out: vec!["Out".into()], note_in: vec!["Notes".into()], ..Ports::default() };
+    let id = song.add_plugin("Kit", plugin, ports, Vec::new(), (0, 6)).unwrap();
+    song.machine_mut(id).unwrap().state = Some(Blob::from_bytes(b"{}".to_vec()));
+    let mut ws = workspace(song.clone());
+    let text = text(&mut ws);
+    assert!(text.contains("instrument_set with its name"), "{text}");
+    put(&mut ws, &text, true).unwrap_or_else(|why| panic!("{why}\n{text}"));
+    same(&song, ws.song(), &text);
 }
 
 #[test]
