@@ -111,6 +111,72 @@ fn with_the_song_stopped_a_midi_keyboard_types_at_the_cursor_only_while_recordin
     assert_eq!(at(&h).3, 1);
 }
 
+fn strike(h: &mut Stage, key: u8, beat: f64) {
+    let played = Happened::NotePlayed { instrument: BASS, key, velocity: 0.5, beat };
+    h.with(|view, ctx| view.happened(ctx, &played));
+}
+
+#[test]
+fn a_note_for_a_pattern_that_plays_alone_goes_where_it_was_played_and_not_where_the_news_find_it() {
+    let mut h = on_air("");
+    let id = h.session.pattern.unwrap();
+    h.session.record = true;
+    h.fake().status.pattern = Some((id, 9.5));
+    strike(&mut h, 60, 1.0);
+    let off = Happened::NoteReleased { instrument: BASS, key: 60, beat: 1.75 };
+    h.with(|view, ctx| view.happened(ctx, &off));
+    // The pattern has four beats, and goes round.
+    strike(&mut h, 62, 4.0 * 7.0 + 0.5);
+    assert_eq!(text(&h), "02: D-5 01 40\n04: C-5 01 40\n07: ===");
+}
+
+#[test]
+fn a_key_typed_while_recording_goes_to_the_row_that_is_heard() {
+    let mut h = on_air("");
+    let id = h.session.pattern.unwrap();
+    h.session.record = true;
+    (h.fake().status.beat, h.fake().status.ahead) = (1.125, 0.125);
+    h.tap(C);
+    assert_eq!(text(&h), "04: C-4 01\n05: ===");
+    let mut h = on_air("");
+    h.session.record = true;
+    (h.fake().status.pattern, h.fake().status.ahead) = (Some((id, 0.5)), 0.375);
+    h.hold(C);
+    assert_eq!(text(&h), "0F: C-4 01", "it is still heard before it went round");
+}
+
+#[test]
+fn a_chord_played_while_recording_gets_the_columns_that_it_needs_and_notes_that_overlap_do_not() {
+    let mut h = on_air("");
+    h.session.record = true;
+    strike(&mut h, 60, 1.0);
+    strike(&mut h, 64, 1.0);
+    h.now += 0.02;
+    strike(&mut h, 67, 1.0);
+    assert_eq!(text(&h), "04: C-5 01 40  E-5 01 40  G-5 01 40");
+    let mut h = on_air("");
+    h.session.record = true;
+    strike(&mut h, 60, 1.0);
+    h.now += 0.2;
+    strike(&mut h, 62, 1.5);
+    assert_eq!(text(&h), "04: C-5 01 40\n06: D-5 01 40");
+}
+
+#[test]
+fn a_chord_from_a_midi_keyboard_stays_in_the_row_of_the_cursor_while_the_song_stands() {
+    let mut h = stage("");
+    h.session.record = true;
+    for key in [60, 64, 67] {
+        strike(&mut h, key, 0.0);
+        h.now += 0.01;
+        assert_eq!(at(&h), (0, 0, Stop::Note, 1), "on by the step, once");
+    }
+    h.now += 0.2;
+    strike(&mut h, 62, 0.0);
+    assert_eq!(text(&h), "00: C-5 01 40  E-5 01 40  G-5 01 40\n01: D-5 01 40");
+    assert_eq!(at(&h), (0, 0, Stop::Note, 2));
+}
+
 #[test]
 fn a_note_that_the_engine_reports_back_is_not_written_twice() {
     let mut h = stage("");

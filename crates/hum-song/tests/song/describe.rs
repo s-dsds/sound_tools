@@ -69,7 +69,7 @@ fn every_part_of_a_rich_song_is_on_the_page() {
         "sample Vocal from 0.1 s, -3.1 dB, -1.3 semitones, reversed, muted",
         "Vocal: /recordings/vocal.wav, 10.884 s, 1 channel at 44100 Hz, looped, 4 slices",
         "beat 8: Verse",
-        "; muted; bypassed)",
+        "; muted; bypassed; solo)",
     ];
     for part in expected {
         assert!(page.contains(part), "\"{part}\" is not in\n{page}");

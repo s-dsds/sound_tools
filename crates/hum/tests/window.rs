@@ -6,6 +6,7 @@ mod common;
 use common::assistant::{Assistant, PATIENCE};
 use common::{song, Home};
 use hum_screen::{Color, Screen};
+use hum_view_misc::Settings;
 use serde_json::{json, Value};
 use std::process::{Child, Stdio};
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -30,6 +31,9 @@ const S: u8 = 39;
 const X: u8 = 53;
 const ENTER: u8 = 36;
 const INSERT: u8 = 118;
+const F12: u8 = 96;
+const TAB: u8 = 23;
+const RIGHT: u8 = 114;
 
 /// The running program, and what its user sees and does.
 struct Running {
@@ -251,6 +255,31 @@ fn a_song_that_cannot_be_read_leaves_an_empty_one_and_the_switch_keeps_assistant
     let Some(mut hum) = Running::start(&home, &["--no-audio", "broken.hum"]) else { return };
     hum.until_title("Hum - Untitled");
     assert!(!home.path("run/hum/mcp.sock").exists());
+    hum.close();
+    assert_eq!(hum.ended(), 0);
+}
+
+#[test]
+fn without_audio_the_card_of_the_settings_stays_closed_also_when_the_setup_screen_is_used() {
+    let home = Home::new();
+    song::small(&home);
+    std::fs::create_dir_all(home.path("config/hum")).unwrap();
+    let settings = home.write("config/hum/settings", "output = null\nassistants = yes\nsample_rate = 44100\n");
+    let Some(mut hum) = Running::start(&home, &["--no-audio", "small"]) else { return };
+    hum.until_title("Hum - Small");
+    until("the socket is there", || home.path("run/hum/mcp.sock").exists());
+    let mut assistant = Assistant::start(&home, &[]);
+    hum.tap(F12);
+    hum.tap(F12);
+    hum.tap(TAB);
+    hum.tap(RIGHT);
+    until("the other rate is remembered", || Settings::load(&settings).sample_rate == 48_000);
+    std::thread::sleep(Duration::from_millis(300));
+    hum.picture("test-no-audio");
+    // It only says so of a song that plays.
+    let state = call(&mut assistant, 2, "transport", json!({"action": "play"}));
+    assert!(state[0]["text"].as_str().unwrap().contains("No sound card"), "{state}");
+    assistant.close();
     hum.close();
     assert_eq!(hum.ended(), 0);
 }

@@ -51,6 +51,9 @@ fn run(args: &Args) -> Result<(), Stop> {
     let engine = pieces::unready_engine(args, settings.sample_rate);
     let mut app = App::new(Box::new(engine), settings, settings_file);
     let sounds = pieces::settle_places(app.workspace(), Path::new("."))?;
+    if !audio {
+        app.set_without_audio();
+    }
     app.add_pump(Box::new(Start::new(song, audio)));
     app.add_pump(Box::new(Hands::new(audio)));
     app.add_pump(Box::new(Door::new(socket)));

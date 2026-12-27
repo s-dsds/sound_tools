@@ -25,8 +25,15 @@ hum --no-audio               # without a sound card and MIDI devices
 ```
 
 The sound card is chosen on the setup screen: press F12 twice. There are also the MIDI devices to listen to, the
-colours and the size of the letters, folders with more plugins, and the switch that lets assistants in. If the sound
-card cannot be opened, Hum says so in its last line and works without sound.
+colours and the size of the letters, folders with more plugins, and the switch that lets assistants in.
+
+The list of sound cards begins with the default output, which is the right one for most. Then come the sound servers,
+and each output of each card twice, both without other programs beside Hum: "direct" plays only what the card itself
+can do, "with conversions" any rate. Below the line stands all else that the system offers: rate converters, surround, other
+ways to the same cards. Enter opens a card. The screen says which one is open, at what rate, with blocks of how many
+frames, and how many gaps there were in the sound since then; if there are any, take larger blocks. A card that does
+not open leaves its reason there, and the one before goes on. If the card of the last time cannot be opened at the
+start, Hum says so in its last line and works without sound. After `--no-audio` no card is open until you open one.
 
 A song is one file, `NAME.hum`, and the folder `NAME-samples` beside it with the sounds it uses. A folder of its own with
 the file `song.hum` and the folder `samples` is as good. Without a name Hum opens the song you had last. If the window is ever lost while a song has
@@ -85,7 +92,7 @@ one plays meanwhile.
 | Ctrl+Shift+N, Ctrl+Shift+P | Add a note column, a parameter column |
 | Alt+H, Alt+T | Which parts of a column are shown; fold the track |
 | Ctrl+R | Render to a sample |
-| Alt+R | Write what is played into the pattern while it runs |
+| Alt+R | Rec: write what is played into the pattern, see [MIDI keyboards](#midi-keyboards) |
 
 ### Machines and cables (F4)
 
@@ -102,11 +109,18 @@ side shows what is selected: the parameters of a machine, or for a cable its set
 | Alt+C | Connect: choose the other box, Enter |
 | PageUp, PageDown | Go through the cables of the box |
 | Alt+E | Put an effect into the cable |
-| Alt+M, Alt+B | Mute; bypass the effect |
+| Alt+M, Alt+S, Alt+B | Mute; solo; bypass the effect |
 | Tab | To the panel and back. There: Up, Down to a line, Left, Right to change it |
 | Ctrl+Shift+R | Record what passes the box or the cable; again: stop |
 | Delete, Ctrl+Delete | Delete; take an effect out and join its cables |
 | Alt+T | Put all boxes in order, from the sources at the left to the master at the right. They are kept so when machines or cables come and go, until you move a box by hand |
+
+While a machine is solo, only sound that passes through it gets to the master. What feeds it stays, and so do the effects
+behind it: an instrument is heard with its echo, a bus with all that goes into it, an echo without the dry sound beside
+it. With several solos, what passes through any of them is heard. The cables that carry nothing for that are dashed, and
+the names of the machines that are cut off are dim. A muted machine stays silent, solo or not. Machines for notes and
+macros go on as before. Solo is kept in the song and counts when the song is rendered; a render, a measurement or a
+sample of one machine takes no notice of it.
 
 With the mouse: drag a box to move it, drag its edge to connect it, drag the arrow on a sound cable for its gain,
 double-click a box for the plugin's own window. While a plugin's window is in front, the note keys play that plugin, and
@@ -154,6 +168,24 @@ side: time runs down as in a tracker, or to the right.
 | V, Shift+Enter, Y | Add an envelope; a point at the cursor; the shape after it |
 | L, Shift+L | Loop the block or the clip; loop on or off |
 | K, J | Set a marker; go to the next one |
+
+## MIDI keyboards
+
+Hum listens to every MIDI device, also to one that is plugged in later. The setup screen (F12 twice) lists them; Enter or a
+click switches one off, and it stays off the next time. Other programs find Hum as the MIDI port `Hum` and can send to it.
+
+What is played goes to the instrument in hand, with its velocity. Pitch bend, controllers, the pedal and pressure go to the
+same plugin, which does with them what it does; Hum itself does not tie a knob to a controller. To send a keyboard elsewhere,
+add a "MIDI in" machine (F4, Insert) and draw a notes cable from it to an instrument or a note hub: then its notes go there
+and no longer to the instrument in hand. In the panel it can be told to listen to one device only.
+
+With Rec on (Alt+R) the pattern editor writes down what is played:
+
+- While the pattern in view plays, each note goes into the row in which you heard it, on the track of the cursor. If it
+  came later than the row, the delay column says by how much (80 is half a row). Letting go writes a note off. What the
+  buffer of the sound card holds back is taken off; the delay of a sound server or of the loudspeakers is not known to Hum.
+- While nothing plays, a note goes to the cursor, which moves on by the step (Alt+N). The end of a note is not written.
+- Notes that are struck together go into note columns side by side. If the track has too few, new ones are made.
 
 ## Rendering and recording
 

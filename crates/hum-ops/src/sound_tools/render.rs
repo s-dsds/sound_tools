@@ -208,10 +208,13 @@ fn file(ws: &mut Workspace, listen: &Listen, args: &Args, overwrite: bool, loope
         Some(file) => target(ws, &renders, file)?,
         None => pool::free_file(&renders, &usual_name(listen), "wav"),
     };
+    // The stems are the parts of what is heard: who is cut off by a solo is none, and is in none.
+    let mut parts = hum_song::Song::clone(&listen.song);
+    parts.solo_to_mutes();
     let mut wanted: Vec<(PathBuf, Option<(CableId, String)>)> = vec![(base.clone(), None)];
     if stems {
         let stem = base.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
-        wanted.extend(into_master(&listen.song).into_iter().map(|(cable, name)| {
+        wanted.extend(into_master(&parts).into_iter().map(|(cable, name)| {
             (base.with_file_name(format!("{stem} - {}.wav", pool::plain_name(&name))), Some((cable, name)))
         }));
     }
@@ -228,7 +231,7 @@ fn file(ws: &mut Workspace, listen: &Listen, args: &Args, overwrite: bool, loope
             None => listen.sound(ws)?,
             Some((cable, _)) => {
                 let from = listen.song.cable(*cable).map(|cable| cable.from).ok_or("The cable is gone.")?;
-                let small = Arc::new(alone(&listen.song, from));
+                let small = Arc::new(alone(&parts, from));
                 let what = match listen.is_pattern() {
                     true => listen.what.clone(),
                     false => RenderWhat::Range { from: listen.from, to: listen.to },

@@ -85,6 +85,7 @@ fn machine_line(machine: &Machine) -> String {
     }
     parts.extend(machine.muted.then(|| "muted".to_owned()));
     parts.extend(machine.bypassed.then(|| "bypassed".to_owned()));
+    parts.extend(machine.solo.then(|| "solo".to_owned()));
     format!("[{}] {} ({})", machine.id.0, one_line(&machine.name), parts.join("; "))
 }
 
