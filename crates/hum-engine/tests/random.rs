@@ -124,13 +124,12 @@ fn a_song_sounds_as_it_would_from_scratch_however_it_was_edited() {
 fn compare(engine: &mut Engine, song: &Arc<Song>, place: &str) {
     let rendered = hear(engine, &Render { to: 2.0, ..everything(song) });
     let frames = rendered[0].len();
-    let (mut left, mut right) = (vec![0.0; frames], vec![0.0; frames]);
     // Fades of what was edited are over by then.
-    engine.pull(&mut left[..2_000], &mut right[..2_000]);
+    pull(engine, 2_000, &[512]);
     engine.play(Play::Song { from: 0.0 });
-    engine.pull(&mut left, &mut right);
+    let live = pull(engine, frames, &[512]);
     engine.stop();
-    for (live, rendered) in [&left, &right].into_iter().zip(&rendered) {
+    for (live, rendered) in live.iter().zip(&rendered) {
         // A fader that stood elsewhere needs a moment to get to where its envelope begins.
         if let Some(at) = (64..frames).find(|at| (live[*at] - rendered[*at]).abs() > 1e-6) {
             panic!("{place}, frame {at}: {} live and {} rendered\n{song:#?}", live[at], rendered[at]);

@@ -47,14 +47,7 @@ fn real_plugins_sound_the_same_live_in_blocks_of_any_length_as_in_a_render() {
         let mut live = common::engine();
         live.set_song(&song);
         live.play(hum_link::Play::Song { from: 0.0 });
-        let (mut left, mut right) = (vec![0.0; frames], vec![0.0; frames]);
-        let (mut at, mut blocks) = (0, blocks.iter().cycle());
-        while at < frames {
-            let end = (at + blocks.next().unwrap()).min(frames);
-            live.pull(&mut left[at..end], &mut right[at..end]);
-            at = end;
-        }
-        assert_same(&[left, right], &rendered);
+        assert_same(&pull(&mut live, frames, blocks), &rendered);
     }
 }
 

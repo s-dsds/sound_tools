@@ -1,24 +1,31 @@
 //! From the song's machines and cables to what the graph runs.
 
+use crate::late::LATEST;
 use hum_graph::{AudioCable, CableKey, Layout, LayoutError, NodeId, NodeSpec, NoteCable, NoteRule, Plan};
 use hum_link::Point;
 use hum_song::{Cable, CableId, CableKind, EnvTarget, Machine, MachineId, MachineKind, Song};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Set in the names of what stands in a cable. Ids of a song count up from 0 and do not get there.
-const IN_CABLE: u32 = 1 << 31;
+const FADER: u32 = 1 << 31;
+const DELAY: u32 = 1 << 30;
 
 pub(crate) fn node(machine: MachineId) -> NodeId {
     NodeId(machine.0)
 }
 
 pub(crate) fn machine(node: NodeId) -> Option<MachineId> {
-    (node.0 & IN_CABLE == 0).then_some(MachineId(node.0))
+    (node.0 & (FADER | DELAY) == 0).then_some(MachineId(node.0))
 }
 
 /// The fader in a cable whose gain is drawn by an envelope.
 pub(crate) fn fader(cable: CableId) -> NodeId {
-    NodeId(cable.0 | IN_CABLE)
+    NodeId(cable.0 | FADER)
+}
+
+/// What holds the sound in a cable back until that of longer ways has come.
+pub(crate) fn delay(cable: CableId) -> NodeId {
+    NodeId(cable.0 | DELAY)
 }
 
 pub(crate) fn key(cable: CableId) -> CableKey {
@@ -57,9 +64,74 @@ pub(crate) fn upstream(song: &Song, point: Point) -> HashSet<MachineId> {
     found
 }
 
+/// How late sound is on its way through a song, in frames.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Lateness {
+    /// Where it arrives at each machine: that of the longest way there.
+    pub arrives: BTreeMap<MachineId, u32>,
+    /// What it takes the machine to pass it on.
+    pub own: BTreeMap<MachineId, u32>,
+    /// How long it has to wait in a cable to be there with the others.
+    pub waits: BTreeMap<CableId, u32>,
+}
+
+impl Lateness {
+    /// `own` says how late a machine is by itself. One that is bypassed lets the sound through as it comes.
+    pub fn of(song: &Song, is_there: impl Fn(MachineId) -> bool, own: impl Fn(MachineId) -> u32) -> Self {
+        let machines = song.machines.iter().filter(|machine| is_there(machine.id));
+        let own: BTreeMap<MachineId, u32> =
+            machines.map(|machine| (machine.id, if machine.bypassed { 0 } else { own(machine.id).min(LATEST) })).collect();
+        // Muted cables count as well, so that nothing else jumps when they are switched on and off.
+        let cables = || song.cables.iter().filter(|cable| gain(cable).is_some() && is_there(cable.from) && is_there(cable.to));
+        let mut into: HashMap<MachineId, Vec<MachineId>> = HashMap::new();
+        cables().for_each(|cable| into.entry(cable.to).or_default().push(cable.from));
+        fn arrives(
+            machine: MachineId, into: &HashMap<MachineId, Vec<MachineId>>, own: &BTreeMap<MachineId, u32>, found: &mut BTreeMap<MachineId, u32>,
+        ) -> u32 {
+            if let Some(known) = found.get(&machine) {
+                return *known;
+            }
+            // For a loop in a broken song.
+            found.insert(machine, 0);
+            let ways = into.get(&machine).into_iter().flatten();
+            let latest = ways.map(|from| arrives(*from, into, own, found).saturating_add(own[from])).max().unwrap_or(0).min(LATEST);
+            found.insert(machine, latest);
+            latest
+        }
+        let mut found = BTreeMap::new();
+        own.keys().for_each(|machine| _ = arrives(*machine, &into, &own, &mut found));
+        let wait = |cable: &Cable| (cable.id, found[&cable.to].saturating_sub(found[&cable.from].saturating_add(own[&cable.from])));
+        let waits = cables().map(wait).filter(|(_, frames)| *frames > 0).collect();
+        Self { arrives: found, own, waits }
+    }
+
+    /// Of what is heard at a point.
+    pub fn at(&self, song: &Song, point: Point) -> u32 {
+        let of = |machine| {
+            let known = |of: &BTreeMap<MachineId, u32>| of.get(&machine).copied().unwrap_or(0);
+            known(&self.arrives) + known(&self.own)
+        };
+        match point {
+            Point::Master => of(song.master_id()),
+            Point::Machine { machine, .. } => of(machine),
+            Point::Cable(cable) => {
+                song.cable(cable).map_or(0, |found| of(found.from) + self.waits.get(&cable).copied().unwrap_or(0))
+            }
+        }
+    }
+
+    /// The same for the nodes that the song has something to say to.
+    pub fn nodes(&self, song: &Song, faders: &HashSet<CableId>) -> BTreeMap<NodeId, u32> {
+        let machines = self.arrives.iter().map(|(machine, late)| (node(*machine), *late));
+        let faders = song.cables.iter().filter(|cable| faders.contains(&cable.id));
+        let faders = faders.map(|cable| (fader(cable.id), self.arrives.get(&cable.to).copied().unwrap_or(0)));
+        machines.chain(faders).filter(|(_, late)| *late > 0).collect()
+    }
+}
+
 /// `ports` says how many stereo inputs and outputs a machine has, `is_there` which machines take part.
 pub(crate) fn layout(
-    song: &Song, faders: &HashSet<CableId>, is_there: impl Fn(MachineId) -> bool, ports: impl Fn(&Machine) -> (u16, u16),
+    song: &Song, faders: &HashSet<CableId>, late: &Lateness, is_there: impl Fn(MachineId) -> bool, ports: impl Fn(&Machine) -> (u16, u16),
 ) -> Layout {
     let mut nodes: Vec<NodeSpec> = Vec::new();
     for machine in song.machines.iter().filter(|machine| is_there(machine.id)) {
@@ -72,9 +144,15 @@ pub(crate) fn layout(
         let (from, to, muted) = (node(cable.from), node(cable.to), cable.muted);
         match &cable.kind {
             CableKind::Audio { from_port, to_port, gain, pan } => {
-                let wire = AudioCable {
+                let mut wire = AudioCable {
                     key: key(cable.id), from, from_port: *from_port, to, to_port: *to_port, gain: *gain, pan: *pan, muted,
                 };
+                if late.waits.contains_key(&cable.id) {
+                    let delay = delay(cable.id);
+                    nodes.push(NodeSpec::new(delay.0, 1, 1));
+                    audio.push(AudioCable { key: CableKey(delay.0), to: delay, to_port: 0, gain: 1.0, pan: 0.0, muted: false, ..wire });
+                    (wire.from, wire.from_port) = (delay, 0);
+                }
                 if faders.contains(&cable.id) {
                     let fader = fader(cable.id);
                     nodes.push(NodeSpec::new(fader.0, 1, 1));
@@ -180,7 +258,37 @@ mod tests {
 
     fn whole(song: &Song) -> Layout {
         let ports = |machine: &Machine| (machine.ports.audio_in.len() as u16, machine.ports.audio_out.len() as u16);
-        layout(song, &faders(song), |_| true, ports)
+        layout(song, &faders(song), &Lateness::default(), |_| true, ports)
+    }
+
+    #[test]
+    fn sound_that_goes_a_short_way_waits_for_that_which_goes_a_long_one() {
+        let mut b = Builder::new("Late", 120.0);
+        let (synth, bass, drive, limiter) = (b.synth("Synth", &[]), b.synth("Bass", &[]), b.effect("Drive", &[]), b.effect("Limiter", &[]));
+        let dry = b.song.cables_out_of(synth).next().unwrap().id;
+        let into_drive = b.song.connect_audio(synth, drive).unwrap();
+        let bass_out = b.song.cables_out_of(bass).next().unwrap().id;
+        let into_limiter = b.through(drive, limiter);
+        let out = b.song.cables_out_of(limiter).next().unwrap().id;
+        let master = b.song.master_id();
+        let own = |machine| if machine == drive { 30 } else if machine == limiter { 200 } else if machine == bass { 7 } else { 0 };
+        let late = Lateness::of(&b.song, |_| true, own);
+        assert_eq!(late.arrives, BTreeMap::from([(master, 230), (synth, 0), (bass, 0), (drive, 0), (limiter, 30)]));
+        assert_eq!(late.waits, BTreeMap::from([(dry, 230), (bass_out, 223)]));
+        let at = |machine| Point::Machine { machine, port: 0 };
+        let points = [Point::Master, at(limiter), at(drive), at(bass), dry.into(), into_drive.into(), into_limiter.into(), out.into()];
+        assert_eq!(points.map(|point| late.at(&b.song, point)), [230, 230, 30, 7, 230, 0, 30, 230]);
+        // A fader stands behind the delay.
+        assert_eq!(late.nodes(&b.song, &HashSet::from([dry])), BTreeMap::from([(node(master), 230), (node(limiter), 30), (fader(dry), 230)]));
+        let layout = layout(&b.song, &HashSet::from([dry]), &late, |_| true, |_| (1, 1));
+        let way: Vec<_> = layout.audio.iter().filter(|cable| cable.key.0 & !(FADER | DELAY) == dry.0).collect();
+        let ends: Vec<_> = way.iter().map(|cable| (cable.key, cable.from, cable.to)).collect();
+        let (delay, fader) = (delay(dry), fader(dry));
+        let expected =
+            [(CableKey(delay.0), node(synth), delay), (CableKey(fader.0), delay, fader), (key(dry), fader, node(master))];
+        assert_eq!(ends, expected);
+        b.song.machine_mut(limiter).unwrap().bypassed = true;
+        assert_eq!(Lateness::of(&b.song, |_| true, own).at(&b.song, Point::Master), 30);
     }
 
     #[test]

@@ -157,11 +157,11 @@ fn the_song_can_be_played_by_hand() {
     let (mut left, mut right) = ([0.0; 700], [0.0; 700]);
     engine.note_on(1, 60, 0.5);
     engine.pull(&mut left, &mut right);
-    assert_eq!((left[0], left[699]), (0.05, 0.05));
+    assert_eq!((left[LATE - 1], left[LATE], left[699]), (0.0, 0.05, 0.05));
     assert_eq!(engine.level(Point::Machine { machine: gate, port: HELD }), (0.05, 0.05));
     engine.note_off(1, 60);
     engine.pull(&mut left, &mut right);
-    assert_eq!((left[0], left[699]), (0.0, 0.0));
+    assert_eq!((left[LATE - 1], left[LATE], left[699]), (0.05, 0.0, 0.0));
     engine.note_on(1, 60, 0.5);
     engine.hush();
     engine.pull(&mut left, &mut right);
@@ -192,4 +192,27 @@ fn notes_are_seen_on_as_many_cables_as_one_looks_at_one_after_the_other() {
         let seen: Vec<_> = seen.iter().map(|note| (note.key, note.velocity)).collect();
         assert_eq!(seen, [(60, 0.5), (60, 0.0)]);
     }
+}
+
+#[test]
+fn a_value_that_waits_for_late_sound_has_arrived_before_it_is_asked_for() {
+    let mut engine = engine();
+    let mut b = Builder::new("Late", 120.0);
+    // Together they are late by some blocks.
+    let effects: Vec<_> = (0..80).map(|n| add(&mut engine, &mut b, FIXTURE, &format!("Effect {n}"))).collect();
+    for pair in effects.windows(2) {
+        b.through(pair[0], pair[1]);
+    }
+    // Of a value that a cable brings only the plugin can tell.
+    let knobs = b.song.add_machine("Knobs", MachineKind::Macro, (0, 0)).unwrap();
+    let (knob, gain) = (ParamTarget { machine: knobs, param: 0 }, ParamTarget { machine: effects[79], param: GAIN });
+    b.song.connect_control(knob, gain, Transfer::identity()).unwrap();
+    let mut song = b.build();
+    engine.set_song(&Arc::new(song.clone()));
+    assert_eq!(engine.latency() as usize, 80 * LATE);
+    engine.set_param(knob, 0.25);
+    assert_eq!(engine.param_now(gain), Some(0.5));
+    engine.set_param(knob, 0.75);
+    engine.capture(&mut song);
+    assert_eq!(song.machine(gain.machine).unwrap().param(GAIN).unwrap().value, 1.5);
 }
