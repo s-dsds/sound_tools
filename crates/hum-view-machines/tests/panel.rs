@@ -455,3 +455,28 @@ fn a_held_key_goes_on_changing_the_value() {
     }
     assert!((value(&h, synth, 1) - 0.55).abs() < 1e-9);
 }
+
+#[test]
+fn of_a_long_place_the_name_of_what_is_moved_is_never_cut() {
+    let Small { mut song, echo, knobs, knob_echo, .. } = small();
+    song.rename_machine(echo, "Dubwise").unwrap();
+    let machine = song.machine_mut(echo).unwrap();
+    machine.params[1] = param(1, "Tape Echo with a long name", "Echo Time", 0.5);
+    let mut h = on_cable(song.clone(), knob_echo);
+    assert!(h.shows("Echo Time") && h.shows("Dubwise  Tape"), "{}", h.text());
+    let mut other = on_machine(song.clone(), knobs);
+    assert!(other.shows("→ Dubwise Echo Time"), "{}", other.text());
+    song.rename_machine(echo, "Dubwise of the second kind").unwrap();
+    let mut longer = on_machine(song, knobs);
+    assert!(longer.shows("… Echo Time"), "{}", longer.text());
+}
+
+#[test]
+fn a_cable_with_notes_says_by_how_much_it_transposes() {
+    let Small { mut song, hub, hub_synth, .. } = small();
+    let cable = song.cables.iter_mut().find(|c| c.id == hub_synth).unwrap();
+    let CableKind::Notes { rule, .. } = &mut cable.kind else { panic!() };
+    rule.transpose = 12;
+    let mut h = on_machine(song, hub);
+    assert!(h.shows(", +12"), "{}", h.text());
+}

@@ -63,6 +63,10 @@ fn beside(song: &Song, machine: MachineId, rows: i32) -> (i32, i32) {
     plane::free_place(song, (place.0, place.1 + rows))
 }
 
+fn takes_notes(song: &Song, id: MachineId) -> bool {
+    song.machine(id).is_some_and(|m| !m.ports.note_in.is_empty())
+}
+
 impl MachinesView {
     pub(crate) fn add(&mut self, ctx: &mut Ctx, new: &New, into: Option<CableId>) {
         match new {
@@ -71,6 +75,7 @@ impl MachinesView {
                 let base = self.base(ctx);
                 let near = if let crate::Selected::Machine(id) = base { id } else { ctx.song().master().id };
                 let kind = kind.clone();
+                let mut number = None;
                 let made = ctx.edit("Add a machine", |song| {
                     let place = beside(song, near, -9);
                     let tape = kind == MachineKind::Tape;
@@ -78,8 +83,15 @@ impl MachinesView {
                     if tape {
                         song.connect_audio(id, song.master_id())?;
                     }
+                    // Patterns and the keys play a hub by its number, like any instrument.
+                    if takes_notes(song, id) {
+                        number = Some(graph::new_number(song, id)?);
+                    }
                     Ok(id)
                 });
+                if let Some(number) = number.filter(|_| made.is_some()) {
+                    ctx.session.instrument = number;
+                }
                 self.added(ctx, made);
             }
         }

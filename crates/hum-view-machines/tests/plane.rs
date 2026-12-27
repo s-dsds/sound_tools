@@ -137,7 +137,11 @@ fn each_of_hums_own_machines_can_be_added() {
         let machine = h.song().machine(id).unwrap().clone();
         match name {
             "macro" => assert_eq!((machine.kind, machine.params.len() >= 4), (MachineKind::Macro, true)),
-            "note hub" => assert_eq!((machine.ports.note_in.len(), machine.ports.note_out.len()), (1, 1)),
+            "note hub" => {
+                assert_eq!((machine.ports.note_in.len(), machine.ports.note_out.len()), (1, 1));
+                assert_eq!(h.song().instruments.iter().map(|i| (i.number, i.machine)).collect::<Vec<_>>(), [(1, id)], "patterns can play it");
+                assert_eq!(h.session.instrument, 1);
+            }
             "midi in" => assert_eq!(machine.ports.note_out.len(), 1),
             _ => assert_eq!(wiring(&h), ["Tape>Master sound"]),
         }
