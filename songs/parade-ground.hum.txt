@@ -14,21 +14,22 @@
 @song_set title="Parade Ground" bpm=126 volume=0dB markers="b1 Cadence\nb5 Fall in\nb9 Tune\nb25 Minor strain\nb33 Trombone\nb45 Drums and bass\nb53 Tune again\nb69 Tag\nb72 Last chord"
 
 # Drums, double bass, guitar, organ, a trumpet, a tenor and a trombone, and a second trombone chair for the solo. All of
-# it dry; Room is a small room for the horns, Square is what comes back from the barracks wall.
+# it dry; Doghouse is the equaliser and compressor of the bass; Room is a small room for the horns, Square is what comes back from the barracks wall.
 @machine_add
-Desk type=Strip sound="Clean Master" to="Master gain=0dB"
+Desk type=Strip sound="Clean Master" "Colour On"=On "Colour Shape"=Tape "Colour Drive"=6dB "Limiter Drive"=5.5dB to="Master gain=0dB"
 Room type=Dubwise sound="Small Room" to="Desk gain=-2dB"
 Square type=Dubwise sound="Tiled Stairs" to="Desk gain=-4dB"
-Drums type=Pads sound="Dry Seventies" to="Desk gain=-1dB"
-Bass type=Upright sound="Velvet Walker (Open Mic)" Legato=Off to="Desk gain=-5dB"
-Skank type=Offbeat sound="Sixty-Four (Bright)" to="Desk gain=-10dB pan=-0.35"
-Organ type=Bubble sound="The Bubble" Velocity=60% to="Desk gain=-16dB pan=0.35"
+Drums type=Pads sound="Dry Seventies" "Pad 1 Decay"=65% "Pad 1 Level"=-1dB "Pad 2 Level"=8dB "Pad 3 Level"=1dB to="Desk gain=+1.5dB, Square gain=off"
+Bass type=Upright sound="Velvet Walker (Open Mic)" Legato=Off to=Doghouse
+Doghouse type=Strip High-pass="24 dB" "High-pass Freq"=34Hz "Low Freq"=75Hz "Low Gain"=-2.5dB "High Mid Freq"=1100Hz "High Mid Gain"=5dB "Compressor On"=On Threshold=-22dB Ratio=2.5 Attack=18ms Release=110ms to="Desk gain=-1.5dB"
+Skank type=Offbeat sound="Sixty-Four (Bright)" to="Desk gain=-7dB pan=-0.35"
+Organ type=Bubble sound="The Bubble" Velocity=60% to="Desk gain=-10dB pan=0.35"
 Section type=note_hub
-Trumpet type=Horns sound="Trumpet" to="Desk gain=-10dB pan=-0.12, Room gain=-15dB, Square gain=off"
-Tenor type=Horns sound="Tenor Saxophone" to="Desk gain=-11dB pan=-0.3, Room gain=-15dB"
-Trombone type=Horns sound="Trombone" to="Desk gain=-10dB pan=0.3, Room gain=-15dB"
-Soloist type=Horns sound="Trombone Melody" to="Desk gain=-7dB, Room gain=-16dB"
-Baton type=macro knobs="Lungs, Gesture"
+Trumpet type=Horns sound="Trumpet" to="Desk gain=-8dB pan=-0.12, Room gain=-14dB, Square gain=off"
+Tenor type=Horns sound="Tenor Saxophone" to="Desk gain=-8dB pan=-0.3, Room gain=-14dB"
+Trombone type=Horns sound="Trombone" to="Desk gain=-8dB pan=0.3, Room gain=-14dB"
+Soloist type=Horns sound="Trombone Melody" to="Desk gain=-4.5dB, Room gain=-14dB"
+Baton type=macro knobs="Lungs, Gesture, Breath"
 
 # One line of notes, two octaves of brass.
 @cable_set
@@ -48,6 +49,11 @@ Organ.Drive 0%=12% 100%=48%
 Trumpet.Articulation 0%=Plain 100%=Swell
 Tenor.Articulation 0%=Plain 100%=Swell
 Trombone.Articulation 0%=Plain 100%=Swell
+# Breath: the phrase itself, up to its top note and down again; the trumpet moves most.
+@modulation_set source=Baton.Breath value=70%
+Trumpet.Breath 0%=62% 100%=100%
+Tenor.Breath 0%=70% 100%=100%
+Trombone.Breath 0%=70% 100%=100%
 
 # DRUMS. Columns: kick, side stick, snare, hats, open hat, cymbals, toms. Kick and stick fall together on two and four.
 
@@ -178,7 +184,7 @@ hits Drums C-3 at=00 to=40 once  9...8...9...8... 9...8...9...8... 9...9...9....
 hits Drums C-3 at=40 to=50 once  ............X...
 hits Drums:2 C#3 at=00 to=40 once  ....9.......9... ....9.......9... ....9........... ................
 hits Drums:3 D-3 B=D-3/2C/Q23 b=D-3/18/Q23 L=D-3/50/Q23 f=D-3/70/Q83 at=00 to=40 once  ....6.......6... ....6..3....7.35 ....7...6463.799 ........bbbbbbbb
-hits Drums:3 D-3 B=D-3/2C/Q23 b=D-3/18/Q23 L=D-3/50/Q23 f=D-3/70/Q83 at=40 to=50 once  BBBBBBBBLLLLX...
+hits Drums:3 D-3 B=D-3/2C/Q23 b=D-3/18/Q23 L=D-3/50/Q23 f=D-3/70/Q83 at=40 to=50 once  BBBBBBLL....X...
 hits Drums:4 F#3 p=G#3/38 at=00 to=40 once  4.72347.4.72347. 4.72347.4.72347. 4.72347......... ................
 hits Drums:6 C#4 R=D#4/58 r=D#4/40 q=D#4/28 at=00 to=40 once  X............... 8............... ................ X...............
 hits Drums:6 C#4 R=D#4/58 r=D#4/40 q=D#4/28 at=40 to=50 once  ............9...
@@ -248,7 +254,7 @@ line Bass step=1 at=E0 to=100 once  C-3/65 . . . D#3/5C . . . F-3/61 . . . A-3/5
 @pattern_write pattern="Bass Tag" rows=80
 line Bass step=1 at=00 to=20 once  C-3/6A . . . D#3/5B . . . F-3/65 . . . A-3/5A . . . | D-3/6A . . . F-3/5B . . . G-3/68 . . . B-3/5D . . .
 line Bass step=1 at=20 to=40 once  C-4/6F . . . G-3/60 . . . F-3/60 . F-3/5C . A-3/60 . . . | A#2/6E . . . . . . . . . . . . . . .
-line Bass step=1 at=40 to=50 once  === . . . . . . . A#2/5E . . . . . . .
+line Bass step=1 at=40 to=50 once  === . . . . . . . . . . . A#2/56 . . .
 @pattern_edit pattern="Bass Tag" op=swing amount=56 step=2 columns=["Bass"]
 @pattern_edit pattern="Bass Tag" op=humanize amount=5 delay=6 seed=8 columns=["Bass"]
 
@@ -313,7 +319,7 @@ line Skank step=1 at=E0 to=100 once  . . C-5+D#5+G-5/54 . . . C-5+D#5+G-5/5B . .
 @pattern_write pattern="Guitar Tag" rows=80
 line Skank step=1 at=00 to=20 once  . . C-5+D#5+G-5/5B . . . C-5+D#5+G-5/62 . . . A-4+D#5+F-5/54 . . . A-4+D#5+F-5/63 . | . . A-4+D-5+F-5/5A . . . A-4+D-5+F-5/63 . . . B-4+D-5+F-5/56 . . . B-4+D-5+F-5/62 B-4+D-5+F-5/44
 line Skank step=1 at=20 to=30 once  . . C-5+D#5+G-5/57 . . . C-5+D#5+G-5/64 . . . A-4+D#5+F-5/5D A-4+D#5+F-5/3F . . A-4+D#5+F-5/62 A-4+D#5+F-5/44
-line Skank step=1 at=30 to=50 once  A#4+D-5+F-5/70
+line Skank step=1 at=30 to=50 once  A#4+D-5+F-5/70 . . . . . . . . . . . . . . . | . . . . . . . . . . . . A#4+D-5+F-5/78
 
 @pattern_edit pattern="Guitar Tag" op=swing amount=55 step=2 columns=["Skank"]
 @pattern_edit pattern="Guitar Tag" op=humanize amount=7 delay=8 seed=8 columns=["Skank"]
@@ -412,6 +418,10 @@ line Section step=1 at=A0 to=C0 once  F-6/70 . . . . === D-6/68 === A#5/5D . . =
 line Section step=1 at=C0 to=E0 once  A#5/74 . . . . === A#5/6B === D-6/5E . . === F-6/5F . . === | G-6/6C . . . . === A#6/70 === G-6/66 . . === F-6/66 . . ===
 line Section step=1 at=E0 to=100 once  D#6/6D . . === D-6/67 === C-6/69 === . . A-5/65 === C-6/5F . . === | A#5/68 . . === . . A#5/79 === . . . . . . . .
 line Baton.Gesture step=1 at=80 to=A0 once  63% . . 0% . . . . . . . . . . . . 63% . . 0%
+curve Baton.Breath 00=50% 0C=72% 10=90% 18=55% 20=70% 2C=45% 30=50% 3E=78%
+curve Baton.Breath 40=58% 4C=78% 52=100% 5E=60% 62=85% 70=72% 74=40% 7F=70%
+curve Baton.Breath 80=60% 88=95% 8F=65% 90=70% 98=100% 9F=60% A0=80% AF=55% B0=70% BA=95% BF=70%
+curve Baton.Breath C0=62% CC=80% D2=100% DE=80% E0=88% EE=70% F0=85% FF=70%
 @pattern_edit pattern="Horns Tune 1" op=swing amount=56 step=2 columns=["Section"]
 @pattern_edit pattern="Horns Tune 1" op=humanize amount=5 delay=9 seed=4 columns=["Section"]
 
@@ -430,38 +440,42 @@ line Trumpet step=1 at=60 to=80 once  E-6/7A . . . . === E-6/7A . . === E-6/7A .
 line Tenor step=1 at=60 to=80 once  A#5/7A . . . . === A#5/7A . . === G-5/7A . . . . === | A-5/7A . . . . === . . . . . . . . . .
 line Trombone step=1 at=60 to=80 once  C-5/7A . . . . === C-5/7A . . === C-5/7A . . . . === | F-4/7A . . . . === . . . . . . A#3/6A === C-4/73 ===
 line Baton.Gesture step=1 at=70 to=80 once  38% . . . . . 0%
+curve Baton.Breath 00=80% 0A=100% 0F=75% 20=80% 2A=100% 30=90% 40=85% 4A=100% 50=70% 58=95% 5F=65% 60=90% 70=60% 75=100% 7F=80%
 @pattern_edit pattern="Horns Minor" op=swing amount=56 step=2 columns=["Section","Trumpet","Tenor","Trombone"]
 @pattern_edit pattern="Horns Minor" op=humanize amount=5 delay=8 seed=5 columns=["Section","Trumpet","Tenor","Trombone"]
 
-# TROMBONE. Twelve bars. Beside the notes stands how he takes them: a scoop up, a growl at the top, a fall.
+# TROMBONE. Twelve bars. Beside the notes stands how he takes them: a scoop up, a growl at the top, a fall;
+# and his breath, drawn over the phrases.
 
 @pattern_write pattern="Trombone Solo" rows=192
-line Soloist step=1 at=00 to=20 once  === . F-4/5C . A#4/5E . C-5/5C . D-5/5C . . . . . C-5/60 . | A#4/63 . . . G-4/57 . F-4/60 . . . === . . . . .
-line Soloist step=1 at=20 to=40 once  === . F-4/5C . A#4/5F . C-5/62 . D-5/5F . F-5/74 . . . . . | F-5/63 . D-5/60 . C-5/5C . A#4/65 . G#4/59 . . . === . . .
-line Soloist step=1 at=40 to=60 once  G-4/6F . . . . . A#4/5D . D#5/6E . . . . . . . | D#5/64 . F-5/67 . D#5/5F . C-5/61 . A#4/62 . . . G-4/5C . . .
-line Soloist step=1 at=60 to=80 once  F-4/67 . . . === . D-5/72 . === . D-5/66 . C-5/62 . A#4/65 . | B-4/67 . D-5/63 . F-5/5D . G-5/7A . . . . . F-5/62 . D-5/67 .
-line Soloist step=1 at=80 to=A0 once  D#5/6B . . . . . D-5/65 . C-5/64 . G-4/66 . D#4/5E . G-4/65 . | A-4/6E . C-5/64 . D#5/5F . F-5/77 . . . . . D#5/64 . C-5/6A .
-line Soloist step=1 at=A0 to=C0 once  D-5/7A . . . . . . . A#4/60 . . . === . . . | === . F-4/65 . F-4/62 . G-4/68 . A-4/61 . === . C-5/62 === . .
-line Soloist.Articulation step=1 at=00 to=10 once  Plain . . . . . . . Scoop . . . . . Plain
-line Soloist.Articulation step=2 at=28 to=30 once  . Scoop . .
-line Soloist.Articulation step=2 at=30 to=40 once  Plain
-line Soloist.Articulation step=2 at=40 to=60 once  . . . . Scoop . . . | Plain
-line Soloist.Articulation step=2 at=70 to=80 once  . . . Growl . . Plain
-line Soloist.Articulation step=2 at=90 to=B0 once  . . . Growl . . Plain . | Fall . . . Plain
+line Soloist step=1 at=00 to=20 once  === . F-4/5C . A#4/5E . C-5/5C === D-5/5C . . . . === C-5/60 . | A#4/63 . . === G-4/57 . F-4/60 . . === . . . . . .
+line Soloist step=1 at=20 to=40 once  === . F-4/5C === A#4/5F === C-5/62 . D-5/5F === F-5/74 . . . . === | F-5/63 === D-5/60 === C-5/5C . A#4/65 . G#4/59 . . === . . . .
+line Soloist step=1 at=40 to=60 once  G-4/6F . . . . === A#4/5D === D#5/6E . . . . . . === | D#5/64 === F-5/67 . D#5/5F === C-5/61 . A#4/62 . . === G-4/5C . . ===
+line Soloist step=1 at=60 to=80 once  F-4/67 . . === . . D-5/72 === . . D-5/66 === C-5/62 . A#4/65 === | B-4/67 . D-5/63 . F-5/5D === G-5/7A . . . . === F-5/62 . D-5/67 ===
+line Soloist step=1 at=80 to=A0 once  D#5/6B . . . . === D-5/65 . C-5/64 === G-4/66 . D#4/5E . G-4/65 === | A-4/6E . C-5/64 . D#5/5F === F-5/77 . . . . === D#5/64 === C-5/6A ===
+line Soloist step=1 at=A0 to=C0 once  D-5/7A . . . . . . === . . . . . . . . | === . F-4/65 === F-4/61 === G-4/66 . A-4/64 === . . C-5/61 === . .
+line Soloist.Articulation step=1 at=00 to=20 once  Plain . . . . . . Scoop . . Plain
+line Soloist.Articulation step=1 at=20 to=40 once  . . . . . . . . . Scoop . . Plain
+line Soloist.Articulation step=1 at=40 to=60 once  . . . . . . . Scoop . . . Plain
+line Soloist.Articulation step=1 at=60 to=80 once  . . . . . . . . . . . . . . . . . . . . . Growl . . . . . Plain
+line Soloist.Articulation step=1 at=80 to=A0 once  . . . . . . . . . . . . . . . . . . . . . Growl . . . . . Plain . . . Fall
+line Soloist.Articulation step=1 at=A0 to=C0 once  . . . . . . . . . . . . . . . Plain
+curve Soloist.Breath 00=66% 08=84% 0E=76% 18=62% 22=72% 2C=94% 30=86% 3A=66% 40=72% 4A=96% 50=88% 5E=66%
+curve Soloist.Breath 60=74% 70=84% 78=100% 80=88% 8E=70% 90=82% 98=100% A6=92% A7=70% B2=78% BF=90%
 @pattern_edit pattern="Trombone Solo" op=swing amount=57 step=2 columns=["Soloist"]
 @pattern_edit pattern="Trombone Solo" op=humanize amount=6 delay=22 seed=6 columns=["Soloist"]
 
 # Trumpet and tenor behind him, from the fifth bar: two short breaths a bar.
 
 @pattern_write pattern="Horns Behind" rows=192
-line Trumpet step=1 at=40 to=60 once  === . . . . . A#5/3D === . . A#5/45 . . === . . | === . . . . . A#5/45 === . . C-6/3F . . === . .
-line Trumpet step=1 at=60 to=80 once  === . . . . . A#5/4B === . . D-6/42 . . === . . | === . . . . . B-5/48 === . . B-5/4E . . === . .
-line Trumpet step=1 at=80 to=A0 once  === . . . . . C-6/50 === . . C-6/4F . . === . . | === . . . . . C-6/4F === . . D#6/4D . . === . .
-line Trumpet step=1 at=A0 to=C0 once  === . . . . . D-6/54 === . . D-6/4F . . === . . | C-6/57 === . . C-6/51 === . . === . . . . . . .
-line Tenor step=1 at=40 to=60 once  === . . . . . G-5/3B === . . G-5/3F . . === . . | === . . . . . G-5/46 === . . G-5/45 . . === . .
-line Tenor step=1 at=60 to=80 once  === . . . . . F-5/46 === . . F-5/48 . . === . . | === . . . . . F-5/49 === . . F-5/46 . . === . .
-line Tenor step=1 at=80 to=A0 once  === . . . . . G-5/4E === . . G-5/4C . . === . . | === . . . . . F-5/52 === . . A-5/54 . . === . .
-line Tenor step=1 at=A0 to=C0 once  === . . . . . F-5/52 === . . A#5/54 . . === . . | A-5/5C === . . A-5/51 === . . === . . . . . . .
+line Trumpet step=1 at=40 to=60 once  === . . . . . A#5/3E === . . A#5/3D . . === . . | === . . . . . A#5/48 === . . C-6/45 . . === . .
+line Trumpet step=1 at=60 to=80 once  === . . . . . A#5/42 === . . D-6/4B . . === . . | === . . . . . B-5/45 === . . B-5/48 . . === . .
+line Trumpet step=1 at=80 to=A0 once  === . . . . . C-6/51 === . . C-6/50 . . === . . | === . . . . . C-6/52 === . . D#6/4F . . === . .
+line Trumpet step=1 at=A0 to=C0 once  === . . . . . D-6/50 === . . D-6/54 . . === . . | C-6/56 === . . C-6/4F === . . === . . . . . . .
+line Tenor step=1 at=40 to=60 once  === . . . . . G-5/3F === . . G-5/3B . . === . . | === . . . . . G-5/42 === . . G-5/46 . . === . .
+line Tenor step=1 at=60 to=80 once  === . . . . . F-5/48 === . . F-5/46 . . === . . | === . . . . . F-5/4B === . . F-5/49 . . === . .
+line Tenor step=1 at=80 to=A0 once  === . . . . . G-5/49 === . . G-5/4E . . === . . | === . . . . . F-5/4F === . . A-5/52 . . === . .
+line Tenor step=1 at=A0 to=C0 once  === . . . . . F-5/57 === . . A#5/52 . . === . . | A-5/5B === . . A-5/54 === . . === . . . . . . .
 @pattern_edit pattern="Horns Behind" op=swing amount=56 step=2 columns=["Trumpet","Tenor"]
 @pattern_edit pattern="Horns Behind" op=humanize amount=6 delay=8 seed=7 columns=["Trumpet","Tenor"]
 
@@ -469,49 +483,57 @@ line Tenor step=1 at=A0 to=C0 once  === . . . . . F-5/52 === . . A#5/54 . . === 
 # trumpet and walking against it where the tune holds a note.
 
 @pattern_write pattern="Horns Tune 2" rows=256
-line Trumpet step=1 at=00 to=20 once  A#5/6E . . . . === A#5/6A === D-6/68 . . === F-6/67 . . === | G-6/7A . . . . === F-6/6C === D-6/6B . . . . === . .
-line Trumpet step=1 at=20 to=40 once  D#6/6E . . === D-6/65 === C-6/6C . . . . === . . C-6/6A === | F-5/6F . . . . === G-5/69 === A-5/68 === C-6/6C === D#6/75 . . ===
-line Trumpet step=1 at=40 to=60 once  A#5/71 . . . . === A#5/69 === D-6/66 . . === F-6/67 . . === | G-6/73 . . . . === A#6/7A === G-6/6B . . === F-6/63 === D-6/6C ===
-line Trumpet step=1 at=60 to=80 once  . . D#6/7A . . === D-6/6A === C-6/67 . . === A-5/6C . . === | A#5/70 . . . . === . . . . F-6/6C === G-6/64 === A-6/7A ===
-line Trumpet step=1 at=80 to=A0 once  A#6/7A . . . . . . . . === G-6/6C === D#6/64 . . === | F#6/7A . . . . . . . . === F-6/6D === D#6/6B . . ===
-line Trumpet step=1 at=A0 to=C0 once  F-6/76 . . . . === D-6/6F === A#5/6D . . === D-6/6A . . === | E-6/71 . . === C-6/6E === E-6/6B === D#6/7A . . === C-6/69 === A-5/70 ===
-line Trumpet step=1 at=C0 to=E0 once  A#5/74 . . . . === A#5/73 === D-6/69 . . === F-6/66 . . === | G-6/76 . . . . === A#6/7A === G-6/66 . . === F-6/6A . . ===
-line Trumpet step=1 at=E0 to=100 once  D#6/73 . . === D-6/6D === C-6/6E === . . A-5/6D === C-6/69 . . === | A#5/76 . . === . . A#5/74 === B-5/6C === . . B-5/77 . . ===
-line Tenor step=1 at=00 to=20 once  F-5/6E . . . . === F-5/61 === A#5/5B . . === D-6/5A . . === | D-6/6E . . . . === D-6/66 === A#5/65 . . . . === . .
-line Tenor step=1 at=20 to=40 once  C-6/67 . . === A#5/60 === G-5/65 . . . . === . . G-5/68 === | C-5/6B . . . . === D#5/65 === F-5/63 === A-5/67 === C-6/6D . . ===
-line Tenor step=1 at=40 to=60 once  F-5/6B . . . . === F-5/65 === A#5/5C . . === D-6/63 . . === | D-6/6C . . . . === D-6/68 === D-6/5E . . === A#5/5F === G-5/62 ===
-line Tenor step=1 at=60 to=80 once  . . C-6/72 . . === A#5/62 === A-5/5C . . === F-5/63 . . === | F-5/6D . . . . === . . . . D-6/63 === D#6/60 === F-6/74 ===
-line Tenor step=1 at=80 to=A0 once  D#6/7A . . . . . . . . === D#6/68 === A#5/64 . . === | D#6/7A . . . . . . . . === C-6/6B === A#5/66 . . ===
-line Tenor step=1 at=A0 to=C0 once  D-6/6C . . . . === A#5/6B === F-5/67 . . === A#5/66 . . === | C-6/68 . . === G-5/67 === C-6/69 === A-5/6D . . === A-5/5F === F-5/6C ===
-line Tenor step=1 at=C0 to=E0 once  F-5/73 . . . . === F-5/66 === A#5/60 . . === D-6/61 . . === | D-6/6F . . . . === D-6/7A === D-6/63 . . === A#5/61 . . ===
-line Tenor step=1 at=E0 to=100 once  C-6/72 . . === A#5/68 === G-5/66 === . . F-5/6D === A-5/67 . . === | F-5/71 . . === . . F-5/6C === F-5/6A === . . F-5/77 . . ===
-line Trombone step=1 at=00 to=20 once  A#4/72 . . . . === A#4/63 === D-5/64 . . === F-5/62 . . === | G-5/72 . . . . === F-5/66 === D-5/6B . . . . === . .
-line Trombone step=1 at=20 to=40 once  G-4/71 . . . . . . === G-4/61 === A#4/64 === C-5/5F . . === | A-4/71 . . . . === F-4/63 === F-4/63 === F-4/64 === D#5/72 . . ===
-line Trombone step=1 at=40 to=60 once  A#4/71 . . . . === A#4/69 === D-5/68 . . === F-5/5F . . === | G-5/75 . . . . === G-5/68 === G-5/65 . . === F-5/66 === D-5/6C ===
-line Trombone step=1 at=60 to=80 once  . . G-4/76 . . === G-4/68 === F-4/6A . . === D#4/61 . . === | D-4/74 . . . . === . . . . A#4/6B === C-5/61 === D-5/79 ===
-line Trombone step=1 at=80 to=A0 once  . . A#3/6C === D#4/6B . . === G-4/65 . . === A#4/6B . . === | . . A#3/6B === D#4/67 . . === F#4/6B . . === A#4/62 . . ===
-line Trombone step=1 at=A0 to=C0 once  D-5/77 . . . . === A#4/6D === F-4/66 . . === D-4/6B . . === | C-4/6F . . === E-4/68 === G-4/6C === F-4/79 . . === A-4/65 === C-5/6B ===
-line Trombone step=1 at=C0 to=E0 once  A#4/75 . . . . === A#4/6D === D-5/6C . . === F-5/66 . . === | G-5/79 . . . . === G-5/7A === D-5/69 . . === D-5/67 . . ===
-line Trombone step=1 at=E0 to=100 once  G-4/72 . . === G-4/6E === D#4/6F === . . F-4/70 === D#4/68 . . === | D-4/70 . . === . . D-4/6C === G-4/6B === . . G-4/79 . . ===
+line Trumpet step=1 at=00 to=20 once  A#5/70 . . . . === A#5/65 === D-6/66 . . === F-6/68 . . === | G-6/7A . . . . === F-6/6B === D-6/6D . . . . === . .
+line Trumpet step=1 at=20 to=40 once  D#6/6F . . === D-6/66 === C-6/6E . . . . === . . C-6/67 === | F-5/74 . . . . === G-5/66 === A-5/65 === C-6/6C === D#6/76 . . ===
+line Trumpet step=1 at=40 to=60 once  A#5/74 . . . . === A#5/68 === D-6/65 . . === F-6/66 . . === | G-6/75 . . . . === A#6/78 === G-6/68 . . === F-6/6B === D-6/67 ===
+line Trumpet step=1 at=60 to=80 once  . . D#6/7A . . === D-6/6E === C-6/66 . . === A-5/67 . . === | A#5/79 . . . . === . . . . F-6/67 === G-6/68 === A-6/76 ===
+line Trumpet step=1 at=80 to=A0 once  A#6/7A . . . . . . . . === G-6/71 === D#6/68 . . === | F#6/7A . . . . . . . . === F-6/6E === D#6/69 . . ===
+line Trumpet step=1 at=A0 to=C0 once  F-6/79 . . . . === D-6/6D === A#5/6B . . === D-6/6D . . === | E-6/72 . . === C-6/69 === E-6/72 === D#6/75 . . === C-6/6C === A-5/6D ===
+line Trumpet step=1 at=C0 to=E0 once  A#5/7A . . . . === A#5/6B === D-6/6F . . === F-6/69 . . === | G-6/73 . . . . === A#6/7A === G-6/6A . . === F-6/66 . . ===
+line Trumpet step=1 at=E0 to=100 once  D#6/73 . . === D-6/6B === C-6/71 === . . A-5/6E === C-6/69 . . === | A#5/71 . . === . . A#5/72 === B-5/70 === . . B-5/7A . . ===
+line Tenor step=1 at=00 to=20 once  F-5/68 . . . . === F-5/65 === A#5/5D . . === D-6/5B . . === | D-6/68 . . . . === D-6/65 === A#5/67 . . . . === . .
+line Tenor step=1 at=20 to=40 once  C-6/68 . . === A#5/5F === G-5/69 . . . . === . . G-5/60 === | C-5/71 . . . . === D#5/62 === F-5/61 === A-5/67 === C-6/71 . . ===
+line Tenor step=1 at=40 to=60 once  F-5/6D . . . . === F-5/62 === A#5/61 . . === D-6/5C . . === | D-6/71 . . . . === D-6/63 === D-6/64 . . === A#5/5E === G-5/63 ===
+line Tenor step=1 at=60 to=80 once  . . C-6/71 . . === A#5/64 === A-5/5E . . === F-5/5C . . === | F-5/71 . . . . === . . . . D-6/64 === D#6/5F === F-6/72 ===
+line Tenor step=1 at=80 to=A0 once  D#6/7A . . . . . . . . === D#6/66 === A#5/64 . . === | D#6/7A . . . . . . . . === C-6/65 === A#5/67 . . ===
+line Tenor step=1 at=A0 to=C0 once  D-6/74 . . . . === A#5/63 === F-5/67 . . === A#5/67 . . === | C-6/6F . . === G-5/60 === C-6/6B === A-5/73 . . === A-5/5F === F-5/63 ===
+line Tenor step=1 at=C0 to=E0 once  F-5/76 . . . . === F-5/6A === A#5/62 . . === D-6/60 . . === | D-6/6E . . . . === D-6/74 === D-6/68 . . === A#5/63 . . ===
+line Tenor step=1 at=E0 to=100 once  C-6/6A . . === A#5/6A === G-5/6C === . . F-5/66 === A-5/69 . . === | F-5/6F . . === . . F-5/6D === F-5/68 === . . F-5/78 . . ===
+line Trombone step=1 at=00 to=20 once  A#4/72 . . . . === A#4/69 === D-5/5F . . === F-5/64 . . === | G-5/70 . . . . === F-5/69 === D-5/67 . . . . === . .
+line Trombone step=1 at=20 to=40 once  G-4/74 . . . . . . === G-4/64 === A#4/65 === C-5/60 . . === | A-4/6D . . . . === F-4/68 === F-4/5F === F-4/67 === D#5/6E . . ===
+line Trombone step=1 at=40 to=60 once  A#4/71 . . . . === A#4/68 === D-5/65 . . === F-5/68 . . === | G-5/6D . . . . === G-5/6C === G-5/64 . . === F-5/65 === D-5/6A ===
+line Trombone step=1 at=60 to=80 once  . . G-4/7A . . === G-4/68 === F-4/64 . . === D#4/6A . . === | D-4/6E . . . . === . . . . A#4/6B === C-5/67 === D-5/73 ===
+line Trombone step=1 at=80 to=A0 once  . . A#3/6B === D#4/68 . . === G-4/6B . . === A#4/65 . . === | . . A#3/70 === D#4/67 . . === F#4/67 . . === A#4/6B . . ===
+line Trombone step=1 at=A0 to=C0 once  D-5/70 . . . . === A#4/6E === F-4/69 . . === D-4/66 . . === | C-4/73 . . === E-4/67 === G-4/6C === F-4/76 . . === A-4/6B === C-5/69 ===
+line Trombone step=1 at=C0 to=E0 once  A#4/75 . . . . === A#4/6C === D-5/69 . . === F-5/6C . . === | G-5/74 . . . . === G-5/7A === D-5/68 . . === D-5/69 . . ===
+line Trombone step=1 at=E0 to=100 once  G-4/6F . . === G-4/6A === D#4/72 === . . F-4/6F === D#4/6C . . === | D-4/70 . . === . . D-4/6C === G-4/68 === . . G-4/79 . . ===
 line Baton.Gesture step=1 at=10 to=20 once  63% . . 0%
 line Baton.Gesture step=1 at=80 to=A0 once  63% . . 0% . . . . . . . . . . . . 63% . . 0%
 line Baton.Gesture step=2 at=F0 to=100 once  . . . . . . 38% .
+curve Baton.Breath 00=50% 0C=72% 10=90% 18=55% 20=70% 2C=45% 30=50% 3E=78%
+curve Baton.Breath 40=58% 4C=78% 52=100% 5E=60% 62=85% 70=72% 74=40% 7F=70%
+curve Baton.Breath 80=60% 88=95% 8F=65% 90=70% 98=100% 9F=60% A0=80% AF=55% B0=70% BA=95% BF=70%
+curve Baton.Breath C0=62% CC=80% D2=100% DE=80% E0=88% EE=70% F0=85% FF=70%
 @pattern_edit pattern="Horns Tune 2" op=swing amount=56 step=2 columns=["Trumpet","Tenor","Trombone"]
 @pattern_edit pattern="Horns Tune 2" op=humanize amount=6 delay=12 seed=8 columns=["Trumpet","Tenor","Trombone"]
 
 # TAG. Three times up the stairs, then the chord, held, and it falls.
 
 @pattern_write pattern="Horns Tag" rows=80
-line Trumpet step=1 at=00 to=20 once  D#6/73 . . === D-6/63 === C-6/6E === . . A-5/70 === C-6/76 . . === | F-6/6B . . === D#6/66 === D-6/67 === . . B-5/69 === D-6/7A . . ===
-line Trumpet step=1 at=20 to=40 once  G-6/71 . . === F-6/6A === D#6/6F === . . F-6/70 === A-6/77 . . === | A#6/7A . . . . . . . . . . . . . . .
-line Trumpet step=1 at=40 to=50 once  === . . . . . . . A#6/77 . . === . . . .
-line Tenor step=1 at=00 to=20 once  C-6/6E . . === A#5/65 === G-5/6A === . . F-5/65 === A-5/74 . . === | D-6/6C . . === C-6/67 === A-5/64 === . . G-5/65 === B-5/6D . . ===
-line Tenor step=1 at=20 to=40 once  D#6/6F . . === D-6/68 === C-6/6A === . . C-6/67 === D#6/75 . . === | D-6/7A . . . . . . . . . . . . . . .
-line Tenor step=1 at=40 to=50 once  === . . . . . . . D-6/73 . . === . . . .
-line Trombone step=1 at=00 to=20 once  G-4/6C . . === G-4/64 === D#4/69 === . . F-4/68 === D#4/73 . . === | A-4/6F . . === A-4/6A === F-4/66 === . . G-4/6B === F-4/6F . . ===
-line Trombone step=1 at=20 to=40 once  C-5/6A . . === A#4/69 === G-4/6B === . . A-4/6E === C-5/73 . . === | F-5/7A . . . . . . . . . . . . . . .
-line Trombone step=1 at=40 to=50 once  === . . . . . . . A#4/73 . . === . . . .
-line Baton.Gesture step=2 at=2E to=3E once  38%
+line Trumpet step=1 at=00 to=20 once  D#6/71 . . === D-6/6B === C-6/67 === . . A-5/6E === C-6/7A . . === | F-6/70 . . === D#6/63 === D-6/6A === . . B-5/67 === D-6/73 . . ===
+line Trumpet step=1 at=20 to=40 once  G-6/74 . . === F-6/69 === D#6/6E === . . F-6/6F === A-6/7A . . === | A#6/7A . . . . . . . . . . . . . . .
+line Trumpet step=1 at=40 to=50 once  . . . . . . . . === . . . . . . .
+line Tenor step=1 at=00 to=20 once  C-6/6D . . === A#5/65 === G-5/6A === . . F-5/69 === A-5/74 . . === | D-6/69 . . === C-6/66 === A-5/68 === . . G-5/6B === B-5/6E . . ===
+line Tenor step=1 at=20 to=40 once  D#6/69 . . === D-6/5F === C-6/6B === . . C-6/6C === D#6/74 . . === | D-6/7A . . . . . . . . . . . . . . .
+line Tenor step=1 at=40 to=50 once  . . . . . . . . === . . . . . . .
+line Trombone step=1 at=00 to=20 once  G-4/71 . . === G-4/69 === D#4/6B === . . F-4/68 === D#4/72 . . === | A-4/6D . . === A-4/64 === F-4/69 === . . G-4/6B === F-4/78 . . ===
+line Trombone step=1 at=20 to=40 once  C-5/6A . . === A#4/67 === G-4/65 === . . A-4/66 === C-5/77 . . === | F-5/7A . . . . . . . . . . . . . . .
+line Trombone step=1 at=40 to=50 once  . . . . . . . . === . . . . . . .
+line Baton.Gesture step=1 at=2F to=50 once  38%
+line Trumpet."Trumpet Fall Time" step=1 at=30 to=50 once  820ms
+line Tenor."Saxophone Fall Time" step=1 at=30 to=50 once  900ms
+line Trombone."Trombone Fall Time" step=1 at=30 to=50 once  1000ms
+curve Baton.Breath 00=70% 10=80% 20=90% 2F=80% 30=72% 38=30% 47=80% 4F=80%
 @pattern_edit pattern="Horns Tag" op=swing amount=56 step=2 rows="00-2F" columns=["Trumpet","Tenor","Trombone"]
 @pattern_edit pattern="Horns Tag" op=humanize amount=5 delay=8 seed=9 columns=["Trumpet","Tenor","Trombone"]
 
@@ -561,9 +583,19 @@ at b33 "Trombone Solo"
 end
 
 # THE BUGLER WALKS UP. Far away the wall answers louder than the horn; by the time the band falls in he stands in line.
-@automation_write target="Trumpet -> Desk" points="b1=-24dB b4=-20dB b7=-14dB hold b8+2=-10dB hold b45=-22dB b48=-17dB b52=-9dB hold b53=-10dB"
+@automation_write target="Trumpet -> Desk" points="b1=-24dB b4=-20dB b7=-14dB hold b8+2=-8dB hold b45=-22dB b48=-17dB b52=-9dB hold b53=-8dB"
 @automation_write target="Trumpet -> Square" points="b1=-9dB b4=-9dB b7=-14dB b8=off hold b45=-9dB b50=-10dB b52=-14dB b53=off"
 
 # How hard the band blows.
-@automation_write target=Baton.Lungs points="b1=20% b9=40% hold b17=50% b25=60% hold b33=35% b44=60% b45=30% hold b53=70% b69=80% b72=100%"
+@automation_write target=Baton.Lungs points="b1=20% b9=40% hold b17=50% b25=60% hold b33=35% b44=60% b45=30% hold b53=70% b69=80% b71+3=95% b72=85%"
+
+# The drummers come nearer with him.
+@automation_write target="Drums -> Desk" points="b1=-7dB b4=-3dB b5=1.5dB hold"
+
+# Their wall too, at first; in the break-down two of the drummer's threes are thrown against it.
+@automation_write target="Drums -> Square" points="b1=-8dB b4=-14dB b5=off hold b46=off hold b46+1.9=-5dB hold b46+2.6=off hold b48+1.9=-3dB hold b48+2.6=off"
+
+# The whole song, with what rings on behind it: renders/parade-ground.wav next to this script.
+@render file=parade-ground.wav tail=3 overwrite=true
+@expect clipped samples 0
 
