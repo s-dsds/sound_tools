@@ -1,5 +1,6 @@
 //! The main thread's side of a machine that is a plugin, and what the song and the plugin know of each other.
 
+use crate::editors::Windows;
 use crate::finder::{params, ports, Finder};
 use crate::stereo::{PluginDevice, Stereo};
 use hum_song::{Blob, Machine, MachineId, Param, ParamTarget, PluginRef};
@@ -12,6 +13,8 @@ use std::collections::{HashMap, HashSet};
 pub(crate) struct Activation {
     pub sample_rate: f64,
     pub max_frames: usize,
+    /// It plays into a file.
+    pub offline: bool,
 }
 
 pub(crate) struct Hosted {
@@ -43,6 +46,9 @@ impl Hosted {
     /// Loads the plugin with the state and the values that the song has of it, ready to play.
     pub fn load(machine: &Machine, named: &PluginRef, finder: &mut Finder, with: Activation, serial: u64) -> Result<(Self, PluginDevice), String> {
         let mut plugin = finder.load(named)?;
+        if with.offline {
+            plugin.set_offline(true);
+        }
         let first = plugin.save_state().ok().map(Blob::from_bytes);
         if let Some(state) = &machine.state {
             plugin.load_state(state.as_bytes()).map_err(|error| error.to_string())?;
@@ -123,10 +129,11 @@ impl Hosted {
     }
 
     /// Asks the plugin how it is and says what is to be known of it. True if it wants to be restarted.
-    pub fn poll(&mut self, news: &mut Vec<Happened>) -> bool {
+    pub fn poll(&mut self, windows: &mut Windows, news: &mut Vec<Happened>) -> bool {
         let mut restart = false;
         let (mut state, mut shape) = (false, false);
         for notice in self.plugin.poll() {
+            windows.hear(self.id, &mut self.plugin, &notice);
             match notice {
                 Notice::Param { id, change } => {
                     let target = ParamTarget { machine: self.id, param: id };
@@ -153,7 +160,6 @@ impl Hosted {
                 }
                 Notice::AudioPortsChanged | Notice::NotePortsChanged => shape = true,
                 Notice::RestartWanted => restart = true,
-                Notice::EditorClosed => news.push(Happened::EditorClosed(self.id)),
                 Notice::Log { level: LogLevel::Error, text } => {
                     news.push(Happened::Message(format!("{}: {text}", self.plugin.info().name)));
                 }

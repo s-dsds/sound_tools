@@ -43,6 +43,7 @@ mod stereo;
 mod tapes;
 mod values;
 mod wiring;
+mod world;
 
 pub use engine::Engine;
 pub use finder::Plugins;

@@ -1,7 +1,7 @@
 //! The tape machines of a song: which clips each of them plays.
 
-use crate::pool::Pool;
 use crate::rack::{How, MAX_FRAMES};
+use crate::world::World;
 use hum_graph::NodeDevice;
 use hum_link::Happened;
 use hum_song::{ClipContent, MachineId, Song};
@@ -81,7 +81,7 @@ impl Tapes {
         self.handles.values_mut().for_each(|handle| _ = handle.collect());
     }
 
-    pub fn follow(&mut self, old: Option<&Song>, song: &Song, pool: &mut Pool, news: &mut Vec<Happened>) {
+    pub fn follow(&mut self, old: Option<&Song>, song: &Song, world: &mut World) {
         let same_lanes = old.is_some_and(|old| {
             old.lanes.len() == song.lanes.len() && old.lanes.iter().zip(&song.lanes).all(|(old, new)| Arc::ptr_eq(old, new))
         });
@@ -89,12 +89,12 @@ impl Tapes {
             old.samples.len() == song.samples.len() && old.samples.iter().zip(&song.samples).all(|(old, new)| Arc::ptr_eq(old, new))
         });
         if !same_samples {
-            pool.tidy(song);
+            world.pool.tidy(song);
         }
         let all = !same_lanes || !same_samples;
         let which: Vec<MachineId> = self.handles.keys().filter(|id| all || self.blank.contains(id)).copied().collect();
         for machine in which {
-            let clips = self.clips(machine, song, pool, news);
+            let clips = self.clips(machine, song, world);
             if let Some(handle) = self.handles.get_mut(&machine) {
                 handle.set_clips(clips);
             }
@@ -103,19 +103,20 @@ impl Tapes {
     }
 
     /// The audio clips of the lanes that name this machine.
-    fn clips(&mut self, machine: MachineId, song: &Song, pool: &mut Pool, news: &mut Vec<Happened>) -> Vec<Clip> {
+    fn clips(&mut self, machine: MachineId, song: &Song, world: &mut World) -> Vec<Clip> {
         let any_solo = song.lanes.iter().any(|lane| lane.solo);
         let mut clips = Vec::new();
         for lane in song.lanes.iter().filter(|lane| lane.tape == Some(machine)) {
             let heard = !lane.muted && (lane.solo || !any_solo);
             for clip in lane.clips.iter().filter(|clip| heard && !clip.muted) {
                 let ClipContent::Audio(audio) = &clip.content else { continue };
-                let sound = match song.sample(audio.sample).ok_or("the song has no such sample".to_owned()).and_then(|s| pool.sound(s)) {
+                let sample = song.sample(audio.sample).ok_or("the song has no such sample".to_owned());
+                let sound = match sample.and_then(|sample| world.pool.sound(sample)) {
                     Ok(sound) => sound,
                     Err(why) => {
                         if self.broken.get(&audio.sample) != Some(&why) {
                             self.broken.insert(audio.sample, why.clone());
-                            news.push(Happened::SampleFailed { sample: audio.sample, why });
+                            world.news.push(Happened::SampleFailed { sample: audio.sample, why });
                         }
                         silent()
                     }

@@ -1,13 +1,12 @@
 //! Plays a song into memory or a file, as fast as it goes.
 
 use crate::background::Threads;
-use crate::finder::Finder;
 use crate::loudness::Meter;
 use crate::orders::Order;
 use crate::playback::Playback;
-use crate::pool::Pool;
 use crate::rack::{How, Rack, MAX_FRAMES};
 use crate::wiring;
+use crate::world::World;
 use hum_graph::{Tap, TapPoint};
 use hum_link::{Happened, Point, Render, Rendered};
 use hum_song::{CableKind, Clip, ClipContent, ClipId, Lane, LaneId, Song};
@@ -54,9 +53,7 @@ impl Progress<'_> {
     }
 }
 
-pub(crate) fn render(
-    what: &Render, finder: &mut Finder, pool: &mut Pool, news: &mut Vec<Happened>, progress: &mut dyn FnMut(f32) -> bool,
-) -> Result<Rendered, String> {
+pub(crate) fn render(what: &Render, world: &mut World, progress: &mut dyn FnMut(f32) -> bool) -> Result<Rendered, String> {
     let rate = f64::from(what.sample_rate);
     if !(8_000.0..=384_000.0).contains(&rate) {
         return Err(format!("{rate} Hz is no sample rate to render at"));
@@ -76,21 +73,24 @@ pub(crate) fn render(
     let song = Arc::new(song_to_play(what)?);
     let how = How { sample_rate: rate, reading: Reading::Waiting };
     let (mut rack, mut playback) = Rack::new(how, Some(wiring::upstream(&song, what.point)));
-    let mut heard = Vec::new();
+    // The windows belong to the plugins that play live, and so do the news so far.
+    let (windows, news) = (std::mem::take(&mut world.windows), std::mem::take(&mut world.news));
     let before = Threads::now();
-    rack.follow(&song, finder, pool, &mut heard);
+    rack.follow(&song, world);
     if !before.since().wait(LOADING) {
-        heard.push(Happened::Message("a plugin was still busy loading when the rendering began".to_owned()));
+        world.news.push(Happened::Message("a plugin was still busy loading when the rendering began".to_owned()));
     }
-    let sound = play(what, &mut rack, &mut playback, &mut heard, &mut progress);
-    rack.dismantle(playback);
+    let sound = play(what, &mut rack, &mut playback, world, &mut progress);
+    rack.dismantle(playback, world);
+    world.windows = windows;
+    let heard = std::mem::replace(&mut world.news, news);
     // These name machines and samples of the song as the live engine does; the rest is about plugins that are gone.
     let concerns = |happened: &Happened| {
         matches!(happened, Happened::MachineFailed { .. } | Happened::SampleFailed { .. } | Happened::Message(_))
     };
     for happened in heard.into_iter().filter(concerns) {
-        if !news.contains(&happened) {
-            news.push(happened);
+        if !world.news.contains(&happened) {
+            world.news.push(happened);
         }
     }
     let (left, right) = sound?;
@@ -156,12 +156,12 @@ fn song_to_play(what: &Render) -> Result<Song, String> {
 }
 
 fn play(
-    what: &Render, rack: &mut Rack, playback: &mut Playback, news: &mut Vec<Happened>, progress: &mut Progress,
+    what: &Render, rack: &mut Rack, playback: &mut Playback, world: &mut World, progress: &mut Progress,
 ) -> Result<(Vec<f32>, Vec<f32>), String> {
     // Plugins may want this and that before they are ready, such as a restart, which takes a few steps.
     for _ in 0..8 {
         playback.process(&mut [], &mut []);
-        rack.tend(news);
+        rack.tend(world);
     }
     let mut tape = Tape { left: Vec::new(), right: Vec::new(), tap: None, buffer: vec![[0.0; 2]; MAX_FRAMES] };
     let point = match what.point {
@@ -187,7 +187,7 @@ fn play(
             return Err("that is too long to render".to_owned());
         }
         if blocks % TEND_EVERY == 0 {
-            rack.tend(news);
+            rack.tend(world);
         }
         let beat = playback.transport().position_beats;
         progress.at(share_of_song * (beat - what.from) / (what.to - what.from))?;
@@ -206,10 +206,10 @@ fn play(
             });
         }
         left_over -= now;
-        rack.tend(news);
+        rack.tend(world);
         progress.at(1.0 - (1.0 - share_of_song) * left_over as f64 / tail as f64)?;
     }
-    rack.tend(news);
+    rack.tend(world);
     Ok((tape.left, tape.right))
 }
 

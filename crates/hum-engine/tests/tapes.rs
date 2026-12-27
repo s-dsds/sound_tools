@@ -75,3 +75,25 @@ fn a_missing_file_is_silence_and_a_report_and_the_rest_plays() {
     assert!(engine.sound(samples[0]).is_none() && engine.peaks(samples[1]).is_none());
     assert_eq!(engine.sound(samples[2]).unwrap().frames(), 48_000);
 }
+
+#[test]
+fn a_sampler_has_its_files_when_a_render_begins() {
+    let folder = Folder::new();
+    // So long that it is not read in the time that a render takes to start.
+    let file = folder.file("long.wav");
+    let long: Vec<f32> = (0..4_000_000).map(|n| if n % 100 < 50 { 0.5 } else { -0.5 }).collect();
+    write_wav(&file, &[long.clone(), long], 48_000.0);
+    let mut doc = pads::doc::Document::empty();
+    doc.pads[0].layers[0] = Some(pads::doc::LayerDoc::file(&file));
+    let state = pads::core::Core::with_document(doc).save_state();
+    let mut engine = engine();
+    let mut b = Builder::new("Pads", 120.0);
+    let pads = add(&mut engine, &mut b, "com.dsds.pads", "Pads");
+    b.song.machine_mut(pads).unwrap().state = Some(hum_song::Blob::from_bytes(state));
+    let number = b.instrument(pads);
+    let pattern = b.pattern("A", 4, &[hum_song::TrackSpec::notes("Pads", number, 1)], "00: C-3 .. 7F");
+    b.play(pattern, 0.0);
+    let [left, _] = hear(&mut engine, &everything(&Arc::new(b.build())));
+    assert!(peak(&left[..4_800]) > 0.01, "nothing is heard at the start");
+    assert_eq!(news(&mut engine), []);
+}

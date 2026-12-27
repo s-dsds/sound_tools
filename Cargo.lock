@@ -511,6 +511,7 @@ dependencies = [
  "clack-plugin",
  "dubwise",
  "growl",
+ "hum-editors",
  "hum-graph",
  "hum-link",
  "hum-seq",

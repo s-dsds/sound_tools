@@ -1,11 +1,14 @@
 //! The engine as the rest of the program sees it.
 
+use crate::editors::Windows;
 use crate::finder::{Finder, Plugins};
 use crate::orders::Order;
 use crate::playback::Playback;
 use crate::pool::Pool;
 use crate::rack::{How, Rack, MAX_FRAMES};
-use crate::{editors, render, sounds, wiring};
+use crate::world::World;
+use crate::{render, sounds, wiring};
+use hum_editors::Key;
 use hum_graph::{NoteTap, Tap, TapPoint};
 use hum_link::*;
 use hum_song::{CableId, MachineId, ParamTarget, SampleId, Song};
@@ -28,14 +31,12 @@ const FIRST_LIVE_NOTE: i32 = 1 << 30;
 /// takes frames with [`pull`](Self::pull), and what is changed arrives all the same.
 pub struct Engine {
     how: How,
-    finder: Finder,
-    pool: Pool,
+    world: World,
     rack: Rack,
     /// Here while no sound card has it.
     playback: Option<Playback>,
     /// The song was told to play, so it must not be moved on to have orders carried out.
     started: bool,
-    news: Vec<Happened>,
     watches: [Option<(Point, Tap)>; 4],
     seen: BTreeMap<CableId, NoteTap>,
     /// Notes held by hand: instrument and key, and the machine, key and id they went out with.
@@ -49,12 +50,15 @@ impl Engine {
         let (rack, playback) = Rack::new(how, None);
         Self {
             how,
-            finder: Finder::new(plugins),
-            pool: Pool::default(),
+            world: World {
+                windows: Windows::on(plugins.display.clone()),
+                finder: Finder::new(plugins),
+                pool: Pool::default(),
+                news: Vec::new(),
+            },
             rack,
             playback: Some(playback),
             started: false,
-            news: Vec::new(),
             watches: [None, None, None, None],
             seen: BTreeMap::new(),
             held: HashMap::new(),
@@ -64,15 +68,21 @@ impl Engine {
 
     /// The folder that the song's file is in: names of samples that are not absolute count from there.
     pub fn set_song_folder(&mut self, folder: Option<&Path>) {
-        self.pool.set_folder(folder);
+        self.world.pool.set_folder(folder);
     }
 
     /// The next frames, taken by hand as a sound card would take them. False if a sound card has the song.
     pub fn pull(&mut self, left: &mut [f32], right: &mut [f32]) -> bool {
         let Some(playback) = &mut self.playback else { return false };
         playback.process(left, right);
-        self.rack.tend(&mut self.news);
+        self.rack.tend(&mut self.world);
         true
+    }
+
+    /// Keys pressed or let go in the plugins' windows for which these had no use, since the last call: for playing notes
+    /// on the computer's keyboard while such a window is in front.
+    pub fn editor_keys(&mut self) -> Vec<(MachineId, Key)> {
+        std::mem::take(&mut self.world.windows.keys)
     }
 
     /// Hands the playback out, to be called by an audio thread. None if it is out already. Meanwhile the engine counts
@@ -90,13 +100,13 @@ impl Engine {
     /// Has the machines take what was sent to them while nobody plays the song: a few blocks that nobody hears.
     fn settle(&mut self) {
         let Some(playback) = self.playback.as_mut().filter(|_| !self.started) else {
-            self.rack.tend(&mut self.news);
+            self.rack.tend(&mut self.world);
             return;
         };
         let (left, right) = (&mut [0.0; MAX_FRAMES], &mut [0.0; MAX_FRAMES]);
         for _ in 0..4 {
             playback.process(left, right);
-            self.rack.tend(&mut self.news);
+            self.rack.tend(&mut self.world);
             if self.rack.is_settled() {
                 break;
             }
@@ -125,7 +135,7 @@ impl Link for Engine {
     }
 
     fn set_song(&mut self, song: &Arc<Song>) {
-        self.rack.follow(song, &mut self.finder, &mut self.pool, &mut self.news);
+        self.rack.follow(song, &mut self.world);
         self.settle();
     }
 
@@ -135,19 +145,19 @@ impl Link for Engine {
     }
 
     fn plugins(&self) -> Vec<PluginChoice> {
-        self.finder.choices()
+        self.world.finder.choices()
     }
 
     fn rescan(&mut self) -> Result<usize> {
-        let (count, wrong) = self.finder.search();
-        self.news.extend(wrong.into_iter().map(Happened::Message));
-        self.rack.retry(&mut self.finder, &mut self.pool, &mut self.news);
+        let (count, wrong) = self.world.finder.search();
+        self.world.news.extend(wrong.into_iter().map(Happened::Message));
+        self.rack.retry(&mut self.world);
         self.settle();
         Ok(count)
     }
 
     fn template(&mut self, format: &str, id: &str) -> Result<Template> {
-        self.finder.template(format, id)
+        self.world.finder.template(format, id)
     }
 
     fn param_text(&mut self, target: ParamTarget, plain: f64) -> Option<String> {
@@ -159,22 +169,27 @@ impl Link for Engine {
     }
 
     fn load_sound(&mut self, machine: MachineId, index: usize) -> Result<()> {
-        let plugin = self.rack.plugin(machine).ok_or("this machine is no plugin that runs")?;
+        let plugin = self.rack.plugin_mut(machine).ok_or("this machine is no plugin that runs")?;
         sounds::load(plugin, index)?;
         self.settle();
         Ok(())
     }
 
     fn has_editor(&self, machine: MachineId) -> bool {
-        editors::has_editor(machine)
+        self.rack.plugin(machine).is_some_and(|plugin| plugin.has_embedded_editor())
     }
 
     fn open_editor(&mut self, machine: MachineId) -> Result<()> {
-        editors::open(machine)
+        let song = self.rack.song().cloned();
+        let name = song.as_ref().and_then(|song| song.machine(machine)).map_or("", |machine| &machine.name);
+        let plugin = self.rack.plugin_mut(machine).ok_or("this machine is no plugin that runs")?;
+        self.world.windows.open(machine, name, plugin)
     }
 
     fn close_editor(&mut self, machine: MachineId) {
-        editors::close(machine);
+        if let Some(plugin) = self.rack.plugin_mut(machine) {
+            self.world.windows.close(machine, plugin);
+        }
     }
 
     fn status(&self) -> Status {
@@ -294,18 +309,18 @@ impl Link for Engine {
     }
 
     fn happened(&mut self, out: &mut Vec<Happened>) {
-        self.rack.tend(&mut self.news);
-        out.append(&mut self.news);
+        self.rack.tend(&mut self.world);
+        out.append(&mut self.world.news);
     }
 
     fn sound(&mut self, sample: SampleId) -> Option<Arc<SampleData>> {
         let song = self.rack.song()?.clone();
-        self.pool.data(song.sample(sample)?).ok()
+        self.world.pool.data(song.sample(sample)?).ok()
     }
 
     fn peaks(&mut self, sample: SampleId) -> Option<Arc<Peaks>> {
         let song = self.rack.song()?.clone();
-        self.pool.peaks(song.sample(sample)?)
+        self.world.pool.peaks(song.sample(sample)?)
     }
 
     fn audition(&mut self, _sound: Arc<SampleData>, _frames: Range<usize>, _looped: bool) {}
@@ -313,7 +328,7 @@ impl Link for Engine {
     fn audition_stop(&mut self) {}
 
     fn render(&mut self, what: &Render, progress: &mut dyn FnMut(f32) -> bool) -> Result<Rendered> {
-        render::render(what, &mut self.finder, &mut self.pool, &mut self.news, progress)
+        render::render(what, &mut self.world, progress)
     }
 
     fn record_start(&mut self, _point: Point, _file: &Path) -> Result<()> {
@@ -343,7 +358,7 @@ impl Drop for Engine {
     fn drop(&mut self) {
         if let Some(playback) = self.playback.take() {
             let rack = std::mem::replace(&mut self.rack, Rack::new(self.how, None).0);
-            rack.dismantle(playback);
+            rack.dismantle(playback, &mut self.world);
         }
     }
 }

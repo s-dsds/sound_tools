@@ -20,6 +20,8 @@ pub struct Plugins {
     pub scan: Option<ChildScan>,
     /// Where what was found is kept between two runs.
     pub catalog: Option<PathBuf>,
+    /// The X11 display for the plugins' own windows. None for the one that the environment names.
+    pub display: Option<String>,
 }
 
 impl Default for Plugins {
@@ -32,6 +34,7 @@ impl Default for Plugins {
             files: Vec::new(),
             scan: None,
             catalog: None,
+            display: None,
         }
     }
 }
