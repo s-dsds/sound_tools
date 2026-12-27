@@ -1,0 +1,467 @@
+# Night Bus North: atmospheric jungle, 160 BPM, A minor.
+#
+#   hum run songs/night-bus-north.hum.txt --plugins DIR
+#
+# Electric piano chords with ninths, a two-bar break that the drummer plays once and the sampler
+# then plays in sixteen slices, a second take of it through the old sampler that answers,
+# the ride on top, a deep detuned bass that moves little, high strings, and echo throws drawn on cables.
+
+@song_set title="Night Bus North" bpm=160 volume=0dB
+
+@machine_add
+Desk type=Strip sound="Glue" to=Master
+Drumbus type=Strip to=Desk
+Drummer type=Pads sound="Break Room" Room=28% Grit=40% Glue=30% Clip=0% to="Drumbus gain=-6dB"
+Grain type=Grit sound="Break through the rack" to=Desk
+Keys type=Keys sound="Late Night" to=Desk
+Chime type=Keys sound="Clear Bell" to=Desk
+Sub type=Growl sound="Reese" to=Desk
+Pad type=Raver sound="Soft Strings" to=Desk
+Echo type=Dubwise "Spring Tank: On"=Off "Tape Echo: Time"=1/8. "Tape Echo: Repeats"=48% "Tape Echo: Mix"=100% "Big Knob: Big Knob"=300Hz "Big Knob: Low Pass"=4200Hz to=Desk
+Room type=Dubwise sound="Great Plate" to=Desk
+BreakA type=Layers to=Drumbus
+BreakB type=Layers to=Drumbus
+Swell type=Layers to=Desk
+
+@cable_remove cables=["Grain -> Desk"]
+
+@machine_set machine=Sub params={"Filter 1 Cutoff":"260Hz","Phaser Mix":"22%","Voice Glide":"70ms"}
+@machine_set machine=Pad params={"Amp Attack":"600ms","Amp Release":"1800ms","Cutoff":"3800Hz"}
+@machine_set machine=Keys params={"Tremolo On":"On","Tremolo Rate":"3.4Hz","Tremolo Depth":"28%","Tine Bell":"32%","Preamp Bass":"-4dB"}
+
+@pattern_write pattern=TakeA rows=32
+hits Drummer C-3 X.x.......Xx.... X.x.......X..... 
+hits Drummer:2 D-3 ....X..o.o..X..o ....X..o.o....X.
+hits Drummer:3 F#3 step=2 K=F#3/52 k=F#3/2E A=A#3/48  KkKkKkKk KkKkKkKA
+
+@pattern_write pattern=TakeB rows=32
+hits Drummer C-3 X......x..X..... ..X....x..Xx....
+hits Drummer:2 D-3 ....X....o..X.o. .o..X..o.oX..X.o
+hits Drummer:3 F#3 step=2 K=F#3/48 k=F#3/28 A=A#3/44  KkKAKkKk KkKkKAKk
+hits Drummer:4 F-3 once  ................ .............65.
+hits Drummer:5 C#3 once  .......o........ ......o.........
+
+@song_set bpm=142.544
+@render what=TakeA at=Drummer to_sample=BreakA slice=16 overwrite=true
+@machine_set machine=Drummer sound="Dry Seventies"
+@machine_set machine=Drummer params={"Room":"24%","Grit":"30%","Glue":"35%","Humanize":"35%"}
+@render what=TakeB at=Drummer to_sample=BreakB slice=16 overwrite=true
+@sample_edit sample=BreakB op=apply_machine machine=Grain
+@sample_edit sample=BreakB op=slice count=16
+@sample_edit sample=BreakA op=pitch semitones=2
+@sample_edit sample=BreakB op=pitch semitones=2
+@sample_edit sample=BreakA op=normalise db=-2
+@sample_edit sample=BreakB op=normalise db=-2
+@machine_set machine=Drummer sound="Break Room"
+@machine_set machine=Drummer params={"Room":"30%","Grit":"35%","Glue":"20%","Clip":"0%","Humanize":"40%"}
+@song_set bpm=160
+@instrument_set machine=BreakA layers=[{"sample":"BreakA","slices":"C-3","one_shot":true}] new_note=cut scope=layer
+@instrument_set machine=BreakB layers=[{"sample":"BreakB","slices":"C-3","one_shot":true}] new_note=cut scope=layer
+
+@cable_set
+Keys -> Room gain=-8dB
+@render what=Keys notes=["A-4","C-5","E-5","G-5","B-5"] beats=4 tail=1.5 to_sample=Swell overwrite=true
+@sample_edit sample=Swell steps=[{"op":"reverse"},{"op":"normalise","db":-4},{"op":"fade_out","length":"30 ms"}]
+@instrument_set machine=Swell layers=[{"sample":"Swell","root":"C-5","one_shot":true}]
+# instrument_set leaves a sampler with a low-pass and a short decay; these three play their samples as they are
+@machine_set machine=BreakA params={"Filter":"Off","Sustain":"100%","Velocity":"85%","Release":"25ms"}
+@machine_set machine=BreakB params={"Filter":"Off","Sustain":"100%","Velocity":"85%","Release":"25ms"}
+@machine_set machine=Swell params={"Filter":"Off","Sustain":"100%","Velocity":"100%","Release":"80ms"}
+
+@pattern_write pattern=Call1 rows=64
+line BreakA step=2 at=00 to=20 once C-3/7F C#3/72 D-3/7F D#3/72 E-3/7F F-3/72 F#3/7F G-3/72 G#3/7F A-3/72 A#3/7F B-3/72 C-4/7F C#4/72 D-4/7F D#4/72
+line BreakB step=2 at=20 to=40 once C-3/7F C#3/72 D-3/7F D#3/72 E-3/7F F-3/72 F#3/7F G-3/72 G#3/7F A-3/72 A#3/7F B-3/72 C-4/7F C#4/72 D-4/7F D#4/72
+line BreakB.Reverse step=1 at=00 once Off
+line BreakA.Tune step=1 at=00 once 0st
+line BreakB.Tune step=1 at=00 once 0st
+
+@pattern_write pattern=Call2 rows=64
+line BreakA step=2 at=00 to=20 once C-3/7F C#3/72 D-3/7F D#3/72 C-3/7F C#3/72 F#3/7F G-3/72 G#3/7F A-3/72 E-3/50 B-3/72 C-4/7F C#4/72 F#3/7F D#4/72
+line BreakB step=2 at=20 to=40 once C-3/7F C#3/72 D-3/7F D#3/72 G#3/7F A-3/72 F#3/7F G-3/72 G#3/7F G#3/55 A#3/7F B-3/72 C-4/7F C#4/72 E-3/60/Q32 D#4/7F/Q03
+line BreakB.Reverse step=1 at=00 once Off
+line BreakA.Tune step=1 at=00 once 0st
+line BreakB.Tune step=1 at=00 once 0st
+
+@pattern_write pattern=Call3 rows=64
+line BreakA step=2 at=00 to=20 once C-3/7F C#3/72 D-3/7F D#3/72 E-3/7F F-3/72 F#3/7F D#3/48 G#3/7F C-3/7F D-3/7F B-3/72 C-4/7F F-3/72 D-4/7F G-3/72
+line BreakB step=2 at=20 to=40 once G#3/7F A-3/72 D-3/7F D#3/72 E-3/7F F-3/60 C-4/7F C#4/72 C-3/7F C#3/72 A#3/7F D#3/60 C-4/7F C#4/72 D-4/50 D#4/72
+line BreakB.Reverse step=1 at=00 once Off
+line BreakA.Tune step=1 at=00 once 0st
+line BreakB.Tune step=1 at=00 once 0st
+
+@pattern_write pattern=Fill1 rows=64
+line BreakA step=2 at=00 to=20 once C-3/7F C#3/72 D-3/7F D#3/72 G#3/7F A-3/72 F#3/7F G-3/72 G#3/7F A-3/72 A#3/7F B-3/72 C-4/7F C#4/72 D-4/7F D#4/72
+line BreakB step=2 at=20 to=40 once C-3/7F C#3/72 D-3/7F D#3/72 E-3/7F F-3/72 C-4/60/Q31 G-3/72 G#3/7F A-3/72 A#3/7F B-3/72 C-4/70/Q03 C-4/60/Q03 E-3/70/Q02 C-4/7F/Q02
+line BreakB.Reverse step=2 at=34 once On Off
+line BreakA.Tune step=1 at=00 once 0st
+line BreakB.Tune step=2 at=38 once -2st -3st -5st -7st
+line BreakB.Tune step=1 at=00 once 0st
+
+@pattern_write pattern=Fill2 rows=64
+line BreakA step=2 at=00 to=20 once C-3/7F C#3/72 D-3/7F D#3/72 E-3/7F F-3/72 F#3/7F G-3/72 C-3/7F C-3/50 G#3/7F G#3/60 D-3/7F D-3/55 E-3/7F F#3/7F
+line BreakB step=2 at=20 to=40 once C-4/7F . C-4/40 . C-3/7F C#3/72 E-3/50/Q32 . E-3/30/Q03 E-3/40/Q03 E-3/50/Q03 E-3/5A/Q02 E-3/64/Q02 E-3/70/Q02 E-3/78/Q01 C-4/7F
+line BreakB.Reverse step=1 at=00 once Off
+line BreakA.Tune step=1 at=00 once 0st
+line BreakB.Tune step=1 at=00 once 0st
+
+@pattern_write pattern=Bits1 rows=64
+line BreakA step=2 at=00 to=20 once . . . D#3/55 . . . G-3/50 . . . D#3/48 . . . D#4/58
+line BreakB step=2 at=20 to=40 once . . . G-3/44 . . . . . . . D#3/50 . C#4/40 . D#4/50
+line BreakB.Reverse step=1 at=00 once Off
+line BreakA.Tune step=1 at=00 once 0st
+line BreakB.Tune step=1 at=00 once 0st
+
+@pattern_write pattern=Bits2 rows=64
+line BreakA step=2 at=00 to=20 once . . D-3/7F D#3/55 . . F#3/7F G-3/50 . . A#3/7F B-3/72 . . F#3/60 D#4/72
+line BreakB step=2 at=20 to=40 once . . E-3/7F D#3/72 . . C-4/7F G-3/72 . A-3/55 . D#3/72 C-4/7F C#4/72 D-4/55 D#4/72
+line BreakB.Reverse step=1 at=00 once Off
+line BreakA.Tune step=1 at=00 once 0st
+line BreakB.Tune step=1 at=00 once 0st
+
+@pattern_write pattern=Bits3 rows=64
+line BreakA step=2 at=00 to=20 once C-3/7F C#3/72 D-3/7F . . F-3/72 F#3/7F G-3/72 G#3/7F A-3/72 . B-3/72 C-4/7F . D-4/7F D#4/72
+line BreakB step=2 at=20 to=40 once C-3/7F C#3/72 D-3/7F D#3/72 . . F#3/7F G-3/72 G#3/7F . A#3/7F B-3/72 C-4/70/Q03 C-4/60/Q03 E-3/70/Q02 C-4/7F/Q02
+line BreakB.Reverse step=1 at=00 once Off
+line BreakA.Tune step=1 at=00 once 0st
+line BreakB.Tune step=1 at=00 once 0st
+
+@pattern_write pattern=Ride1 rows=64
+hits Drummer D#4 R=D#4/5C r=D#4/2C s=D#4/40  R...r.s.R..rr.s. R...r.s.R.r.r.sr
+hits Drummer:2 D-3 g=D-3/1A h=D-3/26  .......g.g.....g ...g...g.h....g.
+
+@pattern_write pattern=Ride2 rows=64
+hits Drummer D#4 R=D#4/5C r=D#4/2C s=D#4/40  R.r.s.r.R.rrs.r. R.r.s.r.R.r.srsr
+hits Drummer:2 D-3 g=D-3/1A h=D-3/26  .......g.g.....g ...g...g.h...ggh
+
+@pattern_write pattern=RideSoft rows=64
+hits Drummer D#4 R=D#4/5C r=D#4/2C s=D#4/40  R.......s.....r. R.....r.s.....r.
+
+@pattern_write pattern=RideFill rows=64
+hits Drummer D#4 R=D#4/5C r=D#4/2C s=D#4/40  R...r.s.R..rr.s. R...r.s.R.r.r.sr R...r.s.R..rr.s. R.......
+hits Drummer:2 D-3 g=D-3/1A h=D-3/26  .......g.g.....g ...g...g.h....g. .......g.g.....g ........ghghhhhh
+hits Drummer:6 C#4 at=00 to=08 once  6.......
+
+@pattern_write pattern=Crash rows=64
+hits Drummer D#4 R=D#4/5C r=D#4/2C s=D#4/40  R...r.s.R..rr.s. R...r.s.R.r.r.sr
+hits Drummer:2 D-3 g=D-3/1A h=D-3/26  .......g.g.....g ...g...g.h....g.
+hits Drummer:6 C#4 once  9...............
+
+@pattern_write pattern=KeysA rows=128
+row: Keys | Keys:2 | Keys:3 | Keys:4
+00: C-5 .. 52 | E-5 .. 4B .. 07 | G-5 .. 47 .. 0E | B-5 .. 58 .. 15
+09: === | === | === | ===
+0A: C-5 .. 34 | E-5 .. 2D | G-5 .. 29 | B-5 .. 3A
+0D: === | === | === | ===
+13: C-5 .. 44 | E-5 .. 3D | G-5 .. 39 | B-5 .. 4A
+1C: === | === | === | ===
+20: A-4 .. 4A | C-5 .. 43 .. 09 | E-5 .. 3F .. 12 | G-5 .. 50 .. 1B
+32: A-4 .. 32 | C-5 .. 2B .. 04 | E-5 .. 27 .. 08 | G-5 .. 38 .. 0C
+36: === | === | === | ===
+3A: A-4 .. 40 | C-5 .. 39 | E-5 .. 35 | G-5 .. 46
+3E: === | === | === | ===
+40: F-4 .. 52 | A-4 .. 4B .. 07 | C-5 .. 47 .. 0E | E-5 .. 58 .. 15
+49: === | === | === | ===
+4A: F-4 .. 34 | A-4 .. 2D | C-5 .. 29 | E-5 .. 3A
+4D: === | === | === | ===
+53: F-4 .. 44 | A-4 .. 3D | C-5 .. 39 | E-5 .. 4A
+5C: === | === | === | ===
+60: G-4 .. 4A | B-4 .. 43 .. 09 | D-5 .. 3F .. 12 | F#5 .. 50 .. 1B
+72: G-4 .. 32 | B-4 .. 2B .. 04 | D-5 .. 27 .. 08 | F#5 .. 38 .. 0C
+76: === | === | === | ===
+7A: G-4 .. 40 | B-4 .. 39 | D-5 .. 35 | F#5 .. 46
+7E: === | === | === | ===
+
+@pattern_write pattern=KeysIntro rows=128
+row: Keys | Keys:2 | Keys:3 | Keys:4
+00: C-5 .. 48 | E-5 .. 41 .. 0E | G-5 .. 3D .. 1C | B-5 .. 4E .. 2A
+1E: === | === | === | ===
+20: A-4 .. 44 | C-5 .. 3D .. 0C | E-5 .. 39 .. 18 | G-5 .. 4A .. 24
+34: A-4 .. 2C | C-5 .. 25 .. 06 | E-5 .. 21 .. 0C | G-5 .. 32 .. 12
+3E: === | === | === | ===
+40: F-4 .. 48 | A-4 .. 41 .. 0E | C-5 .. 3D .. 1C | E-5 .. 4E .. 2A
+5E: === | === | === | ===
+60: G-4 .. 44 | B-4 .. 3D .. 0C | D-5 .. 39 .. 18 | F#5 .. 4A .. 24
+74: G-4 .. 2C | B-4 .. 25 .. 06 | D-5 .. 21 .. 0C | F#5 .. 32 .. 12
+7E: === | === | === | ===
+
+@pattern_write pattern=KeysBridge rows=128
+row: Keys | Keys:2 | Keys:3 | Keys:4
+00: A-4 .. 44 | C-5 .. 3D .. 0C | E-5 .. 39 .. 18 | G-5 .. 4A .. 24
+14: A-4 .. 2C | C-5 .. 25 .. 06 | E-5 .. 21 .. 0C | G-5 .. 32 .. 12
+1E: === | === | === | ===
+20: G-4 .. 48 | B-4 .. 41 .. 0E | D-5 .. 3D .. 1C | F#5 .. 4E .. 2A
+3E: === | === | === | ===
+40: F-4 .. 44 | A-4 .. 3D .. 0C | C-5 .. 39 .. 18 | E-5 .. 4A .. 24
+54: F-4 .. 2C | A-4 .. 25 .. 06 | C-5 .. 21 .. 0C | E-5 .. 32 .. 12
+5E: === | === | === | ===
+60: G#4 .. 48 | D-5 .. 41 .. 0E | G-5 .. 3D .. 1C | B-5 .. 4E .. 2A
+7E: === | === | === | ===
+
+@pattern_write pattern=KeysB rows=128
+row: Keys | Keys:2 | Keys:3 | Keys:4
+00: C-5 .. 58 | E-5 .. 51 .. 04 | G-5 .. 4D .. 08 | B-5 .. 5E .. 0C
+04: === | === | === | ===
+06: C-5 .. 40 | E-5 .. 39 | G-5 .. 35 | B-5 .. 46
+09: === | === | === | ===
+0E: C-5 .. 4C | E-5 .. 45 .. 03 | G-5 .. 41 .. 06 | B-5 .. 52 .. 09
+13: === | === | === | ===
+16: C-5 .. 3A | E-5 .. 33 | G-5 .. 2F | B-5 .. 40
+18: === | === | === | ===
+1A: C-5 .. 50 | E-5 .. 49 | G-5 .. 45 | B-5 .. 56
+1D: === | === | === | ===
+22: A-4 .. 50 | C-5 .. 49 .. 06 | E-5 .. 45 .. 0C | G-5 .. 56 .. 12
+28: === | === | === | ===
+2C: A-4 .. 44 | C-5 .. 3D | E-5 .. 39 | G-5 .. 4A
+2F: === | === | === | ===
+32: A-4 .. 56 | C-5 .. 4F .. 04 | E-5 .. 4B .. 08 | G-5 .. 5C .. 0C
+37: === | === | === | ===
+3E: A-4 .. 42 | C-5 .. 3B | E-5 .. 37 | G-5 .. 48
+40: F-4 .. 58 | A-4 .. 51 .. 04 | C-5 .. 4D .. 08 | E-5 .. 5E .. 0C
+44: === | === | === | ===
+46: F-4 .. 40 | A-4 .. 39 | C-5 .. 35 | E-5 .. 46
+49: === | === | === | ===
+4E: F-4 .. 4C | A-4 .. 45 .. 03 | C-5 .. 41 .. 06 | E-5 .. 52 .. 09
+53: === | === | === | ===
+56: F-4 .. 3A | A-4 .. 33 | C-5 .. 2F | E-5 .. 40
+58: === | === | === | ===
+5A: F-4 .. 50 | A-4 .. 49 | C-5 .. 45 | E-5 .. 56
+5D: === | === | === | ===
+62: G#4 .. 50 | D-5 .. 49 .. 06 | G-5 .. 45 .. 0C | B-5 .. 56 .. 12
+68: === | === | === | ===
+6C: G#4 .. 44 | D-5 .. 3D | G-5 .. 39 | B-5 .. 4A
+6F: === | === | === | ===
+72: G#4 .. 56 | D-5 .. 4F .. 04 | G-5 .. 4B .. 08 | B-5 .. 5C .. 0C
+77: === | === | === | ===
+7E: G#4 .. 42 | D-5 .. 3B | G-5 .. 37 | B-5 .. 48
+
+@pattern_write pattern=KeysEnd rows=128
+row: Keys | Keys:2 | Keys:3 | Keys:4
+00: A-4 .. 50 | C-5 .. 4A .. 10 | E-5 .. 46 .. 20 | B-5 .. 54 .. 30
+50: === | === | === | ===
+
+@pattern_write pattern=Motif rows=128
+line Chime step=2 at=00 once . . . . . B-6/46 A-6/3A E-6/42*3 === . . . . .  . . . . G-6/40 . A-6/34 E-6/3C*4 === . . . . . .
+line Chime step=2 at=40 once . . . . . A-6/46 G-6/3A E-6/42*3 === . . . . .  . . . . D-6/40 . E-6/34 F#6/44 G-6/30 B-6/3C*3 === . . . .
+
+@pattern_write pattern=Motif2 rows=128
+line Chime step=2 at=00 once E-6/48 . . B-6/54*3 A-6/3A . G-6/44 E-6/34*2 === . . D-6/30 E-6/44  . . C-6/40 . E-6/44 . G-6/50 A-6/58*5 === . . . .
+line Chime step=2 at=40 once F-6/48 . . C-6/44*3 E-6/3A . A-6/50 G-6/38*2 === . . . .  G-6/44 . . B-6/54 . D-7/48 . B-6/40*4 === . . . . .
+
+@pattern_write pattern=SubIntro rows=128
+row: Sub
+00: A-2 .. 52
+1E: ===
+20: F-2 .. 52
+3E: ===
+40: D-3 .. 4A
+5E: ===
+60: E-2 .. 52
+7C: ===
+line Sub."Filter 1 Cutoff" step=128 once 260Hz
+
+@pattern_write pattern=SubA rows=128
+row: Sub
+00: A-2 .. 70
+0C: ===
+0E: A-2 .. 50
+16: E-3 .. 46 G10
+1A: A-2 .. 5C G10
+1F: ===
+20: F-2 .. 70
+2C: ===
+2E: F-2 .. 50
+36: C-3 .. 46 G10
+3A: F-2 .. 5C G10
+3F: ===
+40: D-3 .. 70
+4C: ===
+4E: D-3 .. 50
+56: A-2 .. 46 G10
+5A: D-3 .. 5C G10
+5F: ===
+60: E-2 .. 70
+6C: ===
+6E: E-2 .. 50
+78: G-2 .. 48 G18
+7C: G#2 .. 54 G18
+7F: ===
+line Sub."Filter 1 Cutoff" step=128 once 260Hz
+
+@pattern_write pattern=SubB rows=128
+row: Sub
+00: A-2 .. 74
+06: A-2 .. 44
+09: ===
+0A: C-3 .. 60
+0E: A-2 .. 66 G14
+16: G-2 .. 58 G14
+1A: E-2 .. 5C G0C
+1F: ===
+20: F-2 .. 74
+26: F-2 .. 44
+29: ===
+2A: C-3 .. 58
+2E: A-2 .. 60 G14
+34: F-2 .. 68 G14
+3F: ===
+40: D-3 .. 6C
+46: D-3 .. 40
+49: ===
+4A: A-2 .. 62
+50: C-3 .. 58 G14
+56: D-3 .. 62 G14
+5C: F-3 .. 44 G14
+5F: ===
+60: E-2 .. 78
+66: E-3 .. 40
+69: ===
+6A: E-2 .. 66
+74: B-2 .. 58 G0C
+7A: G#2 .. 5C G08
+7F: ===
+line Sub."Filter 1 Cutoff" step=16 once 260Hz~ 380Hz~ 240Hz~ 480Hz~ 280Hz~ 420Hz~ 260Hz~ 700Hz~
+
+@pattern_write pattern=SubBridge rows=128
+row: Sub
+00: F-2 .. 5C
+1E: ===
+20: E-2 .. 5C
+3E: ===
+40: D-3 .. 54
+5E: ===
+60: E-2 .. 66
+70: E-3 .. 40 G06
+7C: ===
+line Sub."Filter 1 Cutoff" step=32 once 220Hz~ 260Hz~ 320Hz~ 600Hz~
+
+@pattern_write pattern=PadA rows=128
+row: Pad | Pad:2
+00: B-5 .. 50 | E-6 .. 46
+20: A-5 .. 50 | E-6 .. 46
+40: A-5 .. 50 | E-6 .. 46
+60: B-5 .. 50 | F#6 .. 46
+7E: === | ===
+
+@pattern_write pattern=PadB rows=128
+row: Pad | Pad:2
+00: E-6 .. 58 | G-6 .. 4E
+20: D-6 .. 58 | G-6 .. 4E
+40: E-6 .. 58 | A-6 .. 4E
+60: D-6 .. 58 | G#6 .. 4E
+7E: === | ===
+
+@pattern_write pattern=Rise rows=32
+line Swell step=16 once C-5/60
+
+@pattern_edit pattern=Ride1 op=swing amount=54 step=1
+@pattern_edit pattern=Ride2 op=swing amount=54 step=1
+@pattern_edit pattern=RideFill op=swing amount=54 step=1
+@pattern_edit pattern=Crash op=swing amount=54 step=1
+@pattern_edit pattern=KeysA op=swing amount=55 step=1
+@pattern_edit pattern=KeysB op=swing amount=55 step=1
+@pattern_edit pattern=Ride1 op=humanize amount=9 delay=10 seed=3
+@pattern_edit pattern=Ride2 op=humanize amount=9 delay=10 seed=4
+@pattern_edit pattern=RideSoft op=humanize amount=9 delay=10 seed=5
+@pattern_edit pattern=RideFill op=humanize amount=9 delay=10 seed=6
+@pattern_edit pattern=Crash op=humanize amount=9 delay=10 seed=7
+@pattern_edit pattern=KeysA op=humanize amount=9 delay=10 seed=8
+@pattern_edit pattern=KeysB op=humanize amount=9 delay=10 seed=9
+@pattern_edit pattern=KeysIntro op=humanize amount=9 delay=10 seed=10
+@pattern_edit pattern=KeysBridge op=humanize amount=9 delay=10 seed=11
+@pattern_edit pattern=Motif op=humanize amount=9 delay=10 seed=12
+@pattern_edit pattern=Motif2 op=humanize amount=9 delay=10 seed=13
+@pattern_edit pattern=Call1 op=humanize amount=6 seed=21
+@pattern_edit pattern=Call2 op=humanize amount=6 seed=22
+@pattern_edit pattern=Call3 op=humanize amount=6 seed=23
+@pattern_edit pattern=Fill1 op=humanize amount=6 seed=24
+@pattern_edit pattern=Fill2 op=humanize amount=6 seed=25
+@pattern_edit pattern=Bits1 op=humanize amount=6 seed=26
+@pattern_edit pattern=Bits2 op=humanize amount=6 seed=27
+@pattern_edit pattern=Bits3 op=humanize amount=6 seed=28
+
+# ---------------------------------------------------------------- the mix
+@machine_set machine=Desk params={"Limiter On":"On","Ceiling":"-1.3dB","Mono Bass":"On","Threshold":"-12dB","Limiter Drive":"6dB"}
+@machine_set machine=Drumbus params={"High-pass":"12 dB","High-pass Freq":"20Hz","Low-pass":"12 dB","Low-pass Freq":"18000Hz","Mono Bass":"On","Compressor On":"On","Threshold":"-17dB","Ratio":"3","Attack":"8ms","Release":"80ms","Make-up":"4dB","Colour On":"On","Colour Shape":"Tape","Colour Drive":"9dB","Limiter On":"On","Ceiling":"-4dB","Limiter Release":"60ms"}
+@cable_set
+Sub -> Desk gain=-5dB
+Drumbus -> Desk gain=2dB
+Drummer -> Drumbus gain=1dB
+BreakA -> Drumbus gain=0dB
+BreakB -> Drumbus gain=3dB pan=0.12
+Keys -> Desk gain=-1dB
+Pad -> Desk gain=-8dB
+Chime -> Desk gain=-3dB
+Swell -> Desk gain=-9dB
+Swell -> Echo gain=-16dB
+Echo -> Desk gain=0dB
+Room -> Desk gain=-2dB
+BreakA -> Echo gain=-30dB
+BreakB -> Echo gain=-22dB
+Keys -> Echo gain=-18dB
+Chime -> Echo gain=-10dB
+Chime -> Room gain=-12dB
+Pad -> Room gain=-10dB
+Drumbus -> Room gain=-24dB
+
+# one knob for the weather: the strings and the piano close and the drums go under water together
+@modulation_set source=Haze.Fog
+Pad.Cutoff 0%=3800Hz 100%=900Hz
+Keys."Preamp Treble" 0%=2dB 100%=-10dB
+Keys."Tremolo Depth" 0%=26% 100%=60%
+Drumbus."Low-pass Freq" 0%=18000Hz 50%=5500Hz 100%=1400Hz
+
+# ---------------------------------------------------------------- the arrangement, eight bars to a line
+@song_set markers="b1 Intro\nb9 \"Bass far off\"\nb17 Pieces\nb25 Drop\nb41 Bell\nb49 \"Bus stop\"\nb65 \"Second drop\"\nb81 Higher\nb89 Outro"
+@sequence_write mode=all
+lane Keys: KeysIntro x2, KeysA, KeysA x2, KeysA, KeysBridge x2, KeysB x2, KeysB, KeysA, KeysEnd len=16
+lane Bass: rest 8 bars, SubIntro x2, SubA x2, SubA, rest 8 bars, SubBridge, SubB x2, SubB, SubIntro
+lane Pad: PadA x2, PadA, PadA x2, PadA, PadA, PadB, PadA x2, PadB, PadA, PadA len=16
+lane Break
+rest 12 bars
+Bits1, Bits2, Bits3
+Call1, Call2, Call1, Fill1
+Call3, Fill2
+rest 8 bars
+Bits1, Bits3
+Call3, Call2, Call3, Fill1
+Call2, Fill2
+Call1, Bits2
+lane Ride
+rest 4 bars
+RideSoft x4, Ride1
+Crash, Ride1, Ride1, RideFill
+Ride2, RideFill
+rest 8 bars
+RideSoft, RideFill
+Crash, Ride2, Ride2, RideFill
+Ride2, RideFill
+Ride1, RideSoft
+lane Bell: rest 8 bars, Motif, rest 24 bars, Motif, Motif2, rest 16 bars, Motif, Motif2
+lane Swell: at b23 Rise, at b47 Rise, at b63 Rise
+
+# ---------------------------------------------------------------- drawn over time
+@automation_write target=Haze.Fog points="b1=60% b9=45% smooth b17=35% b23=20% b25=0% hold b49=0% b50=55% b57=70% b63=30% b65=0% hold b93=0% b101=90%"
+@automation_write target="Drumbus.High-pass Freq" points="b1=2200Hz b13=2200Hz b17=900Hz b21=350Hz b23=150Hz hold b24=900Hz b25=20Hz hold b57=2500Hz b63=300Hz hold b64=1200Hz b65=20Hz hold b93=20Hz b97=700Hz"
+@automation_write target="Pad -> Desk" points="b1=-28dB b9=-8dB hold b49=-8dB b50=-5dB hold b65=-9dB hold b81=-7dB hold b97=-8dB b101=-36dB"
+@automation_write target="Drumbus -> Desk" points="b1=-4dB hold b25=2dB hold b57=-4dB b65=2dB hold b89=1dB b93=-1dB b97=-12dB"
+@automation_write target="Sub -> Desk" points="b1=-12dB hold b25=-5dB hold b57=-9dB hold b65=-5dB hold b89=-8dB"
+@automation_write target="Desk -> Master" points="b1=-3dB b9=-3dB hold b17=-2dB hold b25=0dB hold b49=-3.5dB b57=-4dB hold b65=0dB hold b89=-1dB b93=-2dB b97=-3dB b101=-9dB"
+@automation_write target="BreakA -> Echo" points="b1=-30dB hold b18+3=-7dB hold b19=-30dB hold b28+3=-7dB hold b29=-30dB hold b34+3=-7dB hold b35=-30dB hold b44+3=-7dB hold b45=-30dB hold b60+3=-7dB hold b61=-30dB hold b68+3=-7dB hold b69=-30dB hold b76+3=-7dB hold b77=-30dB hold b84+3=-7dB hold b85=-30dB hold b92+3=-7dB hold b93=-30dB"
+@automation_write target="BreakB -> Echo" points="b1=-22dB hold b24+3=-4dB hold b25=-22dB hold b32+3=-4dB hold b33=-22dB hold b40+3=-4dB hold b41=-22dB hold b48+3=-4dB hold b49=-22dB hold b64+3=-4dB hold b65=-22dB hold b72+3=-4dB hold b73=-22dB hold b80+3=-4dB hold b81=-22dB hold b88+3=-4dB hold b89=-22dB hold b96+3=-4dB hold b97=-22dB"
+@automation_write target="Keys -> Echo" points="b1=-18dB hold b8+3=-5dB hold b9=-18dB hold b24+2=-5dB hold b25=-18dB hold b40+2=-5dB hold b41=-18dB hold b56+3=-5dB hold b57=-18dB hold b64+2=-5dB hold b65=-18dB hold b80+2=-5dB hold b81=-18dB hold b98+0=-5dB hold b99=-18dB"
+
+# the three samplers again, as envelopes: what machine_set gave them does not come back when a saved song is opened
+@automation_write target=BreakA.Filter points="b1=Off hold b101=Off"
+@automation_write target=BreakA.Sustain points="b1=100% hold b101=100%"
+@automation_write target=BreakA.Velocity points="b1=85% hold b101=85%"
+@automation_write target=BreakA.Release points="b1=25ms hold b101=25ms"
+@automation_write target=BreakB.Filter points="b1=Off hold b101=Off"
+@automation_write target=BreakB.Sustain points="b1=100% hold b101=100%"
+@automation_write target=BreakB.Velocity points="b1=85% hold b101=85%"
+@automation_write target=BreakB.Release points="b1=25ms hold b101=25ms"
+@automation_write target=Swell.Filter points="b1=Off hold b101=Off"
+@automation_write target=Swell.Sustain points="b1=100% hold b101=100%"
+@automation_write target=Swell.Velocity points="b1=100% hold b101=100%"
+@automation_write target=Swell.Release points="b1=80ms hold b101=80ms"
+
+@render file=night-bus-north.wav overwrite=true
