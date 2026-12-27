@@ -64,7 +64,8 @@ Notes are typed on two rows of keys, by their place and not by what is printed o
 field under the cursor.
 
 The key in the middle is C-5 here, as in the old trackers. Plugins' own windows usually write it C4: a key has there an
-octave number that is one lower. The sampler shows the number of the key beside it, 60 for this one.
+octave number that is one lower. The sampler's keyboard shows the number of the key
+under the pointer as well, 60 for this one.
 
 A new song has no machine yet: F4 and Insert add one, F2 and Enter make the first pattern for it. While the song plays,
 Follow (Ctrl+F) shows the pattern that plays; a pattern you choose yourself stays, and the line under the rows says which
