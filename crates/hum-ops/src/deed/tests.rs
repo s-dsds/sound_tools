@@ -4,7 +4,7 @@ mod samplers;
 
 use crate::pool::stage::{drums, frames_of, sine, stage, workspace, Folder, RATE};
 use crate::pool;
-use crate::{perform, Deed, RenderTo, RenderWhat, Workspace};
+use crate::{perform, Deed, RenderTo, RenderWhat, Station, Workspace};
 use hum_link::Point;
 use hum_song::{ClipContent, LaneId, MachineId, SampleId, TrackSpec};
 use sample_kit::raw::RawFormat;
@@ -369,7 +369,7 @@ fn a_part_of_a_sample_goes_through_a_copy_of_an_effect_and_its_tail_into_what_fo
         wave.resize(frames_of(render), 0.0);
         Sound::new(vec![wave.clone(), wave], RATE)
     }));
-    let deed = |frames| Deed::Through { sample: id, frames, machine: echo, tail: 0.5 };
+    let deed = |frames| Deed::Through { sample: id, frames, chain: vec![Station::Machine(echo)], tail: 0.5 };
     let line = act(&mut ws, deed(1000..2000)).unwrap();
     assert_eq!(line, "Sample \"a\" went through Echo.");
     let sound = pool::open(&mut ws, id).unwrap().1;
@@ -383,7 +383,7 @@ fn a_part_of_a_sample_goes_through_a_copy_of_an_effect_and_its_tail_into_what_fo
     let pool = file_of(&ws, id).parent().unwrap().to_owned();
     assert!(fs::read_dir(pool).unwrap().all(|file| !file.unwrap().file_name().to_string_lossy().contains("through")));
     let synth = machine(&mut ws, "test.synth", "Synth");
-    let deed = Deed::Through { sample: id, frames: 0..10, machine: synth, tail: 0.0 };
+    let deed = Deed::Through { sample: id, frames: 0..10, chain: vec![Station::Machine(synth)], tail: 0.0 };
     assert!(act(&mut ws, deed).unwrap_err().contains("choose an effect"));
 }
 

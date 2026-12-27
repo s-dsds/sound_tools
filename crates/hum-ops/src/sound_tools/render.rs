@@ -236,7 +236,7 @@ fn file(ws: &mut Workspace, listen: &Listen, args: &Args, overwrite: bool, loope
                     true => listen.what.clone(),
                     false => RenderWhat::Range { from: listen.from, to: listen.to },
                 };
-                sound_of(render_song(ws, small, &what, Point::Cable(*cable), listen.tail, None, &mut |_| true)?)?
+                sound_of(ws.watched(|ws, watch| render_song(ws, small, &what, Point::Cable(*cable), listen.tail, None, watch))?)?
             }
         };
         if looped {

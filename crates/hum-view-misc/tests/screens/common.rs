@@ -18,7 +18,8 @@ impl Folder {
         // No test looks into the user's home folder, not even by way of the place called Home.
         HOME.call_once(|| std::env::set_var("HOME", "/nonexistent"));
         let count = COUNT.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("hum-misc-{}-{count}-{name}", std::process::id()));
+        // The name comes first: where a screen cuts a long name off, what is left still tells two folders apart.
+        let path = std::env::temp_dir().join(format!("hum-misc-{name}-{}-{count}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(&path).unwrap();
         Self(path)

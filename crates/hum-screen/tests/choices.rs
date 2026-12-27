@@ -127,6 +127,44 @@ fn a_menu_or_prompt_with_nothing_to_choose_can_still_be_left() {
     assert_eq!((empty.key(&key("Esc")), bare.key(&key("Esc"))), (Reply::Cancelled, Reply::Cancelled));
 }
 
+/// The first and the last line of a screen are not the view's: what it draws is cut there.
+#[test]
+fn a_menu_that_is_too_long_scrolls_and_keeps_off_the_lines_around_the_view() {
+    let mut m = Menu::new((0..30).map(|i| MenuItem::new(&format!("Item {i:02}"), i)));
+    let mut s = screen(320, 160);
+    let mut draw = |m: &mut Menu<i32>| {
+        s.clear(T.background);
+        s.clipped(Cells::new(0, 1, 40, 8).pixels(hum_screen::Font::Tall), |s| m.draw(s, T, 4, 5));
+        let text = s.dump_text();
+        (0..10).map(|row| text.lines().nth(row).unwrap_or_default().trim().to_owned()).collect::<Vec<_>>()
+    };
+    let lines = draw(&mut m);
+    assert_eq!((lines[0].as_str(), lines[9].as_str()), ("", ""));
+    assert_eq!(lines[1..9].join("\n"), "\
+┌───────────┐
+│   Item 00 │
+│   Item 01 │
+│   Item 02 │
+│   Item 03 │
+│   Item 04 │
+│   Item 05 │
+└── ▼ more ─┘");
+    m.key(&key("Up"));
+    let lines = draw(&mut m);
+    assert_eq!((lines[1].as_str(), lines[7].as_str(), lines[8].as_str()), ("┌── ▲ more ─┐", "│   Item 29 │", "└───────────┘"));
+    m.key(&key("Home"));
+    draw(&mut m);
+    // The wheel looks further without choosing, and the pointer chooses what is there now.
+    let wheel = MouseEvent { kind: MouseKind::Wheel { x: 0.0, y: -2.0 }, ..MouseEvent::down(60, 40) };
+    m.mouse(&wheel);
+    assert!(draw(&mut m)[2].contains("Item 06"));
+    m.mouse(&MouseEvent::down(60, 40));
+    assert_eq!(m.mouse(&MouseEvent::up(60, 40)), Reply::Chosen(6));
+    // The lower edge is no item, though one is below it.
+    m.mouse(&MouseEvent::down(60, 135));
+    assert_eq!(m.mouse(&MouseEvent::up(60, 135)), Reply::Used);
+}
+
 #[test]
 fn a_menu_shows_its_shortcuts_and_stays_on_the_screen() {
     let mut m = menu();

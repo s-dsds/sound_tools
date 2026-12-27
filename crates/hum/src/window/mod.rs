@@ -6,6 +6,7 @@
 
 mod door;
 mod hands;
+mod owner;
 mod start;
 
 use crate::command::{Args, Command, Opt, Stop, Word};
@@ -16,6 +17,7 @@ use hum_app::{window, App};
 use hum_ops::{mark_rescued, perform, Deed, Workspace};
 use hum_song::FILE_NAME;
 use hum_view_misc::Settings;
+use owner::Owner;
 use start::Start;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -59,7 +61,11 @@ fn run(args: &Args) -> Result<(), Stop> {
     app.add_pump(Box::new(Hands::new(audio)));
     app.add_pump(Box::new(Door::new(socket)));
 
-    let ended = window::run(&mut app, window::Options::default());
+    let owner = Owner::default();
+    let options = window::Options { opened: Some(owner.ear()), ..window::Options::default() };
+    app.add_pump(Box::new(owner));
+
+    let ended = window::run(&mut app, options);
     let kept = close(app, sounds, ended.is_err());
     ended.map_err(|why| {
         let kept = kept.map_or(String::new(), |line| format!("\n{line}"));

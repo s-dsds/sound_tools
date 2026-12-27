@@ -17,6 +17,6 @@ mod text;
 mod toolbox;
 mod workspace;
 
-pub use deed::{mark_rescued, perform, Deed, RenderTo, RenderWhat};
+pub use deed::{mark_rescued, perform, sounds_of, Deed, RenderTo, RenderWhat, Station, MOST_STATIONS};
 pub use toolbox::{Answer, Effect, Reply, Run, Tool, Toolbox};
 pub use workspace::{Hand, Step, Workspace};

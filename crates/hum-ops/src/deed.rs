@@ -14,13 +14,15 @@ pub(crate) mod sampler;
 pub(crate) mod slices;
 pub(crate) mod song;
 pub(crate) mod sounds;
+pub(crate) mod stations;
 pub(crate) mod through;
 
 pub use rescue::mark_rescued;
+pub use stations::{sounds_of, Station, MOST_STATIONS};
 
 use crate::Workspace;
 use hum_link::Point;
-use hum_song::{ClipId, LaneId, MachineId, PatternId, Sample, SampleId};
+use hum_song::{ClipId, LaneId, PatternId, Sample, SampleId};
 use sample_kit::raw::RawFormat;
 use sample_kit::sample::SampleData;
 use std::ops::Range;
@@ -72,9 +74,9 @@ pub enum Deed {
     SlicesToPattern(SampleId),
     /// Each slice as a sample of its own.
     SlicesToSamples(SampleId),
-    /// Plays a part of a sample through an effect machine of the song (and what follows it up to the master is
-    /// left out), offline, and puts the result in its place. `tail` seconds more are kept for what rings on.
-    Through { sample: SampleId, frames: Range<usize>, machine: MachineId, tail: f64 },
+    /// Plays a part of a sample through effects, one behind the other, offline, and puts the result in its place.
+    /// What rings on after it is kept for up to `tail` seconds; at 0 it is cut.
+    Through { sample: SampleId, frames: Range<usize>, chain: Vec<Station>, tail: f64 },
     Render { what: RenderWhat, point: Point, to: RenderTo, tail: f64 },
     /// Starts writing what passes a point into a file of the pool.
     RecordStart(Point),
@@ -101,7 +103,7 @@ pub fn perform(ws: &mut Workspace, deed: Deed, progress: &mut dyn FnMut(f32) -> 
         Deed::ToLayer(sample, instrument) => slices::to_layer(ws, sample, instrument),
         Deed::SlicesToPattern(sample) => slices::to_pattern(ws, sample, None).map(|made| made.line(ws.song())),
         Deed::SlicesToSamples(sample) => slices::to_samples(ws, sample).map(|made| made.line()),
-        Deed::Through { sample, frames, machine, tail } => through::perform(ws, sample, frames, machine, tail, progress),
+        Deed::Through { sample, frames, chain, tail } => through::perform(ws, sample, frames, &chain, tail, progress),
         Deed::Render { what, point, to, tail } => render::perform(ws, &what, point, &to, tail, progress),
         Deed::RecordStart(point) => record::start(ws, point),
         Deed::RecordStop => record::stop(ws),

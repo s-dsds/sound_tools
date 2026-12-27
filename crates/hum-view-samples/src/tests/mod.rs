@@ -1,6 +1,7 @@
 //! The view as a user has it: keys and the mouse in, the song, the requests and the screen out.
 
 mod editing;
+mod effects;
 mod hearing;
 mod looks;
 mod loops;
@@ -153,7 +154,7 @@ fn every_command_does_or_says_something_when_there_is_a_sound() {
         h.draw();
         select(&mut h, 710..893);
         h.view.clip = Some(Arc::new(sample_ops::Sound::new(vec![wave(50)], RATE)));
-        h.view.last = Some(crate::process::Process::Reverse);
+        h.view.last = Some(crate::Last::Process(crate::process::Process::Reverse));
         // Somewhere in the middle, so that there is room to go on both sides.
         h.view.place.scale = h.view.place.scale.zoomed(0.5, 900, 4000);
         h.view.taller(2.0);

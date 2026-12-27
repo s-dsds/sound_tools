@@ -301,7 +301,9 @@ fn by_machine(
                 continue;
             }
             None => {
-                let sound = sound_of(render_song(ws, Arc::new(small), &what, point, listen.tail, None, &mut |_| true)?)?;
+                let small = Arc::new(small);
+                let sound = ws.watched(|ws, watch| render_song(ws, small, &what, point, listen.tail, None, watch));
+                let sound = sound_of(sound?)?;
                 let report = Arc::new(Report::of(&sound));
                 ws.memory.keep(question, report.clone());
                 fresh = true;

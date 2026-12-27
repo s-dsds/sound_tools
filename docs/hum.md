@@ -74,6 +74,10 @@ Notes are typed on two rows of keys, by their place and not by what is printed o
 `Q 2 W 3 E R` ... the next one up. With the cursor on a note, these keys write; elsewhere digits and letters write the
 field under the cursor.
 
+The key in the middle is C-5 here, as in the old trackers. Plugins' own windows usually write it C4: a key has there an
+octave number that is one lower. The sampler's keyboard shows the number of the key
+under the pointer as well, 60 for this one.
+
 A new song has no machine yet: F4 and Insert add one, F2 and Enter make the first pattern for it. While the song plays,
 Follow (Ctrl+F) shows the pattern that plays; a pattern you choose yourself stays, and the line under the rows says which
 one plays meanwhile.
@@ -151,7 +155,15 @@ The song has a pool of sounds. This screen shows one of them and changes it. Eve
 | Alt+1 | A new instrument that plays the sample: its slices on keys of their own, or the whole of it on all keys |
 | Alt+5 | One more layer of the instrument in hand, if that is a sampler |
 | Alt+2, Alt+3 | A pattern that plays the slices in order; each slice a sample of its own |
-| Ctrl+P | Process through a machine |
+| Ctrl+P | Process through effects |
+| Ctrl+R | The last edit again, on what is selected now |
+
+Ctrl+P lists the effects of the song, as they are set there, and every other effect plugin that Hum has found. Enter on a
+plugin shows its sounds; Enter on one of them runs the selection, or all of the sample, through it. The plugin does not
+become a machine of the song. For several in a row press Insert instead of Enter: it takes the effect and asks for the
+next, Backspace takes the last one out again, and the first line, "Go", runs them all as one step of Ctrl+Z. Left and
+Right choose what becomes of an echo or a room that rings on after the end: it is kept until it is silent, up to the time
+shown, or cut. Behind the last slice or a loop it is cut unless you choose otherwise, since the length matters there.
 
 ### Arrangement (F11)
 
@@ -307,8 +319,9 @@ What an assistant's program starts to reach the Hum that is running. You never s
 - **No piano roll.**
 - **No control machines** such as a slow oscillator or an envelope follower. Parameters are moved by macro knobs, pattern
   columns, drawn envelopes and controllers from outside.
-- **Long work holds the window.** A render says how far it is and Esc gives it up, but nothing else can be done
-  meanwhile. A measurement that an assistant asks for holds it too, without saying so.
+- **Long work holds the window.** A render, or what an assistant measures, says in the last line how far it is, and Esc
+  gives it up; so does closing the window. Nothing else can be done meanwhile: the rest of the screen stands still. Keys
+  that are pressed while an assistant's work runs are carried out after it.
 - **Long recordings are held in memory as a whole.** They can be of any length, but an hour in stereo at 48 kHz takes
   about 1.4 GB, and as much again for a moment while it is read. One recording ends by itself after some three hours at
   that rate, where a WAV file cannot be longer.

@@ -72,13 +72,7 @@ impl SamplesView {
                 let (id, reply) = (*id, prompt.mouse(event));
                 self.confirmed(ctx, id, reply);
             }
-            Over::Machines { list, .. } => {
-                let reply = match list.mouse(event) {
-                    Reply::Ignored if matches!(event.kind, MouseKind::Down(_)) => Reply::Cancelled,
-                    reply => reply,
-                };
-                self.machine_reply(ctx, reply);
-            }
+            Over::Effects(_) => self.effects_mouse(ctx, event),
         }
     }
 

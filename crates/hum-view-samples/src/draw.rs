@@ -3,7 +3,7 @@
 use crate::process::CURVES;
 use crate::tools::Tool;
 use crate::{Over, SamplesView};
-use hum_screen::widgets::{panel, List, ListItem};
+use hum_screen::widgets::ListItem;
 use hum_screen::{Align, Cells, Color, Font, Rect, Screen, Theme};
 use hum_song::{LoopMode, Sample};
 use hum_ui::{piano, Ctx};
@@ -281,19 +281,7 @@ impl SamplesView {
             Over::Menu { menu, at, .. } => menu.draw(s, t, at.0, at.1),
             Over::Ask { prompt, .. } => prompt.draw(s, t),
             Over::Confirm { prompt, .. } => prompt.draw(s, t),
-            Over::Machines { list, tail, .. } => draw_machines(s, t, list, *tail),
+            Over::Effects(effects) => effects.draw(s, t),
         }
     }
-}
-
-fn draw_machines(s: &mut Screen, t: &Theme, list: &mut List, tail: f64) {
-    let rows = (list.items().len() as i32).clamp(3, 20);
-    let cells = s.cells().centered(60, rows + 5);
-    s.fill_rect(s.area(), Color::BLACK.alpha(120));
-    let inside = panel(s, t, cells, "Process through a machine", true).inset_xy(1, 0);
-    list.draw(s, t, Cells { rows, ..inside }, true);
-    let below = inside.line(rows + 1);
-    s.print(below.col, below.row, "Tail", t.dim, t.panel);
-    s.print(below.col + 6, below.row, &format!("{tail:.1} s"), t.text, t.panel);
-    s.print_in(inside.line(rows + 2), Align::Left, "Left Right tail   Enter goes   Esc leaves", t.dim, t.panel);
 }
