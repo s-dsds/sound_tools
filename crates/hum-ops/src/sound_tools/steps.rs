@@ -2,7 +2,7 @@
 
 use super::args::Args;
 use super::units::{db, key, Clock};
-use super::names;
+use super::{effects, names};
 use crate::deed::through::through;
 use crate::measure::words;
 use crate::{pool, Workspace};
@@ -50,7 +50,7 @@ pub(super) const OPS: &[(&str, &[&str], &str)] = &[
     ("stereo", &[], "the same on both sides"),
     ("swap", &["range"], "left and right change places"),
     ("root", &["key"], "the key at which it plays as it is, for example \"F-3\""),
-    ("apply_machine", &["machine", "tail", "range", "slice"], "send it through an effect machine of the song and keep the result; tail: seconds that ring on"),
+    ("apply_machine", &["machine", "plugin", "sound", "params", "chain", "tail", "range", "slice"], "send it through an effect and keep the result: machine: one of the song, as it is set there; or plugin: any effect plugin by its name (machine_types lists them), which does not get into the song, with sound: one of its presets, and params: {name: value}. chain: several in a row, [{machine or plugin, sound, params}, ...]. tail: what rings on after the end, for an echo or a reverb: \"keep\", or seconds; cut without it"),
 ];
 
 /// Does one step and says what it did.
@@ -276,12 +276,10 @@ pub(super) fn step(ws: &mut Workspace, sound: &mut Sound, op: &str, args: &Args)
             format!("plays as it is on {}", root_words(root))
         }
         "apply_machine" => {
-            let name = args.need_text("machine", "the name of an effect machine of the song")?;
-            let machine = names::machine(ws.song(), name)?;
-            let (id, name) = (machine.id, machine.name.clone());
-            let tail = args.number_in("tail", 0.0, 60.0)?.unwrap_or(0.0);
-            *sound = through(ws, sound, range, id, tail, &mut |_| true)?;
-            format!("through {name}{part}")
+            let (chain, tail) = (effects::chain(ws, args)?, effects::tail(args)?);
+            let (wet, names) = through(ws, sound, range, &chain, tail, &mut |_| true)?;
+            *sound = wet;
+            format!("through {names}{part}")
         }
         _ => return Err(format!("\"{op}\" is not a step.")),
     })

@@ -111,6 +111,23 @@ fn an_edited_break_is_what_the_sampler_plays() {
 }
 
 #[test]
+fn a_sample_goes_through_two_plugins_that_the_song_does_not_have() {
+    let folder = Folder::new();
+    let mut ws = with_break(&folder);
+    let (dry, machines) = (sound(&mut ws, "Break"), ws.song().machines.clone());
+    let chain = json!([{"plugin": "Dubwise", "sound": "Slap Echo"}, {"plugin": "Dubwise", "params": {"Output": "-12 dB"}}]);
+    let text = call(&mut ws, "sample_edit", json!({"sample": "Break", "op": "apply_machine", "chain": chain, "tail": "keep", "as": "Wet"}));
+    assert!(text.contains("through Dubwise \"Slap Echo\", Dubwise"), "{text}");
+    let wet = sound(&mut ws, "Wet");
+    assert!(wet.frames() > dry.frames() + 4_800, "the echo rings on: {} after {}", wet.frames(), dry.frames());
+    // The second one, 12 dB down, is behind the first.
+    let (first, last) = (power(&dry.channels[0]), power(&wet.channels[0][..dry.frames()]));
+    let down = 10.0 * (last / first).log10();
+    assert!((-14.0..-7.0).contains(&down), "{down:.1} dB");
+    assert_eq!((&ws.song().machines, sound(&mut ws, "Break").channels), (&machines, dry.channels), "nothing else has changed");
+}
+
+#[test]
 fn a_chord_on_a_synth_becomes_a_stab_that_plays_other_keys() {
     let folder = Folder::new();
     let mut ws = workspace(&folder);
