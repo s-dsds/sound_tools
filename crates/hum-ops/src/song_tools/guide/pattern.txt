@@ -74,6 +74,10 @@ line COLUMN [settings] WORDS. A word for every step, again until the pattern end
   ===         note off           ^^^     cut
   vol=60      for notes without a volume       gate=1   releases every note after 1 row (short, dry)       ins=02
 For a column of values the words are values, with ~ to glide.
+A line stands on one line of text and begins again at its end: bars below each other are line Bass at=00 to=10 ..., then
+line Bass at=10 to=20 ... One === releases a whole chord. A value stays until the next one, in later patterns too.
+
+slices Break step=2          1 2 3 4 | 1 1 7/60 8*2       the same with the slices of a sampler by their numbers
 
 4. MORE LINES
 curve Bass.Cutoff 00=20% 20=80% smooth 3F=30%     a drawn curve over the rows, for a parameter without a column. Each

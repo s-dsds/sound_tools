@@ -30,9 +30,8 @@ instrument_set machine=Break layers=[{"sample":"Break","slices":"C-3"}] scope=la
     slice 1 on C-3, slice 2 on C#3 and so on; scope=layer: a slice silences the one before, as one break would.
 instrument_set machine=Kit kit=["Kick","Snare","Hat"] from_key=C-3                one sample on each key
 instrument_set machine=Stab layers=[{"sample":"Stab","root":"C-5"}]               all over the keys, C-5 as it was
-Its filter, glide and short envelope are parameters. A new sampler may start with a filter and an envelope of its own that
-make the sample dull and short. To hear it as it is, with the volumes of the pattern in full:
-machine_set machine=Break params={"Filter":"Off","Sustain":"100%","Velocity":"100%"}
+It plays the sample as it is; its filter, glide and envelope are parameters. It goes to Master, or where
+to="Bus gain=-3dB" says.
 
 4. A BREAK IN ANOTHER ORDER
 With 16 slices over two bars of 32 rows, a slice is two rows. Give the slices letters and write the order:
@@ -41,5 +40,6 @@ or as a line, which also takes volumes and effects:
 line Break step=2  C-3 C#3 D-3 D#3 C-3 C-3 E-3/7F/Q83 F-3 | C-3 . D-3 E-3 C-3 E-3/60 E-3/50 E-3/40
 O80 begins a slice at its middle; Q83 hits it again. If the sample was made at the tempo of the song, slices fit the rows. After
 op=pitch they are shorter: the holes are part of the sound, or stretch it back to its beats.
+Shorter: slices Break step=2  1 . 3 . 5 3 1 2/60 takes the slices by their numbers.
 
 A sample of any length can also lie on a lane by itself (sequence_write text="lane Voices: audio Voice"), without a machine.
