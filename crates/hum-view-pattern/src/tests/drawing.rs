@@ -4,13 +4,79 @@ use super::*;
 fn the_screen_names_the_pattern_its_tracks_and_what_is_typed_next() {
     let mut h = stage("00: C-4 01 7F  40~ | C-5\n04: ===");
     let screen = h.text();
-    for text in ["Pattern 00 One", "Rows 16", "Beat 4", "Instrument 01 Bass", "Octave 4", "Step 1", "1 Bass", "2 Lead", "Cutoff"] {
+    for text in ["Pattern 00 One", "Rows 16", "Beat 4", "1 Bass", "2 Lead", "Cutoff"] {
         assert!(screen.contains(text), "{text} is missing in\n{screen}");
     }
     assert!(screen.contains("00 "), "rows have numbers");
     assert!(screen.contains("40↓"), "a glide points down to the next value");
     assert!(screen.contains("Note C-4 on 01 Bass"));
     assert!(screen.contains("··· ·· ·· ···"), "empty fields are dots");
+}
+
+#[test]
+fn the_header_tells_of_the_pattern_and_leaves_the_rest_to_the_line_above_it() {
+    let mut h = stage("00: C-4 01");
+    let screen = h.text();
+    for word in ["Instrument 01", "Octave", "Step", "Rec", "Follow"] {
+        assert!(!screen.contains(word), "{word} stands twice\n{screen}");
+    }
+    keys(&mut h, "Ctrl+N");
+    assert!(h.shows("Pattern 01   Rows"), "a pattern that is called by its number is named once\n{}", h.text());
+}
+
+#[test]
+fn in_a_narrow_window_the_header_says_what_the_top_line_has_no_room_for() {
+    let (song, session) = (stage("").song().clone(), stage("").session.clone());
+    let mut h = Harness::sized(PatternView::new(), 512, 300).with_song(song);
+    h.session = session;
+    for word in ["Pattern 00 One", "● Rec", "Oct 4", "Step 1", "In 01"] {
+        assert!(h.shows(word), "{word}\n{}", h.text());
+    }
+}
+
+#[test]
+fn in_a_narrow_header_the_instrument_stays_longest_and_nothing_is_cut_in_two() {
+    let mut b = Builder::new("Test", 120.0);
+    let bass = b.synth("Bass", &[]);
+    let number = b.instrument(bass);
+    b.pattern("Two Step Push", 64, &[TrackSpec::notes("Bass", number, 1)], "");
+    let session = stage("").session.clone();
+    let mut h = Harness::sized(PatternView::new(), 512, 300).with_song(b.build());
+    h.session = session;
+    assert!(h.shows("● Rec  In 01"), "{}", h.text());
+    let screen = h.text();
+    let header = screen.lines().find(|line| line.contains("Rec")).unwrap();
+    assert!(header.trim_end().ends_with("In 01") || header.trim_end().ends_with("Oct 4"), "{header}");
+}
+
+#[test]
+fn a_long_name_of_a_parameter_stands_whole_over_its_column() {
+    let mut b = Builder::new("Test", 120.0);
+    let bass = b.synth("Bass", &["Cutoff", "Filter/FX Filter Cutoff"]);
+    let echo = b.synth("Ping Pong Echo", &["Feedback"]);
+    let number = b.instrument(bass);
+    let track = |one| TrackSpec::notes("Bass", number, 1).value(bass, one).value(echo, 0);
+    b.pattern("Short", 16, &[TrackSpec::notes("Bass", number, 1).value(bass, 0)], "");
+    b.pattern("Long", 16, &[track(1)], "00: C-4");
+    let mut h = Harness::new(PatternView::new()).with_song(b.build());
+    h.draw();
+    let short = h.view.grid.cells.row;
+    keys(&mut h, "Ctrl+Right");
+    let screen = h.draw();
+    let (first, second) = (screen.find("FX Filter ").unwrap(), screen.find("Cutoff").unwrap());
+    assert_eq!((first.0, first.1 + 1), second, "in two lines, one below the other");
+    assert_eq!(screen.find("not ").unwrap().1, second.1, "the names of the parts are beside the lower one");
+    assert!(screen.find("Ping Pong Echo").is_some() && screen.find("Feedback").is_some());
+    assert_eq!(h.view.grid.cells.row, short + 1, "the second line is there only where it is needed");
+}
+
+#[test]
+fn a_note_for_another_instrument_is_told_apart_while_the_numbers_are_hidden() {
+    let mut h = stage("00: C-4 01\n01: D-4 02\n02: E-4\n03: F-4 01");
+    assert!(!h.shows("D-4*"), "the number says it");
+    show(&mut h, 0, 0, NOTES_ONLY);
+    assert!(h.shows("D-4*") && h.shows("E-4*"), "a number holds for the notes after it\n{}", h.text());
+    assert!(!h.shows("C-4*") && !h.shows("F-4*"));
 }
 
 #[test]
