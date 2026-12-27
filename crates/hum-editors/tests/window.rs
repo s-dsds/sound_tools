@@ -5,6 +5,7 @@ mod common;
 use common::panel::{self, command, heard, Fails, Manners, COMMAND, GOOD};
 use common::{desk, panel_plugin};
 use hum_editors::{Editors, Error, Event};
+use plugin_host::Notice;
 use std::time::{Duration, Instant};
 use x11rb::properties::{WmHints, WmSizeHints};
 use x11rb::protocol::xproto::*;
@@ -226,6 +227,19 @@ fn an_editor_that_wants_to_be_hidden_is_closed_and_one_that_wants_to_be_seen_is_
     assert_eq!(desk.windows(), [second]);
     assert_eq!(desk.events(), [Event::Closed(1)]);
     assert!(!desk.plugins[&1].is_editor_open());
+}
+
+#[test]
+fn a_window_that_is_opened_again_before_the_news_of_its_end_is_not_reported_as_closed() {
+    let Some(mut desk) = desk(GOOD) else { return };
+    desk.open_panel(1, "One");
+    let plugin = desk.plugins.get_mut(&1).unwrap();
+    desk.editors.hear(1, plugin, &Notice::EditorShow(false));
+    assert!(!desk.editors.is_open(1));
+    let window = desk.open(1, "One");
+    desk.rest();
+    assert!(desk.exists(window) && desk.editors.is_open(1));
+    assert!(desk.events().is_empty());
 }
 
 #[test]

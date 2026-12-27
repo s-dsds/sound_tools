@@ -55,17 +55,23 @@ impl Server {
         let (root, black) = (screen.root, screen.black_pixel);
         let atoms = Atoms::new(&x).map_err(|error| failed(&error))?.reply().map_err(|error| failed(&error))?;
         let server = Self { x, root, black, atoms };
-        // Without this a key that is held down looks as if it were struck again and again. Every server of today can
-        // do it, and if one cannot, `Editors` finds most of the pairs by itself.
-        let _ = server.no_false_releases();
+        // Every server of today can do it. On one that cannot, a key that is held down looks as if it were struck
+        // again and again.
+        let _ = server.prepare_keyboard();
         Ok(server)
     }
 
-    fn no_false_releases(&self) -> Result<(), ReplyError> {
+    fn prepare_keyboard(&self) -> Result<(), ReplyError> {
         self.x.xkb_use_extension(1, 0)?.reply()?;
+        let keyboard = xkb::ID::USE_CORE_KBD.into();
+        // A key that repeats is not to look like one that comes up and goes down.
         let (flag, none) = (xkb::PerClientFlag::DETECTABLE_AUTO_REPEAT, xkb::BoolCtrl::default());
-        self.x.xkb_per_client_flags(xkb::ID::USE_CORE_KBD.into(), flag, flag, none, none, none)?.reply()?;
-        Ok(())
+        self.x.xkb_per_client_flags(keyboard, flag, flag, none, none, none)?.reply()?;
+        // Who uses this extension is told of another layout in its way only, and must ask for that.
+        let changes = xkb::EventType::NEW_KEYBOARD_NOTIFY | xkb::EventType::MAP_NOTIFY;
+        let parts = xkb::MapPart::KEY_TYPES | xkb::MapPart::KEY_SYMS | xkb::MapPart::MODIFIER_MAP;
+        let nothing = xkb::EventType::default();
+        self.x.xkb_select_events(keyboard, nothing, changes, parts, parts, &xkb::SelectEventsAux::new())?.check()
     }
 
     /// None if there is nothing to read just now.

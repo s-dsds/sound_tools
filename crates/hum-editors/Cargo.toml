@@ -16,6 +16,6 @@ gethostname = "1.1.0"
 clack-plugin = { workspace = true }
 clap-sys = "0.5.0"
 clack-extensions = { workspace = true, features = ["gui", "params"] }
-# An editor as our plugins have them.
+# An editor as our plugins have them. No second one: each brings a symbol with the same name.
 repeater = { path = "../../plugins/repeater" }
 x11rb = { version = "0.13.2", features = ["xtest"] }

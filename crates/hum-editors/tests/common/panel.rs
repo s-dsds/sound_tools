@@ -9,7 +9,7 @@ use std::ffi::CStr;
 use std::fmt::Write as _;
 use std::sync::Mutex;
 use x11rb::connection::Connection;
-use x11rb::protocol::xproto::{ConfigureWindowAux, ConnectionExt as _, CreateWindowAux, EventMask, WindowClass};
+use x11rb::protocol::xproto::{ConfigureWindowAux, ConnectionExt as _, CreateWindowAux, EventMask, GrabMode, ModMask, WindowClass};
 use x11rb::rust_connection::RustConnection;
 
 pub const ID: &str = "test.panel";
@@ -43,10 +43,12 @@ pub struct Manners {
     pub step: u32,
     /// It listens for all keys, needed or not, as many editors do.
     pub takes_keys: bool,
+    /// It has Ctrl+Z to itself, as our own editors do it.
+    pub reserves_undo: bool,
     pub fails: Fails,
 }
 
-pub const GOOD: Manners = Manners { resizable: true, step: 1, takes_keys: false, fails: Fails::Never };
+pub const GOOD: Manners = Manners { resizable: true, step: 1, takes_keys: false, reserves_undo: false, fails: Fails::Never };
 
 static MANNERS: Mutex<Manners> = Mutex::new(GOOD);
 static HEARD: Mutex<Vec<String>> = Mutex::new(Vec::new());
@@ -124,6 +126,10 @@ impl Main<'_> {
         let (width, height) = (width as u16, height as u16);
         x.create_window(depth, window, parent, 0, 0, width, height, 0, WindowClass::INPUT_OUTPUT, visual, &look)?.check()?;
         x.map_window(window)?.check()?;
+        if manners().reserves_undo {
+            const Z: u8 = 52;
+            x.grab_key(false, window, ModMask::CONTROL, Z, GrabMode::ASYNC, GrabMode::ASYNC)?.check()?;
+        }
         *self.window.borrow_mut() = Some((x, window));
         Ok(())
     }

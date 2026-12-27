@@ -28,11 +28,15 @@ struct Open {
 pub struct Editors {
     /// None once the connection is lost.
     server: Option<Server>,
+    /// Why, for whoever tries to open a window after that.
+    lost: String,
     open: Vec<Open>,
     /// The next `pump` tells these.
     events: Vec<Event>,
     errors: Vec<String>,
     layout: Layout,
+    /// It changed. The news comes in a crowd, so it is read again when the next key wants it.
+    old_layout: bool,
     owner: Option<Window>,
     scale: f64,
 }
@@ -43,7 +47,17 @@ impl Editors {
     pub fn connect(display: Option<&str>) -> Result<Self, Error> {
         let server = Server::connect(display)?;
         let layout = server.layout().unwrap_or_default();
-        Ok(Self { server: Some(server), open: Vec::new(), events: Vec::new(), errors: Vec::new(), layout, owner: None, scale: 1.0 })
+        Ok(Self {
+            server: Some(server),
+            lost: String::new(),
+            open: Vec::new(),
+            events: Vec::new(),
+            errors: Vec::new(),
+            layout,
+            old_layout: false,
+            owner: None,
+            scale: 1.0,
+        })
     }
 
     /// False once the X server is gone. All windows are closed then, and a new `Editors` is needed for others.
@@ -96,7 +110,7 @@ impl Editors {
         }
         // Opened by somebody else, somewhere else.
         plugin.close_editor();
-        let Some(server) = &self.server else { return Err(Error::NoDisplay("the connection to it was lost".to_owned())) };
+        let Some(server) = &self.server else { return Err(Error::NoDisplay(self.lost.clone())) };
         let window = server.create().map_err(|error| Error::Window(error.to_string()))?;
         let size = match plugin.open_editor(window, self.scale) {
             Ok(size) => size,
@@ -114,6 +128,8 @@ impl Editors {
         server.show(window);
         server.sync();
         self.open.push(Open { id, window, fit: Fit::new(size), held: Held::new() });
+        // Old news, if the program was not told yet: it would take it for this window.
+        self.events.retain(|event| *event != Event::Closed(id));
         Ok(())
     }
 
@@ -195,7 +211,7 @@ impl Editors {
         match self.server.as_ref()?.event() {
             Ok(event) => event,
             Err(error) => {
-                self.complain(format!("the connection was lost: {error}"));
+                self.lost = error.to_string();
                 self.server = None;
                 None
             }
@@ -207,6 +223,9 @@ impl Editors {
         match event {
             XEvent::KeyPress(event) => {
                 let Some(at) = of(event.event) else { return };
+                if std::mem::take(&mut self.old_layout) {
+                    self.layout = self.server.as_ref().and_then(Server::layout).unwrap_or_default();
+                }
                 let (state, code) = (event.state.into(), event.detail);
                 let (symbol, mods) = (self.layout.symbol(code, state), self.layout.mods(state));
                 let key = self.open[at].held.press(Key { code, symbol, mods, down: true, repeat: false });
@@ -234,11 +253,8 @@ impl Editors {
                 let Some(at) = of(event.window) else { return };
                 self.lose(at, plugins.plugin(self.open[at].id));
             }
-            XEvent::MappingNotify(event) if event.request != Mapping::POINTER => {
-                if let Some(layout) = self.server.as_ref().and_then(Server::layout) {
-                    self.layout = layout;
-                }
-            }
+            XEvent::XkbMapNotify(_) | XEvent::XkbNewKeyboardNotify(_) => self.old_layout = true,
+            XEvent::MappingNotify(event) if event.request != Mapping::POINTER => self.old_layout = true,
             XEvent::Error(error) => self.refused(&error),
             _ => {}
         }
@@ -312,14 +328,8 @@ impl Editors {
     fn refused(&mut self, error: &X11Error) {
         // Whatever we asked of a window before we knew that it was gone.
         let late = error.error_kind == ErrorKind::Window && !self.open.iter().any(|open| open.window == error.bad_value);
-        if !late {
-            self.complain(format!("{error:?}"));
-        }
-    }
-
-    fn complain(&mut self, what: String) {
-        if self.errors.len() < MOST_ERRORS {
-            self.errors.push(what);
+        if !late && self.errors.len() < MOST_ERRORS {
+            self.errors.push(format!("{error:?}"));
         }
     }
 }

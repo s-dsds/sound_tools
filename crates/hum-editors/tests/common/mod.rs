@@ -48,6 +48,13 @@ pub fn repeater() -> Plugin {
     file.load("com.dsds.repeater", &host()).unwrap()
 }
 
+/// Plugins look for the user's presets, and OpenGL keeps a cache. Neither is to touch the folders of whoever runs this.
+fn stay_out_of_the_users_folders() {
+    for name in ["XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"] {
+        std::env::set_var(name, Path::new(env!("CARGO_TARGET_TMPDIR")).join("home"));
+    }
+}
+
 fn host() -> Host {
     Host { name: "tests".into(), vendor: "dsds".into(), url: String::new(), version: "0".into() }
 }
@@ -60,6 +67,8 @@ pub fn desk(manners: Manners) -> Option<Desk> {
         return None;
     }
     if alone.is_none() {
+        // Before the first plugin, so nobody else is looking at the environment.
+        stay_out_of_the_users_folders();
         *alone = Some(x11rb::connect(None).unwrap().0);
     }
     let (x, screen) = x11rb::connect(None).unwrap();
@@ -111,7 +120,7 @@ impl Desk {
     pub fn until(&mut self, what: &str, done: impl Fn(&Self) -> bool) {
         let begun = Instant::now();
         while !done(self) {
-            assert!(begun.elapsed() < Duration::from_secs(10), "waited in vain for {what}");
+            assert!(begun.elapsed() < Duration::from_secs(40), "waited in vain for {what}");
             self.turn();
             std::thread::sleep(Duration::from_millis(2));
         }

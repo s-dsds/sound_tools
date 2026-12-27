@@ -10,6 +10,7 @@ use x11rb::protocol::xproto::*;
 
 const A: u32 = 0x61;
 const Q: u32 = 0x71;
+const Z: u32 = 0x7a;
 const SPACE: u32 = 0x20;
 const SHIFT: u32 = 0xffe1;
 const CTRL: u32 = 0xffe3;
@@ -157,9 +158,9 @@ fn a_changed_layout_is_followed() {
     assert_eq!(keys, [(0x40, true), (0x40, false)]);
 }
 
-/// Our own plugins do not listen while no text field is open, but for the few keys they need.
+/// Our own plugins do not listen while no text field is open.
 #[test]
-fn over_an_editor_of_ours_the_notes_and_the_transport_come_to_the_program_and_undo_does_not() {
+fn over_an_editor_of_ours_the_notes_and_the_transport_come_to_the_program() {
     let Some(mut desk) = desk(GOOD) else { return };
     desk.plugins.insert(3, repeater());
     let window = desk.open(3, "Repeater");
@@ -170,9 +171,23 @@ fn over_an_editor_of_ours_the_notes_and_the_transport_come_to_the_program_and_un
         desk.strike(symbol);
         assert_eq!(desk.keys(), [(symbol, true), (symbol, false)]);
     }
+}
+
+#[test]
+fn a_shortcut_that_an_editor_reserves_stays_there_and_cuts_no_note_short() {
+    let Some(mut desk) = desk(Manners { reserves_undo: true, ..GOOD }) else { return };
+    let window = desk.open_panel(4, "One");
+    desk.focus(window);
+    desk.point(200, 150);
+    desk.strike(Z);
+    assert_eq!(desk.keys(), [(Z, true), (Z, false)], "without Ctrl it is a note");
+    desk.down(A);
     desk.down(CTRL);
-    desk.strike(0x7a);
+    desk.strike(Z);
+    let keys = desk.keys();
     desk.up(CTRL);
+    desk.up(A);
     desk.rest();
-    assert_eq!(desk.keys(), [(CTRL, true), (CTRL, false)], "Ctrl+Z is the editor's own");
+    assert_eq!(keys, [(A, true), (CTRL, true)]);
+    assert_eq!(desk.keys(), [(CTRL, false), (A, false)]);
 }
