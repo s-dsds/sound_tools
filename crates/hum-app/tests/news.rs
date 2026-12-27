@@ -102,7 +102,7 @@ fn what_a_machine_says_that_is_not_in_the_song_any_more_is_no_step() {
     let mut rig = rig("gone");
     rig.engine();
     hear(&mut rig, vec![Happened::ShapeChanged(MachineId(99)), Happened::StateChanged(MachineId(99))]);
-    assert_eq!((rig.engine().len(), rig.app.workspace().undo_label()), (0, None));
+    assert_eq!((rig.engine().len(), rig.app.workspace().undo_label()), (0, Some("Machine")), "the step of the rig itself");
 }
 
 #[test]
