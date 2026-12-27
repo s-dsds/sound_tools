@@ -50,6 +50,19 @@ pub fn pattern_on(song: &Song, lane: LaneId, beat: f64) -> Option<PatternId> {
     })
 }
 
+/// The lanes that play a pattern at a beat, each with it.
+pub fn heard(song: &Song, beat: f64) -> impl Iterator<Item = (LaneId, PatternId)> + '_ {
+    song.clips_at(beat + HAIR).into_iter().filter_map(|(lane, clip)| match clip.content {
+        ClipContent::Pattern { pattern, .. } => Some((lane, pattern)),
+        _ => None,
+    })
+}
+
+/// The first of them; `lane` is asked before all others.
+pub fn first_heard(song: &Song, beat: f64, lane: Option<LaneId>) -> Option<(LaneId, PatternId)> {
+    heard(song, beat).min_by_key(|(on, _)| Some(*on) != lane)
+}
+
 /// A row and how late in it, in 256ths.
 pub fn row_and_delay(row: f64) -> (u32, u8) {
     let late = (row + HAIR).max(0.0);

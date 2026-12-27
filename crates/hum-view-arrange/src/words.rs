@@ -13,11 +13,17 @@ pub fn place(song: &Song, beat: f64) -> String {
     if part < 1.0 { format!("{}.{}", bars + 1.0, beats + 1.0) } else { format!("{}.{}.{part:02}", bars + 1.0, beats + 1.0) }
 }
 
-/// A length in bars if it is whole bars, else in beats.
+/// A length in bars, and what is left of it in beats.
 pub fn length(song: &Song, beats: f64) -> String {
     let bars = beats / edit::bar(song);
     let one = |n: f64, word: &str| if (n - 1.0).abs() < 1e-3 { format!("1 {word}") } else { format!("{} {word}s", number(n)) };
-    if bars > 0.99 && (bars - bars.round()).abs() < 1e-3 { one(bars.round(), "bar") } else { one(beats, "beat") }
+    let whole = (bars + 1e-3).floor();
+    let rest = beats - whole * edit::bar(song);
+    match () {
+        _ if whole < 1.0 => one(beats, "beat"),
+        _ if rest < 0.005 => one(whole, "bar"),
+        _ => format!("{} {}", one(whole, "bar"), one((rest * 100.0).round() / 100.0, "beat")),
+    }
 }
 
 /// With up to three digits after the point, and none that say nothing.
@@ -52,6 +58,12 @@ fn machine(song: &Song, id: MachineId) -> &str {
 
 pub fn cable(song: &Song, cable: &Cable) -> String {
     format!("{} to {}", machine(song, cable.from), machine(song, cable.to))
+}
+
+/// What an envelope moves, for the narrow head of its lane. Every cable has a gain: its ends tell it from the next one.
+pub fn head(song: &Song, at: EnvTarget) -> String {
+    let (of, name) = target(song, at);
+    if matches!(at, EnvTarget::CableGain(_)) { of.replacen(" to ", " → ", 1) } else { name }
 }
 
 /// What an envelope moves: the machine or the cable, and the parameter.

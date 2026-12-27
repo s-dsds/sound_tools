@@ -79,6 +79,7 @@ impl Shots {
         let top = Top {
             view: h.view.title(),
             song: h.ws.song(),
+            name: &h.ws.song().title,
             dirty: name.contains("song"),
             status: &status,
             session: &h.session,

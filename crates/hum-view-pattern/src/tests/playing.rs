@@ -198,6 +198,52 @@ fn the_view_goes_on_to_the_next_pattern_of_the_lane() {
     assert_eq!(lit(&mut h).as_deref(), Some("04"));
 }
 
+/// The song has a second lane with a pattern "Two" at beat 4, where the first lane has nothing.
+fn two_lanes() -> (Stage, PatternId, PatternId) {
+    let mut h = on_air("");
+    h.fake().status.playing = false;
+    let first = h.session.pattern.unwrap();
+    let other = add_pattern(&mut h, "Two", 16, &[TrackSpec::notes("Bass", BASS, 1)], "");
+    h.ws.edit("Clip", |song| {
+        let lane = song.add_lane("Other");
+        song.add_pattern_clip(lane, other, 4.0).map_err(|why| why.to_string())
+    })
+    .unwrap();
+    (h, first, other)
+}
+
+#[test]
+fn when_the_song_starts_the_view_goes_to_a_pattern_that_plays() {
+    let (mut h, first, other) = two_lanes();
+    h.draw();
+    (h.fake().status.playing, h.fake().status.beat) = (true, 4.5);
+    h.draw();
+    assert_eq!(h.session.pattern, Some(other));
+    assert_eq!(lit(&mut h).as_deref(), Some("02"));
+    // Without the wish to follow it stays, and says what plays.
+    h.fake().status.playing = false;
+    h.draw();
+    (h.session.pattern, h.session.follow) = (Some(first), false);
+    h.draw();
+    h.fake().status.playing = true;
+    assert!(h.shows("Not playing now. Plays: 01 Two"), "{}", h.text());
+    assert_eq!(h.session.pattern, Some(first));
+}
+
+#[test]
+fn a_pattern_opened_while_the_song_plays_another_one_is_shown() {
+    let (mut h, first, _) = two_lanes();
+    h.draw();
+    h.with(|view, ctx| view.leave(ctx));
+    (h.fake().status.playing, h.fake().status.beat) = (true, 4.5);
+    h.with(|view, ctx| view.enter(ctx));
+    h.draw();
+    assert_eq!(h.session.pattern, Some(first));
+    assert!(h.shows("Not playing now. Plays: 01 Two"));
+    h.fake().status.beat = 20.0;
+    assert!(h.shows("Not playing now") && !h.shows("Plays:"));
+}
+
 #[test]
 fn leaving_the_view_ends_what_sounds() {
     let mut h = stage("00: C-4");

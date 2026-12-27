@@ -40,8 +40,8 @@ pub fn draw(s: &mut Screen, t: &Theme, font: Font) {
 
     StatusLine {
         left: vec![
-            Span::new("Track 2 Amen", t.text),
-            Span::new("G-4 is slice 7 of amen.wav", t.dim),
+            Span::new("Track 2 Break", t.text),
+            Span::new("G-4 is slice 7 of break.wav", t.dim),
             Span::new("Ctrl+R render pattern   Ctrl+Shift+R record a cable   F1 help", t.dim),
         ],
         right: vec![Span::new("48000 Hz  5.3 ms", t.dim), Span::new("CPU 12%", t.text)],
@@ -72,7 +72,7 @@ fn transport(s: &mut Screen, t: &Theme, area: Cells) {
     s.print(9, 1, "● Rec", t.faint, t.panel);
     let fields = [
         (18, "Position", "04:12", t.live), (34, "Pattern", "0A", t.text), (47, "Tempo", "172.00", t.text),
-        (61, "Beat", "4", t.text), (69, "Octave", "4", t.text), (79, "Step", "1", t.text), (87, "Instrument", "03 Amen", t.text),
+        (61, "Beat", "4", t.text), (69, "Octave", "4", t.text), (79, "Step", "1", t.text), (87, "Instrument", "03 Break", t.text),
         (108, "Time", "00:23.720", t.live),
     ];
     for (col, name, value, color) in fields {
@@ -108,7 +108,7 @@ fn order_list(s: &mut Screen, t: &Theme, area: Cells) {
 }
 
 fn pattern_editor(s: &mut Screen, t: &Theme, area: Cells, font: Font) {
-    let below = title(s, t, area, "Pattern 0A", "Amen chop   64 rows   swing 54%", true);
+    let below = title(s, t, area, "Pattern 0A", "Break chop   64 rows   swing 54%", true);
     s.print_right(area.right() - 2, area.row, "6 of 9 tracks", t.dim, t.raised);
     let (head, rows) = below.split_top(2);
     let first = rows.col + 4;

@@ -5,6 +5,7 @@ mod common;
 use common::{pattern, put, Rig};
 use hum_link::Play;
 use hum_screen::input::{Key, KeyEvent, Mods, Physical};
+use hum_song::{ClipContent, PatternId, Song};
 use hum_ui::Which;
 
 #[test]
@@ -53,6 +54,7 @@ fn f1_is_help_then_the_messages_then_back() {
 fn the_transport_keys_play_and_stop() {
     let mut rig = Rig::new("transport");
     rig.app.workspace().edit("Pattern", |song| Ok(song.patterns.push(pattern(7)))).unwrap();
+    arrange(&mut rig);
     rig.engine();
     rig.press(Key::F5);
     assert_eq!(rig.engine(), ["play song 0"]);
@@ -62,6 +64,33 @@ fn the_transport_keys_play_and_stop() {
     assert_eq!(rig.engine(), ["stop"]);
     rig.press(Key::F8);
     assert_eq!(rig.engine(), ["hush", "seek 0"], "stopped already: silence, and back to the start");
+}
+
+/// Puts the pattern of the session on a lane.
+fn arrange(rig: &mut Rig) {
+    let pattern = rig.app.session().pattern.unwrap_or(PatternId(7));
+    let content = ClipContent::Pattern { pattern, first_row: 0 };
+    let put = |song: &mut Song| {
+        let lane = song.add_lane("Lane");
+        song.add_clip(lane, 0.0, 16.0, content).map(|_| ()).map_err(|why| why.to_string())
+    };
+    rig.app.workspace().edit("Arrange", put).unwrap();
+}
+
+#[test]
+fn f5_plays_the_pattern_of_a_song_that_has_nothing_arranged_and_says_so() {
+    let mut rig = Rig::new("not-arranged");
+    rig.app.workspace().edit("Pattern", |song| Ok(song.patterns.push(pattern(7)))).unwrap();
+    rig.turn();
+    rig.engine();
+    rig.press(Key::F5);
+    assert_eq!(rig.engine(), ["play pattern 7 0 true"]);
+    assert_eq!(rig.app.message(), Some("Nothing is arranged yet (F11): this is the pattern."));
+    rig.press(Key::F8);
+    arrange(&mut rig);
+    rig.engine();
+    rig.press(Key::F5);
+    assert_eq!(rig.engine(), ["play song 0"]);
 }
 
 #[test]
@@ -216,4 +245,36 @@ fn the_help_screen_is_given_the_table_of_the_programs_keys() {
     let text = rig.text();
     assert!(text.contains("Does what the test says"), "{text}");
     assert!(text.contains("Play the song from its start") && text.contains("Ctrl+Z"), "{text}");
+}
+
+#[test]
+fn no_screen_promises_something_else_for_a_key_that_the_program_keeps() {
+    use hum_ui::View;
+    let views: [Box<dyn View>; 9] = [
+        Box::new(hum_view_pattern::PatternView::new()),
+        Box::new(hum_view_samples::SamplesView::new()),
+        Box::new(hum_view_machines::MachinesView::new()),
+        Box::new(hum_view_misc::InstrumentsView::new()),
+        Box::new(hum_view_arrange::ArrangeView::new()),
+        Box::new(hum_view_misc::SongView::new()),
+        Box::new(hum_view_misc::SetupView::new(common::settings("clash"), "/dev/null/none".into())),
+        Box::new(hum_view_misc::FilesView::new()),
+        Box::new(hum_view_misc::MessagesView::new()),
+    ];
+    let kept = |key: &str| {
+        let plain = key.strip_prefix("Shift+").unwrap_or(key);
+        plain.strip_prefix('F').is_some_and(|number| number.parse::<u8>().is_ok())
+            || ["Ctrl+S", "Ctrl+Z", "Ctrl+Y", "Ctrl+Q", "Ctrl+Shift+Z"].contains(&key)
+    };
+    let mut claims = Vec::new();
+    for view in &views {
+        for line in view.help() {
+            let keys = line.keys.split([' ', ',']).filter(|key| kept(key));
+            claims.extend(keys.map(|key| format!("{} {key}: {}", view.title(), line.what)));
+        }
+    }
+    // These four do the same as everywhere, and the screens tell of them once more.
+    let same = ["Pattern F6: Play the pattern", "Pattern F7: Play from the cursor", "Pattern F8: Stop"];
+    assert_eq!(claims[..3], same);
+    assert_eq!(claims[3..], ["Arrangement F11: Turn: time down, or to the right"]);
 }

@@ -65,8 +65,8 @@ fn song() -> Song {
         number: 1, name: "Growl".into(), machine: MachineId(40), transpose: 0, offset_param: None, z_param: None,
     });
     song.patterns = vec![
-        pattern(1, "Amen", 64, &every(64, 2, |i| [36, 42, 38, 42, 36, 36, 38, 44][i % 8])),
-        pattern(2, "Amen fill", 32, &every(32, 1, |i| [38, 40, 43, 45, 38, 36][i % 6])),
+        pattern(1, "Break", 64, &every(64, 2, |i| [36, 42, 38, 42, 36, 36, 38, 44][i % 8])),
+        pattern(2, "Break fill", 32, &every(32, 1, |i| [38, 40, 43, 45, 38, 36][i % 6])),
         pattern(3, "Half time", 64, &every(64, 8, |i| [36, 38][i % 2])),
         pattern(4, "Reese", 64, &[(0, 29), (12, 32), (16, 27), (32, 29), (44, 34), (48, 24)]),
         pattern(5, "Reese up", 32, &[(0, 29), (6, 32), (12, 36), (24, 39)]),
@@ -186,7 +186,7 @@ fn main() {
 
     // A clip on its way to another lane.
     let mut b = bench(1600, 1000, true);
-    let (x, y) = b.screen.find_px("01 Amen fill").expect("it is seen");
+    let (x, y) = b.screen.find_px("01 Break fill").expect("it is seen");
     b.mouse(MouseEvent::down(x + 30, y + 30));
     b.mouse(MouseEvent::moved(x + 200, y + 150));
     save(&mut b, "across-dragging");
