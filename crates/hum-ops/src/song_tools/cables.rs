@@ -150,7 +150,8 @@ pub fn modulation_tool() -> Tool {
                       Bass.Cutoff 0%=200Hz 75%=1kHz 100%=8kHz\n\
                       Echo.Mix 0%=0% 100%=60%\n\
                       Bass.Drive 0%=40% 100%=0%\n\
-                      \"Bass.Cutoff remove\" unties one. If there is no machine called Heat, a macro of that name is made with a knob Filter. Move the \
+                      \"Bass.Cutoff remove\" unties one. If there is no machine called Heat, a macro of that name is made with a knob Filter. value says \
+                      where the knob stands now, and the parameters go there; otherwise they stay until it is moved. Move the \
                       knob with value, machine_set, a pattern column Heat.Filter, or automation_write. Answers with a table of what the parameters show."
             .into(),
         schema: changes(
@@ -182,8 +183,9 @@ fn knob(song: &mut Song, raw: &str, made: &mut Vec<String>) -> Result<ParamTarge
     let id = match find::machine(song, &raw[..at]) {
         Ok(id) => id,
         Err(why) => {
+            // A slip of the pen, and not a new macro: something is called nearly so and has that very knob.
             let names: Vec<_> = song.machines.iter().map(|machine| machine_name(song, machine.id)).collect();
-            if !nearest(&machine, &names).is_empty() {
+            if nearest(&machine, &names).iter().any(|near| target(song, &format!("{near}.{}", &raw[at + 1..])).is_ok()) {
                 return Err(why);
             }
             made.push(format!("macro {machine}"));
@@ -224,6 +226,12 @@ fn run_modulation(ws: &mut Workspace, value: &Value) -> Result<Reply, String> {
                 let all = words(line);
                 let count = all.iter().take_while(|word| setting(word).is_none() && !word.eq_ignore_ascii_case("remove") && !word.eq_ignore_ascii_case("direct")).count();
                 let to = all[..count].join(" ");
+                if cut(&to, "->").is_some() {
+                    return Err(format!(
+                        "Line {number}: no knob moves the gain of a cable. Draw it with automation_write target=\"{to}\", or put a machine with a level \
+                         into the cable and tie that level."
+                    ));
+                }
                 let result = if all[count..].iter().any(|word| word.eq_ignore_ascii_case("remove")) {
                     find_cables(song, &format!("{name} -> {to}")).and_then(|ids| {
                         ids.into_iter().try_for_each(|id| song.disconnect(id).map(|_| ()))?;

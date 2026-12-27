@@ -97,6 +97,8 @@ impl MachineLine {
             "bypassed" | "bypass" => self.bypassed = Some(read_switch(&value)?),
             "device" => self.device = Some(value),
             "sound" | "preset" => self.sound = Some(value),
+            // "[]" is how the form for one machine says it.
+            "to" if ["none", "[]"].contains(&value.trim().to_lowercase().as_str()) => self.to = Some(Vec::new()),
             "to" => self.to = Some(value.split(',').map(|to| to.trim().to_owned()).filter(|to| !to.is_empty()).collect()),
             _ => {
                 return Err(format!(
