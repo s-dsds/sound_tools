@@ -4,26 +4,39 @@
 #
 #   hum run songs/checker-run.hum.txt --save FOLDER
 
-@song_set title="Checker Run" bpm=164 volume=-3dB
+@song_set title="Checker Run" bpm=164 volume=-0.3dB
 @song_save path=/tmp/claude-1000/s/072286526163/scratchpad/daw/out/songs/checker-run/checker-run.hum overwrite=true
 
 @machine_add
-Out type=Strip sound="Glue" to=Master
+Out type=Strip sound="Glue" "Limiter On"=On "Limiter Drive"=8dB Ceiling=-1.5dB to=Master
 DrumDesk type=Strip sound="Drum Bus" Threshold=-13dB to=Out
 Room type=Dubwise sound="Small Room" to="Out gain=-6dB"
-Echo type=Dubwise sound="Slap Echo" to="Out gain=-4dB"
-Kit type=Pads sound="Two-Tone" Room=12% Grit=25% to="DrumDesk gain=-4dB, Echo gain=off"
+Echo type=Dubwise sound="Slap Echo" "Tape Echo: Time"="1/8." "Tape Echo: Repeats"=45% "Tape Echo: Width"=60% "Big Knob: Big Knob"=600Hz to="Out gain=-5dB"
+Kit type=Pads sound="Two-Tone" Room=12% Grit=25% to="DrumDesk gain=-2dB, Echo gain=off"
 Bass type=Roots sound="Init (Round)" Style=Pick Strings=Nickel "Strings Brightness"=60% "Pickup Tone"=75% "Strings Sustain"=55% Width=0% to="Out gain=-6dB"
-Guitar type=Offbeat sound="Checkered Riot (Bright)" "Chord Keys"="One finger" "Chord Direction"="By beat" to="Out gain=-9dB, Room gain=-22dB, Echo gain=off"
-Organ type=Bubble sound="Upstroke Wheels" to="Out gain=-14dB, Room gain=-24dB"
+Guitar type=Offbeat sound="Checkered Riot (Bright)" "Chord Keys"="One finger" "Chord Direction"="By beat" "Chord Strings"="Top 4" "British Crunch: Bass"=20% to="Out gain=-8dB, Room gain=-22dB, Echo gain=off"
+Organ type=Bubble sound="Upstroke Wheels" to="Out gain=-9dB, Room gain=-22dB"
 Section type=Horns sound="Punchy Accents" to="Out gain=-7dB, Room gain=-14dB, Echo gain=off"
 Lead type=Bubble sound="Two-Tone Lead" to="Out gain=off, Room gain=-24dB"
 Tune type=note_hub
+Lift type=macro knobs="Rise"
 
 # One tune, two machines: the horns play it, and an organ doubles it an octave up (its cable is drawn in the song).
 @cable_set
 Tune -> Section notes
 Tune -> Lead notes transpose=+12
+Guitar -> Out pan=0.3
+Organ -> Out pan=-0.3
+
+# One knob for the lift: the guitar's chops open up and bite, the bass and the drums get brighter.
+@modulation_set source=Lift.Rise
+Guitar."Chop Length" 0%=35ms 60%=75ms 100%=170ms
+@modulation_set source=Lift.Rise
+Guitar."British Crunch: Treble" 0%=50% 60%=65% 100%=90%
+@modulation_set source=Lift.Rise
+Bass."Strings Brightness" 0%=40% 60%=60% 100%=95%
+@modulation_set source=Lift.Rise
+DrumDesk."High Gain" 0%=0dB 60%=+2.5dB 100%=+7dB
 
 # ---- the drums, eight bars to a pattern ----------------------------------------------------------------
 @pattern_write pattern=HatsIn rows=128
@@ -161,6 +174,7 @@ line Guitar at=00 once step=2 . E-4/6A . E-4/56 . E-4/70 . E-4/5A
 line Guitar at=10 once step=2 . B-3/6A . B-3/56 . B-3/70 B-3/60 B-3/74
 line Guitar at=20 once step=1 E-4/7F . . . . . . . === . . . . . . .
 line Guitar.Chord at=00 once step=16 Minor =7 Minor
+line Guitar."Chop Length" at=20 once step=32 1300ms
 
 # ---- the organ: stabs in the gaps ----------------------------------------------------------------------
 @pattern_write pattern=OrgVerse rows=128
@@ -199,7 +213,8 @@ line Tune at=50 once step=2 D-6/7A . A-5/60 === F#5/68 G-5/62 A-5/72 ===
 line Tune at=60 once step=2 B-5/76 . G-5/60 === E-5/70 . === .
 line Tune at=70 once step=2 B-4/60 === D#5/66 === F#5/70 === A-5/78 B-5/7F
 line Tune at=7F once step=1 ===
-line Section.Voicing step=64 Unison Unison
+line Section.Voicing step=64 Unison Octaves
+line Section."Trumpet On" step=64 On On
 
 # The verse leaves two bars of every four to the voice; the section answers in the other two.
 @pattern_write pattern=Answer rows=128
@@ -228,6 +243,8 @@ line Tune at=00 once step=2 . E-5/68 === . . G-5/70 === .
 line Tune at=10 once step=2 . F#5/70 === . A-5/74 === B-5/78 ===
 line Tune at=20 once step=1 E-6/7C . . . . . . . . . . . . . . . . . . . . . . . ===
 line Section.Articulation at=00 once step=32 Plain Fall
+line Section.Voicing at=00 once step=32 Octaves Minor
+line Section."Trumpet On" step=32 On On
 
 # ---- the song ----------------------------------------------------------------------------------------
 @sequence_write mode=all
@@ -237,5 +254,15 @@ lane Guitar: GtrVerse, GtrChorus, GtrVerse x2, GtrChorus, rest 32 beats, GtrBuil
 lane Organ: rest 32 beats, OrgChorus, OrgVerse x2, OrgChorus, rest 32 beats, rest 32 beats, OrgVerse x2, OrgChorus x2, OrgHalt
 lane Horns: rest 32 beats, Hook, Answer x2, Hook, rest 32 beats, HornPickup, AnswerLow x2, Hook x2, HornHalt
 
-@measure
+# ---- drawn over time -----------------------------------------------------------------------------------
+# The lift: held back in the verses, open in the choruses, down to nothing for drums and bass, then all the way up.
+@automation_write target=Lift.Rise points="b1=35% hold b9=60% hold b17=40% hold b33=65% hold b41=10% hold b49=5% b57=100% hold b57+0.1=45% hold b73=70% hold b81=85% hold"
+# The organ doubles the horns an octave up only in the last chorus.
+@automation_write target="Lead -> Out" points="b1=off hold b73=-6dB hold b81=-1dB hold b89=0dB hold"
+# Echo throws: the snare at the end of a part, and the horns' last word before the drop and the build.
+@automation_write target="Kit -> Echo" points="b1=off hold b16+2=-8dB hold b17=off hold b40+2=-6dB hold b41=off hold b44+3=-8dB hold b45=off hold b48+3=-6dB hold b49=off hold b56+2=-5dB hold b57=off hold b72+3=-8dB hold b73=off hold"
+@automation_write target="Section -> Echo" points="b1=off hold b24+2=-9dB hold b25=off hold b40+2=-8dB hold b41=off hold b72+1=-9dB hold b73=off hold"
+@automation_write target="Guitar -> Echo" points="b1=off hold b32+3=-10dB hold b33=off hold b56+3=-8dB hold b57=off hold b90+3=-8dB hold"
+
 @song_save overwrite=true
+@render file=checker-run.wav overwrite=true
