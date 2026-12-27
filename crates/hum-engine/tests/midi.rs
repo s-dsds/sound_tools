@@ -137,3 +137,27 @@ fn what_came_while_no_card_was_open_is_not_played_when_one_opens() {
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
 }
+
+/// With whatever is there on this computer: mostly at least the system's own way through.
+#[test]
+fn the_devices_are_listed_once_they_are_listened_to_and_each_can_be_left_out() {
+    let mut engine = engine();
+    engine.set_song(&Arc::new(Builder::new("Devices", 120.0).build()));
+    assert_eq!(engine.sources(), []);
+    if let Err(why) = engine.open_midi() {
+        eprintln!("skipped: this system has no MIDI: {why}");
+        return;
+    }
+    engine.open_midi().unwrap();
+    assert!(news(&mut engine).contains(&Happened::SourcesChanged));
+    let sources = engine.sources();
+    assert!(sources.iter().all(|source| source.connected && !source.name.is_empty()), "{sources:?}");
+    let Some(first) = sources.first() else { return };
+    for on in [false, true] {
+        engine.connect_source(first.id, on);
+        assert!(news(&mut engine).contains(&Happened::SourcesChanged));
+        assert!(engine.sources().iter().filter(|source| source.id == first.id).all(|source| source.connected == on));
+    }
+    // One that is not there.
+    engine.connect_source(1, false);
+}
