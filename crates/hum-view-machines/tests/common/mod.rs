@@ -86,7 +86,7 @@ pub struct Small {
 pub fn small() -> Small {
     let mut song = Song::new();
     let master = song.master().id;
-    song.machine_mut(master).unwrap().place = (40, 30);
+    song.move_machine(master, (40, 30)).unwrap();
     let two = || vec![param(0, "", "Level", 0.5), param(1, "", "Tone", 0.5)];
     let synth = machine(&mut song, "Synth", plugin("Test Synth"), ports(false, true, true, false), two(), (40, 10));
     let echo = machine(&mut song, "Echo", plugin("Test Echo"), ports(true, true, false, false), two(), (40, 20));
@@ -104,7 +104,7 @@ pub fn small() -> Small {
 pub fn busy() -> Song {
     let mut song = Song::new();
     let master = song.master().id;
-    song.machine_mut(master).unwrap().place = (72, 46);
+    song.move_machine(master, (72, 46)).unwrap();
     let synth = |name: &str| -> Vec<Param> {
         let mut all = vec![];
         for (i, (module, what, value)) in [
