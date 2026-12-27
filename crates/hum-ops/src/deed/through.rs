@@ -62,7 +62,7 @@ fn play(
     song.set_param(ParamTarget { machine: song.master_id(), param: MASTER_TEMPO }, tempo)?;
     let mut copy = hum_song::Machine::clone(&effect);
     copy.id = MachineId(song.fresh_id());
-    (copy.muted, copy.bypassed) = (false, false);
+    (copy.muted, copy.bypassed, copy.solo) = (false, false, false);
     let effect = copy.id;
     song.machines.push(Arc::new(copy));
     song.connect_audio(effect, song.master_id())?;

@@ -84,7 +84,11 @@ impl Views {
         match which {
             Which::Files => (self.files, self.visited) = (files(self.setup.settings()), false),
             Which::Help => self.help = HelpView::new(),
-            Which::Setup => self.setup = SetupView::new(self.setup.settings().clone(), self.settings_file.clone()),
+            Which::Setup => {
+                let without_audio = self.setup.is_without_audio();
+                self.setup = SetupView::new(self.setup.settings().clone(), self.settings_file.clone());
+                self.setup.set_without_audio(without_audio);
+            }
             _ => {
                 self.messages = MessagesView::new();
                 for (at, text) in &self.log {
@@ -137,4 +141,17 @@ fn files(settings: &Settings) -> FilesView {
     let mut files = FilesView::new();
     files.remember(&settings.recent, &settings.folders);
     files
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_setup_screen_made_anew_still_knows_that_there_is_to_be_no_sound() {
+        let mut views = Views::new(Settings::default(), "/dev/null/none".into());
+        views.setup.set_without_audio(true);
+        views.renew(Which::Setup);
+        assert!(views.setup.is_without_audio());
+    }
 }

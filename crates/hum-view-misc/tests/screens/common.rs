@@ -56,6 +56,7 @@ pub fn machine(id: u32, name: &str, plugin: &str) -> Machine {
         place: (0, 0),
         muted: false,
         bypassed: false,
+        solo: false,
         ports: Ports { audio_out: vec!["Out".into()], note_in: vec!["Notes".into()], ..Ports::default() },
         params: Vec::new(),
         state: None,

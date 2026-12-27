@@ -23,11 +23,13 @@ impl Start {
         if let Err(why) = app.workspace().link().rescan() {
             app.act(Action::Say(format!("Could not look for plugins: {why}")));
         }
-        if self.audio {
-            open_card(app);
-        }
+        let trouble = if self.audio { open_card(app) } else { None };
         if let Some(song) = self.song.take() {
             app.act(Action::Do(Deed::OpenSong(song)));
+        }
+        // After the song, whose own message would cover it.
+        if let Some(why) = trouble {
+            app.act(Action::Say(why));
         }
     }
 }
@@ -47,16 +49,16 @@ impl Pump for Start {
     }
 }
 
-fn open_card(app: &mut App) {
+/// What to say if there will be no sound.
+fn open_card(app: &mut App) -> Option<String> {
     let settings = app.settings();
     let (output, rate, period) = (settings.output.clone(), settings.sample_rate, settings.period_frames);
     if output.is_empty() {
-        return;
+        return None;
     }
-    if let Err(why) = app.workspace().link().open_output(&output, rate, period) {
-        let why = why.trim_end_matches('.');
-        app.act(Action::Say(format!("No sound: {why}. Another sound card can be chosen on the setup screen, F12 twice.")));
-    }
+    let why = app.workspace().link().open_output(&output, rate, period).err()?;
+    let why = why.trim_end_matches('.');
+    Some(format!("No sound: {why}. Another sound card can be chosen on the setup screen, F12 twice."))
 }
 
 #[cfg(test)]
@@ -85,6 +87,19 @@ mod tests {
         assert_eq!(opened(&mut started(settings.clone(), true)), ["open_output hw:9"]);
         assert_eq!(opened(&mut started(settings.clone(), false)), [""; 0]);
         assert_eq!(opened(&mut started(Settings { output: String::new(), ..settings }, true)), [""; 0]);
+    }
+
+    #[test]
+    fn why_there_is_no_sound_is_not_covered_by_what_the_song_says() {
+        let mut fake = Fake::new();
+        fake.refused.insert("hw:9".into(), "it is taken".into());
+        let settings = Settings { output: "hw:9".into(), ..Settings::default() };
+        let mut app = App::new(Box::new(fake), settings, "/dev/null/none".into());
+        app.add_pump(Box::new(Start::new(Some("/dev/null/no-song".into()), true)));
+        for frame in 0..10 {
+            app.tick(f64::from(frame));
+        }
+        assert!(app.message().unwrap().starts_with("No sound: it is taken."), "{:?}", app.message());
     }
 
     #[test]

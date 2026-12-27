@@ -92,7 +92,7 @@ impl MachinesView {
                         }
                     }
                     Field::Source => step_source(ctx, machine, how),
-                    Field::Mute | Field::Bypass => self.press(ctx, selected, field),
+                    Field::Mute | Field::Solo | Field::Bypass => self.press(ctx, selected, field),
                     _ => {}
                 }
             }
@@ -116,6 +116,7 @@ impl MachinesView {
             (Field::Name, _) => self.run(ctx, crate::commands::Cmd::Rename),
             (Field::Number, _) => self.run(ctx, crate::commands::Cmd::Number),
             (Field::Mute | Field::CableMute, _) => self.run(ctx, crate::commands::Cmd::Mute),
+            (Field::Solo, _) => self.run(ctx, crate::commands::Cmd::Solo),
             (Field::Bypass, _) => self.run(ctx, crate::commands::Cmd::Bypass),
             (Field::Sound, _) => self.choose_sound(ctx, machine),
             (Field::Cable(id) | Field::Rule(id), _) => ctx.session.cable = Some(id),
