@@ -80,6 +80,10 @@ impl Fake {
 }
 
 impl Link for Fake {
+    fn as_any(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
+
     fn set_song(&mut self, song: &Arc<Song>) {
         self.song = Some(song.clone());
         self.note("set_song".into());

@@ -20,6 +20,9 @@ use std::sync::Arc;
 pub type Result<T> = std::result::Result<T, String>;
 
 pub trait Link {
+    /// The engine as itself, for code that knows which one it has: tests reach the [`Fake`] this way.
+    fn as_any(&mut self) -> &mut dyn std::any::Any;
+
     // The song.
 
     /// The song as it is now. Called after every edit and every undo; cheap when little changed. The engine loads

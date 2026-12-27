@@ -1,0 +1,14 @@
+[package]
+name = "hum-ui"
+description = "The contract between a view of Hum and the program around it, and a harness that tests a view without a window."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+hum-song = { path = "../hum-song" }
+hum-link = { path = "../hum-link" }
+hum-ops = { path = "../hum-ops" }
+hum-screen = { path = "../hum-screen" }
+sample-kit = { path = "../sample-kit" }

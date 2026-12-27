@@ -1,0 +1,74 @@
+//! What the program can do beyond an edit of the song: files, sounds, renders, recordings.
+//!
+//! A view asks for one of these and the program carries it out with [`perform`]; the remote control for
+//! assistants and scripts call the same function, so there is one way in which a sound enters the pool or a song
+//! is written.
+
+use crate::Workspace;
+use hum_link::Point;
+use hum_song::{ClipId, LaneId, MachineId, PatternId, Sample, SampleId};
+use sample_kit::raw::RawFormat;
+use sample_kit::sample::SampleData;
+use std::ops::Range;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+/// A stretch of the song to render.
+#[derive(Clone, Debug, PartialEq)]
+pub enum RenderWhat {
+    /// From the start to the end of the last clip.
+    Song,
+    /// Beats of the arrangement.
+    Range { from: f64, to: f64 },
+    /// One pattern alone, once through.
+    Pattern(PatternId),
+    /// What plays during one clip, on all lanes.
+    Clip { lane: LaneId, clip: ClipId },
+}
+
+/// Where a render goes.
+#[derive(Clone, Debug, PartialEq)]
+pub enum RenderTo {
+    File(PathBuf),
+    /// A new sample of the pool, under this name.
+    Sample(String),
+}
+
+#[derive(Clone)]
+pub enum Deed {
+    /// An empty song. What is open is dropped: asking about unsaved changes is the asker's business.
+    NewSong,
+    OpenSong(PathBuf),
+    /// Where it is, or somewhere else from now on. The samples of the pool go along.
+    SaveSong(Option<PathBuf>),
+    /// A sound file becomes a sample of the pool; with `raw`, any file does. `replace` gives an existing sample
+    /// new sound instead; `place` also puts it on a lane as a clip at a beat.
+    ImportSound { path: PathBuf, raw: Option<RawFormat>, replace: Option<SampleId>, place: Option<(LaneId, f64)> },
+    /// Writes a sample, or a part of it, as a WAV file somewhere.
+    ExportSound { sample: SampleId, frames: Option<Range<usize>>, path: PathBuf },
+    /// Sound made by an edit becomes a file of the pool. `sample` is the whole record as it shall be (name, root,
+    /// loop, slices) except for its file and id; with `replace` it takes that sample's place, otherwise it is new.
+    /// One undo step under `label`.
+    StoreSound { sound: Arc<SampleData>, sample: Sample, replace: Option<SampleId>, label: String },
+    /// A sampler machine whose keys play the slices, with an instrument number.
+    SlicesToSampler(SampleId),
+    /// A new pattern that plays the slices in order at the song's tempo, on a sampler made as above.
+    SlicesToPattern(SampleId),
+    /// Each slice as a sample of its own.
+    SlicesToSamples(SampleId),
+    /// Plays a part of a sample through an effect machine of the song (and what follows it up to the master is
+    /// left out), offline, and puts the result in its place. `tail` seconds more are kept for what rings on.
+    Through { sample: SampleId, frames: Range<usize>, machine: MachineId, tail: f64 },
+    Render { what: RenderWhat, point: Point, to: RenderTo, tail: f64 },
+    /// Starts writing what passes a point into a file of the pool.
+    RecordStart(Point),
+    /// Ends it; the recording becomes a sample.
+    RecordStop,
+}
+
+/// Carries a deed out. Gives a line for the status bar. `progress` gets 0 to 1 during long work and returns false
+/// to give up.
+pub fn perform(ws: &mut Workspace, deed: Deed, progress: &mut dyn FnMut(f32) -> bool) -> Result<String, String> {
+    let _ = (ws, deed, progress);
+    Err("not built yet".into())
+}

@@ -9,3 +9,4 @@ license.workspace = true
 [dependencies]
 hum-song = { path = "../hum-song" }
 hum-link = { path = "../hum-link" }
+sample-kit = { path = "../sample-kit" }
