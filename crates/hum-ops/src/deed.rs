@@ -9,6 +9,7 @@
 
 mod record;
 pub(crate) mod render;
+mod rescue;
 pub(crate) mod sampler;
 pub(crate) mod slices;
 pub(crate) mod song;
@@ -16,6 +17,7 @@ pub(crate) mod sounds;
 pub(crate) mod stations;
 pub(crate) mod through;
 
+pub use rescue::mark_rescued;
 pub use stations::{sounds_of, Station, MOST_STATIONS};
 
 use crate::Workspace;
