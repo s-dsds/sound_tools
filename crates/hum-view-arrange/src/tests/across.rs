@@ -28,7 +28,8 @@ fn the_notes_of_a_pattern_are_drawn_where_they_sound() {
     let bass = layout.px(layout.slots[1].clips);
     let picture = |from: i32, to: i32| {
         let rows = bass.y + 18..bass.bottom() - 2;
-        rows.flat_map(|y| (from..to).map(move |x| (x, y))).filter(|(x, y)| bench.screen.get(*x, *y) == Some(bench.theme.note)).map(|(_, y)| y).min()
+        let all = rows.flat_map(|y| (from..to).map(move |x| (x, y)));
+        all.filter(|(x, y)| bench.screen.get(*x, *y) == Some(bench.theme.note)).map(|(_, y)| y).min()
     };
     let start = layout.px_of(8.0);
     // The first note lasts for six rows of four pixels, then a higher one follows.
@@ -60,6 +61,58 @@ fn a_sound_that_is_not_loaded_yet_is_an_empty_box_with_its_name() {
     let voice = layout(&bench).px(layout(&bench).slots[2].clips);
     let audio = (voice.x..voice.right()).flat_map(|x| (voice.y..voice.bottom()).map(move |y| (x, y)));
     assert_eq!(audio.filter(|(x, y)| bench.screen.get(*x, *y) == Some(bench.theme.audio)).count(), 0);
+}
+
+#[test]
+fn a_name_ends_where_a_later_clip_lies_over_it() {
+    let mut bench = across();
+    bench.ws.edit("Over", |song| edit::move_clips(song, &[C2], -14.0, 0)).unwrap();
+    // The cursor out of the way.
+    at(&mut bench, VOICE, 32.0);
+    bench.draw();
+    let layout = layout(&bench);
+    let y = layout.px(layout.slots[0].clips).y;
+    let first = bench.screen.runs().into_iter().find(|run| run.y == y && run.text.starts_with("00")).unwrap();
+    assert_eq!(first.x, layout.px_of(0.0) + 4);
+    let over = layout.px_of(2.0);
+    // The strip of the second clip's name begins with its frame and its own ground, not with the end of "Beat".
+    for x in over + 1..over + 4 {
+        for dy in 1..14 {
+            assert_eq!(bench.screen.get(x, y + dy), Some(bench.theme.raised));
+        }
+    }
+}
+
+#[test]
+fn clips_that_were_picked_are_filled_and_the_one_at_the_cursor_only_has_an_outline() {
+    for mut bench in both() {
+        bench.draw();
+        let shown = layout(&bench);
+        // On the grid's own ground, a little before the end of the clip and beside its line, notes and text.
+        let ground = |bench: &Bench, lane: usize, beat: f64| {
+            let (x, y) = shown.point(&shown.slots[lane], beat, 0.0);
+            let place = shown.px(shown.slots[lane].clips);
+            let (x, y) = if shown.across { (x - 5, place.bottom() - 4) } else { (place.right() - 3, y - 5) };
+            bench.screen.get(x, y) == Some(bench.theme.selection())
+        };
+        let all = |bench: &Bench| [ground(bench, 0, 16.0), ground(bench, 0, 24.0), ground(bench, 1, 16.0)];
+        assert_eq!(all(&bench), [false; 3], "the cursor is on the first clip");
+        bench.view.picks = vec![C1, C3];
+        bench.draw();
+        assert_eq!(all(&bench), [true, false, true]);
+    }
+}
+
+#[test]
+fn lanes_with_sound_or_a_curve_are_higher_until_someone_sizes_them() {
+    let mut bench = across();
+    let rows = |bench: &Bench| layout(bench).slots.iter().map(|slot| slot.clips.rows).collect::<Vec<_>>();
+    assert_eq!(rows(&bench), [4, 4, 7]);
+    bench.ws.edit("Curve", |song| edit::add_envelope(song, BASS, EnvTarget::CableGain(CableId(60)))).unwrap();
+    assert_eq!(rows(&bench), [4, 6, 7]);
+    at(&mut bench, VOICE, 0.0);
+    bench.press_with(hum_screen::input::Mods::ALT, hum_screen::input::Key::PageDown);
+    assert_eq!(rows(&bench), [4, 6, 8]);
 }
 
 #[test]

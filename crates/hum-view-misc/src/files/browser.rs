@@ -343,7 +343,11 @@ impl Browser {
             Do::Choose => return self.choose(ctx),
             Do::TakeFolder => return self.take(&self.folder.path.clone()),
             Do::Up => self.up(),
-            Do::Type => self.zone = Zone::Field,
+            Do::Type => {
+                // What stands there gives way to what is typed now.
+                self.zone = Zone::Field;
+                self.field.select_all();
+            }
             Do::MakeFolder => {
                 let where_to = format!("Its name, in {}", self.folder.path.display());
                 self.asking = Some(Asking::NewFolder(TextPrompt::new("New folder", &where_to, "")));

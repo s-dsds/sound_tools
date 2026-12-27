@@ -157,10 +157,19 @@ impl PatternView {
         crate::heads::draw_quiet_heads(theme, screen, song, second, &grid);
         draw_lines(screen, theme.grid, &grid);
         let index = song.patterns.iter().position(|pattern| pattern.id == second.id).unwrap_or(0);
-        let title = format!("{index:02X}");
-        screen.print(cells.col + 1, cells.row, &title, theme.dim, Color::NONE);
+        screen.print(cells.col + 1, cells.row, &format!("{index:02X}"), theme.dim, Color::NONE);
+        // Its name stands in the header above it, if that has room there.
+        if cells.col > self.header_end() {
+            let room = Cells::new(cells.col + 1, cells.row - 1, cells.cols - 1, 1);
+            screen.print_in(room, Align::Left, &format!("Beside {}", second.name), theme.dim, theme.panel);
+        }
         let edge = screen.rect_of(cells);
         screen.vline(edge.x - 1, edge.y, edge.h, theme.dim);
+    }
+
+    /// The first free column of the header.
+    pub(crate) fn header_end(&self) -> i32 {
+        self.places.header.last().map_or(0, |(cells, _)| cells.right() + 2)
     }
 
     /// `ahead`, worked out again only when the song or the choice changed.

@@ -170,10 +170,10 @@ fn a_lane_or_a_clip_removed_behind_the_views_back_does_no_harm() {
         bench.ws.edit("Elsewhere", |song| Ok(song.lanes.clear())).unwrap();
         assert!(bench.text().contains("no lanes yet"));
         for entry in TABLE {
-            let mut bench = both().into_iter().nth(usize::from(bench.session.horizontal)).unwrap();
+            let mut bench = if bench.session.horizontal { across() } else { down() };
             bench.ws.edit("Elsewhere", |song| Ok(song.lanes.clear())).unwrap();
             bench.with(|view, ctx| view.run(ctx, entry.cmd));
-            bench.text();
+            bench.draw();
         }
     }
 }
@@ -240,6 +240,28 @@ fn what_plays_stays_in_sight_while_following_and_only_then() {
 }
 
 #[test]
+fn who_goes_elsewhere_while_the_song_plays_stays_there_until_it_comes_by() {
+    for mut bench in both() {
+        bench.ws.edit("Longer", |song| edit::move_clips(song, &[C2], 4000.0, 0)).unwrap();
+        bench.fake().status.playing = true;
+        let plays = |bench: &mut Bench, beat: f64| {
+            bench.fake().status.beat = beat;
+            bench.draw();
+            layout(bench)
+        };
+        assert_eq!(plays(&mut bench, 10.0).from, 0.0);
+        let turned = plays(&mut bench, 260.0);
+        assert!(turned.from > 200.0 && turned.from <= 260.0, "the page turns when it runs out of sight: {}", turned.from);
+        bench.press(Key::Home);
+        assert_eq!(plays(&mut bench, 261.0).from, 0.0);
+        assert_eq!(plays(&mut bench, 262.0).from, 0.0, "and it is not pulled back a moment later");
+        assert_eq!(plays(&mut bench, 1.0).from, 0.0);
+        let turned = plays(&mut bench, 260.0);
+        assert!(turned.from > 200.0, "it came by, so the view goes along again: {}", turned.from);
+    }
+}
+
+#[test]
 fn playing_from_the_cursor_starts_where_it_stands() {
     let mut bench = down();
     bench.press(Key::Down);
@@ -261,10 +283,12 @@ fn a_busy_screen_is_drawn_fast() {
                 }
                 song.lanes = (0..16)
                     .map(|l| {
-                        let one = |c: u32| clip(ClipId(5000 + l * 100 + c), [BEAT, FILL, LINE][(c % 3) as usize], f64::from(c) * 8.0, 8.0);
+                        let which = |c: u32| [BEAT, FILL, LINE][(c % 3) as usize];
+                        let one = |c: u32| clip(ClipId(5000 + l * 100 + c), which(c), f64::from(c) * 8.0, 8.0);
                         let mut lane = (*lane(LaneId(3000 + l), &format!("Lane {l}"), (0..40).map(one).collect())).clone();
                         if l % 4 == 0 {
-                            lane.clips = song.lanes[2].clips.iter().map(|clip| Clip { length: 300.0, id: ClipId(9000 + l), ..clip.clone() }).collect();
+                            let sung = song.lanes[2].clips[0].clone();
+                            lane.clips = vec![Clip { length: 300.0, id: ClipId(9000 + l), ..sung }];
                         }
                         Arc::new(lane)
                     })
@@ -279,7 +303,12 @@ fn a_busy_screen_is_drawn_fast() {
         for _ in 0..times {
             bench.draw();
         }
-        let each = (busy() - started) * 1000.0 / f64::from(times);
+        let clear = busy();
+        for _ in 0..times {
+            bench.screen.clear(bench.theme.background);
+        }
+        println!("{name}: {:.3} ms of it to clear the screen", (busy() - clear) * 1000.0 / f64::from(times));
+        let each = (clear - started) * 1000.0 / f64::from(times);
         println!("{name}: {each:.3} ms a drawing");
         assert!(each < 60.0, "{name}: {each:.3} ms, and this build is only so much slower than a release");
     }
