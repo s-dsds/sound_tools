@@ -75,14 +75,14 @@ pub fn set_point(song: &mut Song, id: EnvelopeId, at: f64, value: f32) -> Done<u
     Ok(index)
 }
 
-/// Moves a point, no further in time than its neighbours are.
-pub fn move_point(song: &mut Song, id: EnvelopeId, index: usize, at: f64, value: f32) -> Done<()> {
+/// Moves a point, no further in time than its neighbours are. Gives the time it has then.
+pub fn move_point(song: &mut Song, id: EnvelopeId, index: usize, at: f64, value: f32) -> Done<f64> {
     let points = &mut envelope_mut(song, id)?.points;
     let before = index.checked_sub(1).and_then(|i| points.get(i)).map_or(0.0, |point| point.at);
     let after = points.get(index + 1).map_or(f64::MAX, |point| point.at);
     let point = points.get_mut(index).ok_or("that point is gone")?;
     (point.at, point.value) = (at.max(before).min(after), value.clamp(0.0, 1.0));
-    Ok(())
+    Ok(point.at)
 }
 
 pub fn remove_point(song: &mut Song, id: EnvelopeId, index: usize) -> Done<()> {

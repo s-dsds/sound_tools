@@ -2,9 +2,9 @@
 
 use crate::cursor::Cursor;
 use crate::fields::{Field, Fields};
-use crate::layout::{Grid, TrackBox};
+use crate::layout::{ColumnBox, Grid, TrackBox};
 use hum_screen::{Cells, Color, Rect, Screen, Theme};
-use hum_song::{Block, Column, Note, NoteCell, ParamCell, Pattern};
+use hum_song::{Block, Column, Note, NoteCell, ParamCell, Pattern, Track};
 use std::ops::Range;
 
 /// What stands out among the rows.
@@ -62,11 +62,14 @@ pub struct RowPainter<'a> {
     marks: Marks,
     bright: Ink,
     quiet: Ink,
+    /// For columns that hide the number of the instrument: the rows whose note is for another one than the track's.
+    foreign: Vec<Vec<bool>>,
 }
 
 impl<'a> RowPainter<'a> {
     pub fn new(theme: &'a Theme, pattern: &'a Pattern, grid: &'a Grid, marks: Marks) -> Self {
-        Self { theme, pattern, grid, marks, bright: Ink::bright(theme), quiet: Ink::quiet(theme) }
+        let foreign = grid.layout.columns.iter().map(|at| foreign(&pattern.tracks[at.track], at.column)).collect();
+        Self { theme, pattern, grid, marks, bright: Ink::bright(theme), quiet: Ink::quiet(theme), foreign }
     }
 
     /// `rows` says for a line which rows it shows: one, or several of a finer pattern.
@@ -146,7 +149,8 @@ impl<'a> RowPainter<'a> {
         let grid = self.grid;
         let block = self.block_in(rows);
         let (left, right) = (grid.left, grid.left + grid.room());
-        for column in grid.layout.columns.iter().filter(|column| column.at + column.width > left && column.at < right) {
+        let in_sight = |column: &ColumnBox| column.at + column.width > left && column.at < right;
+        for (column, foreign) in grid.layout.columns.iter().zip(&self.foreign).filter(|(column, _)| in_sight(column)) {
             let track = &self.pattern.tracks[column.track];
             let ink = if track.muted || self.marks.read_only { &self.quiet } else { &self.bright };
             let is_marked = block.is_some_and(|block| {
@@ -165,9 +169,12 @@ impl<'a> RowPainter<'a> {
             let rows = rows.start as usize..rows.end as usize;
             match &track.columns[column.column] {
                 Column::Notes(notes) => {
-                    let cells = &notes.cells[rows];
-                    let cell = cells.iter().find(|cell| !cell.is_empty()).or(cells.first());
-                    cell.into_iter().for_each(|cell| pen.note(&column.fields, cell));
+                    let shown = rows.clone().find(|row| notes.cells.get(*row).is_some_and(|cell| !cell.is_empty())).unwrap_or(rows.start);
+                    notes.cells.get(shown).into_iter().for_each(|cell| pen.note(&column.fields, cell));
+                    if foreign.get(shown) == Some(&true) {
+                        // Between the note and what is behind it.
+                        pen.put(3, '*', pen.ink.value);
+                    }
                 }
                 Column::Param(param) => {
                     let cells = &param.cells[rows];
@@ -271,6 +278,21 @@ impl Pen<'_> {
             None => self.dots(0, digits),
         }
     }
+}
+
+/// For a column that hides the number of the instrument: the rows with a note that another one than the track's plays.
+/// Empty for all other columns.
+fn foreign(track: &Track, column: usize) -> Vec<bool> {
+    let Some(Column::Notes(notes)) = track.columns.get(column).filter(|_| !track.collapsed) else { return Vec::new() };
+    if notes.shown.instrument {
+        return Vec::new();
+    }
+    let mut plays = track.instrument;
+    let is_foreign = |cell: &NoteCell| {
+        plays = if cell.instrument != 0 { cell.instrument } else { plays };
+        matches!(cell.note, Note::Key(_)) && plays != track.instrument
+    };
+    notes.cells.iter().map(is_foreign).collect()
 }
 
 fn hex(digit: u8) -> char {

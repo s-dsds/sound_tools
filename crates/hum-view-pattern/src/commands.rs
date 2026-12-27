@@ -84,6 +84,7 @@ pub enum Command {
     PlayRow,
     PlayNote,
     Render,
+    RenderFile,
     // The pattern.
     GoToPattern(isize),
     ChoosePattern,
@@ -218,6 +219,7 @@ pub const TABLE: &[Line] = &[
     Line { group: "Playing", label: "Play the row and move on", command: C::PlayRow, keys: &["8"], when: When::OnNote },
     Line { group: "Playing", label: "Play the note under the cursor", command: C::PlayNote, keys: &["4"], when: When::OnNote },
     line("Playing", "Render to a sample", C::Render, &["Ctrl+R"]),
+    line("Playing", "Render to a file…", C::RenderFile, &["Ctrl+Shift+R"]),
     line("Pattern", "Next pattern", C::GoToPattern(1), &["Ctrl+Right", "[NumpadAdd]"]),
     line("Pattern", "Previous pattern", C::GoToPattern(-1), &["Ctrl+Left", "[NumpadSubtract]"]),
     line("Pattern", "Choose pattern…", C::ChoosePattern, &["Ctrl+P"]),
@@ -268,6 +270,7 @@ const BY_HAND: &[(&str, &str, &str)] = &[
     ("Hand", "Alt+0 to Alt+9", "Set the step"),
     ("Hand", "MIDI keyboard, Record on", "Notes go to the row that is heard, or to the cursor while nothing plays"),
     ("Hand", "A knob, with Record on", "Moves of a parameter are written into its column, if the pattern has one"),
+    ("Pattern", "Ctrl+R, Ctrl+Shift+R", "In the list of patterns: render the marked one to a sample, to a file"),
     ("Block", "Shift+arrows, pages, Home, End", "Mark while moving"),
     ("Mouse", "Click, drag", "Place the cursor, mark a block"),
     ("Mouse", "Drag a marked block", "Move it; with Ctrl: a copy of it"),

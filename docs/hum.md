@@ -72,6 +72,14 @@ Notes are typed on two rows of keys, by their place and not by what is printed o
 `Q 2 W 3 E R` ... the next one up. With the cursor on a note, these keys write; elsewhere digits and letters write the
 field under the cursor.
 
+The octave, the step and the instrument in hand stand in the top line of the window, beside the marks Rec and Follow. The
+mouse works there on every screen: the wheel turns the octave and the step, a click switches Rec and Follow, a click on
+the instrument shows the list of them. Where a column hides its instrument numbers (Alt+H), a `*` behind a note says that
+another instrument than the track's plays it.
+
+In a small window the names in the top line get shorter and then go. Where there is no room left for the octave, the step
+and the instrument, the line over the rows of the pattern editor shows them, as far as they fit.
+
 The key in the middle is C-5 here, as in the old trackers. Plugins' own windows usually write it C4: a key has there an
 octave number that is one lower. The sampler's keyboard shows the number of the key
 under the pointer as well, 60 for this one.
@@ -97,7 +105,8 @@ one plays meanwhile.
 | Ctrl+T | Add a track |
 | Ctrl+Shift+N, Ctrl+Shift+P | Add a note column, a parameter column |
 | Alt+H, Alt+T | Which parts of a column are shown; fold the track |
-| Ctrl+R | Render to a sample |
+| Ctrl+R, Ctrl+Shift+R | Render the pattern to a sample, to a file |
+| Ctrl+P, then Ctrl+R or Ctrl+Shift+R | Render the pattern marked in the list, without opening it: to a sample, to a file |
 | Alt+R | Rec: write what is played into the pattern, see [MIDI keyboards](#midi-keyboards) |
 
 ### Machines and cables (F4)
@@ -167,6 +176,9 @@ shown, or cut. Behind the last slice or a loop it is cut unless you choose other
 
 Lanes hold pattern clips, pieces of recordings, and envelopes for any parameter. F11 again turns the same lanes on their
 side: time runs down as in a tracker, or to the right.
+
+A click on the line of an envelope makes a point there, a point is moved by pulling it, and the right button on a point
+removes it. The line at the bottom says the value while the point is held.
 
 | Key | |
 |---|---|

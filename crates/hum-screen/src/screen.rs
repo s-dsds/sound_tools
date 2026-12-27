@@ -86,6 +86,13 @@ impl Screen {
         self.clip
     }
 
+    /// The cells that lie in the clip as a whole.
+    pub fn clip_cells(&self) -> Cells {
+        let (clip, w, h) = (self.clip, self.font().width(), self.font().height());
+        let (col, row) = ((clip.x + w - 1).div_euclid(w), (clip.y + h - 1).div_euclid(h));
+        Cells::new(col, row, (clip.right().div_euclid(w) - col).max(0), (clip.bottom().div_euclid(h) - row).max(0))
+    }
+
     /// From here on only what lies in this rectangle, and in the ones before it, is drawn.
     pub fn push_clip(&mut self, rect: Rect) {
         self.clips.push(self.clip);
