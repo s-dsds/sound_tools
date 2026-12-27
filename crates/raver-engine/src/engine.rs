@@ -228,6 +228,11 @@ impl Engine {
         }
         if self.moving && self.is_idle() {
             self.settle();
+        } else if self.moving {
+            // What was set just before the note counts for it: its chord, its mode.
+            for i in (0..COUNT).filter(|i| TABLE[*i].spec.is_stepped()) {
+                self.live[i] = self.values[i];
+            }
         }
         let velocity = if velocity.is_finite() { velocity.clamp(0.0, 1.0) } else { 0.0 };
         let v = self.live;
@@ -236,7 +241,7 @@ impl Engine {
         self.forget(again);
         let tied = self.held_count > 0;
         self.remember(note);
-        let time = if tied || !on(&v, params::GLIDE_TIED) { v[params::GLIDE] } else { 0.0 };
+        let time = if tied || !on(&v, params::GLIDE_TIED) { self.values[params::GLIDE] } else { 0.0 };
 
         let sounding = |voice: &Voice| voice.state == State::Down;
         if mode == 2 && tied && self.voices.iter().any(sounding) {
