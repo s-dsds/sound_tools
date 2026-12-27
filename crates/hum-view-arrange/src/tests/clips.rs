@@ -191,6 +191,24 @@ fn a_split_leaves_both_halves_playing_what_they_played() {
     }
 }
 
+#[test]
+fn a_fade_never_lasts_longer_than_what_is_left_of_its_clip() {
+    let faded = || {
+        let mut song = song();
+        edit::each_sound(&mut song, &[SUNG], |_, audio, _| audio.fade_out = 3.0).unwrap();
+        song
+    };
+    let fade = |song: &Song| match &edit::find_clip(song, SUNG).unwrap().1.content {
+        ClipContent::Audio(audio) => audio.fade_out,
+        _ => panic!(),
+    };
+    let mut typed = faded();
+    edit::place_pattern(&mut typed, VOICE, 6.0, 4.0, FILL, None).unwrap();
+    let mut cut = faded();
+    edit::remove_time(&mut cut, None, 6.0, 4.0).unwrap();
+    assert_eq!((fade(&typed), fade(&cut)), (1.0, 2.0), "a second is left, and two");
+}
+
 /// The offset of a clip that runs backwards counts from the end of its sample: so the tape machine plays it.
 #[test]
 fn a_clip_that_runs_backwards_is_cut_and_trimmed_as_the_tape_plays_it() {

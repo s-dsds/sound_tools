@@ -28,7 +28,8 @@ fn the_notes_of_a_pattern_are_drawn_where_they_sound() {
     let bass = layout.px(layout.slots[1].clips);
     let picture = |from: i32, to: i32| {
         let rows = bass.y + 18..bass.bottom() - 2;
-        rows.flat_map(|y| (from..to).map(move |x| (x, y))).filter(|(x, y)| bench.screen.get(*x, *y) == Some(bench.theme.note)).map(|(_, y)| y).min()
+        let all = rows.flat_map(|y| (from..to).map(move |x| (x, y)));
+        all.filter(|(x, y)| bench.screen.get(*x, *y) == Some(bench.theme.note)).map(|(_, y)| y).min()
     };
     let start = layout.px_of(8.0);
     // The first note lasts for six rows of four pixels, then a higher one follows.

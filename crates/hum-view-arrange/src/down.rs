@@ -128,10 +128,11 @@ impl ArrangeView {
         let step = self.step.beats(scene.song);
         let cursor = row.cursor && scene.lane == Some(lane.id);
         let clip = clip_in(lane, row.beat, step).and_then(|id| lane.clips.iter().find(|clip| clip.id == id));
-        // The line that plays ends where a word begins.
+        // The line that plays ends where a word begins; a waveform goes on behind it.
         let chosen = scene.in_mark(lane.id, row.beat, step) || clip.is_some_and(|clip| scene.picked.contains(&clip.id));
+        let wave = clip.is_some_and(|clip| matches!(clip.content, ClipContent::Audio(_)));
         let ground = match (row.plays, chosen) {
-            (false, _) => Color::NONE,
+            (false, _) if wave => Color::NONE,
             (_, true) => theme.selection(),
             _ => row.ground,
         };
