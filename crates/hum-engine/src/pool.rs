@@ -34,10 +34,7 @@ impl Pool {
     /// True if it is another one than before.
     pub fn set_folder(&mut self, folder: Option<&Path>) -> bool {
         let differs = self.folder.as_deref() != folder;
-        if differs {
-            self.folder = folder.map(Path::to_owned);
-            self.files.retain(|_, entry| matches!(entry, Entry::There(_)));
-        }
+        self.folder = folder.map(Path::to_owned);
         differs
     }
 
