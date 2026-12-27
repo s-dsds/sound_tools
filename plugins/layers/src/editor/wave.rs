@@ -157,7 +157,7 @@ impl Editor {
                 l.trigger = if l.trigger == Trigger::Gated { Trigger::OneShot } else { Trigger::Gated };
             }),
         ] {
-            if ui.button_ex(Ui::id(label), bar.take_right(68.0), label, on, accent) {
+            if ui.button_ex(Ui::id(label), bar.take_right(76.0), label, on, accent) {
                 self.core.edit_layer(index, set);
             }
             bar.take_right(4.0);
