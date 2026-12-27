@@ -7,6 +7,7 @@ use hum_graph::*;
 use plugin_host::{Event, EventKind, NoteAddress, Status};
 use std::collections::HashSet;
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
@@ -180,6 +181,33 @@ fn the_workers_take_part_and_a_slow_one_holds_nothing_up_for_longer_than_its_own
     assert!(slow.threads > 1);
     // 40 blocks, in pieces of 128 frames at most: 40 sleeps. A hang would run into the limit of the test run.
     assert!(started.elapsed() < Duration::from_secs(20), "{:?}", started.elapsed());
+}
+
+#[test]
+fn workers_that_came_too_late_for_many_levels_still_come_when_there_is_work() {
+    let mut rig = Rig::with(Settings { threads: 2, ..Settings::new(RATE, 128) });
+    rig.apply(&layout(&[0, 1], &[(0, MASTER), (1, MASTER)]));
+    let (seen, slow) = (Threads::default(), Arc::new(AtomicBool::new(false)));
+    for node in 0..2 {
+        let (seen, slow) = (seen.clone(), slow.clone());
+        let device = act(move |block| {
+            block.outputs[0].iter_mut().for_each(|channel| channel[..block.frames].fill(0.1));
+            if slow.load(SeqCst) {
+                seen.lock().unwrap().insert(std::thread::current().id());
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            Status::Continue
+        });
+        rig.remote.put(NodeId(node), device);
+    }
+    // The audio thread is done with such a level before the worker, which sleeps between the blocks, is up.
+    for _ in 0..200 {
+        rig.play(128);
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    slow.store(true, SeqCst);
+    rig.play(128 * 10);
+    assert_eq!(seen.lock().unwrap().len(), 2, "threads that ran devices");
 }
 
 #[test]
