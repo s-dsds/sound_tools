@@ -23,6 +23,9 @@ Row       the number of the row in HEX: 00 04 08 0C 10 ... 3F are the beats of 6
           nothing in them are left out.
 Cells     NOTE INSTRUMENT VOLUME PAN DELAY EFFECT EFFECT, in this order; the end may be left off, and ".." skips a part.
   NOTE        C-5, F#3, A#4. === ends the note (release), ^^^ cuts it at once, ~~~ lets it fade.
+              A note lasts until the next one in its column. At the end of a clip it goes on into the clip that follows at
+              once on the same lane, and the first note at the same place of that pattern ends it: end long notes with
+              === when another pattern comes. When nothing follows, all notes are released.
   INSTRUMENT  two hex digits. Leave it out (..): the track knows its machine.
   VOLUME      00 to 7F, how hard the note is played; without one it is 7F. v50 can stand anywhere behind the note,
               so "C-3 v50" is the same as "C-3 .. 50".

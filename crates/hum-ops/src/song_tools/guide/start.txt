@@ -41,7 +41,7 @@ All at once: song_build. Settings of the song: song_set.
 Machines: machine_add, machine_set, machine_remove; cable_set, cable_remove; modulation_set (one knob moves many).
 Notes: pattern_write, pattern_edit (transpose, humanize, swing and so on), pattern_manage (copy, rename, resize).
 Arrangement: sequence_write (what plays when), automation_write (envelopes).
-Samples: sample_load, sample_edit, instrument_set.
+Samples: render to_sample (makes one out of a machine), sample_load, sample_edit, instrument_set (what a sampler plays).
 Else: transport, render, song_open, song_save, history.
 
 GO ON WITH guide topic=
@@ -49,4 +49,5 @@ GO ON WITH guide topic=
   effects     the effect commands (slides, retrigger, cuts)
   song_text   the text of a whole song, for song_build
   mixing      gains, sends, envelopes and macros, and what the numbers should be
+  samples     how a break, a stab or a hard kick is made out of machines, cut and played
   styles      jungle, breakbeat rave, gabber, ska, dub, funk, drum and bass: drums, bass and form; topic=dub gives one

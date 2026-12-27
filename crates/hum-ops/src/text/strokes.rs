@@ -42,7 +42,6 @@ struct Settings {
 struct Event<T> {
     /// Steps from the beginning of the figure.
     at: f64,
-    length: f64,
     what: T,
 }
 
@@ -183,7 +182,7 @@ fn read_hits(columns: &mut Columns, name: &str, body: &[&str], settings: &Settin
         if what.is_some_and(|cell| cell.note == Note::Empty) {
             return Err("There is no note for these marks. Write it before them: hits Drums:2 D-3  ....X...".into());
         }
-        events.push(Event { at: events.len() as f64, length: 1.0, what });
+        events.push(Event { at: events.len() as f64, what });
     }
     if events.is_empty() {
         return Err("There are no marks. Write one for every step: hits Drums:2 D-3 step=1  ....X.......X...".into());
@@ -191,7 +190,7 @@ fn read_hits(columns: &mut Columns, name: &str, body: &[&str], settings: &Settin
     let length = events.len() as f64;
     let at = columns.find(name, &[])?;
     let mut strokes = Strokes { places: vec![(at, settings.rows.clone())], cells: Vec::new() };
-    place(&events, length, settings, |row, delay, _, cell| {
+    place(&events, length, settings, |row, delay, cell| {
         strokes.cells.extend(cell.map(|cell| (at, row, Stroke::Note(NoteCell { delay, ..cell }))));
         cell.is_some()
     })?;
@@ -199,8 +198,8 @@ fn read_hits(columns: &mut Columns, name: &str, body: &[&str], settings: &Settin
 }
 
 /// Every event at its row, again and again until the rows are full. A place between rows becomes a delay. `put` gets the
-/// row, the delay, the end of the event in rows and the event, and answers whether it wrote something.
-fn place<T>(events: &[Event<T>], length: f64, settings: &Settings, mut put: impl FnMut(u32, u8, f64, &T) -> bool) -> Result<(), String> {
+/// row, the delay and the event, and answers whether it wrote something.
+fn place<T>(events: &[Event<T>], length: f64, settings: &Settings, mut put: impl FnMut(u32, u8, &T) -> bool) -> Result<(), String> {
     let (start, end) = (f64::from(settings.rows.start), settings.rows.end);
     let mut last_row = None;
     let mut round = 0.0;
@@ -218,7 +217,7 @@ fn place<T>(events: &[Event<T>], length: f64, settings: &Settings, mut put: impl
             if row >= f64::from(end) {
                 return Ok(());
             }
-            if !put(row as u32, delay as u8, at + event.length * settings.step, &event.what) {
+            if !put(row as u32, delay as u8, &event.what) {
                 continue;
             }
             if last_row.replace(row) == Some(row) {
@@ -300,7 +299,7 @@ fn read_melody(columns: &mut Columns, name: &str, body: &[&str], settings: &Sett
     let mut at = 0.0;
     for word in steps(body)? {
         let (what, length) = split_length(word)?;
-        events.push(Event { at, length, what: read_tone(what)? });
+        events.push(Event { at, what: read_tone(what)? });
         at += length;
     }
     if events.is_empty() {
@@ -311,10 +310,11 @@ fn read_melody(columns: &mut Columns, name: &str, body: &[&str], settings: &Sett
     let places = side_by_side(columns, first, width)?;
     let mut strokes = Strokes { places: places.iter().map(|&place| (place, settings.rows.clone())).collect(), cells: Vec::new() };
     let mut sounding = vec![false; width];
-    let mut releases: Vec<(f64, usize)> = Vec::new();
+    // When the gate lets a note go: its row, the time of the release, the voice.
+    let mut releases: Vec<(u32, f64, usize)> = Vec::new();
     let mut starts: Vec<Vec<u32>> = vec![Vec::new(); width];
     let stop = |note: Note, delay: u8| Stroke::Note(NoteCell { note, delay, ..NoteCell::default() });
-    place(&events, at, settings, |row, delay, end, tone| match tone {
+    place(&events, at, settings, |row, delay, tone| match tone {
         Tone::Hold => false,
         Tone::Stop(note) => {
             for voice in 0..width {
@@ -334,7 +334,7 @@ fn read_melody(columns: &mut Columns, name: &str, body: &[&str], settings: &Sett
                         strokes.cells.push((places[voice], row, Stroke::Note(cell)));
                         sounding[voice] = true;
                         let begin = f64::from(row) + f64::from(delay) / 256.0;
-                        releases.extend(settings.gate.map(|gate| (begin + gate, voice)).filter(|(at, _)| *at < end));
+                        releases.extend(settings.gate.map(|gate| (row, begin + gate, voice)));
                     }
                     // A smaller chord ends the voices that it does not have.
                     None if std::mem::take(&mut sounding[voice]) => strokes.cells.push((places[voice], row, stop(Note::Off, delay))),
@@ -345,9 +345,11 @@ fn read_melody(columns: &mut Columns, name: &str, body: &[&str], settings: &Sett
             true
         }
     })?;
-    for (at, voice) in releases {
+    for (begin, at, voice) in releases {
         let (row, delay) = (at.floor() as u32, ((at - at.floor()) * 256.0) as u8);
-        if row < settings.rows.end && !starts[voice].contains(&row) {
+        // What came in the meantime has ended the note already, and is not to be let go in its place.
+        let ended = starts[voice].iter().any(|start| (begin + 1..=row).contains(start));
+        if row > begin && row < settings.rows.end && !ended {
             strokes.cells.push((places[voice], row, stop(Note::Off, delay)));
         }
     }
@@ -375,14 +377,14 @@ fn read_values(columns: &mut Columns, voice: &mut dyn Voice, name: &str, body: &
         let (what, length) = split_length(word)?;
         let cell = Some(what).filter(|what| !what.chars().all(|c| c == '.' || c == '_'));
         let cell = cell.map(|what| read_value(&mut scale, what)).transpose()?;
-        events.push(Event { at: time, length, what: cell });
+        events.push(Event { at: time, what: cell });
         time += length;
     }
     if events.is_empty() {
         return Err("There are no values. Write a word for every step: line Bass.Cutoff step=4  20%~ 80%~".into());
     }
     let mut strokes = Strokes { places: vec![(at, settings.rows.clone())], cells: Vec::new() };
-    place(&events, time, settings, |row, _, _, cell| {
+    place(&events, time, settings, |row, _, cell| {
         strokes.cells.extend(cell.map(|cell| (at, row, Stroke::Value(cell))));
         cell.is_some()
     })?;
