@@ -1,0 +1,315 @@
+# Hammer Harbour: gabber, 190 BPM, D minor.
+#
+#   hum run songs/hammer-harbour.hum.txt --save FOLDER
+#
+# The kick is the song. It starts as what it is, the plain kick of a drum machine (Box), and is taken as a sample;
+# the sampler (Hammer) drives that sample into clipping until it is a square with a tail, bends it with a pitch
+# envelope, and a Strip (Anvil) boosts its middle and clips it again. The key it is played on is the note of its
+# tail, so the kick is also the bass line: around D-3 in the first part, an octave lower in the second. The intro
+# shows the way there: the drive is drawn from nothing to all of it over sixteen bars, and back again at the end.
+#
+# What only a modular tracker does here:
+#   - the kick pattern plays a note hub (Fist): it goes to the kick and to a short click that nobody hears (Tick),
+#     which pushes the leads down for a moment on every kick, rolls included, while the kick's long tail does not;
+#   - the riff plays a note hub too (Riff): the hoover gets all of it, the screech only the notes from F-5 up;
+#   - one knob, Furnace.Heat, opens the hoover, drives it and opens its cable to the echo, each by its own rule;
+#   - the cables from the kick, the claps and the lead to the hall and the echo are drawn over time: throws.
+
+@song_set title="Hammer Harbour" bpm=190 volume=0dB
+
+@machine_add
+Fist type=note_hub
+Riff type=note_hub
+Box type=Pads sound="Synthetic" Room=0% Grit=0% Humanize=0% Glue=0% "Pad 1 Decay"=400% to=Desk
+Crew type=Pads sound="Break Room" to=Rail
+Hammer type=Layers Filter=Off Sustain=100% Velocity=35% to=Anvil
+Tick type=Layers Filter=Off Decay=45ms Sustain=0% to="Duck:2"
+Anvil type=Strip High-pass="12 dB" "High-pass Freq"=28Hz "High Mid Freq"=1200Hz "High Mid Gain"=16dB "High Mid Width"=2.5oct "High Freq"=5000Hz "High Gain"=6dB "Colour On"=On "Colour Shape"=Clip "Colour Drive"=36dB "Output Gain"=8dB to="Desk gain=-1dB"
+Rail type=Strip High-pass="24 dB" "High-pass Freq"=170Hz "High Mid Freq"=3500Hz "High Mid Gain"=3dB "Compressor On"=On Threshold=-20dB Ratio=3 Attack=8ms Release=70ms to="Desk gain=-7dB"
+Hoover type=Raver sound="Torn Hoover" "Path Start"=+7st "Path Time"=35ms "Path Turn"=-1st "Path Back"=70ms "Path Fall"=-5st "Amp Release"=90ms to="Duck gain=-5dB"
+Shriek type=Raver sound="Torn Screech" to="Duck gain=-14dB"
+Lead type=Raver sound="Detuned Lead" to="Duck gain=-4dB"
+Under type=Raver sound="Hollow Square" to="Desk gain=-10dB"
+Siren type=Raver sound="Air Raid" to="Duck gain=-12dB, Echo gain=-14dB"
+Duck type=Strip High-pass="24 dB" "High-pass Freq"=170Hz "Compressor On"=On "Detector Source"=Key Threshold=-30dB Ratio=4 Attack=0.5ms Release=90ms to="Desk gain=-3dB"
+Echo type=Dubwise sound="Stereo Eighth" to="Desk gain=-6dB"
+Hall type=Dubwise sound="Great Plate" "Steel Plate: Decay"=2.4s to="Desk gain=-8dB"
+Desk type=Strip sound="Rave Master" to=Master
+
+@cable_set
+Fist -> Hammer notes
+Fist -> Tick notes
+Riff -> Hoover notes
+Riff -> Shriek notes keys=F-5..B-6
+Anvil -> Hall gain=off
+Lead -> Echo gain=-18dB
+Lead -> Hall gain=-16dB
+Hoover -> Echo gain=off
+Box -> Hall gain=off
+Crew -> Hall gain=-20dB
+
+
+# ---- The kick ---------------------------------------------------------------------------------------------------
+# Three beats of the drum machine's kick; its own fade is bent up, so that the tail stays long enough to be a note.
+
+@render what=Box notes=["C-3"] beats=3 to_sample="Box Kick"
+@sample_edit sample="Box Kick" op=envelope points=[[0,0],[0.15,0],[0.6,12],[1.2,18],[1.7,0]]
+
+@instrument_set machine=Hammer layers=[{"sample":"Box Kick","gain":36,"clip":"hard","level":-4,"root":"A-2"},{"sample":"Box Kick","gain":36,"clip":"hard","level":-16,"root":"A-2","tune":12.1},{"wave":"click","level":-6}] envelopes={"pitch":{"points":[[0,42],[0.012,24],[0.05,9],[0.11,1.5],[0.2,0]]},"volume":{"points":[[0,1],[0.24,1],[0.32,0]]}} new_note=cut scope=all
+@instrument_set machine=Tick layers=[{"wave":"kick","level":0}] new_note=cut scope=all
+@machine_set
+Hammer Filter=Off Sustain=100% Velocity=35%
+Tick Filter=Off Decay=45ms Sustain=0% Velocity=30%
+# The drum machine now plays its hats and claps, with a little of the machine's age on it.
+Box Grit=30% Humanize=30% Room=6% "Pad 1 Decay"=100%
+
+# ---- Kick patterns: eight bars each ------------------------------------------------------------------------------
+
+@pattern_write pattern="Kick Plain" rows=128
+hits Fist D=D-3/7F C=C-3/76 to=70 D...
+hits Fist D=D-3/7F C=C-3/76 at=70 to=80 D...D...D...C.C.
+
+@pattern_write pattern="Kick Warming" rows=128
+hits Fist D=D-3/7F to=30 D...
+hits Fist D=D-3/7F d=D-3/64 at=30 to=40 D...D...D...D.d.
+hits Fist D=D-3/7F to=78 at=40 D...
+hits Fist D=D-3/70 F=F-3/7F A=A-3/7F at=78 to=7C step=4/3 DFA
+
+@pattern_write pattern="Kick One" rows=128
+hits Fist D=D-3/7F C=C-3/7F A=A-2/7F to=40 D...D...D...D...|D...D...C...C...|D...D...D...D...|A...A...A...C.C.
+hits Fist D=D-3/7F C=C-3/7F A=A-2/7F at=40 to=78 D...D...D...D...|D...D...C...C...|D...D...D...D...|A...A...
+hits Fist A=A-2/76 C=C-3/7F at=78 to=7C step=4/3 AAC
+hits Fist a=A-2/60 b=A-2/6C C=C-3/76 E=E-3/7F at=7C to=80 abCE
+
+@pattern_write pattern="Kick Two" rows=128
+hits Fist D=D-3/7F d=D-3/5A C=C-3/7F A=A-2/7F to=40 D...D...D...D..d|D...D...C...C...|D...D...D..dD...|A..A..A.A...C...
+hits Fist D=D-3/7F d=D-3/5A C=C-3/7F A=A-2/7F at=40 to=74 D...D...D...D..d|D...D...C...C.C.|D..D..D.D...D...|A...
+hits Fist A=A-2/6A C=C-3/74 E=E-3/7F at=74 to=78 step=4/3 ACE
+hits Fist a=A-3/7F b=G-3/70 c=F-3/76 d=E-3/7F at=78 to=7C abcd
+
+@pattern_write pattern="Kick Three" rows=128
+hits Fist D=D-3/7F d=D-3/5A C=C-3/7F A=A-2/7F B=A#2/7F to=40 D...D...D...D...|C...C...C..dC...|B...B...B...B...|A...A...A.A.A.A.
+hits Fist D=D-3/7F d=D-3/5A C=C-3/7F A=A-2/7F B=A#2/7F at=40 to=74 D...D...D..dD...|C...C...C...C..d|B...B...B..BB...|A...
+hits Fist A=A-2/7F C=C-3/7F at=74 to=7C step=4/3 AAACCC
+
+@pattern_write pattern="Kick Halt" rows=128 from="Kick One"
+hits Fist D=D-3/7F A=A-2/7F at=60 to=70 D...D...D...D.D.
+hits Fist D=D-3/7F A=A-2/7F at=70 to=80 A.....A.D.......
+row: Fist
+79: ---
+7A: ---
+7C: ---
+7D: ---
+7E: ---
+7F: ---
+
+# The second part: the tail an octave down, on the roots of the tune.
+@pattern_write pattern="Kick Low" rows=128
+hits Fist D=D-2/7F B=A#2/7F F=F-2/7F C=C-3/7F d=D-2/5A to=40 D...D...D...D...|B...B...B...B...|F...F...F...F..d|C...C...C...C.C.
+hits Fist D=D-2/7F B=A#2/7F G=G-2/7F A=A-2/7F at=40 to=78 D...D...D...D...|B...B...B...B...|G...G...G...G...|A...A...
+hits Fist A=A-2/7F at=78 to=7C step=4/3 AAA
+hits Fist a=A-2/5E b=A-2/68 c=C-3/74 d=C#3/7F at=7C to=80 abcd
+
+@pattern_write pattern="Kick Low Two" rows=128
+hits Fist D=D-2/7F d=D-2/5A B=A#2/7F F=F-2/7F C=C-3/7F to=40 D...D...D..dD...|B...B...B...B.B.|F...F..dF...F...|C...C...C...
+hits Fist C=C-3/7F at=3C to=40 step=4/3 CCC
+hits Fist D=D-2/7F d=D-2/5A B=A#2/7F G=G-2/7F A=A-2/7F at=40 to=70 D...D...D..dD...|B...B..dB...B...|G...G...G...G.G.
+hits Fist A=A-2/7F C=C-3/7F at=70 to=78 step=4/3 AAACCC
+hits Fist a=C#3/60 b=C#3/6A c=C#3/74 d=E-3/7F at=78 to=7C abcd
+
+@pattern_write pattern="Kick Riot" rows=128
+hits Fist D=D-2/7F d=D-2/5A B=A#2/7F A=A-2/7F to=2C D..dD...D...D...|D...D..dD...D.D.|D..dD...D...
+hits Fist D=D-2/7F F=F-2/7F at=2C to=30 step=4/3 DFF
+hits Fist B=A#2/7F A=A-2/7F at=30 to=40 B...B...A..AA.A.
+hits Fist D=D-2/7F d=D-2/5A at=40 to=6C D..dD...D...D...|D...D..dD...D.D.|D..dD...D...
+hits Fist F=F-2/7F G=G-2/7F at=6C to=70 FFGG
+hits Fist B=A#2/7F A=A-2/7F at=70 to=78 step=4/3 BBBAAA
+hits Fist a=A-2/5C b=A-2/68 c=C-3/72 d=C#3/7F at=78 to=80 abab|cdcd
+
+@pattern_write pattern="Kick Out" rows=128
+hits Fist D=D-3/7F C=C-3/7F to=70 D...
+hits Fist D=D-3/7F C=C-3/7F at=70 to=80 D...D...C...C.C.
+
+@pattern_write pattern="Last Blow" rows=32
+row: Fist
+00: D-2 .. 7F
+
+# ---- The drum machine: open hat between the kicks, closed hat around it, claps -------------------------------------
+
+@pattern_write pattern="Hats Thin" rows=128
+hits Box:2 a=F#3/40 b=F#3/24 c=F#3/50 a..b..a...c.b.a.|a..b..a..ba.c...
+hits Box H=A#3/6C h=A#3/50 i=A#3/60 at=40 to=78 ..H...h...i...h.|..H...h...H..h..
+hits Box H=A#3/7F h=A#3/58 at=78 to=80 ..H..hH.
+
+@pattern_write pattern="Hats" rows=128
+hits Box H=A#3/7F h=A#3/66 i=A#3/74 j=A#3/5A to=70 ..H...h...i...h.|..H...i...h...H.|..H...h...i..j..|..H...h...H..jh.
+hits Box H=A#3/7F h=A#3/66 i=A#3/74 j=A#3/5A at=70 to=80 ..H...h.j.H.j.H.
+hits Box:2 a=F#3/40 b=F#3/24 c=F#3/50 a..b..a...c.b.a.|a..b..a..ba.c..b
+
+@pattern_write pattern="Hats and Claps" rows=128 from="Hats"
+hits Box:3 C=D#3/7F c=D#3/70 g=D#3/2A to=30 ....C.......c...|....C.......C.g.
+hits Box:3 C=D#3/7F c=D#3/70 g=D#3/2A at=30 to=70 ....C..g....C.c.|....c.......C...|....C.......c.g.|....C.......C...
+hits Box:3 C=D#3/7F c=D#3/68 g=D#3/50 at=70 to=80 ....C...c.g.C.CC
+
+# ---- The drummer: crashes, a ride, fills and, late in the song, a break under the kick -----------------------------
+
+@pattern_write pattern="Fill In" rows=16
+hits Crew   C=C#4/7F at=00 to=01 .
+hits Crew:2 s=D-3/2C r=D-3/40 S=D-3/70 X=D-3/7F at=08 to=10 s.rs|SrSX
+hits Crew:3 t=C-4/64 u=A-3/6C v=G-3/7A at=0C to=10 .tuv
+
+@pattern_write pattern="Fill Triplets" rows=16
+hits Crew:2 s=D-3/40 r=D-3/58 S=D-3/70 X=D-3/7F at=08 to=10 step=4/3 srSsSX
+hits Crew:3 t=D-4/60 u=B-3/68 v=A-3/74 w=F-3/7F at=04 to=0C step=2 tuvw
+
+@pattern_write pattern="Crash" rows=128
+hits Crew C=C#4/78 at=00 to=01 C
+hits Crew C=C#4/5C at=40 to=41 C
+
+@pattern_write pattern="Ride" rows=128
+hits Crew C=C#4/78 at=00 to=01 C
+hits Crew:4 R=D#4/6E r=D#4/4A q=D#4/5C to=70 R...r.q.R...q.r.|R.r.q...R...r.q.
+hits Crew:4 R=D#4/6E r=D#4/4A at=70 to=80 R.r.R.r.R.rrR.R.
+
+@pattern_write pattern="Break" rows=128
+hits Crew C=C#4/78 at=00 to=01 C
+hits Crew C=C#4/60 at=40 to=41 C
+hits Crew:2 S=D-3/7C s=D-3/70 g=D-3/2C h=D-3/20 to=60 ....S..g.h..s..h|....S..g.g.S..g.|....s..h.g..S.g.|....S..gh.g.s.Sg
+hits Crew:2 S=D-3/7C s=D-3/64 g=D-3/30 at=60 to=80 ....S..g.g..s..g|g.S.g.S.gsgsSsSS
+hits Crew:3 a=F#3/60 b=F#3/38 c=F#3/50 o=A#3/58 a.b.c.b.a.b.o...|a.bbc.b.a.b.a.o.
+hits Crew:4 K=C-3/70 k=C-3/50 K.K.......k.K...|K.k.....K..k....
+
+@pattern_write pattern="Snare Rise" rows=128
+hits Crew:2 a=D-3/30 b=D-3/3C at=00 to=40 a...b...
+hits Crew:2 a=D-3/40 b=D-3/4C at=40 to=60 a.b.
+hits Crew:2 a=D-3/4C b=D-3/40 c=D-3/5A at=60 to=70 abab|cbcb|cbcb|cccc
+hits Crew:2 S=D-3/70 X=D-3/7F s=D-3/50 at=70 to=78 step=4/3 SsSXsX
+
+# ---- The hoover riff -----------------------------------------------------------------------------------------------
+
+@pattern_write pattern="Riff Far" rows=128
+line Riff step=2 gate=2 to=40  D-5/60 . . F-5/54 . . D-5/4C . | . . . . . . . . | D-5/60 . . F-5/54 . . G-5/58 F-5/4A | E-5/5C . . C-5/50 . . . .
+line Riff step=2 at=40  D-5/68 . D-5/50 F-5/60 . D-5/54 . A-4/48 | C-5/64 . C-5/4C D-5/5C . . A-4/50 . | D-5/6C . D-5/58 F-5/68 . D-5/5A G-5/6C F-5/60 | E-5/70 . C-5/64 . C#5/74 . === .
+
+@pattern_write pattern="Riff One" rows=128
+line Riff step=2 to=40  D-5/7F . D-5/5C F-5/76 . D-5/64 . A-4/58 | C-5/7A . C-5/58 D-5/70 . . A-4/5C . | D-5/7F . D-5/60 F-5/78 . D-5/62 G-5/7C F-5/68 | E-5/7A . C-5/68 . C#5/7F . . ===
+line Riff step=2 at=40  D-5/7F . D-5/5C F-5/76 . D-5/64 . A-4/58 | C-5/7A . C-5/58 D-5/70 . F-5/6C E-5/60 C-5/5A | D-5/7F . D-5/60 F-5/78 . G-5/70 . A-5/7F | G-5/74 F-5/68 E-5/70 . C#5/7F . A-4/60 .
+
+@pattern_write pattern="Riff Two" rows=128 from="Riff One"
+line Riff step=2 at=20 to=40  D-5/7F D-5/50 . F-5/7A . A-5/7F . F-5/62 | G-5/7C . E-5/68 . C#5/78 . E-5/64 .
+line Riff step=2 at=60  D-5/7F . F-5/6C A-5/7F . F-5/64 D-5/5C F-5/70 | E-5/78 . . C#5/70 . . A-4/60 ===
+row: Riff
+72: ---
+74: ---
+78: ---
+
+@pattern_write pattern="Riff Wild" rows=128
+line Riff step=2 to=40  D-5/7F . D-5/58 . D#5/7C D-5/66 . A-4/5A | D-5/7A . D-5/54 . F-5/7A . E-5/68 C-5/5E | D-5/7F . D-5/5C . G-5/7F F-5/6C . D-5/60 | G#5/7F . . . F-5/74 . E-5/6A C#5/64
+line Riff step=2 at=40  D-5/7F . D-5/58 D#5/7C . D-5/66 . A-4/5A | D-5/7A D-5/50 . F-5/7A . E-5/68 C-5/5E . | D-5/7F . A-5/7F . G#5/78 G-5/70 F-5/68 D-5/5C | G#5/7F . . . A-5/7F . . ===
+row: Riff
+38: F-5 .. 70 .. .. H84
+33: ... .. .. .. .. H86
+34: ... .. .. .. .. H86
+35: ... .. .. .. .. H88
+78: A-5 .. 7F
+79: ... .. .. .. .. H84
+7A: ... .. .. .. .. H88
+7B: ... .. .. .. .. E10
+7C: ... .. .. .. .. E20
+
+@pattern_write pattern="Riff Answer" rows=128
+line Riff step=2 to=40  . . . . . . D-5/70 D-5/54 | . . . . . . A#4/70 D-5/5C | . . . . . . F-5/74 C-5/5C | . . . . E-5/7A . G-5/7F E-5/66
+line Riff step=2 at=40  . . . . . . D-5/70 F-5/62 | . . . . . . F-5/76 D-5/60 | . . . . . . G-5/78 D-5/60 | A-5/7F . G-5/70 . E-5/76 . C#5/6A ===
+
+@pattern_write pattern="Riff Leaving" rows=128
+line Riff step=2 gate=2 to=40  D-5/78 . D-5/58 F-5/70 . D-5/5C . A-4/50 | C-5/70 . . D-5/64 . . . . | D-5/74 . D-5/54 F-5/6C . D-5/58 G-5/6C F-5/5C | E-5/6C . C-5/5C . C#5/70 . . .
+line Riff step=2 gate=2 at=40  D-5/70 . . F-5/64 . . D-5/50 . | . . . . . . . . | D-5/68 . . F-5/5C . . . . | . . . . . . . .
+
+# ---- The tune: the detuned lead --------------------------------------------------------------------------------------
+
+@pattern_write pattern="Tune Hint" rows=128
+line Lead step=4 vol=60  A-5*4 | G-5/5A*4 | F-5*3 G-5/50 | E-5*3 === | A-5/68*4 | G-5*2 C-6/6C*2 | A#5/64*3 G-5/54 | A-5/70*3 ===
+
+@pattern_write pattern="Tune" rows=128
+line Lead step=2 to=40  A-5/74*3 G-5/5C F-5/68*2 E-5/5E*2 | F-5/70*4 D-5/62*4 | A-5/76*3 A#5/64 A-5/6A*2 F-5/5C*2 | G-5/72*6 E-5/60*2
+line Lead step=2 at=40  A-5/78*3 G-5/60 F-5/68*2 A-5/6C*2 | D-6/7F*4 A#5/6C*4 | D-6/7A*2 C-6/6E*2 A#5/68*2 G-5/60*2 | A-5/72*4 C#6/7C*3 ===
+
+@pattern_write pattern="Tune Wide" rows=128 from="Tune"
+line Lead:2 step=2 to=40  F-5/5C*3 E-5/4A D-5/54*2 C-5/4C*2 | D-5/5A*4 A#4/50*4 | F-5/5E*3 G-5/50 F-5/54*2 C-5/4A*2 | E-5/5C*6 C-5/4E*2
+line Lead:2 step=2 at=40  F-5/60*3 E-5/4C D-5/54*2 F-5/58*2 | A#5/66*4 F-5/58*4 | A#5/62*2 A-5/58*2 G-5/54*2 D-5/4C*2 | E-5/5C*4 A-5/66*3 ===
+line Under step=2 to=40  D-3/60*8 | A#2/60*8 | F-3/60*8 | C-3/60*6 C-3/50*2
+line Under step=2 at=40  D-3/64*2 D-3/50*2 D-3/58*2 D-3/50*2 | A#2/66*2 A#2/54*2 A#2/5A*2 A#2/54*2 | G-3/68 G-3/50 G-3/5C G-3/50 G-3/60 G-3/54 G-3/5E G-3/54 | A-3/6A A-3/58 A-3/60 A-3/5A === . . .
+
+@pattern_write pattern="Tune Fast" rows=128
+line Lead step=2 to=40  A-5/7A . A-5/5C G-5/66 F-5/70 F-5/54 E-5/64 . | F-5/74 . F-5/5A F-5/62 D-5/6C . D-5/58 F-5/64 | A-5/7A . A-5/5C A#5/70 A-5/6C . F-5/60 . | G-5/78*3 G-5/5A E-5/6A*2 F-5/60 G-5/68
+line Lead step=2 at=40  A-5/7C . A-5/5C G-5/68 F-5/70 F-5/54 A-5/6C . | D-6/7F*3 D-6/60 A#5/70*2 C-6/6A . | D-6/7C . C-6/70 . A#5/6E . G-5/60 A#5/68 | A-5/78*2 A-5/60 B-5/6A C#6/7F*3 ===
+line Lead:2 step=2 to=40  F-5/60 . F-5/48 E-5/50 D-5/58 D-5/44 C-5/50 . | D-5/5A . D-5/48 D-5/4C A#4/54 . A#4/46 D-5/50 | F-5/60 . F-5/48 G-5/58 F-5/54 . C-5/4C . | E-5/5E*3 E-5/48 C-5/54*2 D-5/4C E-5/52
+line Lead:2 step=2 at=40  F-5/62 . F-5/4A E-5/52 D-5/58 D-5/44 F-5/54 . | A#5/66*3 A#5/4C F-5/58*2 A-5/54 . | A#5/62 . A-5/58 . G-5/56 . D-5/4C G-5/52 | E-5/5E*2 E-5/4C G-5/54 A-5/66*3 ===
+
+@pattern_write pattern="Siren" rows=64
+line Siren step=30 once D-5/70 ===
+
+# ---- What plays when ---------------------------------------------------------------------------------------------------
+
+@sequence_write mode=all
+lane Kick: "Kick Plain", "Kick Warming", "Kick One", "Kick Two", "Kick Three", "Kick Halt"
+lane Kick 2
+at b65 "Kick Low", "Kick Low Two", "Kick Riot" x2, "Kick Out" x2, "Last Blow"
+end
+lane Hats: "Hats Thin", Hats, Hats x2, "Hats and Claps" x2
+lane Hats 2
+at b65 "Hats and Claps" x2, "Hats and Claps" x2, Hats, "Hats Thin"
+end
+lane Drummer
+at b17 Crash
+at b33 Ride, Crash
+at b57 "Snare Rise"
+at b65 Crash, Ride, Break x2, Ride
+end
+lane Fills
+at b16 "Fill In"
+at b24 "Fill Triplets"
+at b32 "Fill In"
+at b40 "Fill Triplets"
+at b72 "Fill Triplets"
+at b80 "Fill In"
+end
+lane Riff
+at b9 "Riff Far", "Riff One", "Riff Two", "Riff One"
+at b45 "Riff Two" len=16
+at b73 "Riff Answer", "Riff Wild" x2, "Riff Leaving"
+end
+lane Tune
+at b33 "Tune Hint" x2
+at b49 Tune, "Tune Wide", Tune, "Tune Fast"
+end
+lane Siren
+at b13 Siren
+at b61 Siren
+at b93 Siren
+at b109 Siren
+end
+
+# ---- What moves over time -------------------------------------------------------------------------------------------------
+
+@modulation_set source=Furnace.Heat value=60%
+Hoover.Cutoff 0%=350Hz 60%=4200Hz 100%=9000Hz
+Hoover."Distortion Drive" 0%=2dB 60%=14dB 100%=26dB
+Echo."Tape Echo: Repeats" 0%=20% 60%=35% 100%=62%
+@automation_write target=Furnace.Heat points="b1=0% b9=5% b17=60% hold b31=60% b33=85% b34=60% hold b45=60% b49=100% hold b57=30% hold b73=55% b81=100% hold b85=65% b89=100% hold b97=70% b105=0%"
+
+# The kick is beaten into shape: the plain drum machine at bar 1, the hammer at bar 15, and back at the end.
+@automation_write target=Hammer.Gain points="b1=-34dB b9=-22dB b16=0dB hold b105=0dB b112=-26dB hold b113=0dB hold"
+
+# Throws and floods: cables drawn over time.
+@automation_write target="Anvil -> Hall" points="b1=off hold b48+2=-8dB hold b49=off hold b80+3=-12dB hold b81=off hold b113=-3dB hold"
+@automation_write target="Box -> Hall" points="b1=off hold b36+3=-6dB hold b37=off hold b40+3=-4dB hold b41=off hold b68+3=-6dB hold b69=off hold b72+3=-4dB hold b73=off hold b88+3=-5dB hold b89=off hold b96+3=-3dB hold b97=off"
+@automation_write target="Lead -> Echo" points="b1=-18dB hold b48=-6dB hold b49=-14dB b57=-9dB b64+2=-3dB hold b65=-20dB hold b72+2=-6dB hold b73=-20dB hold b80+2=-4dB hold b81=off"
+@automation_write target="Lead -> Hall" points="b1=-20dB hold b49=-7dB b57=-9dB b65=-20dB hold"
+@automation_write target="Hoover -> Echo" points="b1=off hold b9=-8dB b17=off hold b24+2=-8dB hold b25=off hold b48=-6dB hold b49=off hold b88+2=-6dB hold b89=off hold b97=-16dB b105=-6dB"
+
+@song_set markers="b1 Slipway\nb17 Hammer\nb33 Claps\nb49 Harbour\nb65 \"Low Hammer\"\nb81 Riot\nb97 \"Tide Out\""
+
+# ---- Numbers, and the sound file: renders/hammer-harbour.wav next to this script ----------------------------------------
+@measure each=section tail=4
+@render file=hammer-harbour.wav tail=4 overwrite=true
