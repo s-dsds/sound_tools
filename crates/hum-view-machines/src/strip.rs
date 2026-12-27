@@ -124,7 +124,8 @@ mod tests {
         let (mut strip, mut screen) = (Strip::default(), Screen::new(384, 200));
         let theme = Theme::AMBER;
         strip.feed(&[seen(60, 1.0)], 10.0);
-        strip.draw(&mut screen, &theme, screen.area(), &NoteRule::default(), 12.0);
+        let area = screen.area();
+        strip.draw(&mut screen, &theme, area, &NoteRule::default(), 12.0);
         // 128 keys of 3 pixels: key 60 begins at 180. Two seconds are half the strip.
         assert_eq!(screen.get(181, 150), Some(theme.note));
         assert_ne!(screen.get(181, 60), Some(theme.note), "it had not begun then");

@@ -1,6 +1,6 @@
 //! How values are written in this view.
 
-use hum_song::{CableKind, Machine, MachineKind, MidiSource, Song};
+use hum_song::{Machine, MachineKind, MidiSource, Song};
 
 /// The lowest gain that is not silence, and the highest, in dB.
 pub const GAIN: (f32, f32) = (-60.0, 12.0);
@@ -90,14 +90,6 @@ pub fn ports(machine: &Machine) -> String {
     });
     let text = named.collect::<Vec<_>>().join(", ");
     if text.is_empty() { "none".into() } else { text }
-}
-
-pub fn cable_kind(kind: &CableKind) -> &'static str {
-    match kind {
-        CableKind::Audio { .. } => "sound",
-        CableKind::Notes { .. } => "notes",
-        CableKind::Control { .. } => "control",
-    }
 }
 
 pub fn name(song: &Song, machine: hum_song::MachineId) -> &str {

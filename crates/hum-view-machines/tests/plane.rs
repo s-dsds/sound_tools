@@ -325,7 +325,7 @@ fn an_effect_can_be_put_into_a_cable() {
     h.session.machine = Some(synth);
     h.press(Key::PageDown);
     alt(&mut h, 'e');
-    assert!(!h.shows("Test Synth"), "only effects are offered");
+    assert!(h.shows("effect") && !h.shows("generator"), "only effects are offered");
     h.press(Key::Enter);
     h.draw();
     h.draw();

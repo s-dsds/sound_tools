@@ -178,6 +178,10 @@ impl MachinesView {
         let stays = match &mut popup {
             Popup::Menu(menu, _) => {
                 let reply = match input {
+                    // Enter is also the key of a command, and the menu would take it for that one.
+                    Input::Key(event) if event.down && event.key == Key::Enter && event.mods == Mods::NONE => {
+                        menu.selected().and_then(crate::commands::at_line).map_or(Reply::Used, Reply::Chosen)
+                    }
                     Input::Key(event) => menu.key(event),
                     Input::Mouse(event) => menu.mouse(event),
                 };

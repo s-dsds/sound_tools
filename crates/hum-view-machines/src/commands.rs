@@ -120,6 +120,19 @@ pub fn of_key(event: &KeyEvent) -> Option<Cmd> {
     ENTRIES.iter().find(|e| e.keys.iter().any(|key| matches(&key))).map(|e| e.cmd)
 }
 
+/// The command on a line of the menu, which has a separator between groups.
+pub fn at_line(line: usize) -> Option<Cmd> {
+    let mut at = 0;
+    for (i, e) in ENTRIES.iter().enumerate() {
+        at += usize::from(i > 0 && ENTRIES[i - 1].group != e.group);
+        if at == line {
+            return Some(e.cmd);
+        }
+        at += 1;
+    }
+    None
+}
+
 /// Whether a command can do something for what is selected.
 fn applies(cmd: Cmd, song: &Song, selected: Selected) -> bool {
     match selected {

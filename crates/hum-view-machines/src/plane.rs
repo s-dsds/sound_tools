@@ -198,7 +198,7 @@ pub fn neighbour(song: &Song, from: (i32, i32), skip: Option<MachineId>, directi
         let (dx, dy) = ((machine.place.0 - from.0) as f32, (machine.place.1 - from.1) as f32 * 2.0);
         let ahead = dx * direction.0 as f32 + dy * direction.1 as f32;
         let aside = (dx * direction.1 as f32).abs() + (dy * direction.0 as f32).abs();
-        (ahead > 0.0).then_some(ahead + aside * if aside > ahead { 4.0 } else { 1.5 })
+        (ahead > 0.0).then_some(ahead + aside * if aside > 3.0 * ahead { 4.0 } else { 2.0 })
     };
     let others = song.machines.iter().filter(|m| Some(m.id) != skip);
     others.filter_map(|m| Some((score(m)?, m.id))).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, id)| id)
