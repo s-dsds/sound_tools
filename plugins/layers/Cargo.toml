@@ -1,0 +1,32 @@
+[package]
+name = "layers"
+description = "Sampler instrument plugin in the tracker tradition: layers with gain into a clipper, slices, loops, breakpoint envelopes."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[features]
+default = []
+# Standalone editor window for development and screenshots.
+dev = ["ui-kit/snapshot"]
+
+[[bin]]
+name = "layers-dev"
+required-features = ["dev"]
+
+[dependencies]
+ui-kit = { path = "../../crates/ui-kit" }
+layers-engine = { path = "../../crates/layers-engine" }
+dsp-kit = { path = "../../crates/dsp-kit" }
+sample-kit = { path = "../../crates/sample-kit", features = ["decode"] }
+plugin-kit = { path = "../../crates/plugin-kit", features = ["gui"] }
+clack-plugin = { workspace = true }
+clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "note-ports", "note-name", "gui"] }
+
+[dev-dependencies]
+clack-host = { version = "0.2.0", default-features = false, features = ["clack-plugin"] }
+clack-extensions = { workspace = true, features = ["clack-host"] }
