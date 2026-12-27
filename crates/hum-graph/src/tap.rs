@@ -3,6 +3,7 @@
 use crate::ring::{ring, Reader, Writer};
 use crate::{CableKey, NodeId};
 use plugin_host::{Event, EventKind};
+use std::cell::UnsafeCell;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
@@ -87,35 +88,57 @@ enum Feed {
 }
 
 /// The audio thread's end.
+///
+/// While nodes run, several threads look through the list of taps for those at their place. `point` and `place`
+/// stay as they are then, and what is in `end` belongs to the one thread that runs the node of `place`.
 pub(crate) struct TapWriter {
     pub point: TapPoint,
     pub place: Place,
+    end: UnsafeCell<End>,
+}
+
+struct End {
     feed: Feed,
     /// It got something in the present piece.
     fed: bool,
 }
 
+// SAFETY: `end` is only reached through `&mut self`, or through `feed` and `feed_note`, whose callers promise to be
+// the only one at this tap's place. The rest is plain data that nobody changes through `&self`.
+unsafe impl Sync for TapWriter {}
+
 impl TapWriter {
     pub fn sound(point: TapPoint, frames: usize) -> (Self, Tap) {
         let (writer, reader) = ring(frames);
         let start = Arc::new(AtomicU64::new(NOT_YET));
-        let feed = Feed::Sound(writer, start.clone());
-        (Self { point, place: Place::Nowhere, feed, fed: false }, Tap { frames: reader, start })
+        let end = End { feed: Feed::Sound(writer, start.clone()), fed: false };
+        (Self { point, place: Place::Nowhere, end: UnsafeCell::new(end) }, Tap { frames: reader, start })
     }
 
     pub fn notes(key: CableKey, events: usize) -> (Self, NoteTap) {
         let (writer, reader) = ring(events);
-        let feed = Feed::Notes(writer);
-        (Self { point: TapPoint::Cable(key), place: Place::Nowhere, feed, fed: false }, NoteTap { events: reader })
+        let end = End { feed: Feed::Notes(writer), fed: false };
+        (Self { point: TapPoint::Cable(key), place: Place::Nowhere, end: UnsafeCell::new(end) }, NoteTap { events: reader })
     }
 
-    pub fn is_closed(&self) -> bool {
-        match &self.feed {
+    pub fn is_closed(&mut self) -> bool {
+        match &self.end.get_mut().feed {
             Feed::Sound(writer, _) => writer.is_closed(),
             Feed::Notes(writer) => writer.is_closed(),
         }
     }
 
+    /// The end of a piece: the time also passes where nothing sounded.
+    pub fn close_piece(&mut self, now: u64, frames: usize) {
+        let end = self.end.get_mut();
+        if !end.fed {
+            end.put(now, (0..frames).map(|_| [0.0; 2]));
+        }
+        end.fed = false;
+    }
+}
+
+impl End {
     fn put(&mut self, now: u64, frames: impl ExactSizeIterator<Item = [f32; 2]>) {
         let Feed::Sound(writer, start) = &mut self.feed else { return };
         // Before the frames, so that whoever sees a frame also finds this.
@@ -125,26 +148,30 @@ impl TapWriter {
         writer.push_all(frames);
         self.fed = true;
     }
-
-    /// The end of a piece: the time also passes where nothing sounded.
-    pub fn close_piece(&mut self, now: u64, frames: usize) {
-        if !self.fed {
-            self.put(now, (0..frames).map(|_| [0.0; 2]));
-        }
-        self.fed = false;
-    }
 }
 
 /// Gives all taps at this place what sounded there.
-pub(crate) fn feed(taps: &mut [Box<TapWriter>], place: Place, now: u64, left: &[f32], right: &[f32]) {
-    for tap in taps.iter_mut().filter(|tap| tap.place == place) {
-        tap.put(now, left.iter().zip(right).map(|(left, right)| [*left, *right]));
+///
+/// # Safety
+/// The caller runs the node that `place` belongs to: the node of that output, or the one at which that cable ends.
+/// A node is run by one thread at a time, so nobody else is at the taps of this place.
+pub(crate) unsafe fn feed(taps: &[Box<TapWriter>], place: Place, now: u64, left: &[f32], right: &[f32]) {
+    for tap in taps.iter().filter(|tap| tap.place == place) {
+        // SAFETY: a tap has one place, and by the caller's promise this thread is alone there.
+        let end = unsafe { &mut *tap.end.get() };
+        end.put(now, left.iter().zip(right).map(|(left, right)| [*left, *right]));
     }
 }
 
-pub(crate) fn feed_note(taps: &mut [Box<TapWriter>], place: Place, now: u64, event: &Event) {
-    for tap in taps.iter_mut().filter(|tap| tap.place == place) {
-        if let Feed::Notes(writer) = &mut tap.feed {
+/// The same for an event on a note cable.
+///
+/// # Safety
+/// As for [`feed`].
+pub(crate) unsafe fn feed_note(taps: &[Box<TapWriter>], place: Place, now: u64, event: &Event) {
+    for tap in taps.iter().filter(|tap| tap.place == place) {
+        // SAFETY: as in `feed`.
+        let end = unsafe { &mut *tap.end.get() };
+        if let Feed::Notes(writer) = &mut end.feed {
             writer.push_all(std::iter::once(PassedNote { time: now + u64::from(event.frame), kind: event.kind }));
         }
     }

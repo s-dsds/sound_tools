@@ -8,6 +8,7 @@ use plugin_host::{Block, Device, Event, EventKind, NoteAddress, Status, Transpor
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
+use std::thread::ThreadId;
 
 /// Always the same numbers for the same seed.
 struct Dice(u64);
@@ -96,16 +97,23 @@ struct Player {
     /// Frames until the memory holds nothing but silence.
     rings: usize,
     log: Arc<Mutex<Vec<(u64, usize, EventKind)>>>,
+    /// The threads that any player ran on.
+    threads: Arc<Mutex<HashSet<ThreadId>>>,
 }
 
 impl Device for Player {
     fn process(&mut self, block: &mut Block) -> Status {
+        self.threads.lock().unwrap().insert(std::thread::current().id());
         let mut next = block.events.iter().peekable();
         for i in 0..block.frames {
             while let Some(event) = next.next_if(|event| event.frame as usize <= i) {
                 match event.kind {
                     EventKind::NoteOn { note, .. } => drop(self.held.insert((note.key, note.id))),
-                    EventKind::NoteOff { note, .. } => drop(self.held.remove(&(note.key, note.id))),
+                    EventKind::NoteOff { note, .. } => {
+                        self.held.remove(&(note.key, note.id));
+                        // For the main thread.
+                        block.events_out.push(Event::new(event.frame, EventKind::NoteEnd { note }));
+                    }
                     _ => {}
                 }
                 self.log.lock().unwrap().push((block.steady_time + i as u64, self.name, event.kind));
@@ -150,7 +158,14 @@ impl NodeDevice for Counted {
 struct Story {
     out: [Vec<f32>; 2],
     tap: Vec<[f32; 2]>,
+    /// What left one node, and what went through one note cable.
+    tap_out: Vec<[f32; 2]>,
+    passed: Vec<PassedNote>,
     log: Vec<(u64, usize, EventKind)>,
+    /// What the audio thread told, but for the devices that came back.
+    told: Vec<String>,
+    /// How many threads ran devices.
+    threads: usize,
 }
 
 fn play(seed: u64, block: usize, settings: Settings) -> Story {
@@ -160,11 +175,15 @@ fn play(seed: u64, block: usize, settings: Settings) -> Story {
     let log = Arc::new(Mutex::new(Vec::new()));
     let (stopped, mut made) = (Arc::new(AtomicUsize::new(0)), 0);
     let mut tap = rig.remote.tap(TapPoint::Cable(CableKey(dice.roll(8))), 1 << 18).unwrap();
+    let mut tap_out = rig.remote.tap(TapPoint::Output { node: NodeId(seed as u32 % NODES), port: 0 }, 1 << 18).unwrap();
+    let mut tap_notes = rig.remote.tap_notes(CableKey(100 + seed as u32 % 8), 1 << 14).unwrap();
+    let threads = Arc::new(Mutex::new(HashSet::new()));
     let (mut out, mut held): ([Vec<f32>; 2], Vec<(u32, NoteAddress)>) = Default::default();
     let mut device = |dice: &mut Dice, _| -> Box<dyn NodeDevice> {
         made += 1;
         let memory = vec![0.0; [1, 50, 400][dice.roll(3) as usize]];
-        let player = Player { name: made, held: HashSet::new(), memory, at: 0, rings: 0, log: log.clone() };
+        let (log, threads) = (log.clone(), threads.clone());
+        let player = Player { name: made, held: HashSet::new(), memory, at: 0, rings: 0, log, threads };
         Box::new(Counted(player, stopped.clone()))
     };
     for section in 0..25 {
@@ -208,8 +227,23 @@ fn play(seed: u64, block: usize, settings: Settings) -> Story {
     assert_eq!((back + waiting, stopped.load(SeqCst)), (made, made), "seed {seed}: every device comes back, stopped once");
     let mut all = vec![[0.0; 2]; out[0].len()];
     assert_eq!(tap.read(&mut all), all.len());
+    let mut all_out = vec![[0.0; 2]; out[0].len()];
+    assert_eq!(tap_out.read(&mut all_out), all_out.len());
+    assert_eq!((tap_out.lost(), tap_notes.lost()), (0, 0));
+    let passed = std::iter::from_fn(|| tap_notes.read()).collect();
+    let told = rig.messages.iter().map(spell).collect();
     let log = log.lock().unwrap().clone();
-    Story { out, tap: all, log }
+    let threads = threads.lock().unwrap().len();
+    Story { out, tap: all, tap_out: all_out, passed, log, told, threads }
+}
+
+fn spell(message: &Message) -> String {
+    match message {
+        Message::Device { node, .. } => format!("device of {}", node.0),
+        Message::Event { node, time, kind } => format!("{} at {time}: {kind:?}", node.0),
+        Message::Failed { node, time } => format!("{} failed at {time}", node.0),
+        Message::NotFinite { node, time } => format!("{} not finite at {time}", node.0),
+    }
 }
 
 /// Nodes speak one after the other within a block, so the order of the log is only that of each device.
@@ -240,6 +274,34 @@ fn whatever_changes_it_sounds_the_same_in_blocks_of_any_size_and_with_or_without
         notes += one.log.len();
     }
     assert!(loud > 20 && tapped > 10 && notes > 1000, "{loud} {tapped} {notes}: enough has happened");
+}
+
+#[test]
+fn whatever_changes_it_is_the_same_to_the_last_bit_with_one_two_three_and_eight_threads() {
+    let settings = Settings::new(RATE, 256);
+    let (mut shared, mut tapped, mut passed, mut told) = (0, 0, 0, 0);
+    for seed in 100..125 {
+        let block = [64, 256, 1000][seed as usize % 3];
+        let one = play(seed, block, settings);
+        assert_eq!(one.threads, 1);
+        for threads in [2, 3, 8] {
+            let other = play(seed, block, Settings { threads, ..settings });
+            let bits = |sound: &[f32]| sound.iter().map(|sample| sample.to_bits()).collect::<Vec<_>>();
+            for side in 0..2 {
+                assert!(bits(&one.out[side]) == bits(&other.out[side]), "seed {seed}: side {side} with {threads} threads");
+            }
+            assert!(one.tap == other.tap, "seed {seed}: the tap on a cable with {threads} threads");
+            assert!(one.tap_out == other.tap_out, "seed {seed}: the tap on an output with {threads} threads");
+            assert!(one.passed == other.passed, "seed {seed}: the tap on a note cable with {threads} threads");
+            assert!(by_device(&one.log) == by_device(&other.log), "seed {seed}: the notes with {threads} threads");
+            assert_eq!(one.told, other.told, "seed {seed}: the messages with {threads} threads");
+            shared += usize::from(other.threads > 1);
+        }
+        tapped += usize::from(one.tap_out.iter().any(|frame| frame[0] != 0.0));
+        passed += one.passed.len();
+        told += one.told.len();
+    }
+    assert!(shared > 50 && tapped > 10 && passed > 30 && told > 100, "{shared} {tapped} {passed} {told}: enough has happened");
 }
 
 #[test]
