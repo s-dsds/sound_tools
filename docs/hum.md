@@ -63,6 +63,11 @@ Notes are typed on two rows of keys, by their place and not by what is printed o
 `Q 2 W 3 E R` ... the next one up. With the cursor on a note, these keys write; elsewhere digits and letters write the
 field under the cursor.
 
+The octave, the step and the instrument in hand stand in the top line of the window, beside the marks Rec and Follow. The
+mouse works there on every screen: the wheel turns the octave and the step, a click switches Rec and Follow, a click on
+the instrument shows the list of them. Where a column hides its instrument numbers (Alt+H), a `*` behind a note says that
+another instrument than the track's plays it.
+
 A new song has no machine yet: F4 and Insert add one, F2 and Enter make the first pattern for it. While the song plays,
 Follow (Ctrl+F) shows the pattern that plays; a pattern you choose yourself stays, and the line under the rows says which
 one plays meanwhile.
