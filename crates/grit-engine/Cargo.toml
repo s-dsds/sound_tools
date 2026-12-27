@@ -1,0 +1,19 @@
+[package]
+name = "grit-engine"
+description = "Grit effect engine: puts a sound through old samplers and converters, live or a whole sample at once. No plugin or UI code."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+dsp-kit = { path = "../dsp-kit" }
+
+# Named apart from the other engines' `render`, which would land on the same file in target/.
+[[example]]
+name = "grit-render"
+path = "examples/render.rs"
+
+[[example]]
+name = "grit-bench"
+path = "examples/bench.rs"
