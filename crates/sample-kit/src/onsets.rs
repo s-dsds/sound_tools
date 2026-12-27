@@ -34,16 +34,21 @@ impl Onsets {
     /// Finds the hits in the mix of `channels`. Of those closer together than 40 ms the one that
     /// stands out most counts; one in the first 40 ms is the start of the sound and not listed.
     pub fn find(channels: &[&[f32]], sample_rate: f64) -> Self {
+        Self::find_while(channels, sample_rate, &|_| true).unwrap_or_default()
+    }
+
+    /// The same for a long sound: `go_on` is told the share done; None once it refuses.
+    pub fn find_while(channels: &[&[f32]], sample_rate: f64, go_on: &dyn Fn(f64) -> bool) -> Option<Self> {
         let mono = mix(channels);
         let n = ((FRAME * sample_rate) as usize).next_power_of_two().clamp(256, 8192);
         let hop = n / OVERLAP;
         if mono.len() < n {
-            return Self::default();
+            return Some(Self::default());
         }
-        let (score, energy) = flux(&mono, n, hop, DEPTH);
+        let (score, energy) = flux(&mono, n, hop, DEPTH, go_on)?;
         let loudest = energy.iter().fold(0.0f64, |m, &v| m.max(v));
         if loudest <= 0.0 {
-            return Self::default();
+            return Some(Self::default());
         }
         let quietest = loudest * 10f64.powf(QUIETEST / 10.0);
         let pre_roll = (PRE_ROLL * sample_rate).round() as usize;
@@ -78,7 +83,7 @@ impl Onsets {
                 hits.insert(at, hit);
             }
         }
-        Self { hits }
+        Some(Self { hits })
     }
 
     /// Where the slices begin at a `sensitivity` from 0 (only the strongest hits) to 1 (all of them).
@@ -169,6 +174,19 @@ mod tests {
         let near = |at: f64| cuts.iter().any(|&c| c <= ms(at) && c + ms(3.0) >= ms(at));
         assert!(near(325.0) && near(600.0) && !near(300.0) && !near(625.0), "{cuts:?}");
         assert!(cuts.windows(2).all(|w| w[1] - w[0] >= ms(40.0)));
+    }
+
+    #[test]
+    fn a_long_search_tells_how_far_it_is_and_stops_when_told() {
+        let x = bursts(20_000.0, &[(300.0, 0.0), (15_000.0, 0.0)], -70.0);
+        let told = std::cell::Cell::new(0);
+        let found = Onsets::find_while(&[&x], SR, &|p| {
+            told.set(told.get() + 1);
+            p > 0.0 && p <= 1.0
+        });
+        assert_eq!(found, Some(Onsets::find(&[&x], SR)));
+        assert!(told.get() > 0 && found.unwrap().hits.len() >= 2);
+        assert_eq!(Onsets::find_while(&[&x], SR, &|_| false), None);
     }
 
     #[test]

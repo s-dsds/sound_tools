@@ -110,9 +110,10 @@ fn in_block(x: &[f32], own: Range<usize>, channel: usize, bar: f64, longest: usi
     let n = near.len();
     let mut ahead = vec![0.0f64; n];
     let mut back = vec![0.0f64; n];
+    let mirrored: Vec<f64> = a.iter().rev().copied().collect();
     for i in p..n {
-        ahead[i] = a.iter().zip(near[i - p..=i].iter().rev()).map(|(a, v)| a * v).sum::<f64>().abs();
-        back[i - p] = a.iter().zip(&near[i - p..=i]).map(|(a, v)| a * v).sum::<f64>().abs();
+        ahead[i] = linear::dot(&mirrored, &near[i - p..=i]).abs();
+        back[i - p] = linear::dot(&a, &near[i - p..=i]).abs();
     }
     // A step lies between two samples: the one before it surprises backwards, the one after forwards.
     let surprise = |i: usize| ahead[i].min(back[i].max(if i > 0 { back[i - 1] } else { 0.0 }));

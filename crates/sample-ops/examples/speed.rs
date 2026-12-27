@@ -40,14 +40,17 @@ fn main() {
         }
     });
     time("gain, soft clip", &mut sound, &mut |s| gain(s, all.clone(), Channels::ALL, 1.0, Over::Soft));
-    time("fade over all of it", &mut sound, &mut |s| fade_out(s, all.clone(), Channels::ALL, Curve::Exponential));
+    time("fade over all of it", &mut sound, &mut |s| fade_out(s, all.clone(), Channels::ALL, Curve::Smooth));
     time("reverse", &mut sound, &mut |s| edit::reverse(s, all.clone(), Channels::ALL));
+    edit::reverse(&mut sound, all.clone(), Channels::ALL);
     time("delete near the start", &mut sound, &mut |s| edit::delete(s, 10..1000));
     time("loudness", &mut sound, &mut |s| _ = measure::loudness(s, all.clone(), Channels::ALL, go));
     time("root note", &mut sound, &mut |s| _ = measure::root_note(s, all.clone(), Channels::ALL));
     time("silences", &mut sound, &mut |s| _ = find::silences(s, all.clone(), -60.0, 4410));
     time("loop ends in 2 s", &mut sound, &mut |s| _ = find::loop_ends(s, 50_000, 200_000, 44_100, 5));
-    time("hits", &mut sound, &mut |s| println!("{} hits", slices::find_hits(s, all.clone()).hits.len()));
+    time("hits", &mut sound, &mut |s| {
+        println!("{} hits", slices::find_hits(s, all.clone(), go).map_or(0, |o| o.hits.len()));
+    });
     time("clicks", &mut sound, &mut |s| {
         let clicks = find_clicks(s, all.clone(), Channels::ALL, 0.5, 60, go).unwrap_or_default();
         println!("{} clicks", clicks.len());

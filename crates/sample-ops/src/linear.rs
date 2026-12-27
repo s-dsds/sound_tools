@@ -7,6 +7,7 @@ use std::ops::Range;
 /// At most `order` weights follow the first; fewer when the signal is already told exactly.
 pub fn weights(parts: &[&[f64]], order: usize) -> Vec<f64> {
     let mut ahead: Vec<Vec<f64>> = parts.iter().map(|p| p.to_vec()).collect();
+    // The error at n looking back is kept at n - m, which saves moving them all at every step.
     let mut back = ahead.clone();
     let mut a = vec![1.0];
     let power: f64 = parts.iter().flat_map(|p| p.iter()).map(|v| v * v).sum();
@@ -14,11 +15,11 @@ pub fn weights(parts: &[&[f64]], order: usize) -> Vec<f64> {
         // Error m at n needs m samples before it.
         let (mut cross, mut both) = (0.0, 0.0);
         for (f, b) in ahead.iter().zip(&back) {
-            if f.len() > m {
-                for (f, b) in f[m..].iter().zip(&b[m - 1..]) {
-                    cross += f * b;
-                    both += f * f + b * b;
-                }
+            // What is paired: the error at n ahead with the one at n - 1 back, which lies m - 1 earlier.
+            if let Some(count) = f.len().checked_sub(m) {
+                let (f, b) = (&f[m..], &b[..count]);
+                cross += dot(f, b);
+                both += dot(f, f) + dot(b, b);
             }
         }
         if both <= power * 1e-14 || !(both > 0.0) {
@@ -29,14 +30,25 @@ pub fn weights(parts: &[&[f64]], order: usize) -> Vec<f64> {
         let mirrored: Vec<f64> = a.iter().rev().copied().collect();
         a.iter_mut().zip(&mirrored).for_each(|(a, r)| *a += turn * r);
         for (f, b) in ahead.iter_mut().zip(&mut back) {
-            for n in (m..f.len()).rev() {
-                let (ahead, before) = (f[n], b[n - 1]);
-                f[n] = ahead + turn * before;
-                b[n] = before + turn * ahead;
+            for (f, b) in f.iter_mut().skip(m).zip(b.iter_mut()) {
+                (*f, *b) = (*f + turn * *b, *b + turn * *f);
             }
         }
     }
     a
+}
+
+/// The sum of the products, in lanes the compiler can turn into vector instructions.
+pub fn dot(a: &[f64], b: &[f64]) -> f64 {
+    let mut lanes = [0.0f64; 8];
+    let (a8, b8) = (a.chunks_exact(8), b.chunks_exact(8));
+    let rest: f64 = a8.remainder().iter().zip(b8.remainder()).map(|(a, b)| a * b).sum();
+    for (a, b) in a8.zip(b8) {
+        for j in 0..8 {
+            lanes[j] += a[j] * b[j];
+        }
+    }
+    lanes.iter().sum::<f64>() + rest
 }
 
 /// Fills `gap` of `x` with the values that fit its surroundings best: the ones for which the
