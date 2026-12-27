@@ -1,0 +1,511 @@
+# Glass River: the soulful kind of drum and bass. 174 BPM, D minor: Dm9, Bbmaj7, Gm9, A7#9.
+# The whole song is built from nothing: the break is two bars of a drummer, rendered and re-ordered in sixteen
+# slices; the guitar licks are played once, rendered, and cut into the gaps of the piano.
+#   hum run songs/glass-river.hum.txt
+
+@song_set title="Glass River" bpm=174 volume=0dB
+
+# ---- machines and cables
+@machine_add
+Desk type=Strip sound="Glue"
+Drums type=Strip sound="Drum Bus" Threshold=-13dB to=Desk
+Low type=Strip sound="Bass Ducked by Key" to=Desk
+# The break has a filter of its own, so that it can go far away while the hats stay near.
+Far type=Strip to=Drums
+Echo type=Dubwise sound="Stereo Eighth" to="Desk gain=-3dB"
+Plate type=Dubwise sound="Great Plate" to="Desk gain=-7dB"
+# The drummer is only there to be sampled: two bars of him become the break.
+Drummer type=Pads sound="Dry Seventies" to=Drums
+Picker type=Wacka sound="Silk Sheets (Bright)" to=Desk
+Thump type=Pads sound="Break Room" Room=0% to="Drums gain=-4dB"
+Kit type=Pads sound="Break Room" to="Drums gain=-3dB"
+Keys type=Keys sound="Late Night" to="Desk gain=-1dB, Plate gain=-12dB, Echo gain=off"
+MidCut type=Strip to="Low gain=0dB"
+Sub type=Growl sound="Velvet Sub" to="Low gain=-7dB"
+Mid type=Growl sound="Liquid Round" to="MidCut gain=-14dB"
+Horns type=Horns sound="Soft Section" to="Desk gain=-10dB pan=-0.25, Plate gain=-10dB"
+Pad type=Raver sound="Soft Strings" to="Desk gain=-12dB, Plate gain=-10dB"
+Bassist type=note_hub
+
+# One bass line for two machines: the sub as written, the mid layer an octave up.
+@cable_set
+Bassist -> Sub notes
+Bassist -> Mid notes transpose=+12
+# The kick pushes the bass down for a moment.
+Thump -> Low:2 gain=0dB
+
+@machine_set machine=Far params={"Low-pass":"24 dB","Low-pass Freq":"20000 Hz"}
+# The guitar plays single notes here: its sound would make a chord of each key.
+@machine_set machine=Picker params={"Chord Keys":"As played","Style":"Slide"}
+@machine_set machine=MidCut params={"High-pass":"24 dB","High-pass Freq":"150 Hz"}
+@machine_set machine=Drums params={"High Freq":"7500 Hz","High Gain":"3.5 dB"}
+# The master desk: a little air, the low end in mono, and a limiter for the last few dB.
+@machine_set machine=Desk params={"High Freq":"9000 Hz","High Gain":"2 dB","Mono Bass":"On","Mono Below":"120 Hz","Input Gain":"1.5 dB","Limiter On":"On","Limiter Drive":"3.8 dB","Ceiling":"-1.3 dB"}
+@machine_set machine=Low params={"High-pass":"12 dB","High-pass Freq":"28 Hz"}
+@machine_set machine=Keys params={"Tremolo On":"On","Tremolo Rate":"4.4 Hz","Tremolo Depth":"30%","Tremolo Width":"70%"}
+
+# ---- the break: played, swung, rendered two semitones low in tempo, pitched up, cut in sixteen
+@song_set bpm=155.02
+@pattern_write pattern=Take rows=32
+hits Drummer C-3  X.x.......Xx.... ..x.......X.....
+hits Drummer C-3  at=10 once X.x.......X.....
+hits Drummer:2 D-3 S=D-3/74 g=D-3/22 h=D-3/30  ....S..g.h..S..g ....S..g.h..S.gh
+hits Drummer:3 F#3 step=2 A=F#3/62 b=F#3/30 c=F#3/48 d=F#3/36 O=A#3/44  AbcbAbcd AbcbAbcO
+
+@pattern_edit pattern=Take op=swing amount=57 step=1
+@pattern_edit pattern=Take op=humanize amount=9 delay=10 seed=4
+@render what=Take to_sample=Break slice=16 tail=0
+@sample_edit sample=Break op=pitch semitones=2
+@song_set bpm=174
+# (Sustain 99% and an open filter, not the defaults: a default set on a sampler is lost when the song is saved.)
+@instrument_set machine=Chops layers=[{"sample":"Break","slices":"C-3","one_shot":true}] new_note=cut scope=layer
+@machine_set machine=Chops params={"Filter":"Low 12","Cutoff":"20000 Hz","Resonance":"1%","Sustain":"99%","Velocity":"100%"}
+@cable_remove cables=["Chops -> Master"]
+@cable_set
+Chops -> Far gain=-3dB
+Chops -> Echo gain=off
+Chops -> Plate gain=off
+@cable_remove cables=["Drummer -> Drums"]
+
+# ---- four guitar licks, one for each chord, played once and rendered
+@pattern_write pattern=LickA rows=16
+line Picker A-4/60*2 C-5/48 D-5/70*2 F-5/56 E-5/66*2 C-5/40 A-4/58*3 . . . .
+@render what=LickA to_sample=LickA tail=0.6
+@pattern_write pattern=LickB rows=16
+line Picker F-5/64*3 D-5/44 C-5/58*2 A-4/50 A#4/36 A-4/62*2 F-4/48 D-4/60*3 . .
+@render what=LickB to_sample=LickB tail=0.6
+@pattern_write pattern=LickC rows=16
+line Picker . . D-5/58 F-5/66 A-5/72*3 G-5/48 F-5/56*2 D-5/44 A#4/62*3 A-4/40 .
+@render what=LickC to_sample=LickC tail=0.6
+@pattern_write pattern=LickD rows=16
+line Picker C#5/68*2 E-5/48 G-5/62 C-6/74*3 A#5/40 G-5/60*2 E-5/46 C#5/64*3 . .
+@render what=LickD to_sample=LickD tail=0.6
+@sample_edit sample=LickA op=reverse as=LickR
+@cable_remove cables=["Picker -> Desk"]
+@instrument_set machine=Licks kit=["LickA","LickB","LickC","LickD","LickR"] from_key=C-3 new_note=fade scope=all
+@machine_set machine=Licks params={"Filter":"Low 12","Cutoff":"20000 Hz","Resonance":"1%","Sustain":"99%","Velocity":"100%"}
+@cable_remove cables=["Licks -> Master"]
+@cable_set
+Licks -> Desk gain=-5dB pan=0.3
+Licks -> Echo gain=-10dB
+Licks -> Plate gain=-16dB
+
+# ---- the break put together: the plain order, a variation, a fill; then a second order for the second part
+@pattern_write pattern=RollA rows=64
+row: Chops
+00: C-3 .. 7F
+02: C#3 .. 6C
+04: D-3 .. 7F
+06: D#3 .. 6C
+08: E-3 .. 7F
+0A: F-3 .. 6C
+0C: F#3 .. 7F
+0E: G-3 .. 6C
+10: G#3 .. 7F
+12: A-3 .. 6C
+14: A#3 .. 7F
+16: B-3 .. 6C
+18: C-4 .. 7F
+1A: C#4 .. 6C
+1C: D-4 .. 7F
+1E: D#4 .. 6C
+20: C-3 .. 7F
+22: C#3 .. 6C
+24: D-3 .. 7F
+26: D#3 .. 6C
+28: E-3 .. 7F
+2A: F-3 .. 6C
+2C: D-3 .. 7F
+2E: G-3 .. 6C
+30: G#3 .. 7F
+32: A-3 .. 6C
+34: D-3 .. 7F
+36: D#3 .. 6C
+38: C-4 .. 7F
+3A: C#4 .. 6C
+3C: F#3 .. 7F
+3E: D#4 .. 6C
+
+@pattern_write pattern=RollB rows=64
+row: Chops
+00: C-3 .. 7F
+02: C#3 .. 6C
+04: D-3 .. 7F
+06: D#3 .. 6C
+08: E-3 .. 7F
+0A: F-3 .. 6C
+0C: F#3 .. 7F
+0E: G-3 .. 6C
+10: G#3 .. 7F
+12: A-3 .. 6C
+14: A#3 .. 7F
+16: B-3 .. 6C
+18: C-4 .. 7F
+1A: F-3 .. 6C
+1C: D-3 .. 7F
+1E: D#4 .. 6C
+20: C-3 .. 7F
+22: C#3 .. 6C
+24: F#3 .. 7F
+26: D#3 .. 6C
+28: E-3 .. 7F
+2A: C#3 .. 6C
+2C: F#3 .. 7F
+2E: G-3 .. 6C
+30: G#3 .. 7F
+32: A-3 .. 6C
+34: A#3 .. 7F
+36: B-3 .. 6C
+38: C-4 .. 60 Q82
+3A: C-4 .. 68 Q92
+3C: E-3 .. 50 Q93
+3D: ... .. .. Q93
+3E: D#4 .. 70
+3F: D#4 .. 58
+
+@pattern_write pattern=RollC rows=64
+row: Chops
+00: C-3 .. 7F
+02: C#3 .. 6C
+04: A#3 .. 7F
+06: D#3 .. 6C
+08: E-3 .. 7F
+0A: F-3 .. 6C
+0C: D-4 .. 7F
+0E: G-3 .. 6C
+10: G#3 .. 7F
+12: C#3 .. 6C
+14: D-3 .. 7F
+16: B-3 .. 6C
+18: E-3 .. 7F
+1A: F-3 .. 6C
+1C: F#3 .. 7F
+1E: D#4 .. 6C
+20: C-3 .. 7F
+22: C#3 .. 6C
+24: D-3 .. 7F
+26: D#3 .. 6C
+28: C-4 .. 7F
+2A: C#4 .. 6C
+2C: F#3 .. 7F
+2E: G-3 .. 6C
+30: G#3 .. 7F
+32: A-3 .. 6C
+34: F#3 .. 7F
+36: B-3 .. 6C
+38: E-3 .. 7F
+3A: C#4 .. 6C
+3C: D-4 .. 7F
+3E: D#3 .. 6C
+
+@pattern_write pattern=RollD rows=64
+row: Chops
+00: C-3 .. 7F
+02: C#3 .. 6C
+04: A#3 .. 7F
+06: D#3 .. 6C
+08: E-3 .. 7F
+0A: F-3 .. 6C
+0C: D-4 .. 7F
+0E: G-3 .. 6C
+10: G#3 .. 7F
+12: C#3 .. 6C
+14: D-3 .. 7F
+16: B-3 .. 6C
+18: E-3 .. 7F
+1A: F-3 .. 6C
+1C: F#3 .. 7F
+1E: D#4 .. 6C
+20: G#3 .. 7F
+22: A-3 .. 6C
+24: D-3 .. 7F
+26: D#3 .. 6C
+28: E-3 .. 7F
+2A: C#3 .. 6C
+2C: F#3 .. 7F
+2E: G-3 .. 6C
+30: C-3 .. 7F
+32: C#3 .. 6C
+34: E-3 .. 7F
+36: E-3 .. 50
+38: C-4 .. 7F
+39: G-3 .. 30
+3A: F-3 .. 6C
+3C: C-3 .. 7F
+3E: G-3 .. 54 Q92
+
+# ---- the two-step kick (it also keys the bass), shuffled hats with ghosts, a ride for the second part
+@pattern_write pattern=Kick2 rows=32
+hits Thump C-3  X=C-3/7F x=C-3/58  X.........X..... X.........X..x..
+
+@pattern_write pattern=Hats rows=64
+hits Kit F#3 A=F#3/50 b=F#3/1C c=F#3/34 d=F#3/24  A.bbc.bdA.bbc.db A.bbc.bdAbb.c.dd
+hits Kit:2 A#3 at=1E once 4
+hits Kit:2 A#3 at=3E once 5
+
+@pattern_edit pattern=Hats op=swing amount=58 step=1
+@pattern_edit pattern=Hats op=humanize amount=12 delay=12
+
+@pattern_write pattern=HatsSoft rows=64
+hits Kit F#3 A=F#3/58 b=F#3/22 c=F#3/40 d=F#3/2A  A.b.c.bdA.b.c.db
+
+@pattern_edit pattern=HatsSoft op=swing amount=58 step=1
+@pattern_edit pattern=HatsSoft op=humanize amount=12 delay=12
+
+@pattern_write pattern=Back rows=64
+hits Kit F#3 A=F#3/54 b=F#3/1C c=F#3/38 d=F#3/26  A.bbc.bdA.bbc.db A.bbc.bdAbb.c.dd
+hits Kit:2 D-3 S=D-3/58 g=D-3/16  ....S........g.. ....S.......S..g
+hits Kit:2 D-3 at=0C once S=D-3/58  S
+hits Kit:3 A#3 step=4 o=A#3/30  .o.o
+
+@pattern_edit pattern=Back op=swing amount=58 step=1
+@pattern_edit pattern=Back op=humanize amount=12 delay=12
+
+@pattern_write pattern=Ride rows=64
+hits Kit F#3 A=F#3/54 b=F#3/1C c=F#3/38 d=F#3/26  A.bbc.bdA.bbc.db A.bbc.bdAbb.c.dd
+hits Kit:2 D-3 S=D-3/60 g=D-3/18  ....S.......S... ....S..g....S.g.
+hits Kit:3 D#4 step=2 R=D#4/40 r=D#4/24  R.rrR.r.
+
+@pattern_edit pattern=Ride op=swing amount=58 step=1
+@pattern_edit pattern=Ride op=humanize amount=12 delay=12
+
+@pattern_write pattern=Climb rows=64
+hits Kit:2 D-3 at=00 to=20 once a=D-3/24 b=D-3/34  a...b...a...b...
+hits Kit:2 D-3 at=20 to=30 once c=D-3/3C d=D-3/48  c.d.c.d.c.d.c.d.
+hits Kit:2 D-3 at=30 to=38 once e=D-3/50 f=D-3/60  efefefef
+hits Kit F#3 at=00 to=38 once A=F#3/44 b=F#3/1C  A.b.A.bb
+row: Kit:2
+38: D-3 .. 6A Q62
+39: ... .. .. Q62
+3A: === 
+3E: D-3 .. 30
+3F: D-3 .. 58
+
+# ---- the piano: rootless ninths, pushed ahead of the bar, with soft answers in between
+@pattern_write pattern=Comp rows=128
+row: Keys | Keys:2 | Keys:3 | Keys:4
+00: F-4 .. 4E | A-4 .. 4C .. 05 | C-5 .. 50 .. 0A | E-5 .. 54 .. 0F
+09: === | === | === | ===
+0E: F-4 .. 2C | A-4 .. 2A .. 02 | C-5 .. 2E .. 04 | E-5 .. 32 .. 06
+10: === | === | === | ===
+13: F-4 .. 42 | A-4 .. 40 .. 03 | C-5 .. 44 .. 06 | E-5 .. 48 .. 09
+16: === | === | === | ===
+20: D-4 .. 4E | F-4 .. 4C .. 05 | A-4 .. 50 .. 0A | C-5 .. 54 .. 0F
+29: === | === | === | ===
+2E: D-4 .. 2C | F-4 .. 2A .. 02 | A-4 .. 2E .. 04 | C-5 .. 32 .. 06
+30: === | === | === | ===
+33: D-4 .. 42 | F-4 .. 40 .. 03 | A-4 .. 44 .. 06 | C-5 .. 48 .. 09
+36: === | === | === | ===
+3E: D-4 .. 26 | F-4 .. 24 .. 01 | A-4 .. 28 .. 02 | C-5 .. 2C .. 03
+3F: === | === | === | ===
+40: A#3 .. 4E | D-4 .. 4C .. 05 | F-4 .. 50 .. 0A | A-4 .. 54 .. 0F
+49: === | === | === | ===
+4E: A#3 .. 2C | D-4 .. 2A .. 02 | F-4 .. 2E .. 04 | A-4 .. 32 .. 06
+50: === | === | === | ===
+53: A#3 .. 42 | D-4 .. 40 .. 03 | F-4 .. 44 .. 06 | A-4 .. 48 .. 09
+56: === | === | === | ===
+60: C#4 .. 4E | E-4 .. 4C .. 05 | G-4 .. 50 .. 0A | C-5 .. 54 .. 0F
+69: === | === | === | ===
+6E: C#4 .. 2C | E-4 .. 2A .. 02 | G-4 .. 2E .. 04 | C-5 .. 32 .. 06
+70: === | === | === | ===
+73: C#4 .. 42 | E-4 .. 40 .. 03 | G-4 .. 44 .. 06 | C-5 .. 48 .. 09
+76: === | === | === | ===
+7E: C#4 .. 26 | E-4 .. 24 .. 01 | G-4 .. 28 .. 02 | C-5 .. 2C .. 03
+7F: === | === | === | ===
+
+@pattern_write pattern=CompBusy rows=128
+row: Keys | Keys:2 | Keys:3 | Keys:4
+00: F-4 .. 56 | A-4 .. 54 .. 03 | C-5 .. 58 .. 06 | E-5 .. 5C .. 09
+03: === | === | === | ===
+06: F-4 .. 3A | A-4 .. 38 .. 02 | C-5 .. 3C .. 04 | E-5 .. 40 .. 06
+09: === | === | === | ===
+0B: F-4 .. 2E | A-4 .. 2C .. 01 | C-5 .. 30 .. 02 | E-5 .. 34 .. 03
+0D: === | === | === | ===
+0E: F-4 .. 50 | A-4 .. 4E .. 03 | C-5 .. 52 .. 06 | E-5 .. 56 .. 09
+14: === | === | === | ===
+17: F-4 .. 34 | A-4 .. 32 .. 02 | C-5 .. 36 .. 04 | E-5 .. 3A .. 06
+19: === | === | === | ===
+1A: F-4 .. 48 | A-4 .. 46 .. 02 | C-5 .. 4A .. 04 | E-5 .. 4E .. 06
+1E: === | === | === | ===
+20: D-4 .. 56 | F-4 .. 54 .. 03 | A-4 .. 58 .. 06 | C-5 .. 5C .. 09
+23: === | === | === | ===
+26: D-4 .. 3A | F-4 .. 38 .. 02 | A-4 .. 3C .. 04 | C-5 .. 40 .. 06
+29: === | === | === | ===
+2B: D-4 .. 2E | F-4 .. 2C .. 01 | A-4 .. 30 .. 02 | C-5 .. 34 .. 03
+2D: === | === | === | ===
+2E: D-4 .. 50 | F-4 .. 4E .. 03 | A-4 .. 52 .. 06 | C-5 .. 56 .. 09
+34: === | === | === | ===
+37: D-4 .. 34 | F-4 .. 32 .. 02 | A-4 .. 36 .. 04 | C-5 .. 3A .. 06
+39: === | === | === | ===
+3A: D-4 .. 48 | F-4 .. 46 .. 02 | A-4 .. 4A .. 04 | C-5 .. 4E .. 06
+3E: === | === | === | ===
+40: A#3 .. 56 | D-4 .. 54 .. 03 | F-4 .. 58 .. 06 | A-4 .. 5C .. 09
+43: === | === | === | ===
+46: A#3 .. 3A | D-4 .. 38 .. 02 | F-4 .. 3C .. 04 | A-4 .. 40 .. 06
+49: === | === | === | ===
+4B: A#3 .. 2E | D-4 .. 2C .. 01 | F-4 .. 30 .. 02 | A-4 .. 34 .. 03
+4D: === | === | === | ===
+4E: A#3 .. 50 | D-4 .. 4E .. 03 | F-4 .. 52 .. 06 | A-4 .. 56 .. 09
+54: === | === | === | ===
+57: A#3 .. 34 | D-4 .. 32 .. 02 | F-4 .. 36 .. 04 | A-4 .. 3A .. 06
+59: === | === | === | ===
+5A: A#3 .. 48 | D-4 .. 46 .. 02 | F-4 .. 4A .. 04 | A-4 .. 4E .. 06
+5E: === | === | === | ===
+60: C#4 .. 56 | E-4 .. 54 .. 03 | G-4 .. 58 .. 06 | C-5 .. 5C .. 09
+63: === | === | === | ===
+66: C#4 .. 3A | E-4 .. 38 .. 02 | G-4 .. 3C .. 04 | C-5 .. 40 .. 06
+69: === | === | === | ===
+6B: C#4 .. 2E | E-4 .. 2C .. 01 | G-4 .. 30 .. 02 | C-5 .. 34 .. 03
+6D: === | === | === | ===
+6E: C#4 .. 50 | E-4 .. 4E .. 03 | G-4 .. 52 .. 06 | C-5 .. 56 .. 09
+74: === | === | === | ===
+77: C#4 .. 34 | E-4 .. 32 .. 02 | G-4 .. 36 .. 04 | C-5 .. 3A .. 06
+79: === | === | === | ===
+7A: C#4 .. 48 | E-4 .. 46 .. 02 | G-4 .. 4A .. 04 | C-5 .. 4E .. 06
+7E: === | === | === | ===
+
+@pattern_write pattern=Still rows=128
+row: Keys | Keys:2 | Keys:3 | Keys:4
+00: F-4 .. 40 | A-4 .. 3E .. 0E | C-5 .. 42 .. 1C | E-5 .. 46 .. 2A
+1E: === | === | === | ===
+20: D-4 .. 40 | F-4 .. 3E .. 0E | A-4 .. 42 .. 1C | C-5 .. 46 .. 2A
+3E: === | === | === | ===
+40: A#3 .. 40 | D-4 .. 3E .. 0E | F-4 .. 42 .. 1C | A-4 .. 46 .. 2A
+5E: === | === | === | ===
+60: C#4 .. 40 | E-4 .. 3E .. 0E | G-4 .. 42 .. 1C | C-5 .. 46 .. 2A
+7E: === | === | === | ===
+
+@pattern_write pattern=Last rows=128
+row: Keys | Keys:2 | Keys:3 | Keys:4
+00: F-4 .. 4A | A-4 .. 48 .. 06 | C-5 .. 4C .. 0C | E-5 .. 50 .. 12
+0E: === | === | === | ===
+10: D-4 .. 40 | F-4 .. 3E .. 08 | A-4 .. 42 .. 10 | C-5 .. 46 .. 18
+1E: === | === | === | ===
+20: A#3 .. 3A | D-4 .. 38 .. 0A | F-4 .. 3C .. 14 | A-4 .. 40 .. 1E
+2E: === | === | === | ===
+30: C#4 .. 34 | E-4 .. 32 .. 0A | G-4 .. 36 .. 14 | C-5 .. 3A .. 1E
+3E: === | === | === | ===
+40: F-4 .. 3E | A-4 .. 3C .. 18 | C-5 .. 40 .. 30 | E-5 .. 44 .. 48
+7E: === | === | === | ===
+
+# ---- the bass: two bars for each chord; long notes, short pickups, slides. The hub plays it on two machines.
+@pattern_write pattern=Flow rows=128
+line Bassist at=00 once step=2 D-3/70*5 . A-2/48 C-3/54      D-3/68*3 F-3/5C*2 E-3/44 D-3/50 ===
+line Bassist at=20 once step=2 A#2/72*5 . F-3/40 D-3/50      A#2/66*3 A#2/38 C-3/58*2 D-3/50 F-3/44
+line Bassist at=40 once step=2 G-2/74*5 . D-3/44 F-3/52      G-3/62/G30*3 F-3/48/G30 D-3/5C*2 A#2/48 ===
+line Bassist at=60 once step=2 A-2/72*5 . E-3/46 G-3/58      A-2/68*2 . C-3/50 C#3/62*2 E-3/54 C#3/48
+
+@pattern_write pattern=Lifted rows=128
+line Bassist at=00 once step=2 D-3/70*5 . A-2/48 C-3/54      D-3/68*2 D-4/42 . F-3/60/G28*2 E-3/44 C-3/50
+line Bassist at=20 once step=2 A#2/72*5 . F-3/40 D-3/50      A#2/66*2 A#3/40 . A-3/50/G24 F-3/56 D-3/50 C-3/44
+line Bassist at=40 once step=2 G-2/74*5 . D-3/44 F-3/52      G-3/62*2 A#3/54/G24*2 A-3/48/G24 F-3/52 D-3/48 A#2/48
+line Bassist at=60 once step=2 A-2/72*5 . E-3/46 G-3/58      A-3/66*2 G-3/50/G24 E-3/56 C#4/58/G30*2 A-3/50 C#3/56
+
+@pattern_write pattern=Splash rows=16
+hits Kit:4 C#4 once x=C#4/4A  x
+
+@pattern_write pattern=Turned rows=128
+line Bassist at=00 once step=2 D-3/74*2 . D-3/34 . A-2/56 C-3/60 D-3/48     F-3/66*3 G-3/50/G28 A-3/58/G28*2 F-3/44 ===
+line Bassist at=20 once step=2 A#2/72*2 . A#2/36 . F-3/56 A-3/62/G28 F-3/44   D-3/64*3 C-3/46 A#2/60*2 C-3/50 D-3/46
+line Bassist at=40 once step=2 G-2/76*2 . G-2/34 . D-3/54 F-3/60 G-3/50     A-3/66/G24*3 G-3/48/G24 F-3/58*2 D-3/46 A#2/52
+line Bassist at=60 once step=2 A-2/74*2 . A-2/36 . E-3/54 G-3/60 A-3/48     C-4/62/G30*2 A#3/44/G30 G-3/56*2 E-3/50 C#3/62*2
+
+@pattern_write pattern=Home rows=64
+line Bassist at=00 once step=2 D-3/34*8 A#2/36*8 G-2/38*8 A-2/44*7 ===
+
+@pattern_write pattern=End rows=64
+line Bassist at=00 once step=2 D-3/56*14 ===
+
+# ---- the licks, cut into the gaps of the piano: whole, from the middle (O), cut short, and one backwards
+@pattern_write pattern=Answers rows=128
+row: Licks
+16: C-3 .. 64
+36: C#3 .. 6C
+56: D-3 .. 60
+74: D#3 .. 70
+7C: D#3 .. 44 O80
+
+@pattern_write pattern=AnswersBusy rows=128
+row: Licks
+08: C-3 .. 58 O60
+0E: ^^^
+18: C-3 .. 70
+28: C#3 .. 66
+2E: C#3 .. 50 O60
+34: C#3 .. 3C O90
+3A: ^^^
+48: D-3 .. 6C
+5A: D-3 .. 48 O80
+6A: E-3 .. 50
+74: D#3 .. 72
+7E: ^^^
+
+# ---- horns as a pad; strings under the break-down
+@pattern_write pattern=Brass rows=128
+row: Horns | Horns:2 | Horns:3
+00: A-3 .. 4C | E-4 .. 4C | A-4 .. 4C
+1E: === | === | ===
+20: A-3 .. 50 | D-4 .. 50 | F-4 .. 50
+3E: === | === | ===
+40: A#3 .. 54 | D-4 .. 54 | A-4 .. 54
+5E: === | === | ===
+60: G-3 .. 60 | C#4 .. 60 | C-5 .. 60
+7E: === | === | ===
+
+@pattern_write pattern=Strings rows=128
+row: Pad | Pad:2 | Pad:3
+00: D-4 .. 40 | A-4 .. 40 | E-5 .. 40
+1E: === | === | ===
+20: D-4 .. 46 | A-4 .. 46 | C-5 .. 46
+3E: === | === | ===
+40: D-4 .. 50 | A#4 .. 50 | F-5 .. 50
+5E: === | === | ===
+60: C#4 .. 5C | G-4 .. 5C | C-5 .. 5C
+7E: === | === | ===
+
+# ---- the arrangement. Bars: 1 intro, 17 the river (first drop), 49 still water, 65 second part, 97 way out
+@sequence_write mode=all
+lane Break: at b1 RollA x3, at b13 RollB, at b17 RollA, RollB, RollA, RollB, RollA, RollB, RollA, RollB, at b49 RollA x3, at b61 RollB, at b65 RollC, RollD, RollC, RollD, RollC, RollD, RollC, RollD, at b97 RollA, RollB, RollA
+lane Kick: at b17 Kick2 x16, at b65 Kick2 x16, at b97 Kick2 x4
+lane Hats: HatsSoft x2, Hats x2, at b17 Back x4, Ride x1, Back x1, Ride x2, at b57 HatsSoft, Climb, at b65 Ride x8, at b97 Back x2, HatsSoft
+lane Keys: Still, Comp, at b17 Comp x2, CompBusy, Comp, at b49 Still x2, at b65 CompBusy x2, Comp, CompBusy, at b97 Comp, at b105 Last
+lane Bass: at b17 Flow, Lifted, Flow, Lifted, at b57 Home, at b65 Turned, Turned, Flow, Turned, at b97 Flow, at b105 End
+lane Cymbal: at b17 Splash, at b33 Splash, at b57 Splash, at b65 Splash, at b81 Splash, at b97 Splash
+lane Licks: at b25 Answers, at b33 Answers, AnswersBusy, at b73 Answers, at b81 AnswersBusy, AnswersBusy, at b97 Answers
+lane Brass: at b57 Brass, at b65 Brass x2, at b89 Brass
+lane Strings: at b49 Strings x2
+
+# ---- one knob, Tide, moves five things, each by its own rule
+@machine_add type=macro name=Current knobs="Tide"
+@modulation_set source=Current.Tide value=40%
+Mid."Filter 1 Cutoff" 0%=250Hz 40%=700Hz 100%=3200Hz
+Mid."Filter 1 Drive" 0%=0% 60%=8% 100%=30%
+Keys."Preamp Drive" 0%=8% 40%=18% 100%=42%
+Keys."Tremolo Depth" 0%=55% 40%=30% 100%=12%
+Echo."Tape Echo: Repeats" 0%=55% 40%=38% 100%=62%
+@machine_set machine=Mid params={"Filter 1 On":"On"}
+@automation_write target=Current.Tide points="b1=10% b17=40% hold b33=55% hold b41=70% b49=15% hold b57=15% b64+2=100% hold b65=60% hold b81=45% hold b89=75% b97=40% b113=0%"
+
+# the break starts far away, comes near, goes far away again in the break-down and comes back
+@automation_write target=Far."Low-pass Freq" points="b1=350Hz b9=500Hz smooth b17=20000Hz hold b49=20000Hz b50=480Hz hold b57=480Hz b64+2=9000Hz hold b65=20000Hz hold b105=20000Hz b109=400Hz"
+@automation_write target="Chops -> Far" points="b1=-13dB hold b9=-10dB hold b13=-8dB hold b17=-3dB hold b49=-3dB b50=-11dB hold b61=-11dB b64=-6dB hold b65=-3dB hold b105=-6dB b109=-18dB"
+@automation_write target="Chops -> Plate" points="b1=-12dB hold b17=off hold b49=-8dB hold b64=-10dB hold b65=off"
+# echo throws on the last snare of a phrase
+@automation_write target="Chops -> Echo" points="b1=off hold b24+2.5=off hold b24+3=-4dB hold b24+3.5=off hold b32+2.5=off hold b32+3=-4dB hold b32+3.5=off hold b40+2.5=off hold b40+3=-4dB hold b40+3.5=off hold b48+2.5=off hold b48+3=-4dB hold b48+3.5=off hold b72+2.5=off hold b72+3=-4dB hold b72+3.5=off hold b80+2.5=off hold b80+3=-4dB hold b80+3.5=off hold b88+2.5=off hold b88+3=-4dB hold b88+3.5=off hold b96+2.5=off hold b96+3=-4dB hold b96+3.5=off hold b104+2.5=off hold b104+3=-4dB hold b104+3.5=off hold"
+@automation_write target="Keys -> Echo" points="b1=off hold b48+2=-8dB hold b49=off hold b64=-6dB hold b65=off hold b104+2=-10dB hold b113=-10dB"
+
+# the last half bar before the second part: the floor goes, then everything lands together
+@automation_write target="Far -> Drums" points="b1=0dB hold b64+2=off hold b65=0dB hold"
+@automation_write target="Horns -> Desk" points="b1=-10dB hold b64+2=off hold b65=-10dB hold"
+@automation_write target="Pad -> Desk" points="b1=-12dB hold b64+2=off hold b65=-12dB hold"
+
+# the piano stands back while the drums are away or far, and comes up with each drop
+@automation_write target="Keys -> Desk" points="b1=-4dB hold b17=-1dB hold b49=-3dB hold b65=-1dB hold b105=-2dB hold b113=-2dB"
+
+# the bass that leads back up in the break-down has no kick to duck it: it stays behind until the drop
+@automation_write target="Low -> Desk" points="b1=0dB hold b57=-8dB hold b65=0dB hold"
+
+@song_set markers="b1 Intro\nb17 \"The River\"\nb49 \"Still Water\"\nb65 \"Second Stream\"\nb97 \"Way Out\""
+
+@song_save path=/tmp/claude-1000/s/072286526163/scratchpad/daw/out/songs/glass-river/glass-river.hum overwrite=true
+@render file=glass-river.wav overwrite=true tail=3
