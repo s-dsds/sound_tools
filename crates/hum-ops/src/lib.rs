@@ -2,9 +2,18 @@
 //!
 //! [`Workspace`] is the one place where a song changes: the interface, the MCP server and scripts all go through
 //! [`Workspace::edit`], so each of them gets undo and each change reaches the engine.
+//!
+//! * [`Deed`] and [`perform`]: what changes more than the song value (files, sounds, renders, recordings).
+//! * [`Toolbox`]: the tools that assistants and scripts call, each a function over a workspace.
+//! * [`script`]: tool calls in a text file.
 
 mod deed;
+pub mod script;
+pub mod song_tools;
+pub mod sound_tools;
+mod toolbox;
 mod workspace;
 
 pub use deed::{perform, Deed, RenderTo, RenderWhat};
+pub use toolbox::{Answer, Effect, Reply, Run, Tool, Toolbox};
 pub use workspace::{Step, Workspace};

@@ -472,6 +472,7 @@ dependencies = [
  "hum-link",
  "hum-song",
  "sample-kit",
+ "serde_json",
 ]
 
 [[package]]
