@@ -55,6 +55,8 @@ enum Zone {
 #[derive(Default)]
 pub struct MachinesView {
     plane: Plane,
+    /// How high a line of text was in the last drawing: the letters may be tall or square.
+    line: i32,
     /// The boxes have been brought into sight once.
     placed: bool,
     focus: Zone,
@@ -77,6 +79,11 @@ pub struct MachinesView {
 impl MachinesView {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The cell of the screen's text under a pixel.
+    fn cell(&self, x: i32, y: i32) -> (i32, i32) {
+        (x / 8, y / self.line.max(1))
     }
 
     /// What is selected. There is always something: the master, if nothing else.
@@ -141,6 +148,7 @@ impl View for MachinesView {
     }
 
     fn draw(&mut self, ctx: &mut Ctx, screen: &mut Screen, area: Cells) {
+        self.line = screen.font().height();
         self.work(ctx);
         let song = ctx.song().clone();
         let selected = self.selected(ctx);

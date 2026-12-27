@@ -302,12 +302,14 @@ impl MachinesView {
             Selected::Machine(id) => {
                 let place = song.machine(id).map_or((0, 0), |m| m.place);
                 let outline = self.plane.outline(place);
-                Cells::new(outline.right() / 8 + 2, outline.y / 16, 0, 0)
+                let (col, row) = self.cell(outline.right(), outline.y);
+                Cells::new(col + 2, row, 0, 0)
             }
             Selected::Cable(id) => {
                 let wire = self.plane.wires(&song).into_iter().find(|w| w.id == id);
                 let (x, y) = wire.map_or((0.0, 0.0), |w| w.arrow);
-                Cells::new(x as i32 / 8 + 3, y as i32 / 16, 0, 0)
+                let (col, row) = self.cell(x as i32, y as i32);
+                Cells::new(col + 3, row, 0, 0)
             }
         };
         self.popup = Some(Popup::Menu(self.menu(&song, selected), at.unwrap_or((beside.col, beside.row))));

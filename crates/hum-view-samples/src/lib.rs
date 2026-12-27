@@ -35,7 +35,7 @@ use commands::{command_items, group_items, Cmd, Entry, Keys};
 use hum_link::Happened;
 use hum_screen::input::{Key, KeyEvent, Mods, MouseEvent, Physical};
 use hum_screen::widgets::{List, Menu, Prompt, Reply, TextPrompt};
-use hum_screen::{Cells, Screen};
+use hum_screen::{Cells, Font, Screen};
 use hum_song::{MachineId, Sample, SampleId};
 use hum_ui::{Ctx, HelpLine, View};
 use layout::Layout;
@@ -303,7 +303,13 @@ impl View for SamplesView {
     }
 
     fn draw(&mut self, ctx: &mut Ctx, screen: &mut Screen, area: Cells) {
-        self.layout = Layout::new(area, screen.font());
+        // All of it is in tall letters. Among square ones it gets the tall lines that fit into its place.
+        let all = screen.rect_of(area);
+        let high = Font::Tall.height();
+        let row = (all.y + high - 1) / high;
+        let area = Cells { row, rows: (all.bottom() / high - row).max(0), ..area };
+        screen.fill_rect(all, ctx.theme.panel);
+        self.layout = Layout::new(area, Font::Tall);
         self.settle(ctx);
         self.poll(ctx);
         self.draw_all(ctx, screen, area);

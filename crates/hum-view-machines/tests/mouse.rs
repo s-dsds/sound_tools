@@ -185,3 +185,15 @@ fn a_box_is_selected_by_a_click_in_small_size_too() {
     h.mouse(MouseEvent::up(run.x + 20, run.y + 6));
     assert_eq!(h.session.machine, Some(knobs));
 }
+
+#[test]
+fn the_menu_opens_under_the_pointer_in_square_letters_too() {
+    let mut h = Harness::new(MachinesView::new()).with_song(Song::new());
+    h.screen.set_font(hum_screen::Font::Dense);
+    h.draw();
+    h.mouse(MouseEvent { kind: MouseKind::Down(MouseButton::Right), ..MouseEvent::down(300, 600) });
+    let screen = h.draw();
+    let entry = screen.runs().iter().find(|run| run.text.contains("Paste") || run.text.contains("Add a machine")).map(|run| run.y);
+    let entry = entry.unwrap_or_else(|| panic!("no menu:\n{}", h.text()));
+    assert!((560..700).contains(&entry), "{entry}");
+}

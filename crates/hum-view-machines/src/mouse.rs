@@ -38,7 +38,7 @@ impl MachinesView {
                     let from = self.connect.take().map(|c| c.from);
                     if let (Some(from), Hit::Box { machine, .. }, MouseButton::Left) = (from, self.plane.hit(&song, x, y), button) {
                         if machine != from {
-                            self.join(ctx, from, machine, Some((x / 8, y / 16)));
+                            self.join(ctx, from, machine, Some(self.cell(x, y)));
                         }
                     }
                     return true;
@@ -70,7 +70,7 @@ impl MachinesView {
                         Drag::Ground { from: (x, y), scroll: self.plane.scroll }
                     }
                     (_, MouseButton::Right) => {
-                        self.open_menu(ctx, Some((x / 8, y / 16)));
+                        self.open_menu(ctx, Some(self.cell(x, y)));
                         Drag::None
                     }
                     _ => Drag::None,
@@ -79,7 +79,7 @@ impl MachinesView {
             MouseKind::Move => return self.dragged(ctx, event),
             MouseKind::Up(_) => {
                 match std::mem::take(&mut self.drag) {
-                    Drag::Pull { menu: true, .. } if self.connect.is_none() => self.open_menu(ctx, Some((x / 8, y / 16))),
+                    Drag::Pull { menu: true, .. } if self.connect.is_none() => self.open_menu(ctx, Some(self.cell(x, y))),
                     Drag::Box { moves: true, machine, .. } => {
                         ctx.ws.settle();
                         self.drop_box(ctx, machine);
@@ -90,7 +90,7 @@ impl MachinesView {
                 if let Some(connect) = self.connect.take_if(|c| c.pointer.is_some()) {
                     match self.plane.hit(&song, x, y) {
                         Hit::Box { machine, .. } if machine != connect.from => {
-                            self.join(ctx, connect.from, machine, Some((x / 8, y / 16)));
+                            self.join(ctx, connect.from, machine, Some(self.cell(x, y)));
                         }
                         Hit::Box { .. } => {}
                         _ => ctx.say("let go over another box to connect"),
