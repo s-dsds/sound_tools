@@ -1429,6 +1429,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "strip"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-plugin",
+ "dsp-kit",
+ "plugin-host",
+ "plugin-kit",
+ "serde",
+ "serde_json",
+ "strip-engine",
+ "ui-kit",
+]
+
+[[package]]
+name = "strip-engine"
+version = "0.1.0"
+dependencies = [
+ "bass-engine",
+ "drum-synth",
+ "dsp-kit",
+]
+
+[[package]]
 name = "symphonia"
 version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
