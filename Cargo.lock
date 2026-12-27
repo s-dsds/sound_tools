@@ -584,6 +584,7 @@ dependencies = [
  "hum-song",
  "hum-ui",
  "sample-kit",
+ "sample-ops",
 ]
 
 [[package]]

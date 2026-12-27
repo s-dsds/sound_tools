@@ -349,12 +349,11 @@ impl SamplesView {
     /// Something to read in the middle of an empty picture.
     pub(crate) fn draw_note(&self, s: &mut Screen, t: &Theme, lines: &[&str]) {
         let wave = self.layout.wave;
-        let mut y = wave.y + wave.h / 2 - 12 * lines.len() as i32;
-        for (i, line) in lines.iter().enumerate() {
-            let x = wave.x + (wave.w - 8 * line.chars().count() as i32) / 2;
-            // On the grid, so that the text can be found there.
-            s.print(x / 8, y / Font::Tall.height(), line, if i == 0 { t.text } else { t.dim }, Color::NONE);
-            y += 24;
+        let top = (wave.y + wave.h / 2) / Font::Tall.height() - 2;
+        for (i, line) in (0..).zip(lines) {
+            // On the grid, so that the text can be found there; a line is left free after the first.
+            let col = (wave.x + (wave.w - 8 * line.chars().count() as i32) / 2) / Font::Tall.width();
+            s.print(col, top + i + i.min(1), line, if i == 0 { t.text } else { t.dim }, Color::NONE);
         }
     }
 }

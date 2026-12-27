@@ -250,7 +250,7 @@ impl SamplesView {
                     let keys = "Left Right the next   Enter repairs   Ctrl+Enter all   Up Down search finer or coarser   Esc leaves";
                     (format!("Clicks: {which}"), format!("{:.0} %   {keys}", sensitivity * 100.0))
                 }
-                None if self.sample.is_none() => (String::new(), "Esc all commands".into()),
+                None if self.sample.is_none() => ("Esc all commands".into(), String::new()),
                 None => {
                     let keys = "Space play   Insert slice   Ctrl+H slice by hits   Alt+M amplify   Ctrl+T crop   Ctrl+L loop";
                     ("Esc all commands".into(), keys.into())

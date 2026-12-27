@@ -96,7 +96,7 @@ impl SamplesView {
             return;
         }
         let range = self.place.selection().unwrap_or(0..data.frames());
-        self.work(ctx, "Looking for hits".into(), 8 * range.len(), move |progress| {
+        self.work(ctx, "Looking for hits".into(), 2 * range.len(), move |progress| {
             let sound = part(&data, range.clone());
             let mut hits = slices::find_hits(&sound, sound.all(), progress)?;
             hits.hits.iter_mut().for_each(|hit| hit.frame += range.start);
@@ -109,7 +109,7 @@ impl SamplesView {
         if !self.is_free(ctx) {
             return;
         }
-        self.work(ctx, "Looking for clicks".into(), 8 * range.len(), move |progress| {
+        self.work(ctx, "Looking for clicks".into(), 4 * range.len(), move |progress| {
             let sound = part(&data, range.clone());
             let longest = (CLICK * sound.sample_rate) as usize;
             let mut clicks = find_clicks(&sound, sound.all(), Channels::ALL, sensitivity, longest, progress)?;
