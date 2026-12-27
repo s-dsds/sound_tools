@@ -253,3 +253,20 @@ Draws a screen of the program as a picture, after pressing the keys. The song on
 
 What an assistant's program starts to reach the Hum that is running. You never start it yourself:
 [hum-assistants.md](hum-assistants.md) says how to set it up.
+
+## What is not there yet
+
+- **Nobody has heard it.** Sound has only been played into the `null` device, and as silence into the default output.
+- **Real-time priority** for the audio thread is asked for the plain way only, which works where your user has an
+  `rtprio` limit (`/etc/security/limits.d`). Desktop systems also grant it through RealtimeKit; Hum does not ask there.
+  Without either, sound may drop out when the computer is busy.
+- **A plugin that crashes takes Hum down.** Plugins run inside the program; only the look into a new plugin file is made
+  by a process of its own.
+- **Only CLAP plugins.** No other plugin format is hosted, and the machines of the old modular trackers cannot be loaded.
+  [design/reference/compat.md](design/reference/compat.md) holds the research.
+- **No piano roll.**
+- **No control machines** such as a slow oscillator or an envelope follower. Parameters are moved by macro knobs, pattern
+  columns, drawn envelopes and controllers from outside.
+- **Long work holds the window.** A render says how far it is and Esc gives it up, but nothing else can be done
+  meanwhile. A measurement that an assistant asks for holds it too, without saying so.
+- **No automatic saving.** A song with changes that were not saved is rescued only when the window is lost.
