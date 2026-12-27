@@ -2,18 +2,19 @@
 //! the next.
 
 use crate::find::{zero_crossing, Side, Slope};
-use crate::{edit, Channels, Marker, Sound};
+use crate::{edit, Cancelled, Channels, Marker, Progress, Sound};
 use sample_kit::onsets::Onsets;
 use sample_kit::slice;
 use std::ops::Range;
 
 /// Finds every hit in the range once, for [`at_hits`] to choose from. Worth keeping while a sensitivity is
 /// being turned.
-pub fn find_hits(sound: &Sound, range: Range<usize>) -> Onsets {
+pub fn find_hits(sound: &Sound, range: Range<usize>, progress: Progress) -> Result<Onsets, Cancelled> {
     let range = sound.clamp(range);
-    let mut onsets = Onsets::find(&sound.view(range.clone(), Channels::ALL), sound.sample_rate);
+    let view = sound.view(range.clone(), Channels::ALL);
+    let mut onsets = Onsets::find_while(&view, sound.sample_rate, progress).ok_or(Cancelled)?;
     onsets.hits.iter_mut().for_each(|h| h.frame += range.start);
-    onsets
+    Ok(onsets)
 }
 
 /// Cuts at the hits that stand out enough for a `sensitivity` from 0 (the strongest only) to 1 (all of
@@ -94,17 +95,21 @@ mod tests {
         Sound::new(vec![x.clone(), x], SR)
     }
 
+    fn found(s: &Sound, range: Range<usize>) -> Onsets {
+        find_hits(s, range, &|_| true).unwrap()
+    }
+
     #[test]
     fn cuts_fall_just_before_the_hits_also_in_a_range() {
         let s = hits();
         let near = |cuts: &[usize], hits: &[usize]| cuts.iter().zip(hits).all(|(c, h)| c <= h && c + 150 >= *h) && cuts.len() == hits.len();
-        let cuts = at_hits(&find_hits(&s, s.all()), s.all(), 0.5);
+        let cuts = at_hits(&found(&s, s.all()), s.all(), 0.5);
         assert!(cuts[0] == 0 && near(&cuts[1..], &HITS), "{cuts:?}");
         let range = 10_000..30_000;
-        let cuts = at_hits(&find_hits(&s, range.clone()), range.clone(), 0.5);
+        let cuts = at_hits(&found(&s, range.clone()), range.clone(), 0.5);
         assert!(cuts[0] == 10_000 && near(&cuts[1..], &HITS[1..3]), "{cuts:?}");
         // The hits of the whole sound serve for any part of it.
-        assert_eq!(at_hits(&find_hits(&s, s.all()), range, 0.5), cuts);
+        assert_eq!(at_hits(&found(&s, s.all()), range, 0.5), cuts);
         assert_eq!(at_hits(&Onsets::default(), 5..5, 1.0), [5]);
     }
 

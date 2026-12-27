@@ -140,9 +140,26 @@ pub fn ramp(sound: &mut Sound, range: Range<usize>, channels: Channels, from: f6
             *only *= from.min(to) as f32;
             continue;
         }
-        for (i, v) in channel.iter_mut().enumerate() {
-            *v *= curve.between(from, to, i as f64 / steps as f64) as f32;
-        }
+        glide(channel, 0, steps, from, to, curve);
+    }
+}
+
+/// Multiplies `x` by a gain on its way from `from` to `to`; `x[0]` is `first` frames on the way of `steps`.
+fn glide(x: &mut [f32], first: usize, steps: usize, from: f64, to: f64, curve: Curve) {
+    // The curve itself in at most 4096 places, straight lines between them: less than 24 bits can show.
+    let stride = (steps / 4096).max(1);
+    let gain = |i: usize| curve.between(from, to, i as f64 / steps.max(1) as f64);
+    let mut at = first;
+    let mut rest = x;
+    while !rest.is_empty() {
+        // The last frame, where the way ends, stands alone.
+        let corner = if at < steps { at / stride * stride } else { at };
+        let next = if at < steps { (corner + stride).min(steps) } else { at + 1 };
+        let (a, b) = (gain(corner), gain(next));
+        let (now, later) = rest.split_at_mut((next - at).min(rest.len()));
+        let slope = (b - a) / (next - corner) as f64;
+        now.iter_mut().enumerate().for_each(|(i, v)| *v *= (a + slope * (at - corner + i) as f64) as f32);
+        (at, rest) = (next, later);
     }
 }
 
@@ -169,19 +186,20 @@ pub fn envelope(sound: &mut Sound, range: Range<usize>, channels: Channels, poin
         // The parts of the range: before the points, between each two, and after them.
         let mut rest = channel;
         let mut at = start;
-        let mut part = |to: usize, gain: &dyn Fn(usize) -> f64| {
+        let mut part = |to: usize, work: &dyn Fn(&mut [f32], usize)| {
             let len = to.saturating_sub(at).min(rest.len());
             let (now, later) = std::mem::take(&mut rest).split_at_mut(len);
-            now.iter_mut().enumerate().for_each(|(i, v)| *v *= gain(at + i) as f32);
+            work(now, at);
             rest = later;
             at += len;
         };
-        part(first.frame, &|_| first.gain);
+        let hold = |x: &mut [f32], gain: f64| x.iter_mut().for_each(|v| *v *= gain as f32);
+        part(first.frame, &|x, _| hold(x, first.gain));
         for pair in points.windows(2) {
             let (a, b) = (pair[0], pair[1]);
-            part(b.frame, &|i| a.curve.between(a.gain, b.gain, (i - a.frame) as f64 / (b.frame - a.frame) as f64));
+            part(b.frame, &|x, at| glide(x, at - a.frame, b.frame - a.frame, a.gain, b.gain, a.curve));
         }
-        part(usize::MAX, &|_| last.gain);
+        part(usize::MAX, &|x, _| hold(x, last.gain));
     }
 }
 
@@ -296,6 +314,12 @@ mod tests {
             assert!(c[100..600].iter().rev().zip(&up).all(|(a, b)| (a - b).abs() < 1e-6), "{curve:?}");
             assert_eq!(s.channels[1][599], 0.0);
         }
+        // A long fade is worked out in fewer places, which must not show.
+        let mut s = mono(vec![1.0; 1_000_003]);
+        fade_out(&mut s, 0..1_000_003, Channels::ALL, Curve::Exponential);
+        let exact = |i: usize| Curve::Exponential.at(1.0 - i as f64 / 1_000_002.0) as f32;
+        let off = s.channels[0].iter().enumerate().map(|(i, v)| (v - exact(i)).abs()).fold(0.0, f32::max);
+        assert!(off < 5e-7 && s.channels[0][1_000_002] == 0.0 && s.channels[0][0] == 1.0, "{off}");
         let halfway = |c: Curve| c.at(0.5);
         assert!((halfway(Curve::EqualPower) - 0.5f64.sqrt()).abs() < 1e-12);
         assert!(halfway(Curve::Exponential) < 0.1 && halfway(Curve::Logarithmic) > 0.9);

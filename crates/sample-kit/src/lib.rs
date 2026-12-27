@@ -21,6 +21,7 @@ pub mod peaks;
 pub mod raw;
 pub mod sample;
 pub mod slice;
+mod spectrum;
 pub mod wav;
 
 pub use marks::{Loop, LoopKind, Marker, Marks};
