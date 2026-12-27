@@ -129,6 +129,30 @@ fn the_sampler_plays_from_the_song_folder_after_saving_and_after_moving() {
 }
 
 #[test]
+fn a_value_that_was_set_on_a_sampler_survives_an_edit_of_its_sample_and_saving() {
+    let folder = Folder::new();
+    let mut ws = workspace(&folder);
+    let id = sliced(&mut ws, &folder, 125.0);
+    act(&mut ws, Deed::SlicesToSampler(id)).unwrap();
+    let gain = |ws: &Workspace| sampler_of(ws).params.iter().find(|param| param.name == "Gain").map(|param| (param.id, param.value)).unwrap();
+    // The plugin was asked for its state, which names every parameter.
+    let (machine, held) = (sampler_of(&ws).id, state(&ws).with("gain", 0.0));
+    ws.edit("Capture", |song| sampler::write(song, machine, held)).unwrap();
+    // As with a knob or machine_set: the song has the new value, the state of the plugin still the old one.
+    let target = hum_song::ParamTarget { machine, param: gain(&ws).0 };
+    ws.edit("Set", |song| Ok(song.set_param(target, -12.0)?)).unwrap();
+    let (sample, mut sound) = pool::open(&mut ws, id).unwrap();
+    sound.marks.markers.pop();
+    pool::store(&mut ws, &sound, &sample, Some(id), "Edit").unwrap();
+    assert_eq!(gain(&ws).1, -12.0, "after an edit");
+    fs::create_dir(folder.join("Song")).unwrap();
+    act(&mut ws, Deed::SaveSong(Some(folder.join("Song")))).unwrap();
+    assert_eq!(gain(&ws).1, -12.0, "after saving");
+    act(&mut ws, Deed::OpenSong(folder.join("Song"))).unwrap();
+    assert_eq!((gain(&ws).1, state(&ws).params["gain"]), (-12.0, -12.0), "in the song that was saved, and in the state there");
+}
+
+#[test]
 fn without_the_plugin_there_is_no_sampler_and_a_word_why() {
     let folder = Folder::new();
     let mut ws = workspace(&folder);

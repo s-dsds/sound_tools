@@ -146,13 +146,20 @@ pub(crate) fn is_sampler(machine: &Machine) -> bool {
     matches!(&machine.kind, MachineKind::Plugin(plugin) if plugin.format == FORMAT && plugin.id == PLUGIN)
 }
 
-/// What a sampler machine plays. One that was never saved or captured is empty.
+/// What a sampler machine plays. One that was never saved or captured is empty. The values of its parameters are those
+/// that the song has: a knob or a tool sets them there, and the plugin's own state may still have the ones before.
 pub(crate) fn read(machine: &Machine) -> Result<State, String> {
     if !is_sampler(machine) {
         return Err(format!("\"{}\" is no sampler: only machines of the plugin Layers have layers of samples.", machine.name));
     }
     let Some(blob) = &machine.state else { return Ok(State::new(Instrument { layers: Vec::new(), ..Instrument::default() })) };
-    State::from_json(blob.as_bytes()).map_err(|why| format!("The state of \"{}\" cannot be read: {why}.", machine.name))
+    let mut state = State::from_json(blob.as_bytes()).map_err(|why| format!("The state of \"{}\" cannot be read: {why}.", machine.name))?;
+    for param in PARAMS.iter() {
+        if let Some(now) = machine.param(param.id) {
+            state.params.insert(param.spec.key.to_owned(), now.value);
+        }
+    }
+    Ok(state)
 }
 
 /// Gives a sampler machine a state. Its parameters in the song say the same, so that neither undoes the other.
