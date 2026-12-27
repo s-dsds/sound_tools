@@ -75,7 +75,12 @@ pub fn read(columns: &mut Columns, voice: &mut dyn Voice, text: &str, hits: bool
 fn split_name<'a>(columns: &Columns, all: &[&'a str], hits: bool) -> Result<(String, Vec<&'a str>), String> {
     let form = if hits { "hits Drums:2 D-3 step=1  ....X.......X..." } else { "line Bass step=2  D-3 . F-3 ===" };
     let Some(first) = all.first() else { return Err(format!("The line is empty. Write it like: {form}")) };
-    let is_end = |word: &&str| setting(word).is_some() || word.parse::<Note>().is_ok_and(|note| matches!(note, Note::Key(_)));
+    // A word of signs alone (a rest, a note off, a bar line) is never part of a name: names are compared without them.
+    let is_end = |word: &&str| {
+        setting(word).is_some()
+            || !word.contains(char::is_alphanumeric)
+            || word.parse::<Note>().is_ok_and(|note| matches!(note, Note::Key(_)))
+    };
     let end = all.iter().skip(1).position(is_end).map_or(all.len(), |at| at + 1).min(4);
     if !columns.is_value(first) {
         let longest = (2..=end).rev().map(|count| (all[..count].join(" "), count)).find(|(name, _)| columns.knows(name));

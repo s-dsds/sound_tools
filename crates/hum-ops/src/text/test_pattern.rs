@@ -185,6 +185,14 @@ fn a_line_is_a_melody_with_lengths_volumes_and_note_offs() {
 }
 
 #[test]
+fn rests_before_the_first_note_of_a_line_are_not_part_of_the_name() {
+    let (mut song, id) = song();
+    put(&mut song, id, "line Bass . . G-3 . D-3 once", Mode::Merge).unwrap();
+    let rows: Vec<_> = notes(&song, id, 0, 0).into_iter().map(|(row, _)| row).collect();
+    assert_eq!(rows, [2, 4]);
+}
+
+#[test]
 fn a_word_is_repeated_by_a_number_behind_it() {
     let (mut song, id) = song();
     put(&mut song, id, "line Bass step=2 once  D-3 x3 | F-3*2 X2", Mode::Merge).unwrap();
