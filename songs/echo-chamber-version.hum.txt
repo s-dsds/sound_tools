@@ -1,0 +1,342 @@
+# Echo Chamber Version: dub, 72 BPM, G minor.
+#
+#   hum run songs/echo-chamber-version.hum.txt
+#
+# A one-drop rhythm and what the hands at the desk do with it. Every instrument is a dry channel of its own; echo and
+# spring are two machines on cables that are normally shut, and the song is made by opening them.
+#
+# Counting: the players feel two short bars in each bar of Hum (they count 144, Hum counts 72). Their "three" is
+# therefore row 4 and row C of every sixteen, and that is where kick and rim fall together; the guitar has rows 2, 6, A, E.
+
+@song_set title="Echo Chamber Version" bpm=72 volume=0dB markers="b1 Call\nb5 Tune\nb13 Version\nb21 \"Drums and Bass\"\nb29 \"Second Part\"\nb37 \"Tune Again\"\nb43 Ending"
+
+# --- the desk, from the back to the front -------------------------------------------------------------------------
+
+@machine_add
+Desk type=Strip sound="Dub Master" to=Master
+Tank type=Dubwise sound="Kicked Tank" to="Desk gain=-7dB"
+Echo type=Dubwise sound="Echo Chamber" "Tape Echo: Time"=1/8. "Tape Echo: Repeats"=48% "Spring Tank: On"=Off to="Desk gain=-3dB, Tank gain=-14dB"
+"Drum Desk" type=Strip High-pass="24 dB" "High-pass Freq"=20Hz "Filter Resonance"=30% to="Desk gain=0dB"
+"Bass Desk" type=Strip sound="Dub Bass" to="Desk gain=-3dB"
+
+@machine_add
+Kit type=Pads sound="One Drop" to="Drum Desk gain=0dB"
+Rim type=Pads sound="One Drop" to="Drum Desk gain=0dB, Echo gain=off, Tank gain=-20dB"
+Bass type=Roots sound="Heavyweight (Round)" to="Bass Desk"
+Skank type=Offbeat sound="Rub-a-Dub (Worn)" "Chord Keys"="As played" to="Desk gain=-12dB pan=-0.35, Echo gain=off, Tank gain=-22dB"
+Organ type=Bubble sound="The Bubble" to="Desk gain=-16dB pan=0.35, Echo gain=off"
+Horns type=Horns sound="Dread Octaves" to="Desk gain=-10dB, Echo gain=off, Tank gain=-20dB"
+Bone type=Horns sound="Faraway Trombone" to="Desk gain=-10dB pan=0.15, Echo gain=-16dB, Tank gain=-16dB"
+Stab type=Bubble sound="Dub Stab" to="Desk gain=-18dB pan=0.3, Echo gain=-8dB, Tank gain=-16dB"
+Siren type=Raver sound="Dub Siren" to="Echo gain=-14dB, Tank gain=-20dB"
+
+# --- drums --------------------------------------------------------------------------------------------------------
+# Hats lean on the guitar's beats; the small ones between are shuffled.
+
+@pattern_write pattern="Drop" rows=32
+hits Kit   K=C-3/7C k=C-3/72 g=C-3/34     ....K.......k..g....k.......K...
+hits Kit:2 H=F#3/70 h=F#3/56 m=F#3/42 s=F#3/24 t=F#3/1A O=A#3/4A   h.Hsm.Hth.HsmtHs htH.msHth.Hsm.O.
+hits Rim   R=C#3/7A r=C#3/6C g=C#3/2C     ....R.......r..g....r..g....R.g.
+
+@pattern_write pattern="Drop Two" rows=32
+hits Kit   K=C-3/7C k=C-3/72 g=C-3/38     ....K..g....K.......k.......K..g
+hits Kit:2 H=F#3/72 h=F#3/52 m=F#3/40 s=F#3/26 t=F#3/1A O=A#3/50   h.HsmtHsh.Htm.Hs hsH.m.O.h.HsmsHt
+hits Rim   R=C#3/7A r=C#3/6A q=C#3/50 g=C#3/28     ....R.g...q.r.......R..g.g..R..q
+hits Rim:2 e=D-3/22                       .......e.......e.......e........
+
+@pattern_write pattern="Drop Crash" from="Drop"
+row: Kit | Kit:3 | Rim:2
+00: C-3 .. 78 | C#4 .. 58 |
+0F: ... | ... | D-3 .. 24
+17: ... | ... | D-3 .. 1E
+
+# the fill talks in threes against the four, and lands on the next one
+@pattern_write pattern="Drop Fill" from="Drop Two"
+hits Rim   at=18 to=20 .
+hits Kit   k=C-3/70 at=18 to=20 k.....k.
+hits Kit:2 at=18 to=20 h=F#3/40 h...h...
+hits Rim:2 at=18 to=20 step=4/3 once S=D-3/7A s=D-3/48 e=D-3/2C  .Ses..
+hits Rim:3 at=18 to=20 step=4/3 once a=D-4/70 b=B-3/72 c=A-3/7A d=G-3/7E  ....bd
+
+@pattern_write pattern="Count In" rows=32
+hits Kit   K=C-3/7C k=C-3/70 at=00 to=20  ......k.....K.......k.......K...
+hits Kit:2 H=F#3/6E h=F#3/54 m=F#3/40 s=F#3/22 t=F#3/1A O=A#3/4A  at=08 to=20  h.HsmtHs htH.msHth.Hsm.O.
+hits Rim   R=C#3/7A r=C#3/6A g=C#3/28 at=08 to=20  ....R..g....r..g....R.g.
+hits Rim:2 S=D-3/7C s=D-3/50 e=D-3/2A at=00 to=08 once  S.es....
+hits Rim:3 a=C-4/74 b=B-3/66 c=A-3/72 d=G-3/7C at=00 to=08 once  ....a.cd
+
+# the bare one for the middle of the song: holes, and a rim that answers itself
+@pattern_write pattern="Bare" rows=32
+hits Kit   K=C-3/7E k=C-3/74  ....K.......K.......K...........
+hits Kit:2 H=F#3/6A m=F#3/3E s=F#3/20 O=A#3/50  ..H...Hs..H.m.H...Hsm.H...H...O.
+hits Rim   R=C#3/7C r=C#3/64 q=C#3/44 g=C#3/26  ....R.......R..q..g.R..q..q.R...
+
+# four on the floor for the return
+@pattern_write pattern="March" rows=32
+hits Kit   K=C-3/78 k=C-3/68 g=C-3/30   k...K...k...K..gk...K...k...K...
+hits Kit:2 H=F#3/74 h=F#3/5A m=F#3/48 s=F#3/2C t=F#3/20 O=A#3/54  hsHsmtHshtHsmsHs htHsmsHthsHsmtO.
+hits Rim   R=C#3/7C r=C#3/6C q=C#3/4A g=C#3/2A  ....R.g.....R..q....R..g..q.R.g.
+hits Rim:2 e=D-3/28   .......e...e...........e.......e
+
+@pattern_write pattern="March Fill" from="March"
+hits Rim   at=18 to=20 .
+hits Rim:2 at=16 to=20 S=D-3/78 s=D-3/50 e=D-3/2A  .eS.es.S..
+hits Rim:3 at=16 to=20 a=D-4/6C b=B-3/70 c=A-3/76 d=G-3/7E  ......b.cd
+
+# --- bass ---------------------------------------------------------------------------------------------------------
+
+@pattern_write pattern="Bass One" rows=32
+row: Bass
+00: G-2 .. 78
+03: G-2 .. 36
+04: A#2 .. 66
+06: C-3 .. 6C
+08: D-3 .. 7A
+0B: ===
+0E: C-3 .. 58
+0F: A#2 .. 50
+10: C-3 .. 74
+13: ===
+14: D#3 .. 64
+16: C-3 .. 6A
+18: ===
+1A: A-2 .. 60
+1C: D-3 .. 76
+1E: F-2 .. 5C
+1F: F#2 .. 54
+
+@pattern_write pattern="Bass One Answer" rows=32
+row: Bass
+00: G-2 .. 7A
+05: ===
+06: D-3 .. 5E
+08: G-3 .. 76
+0A: F-3 .. 62
+0C: D-3 .. 70
+0E: ===
+10: C-3 .. 74
+12: C-3 .. 34
+13: D#3 .. 5C
+14: G-3 .. 6E
+17: ===
+18: D-3 .. 78
+1B: A-2 .. 5A
+1C: D-3 .. 66
+1E: ===
+
+# long rests: three notes and the room they leave
+@pattern_write pattern="Bass Rest" rows=32
+row: Bass
+00: G-2 .. 7C
+06: ===
+0A: D-3 .. 5C
+0C: G-2 .. 74
+11: ===
+1A: F-2 .. 60
+1C: F#2 .. 58
+1E: ===
+
+# the bass alone with the drums: it sings, high on the neck and back
+@pattern_write pattern="Bass Talk" rows=32
+row: Bass
+00: G-2 .. 7E
+03: ===
+04: G-3 .. 66
+06: F-3 .. 5E
+07: G-3 .. 58
+08: A#3 .. 74
+0B: G-3 .. 5C
+0C: F-3 .. 68
+0E: D-3 .. 60
+10: C-3 .. 78
+14: ===
+16: D#3 .. 5C
+17: D-3 .. 54
+18: C-3 .. 6C
+1A: A#2 .. 64
+1C: A-2 .. 70
+1E: ===
+
+@pattern_write pattern="Bass Two" rows=32
+row: Bass
+00: D#3 .. 78
+03: D#3 .. 38
+04: A#2 .. 64
+06: G-2 .. 5E
+08: F-2 .. 7C
+0B: F-2 .. 34
+0C: C-3 .. 68
+0E: A-2 .. 5C
+10: G-2 .. 7C
+15: ===
+16: A#2 .. 58
+17: D-3 .. 54
+18: G-3 .. 72
+1A: F-3 .. 60
+1B: D-3 .. 58
+1C: G-2 .. 74
+1F: ===
+
+@pattern_write pattern="Bass Two Answer" from="Bass Two"
+row: Bass
+14: ===
+15: ---
+16: ---
+17: ---
+18: D-3 .. 70
+1A: C-3 .. 60
+1B: D-3 .. 52
+1C: A-2 .. 6C
+1E: F#2 .. 5A
+1F: ---
+
+@pattern_write pattern="Last Note" rows=32
+row: Bass | Kit | Kit:3 | Rim
+00: G-2 .. 7E | C-3 .. 7E | C#4 .. 60 | C#3 .. 7C
+14: ===
+18: G-2 .. 48
+1E: ===
+
+# --- guitar and organ ---------------------------------------------------------------------------------------------
+
+@pattern_write pattern="Skank One" rows=32
+line Skank gate=1  . . G-4+A#4+D-5/5C . . . G-4+A#4+D-5/6E . | . . G-4+A#4+D-5/56 . . . G-4+A#4+D-5/70 G-4+A#4+D-5/2A | . . G-4+C-5+D#5/5E . . . G-4+C-5+D#5/6C . | . . A-4+D-5+F-5/58 . . . A-4+D-5+F-5/72 .
+
+@pattern_write pattern="Skank Two" rows=32
+line Skank gate=1  . . G-4+A#4+D#5/5E . . . G-4+A#4+D#5/6E . | . . A-4+C-5+F-5/5A . . . A-4+C-5+F-5/70 A-4+C-5+F-5/2C | . . G-4+A#4+D-5/60 . . . G-4+A#4+D-5/6C . | . . G-4+A#4+D-5/54 . . G-4+A#4+D-5/28 A#4+D-5+G-5/74 .
+
+# one chop in a whole bar: for the echo
+@pattern_write pattern="Skank Once" rows=32
+line Skank gate=1 once  . . G-4+A#4+D-5/70 . . . . . | . . . . . . G-4+A#4+D-5/64 . | . . . . . . G-4+C-5+D#5/72 .
+
+@pattern_write pattern="Bubble One" rows=32
+line Organ gate=1  . D-4+G-4/50 A#4+D-5+G-5/6C D-4+G-4/44 . D-4+G-4/54 A#4+D-5+G-5/72 D-4+G-4/48 | . D-4+G-4/4C A#4+D-5+G-5/68 D-4+G-4/46 . D-4+G-4/56 A#4+D-5+G-5/74 D-4+G-4/4A | . D#4+G-4/50 C-5+D#5+G-5/6C D#4+G-4/44 . D#4+G-4/54 C-5+D#5+G-5/70 D#4+G-4/48 | . D-4+A-4/4C A-4+D-5+F-5/6A D-4+A-4/44 . D-4+A-4/56 A-4+D-5+F-5/74 .
+
+@pattern_write pattern="Bubble Two" rows=32
+line Organ gate=1  . D#4+G-4/50 A#4+D#5+G-5/6C D#4+G-4/44 . D#4+G-4/54 A#4+D#5+G-5/72 D#4+G-4/48 | . C-4+F-4/4C A-4+C-5+F-5/68 C-4+F-4/46 . C-4+F-4/56 A-4+C-5+F-5/74 C-4+F-4/4A | . D-4+G-4/50 A#4+D-5+G-5/6C D-4+G-4/44 . D-4+G-4/54 A#4+D-5+G-5/70 D-4+G-4/48 | . D-4+G-4/4C A#4+D-5+G-5/6A D-4+G-4/44 . D-4+G-4/56 A#4+D-5+G-5/74 .
+
+@pattern_write pattern="Stab Once" rows=32
+line Stab gate=2 once at=02  G-4+A#4+D-5+F-5/72
+
+# --- horns --------------------------------------------------------------------------------------------------------
+
+@pattern_write pattern="Call" rows=32
+row: Horns
+0C: G-5 .. 5C
+0E: A#5 .. 66
+10: C-6 .. 74
+13: A#5 .. 60
+14: G-5 .. 70
+17: ===
+
+@pattern_write pattern="Tune One" rows=32
+row: Horns
+02: D-5 .. 58
+04: F-5 .. 62
+06: G-5 .. 72
+0A: ===
+0C: A#5 .. 6C
+0E: A-5 .. 5E
+10: G-5 .. 70
+15: ===
+17: G-5 .. 4C
+18: F-5 .. 68
+1A: D-5 .. 60
+1D: ===
+
+@pattern_write pattern="Tune Two" rows=32
+row: Horns
+02: D-5 .. 5A
+04: F-5 .. 64
+06: G-5 .. 70
+09: A-5 .. 54
+0A: A#5 .. 74
+0F: ===
+10: C-6 .. 78
+12: A#5 .. 60
+13: G-5 .. 5A
+14: D#5 .. 68
+17: ===
+18: A-5 .. 6C
+1A: F-5 .. 5E
+1C: D-5 .. 66
+1F: ===
+
+# the trombone sings over the second part
+@pattern_write pattern="Bone One" rows=32
+row: Bone
+02: A#4 .. 54
+04: D#5 .. 6C
+08: C-5 .. 66
+0B: ===
+0C: A-4 .. 56
+0E: C-5 .. 60
+10: D-5 .. 72
+18: ===
+1C: F-5 .. 5E
+1E: D-5 .. 54
+
+@pattern_write pattern="Bone Two" rows=32
+row: Bone
+00: D#5 .. 70
+05: G-5 .. 66
+08: F-5 .. 72
+0C: D#5 .. 58
+0D: C-5 .. 5E
+10: D-5 .. 6C
+14: C-5 .. 5A
+16: A#4 .. 56
+18: G-4 .. 68
+1E: ===
+
+@pattern_write pattern="Bone Answer" rows=32
+row: Bone
+0A: D-5 .. 5C
+0B: C-5 .. 54
+0C: A#4 .. 62
+0F: ===
+1B: D-5 .. 50
+1C: A-4 .. 62
+1F: ===
+
+@pattern_write pattern="Siren Call" rows=32
+line Siren step=1 once  D-5/58 . . . . . . === 
+
+# --- what plays when ----------------------------------------------------------------------------------------------
+
+@sequence_write mode=all
+lane Drums: "Count In", "Drop Two", "Drop Crash", "Drop Two", "Drop", "Drop Fill", "Drop Crash", "Drop Two", "Drop", "Drop Fill", "Drop Crash", "Bare", "Bare", "Drop Fill", "Drop Crash", "Drop Two", "Drop", "Drop Fill", "March", "March", "March Fill"
+lane Bass
+rest 2 bars
+"Bass Rest", "Bass One", "Bass One Answer", "Bass One", "Bass One Answer", "Bass One", "Bass One Answer", "Bass One", "Bass Rest", "Bass Talk", "Bass One", "Bass Talk", "Bass Rest", "Bass Two", "Bass Two Answer", "Bass Two", "Bass Two Answer", "Bass One", "Bass One Answer", "Bass One", "Last Note"
+lane Guitar
+at b3 "Skank Once"
+at b5 "Skank One" x6
+at b19 "Skank Once"
+at b29 "Skank Two" x4
+at b37 "Skank One" x3
+at b43 "Skank Once"
+lane Organ
+at b9 "Bubble One" x2
+at b15 "Bubble One" x2
+at b25 "Stab Once"
+at b31 "Bubble Two" x3
+at b37 "Bubble One" x3
+at b43 "Stab Once"
+lane Horns
+at b1 "Call"
+at b5 "Tune One", "Tune Two", "Tune One", "Tune Two"
+at b17 "Call"
+at b29 "Bone One", "Bone Two", "Bone One", "Bone Two"
+at b37 "Tune One", "Tune Two", "Tune One"
+lane Else
+at b19 "Siren Call"
+at b37 "Bone Answer" x3
+
+# --- the file -----------------------------------------------------------------------------------------------------
+# Paths count from the folder of the song once it is saved. The tail lets the last echo die.
+
+@song_save path=/tmp/claude-1000/s/072286526163/scratchpad/daw/out/songs/echo-chamber-version/echo-chamber-version.hum overwrite=true
+
+@render file=echo-chamber-version.wav overwrite=true tail=6
+@expect Wrote
