@@ -498,6 +498,8 @@ fn a_held_key_comes_up_when_the_keyboard_goes_elsewhere_and_keys_work_when_it_co
     let Some(_turn) = hidden_display() else { return };
     let mut rig = Rig::new("focus");
     with_window(&mut rig, (800, 480), |user| {
+        // Keys that go nowhere else go to the window under the pointer.
+        user.point(1500, 900);
         user.key(24, true);
         user.until_keys(1);
         user.go_elsewhere();
