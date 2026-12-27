@@ -1,12 +1,13 @@
 //! The main thread's side of one song that plays: its machines, and what has to be done when the song changes.
 
+mod plugins;
+
 use crate::gain::Gain;
 use crate::hosted::{Activation, Hosted};
 use crate::late::{Delay, Waiting};
 use crate::orders::{orders, Dial, Order, Orders, Said};
 use crate::playback::Playback;
 use crate::plumbing::{Knobs, Relay};
-use crate::stereo::PluginDevice;
 use crate::tapes::Tapes;
 use crate::values::Values;
 use crate::wiring::{self, Lateness, Level};
@@ -328,43 +329,12 @@ impl Rack {
         }
     }
 
-    /// The machine's plugin is of no use any more: it goes, and the song keeps what it has of it.
-    fn fail(&mut self, machine: MachineId, why: String, world: &mut World) {
-        if let Some(Seat::Plugin(hosted)) = self.seats.remove(&machine) {
-            let state = self.song.as_ref().and_then(|song| song.machine(machine)?.state.clone());
-            self.seats.insert(machine, Seat::Missing(hosted.named.clone(), state));
-            self.leave(*hosted, world);
-            self.remote.take(wiring::node(machine));
-        }
-        world.news.push(Happened::MachineFailed { machine, why });
-    }
-
-    /// Keeps a plugin that is no longer wanted until its processor is back.
-    fn leave(&mut self, mut hosted: Hosted, world: &mut World) {
-        if world.windows.close(hosted.id, &mut hosted.plugin) {
-            world.news.push(Happened::EditorClosed(hosted.id));
-        }
-        self.leaving.push(hosted);
-    }
-
     /// Sets a parameter, and what hangs on it through control cables.
     pub fn set(&mut self, target: ParamTarget, value: f64) {
         let order = self.orders.send(Order::Set { target, value, itself: true });
         if let Some(Seat::Plugin(hosted)) = self.seats.get_mut(&target.machine) {
             hosted.sent(target.param, value, order);
         }
-    }
-
-    /// Has a plugin load one of the sounds it brings.
-    pub fn load_sound(&mut self, machine: MachineId, index: usize) -> Result<(), String> {
-        let obeyed = self.orders.obeyed();
-        let Some(Seat::Plugin(hosted)) = self.seats.get_mut(&machine) else {
-            return Err("this machine is no plugin that runs".to_owned());
-        };
-        for (param, value) in hosted.load_sound(index, obeyed)? {
-            self.set(ParamTarget { machine, param }, value);
-        }
-        Ok(())
     }
 
     /// Looks for the files of all samples anew: names may lead elsewhere now.
@@ -438,94 +408,6 @@ impl Rack {
         self.song = Some(song);
     }
 
-    /// What has to be done regularly: hears the plugins and the audio thread, and drops what they are done with.
-    pub fn tend(&mut self, world: &mut World) {
-        self.orders.send_on();
-        self.tapes.tend();
-        while let Some(message) = self.remote.receive() {
-            match message {
-                Message::Device { device, .. } => self.came_back(device, world),
-                Message::Failed { node, .. } => {
-                    if let Some(machine) = wiring::machine(node) {
-                        let why = "it stopped working and is silent".to_owned();
-                        world.news.push(Happened::MachineFailed { machine, why });
-                    }
-                }
-                Message::NotFinite { node, .. } => {
-                    let song = self.song.as_ref();
-                    let name = wiring::machine(node).and_then(|id| song?.machine(id).map(|machine| machine.name.clone()));
-                    world.news.push(Happened::Message(format!("{} sent sound that is no number", name.unwrap_or_default())));
-                }
-                // What a plugin does to its parameters it also says itself, see below.
-                Message::Event { .. } => {}
-            }
-        }
-        for seat in self.seats.values_mut() {
-            let Seat::Plugin(hosted) = seat else { continue };
-            let first = world.news.len();
-            if hosted.poll(&mut world.windows, &mut world.news) && !hosted.restarting {
-                hosted.restarting = true;
-                self.remote.take(wiring::node(hosted.id));
-            }
-            for happened in &world.news[first..] {
-                if let Happened::ParamMoved { target, plain } = *happened {
-                    self.orders.send(Order::Set { target, value: plain, itself: false });
-                }
-            }
-        }
-        for hosted in &mut self.leaving {
-            hosted.plugin.poll();
-        }
-        world.windows.tend(&mut Seats(&mut self.seats), &mut world.news);
-    }
-
-    /// A device is no longer needed by the audio thread, and meets its other half again.
-    fn came_back(&mut self, device: Box<dyn NodeDevice>, world: &mut World) {
-        let Ok(device) = device.downcast::<PluginDevice>() else { return };
-        if let Some(at) = self.leaving.iter().position(|hosted| hosted.serial == device.serial) {
-            let mut hosted = self.leaving.swap_remove(at);
-            _ = hosted.plugin.deactivate(device.device);
-            return;
-        }
-        let mut seats = self.seats.values_mut().filter_map(|seat| if let Seat::Plugin(hosted) = seat { Some(hosted) } else { None });
-        let Some(hosted) = seats.find(|hosted| hosted.serial == device.serial) else { return };
-        hosted.restarting = false;
-        let id = hosted.id;
-        match hosted.plugin.restart(device.device) {
-            Ok(processor) => {
-                let device = hosted.device(processor, MAX_FRAMES);
-                self.remote.put(wiring::node(id), Box::new(device));
-                // It may have other ports now, or be late by another amount.
-                if let Some(song) = self.song.clone() {
-                    self.change_wires(&song, Vec::new(), &mut world.news);
-                }
-            }
-            Err(error) => self.fail(id, error.to_string(), world),
-        }
-    }
-
-    /// Writes what the plugins hold into the song.
-    pub fn capture(&mut self, song: &mut Song) {
-        let obeyed = self.orders.obeyed();
-        for machine in &mut song.machines {
-            let Some(Seat::Plugin(hosted)) = self.seats.get_mut(&machine.id) else { continue };
-            let same = matches!(&machine.kind, MachineKind::Plugin(plugin) if plugin.id == hosted.named.id);
-            if let Some(now) = same.then(|| hosted.captured(machine, &self.moved, obeyed)).flatten() {
-                *machine = Arc::new(now);
-            }
-        }
-    }
-
-    /// Tries again to get the plugins that could not be had.
-    pub fn retry(&mut self, world: &mut World) {
-        let before = self.seats.len();
-        self.seats.retain(|_, seat| !matches!(seat, Seat::Missing(..)));
-        if let Some(song) = self.song.clone().filter(|_| self.seats.len() < before) {
-            // Another `Arc`, so that it is looked at.
-            self.follow(&Arc::new((*song).clone()), world);
-        }
-    }
-
     pub fn value(&self, target: ParamTarget) -> Option<f64> {
         match self.seats.get(&target.machine)? {
             Seat::Plugin(hosted) => hosted.value(target.param, self.orders.obeyed()),
@@ -533,14 +415,6 @@ impl Rack {
             Seat::Own(_, values) => values.get(target.param),
             Seat::Missing(..) => None,
         }
-    }
-
-    pub fn plugin(&self, machine: MachineId) -> Option<&Plugin> {
-        if let Some(Seat::Plugin(hosted)) = self.seats.get(&machine) { Some(&hosted.plugin) } else { None }
-    }
-
-    pub fn plugin_mut(&mut self, machine: MachineId) -> Option<&mut Plugin> {
-        if let Some(Seat::Plugin(hosted)) = self.seats.get_mut(&machine) { Some(&mut hosted.plugin) } else { None }
     }
 
     /// How many frames after the song's place its sound gets to a point.
@@ -572,18 +446,6 @@ impl Rack {
             if let Message::Device { device, .. } = message {
                 self.came_back(device, world);
             }
-        }
-    }
-}
-
-/// Where the windows find the plugins.
-struct Seats<'a>(&'a mut BTreeMap<MachineId, Seat>);
-
-impl hum_editors::Plugins for Seats<'_> {
-    fn plugin(&mut self, id: hum_editors::Id) -> Option<&mut Plugin> {
-        match self.0.get_mut(&MachineId(u32::try_from(id).ok()?))? {
-            Seat::Plugin(hosted) => Some(&mut hosted.plugin),
-            _ => None,
         }
     }
 }

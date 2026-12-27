@@ -47,41 +47,11 @@ pub const METER: u32 = 50;
 /// Setting this to one of the values in [`command`] makes the plugin do something.
 pub const COMMAND: u32 = 99;
 
-pub mod command {
-    /// Other names for parameters and keys, and one more parameter to be seen.
-    pub const RENAME: u32 = 1;
-    /// As if the user turned the gain to 0.25 in the editor.
-    pub const TURN: u32 = 2;
-    /// A restart, for twice the latency.
-    pub const RESTART: u32 = 3;
-    /// Logs what the transport says, now and whenever it changes within a block.
-    pub const TELL_TRANSPORT: u32 = 4;
-    /// Logs what the host thinks of the threads.
-    pub const TELL_THREADS: u32 = 5;
-    /// A timer that fires twice, and a file descriptor with a byte to read.
-    pub const WATCH: u32 = 6;
-    pub const RESIZE_EDITOR: u32 = 7;
-    pub const EDITOR_CLOSED: u32 = 8;
-    /// Holds the gain and sends far too many values, then lets go.
-    pub const FLOOD: u32 = 9;
-    pub const CLEAR: u32 = 10;
-    /// Holds the gain and forgets to let go.
-    pub const HOLD: u32 = 11;
-    /// One more output.
-    pub const MORE_PORTS: u32 = 12;
-    pub const WANT_PROCESS: u32 = 13;
-    /// The next block fails.
-    pub const FAIL: u32 = 14;
-    pub const LONGER_TAIL: u32 = 15;
-    /// Asks for a flush, and only then sends the gain as 0.75.
-    pub const WANT_FLUSH: u32 = 16;
-    /// Logs a hundred lines at once.
-    pub const CHATTER: u32 = 17;
-    /// As if the user saved a sound in the editor.
-    pub const SAVE_SOUND: u32 = 18;
-    /// The same, without waiting for the callback. Only while it is not active.
-    pub const SAVE_SOUND_NOW: u32 = 19;
-}
+#[path = "fixture_commands.rs"]
+pub mod command;
+
+/// The name of the file says that it has no state. Each file has one of these to itself.
+static STATELESS: AtomicBool = AtomicBool::new(false);
 
 pub struct Fixture;
 
@@ -96,7 +66,6 @@ impl Plugin for Fixture {
             .register::<PluginNotePorts>()
             .register::<PluginNoteName>()
             .register::<PluginParams>()
-            .register::<PluginState>()
             .register::<PluginLatency>()
             .register::<PluginTail>()
             .register::<PluginTimer>()
@@ -104,6 +73,9 @@ impl Plugin for Fixture {
             .register::<PluginRender>()
             .register::<PluginGui>()
             .register::<PluginSounds>();
+        if !STATELESS.load(SeqCst) {
+            builder.register::<PluginState>();
+        }
     }
 }
 
@@ -121,10 +93,13 @@ impl DefaultPluginFactory for Fixture {
             host,
             gain: AtomicU64::new(1.0f64.to_bits()),
             voice: AtomicU64::new(1.0f64.to_bits()),
+            meter: AtomicU64::new(0),
             names: AtomicU32::new(0),
             latency: AtomicU32::new(LATENCY),
             tail: AtomicU32::new(100),
             more_ports: AtomicBool::new(false),
+            no_save: AtomicBool::new(false),
+            stays_down: AtomicBool::new(false),
             edited: AtomicBool::new(false),
             tasks: AtomicU64::new(0),
         })
@@ -140,11 +115,14 @@ pub struct Shared<'a> {
     host: HostSharedHandle<'a>,
     gain: AtomicU64,
     voice: AtomicU64,
+    meter: AtomicU64,
     /// How often things were renamed.
     names: AtomicU32,
     latency: AtomicU32,
     tail: AtomicU32,
     more_ports: AtomicBool,
+    no_save: AtomicBool,
+    stays_down: AtomicBool,
     /// A value from the editor waits to be sent.
     edited: AtomicBool,
     /// Commands for the main thread, a bit for each.
@@ -196,6 +174,12 @@ impl Shared<'_> {
                 self.latency.store(2 * LATENCY, SeqCst);
                 self.host.request_restart();
             }
+            (COMMAND, command::METER) => {
+                let value = f64::from_bits(self.meter.load(SeqCst)) + 0.25;
+                self.meter.store(value.to_bits(), SeqCst);
+                let _ = out.try_push(ParamValueEvent::new(0, ClapId::new(METER), Pckn::match_all(), value));
+            }
+            (COMMAND, command::STAY_DOWN) => self.stays_down.store(true, SeqCst),
             (COMMAND, command::WANT_PROCESS) => self.host.request_process(),
             (COMMAND, command::WANT_FLUSH) => {
                 self.edited.store(true, SeqCst);
@@ -272,6 +256,9 @@ impl<'a> PluginMainThread<'a, Shared<'a>> for Main<'a> {
         }
         if has(command::TELL_THREADS) {
             self.shared.say(&format!("on main: {:?}", self.shared.threads()));
+        }
+        if has(command::NO_SAVE) && !self.shared.no_save.fetch_xor(true, SeqCst) {
+            host.get_extension::<HostState>().unwrap().mark_dirty(host);
         }
         if has(command::SAVE_SOUND) {
             self.save_sound();
@@ -389,7 +376,8 @@ impl PluginMainThreadParams for Main<'_> {
         match id.get() {
             GAIN => Some(f64::from_bits(self.shared.gain.load(SeqCst))),
             VOICE => Some(f64::from_bits(self.shared.voice.load(SeqCst))),
-            SPARE | METER | COMMAND => Some(0.0),
+            METER => Some(f64::from_bits(self.shared.meter.load(SeqCst))),
+            SPARE | COMMAND => Some(0.0),
             _ => None,
         }
     }
@@ -417,6 +405,9 @@ impl PluginMainThreadParams for Main<'_> {
 
 impl PluginStateImpl for Main<'_> {
     fn save(&self, output: &mut OutputStream) -> Result<(), PluginError> {
+        if self.shared.no_save.load(SeqCst) {
+            return Err(PluginError::Message("told not to"));
+        }
         let value = |of: &AtomicU64| f64::from_bits(of.load(SeqCst));
         Ok(write!(output, "fixture {} {}", value(&self.shared.gain), value(&self.shared.voice))?)
     }
@@ -462,6 +453,9 @@ impl<'a> PluginAudioProcessor<'a, Shared<'a>, Main<'a>> for Audio_<'a> {
     fn activate(
         host: HostAudioProcessorHandle<'a>, _main: &Main<'a>, shared: &'a Shared<'a>, configuration: PluginAudioConfiguration,
     ) -> Result<Self, PluginError> {
+        if shared.stays_down.load(SeqCst) {
+            return Err(PluginError::Message("told to stay down"));
+        }
         let sound = Sound::new(configuration.sample_rate);
         Ok(Self { shared, host, sound, max_frames: configuration.max_frames_count, telling: false })
     }
@@ -578,7 +572,7 @@ impl PluginTailImpl for Audio_<'_> {
     }
 }
 
-/// What `crash`, `hang` or `chatter` in the name of its file makes it do as it is opened.
+/// What `crash`, `hang`, `chatter` or `stateless` in the name of its file makes it do as it is opened.
 pub struct FixtureEntry(SinglePluginEntry<Fixture>);
 
 impl Entry for FixtureEntry {
@@ -594,6 +588,7 @@ impl Entry for FixtureEntry {
         if name.contains("chatter") {
             print!("{}\nno newline at the end", "a line that is no answer\n".repeat(10_000));
         }
+        STATELESS.store(name.contains("stateless"), SeqCst);
         SinglePluginEntry::new(None).map(Self)
     }
 
