@@ -282,7 +282,7 @@ fn the_song_plays_through_the_sound_card_of_the_settings_and_stops() {
     song::small(&home);
     std::fs::create_dir_all(home.path("config/hum")).unwrap();
     home.write("config/hum/settings", "output = null\nassistants = yes\n");
-    let Some(mut hum) = Running::start(&home, &["small"]) else { return };
+    let Some(hum) = Running::start(&home, &["small"]) else { return };
     hum.until_title("Hum - Small");
     until("the socket is there", || home.path("run/hum/mcp.sock").exists());
     let mut assistant = Assistant::start(&home, &[]);

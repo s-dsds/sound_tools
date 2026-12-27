@@ -212,7 +212,7 @@ impl Effects {
         let keys = match (self.sounds.is_some(), names.is_empty()) {
             (true, _) => "Enter goes   Insert takes it and asks for the next   Esc back",
             (false, true) => "Enter chooses   Insert takes several in a row   Esc leaves",
-            (false, false) => "Enter goes   Insert one more   Backspace takes the last out   Esc leaves",
+            (false, false) => "Enter goes   Insert one more   Backspace one less   Esc leaves",
         };
         s.print_in(inside.line(rows + 3), Align::Left, keys, t.dim, t.panel);
     }
