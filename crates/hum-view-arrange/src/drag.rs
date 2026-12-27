@@ -4,7 +4,7 @@
 use crate::edit::{self, Done};
 use crate::grid;
 use crate::sound::edit_gain;
-use hum_song::{ClipContent, ClipId, EnvelopeId, LaneId, Song};
+use hum_song::{ClipContent, ClipId, EnvelopeId, LaneId, Point, Song};
 
 /// Decibels for a pixel, and pixels before a press becomes a drag.
 const DB_PER_PX: f64 = 0.2;
@@ -22,7 +22,8 @@ pub enum Grab {
     Loop,
     Block,
     Point { envelope: EnvelopeId, index: usize },
-    NewPoint(EnvelopeId),
+    /// A point that will have this place in the list.
+    NewPoint { envelope: EnvelopeId, index: usize },
     LaneSize(LaneId, i32),
 }
 
@@ -59,7 +60,9 @@ impl Drag {
             Grab::Point { envelope, index } => {
                 edit::envelope(song, *envelope).is_some_and(|(_, envelope)| *index < envelope.points.len())
             }
-            Grab::NewPoint(id) => edit::envelope(song, *id).is_some(),
+            Grab::NewPoint { envelope, index } => {
+                edit::envelope(song, *envelope).is_some_and(|(_, envelope)| *index <= envelope.points.len())
+            }
             Grab::LaneSize(id, _) => song.lane(*id).is_some(),
             Grab::Loop | Grab::Block => true,
         }
@@ -83,12 +86,13 @@ impl Drag {
             Grab::Gain(_) => "Clip gain",
             Grab::Loop => "Loop",
             Grab::Point { .. } => "Move point",
-            Grab::NewPoint(_) => "Add point",
+            Grab::NewPoint { .. } => "Add point",
             Grab::Block | Grab::LaneSize(..) => "",
         }
     }
 
-    /// The change that letting go now would make. Gives the clips that are new, and how far clips went in time.
+    /// The change that letting go now would make. Gives the clips that are new, and how far clips went in time
+    /// or where a point is now.
     pub fn apply(&self, song: &mut Song) -> Done<(Vec<ClipId>, f64)> {
         let lead = self.lead.and_then(|id| edit::find_clip(song, id)).map(|(_, clip)| (clip.start, edit::end(clip)));
         let lead = || lead.ok_or("that clip is gone");
@@ -135,16 +139,26 @@ impl Drag {
                 // Only up and down keeps its time, on the grid or not.
                 let aside = (self.now.beat - self.from.beat).abs() > edit::SAME;
                 let at = if aside { self.snap(point.at + self.now.beat - self.from.beat) } else { point.at };
-                edit::move_point(song, *envelope, *index, at, value)?;
+                done.1 = edit::move_point(song, *envelope, *index, at, value)?;
             }
-            Grab::NewPoint(id) => {
-                let at = self.snap(self.now.beat);
-                let points = &edit::envelope(song, *id).ok_or("that envelope is gone")?.1.points;
+            Grab::NewPoint { envelope, index } => {
+                let points = &edit::envelope(song, *envelope).ok_or("that envelope is gone")?.1.points;
+                let at = between(points, *index, self.snap(self.now.beat), self.now.beat);
                 let on_line = edit::value_at(points, at).unwrap_or(self.now.value);
-                edit::set_point(song, *id, at, if self.moved { self.now.value } else { on_line })?;
+                edit::set_point(song, *envelope, at, if self.moved { self.now.value } else { on_line })?;
+                done.1 = at;
             }
             Grab::Block | Grab::LaneSize(..) => {}
         }
         Ok(done)
     }
+}
+
+/// Where in time a new point goes: on the grid, unless that is on one of its neighbours or beyond it.
+fn between(points: &[Point], index: usize, on_grid: f64, free: f64) -> f64 {
+    let low = index.checked_sub(1).and_then(|before| points.get(before)).map_or(-1.0, |point| point.at);
+    let high = points.get(index).map_or(f64::MAX, |point| point.at);
+    let gap = edit::LEAST.min((high - low) / 4.0);
+    let at = if on_grid >= low + gap && on_grid <= high - gap { on_grid } else { free.clamp(low + gap, high - gap) };
+    at.max(0.0)
 }

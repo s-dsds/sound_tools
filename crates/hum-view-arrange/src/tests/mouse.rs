@@ -184,6 +184,69 @@ fn points_are_added_on_the_line_dragged_and_removed() {
     }
 }
 
+/// An envelope with these points on the lane of the bass, drawn.
+fn curve(bench: &mut Bench, points: &[(f64, f32, Shape)]) -> EnvelopeId {
+    let add = |song: &mut Song| {
+        let id = edit::add_envelope(song, BASS, EnvTarget::CableGain(CableId(60)))?;
+        edit::envelope_mut(song, id)?.points = points.iter().map(|&(at, value, shape)| Point { at, value, shape }).collect();
+        Ok(id)
+    };
+    let id = bench.ws.edit("Envelope", add).unwrap();
+    bench.draw();
+    id
+}
+
+fn click(bench: &mut Bench, at: (i32, i32)) {
+    bench.mouse(MouseEvent::down(at.0, at.1));
+    bench.mouse(MouseEvent::up(at.0, at.1));
+}
+
+#[test]
+fn a_click_on_a_steep_part_of_the_line_makes_a_point_there() {
+    for mut bench in both() {
+        for shape in [Shape::Line, Shape::Hold, Shape::Smooth] {
+            let corners = [(0.0, 0.5, Shape::Line), (16.0, 0.1, shape), (16.25, 0.9, Shape::Line)];
+            let id = curve(&mut bench, &corners);
+            let shown = layout(&bench);
+            let (start, end) = (shown.point(&slot(&bench, BASS), 16.0, 0.5), shown.point(&slot(&bench, BASS), 16.25, 0.5));
+            // Where a value is held, the line goes straight up at the end.
+            let on_line = if shape == Shape::Hold { end } else { ((start.0 + end.0) / 2, (start.1 + end.1) / 2) };
+            click(&mut bench, (on_line.0 - 2, on_line.1 + 2));
+            let points = edit::envelope(bench.song(), id).unwrap().1.points.clone();
+            assert_eq!(points.len(), 4, "{shape:?}: {points:?}");
+            assert!(points[2].at > 16.0 && points[2].at < 16.25, "between the two and not on one of them: {points:?}");
+            assert_eq!((points[1].value, points[3].value), (0.1, 0.9));
+            bench.ws.undo();
+            bench.ws.undo();
+        }
+    }
+}
+
+#[test]
+fn the_cursor_goes_along_with_a_point_that_is_dragged_or_made() {
+    for mut bench in both() {
+        let id = curve(&mut bench, &[(0.0, 0.5, Shape::Line), (16.0, 0.5, Shape::Line), (40.0, 0.5, Shape::Line)]);
+        let shown = layout(&bench);
+        let slot = slot(&bench, BASS);
+        drag(&mut bench, shown.point(&slot, 16.0, 0.5), shown.point(&slot, 20.0, 0.5));
+        assert_eq!(bench.session.beat, 20.0);
+        assert_eq!(bench.view.envelope, Some(id));
+        bench.draw();
+        drag(&mut bench, shown.point(&slot, 28.0, 0.5), shown.point(&slot, 32.0, 0.9));
+        assert_eq!(bench.session.beat, 32.0, "a point that was made and pulled in one go");
+        assert_eq!(edit::envelope(bench.song(), id).unwrap().1.points.len(), 4);
+    }
+}
+
+#[test]
+fn a_line_beside_a_lane_is_taken_hold_of_from_a_little_way_off() {
+    let mut bench = down();
+    let id = curve(&mut bench, &[(0.0, 0.5, Shape::Line)]);
+    let near = layout(&bench).point(&slot(&bench, BASS), 16.0, 0.5);
+    click(&mut bench, (near.0 + 8, near.1));
+    assert_eq!(edit::envelope(bench.song(), id).unwrap().1.points.len(), 2);
+}
+
 #[test]
 fn a_point_pulled_up_a_little_askew_keeps_its_time() {
     let mut bench = across();

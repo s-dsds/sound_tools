@@ -3,7 +3,7 @@
 use crate::edit;
 use crate::layout::{Layout, Slot};
 use hum_screen::{Color, Rect, Screen, Theme};
-use hum_song::{AudioClip, Clip, Column, Envelope, Note, Pattern, PatternId, Shape, Song};
+use hum_song::{AudioClip, Clip, Column, Envelope, Note, Pattern, PatternId, Point, Shape, Song};
 use sample_kit::sample::Peaks;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -155,26 +155,24 @@ pub fn draw_wave(screen: &mut Screen, sound: &Sound, place: Rect, across: bool, 
     }
 }
 
-/// An envelope as a line with a handle at each point. The one that is edited stands out.
-pub fn draw_envelope(
-    screen: &mut Screen, theme: &Theme, layout: &Layout, slot: &Slot, envelope: &Envelope, edited: bool, here: Option<usize>,
-) {
-    let area = layout.px(slot.lines);
-    let points = &envelope.points;
-    let (Some(first), Some(last)) = (points.first(), points.last()) else { return };
-    let color = if edited { theme.control } else { theme.background.mix(theme.control, 0.6) };
-    let thick = if edited { 2 } else { 1 };
+/// A piece of an envelope's line as it is drawn, and the point it comes from, or none before the first one.
+pub struct Piece {
+    pub from: Option<usize>,
+    pub ends: ((i32, i32), (i32, i32)),
+}
+
+/// The pieces of an envelope's line that can be seen: what is drawn is what the mouse takes hold of.
+pub fn pieces(layout: &Layout, slot: &Slot, points: &[Point]) -> Vec<Piece> {
+    let mut pieces = Vec::new();
+    let (Some(first), Some(last)) = (points.first(), points.last()) else { return pieces };
     let (from, to) = (layout.from, layout.from + layout.span());
-    let mut line = |a: (i32, i32), b: (i32, i32)| screen.thick_line(a.0, a.1, b.0, b.1, thick, color);
     let at = |beat: f64, value: f32| layout.point(slot, beat, value);
     if first.at > from {
-        line(at(from, first.value), at(first.at, first.value));
+        pieces.push(Piece { from: None, ends: (at(from, first.value), at(first.at, first.value)) });
     }
-    if last.at < to {
-        line(at(last.at.max(from), last.value), at(to, last.value));
-    }
-    for pair in points.windows(2).filter(|pair| pair[1].at >= from && pair[0].at <= to) {
+    for (index, pair) in points.windows(2).enumerate().filter(|(_, pair)| pair[1].at >= from && pair[0].at <= to) {
         let (a, b) = (pair[0], pair[1]);
+        let mut line = |start, end| pieces.push(Piece { from: Some(index), ends: (start, end) });
         match a.shape {
             Shape::Line => line(at(a.at, a.value), at(b.at, b.value)),
             Shape::Hold => {
@@ -185,16 +183,34 @@ pub fn draw_envelope(
                 let (start, end) = (a.at.max(from), b.at.min(to));
                 let parts = (((end - start) * layout.px_per_beat / 4.0) as i32).clamp(1, 600);
                 let place = |i: i32| start + (end - start) * f64::from(i) / f64::from(parts);
-                let value = |beat: f64| edit::value_at(pair, beat).unwrap_or(a.value);
+                let value = |beat: f64| if beat >= b.at { b.value } else { edit::value_at(pair, beat).unwrap_or(a.value) };
                 for i in 0..parts {
                     line(at(place(i), value(place(i))), at(place(i + 1), value(place(i + 1))));
                 }
             }
         }
     }
+    if last.at < to {
+        pieces.push(Piece { from: Some(points.len() - 1), ends: (at(last.at.max(from), last.value), at(to, last.value)) });
+    }
+    pieces
+}
+
+/// An envelope as a line with a handle at each point. The one that is edited stands out.
+pub fn draw_envelope(
+    screen: &mut Screen, theme: &Theme, layout: &Layout, slot: &Slot, envelope: &Envelope, edited: bool, here: Option<usize>,
+) {
+    let area = layout.px(slot.lines);
+    let points = &envelope.points;
+    let color = if edited { theme.control } else { theme.background.mix(theme.control, 0.6) };
+    let thick = if edited { 2 } else { 1 };
+    let (from, to) = (layout.from, layout.from + layout.span());
+    for Piece { ends: (a, b), .. } in pieces(layout, slot, points) {
+        screen.thick_line(a.0, a.1, b.0, b.1, thick, color);
+    }
     let size = if edited { 7 } else { 5 };
     for (index, point) in points.iter().enumerate().filter(|(_, point)| point.at >= from - 1.0 && point.at <= to + 1.0) {
-        let (x, y) = at(point.at, point.value);
+        let (x, y) = layout.point(slot, point.at, point.value);
         let handle = Rect::new(x - size / 2, y - size / 2, size, size);
         if handle.intersect(area).is_empty() {
             continue;

@@ -131,7 +131,9 @@ pub fn name_lines(name: &str, width: i32) -> (&str, &str) {
         return ("", name);
     }
     let halves = name.match_indices(' ').map(|(at, _)| (name[..at].trim_end(), name[at..].trim_start()));
-    halves.min_by_key(|(above, below)| long(above).max(long(below))).unwrap_or(("", name))
+    // A number belongs to the word before it: "Distortion 1", "Drive".
+    let torn = |below: &str| if below.starts_with(|ch: char| ch.is_ascii_digit()) { 3 } else { 0 };
+    halves.min_by_key(|(above, below)| long(above).max(long(below)) + torn(below)).unwrap_or(("", name))
 }
 
 /// The last word of a parameter's place: "Cutoff" of "Filter/Cutoff".
@@ -268,4 +270,20 @@ impl Grid {
 pub fn in_font(screen: &Screen, cells: Cells, font: Font) -> Cells {
     let rect = screen.rect_of(cells);
     Cells::new(rect.x / font.width(), rect.y / font.height(), rect.w / font.width(), rect.h / font.height())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_is_broken_where_both_lines_are_short_and_never_before_a_number_without_need() {
+        let broken = |name| name_lines(name, 5);
+        assert_eq!(broken("Cutoff"), ("", "Cutoff"));
+        assert_eq!(broken("FX Filter Cutoff"), ("FX Filter", "Cutoff"));
+        assert_eq!(broken("Filter 2 Cutoff"), ("Filter 2", "Cutoff"));
+        assert_eq!(broken("Distortion 1 Drive"), ("Distortion 1", "Drive"));
+        assert_eq!(broken("Decelerations"), ("", "Decelerations"), "one word stays one");
+        assert_eq!(name_lines("FX Filter Cutoff", 20), ("", "FX Filter Cutoff"), "there is room for it in one line");
+    }
 }
