@@ -1,0 +1,119 @@
+# The demo songs
+
+**Nobody had listened to these songs when this was written.** They were written and mixed by measurements alone:
+loudness, true peak, spectrum and stereo width. Whether they sound good is for your ears to say.
+
+No sound file is shipped with them. Where a song uses samples (breaks, stabs, kicks and so on), its script makes each
+one with the plugins of this repository before it plays it. The other songs play the plugins directly.
+
+Each song is a `.hum.txt` file here: a list of tool calls that builds it from nothing.
+
+| File | Title | Style | Tempo and key | Length |
+|---|---|---|---|---|
+| `concrete-canopy` | Concrete Canopy | jungle | 165, F minor | 2:28 |
+| `night-bus-north` | Night Bus North | jungle, atmospheric | 160, A minor | 2:30 |
+| `warehouse-keys` | Warehouse Keys | early breakbeat rave | 140, A minor | 2:33 |
+| `strobe-factory` | Strobe Factory | early breakbeat rave, darker | 148, E minor | 2:23 |
+| `hammer-harbour` | Hammer Harbour | gabber | 190, D minor | 2:24 |
+| `sodium-lights` | Sodium Lights | early gabber with a tune | 184, F sharp minor, ends in G sharp minor | 2:16 |
+| `parade-ground` | Parade Ground | ska, the old way | 126, B flat major | 2:19 |
+| `checker-run` | Checker Run | ska, fast | 164, E minor | 2:15 |
+| `echo-chamber-version` | Echo Chamber Version | dub, one drop | 72, G minor | 2:27 |
+| `steppers-dawn` | Steppers Dawn | dub, steppers | 140, D minor | 2:17 |
+| `pocket-change` | Pocket Change | funk | 102, E, dominant ninth | 2:35 |
+| `slow-burn` | Slow Burn | funk, slow | 88, C minor | 2:33 |
+| `low-orbit` | Low Orbit | drum and bass, hard | 172, F sharp minor | 2:28 |
+| `glass-river` | Glass River | drum and bass, soulful | 174, D minor | 2:34 |
+
+Lengths are those of the arrangement. The sound file is a little longer: it keeps the tail that rings on.
+
+## What each one shows
+
+**Concrete Canopy.** A drum machine plays two bars below the song's tempo; they are rendered, pitched up three
+semitones and cut in sixteen. The patterns replay the slices in other orders, with rolls and with columns that tune or
+reverse a slice. One macro knob opens two filters and lowers the echo's repeats. The whole drum bus keys the
+compressors on the bass and the pad.
+
+**Night Bus North.** Two recordings of a break, each in sixteen slices, one of them put through the old-sampler
+effect so that it can answer the other. A piano chord is rendered and reversed into a swell. One knob moves the pad,
+the piano and the drums together, each by its own rule. Echo throws are drawn on the gain of the cables.
+
+**Warehouse Keys.** The break is rendered slow and sped up; the chord stab is three synthesizers rendered once and
+played on single keys, so the chord moves in parallel. A note hub gives one piano part to two instruments. The kick
+keys the compressors on the bass and the strings. One knob moves five parameters, among them the rate of the
+old-sampler effect.
+
+**Strobe Factory.** The kick, the break and a minor chord are all rendered to samples; the chord is clipped hard in
+the sampler. The siren is a sine with a looping pitch envelope. One knob opens a line's filter, raises its drive and
+opens its way into the echo, and is drawn across the build-up. The kick keys the compressors.
+
+**Hammer Harbour.** A plain drum machine kick is rendered and driven far into clipping in the sampler; the key it is
+played on is the note of its tail, so the kick is the bass line too. One knob turns the plain kick into the hard one
+through five parameters. One note hub splits the riff, so that a second synth gets only the high notes.
+
+**Sodium Lights.** A rendered sine is driven into clipping in two samplers, for a short kick and a long one, and both
+duck the music by a key cable. The tune is written once into a note hub, which plays it on two machines an octave
+apart. Cables are drawn over time: in the intro the tune is heard only through the old-sampler effect.
+
+**Parade Ground.** No samples. The tune is written once into a note hub that hands it to three horns. Three macro
+knobs set how hard the band blows, how notes end and how the phrases breathe. A bugler walks up to the listener: the
+trumpet's cables to the desk and to a distant wall are drawn over time.
+
+**Checker Run.** No samples. A note hub gives the horns' line to an organ an octave up as well, but the organ's cable
+opens only near the end. One knob makes the guitar's chops longer and brighter and the bass and drums brighter.
+Columns beside the notes say how the horns are voiced and when the trumpet rests.
+
+**Echo Chamber Version.** No samples. The cables into the echo are mostly shut, and the song is made by drawing them
+open for a rim shot, a chop or the end of a horn phrase. One knob makes the tape repeat more, darker and more worn.
+A high-pass is swept over the drums, and the spring is kicked by automation.
+
+**Steppers Dawn.** A note hub gives one bass line to a bass guitar and to a low synth under it. The kick's drum
+machine keys the bass compressor. A knob is turned up over each cut so that the echo holds across the gap. The siren
+is a sine in the sampler, wobbled by a looping pitch envelope.
+
+**Pocket Change.** No samples. The wah pedal is a column of values beside the guitar's notes, and columns say how the
+horns attack and share their notes. A unison riff is one line of notes that a note hub passes to the bass, the
+keyboard and the horns. Snares and horn endings are thrown into the echo.
+
+**Slow Burn.** No samples. Columns beside the notes move the wah pedal, the bass's glide time, the piano's tremolo
+and how the horns swell. One knob is shut all song and turned up across the last chorus, where it drives the bass and
+the piano and brightens the horns.
+
+**Low Orbit.** Single drum hits and a break are rendered, and both go through the old-sampler effect. The kick and
+snare key the bass compressor. The bass pattern has columns for filter, drive and width beside the notes. Two knobs:
+one opens the bass, the other sends the break away. Bar 32 is nothing but echo.
+
+**Glass River.** A two-bar break and four guitar licks are played once, rendered and cut back into the song. A note
+hub gives one bass line to a sub and to a layer an octave up, and the kick keys the bass down. One knob moves five
+things. The break has a filter of its own, so it can go far away while the hats stay near.
+
+## Building one
+
+You need `hum` and the plugins of this repository. `scripts/install.sh` puts the program in `~/.local/bin` and the
+plugins in `~/.clap`. Then, from the top of the repository:
+
+```sh
+hum run songs/steppers-dawn.hum.txt --save ~/hum-demos/steppers-dawn
+```
+
+- `--save FOLDER` gives the song its folder from the first call on. When the script has run, the folder holds
+  `song.hum`, the sound file in `renders/`, and in `samples/` the samples of a song that has them. A song already
+  saved there is written over.
+- Keep `--save`. Without it the song is not saved, and paths in the script count from `songs/`, so what it renders
+  lands in this folder.
+- `--renders FOLDER` writes what the script renders into another folder.
+- `--plugins FOLDER` looks for plugins in that folder only, for plugins that are not installed in a usual place.
+
+Each call is printed with its answer, and the first call that is refused ends the script; nothing is saved by `--save`
+then. The last answers give the loudness, the true peak and the balance of the finished song. A song takes a few
+minutes: two of them took about three and five minutes on the machine where this was written, with other work running.
+`hum run --help` lists the other options.
+
+## Opening one
+
+```sh
+hum ~/hum-demos/steppers-dawn
+```
+
+The window opens with the song: its machines and cables, its patterns, the arrangement and the drawn envelopes. F1
+shows the keys of the screen you are on; [the manual](../docs/hum.md) has the rest.
