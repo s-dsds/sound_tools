@@ -1,6 +1,6 @@
 //! Gains, pans, keys, times, rows and steps as people write them.
 
-use super::names::{cut, quote, short, unquote};
+use super::names::{cut, short, unquote};
 use hum_song::{Note, Song, TOP_KEY};
 
 /// The shortest number with which `is_fine` is content, near `value`.
@@ -213,18 +213,16 @@ pub fn count(number: usize, what: &str) -> String {
     format!("{number} {what}{}", if number == 1 { "" } else { "s" })
 }
 
-/// A marker as it stands in a line: `b17=Drop`.
-pub fn marker_text(song: &Song, at: f64, name: &str) -> String {
-    format!("{}={}", time_text(song, at), quote(name))
-}
-
-/// A time that reads back as the same: `b17` for a bar's beginning, else beats.
+/// A time that reads back as the same: `b17`, `b17+2.5`, or beats where that would not be exact.
 pub fn time_text(song: &Song, beat: f64) -> String {
-    let bars = beat / bar(song);
-    if bars.fract() == 0.0 && bars < 1e6 && beat >= 0.0 {
+    let bars = (beat / bar(song)).floor();
+    let rest = shortest(beat - bars * bar(song), |rest| bars * bar(song) + rest == beat);
+    if !(0.0..1e6).contains(&bars) || bars * bar(song) + rest != beat {
+        beat.to_string()
+    } else if rest == 0.0 {
         format!("b{}", bars + 1.0)
     } else {
-        beat.to_string()
+        format!("b{}+{rest}", bars + 1.0)
     }
 }
 
@@ -258,7 +256,10 @@ mod tests {
             assert!(read_time(&song, text).is_err(), "{text}");
         }
         assert_eq!(bar_in_words(&song, 66.5), "bar 17 beat 3.5");
-        assert_eq!((time_text(&song, 64.0), time_text(&song, 66.5)), ("b17".into(), "66.5".into()));
+        assert_eq!((time_text(&song, 64.0), time_text(&song, 66.5)), ("b17".into(), "b17+2.5".into()));
+        for beat in [0.0, 0.1, 63.3, 1.0 / 3.0, 1234.567, 1e6 + 0.1] {
+            assert_eq!(read_time(&song, &time_text(&song, beat)), Ok(beat), "{}", time_text(&song, beat));
+        }
     }
 
     #[test]

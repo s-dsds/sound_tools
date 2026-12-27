@@ -96,9 +96,10 @@ pub fn setting(word: &str) -> Option<Setting> {
 }
 
 /// Words that begin or end something in one of the notations: a name that is one of them stands in quotes.
-const TAKEN: [&str; 24] = [
+const TAKEN: [&str; 36] = [
     "at", "rest", "audio", "muted", "solo", "once", "notes", "remove", "end", "row", "hits", "line", "lane", "track", "curve",
-    "show", "envelope", "hidden", "reverse", "gain", "bypassed", "inverted", "collapsed", "song",
+    "show", "envelope", "hidden", "reverse", "gain", "bypassed", "inverted", "collapsed", "song", "machine", "cable", "set",
+    "pattern", "marker", "sample", "instrument", "message", "knob", "sequence", "none", "direct",
 ];
 
 /// The name as it can stand in a line: in quotes if it has to be.
