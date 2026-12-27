@@ -2,6 +2,7 @@
 
 mod args;
 mod edit;
+mod effects;
 mod find;
 mod from_file;
 mod instrument;

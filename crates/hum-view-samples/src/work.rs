@@ -3,7 +3,7 @@
 use crate::process::{Outcome, Process};
 use crate::record::{from_sound, part, to_sound};
 use crate::tools::Tool;
-use crate::SamplesView;
+use crate::{Last, SamplesView};
 use crate::job::{Job, Now};
 use hum_song::{Sample, SampleId};
 use hum_ui::{Ctx, Deed};
@@ -147,6 +147,7 @@ impl SamplesView {
         if data.frames() == 0 {
             return ctx.say("That would leave nothing of the sample");
         }
+        self.clicks_after(&process, &outcome.range);
         let sample = Sample { name: now.name, root: now.root, cents: now.cents, ..sample };
         let (frames, label) = (data.frames(), process.label());
         if let Some(said) = outcome.said {
@@ -168,7 +169,7 @@ impl SamplesView {
             }
         }
         if process.repeats() {
-            self.last = Some(process);
+            self.last = Some(Last::Process(process));
         }
     }
 }

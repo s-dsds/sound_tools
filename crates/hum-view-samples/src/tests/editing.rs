@@ -206,6 +206,17 @@ fn clicks_are_found_and_stepped_through_and_repaired_one_by_one_or_all() {
 }
 
 #[test]
+fn a_click_repaired_by_hand_leaves_the_list_and_any_other_edit_closes_it() {
+    let mut h = clicks();
+    keys(&mut h, "Alt+Shift+X Right Alt+X");
+    carry_out(&mut h);
+    assert!(h.shows("Clicks: 2 of 2"), "{}", h.text());
+    keys(&mut h, "Alt+G");
+    carry_out(&mut h);
+    assert!(!h.shows("Clicks:"), "turned round, they are elsewhere");
+}
+
+#[test]
 fn long_work_shows_itself_and_the_screen_goes_on() {
     let mut h = one(10_000);
     h.view.small = 0;

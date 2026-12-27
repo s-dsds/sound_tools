@@ -161,6 +161,15 @@ impl Browser {
         self.arrive_at = on.map(OsStr::to_owned);
         self.rows.clear();
         self.list.set_items(Vec::<ListItem>::new());
+        self.mark_place();
+    }
+
+    /// Marks the place that one is in: the folder that is shown, or the nearest one above it.
+    fn mark_place(&mut self) {
+        let above = self.places.iter().enumerate().filter(|(_, place)| self.folder.path.starts_with(&place.path));
+        if let Some((at, _)) = above.max_by_key(|(_, place)| place.path.components().count()) {
+            self.place_list.select(at);
+        }
     }
 
     fn go_beside(&mut self, file: &Path) {

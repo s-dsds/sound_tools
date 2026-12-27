@@ -42,6 +42,9 @@ pub struct Workspace {
     pub path: Option<PathBuf>,
     /// The folders for sounds and songs, as the program gave them.
     pub places: Places,
+    /// Is told how far a tool is that renders, from 0 to 1, and gives it up by answering false. For a program with
+    /// somebody before it: a tool may take a minute.
+    pub watch: Option<Box<dyn FnMut(f32) -> bool>>,
     /// What the tools have heard of its machines.
     pub(crate) memory: Memory,
     /// The song as it is on disk, to know whether there is something to save.
@@ -71,6 +74,7 @@ impl Workspace {
             link,
             path: None,
             places: Places::default(),
+            watch: None,
             memory: Memory::default(),
             last_edit: None,
             revision: 1,
@@ -202,6 +206,14 @@ impl Workspace {
         let hand = std::mem::replace(&mut self.hand, Hand::Tool);
         let result = work(self);
         self.hand = hand;
+        result
+    }
+
+    /// For the renders of a tool: `work` is given the [`watch`](Self::watch).
+    pub(crate) fn watched<T>(&mut self, work: impl FnOnce(&mut Self, &mut dyn FnMut(f32) -> bool) -> T) -> T {
+        let mut watch = self.watch.take();
+        let result = work(self, &mut |share| watch.as_mut().is_none_or(|watch| watch(share)));
+        self.watch = watch;
         result
     }
 

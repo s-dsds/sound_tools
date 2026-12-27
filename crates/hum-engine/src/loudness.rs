@@ -49,6 +49,14 @@ impl Filter {
         self.memory[1] = self.b[2] * x - self.a[1] * y;
         y
     }
+
+    /// Forgets what is far too quiet to matter. In a silence the filter would fade on into numbers so small that the
+    /// processor takes many times as long over each.
+    fn settle(&mut self) {
+        for memory in self.memory.iter_mut().filter(|memory| memory.abs() < 1e-30) {
+            *memory = 0.0;
+        }
+    }
 }
 
 /// Fed with a sound piece by piece.
@@ -79,6 +87,7 @@ impl Meter {
             if self.filled == self.hop {
                 self.hops.push(std::mem::take(&mut self.sum));
                 self.filled = 0;
+                self.filters.iter_mut().flatten().for_each(Filter::settle);
             }
         }
     }
@@ -155,6 +164,17 @@ mod tests {
         assert_eq!(Meter::new(48_000.0).integrated(), SILENCE);
         assert_eq!(measure(48_000.0, false, false, &[(0.0, 1.0)]), SILENCE);
         assert_eq!(measure(48_000.0, true, true, &[(-75.0, 1.0)]), SILENCE);
+    }
+
+    #[test]
+    fn a_long_silence_after_a_sound_costs_no_more_than_the_sound() {
+        let mut meter = Meter::new(48_000.0);
+        meter.feed(&[0.5; 4_800], &[-0.5; 4_800]);
+        for _ in 0..3_000 {
+            meter.feed(&[0.0; 480], &[0.0; 480]);
+            let numbers = || meter.filters.iter().flatten().flat_map(|filter| filter.memory);
+            assert!(!numbers().any(|number| number.is_subnormal()), "{:?}", numbers().collect::<Vec<_>>());
+        }
     }
 
     #[test]

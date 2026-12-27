@@ -254,6 +254,10 @@ impl View for HelpView {
     fn captures_keys(&self) -> bool {
         self.popup.is_some()
     }
+
+    fn close_menu(&mut self) -> bool {
+        self.popup.take().is_some()
+    }
 }
 
 fn draw_rows(screen: &mut Screen, theme: &Theme, cells: Cells, keys: usize, rows: &[Row]) {

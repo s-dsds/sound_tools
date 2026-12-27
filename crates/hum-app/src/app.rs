@@ -71,6 +71,8 @@ pub struct App {
     pumps: Vec<Box<dyn Pump>>,
     /// The latest message, and when it was said.
     pub(crate) message: Option<(String, f64)>,
+    /// It was said since the last tick.
+    said: bool,
     /// Keys and buttons that went down in the screen in front: it hears when they come up, and no other does.
     held: Vec<KeyEvent>,
     pressed: Vec<MouseButton>,
@@ -136,6 +138,7 @@ impl App {
             news: News::default(),
             pumps: Vec::new(),
             message: None,
+            said: false,
             held: Vec::new(),
             pressed: Vec::new(),
             meter: Meter::default(),
@@ -224,6 +227,11 @@ impl App {
         self.message.as_ref().map(|(text, _)| text.as_str())
     }
 
+    /// A deed that takes long waits for its turn.
+    pub fn is_working(&self) -> bool {
+        self.job.is_some()
+    }
+
     /// For the title bar: the song's name, or its file's, and a mark if it has changes that no file holds.
     pub fn title(&self) -> String {
         format!("Hum - {}{}", self.song_name(), if self.ws.is_dirty() { " *" } else { "" })
@@ -266,7 +274,7 @@ impl App {
             }
             return self.carry_out();
         }
-        let mut ours = keys::is_global(event) && !self.captures_keys();
+        let mut ours = keys::is_global(event) && (!self.captures_keys() || self.front(|view, _| view.close_menu()) == Some(true));
         if !ours || keys::is_offered(event) {
             self.broken = None;
             if !self.held.iter().any(|held| same_key(held, event)) {
@@ -343,6 +351,10 @@ impl App {
     /// Like [`tick`](Self::tick). `progress` gets 0 to 1 while a long deed runs, and gives it up by returning false.
     pub fn tick_with(&mut self, now: f64, progress: &mut dyn FnMut(f32) -> bool) -> bool {
         self.now = now;
+        // The turn that said it may have taken minutes. Its age counts from when one can read it.
+        if let Some((_, at)) = self.message.as_mut().filter(|_| std::mem::take(&mut self.said)) {
+            *at = now;
+        }
         self.hear();
         self.work(progress);
         self.carry_out();
@@ -450,6 +462,7 @@ impl App {
         if !text.trim().is_empty() {
             self.views.log(self.now, &text);
             self.message = Some((text, self.now));
+            self.said = true;
             self.stale = true;
         }
     }

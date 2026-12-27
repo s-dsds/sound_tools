@@ -260,6 +260,26 @@ fn a_song_that_cannot_be_read_leaves_an_empty_one_and_the_switch_keeps_assistant
 }
 
 #[test]
+fn the_window_of_a_plugin_belongs_to_the_window_of_the_program() {
+    let home = Home::new();
+    let Some(hum) = Running::start(&home, &["--no-audio"]) else { return };
+    hum.until_title("Hum - Untitled");
+    hum.tap(F4);
+    hum.tap(INSERT);
+    hum.types("dubwise");
+    hum.tap(ENTER);
+    hum.until_title("Hum - Untitled *");
+    hum.tap(ENTER);
+    let of = |window: u32| {
+        let read = hum.conn.get_property(false, window, AtomEnum::WM_TRANSIENT_FOR, AtomEnum::WINDOW, 0, 1).unwrap().reply().ok()?;
+        read.value32().and_then(|mut value| value.next())
+    };
+    let mine = || hum.conn.query_tree(hum.root).unwrap().reply().unwrap().children.into_iter().filter(|window| of(*window) == Some(hum.window)).count();
+    until("a window that belongs to it", || mine() == 1);
+    hum.picture("test-plugin-window");
+}
+
+#[test]
 fn without_audio_the_card_of_the_settings_stays_closed_also_when_the_setup_screen_is_used() {
     let home = Home::new();
     song::small(&home);
@@ -291,7 +311,7 @@ fn the_song_plays_through_the_sound_card_of_the_settings_and_stops() {
     song::small(&home);
     std::fs::create_dir_all(home.path("config/hum")).unwrap();
     home.write("config/hum/settings", "output = null\nassistants = yes\n");
-    let Some(mut hum) = Running::start(&home, &["small"]) else { return };
+    let Some(hum) = Running::start(&home, &["small"]) else { return };
     hum.until_title("Hum - Small");
     until("the socket is there", || home.path("run/hum/mcp.sock").exists());
     let mut assistant = Assistant::start(&home, &[]);

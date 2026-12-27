@@ -399,6 +399,51 @@ fn renders_and_samples_get_a_name_that_says_what_they_are() {
 }
 
 #[test]
+fn a_render_of_the_song_is_called_like_the_song_and_not_like_its_file() {
+    let folder = Folder::new("out");
+    let ask = |title: &str, file: &str| {
+        let song = Song { title: title.into(), ..Song::new() };
+        let mut h = ask_with(FileRequest::SaveSong, folder.path(), song);
+        h.ws.path = Some(folder.path().join(file));
+        let request = FileRequest::RenderFile { what: RenderWhat::Song, point: hum_link::Point::Master, tail: 1.0 };
+        h.with(|view, ctx| {
+            view.ask(request, Some(folder.path()));
+            hum_ui::View::enter(view, ctx);
+        });
+        settle(&mut h);
+        h
+    };
+    assert!(ask("Night Bus: North?", "dub/song.hum").shows("Night Bus- North-.wav"), "with signs that every system takes");
+    assert!(ask("", "dub/song.hum").shows("dub.wav"), "the folder names a song that has one of its own");
+    assert!(ask(" ", "dub/first.hum").shows("first.wav"));
+}
+
+#[test]
+fn the_marked_place_is_the_one_whose_files_are_shown() {
+    let folder = songs();
+    let mut h = ask(FileRequest::OpenSong, folder.path());
+    h.with(|view, ctx| {
+        view.remember(&[], &[folder.path().to_owned()]);
+        view.ask(FileRequest::OpenSong, Some(Path::new("/")));
+        hum_ui::View::enter(view, ctx);
+    });
+    settle(&mut h);
+    let own = folder.path().file_name().unwrap().to_string_lossy()[..18].to_owned();
+    let marked = |h: &mut Harness<FilesView>, name: &str| {
+        let (col, row) = h.draw().find(name).unwrap();
+        h.screen.cell(col, row).unwrap().bg == h.theme.raised
+    };
+    assert!(marked(&mut h, "Everything") && !marked(&mut h, &own));
+    click_on(&mut h, &own);
+    settle(&mut h);
+    assert!(marked(&mut h, &own) && !marked(&mut h, "Everything"));
+    // Deeper inside it is still that place.
+    double_click_on(&mut h, "vocals/");
+    settle(&mut h);
+    assert!(marked(&mut h, &own));
+}
+
+#[test]
 fn folders_used_before_are_places_one_click_away() {
     let folder = songs();
     let far = Folder::new("far");

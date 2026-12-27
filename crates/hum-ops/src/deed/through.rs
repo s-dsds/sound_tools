@@ -1,10 +1,11 @@
-//! A sample through an effect machine of the song, offline.
+//! A sample through one or more effects, offline.
 
 use super::render::{render_song, sound_of};
+use super::stations::{Station, MOST_STATIONS};
 use crate::pool::{self, Progress};
 use crate::{RenderWhat, Workspace};
 use hum_link::Point;
-use hum_song::{AudioClip, ClipContent, MachineId, ParamTarget, Song, MASTER_TEMPO};
+use hum_song::{AudioClip, ClipContent, Machine, MachineId, ParamTarget, Song, MASTER_TEMPO};
 use sample_ops::{edit, rate, Sound};
 use std::ops::Range;
 use std::path::Path;
@@ -13,25 +14,32 @@ use std::sync::Arc;
 /// Sides this much alike or more are the same sound twice, so a mono sample stays mono.
 const ALIKE: f32 = 1e-4;
 
-/// Plays the frames through a copy of the machine with its settings of now, and gives the sound with the result in
-/// their place. What rings on in the `tail` seconds after them is mixed into what follows.
+/// How long the fade is of a tail that still rings where it has to end, in seconds.
+const FADE: f64 = 0.05;
+
+/// Plays the frames through copies of the effects, one behind the other, and gives the sound with the result in their
+/// place, and what the effects are called. What rings on in the `tail` seconds after them is mixed into what follows.
 pub(crate) fn through(
     ws: &mut Workspace,
     sound: &Sound,
     frames: Range<usize>,
-    machine: MachineId,
+    chain: &[Station],
     tail: f64,
     progress: Progress,
-) -> Result<Sound, String> {
+) -> Result<(Sound, String), String> {
     let frames = sound.clamp(frames);
     if frames.is_empty() {
         return Err("There is no sound in that part of the sample.".to_owned());
     }
-    ws.capture_quietly();
-    let effect = ws.song().machines.iter().find(|m| m.id == machine).ok_or("That machine is not in the song any more.")?.clone();
-    if effect.ports.audio_in.is_empty() || effect.ports.audio_out.is_empty() {
-        return Err(format!("\"{}\" does not take sound in and give it out again; choose an effect.", effect.name));
+    if chain.is_empty() {
+        return Err("Choose an effect for the sample to go through.".to_owned());
     }
+    if chain.len() > MOST_STATIONS {
+        return Err(format!("At most {MOST_STATIONS} effects can stand in a row."));
+    }
+    ws.capture_quietly();
+    let effects = chain.iter().map(|station| station.machine(ws)).collect::<Result<Vec<_>, _>>()?;
+    let (effects, names): (Vec<_>, Vec<_>) = effects.into_iter().unzip();
     let engine_rate = f64::from(ws.link().status().sample_rate.max(8000));
     let mut piece = edit::copy(sound, frames.clone());
     piece.marks = Default::default();
@@ -39,43 +47,60 @@ pub(crate) fn through(
 
     // The input goes through a file, as all sound of a song does.
     let file = pool::write(ws, &piece, "through")?;
-    let wet = play(ws, &piece, &file, effect, tail, progress);
+    let wet = play(ws, &piece, &file, effects, tail, progress);
     // It was made a moment ago for this, and no undo step knows of it.
     let _ = std::fs::remove_file(&file);
     let mut wet = wet?;
 
     let _ = rate::resample(&mut wet, sound.sample_rate, rate::Edges::Silence, &|_| true);
-    Ok(put_back(sound, frames, wet))
+    end_softly(&mut wet, frames.len());
+    Ok((put_back(sound, frames, wet), names.join(", ")))
 }
 
-/// A small song: the piece on a tape, into the effect, into the master.
+/// A small song: the piece on a tape, into the effects, into the master.
 fn play(
     ws: &mut Workspace,
     piece: &Sound,
     file: &Path,
-    effect: Arc<hum_song::Machine>,
+    effects: Vec<Machine>,
     tail: f64,
     progress: Progress,
 ) -> Result<Sound, String> {
     let mut song = Song::new();
     let tempo = ws.song().tempo();
     song.set_param(ParamTarget { machine: song.master_id(), param: MASTER_TEMPO }, tempo)?;
-    let mut copy = hum_song::Machine::clone(&effect);
-    copy.id = MachineId(song.fresh_id());
-    (copy.muted, copy.bypassed, copy.solo) = (false, false, false);
-    let effect = copy.id;
-    song.machines.push(Arc::new(copy));
-    song.connect_audio(effect, song.master_id())?;
+    let mut ids = Vec::new();
+    for mut effect in effects {
+        (effect.id, effect.name) = (MachineId(song.fresh_id()), song.free_machine_name(&effect.name));
+        (effect.muted, effect.bypassed, effect.solo) = (false, false, false);
+        ids.push(effect.id);
+        song.machines.push(Arc::new(effect));
+    }
+    let (Some(&first), Some(&last)) = (ids.first(), ids.last()) else { return Err("There is no effect.".to_owned()) };
+    ids.windows(2).try_for_each(|pair| song.connect_audio(pair[0], pair[1]).map(|_| ()))?;
+    song.connect_audio(last, song.master_id())?;
     let (frames, channels) = (piece.frames() as u64, piece.channels.len().min(2) as u8);
     let sample = song.add_sample("In", &pool::text_of(file)?, frames, piece.sample_rate.round() as u32, channels)?;
     let lane = song.add_lane("In");
     let beats = piece.duration() * tempo / 60.0;
     song.add_clip(lane, 0.0, beats, ClipContent::Audio(AudioClip::whole(sample)))?;
     let tape = song.tape_for(lane)?;
-    song.connect_audio(tape, effect)?;
+    song.connect_audio(tape, first)?;
     let what = RenderWhat::Range { from: 0.0, to: beats };
-    let point = Point::Machine { machine: effect, port: 0 };
+    let point = Point::Machine { machine: last, port: 0 };
     sound_of(render_song(ws, Arc::new(song), &what, point, tail, None, progress)?)
+}
+
+/// A tail that still sounds at its last frame is faded out there.
+fn end_softly(wet: &mut Sound, body: usize) {
+    let tail = body.min(wet.frames())..wet.frames();
+    let fade = ((FADE * wet.sample_rate) as usize).min(tail.len());
+    if wet.channels.iter().any(|channel| channel.last().is_some_and(|v| v.abs() > ALIKE)) {
+        for channel in &mut wet.channels {
+            let from = channel.len().saturating_sub(fade);
+            channel[from..].iter_mut().zip((0..fade).rev()).for_each(|(v, left)| *v *= left as f32 / fade as f32);
+        }
+    }
 }
 
 fn put_back(sound: &Sound, frames: Range<usize>, wet: Sound) -> Sound {
@@ -110,13 +135,14 @@ pub(super) fn perform(
     ws: &mut Workspace,
     id: hum_song::SampleId,
     frames: Range<usize>,
-    machine: MachineId,
+    chain: &[Station],
     tail: f64,
     progress: Progress,
 ) -> Result<String, String> {
     let (sample, sound) = pool::open(ws, id)?;
-    let name = ws.song().machine(machine).map(|machine| machine.name.clone()).unwrap_or_default();
-    let wet = through(ws, &sound, frames, machine, tail, progress)?;
-    pool::store(ws, &wet, &sample, Some(id), &format!("Sample through {name}"))?;
-    Ok(format!("Sample \"{}\" went through {name}.", sample.name))
+    let (wet, names) = through(ws, &sound, frames, chain, tail, progress)?;
+    pool::store(ws, &wet, &sample, Some(id), &format!("Sample through {names}"))?;
+    let longer = wet.frames().saturating_sub(sound.frames()) as f64 / sound.sample_rate;
+    let rings = if longer >= 0.005 { format!(" and rings on for {longer:.2} s") } else { String::new() };
+    Ok(format!("Sample \"{}\" went through {names}{rings}.", sample.name))
 }

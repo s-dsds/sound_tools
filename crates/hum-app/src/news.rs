@@ -39,6 +39,8 @@ impl App {
         match what {
             Happened::ParamHeld { target, held } => self.held(*target, *held),
             Happened::ParamMoved { target, plain } => self.moved(*target, *plain),
+            // One that was in the song only to be looked at still has its say when it is gone.
+            Happened::StateChanged(machine) | Happened::ShapeChanged(machine) if self.ws.song().machine(*machine).is_none() => {}
             Happened::StateChanged(machine) => self.news.capture = Some(format!("Sound of {}", self.name_of(*machine))),
             Happened::ShapeChanged(machine) => self.news.capture = Some(format!("Parameters of {}", self.name_of(*machine))),
             Happened::MachineFailed { machine, why } => self.say(format!("{}: {why}", self.name_of(*machine))),

@@ -44,7 +44,8 @@ impl<T> MenuItem<T> {
     }
 }
 
-/// Where it is longer than the room there is, it shows the part around what is selected, and the wheel walks through it.
+/// Stays inside of what may be drawn on now. If that is too low for all of it, it scrolls: with the arrows and with the
+/// wheel.
 #[derive(Clone, Debug)]
 pub struct Menu<T> {
     items: Vec<MenuItem<T>>,
@@ -52,16 +53,20 @@ pub struct Menu<T> {
     /// The mouse has been over an item: letting go of the button chooses. Until then it is the button
     /// that opened the menu.
     armed: bool,
+    /// The first item that is seen, and how many are.
+    first: usize,
+    seen: usize,
+    /// The selection moved by a key: the next drawing scrolls to it.
+    reveal: bool,
     place: Place,
-    /// The first item that is seen, in a menu longer than the room.
-    top: usize,
 }
 
 impl<T: Clone> Menu<T> {
     pub fn new(items: impl IntoIterator<Item = MenuItem<T>>) -> Self {
         let items: Vec<_> = items.into_iter().collect();
         let selected = items.iter().position(|item| item.enabled);
-        Self { items, selected, armed: false, place: Place::default(), top: 0 }
+        let seen = items.len();
+        Self { items, selected, armed: false, first: 0, seen, reveal: true, place: Place::default() }
     }
 
     /// The item the arrows are on, if any can be chosen.
@@ -83,6 +88,7 @@ impl<T: Clone> Menu<T> {
         // Every other item once, in the direction of the key.
         let after = (1..=count).map(|i| (at + i) % count);
         let enabled = |i: &usize| self.items.get(*i).is_some_and(|item| item.enabled);
+        self.reveal = true;
         match event.key {
             Key::Esc => return Reply::Cancelled,
             Key::Enter => return self.command(self.selected),
@@ -104,49 +110,50 @@ impl<T: Clone> Menu<T> {
     pub fn mouse(&mut self, event: &MouseEvent) -> Reply<T> {
         let hit = self.place.hit(event);
         let inside = |(col, _): &(i32, i32)| *col > 0 && *col < self.place.cells.cols - 1;
-        let last = self.place.cells.rows - 1;
-        let item = hit.filter(inside).filter(|(_, row)| (1..last).contains(row)).map(|(_, row)| self.top + row as usize - 1);
+        let item = hit.filter(inside).and_then(|(_, row)| (row as usize).checked_sub(1)).filter(|row| *row < self.seen);
+        let item = item.map(|row| row + self.first);
         let item = item.filter(|i| self.items.get(*i).is_some_and(|item| item.enabled));
         match event.kind {
             MouseKind::Down(_) if hit.is_none() => return Reply::Cancelled,
             MouseKind::Down(_) | MouseKind::Move if item.is_some() => (self.selected, self.armed) = (item, true),
-            MouseKind::Wheel { y, .. } if y != 0.0 && self.place.cells.rows < self.items.len() as i32 + 2 => {
-                let count = self.items.len() as i32;
-                let steps = (1..=count).map(|step| self.selected.map_or(0, |at| at as i32) - step * y.signum() as i32);
-                let next = steps.take_while(|at| (0..count).contains(at)).find(|at| self.items[*at as usize].enabled);
-                self.selected = next.map(|at| at as usize).or(self.selected);
-            }
             MouseKind::Up(MouseButton::Left | MouseButton::Right) if self.armed => return self.command(item),
+            MouseKind::Wheel { y, .. } => {
+                let rows = (-y * super::scroll::WHEEL).round() as isize;
+                self.first = self.first.saturating_add_signed(rows).min(self.items.len() - self.seen.min(self.items.len()));
+            }
             _ => {}
         }
         Reply::Used
     }
 
-    /// With its top left corner at a cell, or as close to it as the clip allows.
+    /// With its top left corner at a cell, or as close to it as the screen allows.
     pub fn draw(&mut self, screen: &mut Screen, theme: &Theme, col: i32, row: i32) {
         let widest = |text: &dyn Fn(&MenuItem<T>) -> usize| self.items.iter().map(text).max().unwrap_or(0) as i32;
         let label = widest(&|item| item.label.chars().count());
         let shortcut = widest(&|item| item.shortcut.map_or(0, |s| s.to_string().chars().count()));
         let gap = if shortcut > 0 { 2 } else { 0 };
-        let (cols, rows) = (2 + 3 + label + gap + shortcut + 1, 2 + self.items.len() as i32);
-        let seen = screen.clip_cells();
-        let rows = rows.min(seen.rows.max(3));
-        let (col, row) = (col.min(seen.right() - cols).max(seen.col), row.min(seen.bottom() - rows).max(seen.row));
-        let lines = (rows - 2).max(0) as usize;
-        let at = self.selected.unwrap_or(0);
-        self.top = self.top.min(at).max((at + 1).saturating_sub(lines)).min(self.items.len().saturating_sub(lines));
+        // Whole rows of the part that is drawn on: around a screen of the program stand its two lines.
+        let (clip, high) = (screen.clip(), screen.font().height());
+        let (top, bottom) = ((clip.y + high - 1) / high, clip.bottom() / high);
+        let count = self.items.len();
+        self.seen = count.min((bottom - top - 2).max(1) as usize);
+        let (cols, rows) = (2 + 3 + label + gap + shortcut + 1, 2 + self.seen as i32);
+        let (col, row) = (col.min(screen.cols() - cols).max(0), row.min(bottom - rows).max(top));
         let cells = Cells::new(col, row, cols, rows);
+        self.first = self.first.min(count - self.seen);
+        if let Some(at) = self.selected.filter(|_| std::mem::take(&mut self.reveal)) {
+            self.first = self.first.min(at).max((at + 1).saturating_sub(self.seen));
+        }
         self.place = Place::new(screen, cells);
         screen.fill_cells(cells, ' ', theme.text, theme.panel);
         screen.frame(cells, Border::Single, None, theme.dim, theme.panel);
-        if self.top > 0 {
-            screen.put(cells.right() - 3, cells.row, '↑', theme.text, theme.panel);
+        for (more, line, sign) in [(self.first > 0, 0, "▲"), (self.first + self.seen < count, rows - 1, "▼")] {
+            if more {
+                screen.print(cells.col + 3, cells.row + line, &format!(" {sign} more "), theme.accent, theme.panel);
+            }
         }
-        if self.top + lines < self.items.len() {
-            screen.put(cells.right() - 3, cells.bottom() - 1, '↓', theme.text, theme.panel);
-        }
-        for (i, item) in self.items.iter().enumerate().skip(self.top).take(lines) {
-            let row = cells.row + 1 + (i - self.top) as i32;
+        for (i, item) in self.items.iter().enumerate().skip(self.first).take(self.seen) {
+            let row = cells.row + 1 + (i - self.first) as i32;
             if item.command.is_none() {
                 screen.rule_h(cells.col, row, cells.cols, Border::Single, theme.dim, theme.panel);
                 continue;

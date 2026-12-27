@@ -4,7 +4,7 @@ mod evening;
 mod listening;
 mod samplers;
 
-use crate::pool::stage::{drums, sine, stage, workspace, Folder, RATE};
+use crate::pool::stage::{drums, frames_of, sine, stage, workspace, Folder, RATE};
 use crate::pool::{self, Places};
 use crate::{perform, Deed, Toolbox, Workspace};
 use sample_kit::{Loop, LoopKind, Marker};
@@ -319,6 +319,78 @@ fn a_sample_goes_through_a_machine_by_its_name() {
     let after = sound(&mut ws, "Break");
     assert_eq!(after.channels[0][500], before.channels[0][500] * 0.5);
     assert_eq!((after.channels[0][50_000], after.marks), (before.channels[0][50_000], before.marks));
+}
+
+#[test]
+fn who_watches_a_tool_hears_how_far_it_is_and_can_give_it_up() {
+    let folder = Folder::new();
+    let mut ws = with_break(&folder);
+    let heard = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let told = heard.clone();
+    ws.watch = Some(Box::new(move |share| {
+        told.borrow_mut().push(share);
+        false
+    }));
+    let step = json!({"sample": "Break", "op": "apply_machine", "plugin": "Test Echo"});
+    assert!(refused(&mut ws, "sample_edit", step.clone()).contains("stopped"), "what the engine said of it");
+    assert!(refused(&mut ws, "measure", json!({"from": 0, "to": 4})).contains("stopped"));
+    assert_eq!(*heard.borrow(), [0.5, 0.5], "it goes on watching");
+}
+
+#[test]
+fn a_sample_goes_through_plugins_that_are_not_in_the_song() {
+    let folder = Folder::new();
+    let mut ws = with_break(&folder);
+    stage(&mut ws).player = Some(Box::new(|render| {
+        let input = pool::read_file(std::path::Path::new(&render.song.samples[0].file)).unwrap();
+        let mut sound = Sound::new(input.channels.iter().map(|channel| channel.iter().map(|v| v * 0.5).collect()).collect(), RATE);
+        // It rings for a second, if it may.
+        let long = frames_of(render).min(sound.frames() + 48_000);
+        sound.channels.iter_mut().for_each(|channel| channel.resize(long, 0.1));
+        sound
+    }));
+    let (machines, steps) = (ws.song().machines.clone(), ws.undo_steps().len());
+    let mut edit = |more: Value| {
+        let mut arguments = json!({"sample": "Break", "op": "apply_machine"});
+        arguments.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        let text = call(&mut ws, "sample_edit", arguments);
+        let long = sound(&mut ws, "Break").frames();
+        assert_eq!((&ws.song().machines, ws.undo_steps().len()), (&machines, steps + 1), "one step, and the song has no new machine");
+        ws.undo();
+        (text.lines().next().unwrap().to_owned(), long)
+    };
+    let (text, long) = edit(json!({"plugin": "Test Echo", "sound": "second", "params": {"Tone": 0.25}}));
+    assert_eq!((text.as_str(), long), ("\"Break\": through Test Echo \"Second\".", 92_160), "what rings on is cut unless it is asked for");
+    let (_, long) = edit(json!({"plugin": "test.echo", "tail": "keep"}));
+    assert!(long.abs_diff(92_160 + 48_000) < 10, "{long}");
+    let (_, long) = edit(json!({"plugin": "test.echo", "tail": 0.5}));
+    assert!(long.abs_diff(92_160 + 24_000) < 10, "{long}");
+    let (text, _) = edit(json!({"chain": [{"plugin": "Test Echo", "sound": "First"}, "Test Echo"]}));
+    assert_eq!(text, "\"Break\": through Test Echo \"First\", Test Echo.");
+}
+
+#[test]
+fn a_wrong_effect_for_a_sample_is_refused_in_words_that_say_what_there_is() {
+    let folder = Folder::new();
+    let mut ws = with_break(&folder);
+    let mut why = |mut arguments: Value| {
+        (arguments["sample"], arguments["op"]) = (json!("Break"), json!("apply_machine"));
+        refused(&mut ws, "sample_edit", arguments)
+    };
+    assert!(why(json!({"machine": "Test Echo"})).contains("There is a plugin of that name: \"plugin\": \"Test Echo\""));
+    assert!(why(json!({"plugin": "Test Ecko"})).contains("Test Echo"));
+    assert!(why(json!({"plugin": "macro"})).contains("is no effect"));
+    assert!(why(json!({"plugin": "Test Synth"})).contains("choose an effect"));
+    assert!(why(json!({"plugin": "Test Echo", "sound": "Third"})).contains("has no sound \"Third\""));
+    assert!(why(json!({"plugin": "Test Echo", "params": {"Colour": 1}})).contains("Tone"));
+    assert!(why(json!({"plugin": "Test Echo", "params": "Tone"})).contains("is an object of names and values"));
+    assert!(why(json!({"plugin": "Test Echo", "machine": "Master"})).contains("\"chain\""));
+    assert!(why(json!({"machine": "Master", "sound": "First"})).contains("goes with \"plugin\""));
+    assert!(why(json!({"chain": []})).contains("1 to 8 effects"));
+    assert!(why(json!({"chain": ["Test Echo"], "plugin": "Test Echo"})).contains("belongs into one of its effects"));
+    assert!(why(json!({"chain": [{"plug": "Test Echo"}]})).contains("no argument \"plug\""));
+    assert!(why(json!({"plugin": "Test Echo", "tail": "long"})).contains("\"keep\""));
+    assert!(why(json!({"plugin": "Test Echo", "tail": 90})).contains("0 to 60"));
 }
 
 #[test]
