@@ -1,0 +1,489 @@
+# Pocket Change: funk, 102 beats a minute, E with the dominant ninth.
+#
+#   hum run songs/pocket-change.hum.txt --save pocket-change
+#
+# Seven players and a room. Every one of them plays little and leaves the holes that the others answer in: the bass
+# pops where the kick rests, the keyboard talks where the guitar only scratches, the horns wait for the turnaround.
+#
+#   bar  1  drums alone, the snare comes in at bar 3        bar 37  bridge: organ, long bass, A minor and D
+#   bar  5  bass, then the guitar on its pedal at bar 9     bar 45  the whole band in unison, bar 48 the drummer alone
+#   bar 13  first verse with the keyboard                   bar 49  second chorus, hotter
+#   bar 21  chorus on A, the horns                          bar 57  going out, bar 63 the unison again, bar 65 the end
+#   bar 29  second verse, the tenor
+#
+# What only a modular tracker does here:
+# - The foot on the wah is a column of values beside the guitar's notes (Guitar."Wah: Position").
+# - The unison riff is one line of notes. A hub (Hand) passes it to the bass two octaves down, the keyboard and the horns.
+# - How the horns blow (stab, fall, swell, shake) and how they share the notes are columns beside their notes.
+# - One knob (Grease.Heat) drives keyboard, guitar and organ harder, each by its own rule, across the last chorus.
+# - Single snares and horn falls are thrown into the echo by the drawn gain of a cable that is shut otherwise.
+
+@song_set title="Pocket Change" bpm=102 volume=0dB
+
+@machine_add
+Drums   type=Pads sound="Dry Seventies" to="Kit"
+Kit     type=Strip sound="Drum Bus" to="Desk gain=0dB, Room gain=-20dB"
+Bass    type=Roots sound="Foam and Thumb (Round)" Style=Finger Strings=Nickel "Strings Brightness"=80% "Strings Sustain"=40% "Strings Growl"=40% "Pickup Tone"=100% Place=60% Attack=60% "Console: Mid At"=900Hz "Console: Mid"=+5dB "Console: High"=+4dB "Tape Machine: Speed"=15ips "Tape Machine: Age"=10% to="Low"
+Low     type=Strip sound="Bass Mono Low End" to="Desk gain=-3dB"
+Guitar  type=Wacka sound="Init (Worn)" "Chord Keys"="One finger" Chord=9 Foot=Pedal "Strings Brightness"=60% to="Desk gain=-5dB pan=-0.35, Room gain=-22dB"
+Clav    type=Keys sound="Small Amp Funk" to="Desk gain=-6dB pan=0.35, Room gain=-26dB"
+Section type=Horns sound="Ninth Stabs" Voicing=Divide to="Desk gain=-4dB, Room gain=-12dB, Echo gain=off"
+Tenor   type=Horns sound="Growling Tenor" to="Desk gain=-3dB pan=0.1, Room gain=-12dB"
+Organ   type=Bubble sound="Funk Comp" to="Desk gain=-10dB"
+Hand    type=note_hub
+Grease  type=macro knobs="Heat"
+Room    type=Dubwise sound="Small Room" to="Desk gain=0dB"
+Echo    type=Dubwise sound="Stereo Eighth" to="Desk gain=-4dB"
+Desk    type=Strip sound="Warm Tape Master" to="Master"
+
+@cable_set
+Kit -> Echo gain=off
+Hand -> Bass notes transpose=-24
+Hand -> Clav notes
+Hand -> Section notes
+
+# ---------------------------------------------------------------------------------------------------------- the drummer
+
+@pattern_write pattern="Drums Intro" rows=64
+hits Drums   C-3  X......x.X......  X..x......X.....  X......x.X......  X..x......X.....
+hits Drums:2 D-3 K=C#3/64  ....K.......K...  ....K.......K..2  ....X..2.2..X..2  ....X..2.1.2x34X
+hits Drums:3 F#3 O=A#3/4C P=G#3/50  7352735273527352  73528352735273O.  73528352735283O.  7352835273......
+hits Drums:4 C#4 C=C#4/60  ................  ................  C...............  ................
+hits Drums:5 A=C-4/66 B=A-3/6A C=G-3/74  ................  ................  ................  .............A.C
+
+@pattern_write pattern="Drums Verse" rows=64
+hits Drums   C-3  X......x.X......  X..x......X.....  X......x.X....x.  X.....x...X..x..
+hits Drums:2 D-3  ....X..2.2..X..2  ....X..2.1..X.2.  ....X.12.2..X..2  ....X..2.2X.x.23
+hits Drums:3 F#3 O=A#3/50  8352835273528352  73528352735284O.  8352835273528353  735283O.7352835.
+hits Drums:4 C#4  8...............  ................  ................  ................
+
+@pattern_write pattern="Drums Verse Fill" from="Drums Verse"
+hits Drums:2 at=30 D-3  ....X..2x.2xX3xX
+hits Drums:3 at=30 F#3 O=A#3/50  735283O.7.......
+hits Drums:4 C#4  ................
+hits Drums:5 at=30 A=C-4/68 B=A-3/6C C=G-3/78  ..........A..B.C
+
+# The second verse walks: the hat opens on the last eighth, more ghosts, the kick runs up to the pop of the bass.
+@pattern_write pattern="Drums Walk" rows=64
+hits Drums   C-3  X.x....x.X......  X.....x..xX.....  X.x....x.X....x.  X..x..x...X.....
+hits Drums:2 D-3  ..1.X.12.2.1X..2  .21.X..2.1.2X.12  ..1.X.12.2.1X..2  .21.X..3.2X.X.2x
+hits Drums:3 F#3 O=A#3/4C  835283O.73528352  835283527352838O  835283O.73528352  83528352735283O.
+hits Drums:4 C#4  8...............  ................  ................  ................
+
+@pattern_write pattern="Drums Walk Fill" from="Drums Walk"
+hits Drums   at=30 C-3  X..X..X...X.....
+hits Drums:2 at=30 D-3  ....X.xX.X.x34xX
+hits Drums:3 at=30 F#3 O=A#3/4C  8.5.8.O.7.......
+hits Drums:4 C#4  ................
+hits Drums:5 at=30 A=C-4/6C B=A-3/70 C=G-3/7A  .............ABC
+
+@pattern_write pattern="Drums Chorus" rows=64
+hits Drums   C-3  X..X...x.X......  X..x..X...X.....  X..X...x.X......  X..x..X...X..x..
+hits Drums:2 D-3  ....X..2.2..X..2  ....X..2.1.2X.2.  ....X..2.2..X..2  ....X..2.2.2X.23
+hits Drums:3 F#3 O=A#3/5C  8.O.8.5.8.O.8.5.  8.O.8.5.8.O.8.53  8.O.8.5.8.O.8.5.  8.O.8.5.8.O.8.53
+hits Drums:4 C#4  X...............  ................  ................  ................
+
+@pattern_write pattern="Drums Chorus Fill" from="Drums Chorus"
+hits Drums   at=30 C-3  X..X..X..X......
+hits Drums:2 at=30 D-3  ....X..x..Xx.x4X
+hits Drums:3 at=30 F#3 O=A#3/5C  8.O.8.5.8.......
+hits Drums:5 at=30 A=C-4/6C B=A-3/70 C=G-3/7A  ............A.B.
+hits Drums:4 C#4  7...............
+
+# Bridge: the ride, a side stick on the third beat, half as fast. In the second half the snare comes back.
+@pattern_write pattern="Drums Bridge" rows=64
+hits Drums   C-3  X.........x.....  X......x..X.....  X.........x.....  X......x..X..x..
+hits Drums:2 D-3 K=C#3/6C  .......1K..2....  .......1K....1.2  .......1K..2....  .......1K..2.12.
+hits Drums:3 G#3 P=G#3/40  ....P.......P...
+hits Drums:4 D#4 C=C#4/60  C...6.3.7...6.32  7...6.3.7...6.32
+hits Drums:4 at=10 D#4  7...6.3.7...6.32
+
+@pattern_write pattern="Drums Bridge Climb" rows=64
+hits Drums   C-3  X......x..X.....  X......x..X..x..  X...X...X...X...  X.X.X.X.X.X.XXXX
+hits Drums:2 D-3  ....X..2.2..X..2  ....X..2.2.2X.23  ....x...x...x.x.  4.4.5.5.6.6.7.8X
+hits Drums:3 G#3 P=G#3/40 O=A#3/50  ....P.......P...
+hits Drums:4 D#4 C=C#4/60  8.3.7.3.8.3.7.32  8.3.7.3.8.3.7.32  7.4.7.4.7.4.7.4.  ................
+
+# Three bars with the riff, one for the drummer alone.
+@pattern_write pattern="Drums Riff" rows=64
+hits Drums   C-3  X..X...X.X..x...  X..X...X.X....X.  X..X....X.X.....  X..X..X...x..X..
+hits Drums:2 D-3  ....X..2.2..X..2  ....X..2.2..X..3  ....x...........  2.2.X.2X.2x.X.2X
+hits Drums:3 F#3 O=A#3/5C  8.5.8.5.8.5.8.5.  8.5.8.5.8.5.8.O.  8...............  84O.8352O.5283O.
+hits Drums:4 C#4  X...............  ................  X.......8.X.....  8...............
+hits Drums:5 A=C-4/6C B=A-3/72 C=G-3/7C  ................  ................  ................  ........A.B....C
+
+@pattern_write pattern="Drums Riff Out" from="Drums Riff" rows=32
+hits Drums:2 at=10 D-3  ....X..3.3.xX4xX
+hits Drums:5 at=10 C=G-3/7C B=A-3/72  .............B.C
+
+@pattern_write pattern="Drums End" rows=16
+hits Drums   C-3  X...............
+hits Drums:2 D-3  X...............
+hits Drums:4 C#4  X...............
+
+# ------------------------------------------------------------------------------------------------------------- the bass
+
+@pattern_write pattern="Bass Verse" rows=64
+line Bass at=00 once  E-2/72 . === E-2/18 | === . E-3/76 === | . . D-3/60 . | === B-2/58 D-3/64 ===
+line Bass at=10 once  E-2/70 . === G-2/5C | G#2/62 === . B-2/56 | === . E-3/78 === | D-3/5A === B-2/50 ===
+line Bass at=20 once  E-2/72 . === E-2/18 | === . E-3/74 === | . . D-3/62 . | === B-2/18 A#2/58 A-2/5E
+line Bass at=30 once  E-2/70 . === . | E-2/1A === G-3/70 === | E-3/74 === D-3/60 === | B-2/5C A-2/56 G-2/5A G#2/60
+
+@pattern_write pattern="Bass Walk" rows=64
+line Bass at=00 once  E-2/72 === E-2/1A E-3/70 | === . E-2/1A === | D-3/60 . === E-3/76 | === B-2/5C D-3/62 ===
+line Bass at=10 once  E-2/70 . === . | G-2/5E G#2/66 === B-2/1A | . . E-3/78 === | D-3/60 === C#3/5A D-3/50
+line Bass at=20 once  E-2/72 === E-2/1A E-3/72 | === . E-2/1A === | D-3/62 . === E-3/74 | === G-3/60 F#3/58 D-3/5C
+line Bass at=30 once  E-2/72 . === E-2/1A | A-2/60 A#2/62 B-2/6A === | D-3/62 === B-2/1A E-3/7A | === D-3/62 B-2/5C G#2/5E
+
+@pattern_write pattern="Bass Chorus" rows=128
+line Bass at=00 once  A-2/74 . === A-3/70 | === . G-3/62 === | . A-2/18 E-3/60 === | G-3/66 === E-3/58 ===
+line Bass at=10 once  A-2/70 . === A-2/18 | C#3/62 === . D-3/5E | D#3/62 E-3/6C === . | A-3/76 === G-3/62 F#3/58
+line Bass at=20 once  E-2/74 . === E-3/72 | === . D-3/62 === | . E-2/18 B-2/60 === | D-3/66 === B-2/58 ===
+line Bass at=30 once  E-2/70 . === E-2/18 | G-2/5E G#2/66 === . | B-2/62 === D-3/6A === | E-3/76 === G-3/66 G#3/6A
+line Bass at=40 once  A-2/74 . === A-3/72 | === . G-3/62 === | . A-2/18 E-3/62 === | G-3/66 === E-3/58 ===
+line Bass at=50 once  A-2/70 . === A-3/78 | === . A-2/1A A-3/70 | === . G-3/60 . | === E-3/5E C#3/5A B-2/58
+line Bass at=60 once  C-3/74 . === C-3/66 | === . G-3/6C === | . C-3/18 A#3/66 === | G-3/60 === E-3/58 ===
+line Bass at=70 once  B-2/74 . === B-2/68 | === . A-3/6C === | B-3/78 === . B-2/18 | B-2/62 A-2/5E G-2/62 F#2/60
+
+@pattern_write pattern="Bass Bridge" rows=128
+line Bass at=00 once  A-2/6C*5 === . . E-3/5C . G-3/66*3 === . E-3/54
+line Bass at=10 once  D-3/6C*5 === . . A-2/5A . C-3/62*2 === D-3/60 . F#3/58
+line Bass at=20 once  A-2/6C*4 === . A-2/18 === E-3/60 . G-3/68*2 A-3/70*2 === .
+line Bass at=30 once  D-3/6E*4 === . D-3/18 === F#3/60*2 A-3/6C*2 F#3/58 E-3/54 D-3/5C C#3/50
+line Bass at=40 once  C-3/70*5 === . C-3/18 === . A#3/62*2 === G-3/58 E-3/56 D-3/52
+line Bass at=50 once  C-3/6E . === C-3/60 | === . G-3/66 === | A#3/70*2 === G-3/5C | E-3/5E D-3/58 C-3/60 ===
+line Bass at=60 once  B-2/72*6 === . B-2/60 === F#3/60 === A-3/68 === B-3/70 ===
+line Bass at=70 once  B-2/72 === B-2/66 === | B-2/6A === B-2/6E === | B-2/70 B-2/60 B-2/70 B-2/60 | C-3/70 C#3/70 D-3/74 D#3/78
+
+@pattern_write pattern="Bass End" rows=16
+line Bass once E-2/7F*14 === .
+
+# --------------------------------------------------------- the guitar: one finger is a ninth chord, C loud, a soft, s dead
+# The toe goes down on the chords and up in between: the pedal is a column of its own.
+
+@pattern_write pattern="Guitar Verse" rows=64
+hits Guitar at=00 once C=E-4/6C a=E-4/44 s=E-4/14  ..sC s.sa .sC. s...
+hits Guitar at=10 once C=E-4/6C a=E-4/44 s=E-4/14  ..sC s.s. C.sa s.Cs
+hits Guitar at=20 once C=E-4/6C a=E-4/44 s=E-4/14  ..sC s.sa .sC. s.as
+hits Guitar at=30 once C=E-4/6C a=E-4/44 s=E-4/14  ..sC s.C. s.C. ssC.
+line Guitar.Chord step=64 9
+line Guitar.Style step=64 Stab
+line Guitar."Wah: Position" at=00 once  15% . 30%~ 85%~ 30% . 20%~ 55% | . 25%~ 90%~ 30% . . . .
+line Guitar."Wah: Position" at=10 once  15% . 30%~ 80%~ 30% . 20% . | 95%~ 40% 25% 50% | 20% . 90%~ 30%
+line Guitar."Wah: Position" at=20 once  15% . 30%~ 85%~ 30% . 20%~ 60% | . 25%~ 90%~ 30% . . 45% 20%
+line Guitar."Wah: Position" at=30 once  15% . 30%~ 85%~ 30% . 95%~ 30% | . . 80%~ 25% | 20% 40%~ 100%~ 30%
+
+# Behind the tenor it only answers.
+@pattern_write pattern="Guitar Answer" rows=64
+hits Guitar at=00 once C=E-4/66 a=E-4/40 s=E-4/14  .... s.sC .... s...
+hits Guitar at=10 once C=E-4/66 a=E-4/40 s=E-4/14  .... s.s. .sC. ....
+hits Guitar at=20 once C=E-4/66 a=E-4/40 s=E-4/14  .... s.sC .... s.as
+hits Guitar at=30 once C=E-4/66 a=E-4/40 s=E-4/14  .... s.s. C.sC ..ss
+line Guitar.Chord step=64 9
+line Guitar.Style step=64 Stab
+line Guitar."Wah: Position" at=00 once  20% . . . | 20% . 40%~ 95%~ | 30% . . . | 20% . . .
+line Guitar."Wah: Position" at=10 once  20% . . . | 20% . . . | . 30%~ 90%~ 25% | . . . .
+line Guitar."Wah: Position" at=20 once  20% . . . | 20% . 40%~ 95%~ | 30% . . . | 20% . 50% 25%
+line Guitar."Wah: Position" at=30 once  20% . . . | 20% . . . | 90%~ 30% 45%~ 100%~ | 25% . 20% .
+
+@pattern_write pattern="Guitar Chorus" rows=128
+hits Guitar at=00 once C=A-4/70 a=A-4/4A s=A-4/14 E=E-4/70 e=E-4/4A x=E-4/14 G=C-5/72 g=C-5/4A y=C-5/14 B=B-4/72 b=B-4/4A z=B-4/14  .sCs C.sa .sCs C.s.
+hits Guitar at=10 once C=A-4/70 a=A-4/4A s=A-4/14 E=E-4/70 e=E-4/4A x=E-4/14 G=C-5/72 g=C-5/4A y=C-5/14 B=B-4/72 b=B-4/4A z=B-4/14  .sCs C.sa Csas C.sa
+hits Guitar at=20 once C=A-4/70 a=A-4/4A s=A-4/14 E=E-4/70 e=E-4/4A x=E-4/14 G=C-5/72 g=C-5/4A y=C-5/14 B=B-4/72 b=B-4/4A z=B-4/14  .xEx E.xe .xEx E.x.
+hits Guitar at=30 once C=A-4/70 a=A-4/4A s=A-4/14 E=E-4/70 e=E-4/4A x=E-4/14 G=C-5/72 g=C-5/4A y=C-5/14 B=B-4/72 b=B-4/4A z=B-4/14  .xEx E.xe Exex E.xe
+hits Guitar at=40 once C=A-4/70 a=A-4/4A s=A-4/14 E=E-4/70 e=E-4/4A x=E-4/14 G=C-5/72 g=C-5/4A y=C-5/14 B=B-4/72 b=B-4/4A z=B-4/14  .sCs C.sa .sCs C.s.
+hits Guitar at=50 once C=A-4/70 a=A-4/4A s=A-4/14 E=E-4/70 e=E-4/4A x=E-4/14 G=C-5/72 g=C-5/4A y=C-5/14 B=B-4/72 b=B-4/4A z=B-4/14  .sCs C.sa Csas C.sa
+hits Guitar at=60 once C=A-4/70 a=A-4/4A s=A-4/14 E=E-4/70 e=E-4/4A x=E-4/14 G=C-5/72 g=C-5/4A y=C-5/14 B=B-4/72 b=B-4/4A z=B-4/14  .yGy G.yg .yGy G.yg
+hits Guitar at=70 once C=A-4/70 a=A-4/4A s=A-4/14 E=E-4/70 e=E-4/4A x=E-4/14 G=C-5/72 g=C-5/4A y=C-5/14 B=B-4/72 b=B-4/4A z=B-4/14  .zBz B.zb B...  zzbB
+line Guitar.Style step=128 Stab
+line Guitar.Chord step=16  9 9 9 9 9 9 9 "7#9"
+line Guitar."Wah: Position" at=00 once to=60  20% 30%~ 80% 30% 85%~ 45% 30% 50% | 20% 30%~ 90% 30% 80%~ 40% 25% .
+line Guitar."Wah: Position" at=60 once  30% 40%~ 90% 40% 90%~ 50% 40% 60% | 30% 40%~ 95% 40% 90%~ 50% 40% 60%
+line Guitar."Wah: Position" at=70 once  30% 40%~ 90% 40% 90%~ 50% 40% 60% | 100%~ . . 20% | 30%~ 50%~ 75%~ 100%
+
+# Bridge: slow strums, the pedal rolls through each of them.
+@pattern_write pattern="Guitar Bridge" rows=128
+hits Guitar at=00 once A=A-4/64 a=A-4/40 D=D-5/60 d=D-5/3C G=C-5/68 g=C-5/40 B=B-4/6C b=B-4/44 s=B-4/14  A... .... ..a. ....
+hits Guitar at=10 once A=A-4/64 a=A-4/40 D=D-5/60 d=D-5/3C G=C-5/68 g=C-5/40 B=B-4/6C b=B-4/44 s=B-4/14  D... .... ..d. ..d.
+hits Guitar at=20 once A=A-4/64 a=A-4/40 D=D-5/60 d=D-5/3C G=C-5/68 g=C-5/40 B=B-4/6C b=B-4/44 s=B-4/14  A... .... ..a. ....
+hits Guitar at=30 once A=A-4/64 a=A-4/40 D=D-5/60 d=D-5/3C G=C-5/68 g=C-5/40 B=B-4/6C b=B-4/44 s=B-4/14  D... .... ..D. d...
+hits Guitar at=40 once A=A-4/64 a=A-4/40 D=D-5/60 d=D-5/3C G=C-5/68 g=C-5/40 B=B-4/6C b=B-4/44 s=B-4/14  G... ..g. ..G. ....
+hits Guitar at=50 once A=A-4/64 a=A-4/40 D=D-5/60 d=D-5/3C G=C-5/68 g=C-5/40 B=B-4/6C b=B-4/44 s=B-4/14  G... ..g. ..G. .gG.
+hits Guitar at=60 once A=A-4/64 a=A-4/40 D=D-5/60 d=D-5/3C G=C-5/68 g=C-5/40 B=B-4/6C b=B-4/44 s=B-4/14  B... ..b. ..B. ..b.
+hits Guitar at=70 once A=A-4/64 a=A-4/40 D=D-5/60 d=D-5/3C G=C-5/68 g=C-5/40 B=B-4/6C b=B-4/44 s=B-4/14  B.b. B.b. BsBs BsBs
+line Guitar.Style step=128 Strum
+line Guitar.Chord step=16  m9 9 m9 9 9 9 sus4 "7#9"
+line Guitar."Wah: Position" step=16 to=60  15%~ 85%~ 20%~ 90%~ 25%~ 95%~
+line Guitar."Wah: Position" step=4 at=60  30%~ 90%~ 30%~ 90%~ 30%~ 60%~ 80%~ 100%
+
+@pattern_write pattern="Guitar Hits" rows=64
+hits Guitar at=00 once C=E-4/74 a=E-4/40 s=E-4/14  C..s s.s. s.s. s.sa
+hits Guitar at=10 once C=E-4/74 a=E-4/40 s=E-4/14  C..s s.s. s.s. s.Cs
+hits Guitar at=20 once C=E-4/74 a=E-4/40 s=E-4/14  C..C .... C.C. ....
+hits Guitar at=30 once C=E-4/74 a=E-4/40 s=E-4/14  .... .... .... ....
+line Guitar.Style step=64 Stab
+line Guitar.Chord step=64 9
+line Guitar."Wah: Position" step=1 90%~ 60% . 40% . . . . . . . . . . 60% .
+
+@pattern_write pattern="Guitar End" rows=16
+line Guitar once E-4/7C*8 ===
+line Guitar.Chord step=16 9
+line Guitar.Style step=16 Stab
+line Guitar."Wah: Position" once step=8 100%~ 10%
+
+# ------------------------------------------------------------------------------------ the keyboard, in the guitar's holes
+
+@pattern_write pattern="Clav Verse" rows=64
+line Clav at=00 once gate=1  . E-4/54 . . | G-4/46 G#4/60 . . | B-4/66 E-4/38 . . | D-5/6A . B-4/54 E-4/3C
+line Clav at=10 once gate=1  . E-4/54 . . | G-4/46 G#4/5E . D-5/62 | . . B-4/58 . | . E-4/50 . .
+line Clav at=20 once gate=1  . E-4/54 . . | G-4/46 G#4/60 . . | B-4/66 E-4/38 . . | D-5/68 E-5/70 . .
+line Clav at=30 once gate=1  . E-4/54 . E-4/30 | G#4/60 D-5/6C . B-4/58 | . E-4/3C . G-4/50 | . . . G#4+D-5/70
+
+@pattern_write pattern="Clav Walk" rows=64
+line Clav at=00 once gate=1  E-4/5A . E-4/40 . | G#4+D-5/6C . . . | G-4/50 G#4/60 . E-4/38 | B-4/64 . D-5/5C .
+line Clav at=10 once gate=1  E-4/58 . . E-4/40 | . G#4+D-5/6A . . | E-4/40 . . . | B-4/60 A-4/54 G-4/50 G#4/5C
+line Clav at=20 once gate=1  E-4/5A . E-4/40 . | G#4+D-5/6C . . . | G-4/50 G#4/60 . E-4/38 | B-4/64 . D-5/5C .
+line Clav at=30 once gate=1  E-4/58 . . E-4/40 | . G#4+D-5/6A . B-4/50 | . . D-5/60 . | E-5/6C . . .
+
+@pattern_write pattern="Clav Chorus" rows=128
+line Clav at=00 once gate=1  A-4/60 . . A-4/3C | . G-4+C#5/6C . . | A-4/40 . . . | E-5/60 . G-5/6A .
+line Clav at=10 once gate=1  A-4/60 . . A-4/3C | . G-4+C#5/6C . . | . E-5/58 . D#5/50 | . E-5/60 . .
+line Clav at=20 once gate=1  E-4/60 . . E-4/3C | . G#4+D-5/6C . . | E-4/40 . . . | B-4/60 . D-5/6A .
+line Clav at=30 once gate=1  E-4/60 . . E-4/3C | . G#4+D-5/6C . . | . B-4/58 . A#4/50 | . B-4/60 . .
+line Clav at=40 once gate=1  A-4/60 . . A-4/3C | . G-4+C#5/6C . . | A-4/40 . . . | E-5/60 . G-5/6A .
+line Clav at=50 once gate=1  A-4/60 . . A-4/3C | . G-4+C#5/6C . . | . E-5/58 . G-5/64 | . A-5/70 . .
+line Clav at=60 once gate=1  C-5/64 . . C-5/3C | . A#4+E-5/70 . . | C-5/40 . . . | G-5/64 . E-5/60 .
+line Clav at=70 once gate=1  B-4/68 . . B-4/3C | . A-4+D#5/74 . . | D-5/70 . . . | . . . .
+
+@pattern_write pattern="Clav End" rows=16
+line Clav once G#4+D-5+G-5/7C*6 ===
+
+# ------------------------------------------------------------------------------------------------------------ the horns
+
+@pattern_write pattern="Horns Turn" rows=64
+line Section.Articulation step=16 Stab Stab Stab .
+line Section at=30 once  . . . . | . . . . | D-5+G#5+B-5/6C . D-5+G#5+B-5/60 . | C#5+G-5+A#5/74 . . .
+line Section.Articulation at=30 once  . . . . | . . . . | Stab . . . | Fall . . .
+line Section.Voicing step=64 Divide
+
+@pattern_write pattern="Horns Turn Up" from="Horns Turn"
+line Section at=30 once  . . . . | . . . . | E-5/64 G-5/68 G#5/6E . | D-5+G#5+B-5/7A*3 ===
+line Section.Articulation at=30 once  . . . . | . . . . | Plain . . . | Doit . . .
+
+@pattern_write pattern="Horns Chorus" rows=128
+line Section at=00 once  . . . C#5+G-5+B-5/6A | . . C#5+G-5+B-5/70 . | . . C#5+G-5+B-5/7A . | . . . .
+line Section at=10 once  . . . . | . . . . | E-5/62 . G-5/68 . | A-5/70 . . ===
+line Section at=20 once  . . . D-5+G#5+B-5/6A | . . D-5+G#5+B-5/70 . | . . D-5+G#5+B-5/7A . | . . . .
+line Section at=30 once  . . . . | . . . . | . . . . | B-4+D-5+G#5/60 . D-5+F#5+B-5/74 .
+line Section at=40 once  . . . C#5+G-5+B-5/6A | . . C#5+G-5+B-5/70 . | . . C#5+G-5+B-5/7A . | . . . .
+line Section at=50 once  . . . . | C#5+E-5+A-5/60*10 === .
+line Section at=60 once  D-5+E-5+A#5/72 . . D-5+E-5+A#5/60 | . . D-5+E-5+A#5/74 . | . . . . | . . . .
+line Section at=70 once  D#5+A-5+D-6/74 . . D#5+A-5+D-6/64 | . . . . | D#5+A-5+D-6/7E*4 | === . . .
+line Section.Articulation at=00 once  Stab . . . | . . . . | Fall . . . | . . . .
+line Section.Articulation at=10 once  . . . . | . . . . | Plain . . . | Scoop . . .
+line Section.Articulation at=20 once  Stab . . . | . . . . | Fall . . . | . . . .
+line Section.Articulation at=30 once  . . . . | . . . . | . . . . | Stab . Doit .
+line Section.Articulation at=40 once  Stab . . . | . . . . | Fall . . . | . . . .
+line Section.Articulation at=50 once  . . . . | Swell . . . | . . . . | . . . .
+line Section.Articulation at=60 once  Accent . . Stab | . . . . | . . . . | . . . .
+line Section.Articulation at=70 once  Accent . . Stab | . . . . | Fall . . . | . . . .
+line Section.Voicing step=128 Divide
+
+# The last chorus: the same tune, answered by the same horns, higher and shaken.
+@pattern_write pattern="Horns Chorus Hot" from="Horns Chorus"
+line Section at=10 once  E-5+G-5+C#6/70 . . . | . . E-5/5C G-5/64 | A-5/6C . B-5/70 . | C#6/74 . . ===
+line Section at=30 once  D-5+G#5+B-5/70 . . . | . . . . | B-4/60 D-5/64 E-5/6A G-5/6E | G#5+B-5+E-6/7C*4
+line Section at=50 once  . . . . | E-5+A-5+C#6/64*12
+line Section.Articulation at=10 once  Stab . . . | . . Plain . | . . . . | Scoop . . .
+line Section.Articulation at=30 once  Stab . . . | . . . . | Plain . . . | Shake . . .
+line Section.Articulation at=50 once  . . . . | Swell . . . | . . . . | . . . .
+
+@pattern_write pattern="Horns Out" rows=32
+line Section at=00 once  . . . . | . . . D-5+G#5+B-5/64 | . . D-5+G#5+B-5/70 . | . . . .
+line Section at=10 once  . . . . | . . . . | E-5/5E G-5/62 G#5/68 . | B-5/72 . D-5+G#5+B-5/76 .
+line Section.Articulation at=00 once  Stab . . . | . . . . | . . . . | . . . .
+line Section.Articulation at=10 once  . . . . | . . . . | Plain . . . | . . Fall .
+line Section.Voicing step=32 Divide
+
+@pattern_write pattern="Horns End" rows=16
+line Section.Articulation step=16 Fall
+line Section once D-5+G#5+B-5/7F*8 ===
+line Section.Voicing step=16 Divide
+
+# The tenor speaks in the second verse: phrases, and breath between them.
+@pattern_write pattern="Tenor Talk" rows=128
+line Tenor at=00 once  .*2 B-4/58 D-5/64 E-5/74*5 === .*2 G-5/70*2 E-5/60*2
+line Tenor at=10 once  D-5/66*2 B-4/60 === . . G-4/54 G#4/5E B-4/66*4 === .*3
+line Tenor at=20 once  .*4 E-5/60 . E-5/66 === G-5/74*3 F#5/60 E-5/68*3 ===
+line Tenor at=30 once  .*2 D-5/60 C#5/58 B-4/66 A-4/58 G-4/62*2 E-4/74*5 === .*2
+line Tenor at=40 once  .*2 B-5/78*6 === . A-5/66 B-5/70 G-5/64 E-5/60*3
+line Tenor at=50 once  === . D-5/60 E-5/6A G-5/70 === E-5/66 D-5/5C B-4/62*3 === .*4
+line Tenor at=60 once  E-5/70 D-5/60 E-5/68 G-5/72 A-5/7A*4 G-5/68 E-5/64 D-5/60 B-4/60 D-5/6A*2 E-5/60*2
+line Tenor at=70 once  G-4/5A G#4/60 B-4/66*2 === .*2 D-5/64 E-5/7C*6 === .
+line Tenor.Articulation at=00 once  Plain . . . | Growl . . . | . . . . | Scoop . Plain .
+line Tenor.Articulation at=10 once  . . . . | . . . . | Scoop . . . | . . . .
+line Tenor.Articulation at=20 once  . . . . | Plain . . . | Growl . . Plain | . . . .
+line Tenor.Articulation at=30 once  . . . . | . . . . | Growl . . . | . . . .
+line Tenor.Articulation at=40 once  . . Growl . | . . . . | . . Plain . | . . . .
+line Tenor.Articulation at=50 once  . . . . | Scoop . Plain . | . . . . | . . . .
+line Tenor.Articulation at=60 once  . . . . | Shake . . . | Plain . . . | . . . .
+line Tenor.Articulation at=70 once  . . . . | . . . . | Fall . . . | . . . .
+
+# And calls over the last chorus, where the horns are silent.
+@pattern_write pattern="Tenor Calls" rows=128
+line Tenor at=00 once  .*12 E-5/60 G-5/68 A-5/70*2
+line Tenor at=10 once  === .*15
+line Tenor at=20 once  .*12 B-4/60 D-5/66 E-5/70*2
+line Tenor at=30 once  === .*15
+line Tenor at=40 once  .*12 G-5/68 A-5/6E C#6/78*2
+line Tenor at=50 once  A-5/70*2 === .*13
+line Tenor at=60 once  .*12 G-5/68 A#5/70 C-6/76*2
+line Tenor at=70 once  B-5/70*3 === .*12
+line Tenor.Articulation step=16 Plain Growl Plain Growl Plain Growl Plain Fall
+
+# ------------------------------------------------------------------------------------------------------- the organ, bridge
+
+@pattern_write pattern="Organ Bridge" rows=128
+line Organ at=00 once  G-4+B-4+C-5+E-5*13 === G-4+B-4+C-5+E-5 ===
+line Organ at=10 once  F#4+A-4+C-5+E-5*13 === F#4+A-4+C-5+E-5 ===
+line Organ at=20 once  G-4+B-4+C-5+E-5*10 === . E-4+A-4+C-5+G-5*3 ===
+line Organ at=30 once  F#4+A-4+C-5+E-5*13 === F#4+C-5+D-5+A-5 ===
+line Organ at=40 once  G-4+A#4+D-5+E-5*13 === G-4+A#4+D-5+E-5 ===
+line Organ at=50 once  G-4+C-5+E-5+A#5*13 === G-4+C-5+E-5+A#5 ===
+line Organ at=60 once  A-4+B-4+E-5+F#5*13 === A-4+B-4+E-5+F#5 ===
+line Organ at=70 once  A-4+D#5+F#5+D-6*14 === .
+line Organ."Rotary Speed" step=64 Slow Fast
+line Organ.Swell step=32 45%~ 65%~ 70%~ 100%~
+
+@pattern_write pattern="Organ End" rows=16
+line Organ once E-4+G#4+D-5+F#5*14 ===
+
+# ------------------------------------------------------------ the unison: one line for bass, keyboard and horns at once
+
+@pattern_write pattern=Unison rows=64
+line Hand at=00 once gate=1.5  E-4/74 . G-4/60 G#4/6C | . B-4/66 . D-5/6C | . E-5/76 . D-5/62 | B-4/66 . G-4/5C .
+line Hand at=10 once gate=1.5  E-4/70 . E-4/58 G-4/62 | . G#4/6C . B-4/66 | . D-5/70 . B-4/60 | D-5/68 . E-5/74 .
+line Hand at=20 once gate=1.5  E-4/76 . . E-4/70 | . . . . | D-5/74 . E-5/7C . | . . . .
+line Section.Articulation step=16 Accent Accent Accent Plain
+line Section.Voicing step=64 Octaves
+
+# ------------------------------------------------------------------------------------------------------------- the pocket
+# Every second sixteenth comes late by a hair, the same for all; the snare and the ghosts drift a little on their own.
+@pattern_edit pattern="Drums Intro" op=swing amount=56 step=1
+@pattern_edit pattern="Drums Verse" op=swing amount=56 step=1
+@pattern_edit pattern="Drums Verse Fill" op=swing amount=56 step=1
+@pattern_edit pattern="Drums Walk" op=swing amount=56 step=1
+@pattern_edit pattern="Drums Walk Fill" op=swing amount=56 step=1
+@pattern_edit pattern="Drums Chorus" op=swing amount=56 step=1
+@pattern_edit pattern="Drums Chorus Fill" op=swing amount=56 step=1
+@pattern_edit pattern="Drums Bridge" op=swing amount=56 step=1
+@pattern_edit pattern="Drums Bridge Climb" op=swing amount=56 step=1
+@pattern_edit pattern="Drums Riff" op=swing amount=56 step=1
+@pattern_edit pattern="Drums Riff Out" op=swing amount=56 step=1
+@pattern_edit pattern="Bass Verse" op=swing amount=56 step=1
+@pattern_edit pattern="Bass Walk" op=swing amount=56 step=1
+@pattern_edit pattern="Bass Chorus" op=swing amount=56 step=1
+@pattern_edit pattern="Bass Bridge" op=swing amount=56 step=1
+@pattern_edit pattern="Guitar Verse" op=swing amount=56 step=1
+@pattern_edit pattern="Guitar Answer" op=swing amount=56 step=1
+@pattern_edit pattern="Guitar Chorus" op=swing amount=56 step=1
+@pattern_edit pattern="Guitar Bridge" op=swing amount=56 step=1
+@pattern_edit pattern="Guitar Hits" op=swing amount=56 step=1
+@pattern_edit pattern="Clav Verse" op=swing amount=56 step=1
+@pattern_edit pattern="Clav Walk" op=swing amount=56 step=1
+@pattern_edit pattern="Clav Chorus" op=swing amount=56 step=1
+@pattern_edit pattern="Horns Turn" op=swing amount=56 step=1
+@pattern_edit pattern="Horns Turn Up" op=swing amount=56 step=1
+@pattern_edit pattern="Horns Chorus" op=swing amount=56 step=1
+@pattern_edit pattern="Horns Chorus Hot" op=swing amount=56 step=1
+@pattern_edit pattern="Horns Out" op=swing amount=56 step=1
+@pattern_edit pattern="Tenor Talk" op=swing amount=56 step=1
+@pattern_edit pattern="Tenor Calls" op=swing amount=56 step=1
+@pattern_edit pattern=Unison op=swing amount=56 step=1
+@pattern_edit pattern="Drums Intro" op=humanize amount=8 delay=14 columns=["Drums:2"]
+@pattern_edit pattern="Drums Intro" op=humanize amount=12 delay=6 columns=["Drums:3"]
+@pattern_edit pattern="Drums Verse" op=humanize amount=8 delay=14 columns=["Drums:2"]
+@pattern_edit pattern="Drums Verse" op=humanize amount=12 delay=6 columns=["Drums:3"]
+@pattern_edit pattern="Drums Verse Fill" op=humanize amount=8 delay=14 columns=["Drums:2"]
+@pattern_edit pattern="Drums Verse Fill" op=humanize amount=12 delay=6 columns=["Drums:3"]
+@pattern_edit pattern="Drums Walk" op=humanize amount=8 delay=14 columns=["Drums:2"]
+@pattern_edit pattern="Drums Walk" op=humanize amount=12 delay=6 columns=["Drums:3"]
+@pattern_edit pattern="Drums Walk Fill" op=humanize amount=8 delay=14 columns=["Drums:2"]
+@pattern_edit pattern="Drums Walk Fill" op=humanize amount=12 delay=6 columns=["Drums:3"]
+@pattern_edit pattern="Drums Chorus" op=humanize amount=8 delay=14 columns=["Drums:2"]
+@pattern_edit pattern="Drums Chorus" op=humanize amount=12 delay=6 columns=["Drums:3"]
+@pattern_edit pattern="Drums Chorus Fill" op=humanize amount=8 delay=14 columns=["Drums:2"]
+@pattern_edit pattern="Drums Chorus Fill" op=humanize amount=12 delay=6 columns=["Drums:3"]
+@pattern_edit pattern="Drums Bridge" op=humanize amount=8 delay=14 columns=["Drums:2"]
+@pattern_edit pattern="Drums Bridge" op=humanize amount=12 delay=6 columns=["Drums:3"]
+@pattern_edit pattern="Drums Bridge Climb" op=humanize amount=8 delay=14 columns=["Drums:2"]
+@pattern_edit pattern="Drums Bridge Climb" op=humanize amount=12 delay=6 columns=["Drums:3"]
+@pattern_edit pattern="Drums Riff" op=humanize amount=8 delay=14 columns=["Drums:2"]
+@pattern_edit pattern="Drums Riff" op=humanize amount=12 delay=6 columns=["Drums:3"]
+@pattern_edit pattern="Drums Riff Out" op=humanize amount=8 delay=14 columns=["Drums:2"]
+@pattern_edit pattern="Drums Riff Out" op=humanize amount=12 delay=6 columns=["Drums:3"]
+
+@sequence_write mode=all
+lane Drums
+  "Drums Intro", "Drums Verse", "Drums Verse Fill"
+  "Drums Verse", "Drums Verse Fill"
+  "Drums Chorus", "Drums Chorus Fill"
+  "Drums Walk", "Drums Walk Fill"
+  "Drums Bridge", "Drums Bridge Climb"
+  "Drums Riff"
+  "Drums Chorus", "Drums Chorus Fill"
+  "Drums Walk", "Drums Verse Fill" len=8 from=20, "Drums Riff Out", "Drums End"
+end
+lane Bass
+  at b5 "Bass Verse" x4
+  at b21 "Bass Chorus"
+  at b29 "Bass Walk" x2
+  at b37 "Bass Bridge"
+  at b49 "Bass Chorus"
+  at b57 "Bass Walk", "Bass Verse" len=8 from=20
+  at b65 "Bass End"
+end
+lane Guitar
+  at b9 "Guitar Verse" x3
+  at b21 "Guitar Chorus"
+  at b29 "Guitar Answer" x2
+  at b37 "Guitar Bridge", "Guitar Hits"
+  at b49 "Guitar Chorus", "Guitar Verse", "Guitar Hits" len=16
+  at b65 "Guitar End"
+end
+lane Clav
+  at b13 "Clav Verse" x2
+  at b21 "Clav Chorus", "Clav Walk" x2
+  at b49 "Clav Chorus", "Clav Verse", "Clav Walk" len=8
+  at b65 "Clav End"
+end
+lane Horns
+  at b13 "Horns Turn", "Horns Turn Up", "Horns Chorus"
+  at b49 "Horns Chorus Hot", "Horns Out" x2
+  at b65 "Horns End"
+end
+lane Tenor
+  at b29 "Tenor Talk"
+  at b49 "Tenor Calls"
+end
+lane Organ
+  at b37 "Organ Bridge"
+  at b65 "Organ End"
+end
+lane Unison
+  at b45 Unison
+  at b63 Unison len=8
+end
+
+# ----------------------------------------------------------------------------------------- the knob, the throws, the desk
+
+@modulation_set source=Grease.Heat value=0%
+Clav."Preamp Drive" 0%=45% 50%=60% 100%=85%
+Guitar."Black Panel: Drive" 0%=30% 100%=60%
+Organ.Drive 0%=30% 30%=60% 100%=80%
+
+@automation_write target=Grease.Heat points="b1=0% hold b21=30% hold b29=10% hold b37=0% b45=40% b49=35% b57=100% hold b65=60%"
+
+@automation_write target="Kit -> Echo" points="b1=off hold b4+3.5=-8dB hold b5=off hold b20+3.5=-8dB hold b21=off hold b36+3=-8dB hold b37=off hold b48+3.75=-6dB hold b49=off"
+
+@automation_write target="Section -> Echo" points="b1=off hold b16+3=-6dB hold b17=off hold b28+2=-6dB hold b29=off hold b56+2=-6dB hold b57=off hold b65=-4dB"
