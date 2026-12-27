@@ -34,7 +34,7 @@ Under type=Raver sound="Hollow Square" to="Desk gain=-10dB"
 Siren type=Raver sound="Air Raid" to="Duck gain=-6dB, Echo gain=-10dB"
 Duck type=Strip High-pass="24 dB" "High-pass Freq"=170Hz "Compressor On"=On "Detector Source"=Key Threshold=-30dB Ratio=4 Attack=0.5ms Release=90ms to="Desk gain=2.5dB"
 Echo type=Dubwise sound="Stereo Eighth" to="Desk gain=-6dB"
-Hall type=Dubwise sound="Great Plate" "Steel Plate: Decay"=2.4s to="Desk gain=-8dB"
+Hall type=Dubwise sound="Great Plate" "Steel Plate: Decay"=2.8s to="Desk gain=2dB"
 Desk type=Strip sound="Rave Master" Ratio=1.5 Make-up=1dB "Colour Drive"=5dB "Limiter Drive"=8dB to=Master
 
 @cable_set
@@ -48,6 +48,7 @@ Lead -> Hall gain=-16dB
 Hoover -> Echo gain=off
 Box -> Hall gain=off
 Crew -> Hall gain=-20dB
+Hoover -> Hall gain=off
 
 
 # ---- The kick ---------------------------------------------------------------------------------------------------
@@ -59,7 +60,7 @@ Crew -> Hall gain=-20dB
 @instrument_set machine=Hammer layers=[{"sample":"Box Kick","gain":36,"clip":"hard","level":-4,"root":"A-2"},{"sample":"Box Kick","gain":36,"clip":"hard","level":-16,"root":"A-2","tune":12.1},{"wave":"click","level":-14}] envelopes={"pitch":{"points":[[0,42],[0.012,24],[0.045,8],[0.085,1],[0.12,0]]},"volume":{"points":[[0,1],[0.24,1],[0.32,0]]}} new_note=cut scope=all
 @instrument_set machine=Tick layers=[{"wave":"kick","level":0}] new_note=cut scope=all
 @machine_set
-Hammer Filter=Off Sustain=100% Velocity=35%
+Hammer Filter=Off Decay=260ms Sustain=100% Velocity=35%
 Tick Filter=Off Decay=45ms Sustain=0% Velocity=30%
 # The drum machine now plays its hats and claps, with a little of the machine's age on it.
 Box Grit=30% Humanize=30% Room=6% "Pad 1 Decay"=100%
@@ -138,7 +139,19 @@ hits Fist D=D-3/7F C=C-3/7F at=70 to=80 D...D...C...C.C.
 @pattern_write pattern="Last Blow" rows=32
 row: Fist | Riff
 00: D-2 .. 7F | D-5 .. 7F
-0C: | ===
+0C: | ... .. .. .. .. E04
+0D: | ... .. .. .. .. E06
+0E: | ... .. .. .. .. E08
+0F: | ... .. .. .. .. E0A
+10: | ... .. .. .. .. E0C
+11: | ... .. .. .. .. E0C
+12: | ... .. .. .. .. E0C
+13: | ... .. .. .. .. E0C
+14: | ... .. .. .. .. E0C
+15: | ... .. .. .. .. E0C
+16: | ... .. .. .. .. E0C
+17: | ... .. .. .. .. E0C
+18: | ===
 
 # ---- The drum machine: open hat between the kicks, closed hat around it, claps -------------------------------------
 
@@ -263,7 +276,7 @@ line Lead:2 step=2 to=40  F-5/60 . F-5/48 E-5/50 D-5/58 D-5/44 C-5/50 . | D-5/5A
 line Lead:2 step=2 at=40  F-5/62 . F-5/4A E-5/52 D-5/58 D-5/44 F-5/54 . | A#5/66*3 A#5/4C F-5/58*2 A-5/54 . | A#5/62 . A-5/58 . G-5/56 . D-5/4C G-5/52 | E-5/5E*2 E-5/4C G-5/54 A-5/66*3 ===
 
 @pattern_write pattern="Siren" rows=64
-line Siren step=30 once D-5/70 ===
+line Siren step=60 once D-5/70 ===
 
 # ---- What plays when ---------------------------------------------------------------------------------------------------
 
@@ -281,6 +294,7 @@ at b17 Crash
 at b33 Ride, Crash
 at b57 "Snare Rise"
 at b65 Crash, Ride, Break x2, Ride
+at b113 Crash len=8
 end
 lane Fills
 at b16 "Fill In"
@@ -315,31 +329,37 @@ end
 Hoover.Cutoff 0%=350Hz 60%=4200Hz 100%=9000Hz
 Hoover."Distortion Drive" 0%=2dB 60%=14dB 100%=26dB
 Echo."Tape Echo: Repeats" 0%=20% 60%=35% 100%=62%
-@automation_write target=Furnace.Heat points="b1=0% b9=5% b17=60% hold b31=60% b33=85% b34=60% hold b45=60% b49=100% hold b57=30% hold b73=55% b81=100% hold b85=65% b89=100% hold b97=70% b105=0% hold b113=70% hold"
+@automation_write target=Furnace.Heat points="b1=0% b9=5% b17=60% hold b31=60% b33=85% b34=60% hold b45=60% b49=100% hold b57=30% hold b73=55% b81=100% hold b85=65% b89=100% hold b97=70% b105=0% hold b113=90% hold"
 
 # The kick is beaten into shape: the plain drum machine at bar 1, more of it with every bar, the hammer at bar 17, and back at the end. The knob
-# has three rules: the gain into the sampler's clipping, the boost of the middle, and the clipping behind it.
+# has five rules: the gain into the sampler's clipping, the boost of the middle, the clipping behind it, how loud that
+# leaves the kick, and how long its tail is held.
 @modulation_set source=Furnace.Forge value=100%
 Hammer.Gain 0%=-28dB 50%=-14dB 100%=0dB
 Anvil."High Mid Gain" 0%=1dB 60%=8dB 100%=16dB
 Anvil."Colour Drive" 0%=0dB 50%=12dB 100%=36dB
+Anvil."Output Gain" 0%=-1dB 50%=1dB 100%=8dB
+Hammer.Sustain 0%=25% 50%=70% 100%=100%
 @automation_write target=Furnace.Forge points="b1=0% b9=18% b16=50% hold b17=100% hold b105=100% b112=15% hold b113=100% hold"
 
 # The hand on the master: how hard the whole song leans on the limiter.
-@automation_write target=Desk."Limiter Drive" points="b1=6dB b16=4dB hold b17=9dB hold b49=4dB hold b61=4dB b64=5.5dB hold b65=9dB hold"
+@automation_write target=Desk."Limiter Drive" points="b1=6dB b16=4dB hold b17=10.5dB hold b49=4dB hold b61=4dB b64=5.5dB hold b65=10.5dB hold b105=9dB b112=4dB hold b113=8dB hold"
 
 # Throws and floods: cables drawn over time.
-@automation_write target="Anvil -> Hall" points="b1=off hold b48+2=-8dB hold b49=off hold b80+3=-12dB hold b81=off hold b113=-3dB hold"
+@automation_write target="Anvil -> Hall" points="b1=off hold b48+2=-6dB hold b49=off hold b80+3=-10dB hold b81=off hold b113=2dB hold"
+@automation_write target="Hall -> Desk" points="b1=2dB hold b113=9dB hold"
+@automation_write target="Hoover -> Hall" points="b1=off hold b113=-2dB hold"
+@automation_write target="Crew -> Hall" points="b1=-20dB hold b113=-6dB hold"
 @automation_write target="Anvil -> Desk" points="b1=-8dB hold b65=-6.5dB hold b97=-8dB hold b113=-6dB hold"
+@automation_write target="Box -> Desk" points="b1=2dB b16=4dB hold b17=6dB hold b105=6dB b112=2dB"
 @automation_write target="Box -> Hall" points="b1=off hold b36+3=-6dB hold b37=off hold b40+3=-4dB hold b41=off hold b68+3=-6dB hold b69=off hold b72+3=-4dB hold b73=off hold b88+3=-5dB hold b89=off hold b96+3=-3dB hold b97=off"
 @automation_write target="Lead -> Duck" points="b33=-3dB hold b49=-13dB hold b57=-14dB b64=-10dB hold b65=2dB hold"
 @automation_write target="Rail -> Desk" points="b1=1dB hold b57=-3dB hold b65=1dB hold"
 @automation_write target="Lead -> Echo" points="b1=-18dB hold b48=-6dB hold b49=-14dB b57=-9dB b64+2=-3dB hold b65=-20dB hold b72+2=-6dB hold b73=-20dB hold b80+2=-4dB hold b81=off"
-@automation_write target="Lead -> Hall" points="b1=-20dB hold b49=-11dB b57=-13dB b65=-20dB hold"
-@automation_write target="Hoover -> Echo" points="b1=off hold b9=-8dB b17=off hold b24+2=-8dB hold b25=off hold b48=-6dB hold b49=off hold b88+2=-6dB hold b89=off hold b97=-16dB b105=-6dB hold b113=-3dB hold"
+@automation_write target="Lead -> Hall" points="b1=-20dB hold b49=-16dB b57=-18dB b65=-24dB hold"
+@automation_write target="Hoover -> Echo" points="b1=off hold b9=-8dB b17=off hold b24+2=-8dB hold b25=off hold b48=-6dB hold b49=off hold b88+2=-6dB hold b89=off hold b97=-16dB b105=-6dB hold b113=0dB hold"
 
 @song_set markers="b1 Slipway\nb17 Hammer\nb33 Claps\nb49 Harbour\nb65 \"Low Hammer\"\nb81 Riot\nb97 \"Tide Out\""
 
-# ---- Numbers, and the sound file: renders/hammer-harbour.wav next to this script ----------------------------------------
-@measure each=section tail=4
+# ---- The sound file: renders/hammer-harbour.wav next to this script. Its answer has the numbers of the whole song --------
 @render file=hammer-harbour.wav tail=4 overwrite=true

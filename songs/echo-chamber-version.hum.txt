@@ -13,7 +13,7 @@
 # --- the desk, from the back to the front -------------------------------------------------------------------------
 
 @machine_add
-Desk type=Strip sound="Dub Master" "High Mid Gain"=1.5dB "High Gain"=2.5dB "Limiter Drive"=4.8dB "Limiter Release"=70ms to=Master
+Desk type=Strip sound="Dub Master" "High Mid Gain"=1.5dB "High Gain"=2.5dB "Limiter Drive"=5dB "Limiter Release"=70ms to=Master
 Tank type=Dubwise sound="Kicked Tank" to="Desk gain=-7dB"
 Echo type=Dubwise sound="Echo Chamber" "Tape Echo: Time"=1/8. "Tape Echo: Width"=100% "Spring Tank: On"=Off to="Desk gain=-3dB, Tank gain=-14dB"
 "Drum Desk" type=Strip High-pass="24 dB" "High-pass Freq"=20Hz "Filter Resonance"=30% "Compressor On"=On Threshold=-26dB Ratio=4 Attack=5ms Release=140ms Make-up=8dB "Compressor Mix"=80% "Colour On"=On "Colour Drive"=8dB "High Mid Freq"=3000Hz "High Mid Gain"=2.5dB "High Freq"=8000Hz "High Gain"=4dB "Limiter On"=On "Limiter Drive"=4dB Ceiling=-8.5dB "Limiter Release"=50ms to="Desk gain=5dB"
@@ -26,8 +26,8 @@ Rim type=Pads sound="One Drop" "Pad 2 Level"=2dB Grit=30% to="Drum Desk gain=0dB
 Bass type=Roots sound="Heavyweight (Round)" "Big Knob: Low Pass"=1300Hz "Strings Brightness"=55% "Pickup Tone"=45% to="Bass Desk"
 Skank type=Offbeat sound="Rub-a-Dub (Worn)" "Chord Keys"="As played" to="Guitar Desk gain=0dB, Echo gain=off, Tank gain=-20dB"
 Organ type=Bubble sound="The Bubble" "16'"=2 "Low Cut"=300Hz Velocity=45% to="Desk gain=-6dB pan=0.35, Echo gain=off"
-Horns type=Horns sound="Dread Octaves" to="Desk gain=-7.5dB, Echo gain=off, Tank gain=-20dB"
-Bone type=Horns sound="Faraway Trombone" to="Desk gain=-11dB pan=0.15, Echo gain=-12dB, Tank gain=-14dB"
+Horns type=Horns sound="Dread Octaves" to="Desk gain=-6dB, Echo gain=off, Tank gain=-20dB"
+Bone type=Horns sound="Faraway Trombone" to="Desk gain=-10dB pan=0.15, Echo gain=-12dB, Tank gain=-14dB"
 Stab type=Bubble sound="Dub Stab" to="Desk gain=-18dB pan=0.3, Echo gain=-8dB, Tank gain=-16dB"
 Siren type=Raver sound="Dub Siren" to="Echo gain=-14dB, Tank gain=-20dB"
 
@@ -259,7 +259,7 @@ line Organ step=1  . D-4+G-4/50/SC4 A#4+D-5+G-5/6C/SC5 D-4+G-4/44/SC4 . D-4+G-4/
 line Organ step=1  . D#4+G-4/50/SC4 A#4+D#5+G-5/6C/SC5 D#4+G-4/44/SC4 . D#4+G-4/54/SC4 A#4+D#5+G-5/72/SC5 D#4+G-4/48/SC4 | . C-4+F-4/4C/SC4 A-4+C-5+F-5/68/SC5 C-4+F-4/46/SC4 . C-4+F-4/56/SC4 A-4+C-5+F-5/74/SC5 C-4+F-4/4A/SC4 | . D-4+G-4/50/SC4 A#4+D-5+G-5/6C/SC5 D-4+G-4/44/SC4 . D-4+G-4/54/SC4 A#4+D-5+G-5/70/SC5 D-4+G-4/48/SC4 | . D-4+G-4/4C/SC4 A#4+D-5+G-5/6A/SC5 D-4+G-4/44/SC4 . D-4+G-4/56/SC4 A#4+D-5+G-5/74/SC5 .
 
 @pattern_write pattern="Stab Once" rows=32
-line Stab gate=2 once at=02  G-4+A#4+D-5+F-5/72
+line Stab step=1 once at=02  G-4+A#4+D-5+F-5/72 . . . ===
 
 @pattern_edit pattern="Bubble One" op=swing amount=58 step=1
 @pattern_edit pattern="Bubble One" op=humanize amount=8 delay=8 seed=2
@@ -327,6 +327,16 @@ row: Horns
 1C: A-5 .. 7A
 1F: ===
 
+# the breath under the phrases: they start soft, lean on the long note and let it go
+@pattern_write pattern="Call"
+curve Horns.Breath 0C=70% 10=100% smooth 13=85% 14=100% 17=70%
+@pattern_write pattern="Tune One"
+curve Horns.Breath 00=68% 06=80% 08=100% smooth 0A=74% 0C=96% smooth 10=82% 13=100% 15=72% 17=70% 18=98% smooth 1D=66%
+@pattern_write pattern="Tune Two"
+curve Horns.Breath 00=68% 06=78% 0A=92% 0D=100% smooth 0F=72% 10=100% smooth 14=80% 17=70% 18=96% 1C=84% 1F=62%
+@pattern_write pattern="Tune Last"
+curve Horns.Breath 00=70% 06=88% 0A=100% smooth 0E=82% 10=78% 14=74% 18=88% 1C=100% 1F=92%
+
 # the trombone sings over the second part
 @pattern_write pattern="Bone One" rows=32
 row: Bone
@@ -385,6 +395,15 @@ row: Bone
 1B: A#4 .. 50
 1C: A-4 .. 62
 1E: F#4 .. 6A
+
+@pattern_write pattern="Bone One"
+curve Bone.Breath 00=70% 04=80% 07=100% smooth 0B=72% 10=82% 14=100% smooth 18=66% 1C=80% 1F=74%
+@pattern_write pattern="Bone Two"
+curve Bone.Breath 00=82% 04=100% smooth 08=90% 0C=72% 10=78% 13=94% 18=80% 1A=92% 1E=60%
+@pattern_write pattern="Bone Three"
+curve Bone.Breath 00=68% 06=84% 09=100% smooth 0B=74% 10=80% 14=84% 17=100% smooth 19=70% 1F=82%
+@pattern_write pattern="Bone Four"
+curve Bone.Breath 00=84% 04=88% 08=100% smooth 0C=76% 10=82% 15=100% smooth 18=68% 1C=80% 1F=94%
 
 @pattern_edit pattern="Bone Three" op=swing amount=57 step=1
 @pattern_edit pattern="Bone Four" op=swing amount=57 step=1
@@ -452,7 +471,7 @@ at b37 "Bone Answer" x3
 @automation_write target="Echo -> Desk" points="b1=-3dB hold b43=-3dB b43+3=3dB b45=4dB hold"
 
 # the call comes back in the version, near for three notes and then only far away
-@automation_write target="Horns -> Desk" points="b1=-7.5dB hold b17+3.4=-22dB hold b19=-7.5dB hold"
+@automation_write target="Horns -> Desk" points="b1=-6dB hold b17+3.4=-22dB hold b19=-6dB hold"
 
 # one knob for the tape: more repeats, darker and more worn, each by its own rule
 @modulation_set source=Smoke.Depth value=20%
@@ -461,7 +480,7 @@ Echo."Big Knob: Low Pass" 0%=6000Hz 50%=3600Hz 100%=1500Hz
 Echo."Tape Echo: Wear" 0%=35% 100%=80%
 Tank."Spring Tank: Decay" 0%=2.6s 100%=5.5s
 
-@automation_write target=Smoke.Depth points="b1=40% hold b2=40% b3=75% b5=15% hold b12+2=15% b13=85% b14+2=70% b15=30% b16+3=65% b17+2=30% b18=70% b19=70% b20+3=85% b21+3=55% b22+3=70% b24=60% b25=80% b26+3=60% b28=90% b29+2=25% b33=25% b35=70% b36+3=60% b37+3=20% hold b42=20% b43=80% b44=94% b45=88%"
+@automation_write target=Smoke.Depth points="b1=40% hold b2=40% b3=75% b5=15% hold b12+2=15% b13=85% b14+2=70% b15=30% b16+3=65% b17+2=30% b18=70% b19=70% b20+3=85% b21+3=55% b22+3=70% b24=60% b25=80% b26+3=60% b28=90% b29+2=25% b33=25% b35=70% b36+3=60% b37+3=20% hold b42=20% b43=80% b44=94% b44+2=88% b45=50%"
 
 # the drums are thinned out by the high-pass until only their edges are left, and drop back on the fill
 @automation_write target="Drum Desk"."High-pass Freq" points="b1=420Hz hold b2=420Hz b2+3.9=20Hz hold b25=20Hz b26=70Hz b27+2=700Hz b28+1.9=2200Hz hold b28+2=20Hz hold"
