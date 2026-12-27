@@ -188,7 +188,7 @@ impl ArrangeView {
             Cmd::Louder | Cmd::Softer | Cmd::FadeIn | Cmd::FadeOut | Cmd::Reverse => plays(true),
             Cmd::Paste => !self.held.is_empty(),
             Cmd::RangeToSample | Cmd::RangeToFile => self.mark.is_some() || song.loop_on,
-            Cmd::SongToSample | Cmd::SongToFile => edit::song_end(song) > 0.0,
+            Cmd::SongToSample | Cmd::SongToFile => song.length() > 0.0,
             Cmd::RemoveLane | Cmd::RenameLane | Cmd::MuteLane | Cmd::SoloLane => lane.is_some(),
             Cmd::NextEnvelope | Cmd::HideEnvelope => lane.is_some_and(|lane| !lane.envelopes.is_empty()),
             Cmd::RemoveEnvelope | Cmd::SetPoint | Cmd::Shape => {

@@ -1,6 +1,6 @@
 //! Time running right: a row for each lane, as on a tape-style workstation.
 
-use crate::chrome::Scene;
+use crate::chrome::{Name, Scene};
 use crate::edit;
 use crate::layout::Slot;
 use crate::pictures::{draw_envelope, draw_notes, draw_wave, Sound};
@@ -11,23 +11,23 @@ use hum_screen::{Color, Rect, Screen};
 use hum_song::{AudioClip, Clip, ClipContent, Lane};
 
 impl ArrangeView {
-    pub(crate) fn draw_across(&mut self, scene: &Scene, link: &mut dyn Link, screen: &mut Screen) {
+    pub(crate) fn draw_across(&mut self, scene: &Scene, link: &mut dyn Link, screen: &mut Screen, names: &mut Vec<Name>) {
         let (song, layout, theme) = (scene.song, scene.layout, scene.theme);
-        let body = layout.body_px();
-        let cell = (layout.px_of(scene.beat), layout.px_of(scene.beat + self.step.beats(song)));
+        let body = layout.lanes_px();
+        let from = layout.px_of(scene.beat);
+        let cell = Rect { x: from, w: (layout.px_of(scene.beat + self.step.beats(song)) - from).max(2), ..body };
         screen.clipped(body, |screen| {
-            screen.fill_rect(Rect::new(cell.0, body.y, (cell.1 - cell.0).max(2), body.h), theme.cursor_row());
             self.draw_grid(scene, screen);
+            screen.fill_rect(cell, theme.cursor_row());
         });
         for slot in &layout.slots {
             let lane = &song.lanes[slot.index];
-            screen.clipped(layout.px(slot.clips), |screen| self.draw_lane(scene, link, screen, slot, lane));
             let row = layout.px(slot.clips);
+            screen.clipped(row, |screen| self.draw_lane(scene, link, screen, slot, lane, names));
             screen.hline(row.x, row.bottom() - 1, row.w, theme.grid);
         }
-        self.draw_ruler(scene, screen);
         screen.clipped(body, |screen| {
-            let end = edit::song_end(song);
+            let end = song.length();
             if end > 0.0 {
                 screen.vline(layout.px_of(end), body.y, body.h, theme.dim);
             }
@@ -38,18 +38,21 @@ impl ArrangeView {
             }
             if let Some(slot) = scene.lane.and_then(|id| layout.slot(id)) {
                 let lane = layout.px(slot.clips);
-                screen.rect(Rect::new(cell.0, lane.y, (cell.1 - cell.0).max(2) + 1, lane.h - 1), theme.accent);
+                let cursor = Rect { y: lane.y, w: cell.w + 1, h: lane.h - 1, ..cell };
+                screen.rect(cursor, theme.accent);
+                screen.rect(Rect::new(cursor.x + 1, cursor.y + 1, cursor.w - 2, cursor.h - 2), theme.accent);
             }
             if let Some(at) = scene.playing {
                 screen.vline(layout.px_of(at), body.y, body.h, theme.live);
             }
         });
+        self.draw_ruler(scene, screen, cell);
     }
 
     /// Lines for the rows of the grid, beats and bars, as far as they are not too close.
     fn draw_grid(&self, scene: &Scene, screen: &mut Screen) {
         let (song, layout, theme) = (scene.song, scene.layout, scene.theme);
-        let body = layout.body_px();
+        let body = layout.lanes_px();
         let bar = edit::bar(song);
         let mut lines = |every: f64, color: Color, least: f64| {
             if every * layout.px_per_beat >= least {
@@ -68,12 +71,13 @@ impl ArrangeView {
     }
 
     /// Bars above the lanes, the markers above the bars, and the loop between both.
-    fn draw_ruler(&self, scene: &Scene, screen: &mut Screen) {
+    fn draw_ruler(&self, scene: &Scene, screen: &mut Screen, cell: Rect) {
         let (song, layout, theme) = (scene.song, scene.layout, scene.theme);
         let (ruler, bar) = (layout.px(layout.ruler), edit::bar(song));
         let line = ruler.h / 2;
         screen.fill_cells(layout.ruler, ' ', theme.text, theme.panel);
         screen.clipped(ruler, |screen| {
+            screen.fill_rect(Rect { y: ruler.y + line, h: line, ..cell }, theme.selection());
             let numbers = coarse_bars(bar * layout.px_per_beat, 48.0) * bar;
             let mut at = (layout.from / numbers).floor() * numbers;
             while at < layout.from + layout.span() {
@@ -107,7 +111,9 @@ impl ArrangeView {
         });
     }
 
-    fn draw_lane(&mut self, scene: &Scene, link: &mut dyn Link, screen: &mut Screen, slot: &Slot, lane: &Lane) {
+    fn draw_lane(
+        &mut self, scene: &Scene, link: &mut dyn Link, screen: &mut Screen, slot: &Slot, lane: &Lane, names: &mut Vec<Name>,
+    ) {
         let (layout, theme) = (scene.layout, scene.theme);
         if let Some(mark) = self.mark.filter(|_| scene.marked_lanes.contains(&lane.id)) {
             let (from, to) = (layout.px_of(mark.from), layout.px_of(mark.to));
@@ -117,10 +123,15 @@ impl ArrangeView {
         let silent = !scene.sounds(lane);
         let mut clips: Vec<&Clip> = lane.clips.iter().collect();
         clips.sort_by(|a, b| a.start.total_cmp(&b.start));
-        for clip in clips {
+        for (i, clip) in clips.iter().enumerate() {
             let place = layout.box_of(slot, clip.start, clip.length);
             if !place.intersect(screen.clip()).is_empty() {
-                self.draw_clip(scene, link, screen, clip, place, silent);
+                let mut name = self.draw_clip(scene, link, screen, clip, place, silent);
+                // One that begins later may lie over it.
+                let until = clips.get(i + 1).map_or(i32::MAX, |next| layout.px_of(next.start)).min(place.right());
+                name.room.w = until - 2 - name.room.x;
+                name.room = name.room.intersect(screen.clip());
+                names.push(name);
             }
         }
         for envelope in lane.envelopes.iter().filter(|envelope| envelope.shown) {
@@ -129,14 +140,14 @@ impl ArrangeView {
         }
     }
 
-    fn draw_clip(&mut self, scene: &Scene, link: &mut dyn Link, screen: &mut Screen, clip: &Clip, place: Rect, silent: bool) {
+    fn draw_clip(&mut self, scene: &Scene, link: &mut dyn Link, screen: &mut Screen, clip: &Clip, place: Rect, silent: bool) -> Name {
         let (song, layout, theme) = (scene.song, scene.layout, scene.theme);
-        let (chosen, quiet) = (scene.chosen.contains(&clip.id), silent || clip.muted);
+        let (picked, here, quiet) = (scene.picked.contains(&clip.id), scene.chosen.contains(&clip.id), silent || clip.muted);
         let picture = layout.picture_of(place);
         let dim = |color: Color| if quiet { theme.background.mix(color, 0.35) } else { color };
-        screen.fill_rect(place, if chosen { theme.selection() } else { theme.panel });
+        screen.fill_rect(place, if picked { theme.selection() } else { theme.panel });
         if picture.y > place.y {
-            screen.fill_rect(Rect { h: picture.y - place.y, ..place }, if chosen { theme.accent } else { theme.raised });
+            screen.fill_rect(Rect { h: picture.y - place.y, ..place }, if picked { theme.accent } else { theme.raised });
         }
         match &clip.content {
             ClipContent::Pattern { pattern, first_row } => {
@@ -155,18 +166,17 @@ impl ArrangeView {
             }
             ClipContent::Audio(audio) => self.draw_sound(scene, link, screen, clip, audio, (place, picture), dim(theme.audio)),
         }
-        screen.rect(place, if chosen { theme.accent } else { theme.grid });
+        screen.rect(place, if here { theme.accent } else { theme.grid });
         let (number, name) = words::clip(song, clip);
         let x = place.x.max(screen.clip().x) + 4;
-        let ink = match (chosen && picture.y > place.y, quiet) {
+        let ink = match (picked && picture.y > place.y, quiet) {
             (true, _) => theme.on_accent,
+            _ if here => theme.accent,
             (_, true) => theme.dim,
             _ => theme.text,
         };
         let state = if clip.muted { "  mute" } else { "" };
-        screen.clipped(Rect { w: place.w - 2, ..place }, |screen| {
-            screen.print_px(x, place.y, &format!("{number} {name}{state}"), ink, Color::NONE);
-        });
+        Name { room: place, x, text: format!("{number} {name}{state}"), ink }
     }
 
     fn draw_sound(
@@ -174,10 +184,9 @@ impl ArrangeView {
         (place, picture): (Rect, Rect), color: Color,
     ) {
         let (song, layout, theme) = (scene.song, scene.layout, scene.theme);
-        let px = |seconds: f64| (edit::beats(song, seconds) * layout.px_per_beat).round() as i32;
-        if let (Some(peaks), Some(sample)) = (link.peaks(audio.sample), song.sample(audio.sample)) {
-            let per_px = edit::seconds(song, 1.0 / layout.px_per_beat);
-            let sound = Sound { audio, peaks: &peaks, rate: f64::from(sample.rate), length: edit::seconds(song, clip.length), per_px };
+        let px = |seconds: f64| (clip.length * seconds / edit::lasts(song, clip) * layout.px_per_beat).round() as i32;
+        let peaks = link.peaks(audio.sample);
+        if let Some(sound) = peaks.as_ref().and_then(|peaks| Sound::new(song, clip, audio, peaks, layout.px_per_beat)) {
             screen.clipped(place, |screen| draw_wave(screen, &sound, picture, true, color));
         }
         let (top, bottom) = (picture.y + 1, picture.bottom() - 2);

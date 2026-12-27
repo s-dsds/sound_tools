@@ -36,7 +36,7 @@ impl Columns {
             machine: (start[1], wide(machine)),
             kind: (start[2], wide(kind)),
             transpose: (transpose, 4),
-            level: (transpose + 6, wide(level)),
+            level: (transpose + 6, (level - 1).max(0)),
         }
     }
 }

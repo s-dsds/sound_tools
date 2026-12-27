@@ -48,6 +48,7 @@ pub struct Settings {
     pub crossfade: f64,
     /// Catches the last [`Settings::hold_beats`] and repeats them.
     pub hold: bool,
+    /// Shortened while holding, only the beginning of what was caught repeats.
     pub hold_beats: f64,
     /// How long the caught piece takes, 1 being its own length; its pitch stays.
     pub stretch: f64,

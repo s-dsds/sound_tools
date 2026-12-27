@@ -113,7 +113,7 @@ impl Drag {
                 let (start, end) = lead()?;
                 let into = matches!(self.grab, Grab::FadeIn(_));
                 let beats = if into { self.now.beat - start } else { end - self.now.beat };
-                let fade = edit::seconds(song, beats.max(0.0));
+                let fade = edit::seconds(song, if into { start } else { self.now.beat }, beats.max(0.0));
                 edit::each_sound(song, &[*id], |_, audio, whole| match into {
                     true => audio.fade_in = fade.min(whole - audio.fade_out),
                     false => audio.fade_out = fade.min(whole - audio.fade_in),
