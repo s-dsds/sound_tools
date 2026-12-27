@@ -29,6 +29,8 @@ struct State {
     entries: Vec<Entry>,
     /// What the application does not want to hear, whether it is there or not.
     refused: Vec<SourceId>,
+    /// The same by name, for those that nobody has seen yet.
+    left_out: Vec<String>,
 }
 
 pub struct Input {
@@ -53,7 +55,7 @@ impl Input {
         let port = seq.create_port("in", capability::WRITE | capability::SUBSCRIBE_WRITE, clock.as_ref().map(|c| c.queue))?;
         // Before looking at who is there, so that nobody can slip in between.
         seq.connect(port, ffi::ANNOUNCE)?;
-        let mut state = State { seq, port, entries: Vec::new(), refused: Vec::new() };
+        let mut state = State { seq, port, entries: Vec::new(), refused: Vec::new(), left_out: config.left_out.clone() };
         state.look(|_| true);
         let state = Arc::new(Mutex::new(state));
 
@@ -86,7 +88,9 @@ impl Input {
         }
         entry.source.connected = connected;
         state.refused.retain(|refused| *refused != id);
-        if !connected {
+        if connected {
+            state.left_out.retain(|name| *name != entry.source.name);
+        } else {
             state.refused.push(id);
         }
         Ok(())
@@ -191,8 +195,10 @@ impl State {
                 continue;
             }
             let id = new_id(&port, |id| self.entries.iter().any(|e| e.source.id == id));
-            let connected = !self.refused.contains(&id) && self.seq.connect(self.port, port.address).is_ok();
-            self.entries.push(Entry { source: Source { id, name: display_name(&port), connected }, port });
+            let name = display_name(&port);
+            let wanted = !self.refused.contains(&id) && !self.left_out.contains(&name);
+            let connected = wanted && self.seq.connect(self.port, port.address).is_ok();
+            self.entries.push(Entry { source: Source { id, name, connected }, port });
             changed = true;
         }
         changed

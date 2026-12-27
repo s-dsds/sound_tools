@@ -21,13 +21,14 @@ pub(crate) struct Devices {
 }
 
 impl Devices {
-    /// Starts to listen to every device. The events come out of the receiver. None if that was done before.
-    pub fn open(&mut self) -> Result<Option<MidiReceiver>, String> {
+    /// Starts to listen to every device but those with a name in `left_out`. The events come out of the receiver.
+    /// None if that was done before.
+    pub fn open(&mut self, left_out: &[String]) -> Result<Option<MidiReceiver>, String> {
         if self.input.as_ref().is_some_and(MidiInput::is_listening) {
             return Ok(None);
         }
         let changed = self.changed.clone();
-        let config = MidiInputConfig { name: "Hum".to_owned(), ..MidiInputConfig::default() };
+        let config = MidiInputConfig { name: "Hum".to_owned(), left_out: left_out.to_vec(), ..MidiInputConfig::default() };
         let (input, receiver) = MidiInput::open(config, move |_| changed.store(true, Relaxed)).map_err(|error| error.to_string())?;
         self.input = Some(input);
         self.changed.store(true, Relaxed);
