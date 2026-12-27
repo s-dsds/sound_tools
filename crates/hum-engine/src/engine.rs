@@ -130,7 +130,7 @@ impl Engine {
     }
 
     fn send(&mut self, machine: MachineId, kind: EventKind) {
-        self.rack.order(Order::Send { machine, kind });
+        self.rack.order(Order::Send { machine, kind, live: true });
     }
 }
 
@@ -227,7 +227,7 @@ impl Link for Engine {
         self.settle();
         self.started = true;
         match what {
-            Play::Song { from } => self.rack.order(Order::PlaySong { from }),
+            Play::Song { from } => self.rack.play_song(from),
             Play::Pattern { pattern, from_row, looped } => self.rack.play_pattern(pattern, from_row, looped),
         }
     }
@@ -239,7 +239,7 @@ impl Link for Engine {
     }
 
     fn seek(&mut self, beat: f64) {
-        self.rack.order(Order::Seek(beat));
+        self.rack.seek(beat);
         self.settle();
     }
 
