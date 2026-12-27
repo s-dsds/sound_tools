@@ -32,6 +32,7 @@
 
 mod background;
 mod card;
+mod cores;
 mod devices;
 mod editors;
 mod engine;

@@ -261,6 +261,31 @@ mod tests {
     }
 
     #[test]
+    fn whichever_thread_does_audio_work_is_the_audio_thread_for_as_long_as_it_does_and_no_other_is() {
+        let shared = Shared::new();
+        assert!(shared.on_main_thread() && !on_audio_thread());
+        // As when a plugin is processed by another thread in each block.
+        for _ in 0..3 {
+            std::thread::scope(|scope| {
+                let worker = scope.spawn(|| {
+                    assert!(!on_audio_thread() && !shared.on_main_thread());
+                    let work = AudioWork::begin();
+                    let during = (on_audio_thread(), shared.on_main_thread());
+                    drop(work);
+                    (during, on_audio_thread())
+                });
+                assert_eq!(worker.join().unwrap(), ((true, false), false));
+            });
+            assert!(shared.on_main_thread() && !on_audio_thread(), "what a worker does is not this thread's");
+        }
+        // An export on the main thread: it is the audio thread meanwhile.
+        let work = AudioWork::begin();
+        assert!(on_audio_thread() && !shared.on_main_thread());
+        drop(work);
+        assert!(shared.on_main_thread());
+    }
+
+    #[test]
     fn long_messages_are_cut_between_characters() {
         let line = LogLine::new(LogLevel::Info, &"é".repeat(200));
         assert_eq!(line.text(), "é".repeat(120));

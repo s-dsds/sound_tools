@@ -1,6 +1,7 @@
 //! A plan with everything it needs to run. Made on the main thread, run on the audio thread, dropped on the main
 //! thread.
 
+use crate::levels::Levels;
 use crate::meter::{NodeMeter, Peaks};
 use crate::notes::NoteWire;
 use crate::ramp::Ramp;
@@ -26,6 +27,8 @@ pub(crate) struct Stage {
     pub gone_wires: Box<[usize]>,
     pub gone_notes: Box<[usize]>,
     pub other_master: bool,
+    /// Which nodes may run at the same time.
+    pub levels: Levels,
 }
 
 pub(crate) struct Node {
@@ -73,6 +76,11 @@ pub(crate) struct Body {
     /// Something in its sound was not a number.
     pub broken: bool,
     pub spent: Duration,
+    /// For the main thread, from the present piece: what the device sent, and that it began to fail or to make
+    /// what is not a number. Kept here until all nodes have run, so that the messages have one order.
+    pub told: EventList,
+    pub tell_failed: bool,
+    pub tell_broken: bool,
     pub meter: Arc<NodeMeter>,
     /// Output ports with a tap.
     pub tapped: Box<[bool]>,
@@ -147,6 +155,7 @@ impl Stage {
             gone_wires: Box::default(),
             gone_notes: Box::default(),
             other_master: false,
+            levels: Levels::default(),
         }
     }
 
@@ -194,7 +203,12 @@ impl Stage {
         let nodes: Box<[Node]> = plan.nodes.iter().enumerate().map(node).collect();
         let wires: Box<[Wire]> = plan.audio.iter().map(wire).collect();
         let notes: Box<[NoteWire]> = plan.notes.iter().map(note).collect();
+        let heard = nodes.iter().enumerate().flat_map(|(to, node)| {
+            let sound = wires[node.wires.clone()].iter().map(|wire| wire.from);
+            sound.chain(notes[node.notes.clone()].iter().map(|wire| wire.from)).map(move |from| (from, to))
+        });
         Self {
+            levels: Levels::new(nodes.len(), heard),
             master: place[&plan.master],
             node_at: sorted(nodes.iter().map(|node| node.id)),
             wire_at: sorted(wires.iter().map(|wire| wire.key)),
@@ -303,6 +317,9 @@ impl Body {
             failing: false,
             broken: false,
             spent: Duration::ZERO,
+            told: EventList::with_capacity(settings.events),
+            tell_failed: false,
+            tell_broken: false,
             meter,
             tapped: vec![false; outputs].into(),
         }
