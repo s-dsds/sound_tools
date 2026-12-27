@@ -1,18 +1,39 @@
 //! The arrangement (F11): lanes of pattern clips, audio clips and envelopes, in two orientations.
+//!
+//! * `edit`: the changes of a song, as plain functions.
+//! * `layout`: which pixels show which time and which lane.
+//! * `state`: the cursor, what is marked and picked.
+//! * `commands`: the table of commands with their keys; `run`, `sound` and `lines` carry them out.
+//! * `keys`, `mouse`, `drag`: what the user does.
+//! * `down`, `across`, `pictures`, `chrome`: drawing.
+//! * `ask`, `details`: menus, lists, prompts and the form for a clip's numbers.
 
-use hum_screen::input::KeyEvent;
-use hum_screen::{Align, Cells, Color, Screen};
+mod across;
+mod ask;
+mod chrome;
+mod commands;
+mod details;
+mod down;
+mod drag;
+mod edit;
+mod grid;
+mod keys;
+mod layout;
+mod lines;
+mod mouse;
+mod pictures;
+mod run;
+mod sound;
+mod state;
+#[cfg(test)]
+mod tests;
+mod words;
+
+use hum_link::Play;
+use hum_screen::input::{KeyEvent, MouseEvent};
+use hum_screen::{Cells, Screen};
 use hum_ui::{Ctx, HelpLine, View};
-
-/// The arrangement, vertical or horizontal as the session says.
-#[derive(Default)]
-pub struct ArrangeView {}
-
-impl ArrangeView {
-    pub fn new() -> Self {
-        Self::default()
-    }
-}
+pub use state::ArrangeView;
 
 impl View for ArrangeView {
     fn title(&self) -> &'static str {
@@ -20,14 +41,45 @@ impl View for ArrangeView {
     }
 
     fn draw(&mut self, ctx: &mut Ctx, screen: &mut Screen, area: Cells) {
-        screen.print_in(area.line(area.row + area.rows / 2), Align::Center, "Arrangement: not built yet", ctx.theme.dim, Color::NONE);
+        self.settle(ctx);
+        self.paint(ctx, screen, area);
     }
 
-    fn key(&mut self, _ctx: &mut Ctx, _event: &KeyEvent) -> bool {
-        false
+    fn key(&mut self, ctx: &mut Ctx, event: &KeyEvent) -> bool {
+        self.settle(ctx);
+        self.on_key(ctx, event)
+    }
+
+    fn mouse(&mut self, ctx: &mut Ctx, event: &MouseEvent, area: Cells) -> bool {
+        self.settle(ctx);
+        self.on_mouse(ctx, event, area)
     }
 
     fn help(&self) -> Vec<HelpLine> {
-        Vec::new()
+        commands::help(self.across)
+    }
+
+    fn enter(&mut self, _ctx: &mut Ctx) {
+        self.reveal = true;
+    }
+
+    fn leave(&mut self, _ctx: &mut Ctx) {
+        self.drag = None;
+        self.ask = None;
+        self.typed = None;
+    }
+
+    fn captures_keys(&self) -> bool {
+        self.ask.is_some()
+    }
+
+    fn play_from_cursor(&self, ctx: &Ctx) -> Option<Play> {
+        Some(Play::Song { from: ctx.session.beat })
+    }
+
+    fn lively(&self, ctx: &Ctx) -> bool {
+        // The engine can only be asked by one who may change it; a song that plays is drawn again anyway.
+        let _ = ctx;
+        self.playing
     }
 }
