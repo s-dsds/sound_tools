@@ -42,7 +42,7 @@ hits Kit:4 O=A#3/50 ..............O. ................
 # ---------------------------------------------------------------- the machines
 
 @machine_add
-Desk type=Strip sound="Rave Master" "Limiter Drive"=10.8dB Ceiling=-1.5dB to=Master
+Desk type=Strip sound="Rave Master" "Limiter Drive"=12.5dB Ceiling=-1.5dB to=Master
 DrumBus type=Strip sound="Drum Bus" Threshold=-12dB to="Desk gain=-2dB"
 BreakEQ type=Strip High-pass="24 dB" "High-pass Freq"=130Hz Low-pass="24 dB" "Low-pass Freq"=18000Hz to="DrumBus gain=-1dB"
 Duck type=Strip sound="Bass Ducked by Key" Threshold=-24dB to="Desk gain=-4.5dB"
@@ -444,6 +444,9 @@ lane Climb: at b49 "Climb One", at b53 "Climb Two", at b65 "Climb One" x2
 
 # The break comes in from far away.
 @automation_write target=BreakEQ."Low-pass Freq" points="b1=450Hz b9=450Hz smooth b17=18000Hz hold b45=600Hz smooth b49=5000Hz hold b57=18000Hz hold b85=18000Hz smooth b89=700Hz"
+
+# The climbing line leads the build-up and steps back behind the second drop.
+@automation_write target="Climb -> Desk" points="b1=-20dB hold b65=-25dB"
 
 # In the build-up the break comes back thin and thinner, and leaves a hole before the drop.
 @automation_write target=BreakEQ."High-pass Freq" points="b1=130Hz hold b49=250Hz smooth b56+3=2200Hz hold b57=130Hz"
