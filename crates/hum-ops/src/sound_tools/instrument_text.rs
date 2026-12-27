@@ -1,12 +1,12 @@
 //! A sampler instrument as text.
 
 use super::args::short;
-use super::instrument::{numbers, of_layer, picked};
+use super::instrument::{filter_word, numbers, of_layer, picked};
 use crate::deed::sampler::{self, keys_of};
 use crate::measure::words;
 use crate::Workspace;
 use hum_song::{MachineId, Note};
-use layers_engine::{Clip, Envelope, Layer, Loop, LoopMode, Quality, Source, State, Trigger, Unit};
+use layers_engine::{Clip, Envelope, Envelopes, Layer, Loop, LoopMode, Quality, Source, State, Trigger, Unit, PARAMS};
 
 fn note(key: u8) -> String {
     Note::Key(key.min(119)).to_string()
@@ -39,14 +39,29 @@ pub(super) fn describe(ws: &Workspace, id: MachineId) -> String {
     if state.instrument.layers.is_empty() {
         lines.push("  no layers: it is silent".to_owned());
     }
+    lines.extend(turned(&state).map(|settings| format!("  parameters that are turned: {settings}")));
     let envelopes = &state.instrument.envelopes;
-    let all = [("volume", &envelopes.volume, ""), ("pan", &envelopes.pan, ""), ("pitch", &envelopes.pitch, " semitones"), ("filter", &envelopes.filter, " octaves")];
-    lines.extend(all.into_iter().filter(|(_, envelope, _)| envelope.on).map(|(name, envelope, unit)| format!("  {name} envelope: {}", curve(envelope, unit))));
+    lines.extend(drawn(envelopes).into_iter().map(|line| format!("  {line}")));
     if envelopes.fade_out > 0.0 {
         let unit = if envelopes.fade_unit == Unit::Beats { "beats" } else { "s" };
         lines.push(format!("  fades out over {} {unit} once the key is up", envelopes.fade_out));
     }
     lines.join("\n")
+}
+
+/// The parameters that are not as they are by default, for a filter or a short decay that nobody remembers explains
+/// much. How new notes behave has a line of its own.
+fn turned(state: &State) -> Option<String> {
+    let own_line = |key: &str| key.starts_with("new_note");
+    let all = PARAMS.iter().enumerate().filter(|(index, param)| !own_line(param.spec.key) && state.value(*index) != param.spec.default);
+    let words: Vec<String> = all.map(|(index, param)| format!("{} {}", param.spec.name, param.spec.text(state.value(index)))).collect();
+    (!words.is_empty()).then(|| words.join(", "))
+}
+
+/// A line for each envelope that is on.
+fn drawn(envelopes: &Envelopes) -> Vec<String> {
+    let all = [("volume", &envelopes.volume, ""), ("pan", &envelopes.pan, ""), ("pitch", &envelopes.pitch, " semitones"), ("filter", &envelopes.filter, " octaves")];
+    all.into_iter().filter(|(_, envelope, _)| envelope.on).map(|(name, envelope, unit)| format!("{name} envelope: {}", curve(envelope, unit))).collect()
 }
 
 fn new_note(state: &State) -> String {
@@ -106,6 +121,18 @@ fn line(ws: &Workspace, layer: &Layer) -> String {
     }
     if layer.stretch.on {
         parts.push(format!("stretched, speed {}, cycles of {} ms", layer.stretch.speed, layer.stretch.cycle));
+    }
+    if layer.key_tracking != 1.0 {
+        parts.push(format!("tracking {}", layer.key_tracking));
+    }
+    if let Some(adsr) = &layer.adsr {
+        parts.push(format!("its own attack {} s, decay {} s, sustain {}, release {} s", adsr.attack, adsr.decay, adsr.sustain, adsr.release));
+    }
+    if let Some(filter) = &layer.filter {
+        parts.push(format!("its own filter {} at {} Hz, resonance {}, drive {} dB", filter_word(filter.kind), filter.cutoff, filter.resonance, filter.drive));
+    }
+    if let Some(envelopes) = &layer.envelopes {
+        parts.push(format!("its own {}", drawn(envelopes).join(" and ")));
     }
     let quality = match layer.quality {
         Quality::Stepped => "stepped",

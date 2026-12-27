@@ -8,18 +8,24 @@ use crate::deed::sampler::{self, check_count};
 use crate::toolbox::{Effect, Reply, Tool};
 use crate::Workspace;
 use hum_song::{Machine, MachineId, Note, Sample, SampleId, Song};
-use layers_engine::{Clip, Envelope, Instrument, Layer, Loop, LoopMode, Pick, Point, Quality, Source, State, Trigger, Unit, Wave};
+use layers_engine::{Adsr, Clip, Envelope, Envelopes, Filter, FilterKind, Instrument, Layer, Loop, LoopMode, Pick, Point, Quality, Source, State, Trigger, Unit, Wave};
 use serde_json::{json, Value};
 use std::path::Path;
 
 /// What a layer can be told, besides which one it is.
-const LAYER: [&str; 23] = [
+const LAYER: [&str; 27] = [
     "sample", "wave", "name", "keys", "velocity", "root", "tune", "gain", "clip", "level", "pan", "start", "end", "reverse", "loop", "sustain_loop",
-    "slices", "one_shot", "quality", "stretch", "choke", "output", "mute",
+    "slices", "one_shot", "quality", "stretch", "choke", "output", "mute", "tracking", "adsr", "filter", "envelopes",
 ];
 const NEW_NOTES: [&str; 4] = ["cut", "continue", "off", "fade"];
 const SCOPES: [&str; 4] = ["key", "layer", "channel", "all"];
-const HEAD: [&str; 12] = ["machine", "rename", "layers", "add", "change", "remove", "kit", "from_key", "envelopes", "fade_out", "new_note", "scope"];
+const HEAD: [&str; 13] =
+    ["machine", "rename", "layers", "add", "change", "remove", "kit", "from_key", "pick", "envelopes", "fade_out", "new_note", "scope"];
+const PICKS: [&str; 3] = ["all", "turn", "random"];
+const FILTERS: [(&str, FilterKind); 7] = [
+    ("off", FilterKind::Off), ("low12", FilterKind::Low12), ("low24", FilterKind::Low24), ("high12", FilterKind::High12),
+    ("high24", FilterKind::High24), ("band12", FilterKind::Band12), ("band24", FilterKind::Band24),
+];
 
 pub(super) fn tool() -> Tool {
     let layer = json!({"type": "array", "items": {"type": "object"}, "maxItems": 16});
@@ -41,7 +47,10 @@ pub(super) fn tool() -> Tool {
                       (times, or \"slice 3\"); reverse; loop: \"sample\" (as the sample has it), \"off\", or {from, to, mode: forward or pingpong, crossfade \
                       in ms}; sustain_loop: the same, only while the key is held; slices: true, false or the key of the first one; one_shot: \
                       play to the end whatever the key does; quality: stepped (gritty when low), linear, cubic, sinc; stretch: {speed, cycle in \
-                      ms, crossfade 0 to 1, keep_time} or \"off\"; choke: layers of the same number silence each other; output 1 to 8; mute.\n\
+                      ms, crossfade 0 to 1, keep_time} or \"off\"; choke: layers of the same number silence each other; output 1 to 8; mute; \
+                      tracking: 1, or 0 for the same pitch on all keys. Of its own instead of the instrument's: adsr: {attack, decay, sustain, \
+                      release} in seconds, sustain 0 to 1; filter: {kind: low12, low24, high12, high24, band12, band24, cutoff in Hz, resonance \
+                      0 to 1, drive in dB, velocity: octaves darker when soft}; envelopes: as below. \"off\" takes each away.\n\
                       Example: {\"machine\": \"Stab\", \"layers\": [{\"sample\": \"Stab\", \"gain\": 6}, {\"sample\": \"Stab\", \"tune\": 0.1, \"pan\": 0.4}], \
                       \"envelopes\": {\"volume\": {\"points\": [[0, 1], [0.4, 0]]}}, \"new_note\": \"fade\"}"
             .to_owned(),
@@ -54,6 +63,7 @@ pub(super) fn tool() -> Tool {
             "remove": {"type": "array", "items": {"type": ["integer", "string"]}, "description": "Layers to take out, by number or name"},
             "kit": {"type": "array", "items": {"type": "string"}, "maxItems": 16, "description": "Samples to add, each on its own key"},
             "from_key": {"type": "string", "default": "C-3", "description": "Key of the first sample of the kit"},
+            "pick": {"type": "string", "enum": PICKS, "description": "Which of the layers that fit a note play: all, one in turn, or one at random: for hits that are never twice the same"},
             "envelopes": {"type": "object", "additionalProperties": false, "description": "volume (0 to 1), pan (-1 to 1), pitch (semitones), filter (octaves): each \"off\" or {points: [[time, value, bend], ...], unit: \"seconds\" or \"beats\", sustain: point number, or [first, last] to repeat while held, loop: [first, last]}. Points count from 1; bend -1 to 1",
                 "properties": {"volume": {}, "pan": {}, "pitch": {}, "filter": {}}},
             "fade_out": {"type": "number", "description": "Seconds a note takes to fade once its key is up, 0 for not at all"},
@@ -178,17 +188,16 @@ fn change(ws: &Workspace, state: &mut State, args: &Args) -> Result<Vec<String>,
     }
     state.instrument.layers = layers;
 
+    if let Some(word) = args.word("pick", &PICKS)? {
+        state.instrument.pick = match word {
+            "turn" => Pick::Turn,
+            "random" => Pick::Random,
+            _ => Pick::All,
+        };
+        done.push(format!("pick: {word}"));
+    }
     if let Some(value) = args.get("envelopes") {
-        let args = Args::new(value, &["volume", "pan", "pitch", "filter"])?;
-        let envelopes = &mut state.instrument.envelopes;
-        for (name, envelope) in
-            [("volume", &mut envelopes.volume), ("pan", &mut envelopes.pan), ("pitch", &mut envelopes.pitch), ("filter", &mut envelopes.filter)]
-        {
-            if let Some(value) = args.get(name) {
-                *envelope = envelope_of(value, envelope, name)?;
-                done.push(format!("{name} envelope {}", if envelope.on { "set" } else { "off" }));
-            }
-        }
+        done.extend(set_envelopes(&mut state.instrument.envelopes, value)?);
     }
     if let Some(seconds) = args.number_in("fade_out", 0.0, 120.0)? {
         (state.instrument.envelopes.fade_out, state.instrument.envelopes.fade_unit) = (seconds as f32, Unit::Seconds);
@@ -202,6 +211,68 @@ fn change(ws: &Workspace, state: &mut State, args: &Args) -> Result<Vec<String>,
         }
     }
     Ok(done)
+}
+
+/// Says what became of each that is named.
+fn set_envelopes(envelopes: &mut Envelopes, value: &Value) -> Result<Vec<String>, String> {
+    let args = Args::new(value, &["volume", "pan", "pitch", "filter"])?;
+    let mut done = Vec::new();
+    for (name, envelope) in
+        [("volume", &mut envelopes.volume), ("pan", &mut envelopes.pan), ("pitch", &mut envelopes.pitch), ("filter", &mut envelopes.filter)]
+    {
+        if let Some(value) = args.get(name) {
+            *envelope = envelope_of(value, envelope, name)?;
+            done.push(format!("{name} envelope {}", if envelope.on { "set" } else { "off" }));
+        }
+    }
+    Ok(done)
+}
+
+fn is_off(value: &Value) -> bool {
+    *value == Value::Bool(false) || value.as_str().is_some_and(|word| word.trim().eq_ignore_ascii_case("off"))
+}
+
+/// What a layer has of its own in place of the instrument's: the plain envelope, the filter, the drawn envelopes.
+fn set_own(layer: &mut Layer, args: &Args) -> Result<(), String> {
+    match args.get("adsr") {
+        None => {}
+        Some(value) if is_off(value) => layer.adsr = None,
+        Some(value) => {
+            let args = Args::new(value, &["attack", "decay", "sustain", "release"]).map_err(|why| format!("In \"adsr\": {why}"))?;
+            let adsr = layer.adsr.get_or_insert_with(Adsr::default);
+            for (name, place, most) in
+                [("attack", &mut adsr.attack, 10.0), ("decay", &mut adsr.decay, 20.0), ("sustain", &mut adsr.sustain, 1.0), ("release", &mut adsr.release, 20.0)]
+            {
+                *place = args.number_in(name, 0.0, most)?.unwrap_or(f64::from(*place)) as f32;
+            }
+        }
+    }
+    match args.get("filter") {
+        None => {}
+        Some(value) if is_off(value) => layer.filter = None,
+        Some(value) => {
+            let args = Args::new(value, &["kind", "cutoff", "resonance", "drive", "velocity"]).map_err(|why| format!("In \"filter\": {why}"))?;
+            let fresh = Filter { kind: FilterKind::Low12, ..Filter::default() };
+            let filter = layer.filter.get_or_insert(fresh);
+            if let Some(word) = args.word("kind", &FILTERS.map(|kind| kind.0))? {
+                filter.kind = FILTERS.iter().find(|kind| kind.0 == word).map_or(FilterKind::Off, |kind| kind.1);
+            }
+            for (name, place, [least, most]) in [
+                ("cutoff", &mut filter.cutoff, [20.0, 20_000.0]), ("resonance", &mut filter.resonance, [0.0, 1.0]),
+                ("drive", &mut filter.drive, [0.0, 36.0]), ("velocity", &mut filter.velocity, [-8.0, 8.0]),
+            ] {
+                *place = args.number_in(name, least, most)?.unwrap_or(f64::from(*place)) as f32;
+            }
+        }
+    }
+    match args.get("envelopes") {
+        None => {}
+        Some(value) if is_off(value) => layer.envelopes = None,
+        Some(value) => {
+            set_envelopes(layer.envelopes.get_or_insert_with(Envelopes::default), value)?;
+        }
+    }
+    Ok(())
 }
 
 /// By its number from 1, or by its name.
@@ -351,6 +422,10 @@ fn set(ws: &Workspace, layer: &mut Layer, args: &Args) -> Result<(), String> {
             stretch.keep_time = args.flag("keep_time")?.unwrap_or(stretch.keep_time);
         }
     }
+    if let Some(tracking) = args.number_in("tracking", -2.0, 2.0)? {
+        layer.key_tracking = tracking as f32;
+    }
+    set_own(layer, args)?;
     if let Some(choke) = args.whole("choke", 0, 16)? {
         layer.choke = choke as u8;
     }
@@ -458,6 +533,10 @@ fn envelope_of(value: &Value, old: &Envelope, name: &str) -> Result<Envelope, St
     }
     envelope.sanitize(low, high);
     Ok(envelope)
+}
+
+pub(super) fn filter_word(kind: FilterKind) -> &'static str {
+    FILTERS.iter().find(|known| known.1 == kind).map_or("off", |known| known.0)
 }
 
 /// So that a rack of samples that are picked in turn can be told from a stack.

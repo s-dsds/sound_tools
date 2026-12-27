@@ -1,5 +1,6 @@
 //! The open song, its undo history and the engine that plays it.
 
+use crate::measure::Memory;
 use crate::pool::Places;
 use hum_link::Link;
 use hum_song::Song;
@@ -28,6 +29,8 @@ pub struct Workspace {
     pub path: Option<PathBuf>,
     /// The folders for sounds and songs, as the program gave them.
     pub places: Places,
+    /// What the tools have heard of its machines.
+    pub(crate) memory: Memory,
     /// The song as it is on disk, to know whether there is something to save.
     saved: Arc<Song>,
     last_edit: Option<(Instant, bool)>,
@@ -38,7 +41,7 @@ impl Workspace {
     pub fn new(mut link: Box<dyn Link>) -> Self {
         let song = Arc::new(Song::new());
         link.set_song(&song);
-        Self { saved: song.clone(), song, undo: Vec::new(), redo: Vec::new(), link, path: None, places: Places::default(), last_edit: None }
+        Self { saved: song.clone(), song, undo: Vec::new(), redo: Vec::new(), link, path: None, places: Places::default(), memory: Memory::default(), last_edit: None }
     }
 
     pub fn song(&self) -> &Arc<Song> {

@@ -6,7 +6,7 @@ use super::{cut, names};
 use crate::deed::render::{render_song, sound_of};
 use crate::measure::parts::{alone, reaches, sections, sources_of, voices, Section, Voice};
 use crate::measure::repeats::{bars, count, longest};
-use crate::measure::{words, Report, BANDS, OCTAVES};
+use crate::measure::{words, Question, Report, BANDS, OCTAVES};
 use crate::toolbox::{Effect, Reply, Tool};
 use crate::Workspace;
 use hum_link::Point;
@@ -14,6 +14,7 @@ use hum_song::MachineId;
 use sample_ops::{edit, Sound};
 use serde_json::{json, Value};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 /// Columns of a picture over time.
 const COLUMNS: usize = 64;
@@ -30,6 +31,7 @@ pub(super) fn tool() -> Tool {
     all.insert("each".into(), json!({"type": "string", "enum": ["none", "machine", "section"], "default": "none",
         "description": "machine: every machine by itself too, which takes a render for each. section: the balance of every section too"}));
     all.insert("machines".into(), json!({"type": "array", "items": {"type": "string"}, "description": "With each: machine, only these"}));
+    all.insert("within".into(), json!({"type": "number", "minimum": 1, "description": "With each: machine, seconds after which no further machine is begun (one always is), for a client that does not wait longer; the answer names those that are left, and the same call again goes on with them"}));
     Tool {
         name: "measure",
         title: "Listen in numbers",
@@ -50,8 +52,9 @@ pub(super) fn tool() -> Tool {
 }
 
 fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
-    let args = Args::new(arguments, &[&ARGS[..], &["each", "machines"]].concat())?;
+    let args = Args::new(arguments, &[&ARGS[..], &["each", "machines", "within"]].concat())?;
     let each = args.word("each", &["none", "machine", "section"])?.unwrap_or("none");
+    let until = args.number_in("within", 1.0, 1e6)?.map(|seconds| Instant::now() + Duration::from_secs_f64(seconds));
     ws.capture_quietly();
     let listen = Listen::parse(ws.song(), &args, 3.0)?;
     let only = args.list("machines").unwrap_or_default();
@@ -70,7 +73,7 @@ fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
     }
     drop(sound);
     if each == "machine" || !only.is_empty() {
-        lines.extend(by_machine(ws, &listen, &report, &only, &mut warnings)?);
+        lines.extend(by_machine(ws, &listen, &report, &only, until, &mut warnings)?);
     } else if listen.point != Point::Master {
         lines.push(format!("partials  {}", report.partials(5)));
     }
@@ -216,7 +219,7 @@ fn by_section(listen: &Listen, report: &Report, sound: &Sound, full: bool, warni
 /// One machine, listened to alone.
 struct Heard {
     voice: Voice,
-    report: Report,
+    report: Arc<Report>,
     /// As it goes into the mix: with the gain of its cable.
     loudness: Option<f64>,
 }
@@ -226,6 +229,7 @@ fn by_machine(
     listen: &Listen,
     mix: &Report,
     only: &[MachineId],
+    until: Option<Instant>,
     warnings: &mut Vec<String>,
 ) -> Result<Vec<String>, String> {
     let song = listen.song.clone();
@@ -234,7 +238,10 @@ fn by_machine(
     wanted.retain(|voice| !voice.muted || !only.is_empty());
     let left_out = wanted.len().saturating_sub(MACHINES);
     wanted.truncate(MACHINES);
+    let pattern = if let crate::RenderWhat::Pattern(id) = listen.what { Some(id) } else { None };
     let mut heard = Vec::new();
+    let mut later: Vec<String> = Vec::new();
+    let mut fresh = false;
     for voice in wanted {
         let mut small = alone(&song, voice.machine);
         if let Some(machine) = small.machine_mut(voice.machine) {
@@ -246,15 +253,28 @@ fn by_machine(
             true => listen.what.clone(),
             false => crate::RenderWhat::Range { from: listen.from, to: listen.to },
         };
-        let sound = sound_of(render_song(ws, Arc::new(small), &what, point, listen.tail, None, &mut |_| true)?)?;
-        let report = Report::of(&sound);
+        let question = Question::new(&small, point, pattern, (listen.from, listen.to, listen.tail));
+        let report = match ws.memory.recall(&question) {
+            Some(report) => report,
+            // One is always done, or a song that takes long as a whole would never get to its machines.
+            None if fresh && until.is_some_and(|until| Instant::now() >= until) => {
+                later.push(voice.name);
+                continue;
+            }
+            None => {
+                let sound = sound_of(render_song(ws, Arc::new(small), &what, point, listen.tail, None, &mut |_| true)?)?;
+                let report = Arc::new(Report::of(&sound));
+                ws.memory.keep(question, report.clone());
+                fresh = true;
+                report
+            }
+        };
         let loudness = report.loudness.integrated().map(|loudness| loudness + voice.gain.unwrap_or(0.0));
         heard.push(Heard { voice, report, loudness });
     }
 
     let mut lines = vec!["machines  alone, loudness with the gain of the cable; full block: its own loudest".to_owned()];
     let width = heard.iter().map(|one| one.voice.name.chars().count()).max().unwrap_or(0).min(24);
-    let pattern = if let crate::RenderWhat::Pattern(id) = listen.what { Some(id) } else { None };
     for one in &heard {
         let name = &one.voice.name;
         if one.report.is_silent() {
@@ -272,6 +292,9 @@ fn by_machine(
     }
     if !muted.is_empty() {
         lines.push(format!("  muted: {}", muted.join(", ")));
+    }
+    if !later.is_empty() {
+        lines.push(format!("  not yet: {}. The time was up; the same call again goes on with them", later.join(", ")));
     }
     if left_out > 0 {
         lines.push(format!("  {left_out} more machines were left out: name them in \"machines\""));

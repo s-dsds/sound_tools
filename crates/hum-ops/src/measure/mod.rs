@@ -8,12 +8,14 @@
 //! * [`Grid`]: ten bands in short steps, from which come silences and machines in each other's way.
 //! * [`repeats`]: which bars are the same, by what is written in them: noise and slow wobbles never sound twice alike.
 //! * [`parts`]: the sections of a song and its machines one by one.
+//! * [`Memory`]: what machines sounded like the last time, so that a mix is measured faster the second time.
 //! * [`Report`]: all of that for one sound, as text and as warnings.
 //!
 //! Levels are in dB below a full-scale sine, which reads 0 dB; a tone at -20 dB reads -20 in its band.
 
 mod grid;
 mod loudness;
+mod memory;
 pub mod parts;
 mod peak;
 pub mod repeats;
@@ -23,6 +25,7 @@ pub mod words;
 
 pub use grid::{Grid, OCTAVES};
 pub use loudness::Loudness;
+pub use memory::{Memory, Question};
 pub use peak::Peaks;
 pub use report::Report;
 pub use spectrum::{note_name, Partial, Spectrum, BANDS};
