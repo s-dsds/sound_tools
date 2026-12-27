@@ -35,18 +35,26 @@ pub struct Wire {
     pub id: CableId,
     pub from: (f32, f32),
     pub to: (f32, f32),
+    /// Where its arrow is: in the middle, or where no box and no other arrow covers it.
+    pub arrow: (f32, f32),
 }
 
 impl Wire {
-    pub fn middle(&self) -> (f32, f32) {
-        ((self.from.0 + self.to.0) / 2.0, (self.from.1 + self.to.1) / 2.0)
+    fn new(id: CableId, from: (f32, f32), to: (f32, f32)) -> Self {
+        let wire = Self { id, from, to, arrow: from };
+        Self { arrow: wire.at(0.5), ..wire }
+    }
+
+    /// A share of the way.
+    pub fn at(&self, t: f32) -> (f32, f32) {
+        (self.from.0 + (self.to.0 - self.from.0) * t, self.from.1 + (self.to.1 - self.from.1) * t)
     }
 
     pub fn length(&self) -> f32 {
         (self.to.0 - self.from.0).hypot(self.to.1 - self.from.1)
     }
 
-    fn distance(&self, x: f32, y: f32) -> f32 {
+    pub fn distance(&self, x: f32, y: f32) -> f32 {
         let (dx, dy) = (self.to.0 - self.from.0, self.to.1 - self.from.1);
         let square = dx * dx + dy * dy;
         let t = if square > 0.0 { (((x - self.from.0) * dx + (y - self.from.1) * dy) / square).clamp(0.0, 1.0) } else { 0.0 };
@@ -134,7 +142,25 @@ impl Plane {
             let aside = (before as f32 - (all - 1) as f32 / 2.0) * APART * if self.small { 0.6 } else { 1.0 };
             wires.push(self.wire(cable, from, to, aside));
         }
+        self.place_arrows(song, &mut wires);
         wires
+    }
+
+    fn place_arrows(&self, song: &Song, wires: &mut [Wire]) {
+        let mut taken: Vec<Rect> = song.machines.iter().map(|m| self.outline(m.place).inset(-3)).collect();
+        for wire in wires {
+            // From the middle to both ends, as long as there is room beside the end.
+            let steps = (0..29).map(|i| 0.5 + if i % 2 == 0 { -0.03 } else { 0.03 } * ((i + 1) / 2) as f32);
+            let free = steps.map(|t| wire.at(t)).find(|at| taken.iter().all(|t| t.intersect(self.mark(*at)).is_empty()));
+            wire.arrow = free.unwrap_or(wire.arrow);
+            taken.push(self.mark(wire.arrow));
+        }
+    }
+
+    /// What the arrow and the words beside it cover.
+    fn mark(&self, at: (f32, f32)) -> Rect {
+        let (x, y) = (at.0 as i32, at.1 as i32);
+        if self.small { Rect::new(x - 5, y - 5, 11, 11) } else { Rect::new(x - 9, y - 9, 56, 19) }
     }
 
     fn wire(&self, cable: &Cable, from: &Machine, to: &Machine, aside: f32) -> Wire {
@@ -144,7 +170,7 @@ impl Plane {
         if cable.from == cable.to {
             // From itself to itself: a short line over its upper right corner.
             let right = a.right() as f32;
-            return Wire { id: cable.id, from: (right - 40.0 + aside, a.y as f32 - 20.0), to: (right - 8.0 + aside, a.y as f32) };
+            return Wire::new(cable.id, (right - 40.0 + aside, a.y as f32 - 20.0), (right - 8.0 + aside, a.y as f32));
         }
         // Aside is counted the same way for both directions, or two cables that go there and back would cover each other.
         let turn = if cable.from < cable.to { 1.0 } else { -1.0 };
@@ -153,7 +179,7 @@ impl Plane {
         let shift = (-dy / length * aside * turn, dx / length * aside * turn);
         p = (p.0 + shift.0, p.1 + shift.1);
         q = (q.0 + shift.0, q.1 + shift.1);
-        Wire { id: cable.id, from: leave(a, p, q), to: leave(b, q, p) }
+        Wire::new(cable.id, leave(a, p, q), leave(b, q, p))
     }
 
     /// What is under a pixel. Boxes lie on the cables, and later boxes on earlier ones.
@@ -170,7 +196,7 @@ impl Plane {
         let nearest = wires.iter().map(|wire| (wire.distance(x, y), wire)).min_by(|a, b| a.0.total_cmp(&b.0));
         match nearest.filter(|(distance, _)| *distance <= REACH) {
             Some((_, wire)) => {
-                let (mx, my) = wire.middle();
+                let (mx, my) = wire.arrow;
                 Hit::Cable { cable: wire.id, arrow: (x - mx).hypot(y - my) <= 12.0 }
             }
             None => Hit::Ground,
@@ -179,7 +205,7 @@ impl Plane {
 }
 
 /// Where the line from `p` inside a rectangle to `q` leaves it.
-fn leave(rect: Rect, p: (f32, f32), q: (f32, f32)) -> (f32, f32) {
+pub fn leave(rect: Rect, p: (f32, f32), q: (f32, f32)) -> (f32, f32) {
     let (dx, dy) = (q.0 - p.0, q.1 - p.1);
     let side = |at: f32, d: f32, low: i32, high: i32| match d {
         d if d > 0.0 => (high as f32 - at) / d,
@@ -274,18 +300,18 @@ mod tests {
         let mut song = Song::new();
         let master = song.master().id;
         song.machine_mut(master).unwrap().place = (40, 20);
-        let tape = graph::add_own(&mut song, MachineKind::Tape, (40, 4)).unwrap();
-        let hub = graph::add_own(&mut song, MachineKind::NoteHub, (4, 20)).unwrap();
-        let knobs = graph::add_own(&mut song, MachineKind::Macro, (80, 21)).unwrap();
+        let tape = song.add_machine("", MachineKind::Tape, (40, 4)).unwrap();
+        let hub = song.add_machine("", MachineKind::NoteHub, (4, 20)).unwrap();
+        let knobs = song.add_machine("", MachineKind::Macro, (80, 21)).unwrap();
         (song, [master, tape, hub, knobs])
     }
 
     #[test]
     fn a_click_near_the_line_finds_the_cable_and_one_beside_it_does_not() {
         let (mut song, [master, tape, ..]) = song();
-        let id = graph::connect(&mut song, tape, master, graph::plain_audio()).unwrap();
+        let id = song.connect(tape, master, graph::plain_audio()).unwrap();
         let plane = plane();
-        let (x, y) = plane.wires(&song)[0].middle();
+        let (x, y) = plane.wires(&song)[0].at(0.5);
         let (x, y) = (x as i32, y as i32);
         assert_eq!(plane.hit(&song, x + 1, y), Hit::Cable { cable: id, arrow: true });
         assert_eq!(plane.hit(&song, x + 5, y + 40), Hit::Cable { cable: id, arrow: false });
@@ -296,14 +322,35 @@ mod tests {
     fn cables_between_the_same_boxes_lie_side_by_side_and_each_can_be_hit() {
         let (mut song, [master, tape, ..]) = song();
         song.machine_mut(master).unwrap().ports.audio_out = vec!["Out".into()];
-        let sound = graph::connect(&mut song, tape, master, graph::plain_audio()).unwrap();
+        let sound = song.connect(tape, master, graph::plain_audio()).unwrap();
         song.machine_mut(tape).unwrap().params = song.master().params.clone();
-        let there = graph::connect(&mut song, tape, master, graph::plain_control(0, 0)).unwrap();
-        let back = graph::connect(&mut song, master, tape, graph::plain_control(1, 1)).unwrap();
+        let there = song.connect(tape, master, graph::plain_control(0, 0)).unwrap();
+        let back = song.connect(master, tape, graph::plain_control(1, 1)).unwrap();
         let plane = plane();
         for (wire, id) in plane.wires(&song).iter().zip([sound, there, back]) {
-            let (x, y) = wire.middle();
+            let (x, y) = wire.at(0.5);
             assert!(matches!(plane.hit(&song, x as i32, y as i32 + 20), Hit::Cable { cable, .. } if cable == id));
+        }
+    }
+
+    #[test]
+    fn an_arrow_stands_where_neither_a_box_nor_another_arrow_covers_it() {
+        let (mut song, [master, tape, hub, _]) = song();
+        // The hub right on the way from the tape to the master.
+        song.move_machine(hub, (40, 11)).unwrap();
+        song.connect(tape, master, graph::plain_audio()).unwrap();
+        song.machine_mut(tape).unwrap().params = song.master().params.clone();
+        song.connect(tape, master, graph::plain_control(0, 0)).unwrap();
+        for small in [false, true] {
+            let plane = Plane { small, ..plane() };
+            let wires = plane.wires(&song);
+            let marks: Vec<Rect> = wires.iter().map(|wire| plane.mark(wire.arrow)).collect();
+            assert!(marks[0].intersect(marks[1]).is_empty(), "small: {small}");
+            for (wire, mark) in wires.iter().zip(marks) {
+                assert!(song.machines.iter().all(|m| plane.outline(m.place).intersect(mark).is_empty()), "small: {small}");
+                let (x, y) = wire.arrow;
+                assert!(matches!(plane.hit(&song, x as i32, y as i32), Hit::Cable { arrow: true, .. }));
+            }
         }
     }
 
@@ -340,7 +387,7 @@ mod tests {
     #[test]
     fn tidying_puts_sources_over_what_they_lead_to_and_no_box_on_another() {
         let (mut song, [master, tape, ..]) = song();
-        graph::connect(&mut song, tape, master, graph::plain_audio()).unwrap();
+        song.connect(tape, master, graph::plain_audio()).unwrap();
         for (id, place) in tidy(&song) {
             song.machine_mut(id).unwrap().place = place;
         }

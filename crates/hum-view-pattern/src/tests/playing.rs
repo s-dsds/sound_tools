@@ -246,3 +246,15 @@ fn the_value_a_parameter_has_now_is_written_with_one_key() {
     assert_eq!(text(&h), "03: ...  40\n04: ...  BF", "what the engine says goes before what the song holds");
     assert_eq!(at(&h), (0, 1, Stop::Value(0), 5));
 }
+
+#[test]
+fn a_pattern_chosen_by_hand_stays_though_the_song_plays_another_one() {
+    let mut h = on_air("");
+    let other = add_pattern(&mut h, "Two", 16, &[TrackSpec::notes("Bass", BASS, 1)], "");
+    h.fake().status.beat = 1.0;
+    h.draw();
+    keys(&mut h, "Ctrl+Right");
+    h.now += 60.0;
+    h.draw();
+    assert_eq!(h.session.pattern, Some(other));
+}

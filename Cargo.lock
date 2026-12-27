@@ -676,6 +676,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "keys"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-plugin",
+ "dsp-kit",
+ "keys-engine",
+ "plugin-host",
+ "plugin-kit",
+ "serde",
+ "serde_json",
+ "ui-kit",
+ "x11rb",
+]
+
+[[package]]
 name = "keys-engine"
 version = "0.1.0"
 dependencies = [

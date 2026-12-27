@@ -13,12 +13,18 @@ impl PatternView {
     pub(crate) fn draw_info(&mut self, ctx: &mut Ctx, screen: &mut Screen, line: Cells, pattern: Option<&Pattern>) {
         let theme = ctx.theme;
         screen.fill_cells(line, ' ', theme.text, theme.panel);
+        let end = pattern.map_or(line.col, |pattern| self.draw_place(ctx, screen, line, pattern));
         let hint = "Esc menu   F1 help";
-        screen.print_right(line.right() - 1, line.row, hint, theme.dim, theme.panel);
-        let Some(pattern) = pattern else { return };
+        if line.right() - 1 - hint.len() as i32 >= end + 2 {
+            screen.print_right(line.right() - 1, line.row, hint, theme.dim, theme.panel);
+        }
+    }
+
+    /// Answers the column behind the text.
+    fn draw_place(&self, ctx: &mut Ctx, screen: &mut Screen, line: Cells, pattern: &Pattern) -> i32 {
+        let theme = ctx.theme;
         let Some(track) = pattern.tracks.get(self.cursor.track) else {
-            screen.print(line.col + 1, line.row, "No tracks: Ctrl+T adds one", theme.dim, theme.panel);
-            return;
+            return screen.print(line.col + 1, line.row, "No tracks: Ctrl+T adds one", theme.dim, theme.panel);
         };
         let place = format!("Track {} {}", self.cursor.track + 1, track.name);
         let mut col = line.col + 1;
@@ -32,8 +38,9 @@ impl PatternView {
             let (columns, rows) = crate::block_edit::span(pattern, block);
             let plural = |count: usize| if count == 1 { "" } else { "s" };
             let text = format!("Block {} row{} by {} column{}", rows.len(), plural(rows.len()), columns.len(), plural(columns.len()));
-            screen.print(col + 3, line.row, &text, theme.accent, theme.panel);
+            col = screen.print(col + 3, line.row, &text, theme.accent, theme.panel);
         }
+        col
     }
 
     /// The field under the cursor and what is in it.
