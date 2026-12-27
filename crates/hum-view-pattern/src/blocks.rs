@@ -64,12 +64,13 @@ impl PatternView {
         self.mark = self.mark.and_then(|mark| crate::settled(pattern, mark));
     }
 
-    fn copy(&mut self, ctx: &mut Ctx) -> bool {
+    /// `done` is what the last line says was done.
+    fn copy(&mut self, ctx: &mut Ctx, done: &str) -> bool {
         let Some((song, id)) = self.open(ctx) else { return false };
         let clip = song.pattern(id).map(|pattern| Clip::of(pattern, self.block())).filter(|clip| clip.columns() > 0);
         let Some(clip) = clip else { return false };
         let plural = |count: usize, what: &str| format!("{count} {what}{}", if count == 1 { "" } else { "s" });
-        ctx.say(format!("Copied {} of {}", plural(clip.rows, "row"), plural(clip.columns(), "column")));
+        ctx.say(format!("{done} {} of {}", plural(clip.rows, "row"), plural(clip.columns(), "column")));
         self.clip = clip;
         true
     }
@@ -102,9 +103,9 @@ impl PatternView {
             }
         };
         match command {
-            Command::Copy => _ = self.copy(ctx),
+            Command::Copy => _ = self.copy(ctx, "Copied"),
             Command::Cut => {
-                if self.copy(ctx) {
+                if self.copy(ctx, "Cut") {
                     self.change(ctx, "Cut", |pattern| pattern.clear_block(block));
                 }
             }

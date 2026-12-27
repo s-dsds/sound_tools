@@ -6,7 +6,7 @@ pub const TRACKS: [(&str, &[&str]); 6] = [
         "00 C-4 01 7F ---", "03 C-4 01 50 ---", "0A C-4 01 7F E02", "0D C-4 01 38 ---", "10 C-4 01 7F ---", "16 C-4 01 70 ---",
         "1A C-4 01 7F ---", "20 C-4 01 7F ---", "23 C-4 01 50 ---", "2A C-4 01 7F ---",
     ]),
-    ("Amen", &[
+    ("Break", &[
         "00 C-4 03 60 900", "02 D-4 03 60 ---", "04 E-4 03 7F ---", "06 F-4 03 40 ---", "07 F-4 03 58 R03", "09 E-4 03 48 ---",
         "0A C-4 03 60 ---", "0C E-4 03 7F ---", "0E A-4 03 54 ---", "0F A-4 03 40 B01", "10 C-4 03 60 900", "12 D-4 03 60 ---",
         "14 E-4 03 7F ---", "15 G#4 03 70 R06", "18 G-4 03 5C ---", "1A E-4 03 60 ---", "1C E-4 03 7F ---", "1E OFF -- -- ---",
@@ -25,7 +25,7 @@ pub const TRACKS: [(&str, &[&str]); 6] = [
 ];
 
 pub const ORDER: [(u8, &str); 14] = [
-    (0x00, "Intro"), (0x00, "Intro"), (0x01, "Pads"), (0x01, "Pads"), (0x0A, "Amen chop"), (0x0A, "Amen chop"), (0x0B, "Amen fill"),
+    (0x00, "Intro"), (0x00, "Intro"), (0x01, "Pads"), (0x01, "Pads"), (0x0A, "Break chop"), (0x0A, "Break chop"), (0x0B, "Break fill"),
     (0x0C, "Drop"), (0x0C, "Drop"), (0x0D, "Drop B"), (0x0C, "Drop"), (0x0E, "Fill"), (0x02, "Break"), (0x0F, "Outro"),
 ];
 
@@ -39,7 +39,7 @@ pub enum Kind {
 /// A machine: name, what it is, and the middle of its box in steps of the grid it stands on.
 pub const MACHINES: [(&str, &str, i32, i32); 11] = [
     ("Keys", "MIDI in", 1, 0), ("Pattern", "tracks 1-6", 3, 0), ("LFO", "0.25 Hz", 5, 0), ("Kick", "Drum synth", 0, 2),
-    ("Amen", "Sampler", 2, 2), ("Growl", "Wavetable", 4, 2), ("Pad", "Strings", 6, 2), ("Crusher", "12 bit", 2, 4),
+    ("Break", "Sampler", 2, 2), ("Growl", "Wavetable", 4, 2), ("Pad", "Strings", 6, 2), ("Crusher", "12 bit", 2, 4),
     ("Dub echo", "Tape", 6, 4), ("Glue", "Compressor", 2, 6), ("Master", "-1.2 dB", 4, 6),
 ];
 

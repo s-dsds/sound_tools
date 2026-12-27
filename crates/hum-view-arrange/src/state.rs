@@ -41,6 +41,8 @@ pub struct ArrangeView {
     pub(crate) picks: Vec<ClipId>,
     /// The clip that was clicked, while the cursor has not moved since.
     pub(crate) clicked: Option<ClipId>,
+    /// The clips of a lane when a sound file was asked for: the one that comes with it is the one to work on.
+    pub(crate) awaited: Option<(LaneId, Vec<ClipId>)>,
     /// The envelope that keys change.
     pub(crate) envelope: Option<EnvelopeId>,
     pub(crate) held: Vec<Held>,
@@ -82,6 +84,7 @@ impl ArrangeView {
             mark: None,
             picks: Vec::new(),
             clicked: None,
+            awaited: None,
             envelope: None,
             held: Vec::new(),
             typed: None,
@@ -119,6 +122,19 @@ impl ArrangeView {
             self.reveal = true;
         }
         self.settle_ask(&song);
+        self.take_awaited(&song, ctx.session);
+    }
+
+    /// Without this a sound that came into a lane under a pattern would lie there and no key would reach it.
+    fn take_awaited(&mut self, song: &Song, session: &Session) {
+        let Some((id, known)) = &self.awaited else { return };
+        let lane = song.lane(*id).filter(|_| session.lane == Some(*id));
+        let new = lane.map(|lane| lane.clips.iter().find(|clip| !known.contains(&clip.id)).map(|clip| clip.id));
+        match new {
+            Some(None) => {}
+            Some(Some(clip)) => (self.clicked, self.awaited, self.picks) = (Some(clip), None, Vec::new()),
+            None => self.awaited = None,
+        }
     }
 
     pub(crate) fn layout(&self, song: &Song, area: Cells) -> Layout {

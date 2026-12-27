@@ -12,7 +12,7 @@ pub struct Top<'a> {
     /// The title of the screen in front.
     pub view: &'a str,
     pub song: &'a Song,
-    /// What the song is called: its title or its file. Empty if it has neither.
+    /// What the song is called: its title, or its file where it has none.
     pub name: &'a str,
     /// The song has changes that no file holds.
     pub dirty: bool,
@@ -56,7 +56,7 @@ pub fn top_line(screen: &mut Screen, theme: &Theme, cells: Cells, top: &Top) {
     screen.print(end, cells.row, &load.0, load.1, theme.panel);
 
     let mut pieces = pieces(theme, top);
-    let title = if top.name.trim().is_empty() { "untitled" } else { top.name };
+    let title = if top.name.trim().is_empty() { "Untitled" } else { top.name };
     // The title gets what the others leave, but never less than this.
     let least = (title.chars().count() as i32).min(12) + 2;
     let mut labels = true;

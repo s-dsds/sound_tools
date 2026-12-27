@@ -20,7 +20,7 @@ fn patterns_are_made_copied_renamed_walked_through_and_deleted() {
     let mut h = stage("00: C-4");
     let one = h.session.pattern;
     keys(&mut h, "Ctrl+N");
-    assert_eq!(names(&h), ["One", "Pattern 2"]);
+    assert_eq!(names(&h), ["One", "Pattern 01"]);
     assert_eq!((text(&h), pattern(&h).rows, tracks(&h)), (String::new(), 16, vec!["Bass", "Lead"]), "the same tracks, empty");
     answer(&mut h, "Ctrl+E", "Break");
     keys(&mut h, "Ctrl+Left");

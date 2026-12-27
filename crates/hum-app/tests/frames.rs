@@ -100,6 +100,32 @@ fn a_message_asks_for_frames_while_it_dims_and_not_before_or_after() {
 }
 
 #[test]
+fn an_old_message_leaves_the_last_line_and_one_frame_takes_it_away() {
+    let mut rig = at_rest("old");
+    rig.press(Key::F6);
+    rig.rest();
+    assert!(rig.text().contains("There is no pattern to play."));
+    let said = rig.now;
+    while rig.now < said + 14.0 {
+        rig.turn();
+    }
+    assert!(rig.text().contains("There is no pattern to play."), "long enough to read it");
+    rig.rest();
+    let frames = (0..200).filter(|_| rig.turn()).count();
+    assert_eq!(frames, 1);
+    assert!(!rig.text().contains("There is no pattern to play."));
+    assert!(rig.text().contains("F12 Song"), "the hint has its room again");
+}
+
+#[test]
+fn the_top_line_names_a_song_without_a_title_by_its_file() {
+    let mut rig = Rig::new("named-by-file");
+    assert!(rig.text().contains("HUM  Untitled"), "{}", rig.text());
+    rig.app.workspace().path = Some("/songs/first.hum".into());
+    assert!(rig.text().contains("HUM  first"), "{}", rig.text());
+}
+
+#[test]
 fn a_view_that_says_the_same_in_every_frame_does_not_keep_the_program_busy() {
     let mut rig = at_rest("chatty");
     rig.probe.seen().at_draw = Some(|ctx| ctx.say("I have no pattern."));

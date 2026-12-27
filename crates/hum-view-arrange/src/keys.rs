@@ -14,6 +14,8 @@ impl ArrangeView {
         if !event.down {
             return false;
         }
+        // Whoever goes on with something else does not wait for a sound any more.
+        self.awaited = None;
         if self.drag.is_some() && event.key == Key::Esc {
             // What the mouse was doing is only carried out when it lets go.
             self.drag = None;
