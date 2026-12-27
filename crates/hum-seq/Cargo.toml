@@ -1,0 +1,11 @@
+[package]
+name = "hum-seq"
+description = "The sequencer of Hum: a song in, timed events for machines out. No sound, no plugins, no threads."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+hum-song = { path = "../hum-song" }
+plugin-host = { path = "../plugin-host" }

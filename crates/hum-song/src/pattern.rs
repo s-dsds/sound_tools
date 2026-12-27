@@ -1,9 +1,11 @@
 //! A pattern: rows of cells, in tracks.
 
+use crate::serial::PatternFile;
 use crate::{MachineId, PatternId, Point};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "PatternFile", into = "PatternFile")]
 pub struct Pattern {
     pub id: PatternId,
     pub name: String,
@@ -29,6 +31,7 @@ pub struct Track {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Column {
     Notes(NoteColumn),
     Param(ParamColumn),
@@ -44,6 +47,7 @@ pub struct NoteColumn {
 
 /// Which parts of a note column the editor shows. Hidden parts still play.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Shown {
     pub instrument: bool,
     pub volume: bool,
@@ -60,6 +64,7 @@ impl Default for Shown {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Note {
     #[default]
     Empty,
@@ -74,6 +79,7 @@ pub enum Note {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct NoteCell {
     pub note: Note,
     /// 1 to 255, a number of the song's instrument list. 0: none given.
@@ -119,6 +125,7 @@ pub struct ParamColumn {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ParamCell {
     /// 0 is the parameter's minimum, 0xFFFF its maximum.
     pub value: Option<u16>,

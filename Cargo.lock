@@ -472,6 +472,7 @@ dependencies = [
  "hum-link",
  "hum-song",
  "sample-kit",
+ "serde_json",
 ]
 
 [[package]]
@@ -482,10 +483,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "hum-seq"
+version = "0.1.0"
+dependencies = [
+ "hum-song",
+ "plugin-host",
+]
+
+[[package]]
 name = "hum-song"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "hum-tape"
+version = "0.1.0"
+dependencies = [
+ "plugin-host",
+ "sample-kit",
 ]
 
 [[package]]
@@ -1028,6 +1046,13 @@ name = "sample-kit"
 version = "0.1.0"
 dependencies = [
  "symphonia",
+]
+
+[[package]]
+name = "sample-ops"
+version = "0.1.0"
+dependencies = [
+ "sample-kit",
 ]
 
 [[package]]

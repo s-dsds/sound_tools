@@ -1,5 +1,6 @@
 //! A cable: sound, notes or a control value from one machine to another, with a rule of its own on the way.
 
+use crate::serial::{is_default, one_f32};
 use crate::{CableId, MachineId};
 use serde::{Deserialize, Serialize};
 
@@ -8,30 +9,49 @@ pub struct Cable {
     pub id: CableId,
     pub from: MachineId,
     pub to: MachineId,
+    #[serde(default, skip_serializing_if = "is_default")]
     pub muted: bool,
     pub kind: CableKind,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum CableKind {
     /// Sound from an output port to an input port. Several cables into one port are summed.
     Audio {
+        #[serde(default, skip_serializing_if = "is_default")]
         from_port: u16,
+        #[serde(default, skip_serializing_if = "is_default")]
         to_port: u16,
         /// Linear: 1 is unity.
+        #[serde(default = "one_f32")]
         gain: f32,
         /// -1 left, 0 middle, 1 right.
+        #[serde(default, skip_serializing_if = "is_default")]
         pan: f32,
     },
     /// Notes and controllers from a note output to a note input.
-    Notes { from_port: u16, to_port: u16, rule: NoteRule },
+    Notes {
+        #[serde(default, skip_serializing_if = "is_default")]
+        from_port: u16,
+        #[serde(default, skip_serializing_if = "is_default")]
+        to_port: u16,
+        #[serde(default)]
+        rule: NoteRule,
+    },
     /// A parameter of `from` moves a parameter of `to`: whenever `knob` changes, by whatever means, `param` gets
     /// the value that `transfer` makes of it. One knob may have many such cables: that is a macro.
-    Control { knob: u32, param: u32, transfer: Transfer },
+    Control {
+        knob: u32,
+        param: u32,
+        #[serde(default = "Transfer::identity")]
+        transfer: Transfer,
+    },
 }
 
 /// Which notes pass, and how they are changed on the way.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct NoteRule {
     /// Lowest and highest key that passes, as MIDI keys, before `transpose`.
     pub key_low: u8,
@@ -41,6 +61,7 @@ pub struct NoteRule {
     /// Velocity in to velocity out, both 0 to 1.
     pub velocity: Transfer,
     /// Only this channel passes.
+    #[serde(skip_serializing_if = "is_default")]
     pub channel: Option<u8>,
 }
 
@@ -53,6 +74,7 @@ impl Default for NoteRule {
 /// A curve from 0..1 to 0..1 through points, straight between them and flat outside. With it "the control at 75 %
 /// gives 33 % here and 75 % there" is two cables with two curves.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct Transfer {
     /// (in, out), sorted by `in`.
     pub points: Vec<(f32, f32)>,

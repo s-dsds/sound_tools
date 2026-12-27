@@ -126,6 +126,17 @@ fn both_fonts_can_be_on_one_screen_and_a_cell_belongs_to_the_last_print() {
 }
 
 #[test]
+fn cells_of_one_font_are_found_in_the_other() {
+    let tall = Cells::new(3, 5, 10, 4);
+    let dense = tall.to_font(Font::Tall, Font::Dense);
+    assert_eq!(dense, Cells::new(3, 10, 10, 8));
+    assert_eq!(dense.pixels(Font::Dense), tall.pixels(Font::Tall));
+    assert_eq!(dense.to_font(Font::Dense, Font::Tall), tall);
+    let odd = Cells::new(0, 3, 1, 2).to_font(Font::Dense, Font::Tall);
+    assert_eq!(odd, Cells::new(0, 1, 1, 2), "every cell it touches");
+}
+
+#[test]
 fn labels_off_the_grid_are_remembered_with_their_place_until_they_are_covered() {
     let mut s = screen(200, 100);
     assert_eq!(s.print_px(21, 13, "Bass 303", INK, BG), 21 + 64);

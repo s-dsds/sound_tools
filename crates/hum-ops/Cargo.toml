@@ -10,3 +10,4 @@ license.workspace = true
 hum-song = { path = "../hum-song" }
 hum-link = { path = "../hum-link" }
 sample-kit = { path = "../sample-kit" }
+serde_json = { workspace = true }
