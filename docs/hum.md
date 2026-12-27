@@ -84,7 +84,8 @@ one plays meanwhile.
 | Ctrl+T | Add a track |
 | Ctrl+Shift+N, Ctrl+Shift+P | Add a note column, a parameter column |
 | Alt+H, Alt+T | Which parts of a column are shown; fold the track |
-| Ctrl+R | Render to a sample |
+| Ctrl+R, Ctrl+Shift+R | Render the pattern to a sample, to a file |
+| Ctrl+P, then Ctrl+R or Ctrl+Shift+R | Render the pattern marked in the list, without opening it: to a sample, to a file |
 | Alt+R | Write what is played into the pattern while it runs |
 
 ### Machines and cables (F4)

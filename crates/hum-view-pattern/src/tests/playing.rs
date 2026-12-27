@@ -1,6 +1,6 @@
 use super::*;
 use hum_link::{Happened, Play};
-use hum_ui::View;
+use hum_ui::{Action, Deed, FileRequest, RenderTo, RenderWhat, View};
 
 /// The song plays: the pattern lies on a lane at beat 0 and at beat 8, and has four beats.
 fn on_air(text: &str) -> Stage {
@@ -303,4 +303,55 @@ fn a_pattern_chosen_by_hand_stays_though_the_song_plays_another_one() {
     h.now += 60.0;
     h.draw();
     assert_eq!(h.session.pattern, Some(other));
+}
+
+/// What was asked to be rendered: the pattern, and the new sample's name if it is to be one.
+fn renders(h: &mut Stage) -> Vec<(PatternId, Option<String>)> {
+    let asked = h.take_actions().into_iter().filter_map(|action| match action {
+        Action::Do(Deed::Render { what: RenderWhat::Pattern(id), to: RenderTo::Sample(name), .. }) => Some((id, Some(name))),
+        Action::Ask(FileRequest::RenderFile { what: RenderWhat::Pattern(id), .. }) => Some((id, None)),
+        _ => None,
+    });
+    asked.collect()
+}
+
+#[test]
+fn the_list_of_patterns_renders_the_marked_one_to_a_sample_or_to_a_file() {
+    let mut h = stage("00: C-4");
+    let one = h.session.pattern.unwrap();
+    let two = add_pattern(&mut h, "Two", 4, &[TrackSpec::notes("Bass", BASS, 1)], "");
+    keys(&mut h, "Ctrl+P");
+    assert!(h.shows("Ctrl+R to a sample") && h.shows("Ctrl+Shift+R to a file"), "{}", h.text());
+    keys(&mut h, "Down Ctrl+R");
+    assert_eq!(renders(&mut h), [(two, Some("Two".into()))]);
+    keys(&mut h, "Up Ctrl+R");
+    assert_eq!(renders(&mut h), [(one, Some("One".into()))], "the list stays for the next one");
+    keys(&mut h, "Down Ctrl+Shift+R");
+    assert_eq!(renders(&mut h), [(two, None)]);
+    assert_eq!(h.session.pattern, Some(one), "rendering does not open the pattern");
+    keys(&mut h, "Esc Ctrl+Shift+R");
+    assert_eq!(renders(&mut h), [(one, None)], "without the list: the pattern that is open");
+    // Other lists have nothing to render.
+    keys(&mut h, "Alt+I");
+    assert!(!h.shows("Ctrl+R"));
+    h.press_with(Mods::CTRL, Key::Char('r'));
+    assert_eq!(renders(&mut h), []);
+}
+
+#[test]
+fn the_list_of_patterns_is_there_again_after_the_question_for_a_file() {
+    let mut h = stage("00: C-4");
+    let two = add_pattern(&mut h, "Two", 4, &[TrackSpec::notes("Bass", BASS, 1)], "");
+    let visit = |h: &mut Stage| {
+        h.with(|view, ctx| view.leave(ctx));
+        h.with(|view, ctx| view.enter(ctx));
+    };
+    keys(&mut h, "Ctrl+P Down Ctrl+Shift+R");
+    assert_eq!(renders(&mut h), [(two, None)]);
+    visit(&mut h);
+    assert!(h.shows("Ctrl+Shift+R to a file"), "{}", h.text());
+    keys(&mut h, "Ctrl+R");
+    assert_eq!(renders(&mut h), [(two, Some("Two".into()))], "the same one is marked");
+    visit(&mut h);
+    assert!(!h.shows("Ctrl+Shift+R to a file"), "a screen that was chosen by hand closes the list");
 }
