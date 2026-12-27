@@ -2,7 +2,7 @@
 
 use hum_song::{sample_path, Sample, Song};
 use hum_tape::{MemorySound, Sound};
-use sample_kit::loader::{decode_while, LoadError};
+use sample_kit::loader::{check_ordinary, decode_while, LoadError};
 use sample_kit::sample::{Peaks, SampleData};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -78,7 +78,7 @@ impl Drop for FileReader {
 }
 
 fn load(path: &Path, go_on: &dyn Fn() -> bool) -> Result<Held, String> {
-    let bytes = std::fs::read(path).map_err(LoadError::Io);
+    let bytes = check_ordinary(path).and_then(|()| std::fs::read(path).map_err(LoadError::Io));
     let extension = path.extension().and_then(|extension| extension.to_str());
     let data = bytes.and_then(|bytes| decode_while(bytes, extension, &|_, _| go_on()));
     let data = Arc::new(data.map_err(|error| format!("{}: {error}", path.display()))?);
@@ -166,5 +166,17 @@ impl Pool {
     pub fn tidy(&mut self, song: &Song) {
         let named: HashSet<PathBuf> = song.samples.iter().map(|sample| self.path(sample)).collect();
         self.files.retain(|path, entry| named.contains(path) && !matches!(entry, Entry::Broken(_)));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_device_is_no_sound_and_a_missing_file_is_said_to_be_missing() {
+        let why = |path: &str| load(Path::new(path), &|| true).err().unwrap();
+        assert_eq!(why("/dev/null"), "/dev/null: cannot read file: this is no ordinary file");
+        assert!(why("/nowhere/a.wav").contains("No such file"), "{}", why("/nowhere/a.wav"));
     }
 }
