@@ -162,6 +162,7 @@ Which plugins offer what:
 * Bubble: the sounds of its browser, then the user's own.
 * Grit: the presets of its menu, shelf by shelf.
 * Layers: the presets of its menu, group by group. The current one is the one the instrument is named after.
+* Strip (the mixing strip): the factory presets of its menu, group by group. It keeps none of the user's own.
 * Scratch, Repeater and Glitch have no list of sounds in their windows, and do not offer the extension. Glitch's "Restore
   the factory pads" is a way back, not a choice; Scratch's moves belong to keys and are all there at once.
 
