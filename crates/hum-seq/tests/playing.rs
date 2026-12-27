@@ -232,6 +232,17 @@ fn a_pattern_plays_by_itself_once_from_a_row_and_then_stops() {
 }
 
 #[test]
+fn a_pattern_that_changes_the_tempo_ends_with_its_last_row() {
+    // At 250 from row 2 on: two rows of 5760 frames and six of 2880.
+    let song = one_column(&[(0, "C-5"), (2, "TFA")]);
+    let mut player = Player::new(plan(&song), RATE);
+    let mut tape = Tape::default();
+    player.play_pattern(song.patterns[0].id, 0, false);
+    run(&mut player, &mut tape, 8 * ROW, &[1024]);
+    assert_eq!(tape.lines(), ["0 m1 on 60 1 #1", "11520 m0 p1 = 250", "28800 m1 off 60 #1"]);
+}
+
+#[test]
 fn a_looped_pattern_goes_on_until_the_song_is_played_again() {
     let mut song = one_column(&[(0, "C-5")]);
     let alone = add_pattern(&mut song, 2, vec![track(2, vec![notes(2, &[(0, "E-5")])])]);

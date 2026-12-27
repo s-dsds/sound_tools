@@ -328,3 +328,31 @@ fn length(song: &Song) -> f64 {
     let ends = song.lanes.iter().flat_map(|lane| &lane.clips).map(|clip| clip.start + clip.length);
     ends.filter(|end| end.is_finite()).fold(0.0, f64::max)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hum_song::Lane;
+
+    #[test]
+    fn a_plan_takes_over_what_belongs_to_patterns_and_lanes_that_did_not_change() {
+        let mut song = Song::new();
+        for id in [9, 3] {
+            let (name, tracks, curves) = (String::new(), Vec::new(), Vec::new());
+            song.patterns.push(Arc::new(Pattern { id: PatternId(id), name, rows: 16, lpb: 0, tracks, curves }));
+            let (name, clips, envelopes) = (String::new(), Vec::new(), Vec::new());
+            song.lanes.push(Arc::new(Lane { id: LaneId(id), name, muted: false, solo: false, tape: None, clips, envelopes }));
+        }
+        let first = Plan::compile(&song, None);
+        song.pattern_mut(PatternId(9)).unwrap().rows = 32;
+        song.lane_mut(LaneId(3)).unwrap().muted = true;
+        let second = Plan::compile(&song, Some(&first));
+
+        let score = |plan: &Plan, id| plan.patterns[plan.pattern(PatternId(id)).unwrap()].score.clone();
+        assert!(Arc::ptr_eq(&score(&first, 3), &score(&second, 3)));
+        assert!(!Arc::ptr_eq(&score(&first, 9), &score(&second, 9)));
+        assert_eq!(second.pattern_length(PatternId(9)), Some(8.0));
+        assert!(Arc::ptr_eq(&first.lanes[0], &second.lanes[0]));
+        assert!(!Arc::ptr_eq(&first.lanes[1], &second.lanes[1]));
+    }
+}

@@ -477,3 +477,19 @@ impl Strip {
 fn level(volume: u8) -> f64 {
     f64::from(volume.min(0x7F)) / 127.0
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn note_ids_begin_again_below_those_that_are_not_the_players() {
+        struct Nowhere;
+        impl Sink for Nowhere {
+            fn event(&mut self, _machine: MachineId, _event: Event) {}
+        }
+        let mut last_id = LAST_NOTE_ID - 1;
+        let mut out = Out { sink: &mut Nowhere, frame: 0, last_id: &mut last_id };
+        assert_eq!([out.fresh_id(), out.fresh_id(), out.fresh_id()], [LAST_NOTE_ID, 1, 2]);
+    }
+}
