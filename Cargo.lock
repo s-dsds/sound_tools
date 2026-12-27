@@ -1049,6 +1049,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sample-ops"
+version = "0.1.0"
+dependencies = [
+ "sample-kit",
+]
+
+[[package]]
 name = "scratch"
 version = "0.1.0"
 dependencies = [
