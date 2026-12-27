@@ -65,7 +65,7 @@ pub(crate) struct Played {
 /// What the audio thread has to tell.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Said {
-    /// A note began by hand while the song played or, without a velocity, ended.
+    /// A note began by hand or, without a velocity, ended: one of a MIDI device, or while the song played.
     Note { played: Played, velocity: Option<f32>, beat: f64 },
     Controller { source: SourceId, channel: u8, number: u8, value: u8 },
     /// Where the song was at this frame of the graph, the first one after the order. No beat if it did not play.

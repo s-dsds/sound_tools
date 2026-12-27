@@ -85,6 +85,25 @@ fn a_key_sounds_at_its_frame_on_the_followed_instrument_and_is_reported_with_its
 }
 
 #[test]
+fn a_key_is_also_reported_while_the_song_stands_still() {
+    let mut engine = engine();
+    let mut b = Builder::new("Keys", 120.0);
+    let gate = add_gate(&mut engine, &mut b, "Gate");
+    let instrument = b.instrument(gate);
+    engine.set_song(&Arc::new(b.build()));
+    engine.follow(instrument);
+    engine.seek(2.5);
+    let mut card = Card::new(&mut engine);
+    card.block(1_000, &[(100, [0x90, 60, 127]), (600, [0x80, 60, 0])]);
+    let expected = [
+        Happened::NotePlayed { instrument, key: 60, velocity: 1.0, beat: 2.5 },
+        Happened::NoteReleased { instrument, key: 60, beat: 2.5 },
+    ];
+    assert_eq!(news(&mut engine), expected);
+    engine.take_back(card.playback);
+}
+
+#[test]
 fn a_midi_machine_with_a_cable_takes_the_notes_and_one_for_a_device_that_is_not_there_does_not() {
     for (source, sounds) in [(MidiSource::All, [true, false]), (MidiSource::Device("Elsewhere".to_owned()), [false, true])] {
         let mut engine = engine();
