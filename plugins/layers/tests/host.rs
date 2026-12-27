@@ -8,6 +8,7 @@ use clack_extensions::state::PluginState;
 use clack_host::events::event_types::{
     MidiEvent, NoteChokeEvent, NoteExpressionEvent, NoteExpressionType, NoteOffEvent, NoteOnEvent, ParamValueEvent,
 };
+use clack_host::events::Match;
 use clack_host::prelude::*;
 use layers::{OUTPUT_NAMES, PLUGIN_ID};
 use layers_engine::{presets, Instrument, Layer, Loop, State, Wave};
@@ -91,7 +92,7 @@ impl Rig {
 
     /// Plays `frames` frames in host blocks of `block` into stereo ports: `out[port][channel]`.
     fn run(&mut self, frames: usize, events: &[(usize, Ev)], block: usize, ports: usize) -> Vec<Vec<Vec<f32>>> {
-        let mut out = vec![vec![Vec::with_capacity(frames); 2]; ports];
+        let mut out = vec![vec![Vec::<f32>::with_capacity(frames); 2]; ports];
         let mut start = 0;
         while start < frames {
             let n = block.min(frames - start);

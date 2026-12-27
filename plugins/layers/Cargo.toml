@@ -14,6 +14,10 @@ default = []
 # Standalone editor window for development and screenshots.
 dev = ["ui-kit/snapshot"]
 
+[[bin]]
+name = "layers-dev"
+required-features = ["dev"]
+
 [dependencies]
 ui-kit = { path = "../../crates/ui-kit" }
 layers-engine = { path = "../../crates/layers-engine" }

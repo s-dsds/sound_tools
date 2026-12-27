@@ -1,7 +1,7 @@
 //! The waveform of the chosen layer, as its gain and clipper leave it, with its start, end, loops and
 //! slices to be dragged.
 
-use super::parts::{color, Field};
+use super::parts::{bar as parts_bar, color, Field, Look};
 use super::{Drag, Editor, GAP};
 use crate::core::{Sound, Status};
 use layers_engine::instrument::{MAX_LEVEL, MIN_LEVEL};
@@ -57,11 +57,24 @@ const FIELDS: [Field; 12] = [
     Field { label: "Level", range: [MIN_LEVEL, MAX_LEVEL], get: |l| l.level, set: |l, v| l.level = v, text: |v| if v <= MIN_LEVEL { "-inf dB".into() } else { format!("{v:+.1} dB") }, ..Field::PLAIN },
 ];
 
+/// What stands in the place of [`FIELDS`] 0 and 3 while the layer is sliced: the root key and the tracking
+/// mean nothing then.
+const SLICE_FIELDS: [Field; 2] = [
+    Field { label: "First key", range: [0.0, 127.0], default: 36.0, whole: true, get: |l| f32::from(l.slices.base_key), set: |l, v| l.slices.base_key = v as u8, text: |v| dsp_kit::spec::note_name(v as u8), ..Field::PLAIN },
+    Field { label: "Ends", whole: true, get: |l| f32::from(u8::from(l.slices.through)), set: |l, v| l.slices.through = v >= 0.5, text: |v| if v >= 0.5 { "with file".into() } else { "at next".into() }, ..Field::PLAIN },
+];
+
 /// The frame nearest to `at`, no further away than `reach`, where the sound crosses zero.
 fn crossing(data: &SampleData, at: usize, reach: usize) -> usize {
     let Some(x) = data.channels().first() else { return at };
     let crosses = |i: usize| i > 0 && i < x.len() && (x[i - 1] < 0.0) != (x[i] < 0.0);
     (0..=reach).find_map(|d| [at.saturating_sub(d), at + d].into_iter().find(|i| crosses(*i))).unwrap_or(at)
+}
+
+/// Where the hits between two frames start, the first of them being a start too.
+fn hits(data: &SampleData, sensitivity: f32, start: usize, end: usize) -> Vec<usize> {
+    let found = slice::transients(data, sensitivity).into_iter().filter(|c| *c > start && *c < end);
+    std::iter::once(start).chain(found).collect()
 }
 
 /// The part of the file shown, on the screen.
@@ -89,9 +102,14 @@ impl Editor {
         area.take_top(4.0);
         let mut fields = area.take_bottom(46.0);
         area.take_bottom(6.0);
-        for row in FIELDS.chunks(FIELDS.len() / 2) {
+        for (k, row) in FIELDS.chunks(FIELDS.len() / 2).enumerate() {
             let line = fields.take_top(21.0);
             for (i, field) in row.iter().enumerate() {
+                let field = match (k, i) {
+                    (0, 0) if layer.slices.on => &SLICE_FIELDS[0],
+                    (0, 3) if layer.slices.on => &SLICE_FIELDS[1],
+                    _ => field,
+                };
                 self.field(ui, line.column(i, row.len(), 6.0), index, layer, field);
             }
             fields.take_top(4.0);
@@ -129,13 +147,17 @@ impl Editor {
         self.choice(ui, bar.take_right(78.0), index, layer.quality, &QUALITIES, |l, q| l.quality = q);
         bar.take_right(GAP);
         for (label, on, set) in [
-            ("Stretch", layer.stretch.on, (|l| l.stretch.on = !l.stretch.on) as fn(&mut Layer)),
+            // Off, on, and on with the same length on every key.
+            (if layer.stretch.on && layer.stretch.keep_time { "Same time" } else { "Stretch" }, layer.stretch.on, (|l| {
+                let s = &mut l.stretch;
+                (s.on, s.keep_time) = (!(s.on && s.keep_time), s.on && !s.keep_time);
+            }) as fn(&mut Layer)),
             ("Reverse", layer.reverse, |l| l.reverse = !l.reverse),
             ("One-shot", layer.trigger == Trigger::OneShot, |l| {
                 l.trigger = if l.trigger == Trigger::Gated { Trigger::OneShot } else { Trigger::Gated };
             }),
         ] {
-            if ui.button_ex(Ui::id(label), bar.take_right(64.0), label, on, accent) {
+            if ui.button_ex(Ui::id(label), bar.take_right(68.0), label, on, accent) {
                 self.core.edit_layer(index, set);
             }
             bar.take_right(4.0);
@@ -148,7 +170,19 @@ impl Editor {
             }
             Tool::Loop => self.choice(ui, bar.take_left(94.0), index, layer.main_loop.mode, &MODES, |l, m| l.main_loop.mode = m),
             Tool::Sustain => self.choice(ui, bar.take_left(94.0), index, layer.sustain_loop.mode, &MODES, |l, m| l.sustain_loop.mode = m),
-            Tool::Slices => self.slice_tools(ui, bar, index, layer, status),
+            Tool::Slices => {
+                self.slice_tools(ui, bar, index, layer, status);
+                return;
+            }
+        }
+        bar.take_left(4.0);
+        self.snap_switch(ui, bar.take_left(46.0));
+    }
+
+    /// Whether what is put down goes to the nearest crossing of zero.
+    fn snap_switch(&mut self, ui: &mut Ui, r: Rect) {
+        if ui.button_ex(Ui::id("snap"), r, "Snap", self.snap, ui.theme.accent2) {
+            self.snap = !self.snap;
         }
     }
 
@@ -173,9 +207,20 @@ impl Editor {
         }
         bar.take_left(4.0);
         if ui.button(Ui::id("slice-hits"), bar.take_left(42.0), "Hits") {
-            let found = slice::transients(&sound.data, self.sensitivity);
-            cuts = Some(std::iter::once(start).chain(found.into_iter().filter(|c| *c > start && *c < end)).collect());
+            cuts = Some(hits(&sound.data, self.sensitivity, start, end));
         }
+        // How many hits it finds: turning it cuts anew.
+        bar.take_left(4.0);
+        let look = Look { label: "Finer", text: &percent(self.sensitivity), bipolar: false };
+        let slide = parts_bar(ui, &mut self.grab, Ui::id("sensitivity"), bar.take_left(74.0), f64::from(self.sensitivity), 0.5, look);
+        if let Some(v) = slide.value {
+            self.sensitivity = v as f32;
+        }
+        if slide.ended {
+            cuts = Some(hits(&sound.data, self.sensitivity, start, end));
+        }
+        bar.take_left(4.0);
+        self.snap_switch(ui, bar.take_left(46.0));
         if let Some(cuts) = cuts {
             self.core.edit_layer(index, |l| l.set_slices(&cuts, base));
         }

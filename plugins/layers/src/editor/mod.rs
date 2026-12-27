@@ -43,6 +43,7 @@ enum Drag {
     Scroll,
     Envelope(envelope::Handle),
     Adsr(usize),
+    Cutoff,
 }
 
 pub struct Editor {
@@ -57,6 +58,8 @@ pub struct Editor {
     zoom: Option<(layers_engine::Source, f64, f64)>,
     /// What the envelope's width stands for; it stands still while something is dragged.
     span: f32,
+    /// And its height: the values at the bottom and the top.
+    reach: [f32; 2],
     files: Option<files::Files>,
     name: String,
     /// How finely transients are found.
@@ -76,6 +79,7 @@ impl Editor {
             snap: true,
             zoom: None,
             span: 1.0,
+            reach: [0.0, 1.0],
             files: None,
             name,
             sensitivity: 0.5,

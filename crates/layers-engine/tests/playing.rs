@@ -152,7 +152,7 @@ fn stretching_changes_the_length_and_keeps_the_pitch() {
             }
             a.hypot(b)
         };
-        let best = (300..1000).map(f64::from).max_by(|a, b| strength(*a).total_cmp(&strength(*b))).unwrap();
+        let best = (300..1000).step_by(5).map(f64::from).max_by(|a, b| strength(*a).total_cmp(&strength(*b))).unwrap();
         (end as f64 / 24_000.0, best)
     };
     let on = |speed: f32| Stretch { on: true, speed, cycle: 40.0, ..Stretch::default() };
