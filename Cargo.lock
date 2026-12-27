@@ -433,6 +433,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "grit-engine"
+version = "0.1.0"
+dependencies = [
+ "dsp-kit",
+]
+
+[[package]]
 name = "growl"
 version = "0.1.0"
 dependencies = [
