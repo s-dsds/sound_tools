@@ -572,6 +572,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "hum-engine"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-plugin",
+ "dubwise",
+ "growl",
+ "hum-editors",
+ "hum-graph",
+ "hum-link",
+ "hum-seq",
+ "hum-song",
+ "hum-tape",
+ "pads",
+ "plugin-host",
+ "plugin-kit",
+ "repeater",
+ "roots",
+ "sample-kit",
+]
+
+[[package]]
 name = "hum-graph"
 version = "0.1.0"
 dependencies = [
