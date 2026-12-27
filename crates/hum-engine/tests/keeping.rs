@@ -3,9 +3,14 @@
 mod common;
 
 use common::*;
+use hum_engine::Engine;
 use hum_link::{Happened, Link, Render};
-use hum_song::{Blob, Builder, MachineId, ParamTarget, Ports, TrackSpec};
+use hum_song::{Blob, Builder, MachineId, ParamTarget, Ports, Song, TrackSpec};
 use std::sync::Arc;
+
+/// Commands that the fixture takes, see `fixture_commands.rs` of plugin-host.
+const TURN: f64 = 2.0;
+const METER_UP: f64 = 20.0;
 
 fn note_song(b: &mut Builder, machine: MachineId) {
     let number = b.instrument(machine);
@@ -178,4 +183,37 @@ fn a_plugin_that_was_missing_is_loaded_once_it_is_found() {
     let gate = song.machines[1].id;
     assert_eq!(engine.param_now(ParamTarget { machine: gate, param: GAIN }), Some(1.0));
     assert_eq!(news(&mut engine), []);
+}
+
+/// A gate that has been captured, so that the engine has nothing left to ask of it.
+fn captured_gate(engine: &mut Engine) -> (Song, MachineId) {
+    let mut b = Builder::new("Kept", 125.0);
+    let gate = add_gate(engine, &mut b, "Gate");
+    let mut song = b.build();
+    engine.set_song(&Arc::new(song.clone()));
+    engine.capture(&mut song);
+    engine.set_song(&Arc::new(song.clone()));
+    (song, gate)
+}
+
+fn state(song: &Song, machine: MachineId) -> &str {
+    std::str::from_utf8(song.machine(machine).unwrap().state.as_ref().unwrap().as_bytes()).unwrap()
+}
+
+#[test]
+fn a_value_that_a_plugin_reports_makes_its_state_due_for_saving() {
+    let mut engine = engine();
+    let (mut song, gate) = captured_gate(&mut engine);
+    let command = ParamTarget { machine: gate, param: COMMAND };
+    // Its meter does not: it moves all the time. Nor does a value from here, which the song has anyway.
+    engine.set_param(ParamTarget { machine: gate, param: VOICE }, 2.0);
+    engine.set_param(command, METER_UP);
+    assert_eq!(news(&mut engine), []);
+    engine.capture(&mut song);
+    assert_eq!(state(&song, gate), "fixture 1 1");
+    engine.set_param(command, TURN);
+    let news = news(&mut engine);
+    assert!(!news.is_empty() && !news.contains(&Happened::StateChanged(gate)), "no more than the move is news: {news:?}");
+    engine.capture(&mut song);
+    assert_eq!(state(&song, gate), "fixture 0.25 2");
 }

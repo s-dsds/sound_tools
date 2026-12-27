@@ -15,6 +15,7 @@ use std::time::Duration;
 const RESTART: f64 = 3.0;
 const MORE_PORTS: f64 = 12.0;
 const FAIL: f64 = 14.0;
+const STAY_DOWN: f64 = 22.0;
 
 fn command(engine: &mut Engine, machine: MachineId, value: f64) {
     engine.set_param(ParamTarget { machine, param: 99 }, value);

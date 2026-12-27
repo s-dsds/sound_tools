@@ -29,7 +29,7 @@ pub(crate) struct Hosted {
     state: Option<Blob>,
     /// Its state when it was made, for a song in which it has none.
     first: Option<Blob>,
-    /// Its state has to be asked for at the next capture: it says that it changed, or the song never had one.
+    /// Its state has to be asked for at the next capture: it says that it or a value changed, or the song never had one.
     dirty: bool,
     /// Values that came from here or from the plugin's own window, so that nothing is sent back to where it came from.
     known: HashMap<u32, f64>,
@@ -174,12 +174,15 @@ impl Hosted {
                         ParamChange::Value(plain) => {
                             self.known.insert(id, plain);
                             self.under_way.remove(&id);
+                            // More than the value may have changed, and not every plugin says so.
+                            self.dirty = true;
                             Happened::ParamMoved { target, plain }
                         }
                     });
                 }
                 Notice::ParamsRescanned { values, infos, all, .. } => {
                     if values {
+                        self.dirty = true;
                         self.known.clear();
                     }
                     shape |= infos || all;
