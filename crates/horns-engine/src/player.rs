@@ -10,6 +10,8 @@ use crate::tuning::Row;
 
 /// Samples between two looks at the gesture.
 pub const TICK: usize = 32;
+/// How loud the breath is beside the tone. The brass covers more of it than the reed.
+const HISS: [f32; 3] = [18.0, 70.0, 1.5];
 /// How long the air rings on after the breath has stopped.
 const RING: f32 = 0.18;
 /// Notes on their way to a player who is a little late.
@@ -272,7 +274,8 @@ impl Player {
         self.bent = off as f32;
         let breath = f64::from(force).clamp(0.0, 1.15);
         self.blown = force.clamp(0.0, 1.15) * press;
-        let row = Self::row(what.tuning, what.low, base);
+        // What the horn is off by depends on where it really sounds, bent or not.
+        let row = Self::row(what.tuning, what.low, base + self.bent);
         (f64::from(base) + off - 0.01 * row.cents(breath), breath, f64::from(press))
     }
 
@@ -321,7 +324,7 @@ impl Player {
 
         let start = (-(self.age as f32) / self.rate / 0.018).exp() * style.tongue;
         self.slit = 0.012 + lead.air * (0.05 + 0.35 * start);
-        self.hiss = lead.air * (0.0035 + 0.012 * start) * (self.horn.mouth() as f32).min(1.0).sqrt();
+        self.hiss = HISS[self.who] * lead.air * (0.0035 + 0.012 * start) * (self.horn.mouth() as f32).min(1.0).sqrt();
         self.click *= (-seconds / 0.005).exp();
         if self.click < 1e-6 {
             // All the way: numbers too small to hear are slow to compute with.

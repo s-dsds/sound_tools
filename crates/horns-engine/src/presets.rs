@@ -169,17 +169,17 @@ fn ska() -> Vec<Preset> {
     let c = "Ska";
     vec![
         (new("Offbeat Stabs", c).voices("Octaves").how(Stab).with("stab", 85.0).each("tongue", 0.8).each("bright", 0.25).each("curve", 0.3)
-            .with("looseness", 0.25).level(0.0), stabs(69)),
+            .with("looseness", 0.25).level(-9.2), stabs(69)),
         (new("Major Stabs", c).voices("Major").how(Stab).with("stab", 95.0).each("tongue", 0.75).each("bright", 0.2).each("curve", 0.3)
-            .with("looseness", 0.25).level(0.0), stabs(72)),
+            .with("looseness", 0.25).level(-9.8), stabs(72)),
         (new("Minor Stabs", c).voices("Minor").how(Stab).with("stab", 95.0).each("tongue", 0.75).each("bright", 0.15).each("curve", 0.3)
-            .with("looseness", 0.25).level(0.0), stabs(72)),
+            .with("looseness", 0.25).level(-9.4), stabs(72)),
         (new("Marching Riff", c).voices("Octaves").each("tongue", 0.7).each("release", 35.0).each("curve", 0.2).each("vib_depth", 9.0)
-            .level(0.0), riff(62)),
+            .level(-10.1), riff(62)),
         (new("Unison Shout", c).each("tongue", 0.8).each("loud", 0.95).each("bright", 0.3).each("release", 35.0).with("looseness", 0.45)
-            .level(0.0), riff(60)),
+            .level(-13.9), riff(60)),
         (new("Punchy Accents", c).voices("Fifths").how(Accent).each("tongue", 0.85).each("release", 40.0).each("bright", 0.15)
-            .level(0.0), riff(64)),
+            .level(-8.1), riff(64)),
     ]
 }
 
@@ -187,13 +187,13 @@ fn rocksteady() -> Vec<Preset> {
     let c = "Rocksteady";
     vec![
         (new("Trombone Melody", c).only(&["trombone"]).solo().with("trombone_bright", -0.15).with("trombone_loud", 0.7).with("trombone_tongue", 0.35)
-            .with("trombone_vib_depth", 24.0).with("trombone_vib_delay", 380.0).with("slide", 75.0).level(0.0), ballad(55)),
+            .with("trombone_vib_depth", 24.0).with("trombone_vib_delay", 380.0).with("slide", 75.0).level(-1.3), ballad(55)),
         (new("Easy Section", c).voices("Major").each("loud", 0.65).each("tongue", 0.4).each("bright", -0.2).each("release", 90.0)
-            .level(0.0), ballad(67)),
+            .level(-3.5), ballad(67)),
         (new("Trumpet over Trombone", c).only(&["trumpet", "trombone"]).voices("Octaves").with("trumpet_pan", -0.3).with("trombone_pan", 0.3)
-            .each("loud", 0.72).each("vib_depth", 16.0).each("tongue", 0.4).level(0.0), ballad(64)),
+            .each("loud", 0.72).each("vib_depth", 16.0).each("tongue", 0.4).level(-4.6), ballad(64)),
         (new("Mellow Tenor", c).only(&["sax"]).solo().with("sax_bright", -0.3).with("sax_loud", 0.62).with("sax_tongue", 0.3).with("sax_vib_depth", 28.0)
-            .with("air", 0.55).level(0.0), ballad(55)),
+            .with("air", 0.55).level(3.0), ballad(55)),
     ]
 }
 
@@ -201,17 +201,17 @@ fn dub() -> Vec<Preset> {
     let c = "Dub";
     vec![
         (new("Cup Mute Trumpet", c).only(&["trumpet"]).solo().muted("trumpet", "Cup").with("trumpet_loud", 0.68).with("trumpet_tongue", 0.35)
-            .with("trumpet_vib_depth", 20.0).with("air", 0.5).level(0.0), sparse(64, 76.0)),
+            .with("trumpet_vib_depth", 20.0).with("air", 0.5).level(2.8), sparse(64, 76.0)),
         (new("Faraway Trombone", c).only(&["trombone"]).solo().muted("trombone", "Cup").with("trombone_loud", 0.7).with("trombone_tongue", 0.3)
-            .with("trombone_vib_depth", 26.0).with("slide", 140.0).level(0.0), sparse(52, 74.0)),
+            .with("trombone_vib_depth", 26.0).with("slide", 140.0).level(2.3), sparse(52, 74.0)),
         (new("Minor Shot", c).voices("Minor").how(Stab).with("stab", 140.0).each("tongue", 0.6).each("bright", -0.15).each("loud", 0.8)
-            .level(0.0), sparse(64, 76.0)),
+            .level(-4.2), sparse(64, 76.0)),
         (new("Straight Mute Stabs", c).voices("Fifths").how(Stab).with("stab", 80.0).muted("trumpet", "Straight").muted("trombone", "Straight")
-            .each("tongue", 0.7).level(0.0), stabs(69)),
+            .each("tongue", 0.7).level(-7.6), stabs(69)),
         (new("Talking Trombone", c).only(&["trombone"]).solo().muted("trombone", "Hand").with("hand", 0.55).with("trombone_loud", 0.8)
-            .with("slide", 110.0).level(0.0), sparse(50, 78.0)),
+            .with("slide", 110.0).level(0.7), sparse(50, 78.0)),
         (new("Dread Octaves", c).voices("Octaves").each("bright", -0.35).each("loud", 0.72).each("vib_depth", 22.0).each("vib_delay", 250.0)
-            .with("looseness", 0.55).level(0.0), sparse(62, 74.0)),
+            .with("looseness", 0.55).level(-5.0), sparse(62, 74.0)),
     ]
 }
 
@@ -219,19 +219,19 @@ fn funk() -> Vec<Preset> {
     let c = "Funk";
     vec![
         (new("Hits with Falls", c).voices("Seventh").how(Fall).each("tongue", 0.85).each("bright", 0.3).each("curve", 0.35).each("fall", 10.0)
-            .each("fall_time", 380.0).with("looseness", 0.25).level(0.0), hits(62, Fall)),
+            .each("fall_time", 380.0).with("looseness", 0.25).level(-11.5), hits(62, Fall)),
         (new("Ninth Stabs", c).voices("Ninth").how(Stab).with("stab", 90.0).each("tongue", 0.9).each("bright", 0.3).each("curve", 0.35)
-            .with("looseness", 0.2).level(0.0), hits(58, Stab)),
+            .with("looseness", 0.2).level(-11.4), hits(58, Stab)),
         (new("Long Fall Offs", c).voices("Octaves").how(Fall).each("tongue", 0.8).each("bright", 0.25).each("fall", 17.0).each("fall_time", 950.0)
-            .level(0.0), hits(70, Fall)),
+            .level(-11.7), hits(70, Fall)),
         (new("Doit Hits", c).voices("Seventh").how(Doit).each("tongue", 0.85).each("bright", 0.25).each("doit", 5.0).each("doit_time", 260.0)
-            .level(0.0), hits(60, Doit)),
-        (new("Shaking Section", c).voices("Octaves").how(Shake).each("tongue", 0.8).each("bright", 0.3).each("loud", 0.95).level(0.0),
+            .level(-11.6), hits(60, Doit)),
+        (new("Shaking Section", c).voices("Octaves").how(Shake).each("tongue", 0.8).each("bright", 0.3).each("loud", 0.95).level(-13.1),
             hits(69, Shake)),
-        (new("Swell and Cut", c).voices("Sixth").how(Swell).with("swell_time", 750.0).each("bright", 0.25).each("release", 30.0).level(0.0),
+        (new("Swell and Cut", c).voices("Sixth").how(Swell).with("swell_time", 750.0).each("bright", 0.25).each("release", 30.0).level(-10.4),
             held([58, 60, 58, 63], 108.0)),
         (new("Unison Line", c).each("tongue", 0.8).each("release", 30.0).each("bright", 0.25).each("vib_depth", 6.0).each("curve", 0.25)
-            .level(0.0), solo_line(58)),
+            .level(-12.9), solo_line(58)),
     ]
 }
 
@@ -239,15 +239,15 @@ fn leads() -> Vec<Preset> {
     let c = "Lead";
     vec![
         (new("Tenor Lead", c).only(&["sax"]).solo().with("sax_bright", 0.2).with("sax_loud", 0.95).with("sax_vib_depth", 26.0).with("sax_vib_delay", 320.0)
-            .with("sax_scoop", 1.2).level(0.0), solo_line(58)),
+            .with("sax_scoop", 1.2).level(-7.4), solo_line(58)),
         (new("Growling Tenor", c).only(&["sax"]).solo().how(Growl).with("sax_growl", 0.8).with("sax_bright", 0.35).with("sax_loud", 1.0)
-            .with("sax_soft", 0.35).with("sax_vib_depth", 30.0).level(0.0), solo_line(56)),
+            .with("sax_soft", 0.35).with("sax_vib_depth", 30.0).level(-7.5), solo_line(56)),
         (new("Blaring Trumpet", c).only(&["trumpet"]).solo().with("trumpet_loud", 1.0).with("trumpet_soft", 0.45).with("trumpet_bright", 0.35)
-            .with("trumpet_tongue", 0.75).with("trumpet_vib_depth", 28.0).level(0.0), solo_line(67)),
+            .with("trumpet_tongue", 0.75).with("trumpet_vib_depth", 28.0).level(-11.4), solo_line(67)),
         (new("Wah Trumpet", c).only(&["trumpet"]).solo().muted("trumpet", "Hand").with("hand", 0.3).with("trumpet_loud", 0.9).with("trumpet_vib_depth", 24.0)
-            .level(0.0), solo_line(65)),
+            .level(-3.9), solo_line(65)),
         (new("Flutter Trombone", c).only(&["trombone"]).solo().how(Growl).with("trombone_growl", 0.7).with("trombone_loud", 0.95).with("slide", 70.0)
-            .level(0.0), solo_line(48)),
+            .level(-3.1), solo_line(48)),
     ]
 }
 
@@ -255,10 +255,10 @@ fn pads() -> Vec<Preset> {
     let c = "Pads";
     let soft = |p: Patch| p.each("tongue", 0.05).each("release", 320.0).each("loud", 0.5).each("bright", -0.35).each("vib_delay", 900.0).with("looseness", 0.8);
     vec![
-        (soft(new("Soft Section", c)).voices("Divide").level(0.0), chords(80.0)),
-        (soft(new("Slow Crescendo", c)).voices("Minor").how(Swell).with("swell_time", 2600.0).with("swell_dip", 0.5).each("loud", 0.62).level(0.0),
+        (soft(new("Soft Section", c)).voices("Divide").level(-0.7), chords(80.0)),
+        (soft(new("Slow Crescendo", c)).voices("Minor").how(Swell).with("swell_time", 2600.0).with("swell_dip", 0.5).each("loud", 0.62).level(-2.2),
             held([72, 70, 67, 72], 84.0)),
-        (soft(new("Trombone Choir", c)).only(&["trombone"]).with("looseness", 0.8).level(0.0), chords(76.0)),
+        (soft(new("Trombone Choir", c)).only(&["trombone"]).with("looseness", 0.8).level(-2.3), chords(76.0)),
         (soft(new("Muted Choir", c)).voices("Divide").muted("trumpet", "Cup").muted("trombone", "Cup").each("loud", 0.6).level(0.0), chords(80.0)),
     ]
 }
@@ -267,20 +267,20 @@ fn slides() -> Vec<Preset> {
     let c = "Slides";
     vec![
         (new("Trombone Slide", c).only(&["trombone"]).solo().with("slide", 260.0).with("trombone_tongue", 0.45).with("trombone_loud", 0.85)
-            .with("trombone_vib_depth", 20.0).level(0.0), solo_line(50)),
-        (new("Scooped Section", c).voices("Octaves").how(Scoop).each("scoop", 2.5).each("scoop_time", 170.0).level(0.0), riff(64)),
+            .with("trombone_vib_depth", 20.0).level(-6.8), solo_line(50)),
+        (new("Scooped Section", c).voices("Octaves").how(Scoop).each("scoop", 2.5).each("scoop_time", 170.0).level(-10.3), riff(64)),
         (new("Lazy Scoop Tenor", c).only(&["sax"]).solo().how(Scoop).with("sax_scoop", 1.6).with("sax_scoop_time", 220.0).with("sax_vib_depth", 30.0)
-            .with("sax_loud", 0.75).level(0.0), ballad(56)),
+            .with("sax_loud", 0.75).level(0.4), ballad(56)),
     ]
 }
 
 fn singles() -> Vec<Preset> {
     let c = "Single";
     vec![
-        (new("Trumpet", c).only(&["trumpet"]).level(0.0), tune()),
-        (new("Trombone", c).only(&["trombone"]).with("slide", 45.0).level(0.0), Phrase { notes: lower(tune().notes, 12), ..tune() }),
-        (new("Tenor Saxophone", c).only(&["sax"]).level(0.0), Phrase { notes: lower(tune().notes, 5), ..tune() }),
-        (new("Dealt Chords", c).voices("Divide").each("tongue", 0.6).level(0.0), chords(120.0)),
+        (new("Trumpet", c).only(&["trumpet"]).level(-3.7), tune()),
+        (new("Trombone", c).only(&["trombone"]).with("slide", 45.0).level(-4.2), Phrase { notes: lower(tune().notes, 12), ..tune() }),
+        (new("Tenor Saxophone", c).only(&["sax"]).level(-1.9), Phrase { notes: lower(tune().notes, 5), ..tune() }),
+        (new("Dealt Chords", c).voices("Divide").each("tongue", 0.6).level(-6.3), chords(120.0)),
     ]
 }
 

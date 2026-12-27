@@ -204,7 +204,8 @@ fn wheels_and_expressions_bend_push_and_place() {
     let plain = hear(&|_| {});
     let up = |x: [Vec<f32>; 2], near: f64| off(&x[0], 65, 0.5, near).unwrap_or(f64::NAN);
     assert!((up(hear(&|e| e.pitch_bend(1.0)), 2.0) - 2.0).abs() < 0.1);
-    assert!((up(hear(&|e| e.expression(Some(65), Expression::Tuning, -3.0)), -3.0) + 3.0).abs() < 0.1);
+    let down = up(hear(&|e| e.expression(Some(65), Expression::Tuning, -3.0)), -3.0);
+    assert!((down + 3.0).abs() < 0.1, "{down}");
     assert!(up(hear(&|e| e.expression(Some(64), Expression::Tuning, -3.0)), 0.0).abs() < 0.1, "another key's");
     assert!(level(&hear(&|e| e.pressure(1.0))[0]) > level(&plain[0]) + 4.0);
     assert!(level(&hear(&|e| e.pedal(0.4))[0]) < level(&plain[0]) - 5.0);

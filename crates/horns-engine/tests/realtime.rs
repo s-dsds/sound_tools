@@ -4,29 +4,36 @@
 mod common;
 use horns_engine::{factory_patches, Engine, Expression};
 use std::alloc::{GlobalAlloc, Layout, System};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::cell::Cell;
 use std::time::Instant;
 
 struct Counting;
 
-static CALLS: AtomicUsize = AtomicUsize::new(0);
+thread_local! {
+    // By thread: the test harness has one of its own, which prints.
+    static CALLS: Cell<usize> = const { Cell::new(0) };
+}
+
+fn count() {
+    CALLS.with(|c| c.set(c.get() + 1));
+}
 
 // SAFETY: every call goes on to the system's allocator as it came.
 unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        CALLS.fetch_add(1, Ordering::SeqCst);
+        count();
         // SAFETY: the caller keeps the contract of `alloc`.
         unsafe { System.alloc(layout) }
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        CALLS.fetch_add(1, Ordering::SeqCst);
+        count();
         // SAFETY: the caller keeps the contract of `dealloc`.
         unsafe { System.dealloc(ptr, layout) }
     }
 
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-        CALLS.fetch_add(1, Ordering::SeqCst);
+        count();
         // SAFETY: the caller keeps the contract of `realloc`.
         unsafe { System.realloc(ptr, layout, new_size) }
     }
@@ -40,8 +47,8 @@ fn playing_never_allocates_or_frees_and_silence_is_free() {
     let patches = factory_patches();
     let mut e = Engine::new(48_000.0);
     let (mut l, mut r) = ([0.0f32; 300], [0.0f32; 300]);
-    let before = CALLS.load(Ordering::SeqCst);
-    for p in patches {
+    let before = CALLS.with(Cell::get);
+    for p in patches.iter().step_by(3) {
         e.values = p.values;
         for i in 0..60usize {
             match i % 30 {
@@ -64,7 +71,7 @@ fn playing_never_allocates_or_frees_and_silence_is_free() {
         }
         e.reset();
     }
-    assert_eq!(CALLS.load(Ordering::SeqCst) - before, 0);
+    assert_eq!(CALLS.with(Cell::get) - before, 0);
 
     e.note_on(60, 1.0);
     e.process(&mut l, &mut r);

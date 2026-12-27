@@ -98,7 +98,7 @@ pub mod sect {
         steps("bend", "Bend Range", 0.0, 12.0, 2.0, "Semitones of the pitch wheel."),
         lin("tune", "Tune", (-100.0, 100.0, 0.0), "ct", "Cents up or down."),
         pct("air", "Air", 0.35, "Breath and key noise."),
-        Spec { key: "volume", name: "Volume", min: -60.0, max: 12.0, default: 0.0, shape: Shape::Linear { decimals: 1, unit: "dB" }, hint: "Loudness. All the way down is silence." },
+        Spec { key: "volume", name: "Volume", min: -60.0, max: 12.0, default: -9.0, shape: Shape::Linear { decimals: 1, unit: "dB" }, hint: "Loudness. All the way down is silence." },
     ];
 }
 

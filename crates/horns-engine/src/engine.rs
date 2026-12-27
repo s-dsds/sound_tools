@@ -33,6 +33,20 @@ const SMOOTH: f64 = 0.006;
 const CUT: f64 = 0.004;
 /// Steps of silence after the last note until the engine sleeps: enough for the filter to empty.
 const DRAIN: usize = 5;
+/// Up to here (-3 dB) the output is what was played.
+const KNEE: f32 = 0.7;
+
+/// Rounds off what goes above the knee, so the shortest crests of a loud stab stay below full
+/// scale instead of being cut off by whatever comes next.
+#[inline]
+fn rounded(x: f32) -> f32 {
+    let over = x.abs() - KNEE;
+    if over <= 0.0 {
+        return x;
+    }
+    const ROOM: f32 = 1.0 - KNEE;
+    (KNEE + ROOM * (over / ROOM).tanh()).copysign(x)
+}
 
 /// What can be moved on one note while it sounds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -587,7 +601,7 @@ impl Engine {
         }
         for ((half, bus), (out, peak)) in self.halves.iter_mut().zip(&self.bus).zip(self.out.iter_mut().zip(&mut self.peak)) {
             for (pair, y) in bus.chunks_exact(2).zip(out.iter_mut()) {
-                *y = half.tick(pair[0], pair[1]);
+                *y = rounded(half.tick(pair[0], pair[1]));
             }
             *peak = out.iter().fold(*peak * self.fall, |p, y| p.max(y.abs()));
         }

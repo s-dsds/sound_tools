@@ -19,17 +19,23 @@ fn there_are_plenty_and_each_has_a_name_of_its_own() {
 }
 
 /// Breaks when a patch's `level` is no longer what was measured for it.
+/// The peak says how far the crests go into the rounding at the output: 2 dB over at the most.
 #[test]
 fn every_patch_plays_its_phrase_about_as_loud_as_the_others() {
-    let mut wrong = Vec::new();
-    for (i, p) in factory_patches().iter().enumerate() {
-        let phrase = factory_phrase(i);
+    let patches = factory_patches();
+    let off = &|i: usize| {
+        let (p, phrase) = (&patches[i], factory_phrase(i));
         let sound = render(p, 48_000.0, &phrase.notes, phrase.bpm, phrase.seconds().min(8.0));
         assert!(sound.iter().flatten().all(|x| x.is_finite()), "{}", p.name);
         let (loud, peak) = (loudness(&sound), db(peak(&sound)));
-        if (loud - TARGET).abs() > 2.0 || peak > -0.3 {
-            wrong.push(format!("{}: {loud:.1} LUFS, peak {peak:.1} dB", p.name));
-        }
-    }
+        ((loud - TARGET).abs() > 2.0 || peak > -0.1).then(|| format!("{}: {loud:.1} LUFS, peak {peak:.1} dB", p.name))
+    };
+    // Some minutes of music: on a few threads it takes seconds.
+    const THREADS: usize = 4;
+    let part = &|n: usize| (n..patches.len()).step_by(THREADS).filter_map(off).collect::<Vec<_>>();
+    let wrong: Vec<String> = std::thread::scope(|scope| {
+        let all: Vec<_> = (0..THREADS).map(|n| scope.spawn(move || part(n))).collect();
+        all.into_iter().flat_map(|t| t.join().unwrap()).collect()
+    });
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
