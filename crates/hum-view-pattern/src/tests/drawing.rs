@@ -25,6 +25,16 @@ fn the_header_tells_of_the_pattern_and_leaves_the_rest_to_the_line_above_it() {
 }
 
 #[test]
+fn in_a_narrow_window_the_header_says_what_the_top_line_has_no_room_for() {
+    let (song, session) = (stage("").song().clone(), stage("").session.clone());
+    let mut h = Harness::sized(PatternView::new(), 512, 300).with_song(song);
+    h.session = session;
+    for word in ["Pattern 00 One", "● Rec", "Oct 4", "Step 1", "In 01"] {
+        assert!(h.shows(word), "{word}\n{}", h.text());
+    }
+}
+
+#[test]
 fn a_long_name_of_a_parameter_stands_whole_over_its_column() {
     let mut b = Builder::new("Test", 120.0);
     let bass = b.synth("Bass", &["Cutoff", "Filter/FX Filter Cutoff"]);

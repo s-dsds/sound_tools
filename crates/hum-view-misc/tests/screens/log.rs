@@ -197,6 +197,14 @@ fn nothing_in_the_top_line_moves_while_the_song_plays() {
 }
 
 #[test]
+fn a_smaller_window_has_shorter_words_for_the_numbers_that_say_nothing_alone() {
+    let (_, text) = line(128, |_, session, _| (session.instrument, session.octave, session.step) = (3, 5, 2));
+    for words in ["Pattern", "Oct 5", "Step 2", "03 Growl", "● Rec", "Follow"] {
+        assert!(text.contains(words), "{words}\n{text}");
+    }
+}
+
+#[test]
 fn a_narrow_top_line_keeps_the_song_and_its_place() {
     for cols in [100, 80, 60, 40, 20, 5, 0] {
         let (_, text) = line(cols, |_, _, dirty| *dirty = true);

@@ -10,6 +10,8 @@ use hum_screen::{Align, Cells, Color, Rect, Screen, Theme};
 use hum_song::{Column, MachineId, Pattern, Song};
 use hum_ui::Ctx;
 
+/// In a window with fewer columns the program's top line has no room for all that typing depends on.
+const TOP_SAYS_IT: i32 = 110;
 /// The quietest level that a meter shows, in dB.
 const FLOOR: f32 = -48.0;
 /// How much of a level is left after a frame.
@@ -20,6 +22,7 @@ impl PatternView {
         let theme = ctx.theme;
         screen.fill_cells(line, ' ', theme.text, theme.panel);
         self.places.header.clear();
+        let session = ctx.session.clone();
         let song = ctx.song().clone();
         let mut col = line.col + 1;
         let mut item = |screen: &mut Screen, spot: Spot, label: &str, value: &str, color: Color| {
@@ -36,6 +39,16 @@ impl PatternView {
             item(screen, Spot::Pattern, "Pattern", format!("{index:02X} {}", name.unwrap_or("")).trim_end(), theme.accent);
             item(screen, Spot::Rows, "Rows", &pattern.rows.to_string(), theme.text);
             item(screen, Spot::RowsPerBeat, "Beat", &song.lpb_of(pattern).to_string(), theme.text);
+        }
+        if line.cols >= TOP_SAYS_IT {
+            return;
+        }
+        // Rec first: what is typed depends on it most. What does not fit is cut at the end.
+        let on = |is_on: bool, color: Color| if is_on { color } else { theme.faint };
+        col = screen.print(col, line.row, "● Rec", on(session.record, theme.record), theme.panel) + 2;
+        for (label, value) in [("Oct", session.octave.to_string()), ("Step", session.step.to_string()), ("In", format!("{:02X}", session.instrument))] {
+            col = screen.print(col, line.row, label, theme.dim, theme.panel) + 1;
+            col = screen.print(col, line.row, &value, theme.text, theme.panel) + 2;
         }
     }
 
