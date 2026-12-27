@@ -99,6 +99,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "bubble"
+version = "0.1.0"
+dependencies = [
+ "bubble-engine",
+ "clack-extensions",
+ "clack-host",
+ "clack-plugin",
+ "dsp-kit",
+ "plugin-kit",
+ "ui-kit",
+ "x11rb",
+]
+
+[[package]]
+name = "bubble-engine"
+version = "0.1.0"
+dependencies = [
+ "dsp-kit",
+ "serde_json",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -630,6 +652,7 @@ dependencies = [
  "hum-song",
  "hum-ui",
  "sample-kit",
+ "sample-ops",
 ]
 
 [[package]]
@@ -672,6 +695,22 @@ checksum = "0fbe853b403ae61a04233030ae8a79d94975281ed9770a1f9e246732b534b28d"
 dependencies = [
  "bitflags",
  "serde",
+]
+
+[[package]]
+name = "keys"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-plugin",
+ "dsp-kit",
+ "keys-engine",
+ "plugin-host",
+ "plugin-kit",
+ "serde",
+ "serde_json",
+ "ui-kit",
+ "x11rb",
 ]
 
 [[package]]

@@ -1,5 +1,4 @@
 use super::*;
-use std::time::Instant;
 
 #[test]
 fn the_screen_names_the_pattern_its_tracks_and_what_is_typed_next() {
@@ -51,14 +50,56 @@ fn a_full_screen_takes_little_time() {
     h.draw();
     let mut times: Vec<f64> = (0..60)
         .map(|_| {
-            let start = Instant::now();
+            let start = busy_ms();
             h.draw();
-            start.elapsed().as_secs_f64() * 1000.0
+            busy_ms() - start
         })
         .collect();
     times.sort_by(f64::total_cmp);
-    println!("a full screen takes {:.2} ms, at best {:.2}", times[30], times[0]);
+    println!("a full screen takes {:.2} ms of the processor, at best {:.2}", times[30], times[0]);
     // In a release build the aim is two. The machine that runs this may be busy with other things, so only what is
     // far off is a failure here.
     assert!(times[0] < 60.0, "{:.2} ms", times[0]);
+}
+
+#[test]
+fn in_a_track_wider_than_the_screen_the_column_of_the_cursor_is_seen() {
+    let mut h = stage_of(16, |_| vec![TrackSpec::notes("Wide", BASS, 30)], "04: C-4");
+    put(&mut h, 0, 25, Stop::Note, 4);
+    h.tap(Physical::KeyB);
+    assert!(h.shows("G-4 01") && !h.shows("C-4"));
+    keys(&mut h, "Home");
+    assert!(h.shows("C-4") && !h.shows("G-4 01"));
+}
+
+#[test]
+fn the_meters_are_drawn_until_they_have_fallen() {
+    use hum_ui::View;
+    let mut h = stage("");
+    let machine = h.song().instrument(BASS).unwrap().machine;
+    let point = hum_link::Point::Machine { machine, port: 0 };
+    let lively = |h: &mut Stage| {
+        h.draw();
+        h.with(|view, ctx| view.lively(ctx))
+    };
+    h.now = 5.0;
+    assert!(!lively(&mut h), "nothing sounds: nothing has to be drawn again");
+    h.hold(C);
+    h.now = 9.0;
+    assert!(lively(&mut h), "a key is held");
+    h.release(C);
+    h.fake().levels.insert(point, (0.5, 0.1));
+    assert!(lively(&mut h));
+    h.fake().levels.clear();
+    assert!(lively(&mut h), "the meter is still falling");
+    for _ in 0..60 {
+        h.draw();
+    }
+    assert!(!lively(&mut h));
+}
+
+/// What this thread has had of the processor: waiting for other programs does not count.
+fn busy_ms() -> f64 {
+    let times = std::fs::read_to_string("/proc/thread-self/schedstat").expect("the times of this thread");
+    times.split(' ').next().and_then(|ns| ns.parse::<f64>().ok()).expect("a number") / 1e6
 }
