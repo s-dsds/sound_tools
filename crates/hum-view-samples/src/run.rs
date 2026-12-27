@@ -323,6 +323,11 @@ impl SamplesView {
         self.slices().into_iter().rev().find(|slice| slice.start <= frame).unwrap_or(0..self.frames)
     }
 
+    /// The slice that is worked on: the one where the selection begins, or the one at the cursor.
+    pub(crate) fn slice_here(&self) -> Range<usize> {
+        self.slice_at(self.place.selection().map_or(self.place.cursor, |range| range.start))
+    }
+
     fn nearest_slice(&self) -> Option<u64> {
         let at = self.place.cursor as u64;
         self.sample.as_ref()?.slices.iter().copied().min_by_key(|slice| slice.abs_diff(at))

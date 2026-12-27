@@ -12,6 +12,9 @@ use sample_ops::to_db;
 /// Selections longer than this many frames are measured on a thread.
 const MEASURED: usize = 1 << 17;
 
+/// Loudness is defined over windows of this many seconds; of less it says nothing.
+const LOUD: f64 = 0.4;
+
 /// "1.392", "2:05.10": a length in the list.
 fn time(seconds: f64) -> String {
     if seconds < 60.0 {
@@ -75,7 +78,7 @@ impl SamplesView {
         let (head, list) = below.split_top(2);
         let head = head.line(1);
         s.print(head.col + 1, head.row, "Nr Name", t.faint, t.panel);
-        s.print_right(head.right() - 4, head.row, "sec   kHz ch", t.faint, t.panel);
+        s.print_right(head.right() - 3, head.row, "sec   kHz ch", t.faint, t.panel);
         // Only when something is new: filling a list scrolls it back.
         let same = self.pool.items().len() == samples.len()
             && samples.iter().enumerate().all(|(i, sample)| self.pool.items()[i] == item(i, sample));
@@ -175,7 +178,7 @@ impl SamplesView {
         });
         field(s, t, col, at(0), "Level", &level.map_or("-".into(), db), t.text);
         if let Some(data) = self.wave.data.clone().filter(|_| self.drag.is_none()) {
-            self.measured.refresh(&data, selected.unwrap_or(0..data.frames()), MEASURED);
+            self.measured.refresh(&data, selected.clone().unwrap_or(0..data.frames()), MEASURED);
         }
         match &self.measured.levels {
             Some(levels) if self.wave.data.is_some() => {
@@ -183,7 +186,12 @@ impl SamplesView {
                 field(s, t, col, at(1), "Peak", &db(levels.peak), peak);
                 field(s, t, col, at(2), "Mean", &db(levels.rms), t.text);
                 let loudness = levels.loudness.filter(|loudness| *loudness > -120.0);
-                field(s, t, col, at(3), "Loudness", &loudness.map_or("silent".into(), |l| format!("{l:.1} LUFS")), t.text);
+                let long = selected.as_ref().map_or(self.frames, |range| range.len());
+                if clock.seconds(long) < LOUD {
+                    field(s, t, col, at(3), "Loudness", "too short", t.faint);
+                } else {
+                    field(s, t, col, at(3), "Loudness", &loudness.map_or("silent".into(), |l| format!("{l:.1} LUFS")), t.text);
+                }
             }
             _ => ["Peak", "Mean", "Loudness"].iter().enumerate().for_each(|(i, name)| field(s, t, col, at(i + 1), name, "…", t.faint)),
         }
@@ -209,20 +217,18 @@ impl SamplesView {
         rule(s, col);
         field(s, t, col, at(0), "Root", &format!("{} {:+.0}", piano::name(sample.root), sample.cents), t.text);
         field(s, t, col, at(1), "Tempo", &format!("{:.2}", clock.tempo), t.text);
+        field(s, t, col, at(2), "Fades", CURVES[self.curve].1, t.text);
+        field(s, t, col, at(3), "Stretch", &self.way.name(), t.text);
         if info.right() - col >= 42 {
-            field(s, t, col, at(2), "Fades", CURVES[self.curve].1, t.text);
-            field(s, t, col, at(3), "Stretch", &self.way.name(), t.text);
             col += 27;
             rule(s, col);
             field(s, t, col, at(0), "Mouse", if self.is_pencil() { "draws" } else { "selects" }, t.text);
             field(s, t, col, at(1), "Copied", &self.copied(), t.text);
             field(s, t, col, at(2), "Tall", &format!("x{:.1}", self.tall), t.text);
-            let slice = self.slices().iter().position(|slice| slice.contains(&self.place.cursor));
+            let here = self.slice_here();
+            let slice = self.slices().iter().position(|slice| *slice == here);
             let slice = slice.filter(|_| !sample.slices.is_empty());
             field(s, t, col, at(3), "Slice", &slice.map_or("-".into(), |i| format!("{:X}", i + 1)), t.text);
-        } else {
-            s.print_in(Cells::new(col, at(2), info.right() - col, 1), Align::Left, CURVES[self.curve].1, t.dim, t.panel);
-            s.print_in(Cells::new(col, at(3), info.right() - col, 1), Align::Left, &self.way.name(), t.dim, t.panel);
         }
     }
 

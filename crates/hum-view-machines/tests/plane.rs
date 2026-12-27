@@ -435,6 +435,11 @@ fn the_menu_lists_every_command_with_its_key_and_runs_it() {
     h.press(Key::Enter);
     assert!(h.song().machine(echo).unwrap().bypassed);
     assert!(!h.view.captures_keys());
+    // One of the last group, behind the lines between the groups.
+    h.press(Key::Esc);
+    h.type_text("f");
+    h.press(Key::Enter);
+    assert!(h.shows("Find a machine") && h.shows("Type to find"));
 }
 
 /// A piece of work from an empty song, with the keyboard only.

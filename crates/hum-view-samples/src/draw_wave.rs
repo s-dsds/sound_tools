@@ -29,8 +29,9 @@ pub fn lanes(wave: Rect, count: usize) -> Vec<Rect> {
 /// The steps of the ruler: a number at every `major`, a small tick at every `minor`, in seconds or beats.
 fn steps(units_per_px: f64, beats: bool) -> (f64, f64) {
     let least = APART * units_per_px;
-    if beats {
-        let mut step = 2f64.powi(-20);
+    // Halves and quarters of a beat; finer than a sixteenth of one, short numbers are worth more.
+    if beats && least > 1.0 / 32.0 {
+        let mut step = 1.0 / 16.0;
         while step < least {
             step *= 2.0;
         }
@@ -286,7 +287,7 @@ impl SamplesView {
             (None, Some(sample)) => sample.slices.as_slice(),
             _ => &[],
         };
-        let here = self.slice_at(self.place.cursor).start;
+        let here = self.slice_here().start;
         if !slices.is_empty() {
             let mut free = i32::MIN;
             for (i, at) in std::iter::once(0).chain(slices.iter().map(|at| *at as usize)).enumerate() {
@@ -420,6 +421,7 @@ mod tests {
         }
         assert_eq!(steps(0.01, false).0, 1.0);
         assert_eq!(steps(0.01, true).0, 1.0);
+        assert_eq!([steps(0.002, true).0, steps(0.0001, true).0], [0.25, 0.01]);
     }
 
     #[test]
