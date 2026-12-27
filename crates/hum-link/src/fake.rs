@@ -106,6 +106,19 @@ impl Link for Fake {
         Some(format!("{plain:.2}"))
     }
 
+    fn sounds(&mut self, _machine: MachineId) -> Vec<(String, String)> {
+        vec![("Test".into(), "First".into()), ("Test".into(), "Second".into())]
+    }
+
+    fn load_sound(&mut self, machine: MachineId, index: usize) -> Result<()> {
+        self.note(format!("load_sound {} {index}", machine.0));
+        if index < 2 {
+            Ok(())
+        } else {
+            Err(format!("no sound {index}"))
+        }
+    }
+
     fn has_editor(&self, _machine: MachineId) -> bool {
         true
     }

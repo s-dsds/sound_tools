@@ -44,6 +44,12 @@ pub trait Link {
     /// The plugin's own words for a value of a parameter ("-6.0 dB", "Saw").
     fn param_text(&mut self, target: ParamTarget, plain: f64) -> Option<String>;
 
+    /// The sounds (presets) a plugin brings, as (group, name), in its own order. Empty if it has none to offer.
+    fn sounds(&mut self, machine: MachineId) -> Vec<(String, String)>;
+    /// Loads one of them by its place in that list. The machine's parameters change: [`capture`](Self::capture)
+    /// afterwards brings them into the song.
+    fn load_sound(&mut self, machine: MachineId, index: usize) -> Result<()>;
+
     fn has_editor(&self, machine: MachineId) -> bool;
     /// Opens the plugin's own window, or brings it to the front.
     fn open_editor(&mut self, machine: MachineId) -> Result<()>;
