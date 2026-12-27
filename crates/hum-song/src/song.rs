@@ -1,5 +1,6 @@
 //! The whole song.
 
+use crate::serial::is_default;
 use crate::{
     Cable, Lane, LaneId, Machine, MachineId, MachineKind, Marker, Param, ParamTarget, Pattern, PatternId, Ports, Sample,
     SampleId, MASTER_TEMPO, MASTER_VOLUME,
@@ -11,6 +12,7 @@ use std::sync::Arc;
 pub const FORMAT: u32 = 1;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Song {
     pub format: u32,
     pub title: String,
@@ -44,13 +46,17 @@ pub struct Song {
 pub struct Instrument {
     /// 1 to 255.
     pub number: u8,
+    #[serde(default)]
     pub name: String,
     pub machine: MachineId,
     /// Semitones added to every note.
+    #[serde(default, skip_serializing_if = "is_default")]
     pub transpose: i8,
     /// The parameter that the sample-offset command (`Oxx`) sets before a note, if the machine has one.
+    #[serde(default, skip_serializing_if = "is_default")]
     pub offset_param: Option<u32>,
     /// The parameter that the free command (`Zxx`) sets.
+    #[serde(default, skip_serializing_if = "is_default")]
     pub z_param: Option<ParamTarget>,
 }
 
