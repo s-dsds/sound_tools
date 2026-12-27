@@ -12,22 +12,23 @@
 //! * [`presets`]: the factory's settings.
 //! * [`watch`]: what an editor may look at while it runs.
 //! * [`loudness`]: meters after ITU-R BS.1770, running and for a whole recording.
-//! * [`filter`], [`comp`]: also hold the curves an editor draws.
+//! * [`filter`], [`input`], [`eq`], [`comp`], [`colour`]: also hold the curves an editor draws.
 //! * [`spectrum`]: from the last samples to levels per frequency, for the editor's side.
 //!
 //! With every switch off the sound is the same bit by bit, only later by [`Strip::latency`].
 
-mod colour;
+pub mod colour;
 pub mod comp;
-mod eq;
+pub mod eq;
 pub mod filter;
 mod glide;
-mod input;
+pub mod input;
 mod limiter;
 pub mod loudness;
 mod oversample;
 pub mod params;
 pub mod presets;
+mod sinc;
 pub mod spectrum;
 mod stereo;
 mod strip;

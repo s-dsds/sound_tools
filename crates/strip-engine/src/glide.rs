@@ -1,6 +1,6 @@
 //! Values on their way to where a parameter was set: no steps, and exactly there in the end.
 
-use crate::GRID;
+use crate::{Frame, GRID};
 use dsp_kit::smooth::{coef, follow};
 
 /// Seconds of each of the two poles that round off a jump.
@@ -61,6 +61,40 @@ impl Glide {
     }
 }
 
+/// A line from one value to the next in every grid.
+#[derive(Clone, Copy, Debug)]
+pub struct Slope {
+    from: f64,
+    to: f64,
+}
+
+impl Slope {
+    pub fn new(value: f64) -> Self {
+        Self { from: value, to: value }
+    }
+
+    /// The next grid begins, and ends at `to`.
+    #[inline]
+    pub fn go(&mut self, to: f64) {
+        self.from = self.to;
+        self.to = to;
+    }
+
+    #[inline]
+    pub fn at(&self, i: usize) -> f64 {
+        if self.from == self.to {
+            self.to
+        } else {
+            self.from + (self.to - self.from) * (i + 1) as f64 / GRID as f64
+        }
+    }
+
+    #[inline]
+    pub fn now(&self) -> f64 {
+        self.to
+    }
+}
+
 /// How much of something is there, fading in and out in a straight line.
 #[derive(Clone, Copy, Debug)]
 pub struct Fade {
@@ -112,6 +146,23 @@ impl Fade {
             self.to
         } else {
             self.from + (self.to - self.from) * (i + 1) as f64 / GRID as f64
+        }
+    }
+
+    /// Lets `work` change frames `at..` of the grid, as much as this is there.
+    #[inline]
+    pub fn blend(&self, x: &mut [Frame], at: usize, work: impl FnOnce(&mut [Frame])) {
+        if self.full() {
+            work(x);
+        } else if self.awake() {
+            let mut dry = [[0.0; 2]; GRID];
+            let dry = &mut dry[..x.len()];
+            dry.copy_from_slice(x);
+            work(x);
+            for (i, (x, dry)) in x.iter_mut().zip(dry).enumerate() {
+                let much = self.at(at + i);
+                (0..2).for_each(|ch| x[ch] = dry[ch] + much * (x[ch] - dry[ch]));
+            }
         }
     }
 
