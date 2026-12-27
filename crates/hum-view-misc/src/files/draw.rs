@@ -7,6 +7,9 @@ use crate::look::{self, count, fit_end, part};
 use hum_screen::{Align, Cells, Color, Screen};
 use hum_ui::Ctx;
 
+/// The most rows a waveform has.
+const WAVE: i32 = 16;
+
 impl Browser {
     pub fn draw(&mut self, ctx: &mut Ctx, screen: &mut Screen, area: Cells) {
         self.tick(ctx);
@@ -113,12 +116,14 @@ impl Browser {
     fn draw_side(&mut self, ctx: &Ctx, screen: &mut Screen, cells: Cells) {
         let theme = ctx.theme;
         let raw_rows = if self.raw_on { self.raw.rows() + 2 } else { 0 };
-        let (sound, raw) = cells.split_bottom(raw_rows);
+        // The bar, the waveform and what there is to say about it; how the bytes are read stands right below.
+        let sound_rows = if self.raw_on { (cells.rows - raw_rows).min(1 + WAVE + 5) } else { cells.rows };
+        let (sound, raw) = cells.split_top(sound_rows);
         let name = self.entry().filter(|entry| !entry.folder).map(|entry| (entry.shown.clone(), entry.size));
         let size = name.as_ref().map_or(String::new(), |(_, size)| bytes(*size));
         let title = name.map_or("Sound".into(), |(name, _)| name);
         let inside = part(screen, theme, sound, &title, &size, false);
-        let (wave, below) = inside.split_top((inside.rows - 5).clamp(0, 16));
+        let (wave, below) = inside.split_top((inside.rows - 5).clamp(0, WAVE));
         self.wave_place = screen.rect_of(wave);
         let played = self.played(ctx.now);
         self.preview.draw(screen, theme, self.wave_place, played);

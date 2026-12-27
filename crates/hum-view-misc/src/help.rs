@@ -1,7 +1,7 @@
 //! The help screen: the keys of the screen one came from, then the keys that work everywhere.
 
 use crate::commands::{command, is_right_press, Command, Popup, State};
-use crate::look::{self, fit, part};
+use crate::look::{self, fit, part, wrap};
 use hum_screen::input::{Key, KeyEvent, MouseEvent};
 use hum_screen::widgets::{Reply, ScrollBar};
 use hum_screen::{Cells, Color, Screen, Theme};
@@ -18,14 +18,15 @@ const TABLE: &[Command<Do>] = &[
     command("Help", &["Esc"], "Go back", Do::Back),
 ];
 
-/// Cells of the keys, in front of what they do.
-const KEYS: i32 = 30;
+/// The most cells the keys get, in front of what they do.
+const KEYS: usize = 35;
 
 enum Row<'a> {
     /// The heading of one of the two tables.
     Table(&'a str),
     Group(&'a str),
-    Line(&'a HelpLine),
+    /// Keys and what they do; long ones go on in the next line.
+    Line(String, String),
     Blank,
 }
 
@@ -62,7 +63,8 @@ impl HelpView {
         self.find.to_lowercase().split_whitespace().all(|word| all.contains(word))
     }
 
-    fn rows<'a>(&self, title: &'a str, lines: &'a [HelpLine]) -> Vec<Row<'a>> {
+    /// The table in lines for a column that has so many cells for the keys and for the words.
+    fn rows<'a>(&self, title: &'a str, lines: &'a [HelpLine], (keys, words): (usize, usize)) -> Vec<Row<'a>> {
         let mut rows = Vec::new();
         // Groups may come in pieces; each stands once, where it began.
         let mut groups: Vec<&str> = Vec::new();
@@ -74,7 +76,16 @@ impl HelpView {
         for group in groups {
             rows.push(if rows.is_empty() { Row::Table(title) } else { Row::Blank });
             rows.push(Row::Group(group));
-            rows.extend(lines.iter().filter(|line| line.group == group && self.shows(line)).map(Row::Line));
+            for line in lines.iter().filter(|line| line.group == group && self.shows(line)) {
+                let (mut left, mut right) = (wrap(&line.keys, keys).into_iter(), wrap(&line.what, words).into_iter());
+                loop {
+                    let (keys, words) = (left.next(), right.next());
+                    if keys.is_none() && words.is_none() {
+                        break;
+                    }
+                    rows.push(Row::Line(keys.unwrap_or_default(), words.unwrap_or_default()));
+                }
+            }
         }
         rows
     }
@@ -120,9 +131,15 @@ impl View for HelpView {
         let title = if self.title.is_empty() { "Keys".to_owned() } else { format!("Keys: {}", self.title) };
         let info = if self.find.is_empty() { "type to find".to_owned() } else { format!("find: {}", self.find) };
         let inside = part(screen, theme, body, &title, &info, !self.find.is_empty()).inset_xy(1, 0);
-        let mut rows = self.rows(&self.title, &self.lines);
+        let columns = if inside.cols >= 100 { 2 } else { 1 };
+        let (text, edge) = inside.split_right(2);
+        let width = (if columns == 2 { text.cols / 2 - 2 } else { text.cols }).max(4) as usize;
+        let longest = self.lines.iter().chain(&self.everywhere).map(|line| line.keys.chars().count()).max().unwrap_or(0);
+        let keys = longest.min(KEYS).min(width / 2);
+        let widths = (keys, width.saturating_sub(keys + 4));
+        let mut rows = self.rows(&self.title, &self.lines, widths);
         let second = rows.len();
-        let everywhere = self.rows("Everywhere", &self.everywhere);
+        let everywhere = self.rows("Everywhere", &self.everywhere, widths);
         if !rows.is_empty() && !everywhere.is_empty() {
             rows.push(Row::Blank);
         }
@@ -130,24 +147,23 @@ impl View for HelpView {
         rows.extend(everywhere);
 
         let room = inside.rows.max(1) as usize;
-        let columns = if inside.cols >= 100 { 2 } else { 1 };
         let at = if columns == 2 { split(&rows, second.min(rows.len()), room) } else { rows.len() };
         // An empty row at the top of the second column would only push it down.
         let from = at + usize::from(matches!(rows.get(at), Some(Row::Blank)));
         let longest = at.max(rows.len() - from.min(rows.len()));
         let mut bar = self.bar.take().unwrap_or_else(|| ScrollBar::vertical(0, 1));
         bar.set_range(longest, room);
-        let (mut text, edge) = inside.split_right(2);
         if bar.is_needed() {
             bar.draw(screen, theme, edge.split_right(1).1, false);
         }
         let first = bar.position();
         if columns == 2 {
             let (left, right) = text.split_left(text.cols / 2);
-            draw_rows(screen, theme, right, rows.get(from + first..).unwrap_or_default());
-            text = Cells { cols: left.cols - 2, ..left };
+            draw_rows(screen, theme, right, keys, rows.get(from + first..).unwrap_or_default());
+            draw_rows(screen, theme, left, keys, rows[..at].get(first..).unwrap_or_default());
+        } else {
+            draw_rows(screen, theme, text, keys, rows.get(first..).unwrap_or_default());
         }
-        draw_rows(screen, theme, text, rows[..at].get(first..).unwrap_or_default());
         if rows.is_empty() {
             let words = if self.find.is_empty() { "This screen has no keys of its own" } else { "No key and no command has that" };
             screen.print(inside.col, inside.row + 1, words, theme.dim, theme.panel);
@@ -240,8 +256,7 @@ impl View for HelpView {
     }
 }
 
-fn draw_rows(screen: &mut Screen, theme: &Theme, cells: Cells, rows: &[Row]) {
-    let keys = KEYS.min(cells.cols / 2);
+fn draw_rows(screen: &mut Screen, theme: &Theme, cells: Cells, keys: usize, rows: &[Row]) {
     for (row, content) in (0..cells.rows).zip(rows) {
         let line = cells.line(row);
         let mut print = |from: i32, cols: i32, text: &str, color: Color| {
@@ -250,9 +265,9 @@ fn draw_rows(screen: &mut Screen, theme: &Theme, cells: Cells, rows: &[Row]) {
         match content {
             Row::Table(title) => print(0, cells.cols, title, theme.accent),
             Row::Group(group) => print(0, cells.cols, group, theme.dim),
-            Row::Line(help) => {
-                print(2, keys - 3, &help.keys, theme.note);
-                print(keys, cells.cols - keys, &help.what, theme.text);
+            Row::Line(left, right) => {
+                print(2, keys as i32, left, theme.note);
+                print(keys as i32 + 4, cells.cols - keys as i32 - 4, right, theme.text);
             }
             Row::Blank => {}
         }

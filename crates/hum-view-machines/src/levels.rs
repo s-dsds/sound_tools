@@ -16,6 +16,8 @@ pub struct Levels {
     /// 0 to 1 on the scale of the bars.
     machines: HashMap<MachineId, f32>,
     cables: HashMap<CableId, f32>,
+    /// The key that passed a note cable last.
+    keys: HashMap<CableId, u8>,
     /// The notes that passed the cable that is looked at.
     pub notes: Vec<NoteSeen>,
     seen: Vec<NoteSeen>,
@@ -31,6 +33,10 @@ impl Levels {
         self.cables.get(&id).copied().unwrap_or(0.0)
     }
 
+    pub fn key(&self, id: CableId) -> Option<u8> {
+        self.keys.get(&id).copied()
+    }
+
     /// Asks the engine for everything once. `watched` is the note cable whose notes are kept.
     pub fn listen(&mut self, song: &Song, link: &mut dyn Link, watched: Option<CableId>, now: f64) {
         let seconds = (now - self.last).clamp(0.0, 1.0) as f32;
@@ -40,6 +46,7 @@ impl Levels {
             // Others than those there are now have gathered.
             self.machines.clear();
             self.cables.clear();
+            self.keys.clear();
         }
         let fall = |bar: &mut f32, to: f32, speed: f32| *bar = to.max(*bar - speed * seconds);
         // Power that comes in at the master. The program's own meter asks for the master's level, and asking a second
@@ -61,6 +68,9 @@ impl Levels {
                     link.notes_seen(cable.id, &mut self.seen);
                     let loudest = self.seen.iter().map(|note| note.velocity).fold(0.0, f32::max);
                     fall(bar, loudest, 1.0 / GLOW);
+                    if let Some(note) = self.seen.iter().rev().find(|note| note.velocity > 0.0) {
+                        self.keys.insert(cable.id, note.key);
+                    }
                     if watched == Some(cable.id) {
                         self.notes.extend_from_slice(&self.seen);
                     }
@@ -109,8 +119,8 @@ mod tests {
     fn a_bar_rises_at_once_and_falls_slowly() {
         let mut song = Song::new();
         let master = song.master().id;
-        let tape = graph::add_own(&mut song, MachineKind::Tape, (0, 0)).unwrap();
-        let cable = graph::connect(&mut song, tape, master, graph::plain_audio()).unwrap();
+        let tape = song.add_machine("", MachineKind::Tape, (0, 0)).unwrap();
+        let cable = song.connect(tape, master, graph::plain_audio()).unwrap();
         let (mut fake, mut levels) = (Fake::new(), Levels::default());
         fake.levels.insert(Point::Cable(cable), (0.5, 1.0));
         levels.listen(&song, &mut fake, None, 1.0);
@@ -129,8 +139,8 @@ mod tests {
     fn a_control_cable_shows_the_value_that_comes_out_of_it() {
         let mut song = Song::new();
         let master = song.master().id;
-        let knobs = graph::add_own(&mut song, MachineKind::Macro, (0, 0)).unwrap();
-        let cable = graph::connect(&mut song, knobs, master, graph::plain_control(2, 0)).unwrap();
+        let knobs = song.add_machine("", MachineKind::Macro, (0, 0)).unwrap();
+        let cable = song.connect(knobs, master, graph::plain_control(2, 0)).unwrap();
         let (mut fake, mut levels) = (Fake::new(), Levels::default());
         fake.live.insert(ParamTarget { machine: knobs, param: 2 }, 0.75);
         levels.listen(&song, &mut fake, None, 0.0);

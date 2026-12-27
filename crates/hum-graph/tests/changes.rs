@@ -231,11 +231,15 @@ fn what_is_sent_behind_a_change_that_takes_time_waits_for_it() {
 #[test]
 fn events_for_a_node_that_is_still_to_come_are_played_with_its_first_frame() {
     // Plays 1 until it has faded out, and gives 2 a note and more long before 2 is there.
-    let heard = |block: usize| {
+    let heard = |block: usize, ports: u16| {
         let mut rig = Rig::of(&layout(&[1], &[(1, MASTER)]), vec![(1, constant(1.0))]);
         rig.play(256);
         let (device, seen) = witness();
-        rig.apply(&layout(&[2], &[]));
+        let mut next = layout(&[2], &[]);
+        rig.apply(&next);
+        // A second plan right behind, in which the node may need other buffers.
+        next.nodes[0].audio_out = ports;
+        rig.apply(&next);
         rig.remote.put(NodeId(2), device);
         rig.block = block;
         // One in the first block, one shortly before the change, one behind it. The song's place is old news by then.
@@ -251,7 +255,10 @@ fn events_for_a_node_that_is_still_to_come_are_played_with_its_first_frame() {
         let seen = seen.lock().unwrap().clone();
         assert_eq!(seen, [(256 + 240, kinds[2]), (256 + 240, kinds[0]), (256 + 250, events[3].1)], "in blocks of {block}");
     };
-    [512, 256, 64, 16].into_iter().for_each(heard);
+    for block in [512, 256, 64, 16] {
+        heard(block, 1);
+        heard(block, 2);
+    }
 }
 
 #[test]

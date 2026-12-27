@@ -13,12 +13,13 @@ impl SetupView {
         let (left, right) = body.split_left(area.cols / 2);
         let left = Cells { cols: left.cols - 1, ..left };
 
-        // The fields always have their rows; the two lists of devices share what is left.
+        // The fields always have their rows; the two lists of devices get what they need of the others.
         let sound_rows = self.sound.rows() + 3;
         let look_rows = self.look.rows() + 2;
         let lists = (left.rows - sound_rows - look_rows).max(4);
         let midi_rows = (self.sources.len() as i32 + 2).clamp(3, (lists / 2).max(3));
-        let (cards, rest) = left.split_top(lists - midi_rows);
+        let card_rows = (self.cards.len() as i32 + 3).min(lists - midi_rows);
+        let (cards, rest) = left.split_top(card_rows);
         let (sound, rest) = rest.split_top(sound_rows);
         let (midi, look_cells) = rest.split_top(midi_rows);
 

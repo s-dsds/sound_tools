@@ -4,6 +4,7 @@
 //! without a window manager, such as `Xvfb`. Anywhere else they say so and are skipped.
 #![allow(dead_code)]
 
+pub mod manager;
 pub mod panel;
 
 use clack_plugin::entry::SinglePluginEntry;
@@ -222,6 +223,7 @@ impl Desk {
 
     /// The keys that `pump` has told since the last time: symbol, and whether it went down.
     pub fn keys(&mut self) -> Vec<(u32, bool)> {
-        self.events().into_iter().filter_map(|event| if let Event::Key(_, key) = event { Some((key.symbol, key.down)) } else { None }).collect()
+        let key = |event| if let Event::Key(_, key) = event { Some((key.symbol, key.down)) } else { None };
+        self.events().into_iter().filter_map(key).collect()
     }
 }
