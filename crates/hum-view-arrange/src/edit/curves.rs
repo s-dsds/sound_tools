@@ -3,23 +3,7 @@
 use super::*;
 use hum_song::{CableKind, EnvTarget, Envelope, EnvelopeId, Param, Point, Shape};
 
-/// The value of a curve at a place in time. None if it has no points.
-pub fn value_at(points: &[Point], at: f64) -> Option<f32> {
-    let after = points.partition_point(|point| point.at <= at);
-    let Some(from) = after.checked_sub(1).map(|i| points[i]) else {
-        return points.first().map(|first| first.value);
-    };
-    let Some(to) = points.get(after) else {
-        return Some(from.value);
-    };
-    let t = ((at - from.at) / (to.at - from.at).max(1e-12)) as f32;
-    let t = match from.shape {
-        Shape::Line => t,
-        Shape::Hold => 0.0,
-        Shape::Smooth => t * t * (3.0 - 2.0 * t),
-    };
-    Some(from.value + (to.value - from.value) * t)
-}
+pub use hum_song::value_at;
 
 pub fn envelope(song: &Song, id: EnvelopeId) -> Option<(usize, &Envelope)> {
     let find = |lane: &'_ std::sync::Arc<Lane>| lane.envelopes.iter().position(|envelope| envelope.id == id);
@@ -63,19 +47,17 @@ pub fn target_value(song: &Song, target: EnvTarget) -> f32 {
 /// An envelope on a lane that begins with the value the target has now. One that the lane has already is shown.
 pub fn add_envelope(song: &mut Song, at: LaneId, target: EnvTarget) -> Done<EnvelopeId> {
     let first = Point { at: 0.0, value: target_value(song, target), shape: Shape::Line };
-    let id = EnvelopeId(song.fresh_id());
-    let lane = lane(song, at)?;
-    if let Some(there) = lane.envelopes.iter_mut().find(|envelope| envelope.target == target) {
+    if let Some(there) = lane(song, at)?.envelopes.iter_mut().find(|envelope| envelope.target == target) {
         there.shown = true;
         return Ok(there.id);
     }
-    lane.envelopes.push(Envelope { id, target, points: vec![first], shown: true });
+    let id = song.add_envelope(at, target)?;
+    envelope_mut(song, id)?.points.push(first);
     Ok(id)
 }
 
 pub fn remove_envelope(song: &mut Song, id: EnvelopeId) -> Done<()> {
-    let at = envelope(song, id).map(|(at, _)| song.lanes[at].id).ok_or("that envelope is gone")?;
-    lane(song, at)?.envelopes.retain(|envelope| envelope.id != id);
+    song.remove_envelope(id)?;
     Ok(())
 }
 
