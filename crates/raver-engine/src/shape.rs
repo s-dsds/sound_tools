@@ -7,11 +7,22 @@ use std::f32::consts::TAU;
 
 /// From 0 to 1 over x in 0..=1: straight for `k` = 0, ever faster at the start above it.
 pub fn bow(x: f32, k: f32) -> f32 {
-    if k < 1e-3 {
+    if k < 1e-3 || x == 0.0 || x == 1.0 {
+        // The ends are where they are however it is bowed, and most of a note is spent there.
         x
     } else {
         (1.0 - (-k * x).exp()) / (1.0 - (-k).exp())
     }
+}
+
+/// 2 to the power of `x`, to a few parts in a thousand million: a voice asks for it all the time.
+#[inline]
+pub(crate) fn exp2(x: f64) -> f64 {
+    let x = x.clamp(-1000.0, 1000.0);
+    let whole = x.round();
+    let y = (x - whole) * std::f64::consts::LN_2;
+    let part = 1.0 + y * (1.0 + y * (1.0 / 2.0 + y * (1.0 / 6.0 + y * (1.0 / 24.0 + y * (1.0 / 120.0 + y * (1.0 / 720.0 + y / 5040.0))))));
+    f64::from_bits(((whole as i64 + 1023) as u64) << 52) * part
 }
 
 /// How bowed an attack is, and a decay or release: those of a capacitor charging and draining.
@@ -270,6 +281,15 @@ mod tests {
     use super::*;
 
     const SHAPE: EnvShape = EnvShape { attack: 10.0, hold: 5.0, decay: 100.0, sustain: 0.4, release: 50.0 };
+
+    #[test]
+    fn the_quick_power_of_two_is_right() {
+        for i in -4000..4000 {
+            let x = f64::from(i) * 0.0173;
+            assert!((exp2(x) / x.exp2() - 1.0).abs() < 1e-8, "{x}");
+        }
+        assert!(exp2(f64::INFINITY).is_finite() && exp2(f64::NEG_INFINITY) > 0.0);
+    }
 
     #[test]
     fn an_envelope_keeps_its_times() {

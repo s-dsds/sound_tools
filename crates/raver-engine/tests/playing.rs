@@ -63,6 +63,25 @@ fn one_key_plays_the_chord() {
 }
 
 #[test]
+fn what_is_set_at_the_frame_of_a_note_counts_for_that_note() {
+    use raver_engine::params::{index_of, CHORD_KIND, GLIDE};
+    let mut e = engine(&bare(), SR);
+    e.note_on(note(48), 1.0);
+    // Something still sounds, as in a song, where a row changes a sound and plays it at once.
+    run(&mut e, 4800);
+    e.set_value(CHORD_KIND, 3.0);
+    e.note_on(note(60), 1.0);
+    assert_eq!(e.telemetry().voices, 5, "the old note and a chord of four");
+    e.set_value(CHORD_KIND, 0.0);
+    e.set_value(index_of("mode").unwrap(), 1.0);
+    e.set_value(GLIDE, 200.0);
+    e.note_on(note(72), 1.0);
+    assert_eq!(e.telemetry().voices, 1, "one voice from now on");
+    let x = run(&mut e, 9600);
+    assert_near(key_of(&x[0][ms(90.0)..ms(110.0)]), 66.0, 0.5, "half way of the glide");
+}
+
+#[test]
 fn letting_go_of_the_key_lets_go_of_the_whole_chord() {
     let mut e = engine(&bare().pick("chord", "Minor 9").with("env1_release", 20.0), SR);
     e.note_on(note(50), 1.0);

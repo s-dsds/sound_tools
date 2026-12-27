@@ -143,12 +143,14 @@ impl Editor {
         ui.p.vline(c.x, area.y, area.bottom(), ui.theme.border);
         let on = self.is_on(DRIVE_ON);
         let gain = 0.6 + 9.0 * self.value(DRIVE).powi(2);
+        let bent = |x: f32| (x * gain + 0.2) / (1.0 + (x * gain + 0.2).powi(2)).sqrt() - 0.2 / 1.04f32.sqrt();
+        // It leans to one side, and downwards goes further.
+        let most = bent(1.0).max(-bent(-1.0));
         let line: Vec<Pos> = (0..=60)
             .map(|i| {
                 let x = i as f32 / 30.0 - 1.0;
-                let bent = |x: f32| (x * gain + 0.2) / (1.0 + (x * gain + 0.2).powi(2)).sqrt();
-                let y = if on { (bent(x) - bent(0.0)) / (bent(1.0) - bent(0.0)) } else { x };
-                Pos::new(c.x + x * area.w * 0.5, c.y - y.clamp(-1.0, 1.0) * area.h * 0.5)
+                let y = if on { bent(x) / most } else { x };
+                Pos::new(c.x + x * area.w * 0.5, c.y - y * area.h * 0.5)
             })
             .collect();
         ui.p.polyline(&line, 2.2, if on { RUST } else { ui.theme.text_faint });

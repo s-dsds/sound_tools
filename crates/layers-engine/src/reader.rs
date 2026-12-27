@@ -66,6 +66,9 @@ pub(crate) fn kaiser(r: f64, beta: f64) -> f64 {
         for k in 1..40 {
             term *= x * x / 4.0 / f64::from(k * k);
             sum += term;
+            if term < 1e-12 * sum {
+                break;
+            }
         }
         sum
     };

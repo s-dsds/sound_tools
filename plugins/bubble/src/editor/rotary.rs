@@ -11,10 +11,14 @@ use ui_kit::{Align, Color, Pos, Rect, Text, Ui};
 const NEAR: f32 = 0.70;
 const FAR: f32 = 0.96;
 
+/// The box, as a part of the picture's radius. Behind it nothing stands.
+const BOX: f32 = 0.62;
+
 /// The picture's middle and radius.
 pub(super) fn picture(inside: Rect) -> (Pos, f32) {
     let h = inside.h - 96.0;
-    (Pos::new(inside.x + 0.36 * inside.w, inside.y + 0.5 * h), 0.5 * h - 2.0)
+    let r = (0.355 * inside.w).min((h - 8.0) / (BOX + FAR));
+    (Pos::new(inside.x + 0.36 * inside.w, inside.y + BOX * r + 2.0), r)
 }
 
 /// Where a microphone stands: `side` -1 left, 1 right; the front of the box is at the bottom.
@@ -35,8 +39,8 @@ impl Editor {
 
         // The box, the drum with its scoop, the horn with its blind twin.
         let fade = |color: Color| if on { color } else { color.alpha(0.3) };
-        ui.p.circle(c, r * 0.62, ui.theme.well);
-        ui.p.circle_stroke(c, r * 0.62, 1.5, ui.theme.border);
+        ui.p.circle(c, r * BOX, ui.theme.well);
+        ui.p.circle_stroke(c, r * BOX, 1.5, ui.theme.border);
         let [horn, drum] = self.places;
         let ahead = 0.5 * PI;
         // Seen from above the horn turns one way and the drum the other.
@@ -136,7 +140,7 @@ mod tests {
         for distance in [0.0, 1.0] {
             let (l, right) = (microphone(inside, distance, 110.0, -1.0), microphone(inside, distance, 110.0, 1.0));
             assert!(l.x < c.x && right.x > c.x && l.y > c.y && (l.y - right.y).abs() < 1e-3);
-            assert!(l.distance(c) <= r && l.distance(c) > 0.62 * r, "outside the box, inside the picture");
+            assert!(l.distance(c) <= r && l.distance(c) > BOX * r, "outside the box, inside the picture");
         }
         let together = microphone(inside, 0.5, 0.0, 1.0);
         assert!((together.x - c.x).abs() < 1e-3);
