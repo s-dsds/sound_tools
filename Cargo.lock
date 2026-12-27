@@ -107,6 +107,7 @@ dependencies = [
  "clack-host",
  "clack-plugin",
  "dsp-kit",
+ "plugin-host",
  "plugin-kit",
  "ui-kit",
  "x11rb",
@@ -531,10 +532,20 @@ dependencies = [
 name = "hum"
 version = "0.1.0"
 dependencies = [
+ "dubwise",
+ "hum-app",
+ "hum-engine",
  "hum-link",
  "hum-mcp",
  "hum-ops",
+ "hum-screen",
+ "hum-song",
+ "hum-ui",
+ "hum-view-misc",
+ "plugin-host",
+ "sample-kit",
  "serde_json",
+ "upright",
 ]
 
 [[package]]
@@ -810,6 +821,7 @@ dependencies = [
  "clack-plugin",
  "dsp-kit",
  "layers-engine",
+ "plugin-host",
  "plugin-kit",
  "sample-kit",
  "ui-kit",

@@ -71,6 +71,22 @@ fn a_saved_sound_is_found_again_and_only_the_users_own_can_be_deleted() {
 }
 
 #[test]
+fn the_host_is_to_hear_of_another_list_and_only_of_another() {
+    let folder = folder("told");
+    let core = Core::with_folder(Some(folder.clone()));
+    core.read_presets_once();
+    assert!(!core.take_presets_changed(), "no folder adds nothing");
+    let id = core.save_preset("Mine").unwrap();
+    assert!(core.take_presets_changed() && !core.take_presets_changed(), "once");
+    core.save_preset("Mine").unwrap();
+    core.load_preset(&id).unwrap();
+    assert!(!core.take_presets_changed(), "the same names");
+    core.delete_preset(&id).unwrap();
+    assert!(core.take_presets_changed());
+    std::fs::remove_dir(&folder).unwrap();
+}
+
+#[test]
 fn a_damaged_state_changes_nothing() {
     let core = Core::with_folder(None);
     let before = core.patch();

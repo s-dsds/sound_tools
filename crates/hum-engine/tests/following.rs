@@ -24,7 +24,8 @@ fn song(engine: &mut Engine) -> (Builder, [MachineId; 2]) {
     (b, gates)
 }
 
-fn pull(engine: &mut Engine, frames: usize) -> Vec<f32> {
+/// The next frames as they come, which is a little later than the song is there.
+fn go_on(engine: &mut Engine, frames: usize) -> Vec<f32> {
     let (mut left, mut right) = (vec![0.0; frames], vec![0.0; frames]);
     for (left, right) in left.chunks_mut(300).zip(right.chunks_mut(300)) {
         assert!(engine.pull(left, right));
@@ -44,7 +45,7 @@ fn a_note_added_while_the_song_plays_is_heard_and_nothing_else_changes() {
     let (mut b, _) = song(&mut engine);
     engine.set_song(&Arc::new(b.song.clone()));
     engine.play(Play::Song { from: 0.0 });
-    let before = pull(&mut engine, 5 * ROW);
+    let before = go_on(&mut engine, 5 * ROW);
     let pattern = b.song.patterns[0].id;
     b.song
         .edit_pattern(pattern, |pattern| {
@@ -54,7 +55,7 @@ fn a_note_added_while_the_song_plays_is_heard_and_nothing_else_changes() {
         })
         .unwrap();
     engine.set_song(&Arc::new(b.song.clone()));
-    let after = pull(&mut engine, 5 * ROW);
+    let after = go_on(&mut engine, 5 * ROW);
     // Rows 0 to 1 and 4 before, 5, 7, 8 and 9 after; the second gate holds its note all the time.
     let at = |row: usize| if row < 5 { before[row * ROW + 3_000] } else { after[(row - 5) * ROW + 3_000] };
     for (row, sounds) in [true, true, false, false, true, true, false, true, true, true].into_iter().enumerate() {
@@ -69,18 +70,50 @@ fn a_machine_that_is_removed_leaves_and_one_that_is_added_plays() {
     let (mut b, gates) = song(&mut engine);
     engine.set_song(&Arc::new(b.song.clone()));
     engine.play(Play::Song { from: 0.0 });
-    pull(&mut engine, ROW);
+    go_on(&mut engine, ROW);
     let with_both = b.song.clone();
     b.song.remove_machine(gates[1]).unwrap();
     engine.set_song(&Arc::new(b.song.clone()));
-    let left = pull(&mut engine, 3 * ROW);
+    let left = go_on(&mut engine, 3 * ROW);
     assert_level(left[2 * ROW], 0.0);
     assert_eq!(engine.param_now(ParamTarget { machine: gates[1], param: GAIN }), None);
     // Undo.
     engine.set_song(&Arc::new(with_both));
-    let left = pull(&mut engine, 14 * ROW);
+    let left = go_on(&mut engine, 14 * ROW);
     assert_level(left[ROW / 2], 0.1);
     assert_level(left[12 * ROW + ROW / 2], 0.1 + HELD_LEVEL);
+    assert_eq!(news(&mut engine), []);
+}
+
+#[test]
+fn a_machine_that_sounds_does_not_notice_that_others_come_and_go() {
+    let mut engine = engine();
+    let (mut b, gates) = song(&mut engine);
+    // Only the second gate is heard. It holds its note from the start on.
+    let first = b.song.cables_out_of(gates[0]).next().unwrap().id;
+    b.song.set_cable_gain(first, 0.0).unwrap();
+    engine.set_song(&Arc::new(b.song.clone()));
+    engine.play(Play::Song { from: 0.0 });
+    let mut sound = go_on(&mut engine, 1_000).split_off(LATE);
+    let mut then = |engine: &mut Engine, song: &Song| {
+        engine.set_song(&Arc::new(song.clone()));
+        sound.extend(go_on(engine, 1_300));
+    };
+    // A silent one comes, with a cable and without, takes the place of another, and goes; a real synthesiser too.
+    let silent = add(&mut engine, &mut b, FIXTURE, "Silent");
+    then(&mut engine, &b.song);
+    b.song.remove_machine(gates[0]).unwrap();
+    then(&mut engine, &b.song);
+    let growl = add(&mut engine, &mut b, "com.dsds.growl", "Growl");
+    then(&mut engine, &b.song);
+    let echo = add(&mut engine, &mut b, "com.dsds.dubwise", "Dubwise");
+    b.through(growl, echo);
+    then(&mut engine, &b.song);
+    b.song.remove_machine(growl).unwrap();
+    b.song.remove_machine(silent).unwrap();
+    then(&mut engine, &b.song);
+    assert!(sound.iter().all(|sample| *sample == sound[0]), "a gap or a click");
+    assert_level(sound[0], HELD_LEVEL);
     assert_eq!(news(&mut engine), []);
 }
 
@@ -90,14 +123,14 @@ fn a_cable_that_is_edited_while_the_song_plays_is_heard_at_once() {
     let (mut b, gates) = song(&mut engine);
     engine.set_song(&Arc::new(b.song.clone()));
     engine.play(Play::Song { from: 0.0 });
-    pull(&mut engine, 2 * ROW);
+    go_on(&mut engine, 2 * ROW);
     let cable = b.song.cables_out_of(gates[1]).next().unwrap().id;
     b.song.set_cable_gain(cable, 2.0).unwrap();
     engine.set_song(&Arc::new(b.song.clone()));
-    assert_level(pull(&mut engine, ROW)[ROW - 1], 2.0 * HELD_LEVEL);
+    assert_level(go_on(&mut engine, ROW)[ROW - 1], 2.0 * HELD_LEVEL);
     b.song.mute_cable(cable, true).unwrap();
     engine.set_song(&Arc::new(b.song.clone()));
-    assert_level(pull(&mut engine, ROW)[ROW - 1], 0.0);
+    assert_level(go_on(&mut engine, ROW)[ROW - 1], 0.0);
 }
 
 #[test]
@@ -154,13 +187,13 @@ fn a_new_tempo_is_that_of_the_song_that_plays() {
     assert_eq!(engine.status().tempo, 120.0);
     let tempo = ParamTarget { machine: b.song.master_id(), param: hum_song::MASTER_TEMPO };
     engine.play(Play::Song { from: 0.0 });
-    pull(&mut engine, ROW);
+    go_on(&mut engine, ROW);
     b.song.set_param(tempo, 240.0).unwrap();
     engine.set_song(&Arc::new(b.song.clone()));
-    let left = pull(&mut engine, 4 * ROW);
+    let left = go_on(&mut engine, 4 * ROW);
     // Three rows of half the length are left until the next note.
-    assert_level(left[3 * ROW / 2 - 1], HELD_LEVEL);
-    assert_level(left[3 * ROW / 2], HELD_LEVEL + 0.1);
+    assert_level(left[LATE + 3 * ROW / 2 - 1], HELD_LEVEL);
+    assert_level(left[LATE + 3 * ROW / 2], HELD_LEVEL + 0.1);
     let status = engine.status();
     assert_eq!((status.playing, status.running, status.tempo), (true, false, 240.0));
     assert!((status.beat - (0.25 + 2.0)).abs() < 1e-3, "{}", status.beat);
@@ -188,10 +221,10 @@ fn the_song_that_plays_does_not_notice_a_render() {
     let song = Arc::new(b.build());
     engine.set_song(&song);
     engine.play(Play::Song { from: 0.0 });
-    let mut sound = pull(&mut engine, 5 * ROW);
+    let mut sound = go_on(&mut engine, 5 * ROW);
     let rendered = hear(&mut engine, &everything(&song));
-    sound.extend(pull(&mut engine, 5 * ROW));
-    assert_eq!(sound[..], rendered[0][..10 * ROW]);
+    sound.extend(go_on(&mut engine, 5 * ROW));
+    assert_eq!(sound[LATE..], rendered[0][..10 * ROW - LATE]);
 }
 
 #[test]
@@ -200,14 +233,14 @@ fn stop_ends_the_notes_and_seek_moves_the_place() {
     let (b, _) = song(&mut engine);
     engine.set_song(&Arc::new(b.build()));
     engine.play(Play::Song { from: 0.0 });
-    pull(&mut engine, ROW);
+    go_on(&mut engine, ROW);
     engine.stop();
     assert_eq!(engine.status().playing, false);
-    assert_level(pull(&mut engine, 100)[99], 0.0);
+    assert_level(go_on(&mut engine, 100)[99], 0.0);
     engine.seek(6.5);
     assert_eq!(engine.status().beat, 6.5);
     let place = engine.status().beat;
-    pull(&mut engine, ROW);
+    go_on(&mut engine, ROW);
     assert_eq!(engine.status().beat, place, "a song that is stopped stands still");
 }
 
@@ -226,7 +259,7 @@ fn what_a_plugin_reports_is_passed_on_and_a_restart_keeps_it_playing() {
     // It wants to be restarted, then its names change.
     engine.set_param(command, 3.0);
     engine.note_on(1, 60, 1.0);
-    assert_level(pull(&mut engine, 2_000)[1_999], 0.1);
+    assert_level(go_on(&mut engine, 2_000)[1_999], 0.1);
     engine.set_param(command, 1.0);
     let after = news(&mut engine);
     assert_eq!(after, [Happened::StateChanged(gates[0]), Happened::ShapeChanged(gates[0])]);

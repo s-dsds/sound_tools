@@ -45,13 +45,16 @@ fn setting_processing_and_resetting_never_allocate() {
     let watch = strip.watch();
     let mut rng = Rng(7);
     let mut x = [pink(512, -10.0, 1), pink(512, -10.0, 2)];
+    let key = pink(512, -10.0, 3);
     let before = COUNT.get();
     for round in 0..200 {
         // Switches and choices change too: each takes another path.
         let places = PARAMS.each_ref().map(|_| (0.5 + 0.5 * rng.next()) as f32);
         strip.set(&Settings::from_fn(|i| PARAMS[i].spec.from_normalized(places[i])));
         let [l, r] = &mut x;
-        strip.process(l, r, None);
+        // With and without a key, and with one that ends early.
+        let part = &key[..[0, 100, 512][round % 3]];
+        strip.process(l, r, (round % 4 != 3).then_some([part, part]));
         let _ = strip.telemetry();
         if round == 150 {
             strip.reset();

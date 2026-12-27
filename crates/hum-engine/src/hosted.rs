@@ -104,16 +104,36 @@ impl Hosted {
 
     /// The song's state of the machine is another one than before. If the plugin does not have it already, as after an
     /// undo, it is loaded, and the values are returned that are then to be set. The error means that the plugin refuses
-    /// the state.
-    pub fn follow_state(&mut self, machine: &Machine) -> Result<Option<Vec<(u32, f64)>>, String> {
+    /// the state. `obeyed` is the number of the last order that the audio thread has carried out.
+    pub fn follow_state(&mut self, machine: &Machine, obeyed: u64) -> Result<Option<Vec<(u32, f64)>>, String> {
         let wanted = machine.state.as_ref().or(self.first.as_ref());
         let Some(wanted) = wanted.filter(|wanted| Some(*wanted) != self.state.as_ref()).cloned() else { return Ok(None) };
         self.plugin.load_state(wanted.as_bytes()).map_err(|error| error.to_string())?;
         self.state = Some(wanted);
-        self.known.clear();
-        self.under_way.clear();
         self.forget_news();
-        Ok(Some(self.differing(machine)))
+        let mut sets = self.differing(machine);
+        for (id, value) in self.start_over(obeyed) {
+            if sets.iter().all(|(set, _)| *set != id) {
+                sets.push((id, value));
+            }
+        }
+        Ok(Some(sets))
+    }
+
+    /// Loads one of the plugin's own sounds. Returns the values that are then to be set; the song hears of all of them
+    /// with the next capture.
+    pub fn load_sound(&mut self, index: usize, obeyed: u64) -> Result<Vec<(u32, f64)>, String> {
+        self.plugin.load_sound(index).map_err(|error| error.to_string())?;
+        self.dirty = true;
+        Ok(self.start_over(obeyed))
+    }
+
+    /// The plugin has just been given all of its values, and none that was sent before counts any more. Those still on
+    /// their way would arrive all the same, so the plugin's values for them are returned, to be sent after them.
+    fn start_over(&mut self, obeyed: u64) -> Vec<(u32, f64)> {
+        self.known.clear();
+        let late = std::mem::take(&mut self.under_way).into_iter().filter(|(_, (_, order))| *order > obeyed);
+        late.filter_map(|(id, _)| Some((id, self.plugin.param_value(id)?))).collect()
     }
 
     /// Whether a value that the song has now is news to the plugin.
@@ -126,6 +146,11 @@ impl Hosted {
     pub fn sent(&mut self, id: u32, value: f64, order: u64) {
         self.known.insert(id, value);
         self.under_way.insert(id, (value, order));
+    }
+
+    /// The song moves this parameter from the value on that was sent last.
+    pub fn is_moved(&mut self, id: u32) {
+        self.under_way.remove(&id);
     }
 
     /// Asks the plugin how it is and says what is to be known of it. True if it wants to be restarted.
@@ -188,6 +213,10 @@ impl Hosted {
                 Some(before) if is_moved || same(param.min, param.max, before.value, value) => before.value.clamp(param.min, param.max),
                 _ => value,
             };
+            if !is_moved {
+                // The song has it from here, so it need not be sent when the song comes back with it.
+                self.known.insert(param.id, param.value);
+            }
         }
         let ports = ports(&self.plugin);
         let state = self.state.clone().or_else(|| machine.state.clone());

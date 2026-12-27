@@ -4,6 +4,7 @@ use super::{place, Editor, Place, Way, LIMIT};
 use strip_engine::db;
 use strip_engine::params::*;
 use strip_engine::watch::PER_SECOND;
+use strip_engine::Settings;
 use ui_kit::{Align, MouseCursor, Pos, Rect, Text, Ui};
 
 /// Levels shown, dB.
@@ -37,6 +38,15 @@ pub fn places(card: Rect) -> Vec<Place> {
     ]
 }
 
+fn y_of(picture: Rect, db: f32) -> f32 {
+    picture.y + picture.h * ((TOP - db) / (TOP - FLOOR)).clamp(0.0, 1.0)
+}
+
+pub fn ceiling_at(card: Rect, s: &Settings) -> Pos {
+    let r = picture(card);
+    Pos::new(r.center().x, y_of(r, s.get(CEILING) as f32))
+}
+
 impl Editor {
     pub(super) fn limiter(&mut self, ui: &mut Ui, card: Rect) {
         let t = ui.theme;
@@ -44,7 +54,7 @@ impl Editor {
         let s = self.settings;
         let on = s.on(LIMIT_ON);
         ui.well(r);
-        let y = |db: f32| r.y + r.h * ((TOP - db) / (TOP - FLOOR)).clamp(0.0, 1.0);
+        let y = |db: f32| y_of(r, db);
         for line in [0.0, -12.0, -24.0] {
             ui.p.hline(r.x + 1.0, r.right() - 1.0, y(line), t.border.alpha(0.5));
             ui.p.text_in(Rect::new(r.x + 4.0, y(line) + 1.0, 30.0, 11.0), &format!("{line:.0}"), Text::new(9.0, t.text_faint));
@@ -79,7 +89,8 @@ impl Editor {
 
         let held = self.telemetry.limit_reduction;
         let mut head = Rect::new(card.x + 100.0, card.y + 8.0, card.w - 108.0, 22.0);
-        let text = if on { format!("-{held:.1} dB") } else { "off".to_owned() };
+        let held = if held < 0.05 { "0.0 dB".to_owned() } else { format!("-{held:.1} dB") };
+        let text = if on { held } else { "off".to_owned() };
         ui.p.text_in(head.take_right(60.0), &text, Text::new(t.font_small, t.text_dim).align(Align::Right));
 
         // Grabbed near the line it is the ceiling, elsewhere the drive.

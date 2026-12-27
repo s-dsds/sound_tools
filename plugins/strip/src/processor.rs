@@ -2,6 +2,7 @@
 
 use crate::core::Core;
 use crate::{params, MainThread, Shared};
+use clack_extensions::latency::HostLatency;
 use clack_extensions::params::PluginAudioProcessorParams;
 use clack_plugin::events::spaces::CoreEventSpace;
 use clack_plugin::prelude::*;
@@ -21,14 +22,18 @@ pub struct Processor<'a> {
 impl<'a> PluginAudioProcessor<'a, Shared<'a>, MainThread<'a>> for Processor<'a> {
     fn activate(
         _host: HostAudioProcessorHandle<'a>,
-        _main_thread: &MainThread<'a>,
+        main_thread: &MainThread<'a>,
         shared: &'a Shared<'a>,
         config: PluginAudioConfiguration,
     ) -> Result<Self, PluginError> {
         let core: &Core = &shared.core;
         let mut strip = Strip::new(config.sample_rate);
         strip.set(&core.settings());
-        core.activated(&strip);
+        if core.activated(&strip) {
+            if let Some(latency) = shared.host.get_extension::<HostLatency>() {
+                latency.changed(&main_thread.host);
+            }
+        }
         let room = || spare_channel(config.max_frames_count);
         Ok(Self { core, strip, spare: room(), key: [room(), room()] })
     }

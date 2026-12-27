@@ -3,6 +3,7 @@
 //! * [`params`]: the automatable controls.
 //! * [`doc`]: the saved-state format.
 //! * [`core`]: state shared between host, audio thread and editor.
+//! * [`sounds`]: the presets, for hosts that list them themselves.
 //! * [`processor`]: the audio thread.
 //! * [`editor`]: the window.
 //!
@@ -14,6 +15,7 @@ pub mod doc;
 pub mod editor;
 pub mod params;
 pub mod processor;
+mod sounds;
 
 use crate::core::Core;
 use crate::editor::Editor;
@@ -31,6 +33,7 @@ use clack_plugin::plugin::features::{AUDIO_EFFECT, DISTORTION, PITCH_SHIFTER, ST
 use clack_plugin::prelude::*;
 use clack_plugin::stream::{InputStream, OutputStream};
 use plugin_kit::gui::Gui;
+use plugin_kit::sounds::{PluginSounds, Shelf, SoundsAsPresets};
 use std::ffi::CStr;
 use std::io::{Read, Write};
 use std::sync::Arc;
@@ -56,7 +59,9 @@ impl Plugin for GritPlugin {
             .register::<PluginLatency>()
             .register::<PluginParams>()
             .register::<PluginState>()
-            .register::<PluginGui>();
+            .register::<PluginGui>()
+            .register::<PluginSounds>()
+            .register::<SoundsAsPresets>();
     }
 }
 
@@ -74,7 +79,7 @@ impl DefaultPluginFactory for GritPlugin {
     }
 
     fn new_main_thread<'a>(
-        _host: HostMainThreadHandle<'a>,
+        host: HostMainThreadHandle<'a>,
         shared: &'a Shared<'a>,
     ) -> Result<MainThread<'a>, PluginError> {
         // Edits made in the editor reach the host through `flush` when audio is not running.
@@ -90,7 +95,7 @@ impl DefaultPluginFactory for GritPlugin {
             core.set_waker(Some(Box::new(move || waker.wake())));
             Editor::new(core)
         });
-        Ok(MainThread { shared, gui })
+        Ok(MainThread { shared, host, gui, shelf: Shelf::default() })
     }
 }
 
@@ -103,7 +108,9 @@ impl<'a> PluginShared<'a> for Shared<'a> {}
 
 pub struct MainThread<'a> {
     shared: &'a Shared<'a>,
+    host: HostMainThreadHandle<'a>,
     gui: Gui<Editor>,
+    shelf: Shelf<usize>,
 }
 
 impl<'a> PluginMainThread<'a, Shared<'a>> for MainThread<'a> {

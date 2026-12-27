@@ -7,7 +7,7 @@ use crate::playback::Playback;
 use crate::pool::Pool;
 use crate::rack::{How, Rack, MAX_FRAMES};
 use crate::world::World;
-use crate::{render, sounds, wiring};
+use crate::{render, wiring};
 use hum_editors::Key;
 use hum_graph::{NoteTap, Tap, TapPoint};
 use hum_link::*;
@@ -15,7 +15,7 @@ use hum_song::{CableId, MachineId, ParamTarget, SampleId, Song};
 use hum_tape::Reading;
 use plugin_host::{EventKind, NoteAddress};
 use sample_kit::sample::{Peaks, SampleData};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::ops::Range;
 use std::path::Path;
 use std::sync::atomic::Ordering::Relaxed;
@@ -24,6 +24,10 @@ use std::sync::Arc;
 const NO_CARD: &str = "Hum cannot open a sound card yet";
 /// Ids of notes played by hand. The sequencer stays below.
 const FIRST_LIVE_NOTE: i32 = 1 << 30;
+/// Note cables that are listened to at one time. The graph has room for 64 listeners of all kinds.
+const SEEN: usize = 16;
+/// To have what was sent arrive.
+const MOST_BLOCKS: usize = 64;
 
 /// Plays a song. Everything here belongs to one thread, the main one; the sound is made by its [`Playback`].
 ///
@@ -38,7 +42,8 @@ pub struct Engine {
     /// The song was told to play, so it must not be moved on to have orders carried out.
     started: bool,
     watches: [Option<(Point, Tap)>; 4],
-    seen: BTreeMap<CableId, NoteTap>,
+    /// The one that was asked for last stands last.
+    seen: Vec<(CableId, NoteTap)>,
     /// Notes held by hand: instrument and key, and the machine, key and id they went out with.
     held: HashMap<(u8, u8), (MachineId, NoteAddress)>,
     notes: i32,
@@ -60,15 +65,19 @@ impl Engine {
             playback: Some(playback),
             started: false,
             watches: [None, None, None, None],
-            seen: BTreeMap::new(),
+            seen: Vec::new(),
             held: HashMap::new(),
             notes: 0,
         }
     }
 
-    /// The folder that the song's file is in: names of samples that are not absolute count from there.
+    /// The folder that the song's file is in: names of samples that are not absolute count from there. Best said before
+    /// the song is; said later, files that were not found before are looked for again.
     pub fn set_song_folder(&mut self, folder: Option<&Path>) {
-        self.world.pool.set_folder(folder);
+        if self.world.pool.set_folder(folder) {
+            self.rack.find_sounds(&mut self.world);
+            self.settle();
+        }
     }
 
     /// The next frames, taken by hand as a sound card would take them. False if a sound card has the song.
@@ -83,6 +92,12 @@ impl Engine {
     /// on the computer's keyboard while such a window is in front.
     pub fn editor_keys(&mut self) -> Vec<(MachineId, Key)> {
         std::mem::take(&mut self.world.windows.keys)
+    }
+
+    /// How many frames later than the song's place its sound comes out: plugins may need some time, and all others wait
+    /// for them. A render has this taken off already.
+    pub fn latency(&self) -> u32 {
+        self.rack.latency(Point::Master)
     }
 
     /// Hands the playback out, to be called by an audio thread. None if it is out already. Meanwhile the engine counts
@@ -104,7 +119,8 @@ impl Engine {
             return;
         };
         let (left, right) = (&mut [0.0; MAX_FRAMES], &mut [0.0; MAX_FRAMES]);
-        for _ in 0..4 {
+        // Mostly it takes three. More if something waits for sound that is late.
+        for _ in 0..MOST_BLOCKS {
             playback.process(left, right);
             self.rack.tend(&mut self.world);
             if self.rack.is_settled() {
@@ -114,7 +130,7 @@ impl Engine {
     }
 
     fn send(&mut self, machine: MachineId, kind: EventKind) {
-        self.rack.order(Order::Send { machine, kind });
+        self.rack.order(Order::Send { machine, kind, live: true });
     }
 }
 
@@ -165,12 +181,12 @@ impl Link for Engine {
     }
 
     fn sounds(&mut self, machine: MachineId) -> Vec<(String, String)> {
-        self.rack.plugin(machine).map(|plugin| sounds::of(plugin)).unwrap_or_default()
+        let sounds = self.rack.plugin(machine).map_or(&[][..], |plugin| plugin.sounds());
+        sounds.iter().map(|sound| (sound.group.clone(), sound.name.clone())).collect()
     }
 
     fn load_sound(&mut self, machine: MachineId, index: usize) -> Result<()> {
-        let plugin = self.rack.plugin_mut(machine).ok_or("this machine is no plugin that runs")?;
-        sounds::load(plugin, index)?;
+        self.rack.load_sound(machine, index)?;
         self.settle();
         Ok(())
     }
@@ -211,7 +227,7 @@ impl Link for Engine {
         self.settle();
         self.started = true;
         match what {
-            Play::Song { from } => self.rack.order(Order::PlaySong { from }),
+            Play::Song { from } => self.rack.play_song(from),
             Play::Pattern { pattern, from_row, looped } => self.rack.play_pattern(pattern, from_row, looped),
         }
     }
@@ -223,7 +239,7 @@ impl Link for Engine {
     }
 
     fn seek(&mut self, beat: f64) {
-        self.rack.order(Order::Seek(beat));
+        self.rack.seek(beat);
         self.settle();
     }
 
@@ -295,12 +311,17 @@ impl Link for Engine {
     }
 
     fn notes_seen(&mut self, cable: CableId, out: &mut Vec<NoteSeen>) {
-        if !self.seen.contains_key(&cable) {
-            let Some(tap) = self.rack.remote().tap_notes(wiring::key(cable), 1024) else { return };
-            self.seen.insert(cable, tap);
-        }
+        let tap = match self.seen.iter().position(|(seen, _)| *seen == cable) {
+            Some(at) => self.seen.remove(at).1,
+            None => {
+                self.seen.drain(..(self.seen.len() + 1).saturating_sub(SEEN));
+                let Some(tap) = self.rack.remote().tap_notes(wiring::key(cable), 1024) else { return };
+                tap
+            }
+        };
+        self.seen.push((cable, tap));
         let beat = self.rack.dial().beat();
-        let Some(tap) = self.seen.get_mut(&cable) else { return };
+        let Some((_, tap)) = self.seen.last_mut() else { return };
         while let Some(passed) = tap.read() {
             let (note, velocity) = match passed.kind {
                 EventKind::NoteOn { note, velocity } => (note, velocity as f32),

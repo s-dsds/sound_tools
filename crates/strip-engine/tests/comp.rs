@@ -129,3 +129,31 @@ fn both_channels_get_the_same_gain() {
     let lost = |ch: usize| db(tone(&x[ch][24_000..47_000], 1000.0)) - db(tone(&y[ch][24_000..47_000], 1000.0));
     assert!((lost(0) - 15.0).abs() < 0.2 && (lost(0) - lost(1)).abs() < 0.001, "{} {}", lost(0), lost(1));
 }
+
+#[test]
+fn the_ducking_presets_step_back_from_a_kick_as_far_as_their_names_say_and_come_back() {
+    // A kick as it arrives from a channel: peak at -6 dB, gone after a third of a second, four to the bar at 140.
+    let beat = (SR * 60.0 / 140.0) as usize;
+    let blow = |i: usize| {
+        let t = i as f64 / SR;
+        (amp(-6.0) * (std::f64::consts::TAU * (50.0 * t + 4.0 * (1.0 - (-t * 30.0).exp()))).sin() * (-t * 14.0).exp()) as f32
+    };
+    let key = same((0..beat * 6).map(|i| blow(i % beat)).collect());
+    let bass = same(sine(1000.0, -10.0, beat * 6));
+    for (name, least, most) in [
+        ("Bass Lightly Ducked by Key", 5.0, 9.0),
+        ("Bass Ducked by Key", 14.0, 20.0),
+        ("Pad Ducked by Key", 14.0, 22.0),
+        ("Pump by Key", 30.0, 42.0),
+    ] {
+        let s = strip_engine::presets::find(name).unwrap().settings();
+        let y = run(&s, &bass, Some(&key));
+        let g = gains(&y[0], &run(&s, &bass, None)[0]);
+        let last = &g[beat * 4 / 48..beat * 5 / 48];
+        let deepest = -last.iter().copied().fold(0.0, f64::min);
+        let left = -last.iter().copied().fold(-200.0, f64::max);
+        println!("{name:28} down {deepest:.1} dB, {left:.1} dB left before the next");
+        assert!((least..most).contains(&deepest), "{name}: {deepest:.1}");
+        assert!(left < 0.3 * deepest, "{name}: still {left:.1} dB down when the next one comes");
+    }
+}

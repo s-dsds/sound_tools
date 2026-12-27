@@ -172,7 +172,9 @@ fn play(
     if let Some(point) = point {
         tape.tap = Some(rack.remote().tap(point, 4 * MAX_FRAMES).ok_or("there are too many listeners")?);
     }
-    rack.order(Order::PlaySong { from: what.from });
+    // What is heard first is as late as the plugins on the way are. The file begins where the song does.
+    let late = rack.latency(what.point) as usize;
+    rack.play_song(what.from);
     let most = (LONGEST * playback.sample_rate()) as usize;
     let share_of_song = {
         let song = (what.to - what.from) * 60.0 / rack.tempo().max(1.0);
@@ -193,7 +195,7 @@ fn play(
         progress.at(share_of_song * (beat - what.from) / (what.to - what.from))?;
     }
     rack.order(Order::Stop);
-    let tail = (what.tail * playback.sample_rate()).round() as usize;
+    let tail = (what.tail * playback.sample_rate()).round() as usize + late;
     let mut left_over = tail;
     while left_over > 0 {
         let now = left_over.min(TEND_EVERY * MAX_FRAMES);
@@ -210,6 +212,9 @@ fn play(
         progress.at(1.0 - (1.0 - share_of_song) * left_over as f64 / tail as f64)?;
     }
     rack.tend(world);
+    for side in [&mut tape.left, &mut tape.right] {
+        side.drain(..late.min(side.len()));
+    }
     Ok((tape.left, tape.right))
 }
 

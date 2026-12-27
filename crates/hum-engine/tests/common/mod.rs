@@ -13,6 +13,8 @@ pub const FIXTURE: &str = "test.fixture";
 const FILE: &str = "libplugin_fixture.so";
 pub const GAIN: u32 = 10;
 pub const VOICE: u32 = 20;
+/// Frames from what the fixture gets to what it makes of it.
+pub const LATE: usize = 32;
 /// The output of the fixture that is a tenth of the velocity while a note lasts.
 pub const HELD: u16 = 1;
 
@@ -92,6 +94,21 @@ pub fn news(engine: &mut Engine) -> Vec<Happened> {
     let mut news = Vec::new();
     engine.happened(&mut news);
     news
+}
+
+/// What an engine without a sound card plays when it is asked for frames in blocks of these lengths, over and over: from
+/// the first frame on in which the song can be heard.
+pub fn pull(engine: &mut Engine, frames: usize, blocks: &[usize]) -> [Vec<f32>; 2] {
+    let late = engine.latency() as usize;
+    let mut sides = [vec![0.0; late + frames], vec![0.0; late + frames]];
+    let (mut at, mut blocks) = (0, blocks.iter().cycle());
+    while at < late + frames {
+        let end = (at + blocks.next().unwrap()).min(late + frames);
+        let [left, right] = &mut sides;
+        assert!(engine.pull(&mut left[at..end], &mut right[at..end]));
+        at = end;
+    }
+    sides.map(|side| side[late..].to_vec())
 }
 
 /// The frames at which a sound that is a gate opens: where it is not zero after having been.

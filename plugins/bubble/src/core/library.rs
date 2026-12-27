@@ -103,8 +103,16 @@ impl Core {
         Arc::clone(&lock(&self.presets))
     }
 
+    /// Reads the user's folder if nobody has yet.
+    pub fn read_presets_once(&self) {
+        if !self.presets_read.load(Ordering::Acquire) {
+            self.rescan_presets();
+        }
+    }
+
     /// Reads the user's folder again. The window does it when it opens.
     pub fn rescan_presets(&self) {
+        self.presets_read.store(true, Ordering::Release);
         let Some(entries) = self.folder.as_deref().and_then(|f| std::fs::read_dir(f).ok()) else { return };
         let ours = |p: &PathBuf| p.extension().is_some_and(|e| e.eq_ignore_ascii_case(EXTENSION));
         let files = entries.flatten().map(|e| e.path()).filter(ours).take(MAX_FILES);
@@ -113,7 +121,18 @@ impl Core {
             read(&id).ok().map(|patch| Preset { id, name: patch.name, category: patch.category })
         };
         let list = with_user(files.filter_map(line).collect());
-        *lock(&self.presets) = Arc::new(list);
+        let changed = {
+            let mut presets = lock(&self.presets);
+            let changed = **presets != list;
+            *presets = Arc::new(list);
+            changed
+        };
+        if changed {
+            self.presets_changed.store(true, Ordering::Release);
+            if let Some(notify) = lock(&self.main_thread_notifier).as_ref() {
+                notify();
+            }
+        }
         self.touch();
     }
 
