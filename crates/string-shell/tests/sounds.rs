@@ -9,6 +9,7 @@ use common::peak;
 use hosted::{heard, hosted, sound};
 use plugin_host::{Error, Notice};
 use std::ffi::CString;
+use string_engine::params::{exposed, table};
 use string_engine::{factory_patches, factory_take, Kind, Patch};
 use string_shell::core::{Core, PresetId};
 
@@ -78,9 +79,9 @@ fn a_sound_that_is_loaded_is_news_for_the_project_and_the_parameters_but_not_for
         assert!(notices.iter().any(|n| matches!(n, Notice::ParamsRescanned { values: true, .. })), "{kind:?}: {notices:?}");
         assert!(!notices.contains(&Notice::SoundsChanged));
         let loaded = sound(&plugin);
-        for (index, param) in plugin.params().iter().enumerate() {
-            let shown = plugin.param_value(param.id).unwrap();
-            assert_eq!(Some(shown as f32), loaded.get(string_engine::params::table(kind)[string_engine::params::exposed(kind)[index]].key));
+        for (param, index) in plugin.params().iter().zip(exposed(kind)) {
+            let key = &table(kind)[*index].key;
+            assert_eq!(plugin.param_value(param.id).map(|shown| shown as f32), loaded.get(key), "{kind:?} {key}");
         }
         plugin.load_sound(3).unwrap();
         assert_eq!(sound(&plugin), loaded, "twice is the same");

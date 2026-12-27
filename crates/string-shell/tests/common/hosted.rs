@@ -1,7 +1,7 @@
 //! An instrument in Hum's hosting layer.
 #![allow(dead_code)]
 
-use super::raw_entry;
+use super::common::raw_entry;
 use plugin_host::*;
 use std::path::Path;
 use string_engine::{Kind, Patch};
