@@ -35,6 +35,11 @@ impl Browser {
         if let (Mods::ALT, Some(number @ 1..)) = (event.mods, event.digit()) {
             return (true, self.go_to_place(number as usize - 1));
         }
+        let begins_path = matches!(event.key, Key::Char('/' | '~')) && event.typed_text().is_some();
+        if begins_path && self.zone == Zone::Files && self.list.typed().is_empty() {
+            self.go_zone(Zone::Field);
+            self.field.select_all();
+        }
         let reply = match self.zone {
             Zone::Field => match self.field.key(event, &mut self.clipboard) {
                 Reply::Chosen(()) => return (true, self.typed(ctx)),

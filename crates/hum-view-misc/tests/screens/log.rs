@@ -143,7 +143,7 @@ fn line(cols: i32, change: impl FnOnce(&mut Status, &mut Session, &mut bool)) ->
     let song = band();
     let (mut status, mut session, mut dirty) = (Status { running: true, ..Status::default() }, Session::default(), false);
     change(&mut status, &mut session, &mut dirty);
-    let top = Top { view: "Pattern", song: &song, dirty, status: &status, session: &session, level: (0.5, 2.0) };
+    let top = Top { view: "Pattern", song: &song, name: &song.title, dirty, status: &status, session: &session, level: (0.5, 2.0) };
     top_line(&mut screen, &Theme::AMBER, Cells::new(0, 0, cols, 1), &top);
     let text = screen.text_at(0, 0, cols);
     (screen, text)

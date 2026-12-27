@@ -5,7 +5,7 @@ mod common;
 use common::{pattern, put, Rig};
 use hum_link::Point;
 use hum_ops::{Deed, RenderWhat};
-use hum_screen::input::Key;
+use hum_screen::input::{Key, KeyEvent, Mods};
 use hum_screen::{Font, Screen, Theme};
 use hum_song::{LaneId, PatternId, SampleId};
 use hum_ui::{Action, FileRequest, Look, Which};
@@ -75,6 +75,26 @@ fn asking_for_a_file_shows_the_files_screen_and_a_choice_leads_back() {
     assert_eq!(rig.app.in_front(), Which::Pattern);
     rig.rest();
     assert_eq!(rig.deeds(), ["import /kick.wav raw false replace None place None"]);
+}
+
+#[test]
+fn a_new_song_is_saved_beside_the_last_one_and_not_among_the_sounds() {
+    let mut rig = Rig::new("beside");
+    let (songs, sounds) = (common::folder("beside-songs"), common::folder("beside-sounds"));
+    rig.view_asks(vec![chosen(FileRequest::OpenSong, songs.join("dub.hum").to_str().unwrap())]);
+    rig.rest();
+    rig.view_asks(vec![Action::Ask(FileRequest::ImportSound { raw: false, replace: None, place: None })]);
+    rig.text();
+    rig.press_with(Mods::CTRL, Key::Char('l'));
+    sounds.to_str().unwrap().chars().for_each(|letter| rig.app.key(&KeyEvent::typed(letter)));
+    rig.press(Key::Enter);
+    assert!(rig.text().contains("beside-sounds"));
+    rig.press(Key::F2);
+    rig.view_asks(vec![Action::Do(Deed::NewSong)]);
+    rig.rest();
+    rig.press(Key::F10);
+    let text = rig.text();
+    assert!(text.contains("Save the song") && text.contains("beside-songs") && !text.contains("beside-sounds"), "{text}");
 }
 
 #[test]
