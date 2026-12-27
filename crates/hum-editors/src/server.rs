@@ -77,6 +77,11 @@ impl Server {
         let _ = self.x.flush();
     }
 
+    /// Returns when the server has done all that was asked so far.
+    pub fn sync(&self) {
+        let _ = x11rb::wrapper::ConnectionExt::sync(&self.x);
+    }
+
     pub fn layout(&self) -> Option<Layout> {
         Layout::read(&self.x).ok()
     }

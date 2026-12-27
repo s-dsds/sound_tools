@@ -9,7 +9,7 @@ use std::ffi::CStr;
 use std::fmt::Write as _;
 use std::sync::Mutex;
 use x11rb::connection::Connection;
-use x11rb::protocol::xproto::*;
+use x11rb::protocol::xproto::{ConfigureWindowAux, ConnectionExt as _, CreateWindowAux, EventMask, WindowClass};
 use x11rb::rust_connection::RustConnection;
 
 pub const ID: &str = "test.panel";
@@ -105,13 +105,13 @@ impl<'a> PluginShared<'a> for Shared<'a> {}
 pub struct Main<'a> {
     shared: &'a Shared<'a>,
     size: Cell<(u32, u32)>,
-    window: RefCell<Option<(RustConnection, Window)>>,
+    window: RefCell<Option<(RustConnection, u32)>>,
 }
 
 impl<'a> PluginMainThread<'a, Shared<'a>> for Main<'a> {}
 
 impl Main<'_> {
-    fn make_window(&self, parent: Window) -> Result<(), Box<dyn std::error::Error>> {
+    fn make_window(&self, parent: u32) -> Result<(), Box<dyn std::error::Error>> {
         let (x, screen) = x11rb::connect(None)?;
         let white = x.setup().roots[screen].white_pixel;
         let mut listens = EventMask::EXPOSURE;
@@ -177,13 +177,13 @@ impl PluginGuiImpl for Main<'_> {
         Ok(())
     }
 
-    fn set_parent(&self, parent: clack_extensions::gui::Window) -> Result<(), PluginError> {
+    fn set_parent(&self, parent: Window) -> Result<(), PluginError> {
         let parent = parent.as_x11_handle().ok_or(PluginError::Message("no window"))?;
         self.make_window(parent as u32).map_err(|_| PluginError::Message("no window"))?;
         if manners().fails == Fails::AtParent { Err(PluginError::Message("not in there")) } else { Ok(()) }
     }
 
-    fn set_transient(&self, _: clack_extensions::gui::Window) -> Result<(), PluginError> {
+    fn set_transient(&self, _: Window) -> Result<(), PluginError> {
         Ok(())
     }
 

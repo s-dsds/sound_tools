@@ -192,7 +192,8 @@ impl Held {
 mod tests {
     use super::*;
 
-    const (SHIFT, CAPS): (u16, u16) = (1, 2);
+    const SHIFT: u16 = 1;
+    const CAPS: u16 = 2;
 
     fn key(symbol: u32) -> Key {
         Key { code: 9, symbol, mods: Mods::default(), down: true, repeat: false }
