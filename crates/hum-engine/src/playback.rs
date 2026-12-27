@@ -191,10 +191,7 @@ impl Playback {
                     std::mem::swap(&mut *waiting, &mut self.waiting);
                     self.inbox.give_back(Worn::Late(waiting));
                 }
-                Order::PlaySong { from } => {
-                    self.player.seek(from);
-                    self.player.play_song();
-                }
+                Order::PlaySong { from } => self.player.play_song_from(from),
                 Order::PlayPattern { pattern, from_row, looped } => _ = self.player.play_pattern(pattern, from_row, looped),
                 Order::Stop => self.player.stop(&mut machines),
                 Order::Seek(beat) => self.player.seek(beat),

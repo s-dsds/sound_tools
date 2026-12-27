@@ -62,6 +62,15 @@ impl Player {
         }
     }
 
+    /// Starts the song at a beat, whatever plays: it begins as after a stop, with the tempo and master volume it starts
+    /// with, and not with what a command has left behind.
+    pub fn play_song_from(&mut self, beat: f64) {
+        let state = &mut self.state;
+        state.let_go();
+        state.mode = Mode::Song;
+        state.begin(sane(beat));
+    }
+
     fn start_song(&mut self) {
         let state = &mut self.state;
         let beat = if state.mode == Mode::Song { state.position() } else { state.song_beat };
@@ -96,8 +105,7 @@ impl Player {
     /// Moves the song to a beat. If it plays, it releases its notes there and goes on with the notes that start from
     /// the beat on; parameters get the values they have there. A pattern that plays by itself is not disturbed.
     pub fn seek(&mut self, beat: f64) {
-        let state = &mut self.state;
-        let beat = if beat.is_finite() { beat.max(0.0) } else { 0.0 };
+        let (state, beat) = (&mut self.state, sane(beat));
         if state.mode != Mode::Song {
             state.song_beat = beat;
             return;
@@ -196,6 +204,11 @@ impl Player {
         state.now = end;
         Segment { frames: (end - start) as usize, transport: state.transport(plan, start) }
     }
+}
+
+/// A beat that a song has.
+fn sane(beat: f64) -> f64 {
+    if beat.is_finite() { beat.max(0.0) } else { 0.0 }
 }
 
 impl State {

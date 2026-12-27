@@ -2,7 +2,7 @@
 
 use hum_song::{sample_path, Sample, Song};
 use hum_tape::{MemorySound, Sound};
-use sample_kit::loader::{check_ordinary, decode_while, LoadError};
+use sample_kit::open::open_audio;
 use sample_kit::sample::{Peaks, SampleData};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -77,11 +77,10 @@ impl Drop for FileReader {
     }
 }
 
+/// Of any length, as when it came into the song: what was recorded for hours is to be heard as well.
 fn load(path: &Path, go_on: &dyn Fn() -> bool) -> Result<Held, String> {
-    let bytes = check_ordinary(path).and_then(|()| std::fs::read(path).map_err(LoadError::Io));
-    let extension = path.extension().and_then(|extension| extension.to_str());
-    let data = bytes.and_then(|bytes| decode_while(bytes, extension, &|_, _| go_on()));
-    let data = Arc::new(data.map_err(|error| format!("{}: {error}", path.display()))?);
+    let opened = open_audio(path, &|_, _| go_on());
+    let data = Arc::new(opened.map_err(|error| format!("{}: {error}", path.display()))?.sample);
     Ok(Held { sound: Arc::new(MemorySound::new(data.clone())), data, peaks: None })
 }
 
@@ -172,6 +171,23 @@ impl Pool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sample_kit::{marks::Marks, wav};
+
+    #[test]
+    fn a_recording_of_more_than_half_an_hour_is_there_to_be_played() {
+        let file = std::env::temp_dir().join(format!("hum-engine-long-{}.wav", std::process::id()));
+        // 31 minutes at a rate that keeps the test small.
+        let frames = 31 * 60 * 1000;
+        wav::write(&file, &[vec![0.25; frames]], 1000.0, wav::WavFormat::Int16, &Marks::default(), &|_| true).unwrap();
+        let mut song = Song::new();
+        let id = song.add_sample("Long", file.to_str().unwrap(), frames as u64, 1000, 1).unwrap();
+        let sample = song.sample(id).unwrap();
+        let mut pool = Pool::default();
+        let sound = pool.sound(sample, true).map(|sound| sound.is_some());
+        let length = pool.data(sample).map(|data| data.frames());
+        std::fs::remove_file(file).unwrap();
+        assert_eq!((sound, length), (Ok(true), Some(frames)));
+    }
 
     #[test]
     fn a_device_is_no_sound_and_a_missing_file_is_said_to_be_missing() {

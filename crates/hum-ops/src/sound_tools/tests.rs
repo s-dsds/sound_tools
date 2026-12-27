@@ -7,7 +7,7 @@ mod samplers;
 
 use crate::pool::stage::{drums, sine, stage, workspace, Folder, RATE};
 use crate::pool::{self, Places};
-use crate::{Toolbox, Workspace};
+use crate::{perform, Deed, Toolbox, Workspace};
 use sample_kit::{Loop, LoopKind, Marker};
 use sample_ops::Sound;
 use serde_json::{json, Value};
@@ -357,6 +357,17 @@ fn a_song_is_saved_and_opened_by_name_and_nothing_is_lost_by_accident() {
     ws.places = Places::default();
     ws.path = None;
     assert!(refused(&mut ws, "song_open", json!({"path": "x", "discard": true})).contains("whole path"));
+}
+
+#[test]
+fn no_song_is_closed_while_a_recording_for_it_runs() {
+    let folder = Folder::new();
+    let mut ws = workspace(&folder);
+    perform(&mut ws, Deed::RecordStart(hum_link::Point::Master), &mut |_| true).unwrap();
+    assert!(refused(&mut ws, "song_open", json!({"discard": true})).contains("recording is running"));
+    stage(&mut ws).recorded = Some((sine(440.0, -6.0, 1.0), None));
+    perform(&mut ws, Deed::RecordStop, &mut |_| true).unwrap();
+    call(&mut ws, "song_open", json!({"discard": true}));
 }
 
 #[test]
