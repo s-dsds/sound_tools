@@ -404,6 +404,22 @@ impl PatternView {
         });
     }
 
+    /// The value that the parameter has at this moment, as a plugin's window or the song has set it.
+    pub(crate) fn write_present(&mut self, ctx: &mut Ctx) {
+        let Some((song, id)) = self.open(ctx) else { return };
+        let target = match song.pattern(id).and_then(|pattern| self.cursor.on(pattern)) {
+            Some(Column::Param(param)) => param.target,
+            _ => return ctx.say("Put the cursor in a column of values first"),
+        };
+        let Ok(param) = song.target(target) else { return ctx.say("The parameter of this column is gone") };
+        let plain = ctx.link().param_now(target).unwrap_or(param.value);
+        let share = param.normalized(plain);
+        let at = self.cursor.place();
+        if self.change(ctx, "Present value", |pattern| set_share(pattern, at, share)).is_some() {
+            self.advance(ctx);
+        }
+    }
+
     pub(crate) fn shift_rows(&mut self, ctx: &mut Ctx, span: Span, insert: bool) {
         let at = self.cursor;
         let scope = match span {
@@ -417,6 +433,15 @@ impl PatternView {
             false => pattern.delete_rows(scope, at.row, 1),
         });
     }
+}
+
+/// Writes a value from 0 to 1 as finely as its column shows it. A glide that is there stays.
+pub fn set_share(pattern: &mut Pattern, at: Place, share: f64) -> Edit {
+    let Column::Param(param) = pattern.column(at.track, at.column)? else { return Ok(()) };
+    let share = share.clamp(0.0, 1.0);
+    let value = if param.digits == 2 { (share * 255.0).round() as u16 * 0x101 } else { (share * 65535.0).round() as u16 };
+    let cell = pattern.value(at)?;
+    pattern.set_value(at, ParamCell { value: Some(value), ..cell })
 }
 
 /// Writes a note as it is typed: the fields that belong to it change, the others stay.
