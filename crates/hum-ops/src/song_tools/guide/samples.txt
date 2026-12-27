@@ -30,7 +30,9 @@ instrument_set machine=Break layers=[{"sample":"Break","slices":"C-3"}] scope=la
     slice 1 on C-3, slice 2 on C#3 and so on; scope=layer: a slice silences the one before, as one break would.
 instrument_set machine=Kit kit=["Kick","Snare","Hat"] from_key=C-3                one sample on each key
 instrument_set machine=Stab layers=[{"sample":"Stab","root":"C-5"}]               all over the keys, C-5 as it was
-Its filter, glide and short envelope are parameters: machine_read machine=Break, then machine_set.
+Its filter, glide and short envelope are parameters. A new sampler may start with a filter and an envelope of its own that
+make the sample dull and short. To hear it as it is:
+machine_set machine=Break params={"Filter":"Off","Sustain":"100%"}
 
 4. A BREAK IN ANOTHER ORDER
 With 16 slices over two bars of 32 rows, a slice is two rows. Give the slices letters and write the order:
