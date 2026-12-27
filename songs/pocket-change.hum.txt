@@ -15,7 +15,7 @@
 # - The foot on the wah is a column of values beside the guitar's notes (Guitar."Wah: Position").
 # - The unison riff is one line of notes. A hub (Hand) passes it to the bass two octaves down, the keyboard and the horns.
 # - How the horns blow (stab, fall, swell, shake) and how they share the notes are columns beside their notes.
-# - One knob (Grease.Heat) drives keyboard, guitar and organ harder, each by its own rule, across the last chorus.
+# - One knob (Grease.Heat) drives keyboard and guitar harder and opens the trumpet, each by its own rule, across the last chorus.
 # - Single snares and horn falls are thrown into the echo by the drawn gain of a cable that is shut otherwise.
 
 @song_set title="Pocket Change" bpm=102 volume=0dB
@@ -481,8 +481,10 @@ end
 # ----------------------------------------------------------------------------------------- the knob, the throws, the desk
 
 @modulation_set source=Grease.Heat value=0%
-Clav."Preamp Drive" 0%=45% 50%=60% 100%=85%
-Guitar."Black Panel: Drive" 0%=30% 100%=60%
+Clav."Preamp Drive" 0%=22% 50%=35% 100%=70%
+Clav."Preamp Treble" 0%=-2dB 100%=+9dB
+Guitar."Black Panel: Drive" 0%=28% 100%=70%
+Section."Trumpet Brightness" 0%=25% 40%=35% 100%=85%
 Organ.Drive 0%=30% 30%=60% 100%=80%
 
 @automation_write target=Grease.Heat points="b1=0% hold b21=30% hold b29=10% hold b37=0% b45=40% b49=35% b57=100% hold b65=60%"
