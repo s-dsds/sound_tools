@@ -261,7 +261,7 @@ impl Player {
         if self.how == Articulation::Growl {
             let wave = (std::f32::consts::TAU * self.rasp).sin();
             // The flutter interrupts the air; the voice only adds to it.
-            press *= if self.who == SAX { 1.0 + 0.4 * style.growl * wave } else { 1.0 - 0.75 * style.growl * gesture::ease(0.5 + 0.8 * wave) };
+            press *= if self.who == SAX { 1.0 + 0.4 * style.growl * wave } else { 1.0 - 0.9 * style.growl * gesture::ease(0.5 + 0.8 * wave) };
         }
         force += 0.02 * self.wander[0];
 
@@ -323,6 +323,10 @@ impl Player {
         self.slit = 0.012 + lead.air * (0.05 + 0.35 * start);
         self.hiss = lead.air * (0.0035 + 0.012 * start) * (self.horn.mouth() as f32).min(1.0).sqrt();
         self.click *= (-seconds / 0.005).exp();
+        if self.click < 1e-6 {
+            // All the way: numbers too small to hear are slow to compute with.
+            (self.click, self.thud) = (0.0, 0.0);
+        }
 
         let now = gesture::seen(self.how, lead, self.moment());
         if now.let_go.is_some_and(|r| r > gesture::tail(self.how, style) + RING) {

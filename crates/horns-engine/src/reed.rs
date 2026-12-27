@@ -21,7 +21,7 @@ use std::f64::consts::TAU;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Cone {
-    /// Where the open holes turn from mirror to window.
+    /// Where the open holes turn from mirror to window (for all but the highest notes).
     pub holes_hz: f64,
     /// What is left of a wave after a trip there and back.
     pub keep: f64,
@@ -42,6 +42,8 @@ pub struct Puff {
     pub open: f64,
     /// Natural frequency of the reed under the lip, as an angle per sample.
     pub reed: f64,
+    /// What the open holes send back: share of the way a one-pole filter goes per sample.
+    pub holes: f64,
     /// Losses high up: share of the way a one-pole filter goes per sample.
     pub walls: f64,
     /// Turbulence in the slit, around 0.
@@ -56,7 +58,6 @@ const LONGEST_HZ: f64 = 24.0;
 pub struct Reed {
     horn: DelayLine,
     tip: DelayLine,
-    holes: f64,
     keep: f64,
     x: f64,
     v: f64,
@@ -73,7 +74,6 @@ impl Reed {
         Self {
             horn: DelayLine::new(longest),
             tip: DelayLine::new(longest),
-            holes: 1.0 - (-TAU * cone.holes_hz / sample_rate).exp(),
             keep: cone.keep,
             x: 0.0,
             v: 0.0,
@@ -102,7 +102,7 @@ impl Reed {
     pub fn tick(&mut self, puff: &Puff) -> f64 {
         let short = puff.tip * puff.period;
         let far = f64::from(self.horn.read_cubic(puff.period - short));
-        self.mirror += self.holes * (far - self.mirror);
+        self.mirror += puff.holes * (far - self.mirror);
         let heard = far - self.mirror;
         self.wall += puff.walls * (self.mirror - self.wall);
         let from_horn = -self.keep * self.wall;

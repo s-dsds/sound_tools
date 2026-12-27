@@ -21,6 +21,18 @@ enum Pipe {
     Reed(Reed),
 }
 
+/// How far the mouthpiece rings above the note at least. Closer, and the lips hesitate between the
+/// two; players of high notes take a shallow mouthpiece.
+const CLEAR: f64 = 1.42;
+/// The same for the open holes of the reed: a note above them would find no mirror.
+const HOLES: f64 = 1.5;
+
+/// The least pressure that makes a reed speak on a horn cut to `pitch`: the short horns of high
+/// notes hold less of the sound back and need more.
+fn least(pitch: f64) -> f64 {
+    0.44 + 0.055 * ((pitch - 62.0) / 12.0).clamp(0.0, 1.25)
+}
+
 /// What moves from sample to sample, in the units of the models.
 #[derive(Clone, Copy, Debug, Default)]
 struct Drive {
@@ -33,6 +45,8 @@ struct Drive {
     shade: f64,
     /// Brass: how far a crest runs ahead. Reed: share of the missing tip.
     form: f64,
+    /// Brass: where the mouthpiece rings. Reed: where the open holes begin to let through.
+    ring: f64,
 }
 
 impl Drive {
@@ -40,6 +54,7 @@ impl Drive {
         for (a, b) in [
             (&mut self.mouth, other.mouth), (&mut self.period, other.period), (&mut self.spring, other.spring),
             (&mut self.open, other.open), (&mut self.shade, other.shade), (&mut self.form, other.form),
+            (&mut self.ring, other.ring),
         ] {
             *a = f(*a, b);
         }
@@ -89,25 +104,33 @@ impl Horn {
         // The loops are a sample longer than their delay lines, and the tuning table knows them at
         // its own rate.
         let period = |count: f64| count / hz * rate + rate / RATE - 1.0;
-        let mouth = what.mouth.at(breath) * press;
         match &what.body {
-            Body::Brass { lip, open, steep, .. } => Drive {
-                mouth,
+            Body::Brass { tube, lip, open, steep, .. } => Drive {
+                mouth: what.mouth.at(breath) * press,
                 period: period(PARTIAL),
                 spring: TAU * hz * lip / rate,
                 open: *open,
                 shade: what.gentle.at(breath),
                 form: steep * rate,
+                ring: TAU * (tube.cup_hz.powi(8) + (CLEAR * hz).powi(8)).powf(0.125) / rate,
             },
-            Body::Reed { tip_hz, most, open, reed_hz, walls_hz, .. } => Drive {
-                mouth,
-                period: period(1.0),
-                spring: TAU * reed_hz.at(breath) / rate,
-                open: open.at(breath),
+            Body::Reed { cone, tip_hz, most, open, reed_hz, walls_hz } => {
                 // Low notes lose more on their way through all that tube.
-                shade: 1.0 - (-TAU * walls_hz.at(breath) * (hz / 208.0).powf(0.7) / rate).exp(),
-                form: tip_share(hz, *tip_hz, *most),
-            },
+                let walls = walls_hz.at(breath) * (hz / 208.0).powf(0.7);
+                // Open holes and walls hold the wave up on its way; the rest of the way is shorter
+                // by that much. (What then is still missing is in the tuning table.)
+                let holes = (cone.holes_hz.powi(4) + (HOLES * hz).powi(4)).sqrt().sqrt();
+                let held = ((hz / holes).atan() + (hz / walls).atan()) / (TAU * hz) * rate;
+                Drive {
+                    mouth: what.mouth.at(breath).max(least(pitch)) * press,
+                    period: period(1.0) - held,
+                    spring: TAU * reed_hz.at(breath) / rate,
+                    open: open.at(breath),
+                    shade: 1.0 - (-TAU * walls / rate).exp(),
+                    form: tip_share(hz, *tip_hz, *most),
+                    ring: 1.0 - (-TAU * holes / rate).exp(),
+                }
+            }
         }
     }
 
@@ -135,11 +158,12 @@ impl Horn {
         let d = &self.now;
         match &mut self.pipe {
             Pipe::Brass(brass, lips) => {
-                let blow = Blow { mouth: d.mouth, period: d.period, lips: d.spring, open: d.open, gentle: d.shade, air };
+                let blow = Blow { mouth: d.mouth, period: d.period, lips: d.spring, open: d.open, gentle: d.shade, ring: d.ring, air };
                 brass.tick(&blow, lips, d.form)
             }
             Pipe::Reed(reed) => {
-                reed.tick(&Puff { mouth: d.mouth, period: d.period, tip: d.form, open: d.open, reed: d.spring, walls: d.shade, air })
+                let (spring, holes, walls) = (d.spring, d.ring, d.shade);
+                reed.tick(&Puff { mouth: d.mouth, period: d.period, tip: d.form, open: d.open, reed: spring, holes, walls, air })
             }
         }
     }

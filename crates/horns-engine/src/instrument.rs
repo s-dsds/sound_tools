@@ -75,7 +75,7 @@ const TRUMPET_LIPS: Lips = Lips { q: 11.9, pull: 9.24 };
 static INSTRUMENTS: [Instrument; PLAYERS] = {
     let trumpet = Instrument {
         low: 52,
-        high: 86,
+        high: 82,
         body: Body::Brass {
             tube: Tube { cup_hz: 982.0, cup_z: 1.01, throat: 0.41, bell_hz: 1660.0, keep: 0.937, walls_hz: 8054.0, turn: 0.65 },
             lips: TRUMPET_LIPS,
@@ -111,7 +111,7 @@ static INSTRUMENTS: [Instrument; PLAYERS] = {
     };
     let sax = Instrument {
         low: 44,
-        high: 78,
+        high: 76,
         body: Body::Reed {
             cone: Cone { holes_hz: 760.0, keep: 0.96, tip_hz: 3000.0 },
             tip_hz: 400.0,

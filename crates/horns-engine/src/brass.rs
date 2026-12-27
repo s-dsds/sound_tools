@@ -31,7 +31,8 @@ use std::f64::consts::{PI, TAU};
 /// What an instrument is made of.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tube {
-    /// Where the mouthpiece rings, and its impedance against the tube's.
+    /// Where the mouthpiece rings (for all but the highest notes), and its impedance against the
+    /// tube's.
     pub cup_hz: f64,
     pub cup_z: f64,
     /// Resistance of the throat.
@@ -59,6 +60,8 @@ pub struct Blow {
     pub open: f64,
     /// How gently the slit closes: lips that barely move never quite shut.
     pub gentle: f64,
+    /// Where the mouthpiece rings, as an angle per sample.
+    pub ring: f64,
     /// Turbulence in the slit, around 0.
     pub air: f64,
 }
@@ -77,7 +80,6 @@ pub struct Brass {
     keep: f64,
     cup: f64,
     throat: f64,
-    load: f64,
     turn: f64,
     x: f64,
     v: f64,
@@ -99,15 +101,13 @@ fn share(hz: f64, sample_rate: f64) -> f64 {
 
 impl Brass {
     pub fn new(tube: &Tube, sample_rate: f64) -> Self {
-        let w = TAU * tube.cup_hz / sample_rate;
         Self {
             line: DelayLine::new((sample_rate / LONGEST_HZ) as usize),
             bell: share(tube.bell_hz, sample_rate),
             walls: share(tube.walls_hz, sample_rate),
             keep: tube.keep,
-            cup: w * tube.cup_z,
-            throat: w / tube.cup_z,
-            load: 1.0 + w / tube.cup_z * (1.0 + tube.throat),
+            cup: tube.cup_z,
+            throat: tube.throat,
             turn: tube.turn,
             x: 0.0,
             v: 0.0,
@@ -167,10 +167,11 @@ impl Brass {
         self.x += self.v;
 
         let slit = blow.open * 0.5 * (self.x + (self.x * self.x + blow.gentle * blow.gentle).sqrt()) * (1.0 + blow.air);
-        let before = self.pressure - self.cup * self.stream;
-        let u = flow(slit, blow.mouth, before, self.cup);
-        self.pressure = before + self.cup * u;
-        self.stream = (self.stream + self.throat * (self.pressure - 2.0 * back)) / self.load;
+        let (cup, plug) = (blow.ring * self.cup, blow.ring / self.cup);
+        let before = self.pressure - cup * self.stream;
+        let u = flow(slit, blow.mouth, before, cup);
+        self.pressure = before + cup * u;
+        self.stream = (self.stream + plug * (self.pressure - 2.0 * back)) / (1.0 + plug * (1.0 + self.throat));
         self.line.push((back + self.stream) as f32);
         heard
     }
