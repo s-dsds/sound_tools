@@ -245,7 +245,7 @@ pub fn find_sound(sounds: &[(String, String)], text: &str, machine: &str) -> Res
         }
         let names: Vec<_> = sounds.iter().map(full).collect();
         let text = unknown("sound", text, &names).replacen("There is no", &format!("{machine} has no"), 1);
-        format!("{text} machine_read with sounds=\"\" lists them.")
+        format!("{text} machine_read lists them.")
     })
 }
 

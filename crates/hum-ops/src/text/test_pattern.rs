@@ -116,13 +116,25 @@ fn a_new_note_replaces_the_whole_cell() {
 fn rows_can_be_repeated_and_bars_that_come_again_are_shown_so() {
     let (mut song, id) = song();
     song.pattern_mut(id).unwrap().resize(64).unwrap();
-    put(&mut song, id, "row: Drums\n00: C-3\n04: D-3\n10-1F = 00-0F\n20-3F = 00-1F\n34: E-3", Mode::Merge).unwrap();
+    put(&mut song, id, "row: Drums\n10-1F = 00-0F\n20-3F = 00-1F\n00: C-3\n04: D-3", Mode::Merge).unwrap();
     assert_eq!(hits(&song, id, 0, 0).matches("D-3").count(), 4, "repeats come after the rows, whatever their order in the text");
     let text = text(&song, id);
     assert!(text.ends_with("04:  D-3\n10-3F = 00-0F"), "{text}");
     put(&mut song, id, "row: Drums\n34: E-3", Mode::Merge).unwrap();
     let text = self::text(&song, id);
     assert!(text.ends_with("10-2F = 00-0F\n30:  C-3\n34:  E-3"), "{text}");
+}
+
+#[test]
+fn a_row_of_its_own_wins_over_the_repeat_it_stands_in() {
+    let (mut song, id) = song();
+    let written = put(&mut song, id, "row: Drums | Bass\n00: C-3 v60 | D-3\n04-0F = 00-03\n08: v20\n0C: E-3 | ---", Mode::Merge).unwrap();
+    assert_eq!(hits(&song, id, 0, 0), "00:C-3:60 04:C-3:60 08:C-3:20 0C:E-3:..");
+    assert_eq!(hits(&song, id, 1, 0), "00:D-3:.. 04:D-3:.. 08:D-3:..");
+    assert_eq!(written.cells, 5 + 2 * 12);
+    // A later repeat takes the differing row along.
+    put(&mut song, id, "row: Drums\n00: C-3\n04-07 = 00-03\n08-0F = 00-07\n04: D-3", Mode::Replace).unwrap();
+    assert_eq!(hits(&song, id, 0, 0), "00:C-3:.. 04:D-3:.. 08:C-3:.. 0C:D-3:..");
 }
 
 #[test]

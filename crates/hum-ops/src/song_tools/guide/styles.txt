@@ -1,19 +1,17 @@
 STYLES
 
 Starting points, not rules: the grooves as they are usually played, to be changed. topic=jungle, rave, gabber, ska, dub,
-funk
-or dnb gives one of them alone. The sounds named here are those of the plugins that Hum's makers build; machine_types and
-machine_read show what this computer has. All patterns are written at 4 rows in a beat, 16 rows in a bar.
+funk or dnb gives one of them alone. The sounds named here are those of the plugins that Hum's makers build;
+machine_types and machine_read show what this computer has. All patterns are written at 4 rows in a beat, 16 rows in a
+bar.
 
 For all of them:
-- The drum machine Pads has its kit from C-3 up: C-3 kick, C#3 side stick, D-3 snare, D#3 clap, E-3 second snare, F-3 and
-  G-3
-  floor toms, F#3 closed hat, G#3 pedal hat, A#3 open hat, A-3 B-3 C-4 D-4 toms, C#4 crash, D#4 ride. Kits (sounds): Dry
-  Seventies, One Drop, Break Room, Walking Brushes, Two-Tone, Synthetic.
+- The drum machine Pads has its kit from C-3 up: C-3 kick, C#3 side stick, D-3 snare, D#3 clap, E-3 second snare, F-3
+  and G-3 floor toms, F#3 closed hat, G#3 pedal hat, A#3 open hat, A-3 B-3 C-4 D-4 toms, C#4 crash, D#4 ride. Kits
+  (sounds): Dry Seventies, One Drop, Break Room, Walking Brushes, Two-Tone, Synthetic.
 - Roots and Upright (basses), Offbeat and Wacka (guitars) are played like a player: short velocities are ghost notes, a
-  new note
-  before the last has ended slides or hammers. Take a sound that is not in the group Grooves: those play a line of their
-  own while a key is held. Their lowest octave of keys and those from C-7 up choose how strings are struck.
+  new note before the last has ended slides or hammers. Take a sound that is not in the group Grooves: those play a line
+  of their own while a key is held. Their lowest octave of keys and those from C-7 up choose how strings are struck.
 - A bass has one column. Chords have a column for each note: line Skank D-4+F-4+A-4.
 - A song needs an intro, a part, something that takes away, the part again but different, and an end. Copy a pattern
   (from=) and change a bar of it, rather than play the same eight times.
@@ -33,21 +31,18 @@ line Bass vol=70  F-3*6 F-3*4 . . G#3*4 | C-3*8 D#3*6 . .     ; long notes and h
 end
 
 Drums: Pads with the kit Break Room, sent through Grit ("Break through the rack"). Better still: render the pattern to a
-sample, slice it, pitch
-it up 2 to 4 semitones and play the slices in a new order: the kick of beat 3 early, a slice twice, one backwards. Rolls:
-Q82
-on a snare, or four slices in a beat with a ramp of volumes. A second break under the first, high-passed.
+sample, slice it, pitch it up 2 to 4 semitones and play the slices in a new order: the kick of beat 3 early, a slice
+twice, one backwards. Rolls: Q82 on a snare, or four slices in a beat with a ramp of volumes. A second break under the
+first, high-passed.
 Bass: a sine with slides (Growl "Jungle Drop", "Clean Sub"; Raver "Deep Sine"), below 80 Hz, alone there.
 Else: a dark pad for 16 bars, one stab with a long echo, a snare thrown into the echo at the end of a phrase.
-Form: 16 bars intro with the filtered break | 32 bars drop | 16 bars pad and pieces of the break | 32 bars other order of
-slices, other
-bass line | 16 bars drums alone, out. A fill or a gap in every 8th bar.
+Form: 16 bars intro with the filtered break | 32 bars drop | 16 bars pad and pieces of the break | 32 bars other order
+of slices, other bass line | 16 bars drums alone, out. A fill or a gap in every 8th bar.
 
 == rave
 EARLY HARDCORE BREAKBEAT RAVE, 138 to 150 BPM
 A sped-up break over a straight kick, stabs that move up and down as whole chords, piano, hoovers, sirens. Loud, major
-lift or
-minor threat, no subtlety.
+lift or minor threat, no subtlety.
 
 pattern Rave rows=32
 hits Kick    C-3  X...X...X...X...
@@ -59,15 +54,13 @@ line Bass gate=2 vol=70  A-3 . . A-3 . . A-3 . | A-3 . . . G-3 . . .
 end
 
 Drums: Pads "Break Room" for the break, Raver "Hard Short Kick" or Layers "Hard Kick" for the straight kick; the break
-high-passed so that the
-kick keeps the bottom.
-Stab: one key plays the chord: Raver "Minor Stab", "Warehouse Stab", "House Piano"; Bubble "Rave Chord Stab". Through Grit
-"Rave stab at low rate".
+high-passed so that the kick keeps the bottom.
+Stab: one key plays the chord: Raver "Minor Stab", "Warehouse Stab", "House Piano"; Bubble "Rave Chord Stab". Through
+Grit "Rave stab at low rate".
 Answer: a hoover (Raver "Dark Hoover", "Diving Hoover") in the holes of the stabs. A bleep of a bass that follows the
 stab's first notes.
-Form: 16 bars build from the kick | 32 bars riff | 16 bars piano alone with claps on 2 and 4, a snare roll that doubles (8
-bars of
-X..., then X.X., then XXXX with rising volumes) | 32 bars everything | 16 bars out.
+Form: 16 bars build from the kick | 32 bars riff | 16 bars piano alone with claps on 2 and 4, a snare roll that doubles
+(8 bars of X..., then X.X., then XXXX with rising volumes) | 32 bars everything | 16 bars out.
 
 == gabber
 GABBER, 170 to 200 BPM
@@ -82,15 +75,12 @@ line Lead step=2 vol=68  D-4 D-4 . F-4 . D-4 . C-4 | D-4 D-4 . G#4 . G-4 . F-4
 end
 
 Kick: Layers "Hard Kick", "Clipped Tail Kick"; Raver "Long Distorted Kick", "Screaming Kick". Or a kick rendered to a
-sample and driven into clipping
-(sample_edit gain). Tune it to the key: its notes may follow the riff (D-3, F-3, C-3).
-Lead: a screaming hoover or detuned saws (Raver "Torn Hoover", "Screech", "Detuned Lead"), one line, short, with bends (U,
-D or P effects).
-Off-beat open hat always; claps on 2 and 4 from the second part on; a ride for the end.
-Form: 16 bars intro with the melody quiet or a voice | 32 bars kick and riff | 16 bars without the kick: the melody alone
-on wide
-saws, snare roll in the last 4 | 32 bars kick with other notes, triplet rolls | 16 bars out. Nothing sits on the kick:
-low-cut everything else.
+sample and driven into clipping (sample_edit gain). Tune it to the key: its notes may follow the riff (D-3, F-3, C-3).
+Lead: a screaming hoover or detuned saws (Raver "Torn Hoover", "Screech", "Detuned Lead"), one line, short, with bends
+(U, D or P effects). Off-beat open hat always; claps on 2 and 4 from the second part on; a ride for the end.
+Form: 16 bars intro with the melody quiet or a voice | 32 bars kick and riff | 16 bars without the kick: the melody
+alone on wide saws, snare roll in the last 4 | 32 bars kick with other notes, triplet rolls | 16 bars out. Nothing sits
+on the kick: low-cut everything else.
 
 == ska
 SKA, 120 to 135 BPM the old way, 150 to 175 the later, harder way
@@ -113,8 +103,7 @@ Horns: Raver "Offbeat Horns", "Horn Section Stab", "Solo Horn"; the tune in octa
 the end.
 Swing: op=swing amount=54 step=2 for the old way, none for the later. A little room on the horns, everything else dry.
 Form: 4 bars of drum fill and riff | tune 16 | verse 16 | tune 16 | solo 12 to 16 | tune 16 | a held chord, stop. Only
-bass and
-drums for 8 bars somewhere.
+bass and drums for 8 bars somewhere.
 
 == dub
 DUB, 68 to 80 BPM (or steppers, 136 to 144)
@@ -136,15 +125,15 @@ line Bass step=2 vol=72  D-3*2 . D-3 F-3 . D-3 . | A-2*2 . C-3 D-3*3 .
 end
 
 Drums: Pads "One Drop". Bass: Roots "Old Flats", "Heavyweight"; round, long, loud, below everything. It rests a lot.
-Skank: Offbeat "Rub-a-Dub", "Dub Station" and Bubble "The Bubble", "Dub Stab", both quiet; the bubble plays the sixteenths
-between the chops.
+Skank: Offbeat "Rub-a-Dub", "Dub Station" and Bubble "The Bubble", "Dub Stab", both quiet; the bubble plays the
+sixteenths between the chops.
 Echo and spring: two machines of Dubwise ("Echo Chamber", "Kicked Tank") on sends that are normally off. Open them with
-automation_write
-on the cable (target="Skank -> Echo") for one chop, one snare, one horn; let the repeats ring into a gap.
+automation_write on the cable (target="Skank -> Echo") for one chop, one snare, one horn; let the repeats ring into a
+gap.
 Siren: Raver "Dub Siren" into the echo, rarely.
 Form: 8 bars with everything, then take away: 16 bars drums and bass | skank in and out with throws | 16 bars bass alone
-with
-the hat | a high-pass sweep over the drums | everything for 8 bars | end in the echo. Swing the hats: op=swing amount=57 step=2.
+with the hat | a high-pass sweep over the drums | everything for 8 bars | end in the echo. Swing the hats: op=swing
+amount=57 step=2.
 
 == funk
 FUNK, 88 to 112 BPM
@@ -163,11 +152,10 @@ end
 Drums: Pads "Dry Seventies". Swing of 53 to 57 (op=swing), kick exactly on time, snare a hair late (delay 08).
 Bass: Roots "Foam and Thumb", Upright "Knuckle Funk"; dead notes (v30), octaves, a hole on the third beat.
 Guitar: Wacka "Tambourine Time", "Slow Foot" (wah). Keyboard: Keys "Funk Sixteenths", "Small Amp Funk", "Muted
-Percussive". Organ in the bridge:
-Bubble "Funk Comp". Horns: Raver "Funk Punch Horns" on the turnaround, one hit, one fall.
+Percussive". Organ in the bridge: Bubble "Funk Comp". Horns: Raver "Funk Punch Horns" on the turnaround, one hit, one
+fall.
 Form: 4 bars drums | 8 bars with bass | 16 verse | 8 chorus with horns | 16 verse | 8 bridge on another chord | 2 bars
-drums alone | 16 out.
-Nothing long but the bridge.
+drums alone | 16 out. Nothing long but the bridge.
 
 == dnb
 DRUM AND BASS, 170 to 176 BPM
@@ -184,11 +172,9 @@ end
 Drums: Pads "Break Room", or single hits rendered and driven (Grit "Break sampled fast"). A real break quiet underneath
 makes it breathe.
 Bass, hard: Growl "Tech Step", "Dark Water", "Harbour Grit", "Break Tear": two notes in a bar, and the filter does the
-talking: a column Bass.Cutoff
-with glides, or a macro (modulation_set) that moves cutoff, drive and width by different rules. A clean sub below it, in
-the middle.
+talking: a column Bass.Cutoff with glides, or a macro (modulation_set) that moves cutoff, drive and width by different
+rules. A clean sub below it, in the middle.
 Bass, smooth: Growl "Liquid Round", "Deep Roller"; electric piano chords with ninths (Keys "Breakbeat Chords", "Late
 Night"), a pad, horns.
 Form: 16 bars intro with hats and a hint of the bass | build 8 | drop 32, with a gap or an edit in every 8th bar | 16 to
-24 bars
-without drums | second drop 32 with the bass line turned around | 16 out.
+24 bars without drums | second drop 32 with the bass line turned around | 16 out.

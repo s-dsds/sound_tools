@@ -91,8 +91,9 @@ pub fn write(song: &mut Song, voice: &mut dyn Voice, id: PatternId, text: &[Line
         }
         reader.line(line).map_err(|why| format!("Line {number}: {why}"))?;
     }
-    let Reader { columns, mut ops, repeats, touched, rows_seen, shown, .. } = reader;
-    ops.extend(repeats);
+    let Reader { columns, ops, repeats, touched, rows_seen, shown, .. } = reader;
+    let ordered = with_repeats(ops, repeats);
+    let ops = ordered.ops;
     let mut written = Written { places: touched, made: columns.made.clone(), ..Written::default() };
     let open_digits = columns.open_digits.clone();
     check_instruments(song, id, &ops, &known)?;
@@ -104,8 +105,10 @@ pub fn write(song: &mut Song, voice: &mut dyn Voice, id: PatternId, text: &[Line
         let rows = 0..pattern.rows;
         written.places.iter().for_each(|&at| clear(pattern, at, rows.clone()));
     }
-    for op in &ops {
-        written.cells += apply(pattern, op);
+    for (index, op) in ops.iter().enumerate() {
+        let cells = apply(pattern, op);
+        // A row that is said once more after a repeat is no new cell.
+        written.cells += if ordered.again.contains(&index) { 0 } else { cells };
     }
     for (t, c) in open_digits {
         let column = &mut pattern.tracks[t].columns[c];
@@ -125,6 +128,28 @@ pub fn write(song: &mut Song, voice: &mut dyn Voice, id: PatternId, text: &[Line
     }
     written.warnings.extend(warn_of_silence(song, id, &written.places));
     Ok(written)
+}
+
+struct Ordered {
+    ops: Vec<Op>,
+    /// Those that were done once already.
+    again: HashSet<usize>,
+}
+
+/// The repeats come after all rows, since a repeat may stand above the rows it takes. What has a row of its own in the
+/// text differs from the repeat on purpose, so it is said again on top of it.
+fn with_repeats(mut ops: Vec<Op>, repeats: Vec<Op>) -> Ordered {
+    let said = ops.len();
+    let mut again = HashSet::new();
+    for repeat in repeats {
+        let Op::Repeat { places, to, .. } = &repeat else { continue };
+        let is_inside = |op: &&Op| matches!(op, Op::Cell(at, row, _) if places.contains(at) && to.contains(row));
+        let inside: Vec<Op> = ops[..said].iter().filter(is_inside).cloned().collect();
+        ops.push(repeat);
+        again.extend(ops.len()..ops.len() + inside.len());
+        ops.extend(inside);
+    }
+    Ordered { ops, again }
 }
 
 struct Reader<'a> {

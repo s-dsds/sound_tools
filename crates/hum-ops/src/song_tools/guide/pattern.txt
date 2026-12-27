@@ -26,7 +26,7 @@ Cells     NOTE INSTRUMENT VOLUME PAN DELAY EFFECT EFFECT, in this order; the end
   INSTRUMENT  two hex digits. Leave it out (..): the track knows its machine.
   VOLUME      00 to 7F, how hard the note is played; without one it is 7F. v50 can stand anywhere behind the note,
               so "C-3 v50" is the same as "C-3 .. 50".
-  PAN         00 left, 80 middle, FF right.
+  PAN         00 left, 40 middle, 80 right (the effect X counts otherwise: X80 is its middle).
   DELAY       how much later than its row the note begins, in 256ths of a row: 80 is half a row.
   EFFECT      a letter and two hex digits, at most two of them: O20, Q82. See guide topic=effects.
   Effects can follow the note directly too: "C-3 O20", "D-3 v60 Q82 X40".
@@ -36,9 +36,8 @@ Empty     "..." or nothing leaves the cell as it is (mode=merge) or empty (mode=
 Values    in the parameter's own words (800Hz, 35%, Saw; quotes around blanks: "High Pass"), or in hex, from 00 (its
           lowest) to FF (its highest), or finer from 0000 to FFFF. "=80" is the number 80 in the parameter's unit where
           80 alone would be hex. A ~ behind a value glides from it to the next one: 20%~ ... 80%.
-Repeat    "10-3F = 00-0F" fills rows 10 to 3F with rows 00 to 0F again and again, in the columns of the grid. It is
-          done after all rows were read, wherever it stands; so what differs in the repeats is written in a second call,
-          or with its own rows after a shorter repeat.
+Repeat    "10-3F = 00-0F" fills rows 10 to 3F with rows 00 to 0F again and again, in the columns of the grid. A row
+          of its own inside them wins over the repeat: "3C: D-3" with it is a fill in the last bar, "3C: ---" a gap.
 Comment   from ; to the end of the line.
 
 2. HITS: DRUMS AND ANYTHING WITH ONE SOUND
