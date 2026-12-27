@@ -109,7 +109,7 @@ impl Editor {
         let mut legend = inner.take_top(18.0);
         ui.p.text_in(legend.take_left(0.5 * legend.w), "soft touch", Text::new(10.0, t.text_dim));
         ui.p.text_in(legend, if self.playing { "now" } else { "hard touch" }, Text::new(10.0, look::VOLT).align(Align::Right));
-        self.hover(ui, plot, "Two cycles of the signal at the pickup, a soft touch and a hard one. The more they differ, the more the touch changes the tone.");
+        self.hover(ui, plot, "Two cycles at the pickup, a soft touch and a hard one. The more they differ, the more the touch changes the tone.");
         inner.take_top(4.0);
         let names = inner.take_bottom(14.0);
         let most = parts.iter().fold(1e-9, |m: f64, v| m.max(v.abs()));

@@ -41,8 +41,9 @@ impl Editor {
         let long = bridge.x - anvil.x;
         let setting = self.get(PICKUP) as usize;
         let spots = keys_engine::strings::pickups(MIDDLE).map(|spot| bridge.x - spot as f32 * long);
-        // The bars are wider than the string they cover would be; a little apart they are easier to hit.
-        let bars = [Rect::new(spots[0] - 34.0, anvil.y + 14.0, 58.0, 44.0), Rect::new(spots[1] - 40.0, anvil.y - 58.0, 58.0, 44.0)];
+        let bar = |x: f32, y: f32| Rect::new(x, anvil.y + y, 58.0, 44.0);
+        // A little further apart than they are: easier to hit.
+        let bars = [bar(spots[0] - 34.0, 14.0), bar(spots[1] - 40.0, -58.0)];
         let mut over = [false; 2];
         for (i, bar) in bars.iter().enumerate() {
             let it = ui.interact(Ui::id_n(Ui::id("pickup"), i), *bar);
@@ -57,7 +58,8 @@ impl Editor {
         let setting = self.get(PICKUP) as usize;
         let mute = self.get(MUTE) as f32;
         let foam = Rect::new(anvil.x + 0.30 * long, anvil.y - 24.0 - LIFT * (1.0 - mute), 0.26 * long, 26.0);
-        let at_foam = self.handle(ui, Ui::id("foam"), Rect::new(foam.x, foam.y - 6.0, foam.w, foam.h + 10.0), &[(MUTE, [0.0, 1.0 / f64::from(LIFT)])]);
+        let around = Rect::new(foam.x, foam.y - 6.0, foam.w, foam.h + 10.0);
+        let at_foam = self.handle(ui, Ui::id("foam"), around, &[(MUTE, [0.0, 1.0 / f64::from(LIFT)])]);
         let tip = Rect::new(anvil.x - 26.0, r.y + 4.0, 52.0, anvil.y - r.y - 8.0);
         let at_tip = self.handle(ui, Ui::id("tip"), tip, &[(HARDNESS, [0.0, -1.0 / 110.0])]);
         let yarn = Rect::new(r.x + 20.0, anvil.y - 18.0, anvil.x - r.x - 50.0, 36.0);
@@ -69,8 +71,14 @@ impl Editor {
             // The string, and how it moves.
             paint.line(Pos::new(r.x + 8.0, anvil.y), Pos::new(r.right() - 8.0, anvil.y), 2.4, STEEL);
             if swing > 0.4 {
-                let half = |way: f32| (0..=30).map(move |k| k as f32 / 30.0).map(move |u| Pos::new(anvil.x + long * u, anvil.y + way * swing * (std::f32::consts::PI * u).sin()));
-                let shape: Vec<Pos> = half(1.0).chain(half(-1.0).collect::<Vec<_>>().into_iter().rev()).collect();
+                // Out to the bridge above, back below.
+                let shape: Vec<Pos> = (0..=60)
+                    .map(|k| {
+                        let u = if k <= 30 { k as f32 / 30.0 } else { (60 - k) as f32 / 30.0 };
+                        let way = if k <= 30 { -swing } else { swing };
+                        Pos::new(anvil.x + long * u, anvil.y + way * (std::f32::consts::PI * u).sin())
+                    })
+                    .collect();
                 paint.polygon(&shape, STEEL.alpha(0.18));
             }
             // Yarn: the more of it is left, the sooner it is quiet.
@@ -78,8 +86,8 @@ impl Editor {
             let lit = at_yarn.hovered || at_yarn.held;
             for k in 0..turns {
                 let x = yarn.right() - 6.0 - (yarn.w - 10.0) * k as f32 / 26.0;
-                let color = Color::hex(if k % 2 == 0 { 0xb4553f } else { 0x8f3f31 });
-                paint.line(Pos::new(x - 3.0, anvil.y + 11.0), Pos::new(x + 3.0, anvil.y - 11.0), 5.0, if lit { color.mix(Color::WHITE, 0.2) } else { color });
+                let color = Color::hex(if k % 2 == 0 { 0xb4553f } else { 0x8f3f31 }).mix(Color::WHITE, if lit { 0.2 } else { 0.0 });
+                paint.line(Pos::new(x - 3.0, anvil.y + 11.0), Pos::new(x + 3.0, anvil.y - 11.0), 5.0, color);
             }
             // Anvil and bridge.
             for (x, w) in [(anvil.x, 26.0), (bridge.x, 14.0)] {
@@ -102,7 +110,8 @@ impl Editor {
                 let pole = if i == 0 { bar.y - 8.0 } else { bar.bottom() };
                 paint.rect(Rect::new(bar.center().x - 5.0, pole, 10.0, 8.0), if on { STEEL } else { STEEL.mix(INK, 0.6) });
                 let sign = if i == 1 && setting == AGAINST { "\u{2212}" } else { "+" };
-                paint.text_in(*bar, if on { sign } else { "off" }, Text::new(if on { 18.0 } else { 11.0 }, if on { INK } else { t.text_dim }).bold().align(Align::Center));
+                let (word, size, color) = if on { (sign, 18.0, INK) } else { ("off", 11.0, t.text_dim) };
+                paint.text_in(*bar, word, Text::new(size, color).bold().align(Align::Center));
             }
             let style = |on: bool| Text::new(11.0, if on { t.text } else { t.text_dim });
             paint.text(Pos::new(bars[0].x - 8.0, bars[0].center().y), "Lower", style(over[0]).align(Align::Right));
@@ -114,7 +123,7 @@ impl Editor {
         if over[0] || over[1] {
             self.hint = format!("Pickups: {}  \u{b7}  Click to switch one on or off. The lower one is warm, the upper one bright.", p::PICKUPS[setting.min(3)]);
         }
-        self.hover_param(ui, Rect::new(foam.x, foam.y - 6.0, foam.w, foam.h + 10.0), MUTE);
+        self.hover_param(ui, around, MUTE);
         self.hammer_hint(ui, tip, at_tip.held, "", None);
         self.hover_param(ui, yarn, RELEASE);
         self.switches(ui, Rect::new(r.x + 14.0, r.bottom() - 54.0, r.w - 28.0, 42.0), setting);
@@ -150,7 +159,7 @@ impl Editor {
             // A rocker, pressed at one end.
             let rocker = rect.take_left(26.0).inset_xy(0.0, 2.0);
             ui.p.rrect(rocker, 4.0, INK);
-            let half = if on { Rect::new(rocker.x + 2.0, rocker.y + 2.0, 22.0, 0.5 * rocker.h) } else { Rect::new(rocker.x + 2.0, rocker.center().y - 2.0, 22.0, 0.5 * rocker.h) };
+            let half = Rect::new(rocker.x + 2.0, if on { rocker.y + 2.0 } else { rocker.center().y - 2.0 }, 22.0, 0.5 * rocker.h);
             let color = if on { t.accent } else { t.control_hover };
             ui.p.rrect(half, 3.0, if it.hovered { color.mix(Color::WHITE, 0.2) } else { color });
             rect.take_left(8.0);

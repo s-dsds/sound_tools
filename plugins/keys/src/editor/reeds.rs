@@ -77,7 +77,8 @@ impl Editor {
                 paint.polygon(&[Pos::new(side.x + 26.0, c.y), Pos::new(end.x, end.y - small), Pos::new(end.x, end.y + small)], STEEL.alpha(0.2));
             }
             paint.line(Pos::new(side.x + 24.0, c.y), end, 3.0, STEEL);
-            paint.polygon(&[Pos::new(end.x - 18.0, c.y - 1.0), Pos::new(end.x - 12.0, c.y - 12.0), Pos::new(end.x - 2.0, c.y - 12.0), Pos::new(end.x, c.y - 1.0)], STEEL.mix(INK, 0.3));
+            let solder = [(-18.0, -1.0), (-12.0, -12.0), (-2.0, -12.0), (0.0, -1.0)].map(|(x, y)| Pos::new(end.x + x, c.y + y));
+            paint.polygon(&solder, STEEL.mix(INK, 0.3));
             paint.text(Pos::new(side.x, c.y + 34.0), "from the side", Text::new(10.0, t.text_faint));
 
             let hard = self.get(HARDNESS) as f32;
@@ -92,8 +93,9 @@ impl Editor {
         if left.held || right.held {
             self.hint = words;
         } else {
+            let more = "A tight slot bites, a wide one is smooth. Level with the plate the reed is hollow, to a side it is full.";
             for plate in plates {
-                self.hover(ui, plate, &format!("{words}.  A tight slot bites, a wide one is smooth. Level with the plate the reed is hollow, to a side it is full."));
+                self.hover(ui, plate, &format!("{words}.  {more}"));
             }
         }
         self.hammer_hint(ui, area, at_hammer.held, "", None);

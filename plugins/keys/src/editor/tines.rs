@@ -7,7 +7,7 @@ use keys_engine::tine;
 use ui_kit::{Align, Color, Pos, Rect, Text, Ui};
 
 /// Pixels of a millimetre around the tip. (Along the tine there is no scale.)
-const MM: f32 = 15.0;
+const MM: f32 = 20.0;
 const GAP: usize = TINE.at(p::GAP);
 const HEIGHT: usize = TINE.at(p::HEIGHT);
 
@@ -39,14 +39,15 @@ impl Editor {
         // On top first: whoever sees the press first has it.
         let taken = pickup(r, self.get(GAP), self.get(HEIGHT));
         // The magnet goes with the pointer: 0.9 decades of distance, twice 3 mm of height.
-        let moves = [(GAP, [1.0 / 70.0, 0.0]), (HEIGHT, [0.0, 1.0 / (6.0 * f64::from(MM))])];
+        let moves = [(GAP, [1.0 / 95.0, 0.0]), (HEIGHT, [0.0, 1.0 / (6.0 * f64::from(MM))])];
         let at_pickup = self.handle(ui, Ui::id("tine-pickup"), taken, &moves);
         let (root, tip) = line(r);
         let long = tip.x - root.x;
         let bell = self.get(TINE.at(p::BELL));
         let strike = root.x + long * tine::strike(MIDDLE, bell) as f32;
         let hammer = Rect::new(strike - 26.0, tip.y + 6.0, 52.0, r.bottom() - tip.y - 8.0);
-        let at_hammer = self.handle(ui, Ui::id("tine-hammer"), hammer, &[(TINE.at(p::BELL), [-3.4 / f64::from(long), 0.0]), (HARDNESS, [0.0, -1.0 / 110.0])]);
+        let moves = [(TINE.at(p::BELL), [-3.4 / f64::from(long), 0.0]), (HARDNESS, [0.0, -1.0 / 110.0])];
+        let at_hammer = self.handle(ui, Ui::id("tine-hammer"), hammer, &moves);
         let bar_index = TINE.at(p::BAR);
         let bar = self.get(bar_index) as f32;
         let bar_area = Rect::new(root.x - 30.0, r.y + 14.0, 0.62 * long + 30.0, 62.0);
@@ -78,12 +79,13 @@ impl Editor {
             let thick = 7.0 + 15.0 * bar;
             let bar_y = root.y - 74.0;
             let lit = if at_bar.hovered || at_bar.held { Color::WHITE } else { STEEL };
-            paint.rrect_gradient(Rect::new(root.x - 34.0, bar_y - 0.5 * thick, 0.62 * long + 34.0, thick), 3.0, lit.mix(INK, 0.35), lit.mix(INK, 0.62));
+            let tone_bar = Rect::new(root.x - 34.0, bar_y - 0.5 * thick, 0.62 * long + 34.0, thick);
+            paint.rrect_gradient(tone_bar, 3.0, lit.mix(INK, 0.35), lit.mix(INK, 0.62));
             paint.rrect_gradient(Rect::new(root.x - 34.0, bar_y - 14.0, 34.0, 104.0), 5.0, STEEL.mix(INK, 0.45), STEEL.mix(INK, 0.7));
             for y in [bar_y, root.y] {
                 paint.circle(Pos::new(root.x - 17.0, y), 5.0, INK.alpha(0.6));
             }
-            let swing = if self.playing { (self.tel.swing * MM).min(70.0) } else { 0.0 };
+            let swing = if self.playing { (self.tel.swing * MM).min(64.0) } else { 0.0 };
             if swing > 0.3 {
                 let side = |way: f32| (0..=24).map(move |k| (k as f32 / 24.0, way));
                 let shape: Vec<Pos> =
@@ -128,7 +130,8 @@ impl Editor {
             }
         });
         let distance = tine::gap(MIDDLE, gap);
-        self.hover(ui, taken, &format!("Pickup: {distance:.1} mm away, height {}.  Closer barks, further is round. Level with the tine the octave sings, off to a side the note itself.", self.text(HEIGHT)));
+        let more = "Closer barks, further is round. Level with the tine the octave sings, off to a side the note itself.";
+        self.hover(ui, taken, &format!("Pickup: {distance:.1} mm away, height {}.  {more}", self.text(HEIGHT)));
         if at_pickup.held {
             self.hint = format!("Distance {} ({distance:.1} mm)  \u{b7}  height {}", self.text(GAP), self.text(HEIGHT));
         }
@@ -140,7 +143,8 @@ impl Editor {
 
     /// The hint of a hammer, whose sideways move is another thing in each instrument.
     pub(super) fn hammer_hint(&mut self, ui: &Ui, rect: Rect, held: bool, sideways: &str, other: Option<usize>) {
-        let more = other.map_or(String::new(), |i| format!("  \u{b7}  {} {}", keys_engine::params::table()[i].spec.name.to_lowercase(), self.text(i)));
+        let name = |i: usize| keys_engine::params::table()[i].spec.name.to_lowercase();
+        let more = other.map_or(String::new(), |i| format!("  \u{b7}  {} {}", name(i), self.text(i)));
         if held {
             self.hint = format!("Hammer {}{more}", self.text(HARDNESS));
         } else {

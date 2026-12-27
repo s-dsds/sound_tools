@@ -6,7 +6,7 @@ use crate::core::{Preset, PresetId};
 use ui_kit::{Align, Color, Key, MouseCursor, Pos, Rect, Text, Ui};
 
 const ROW: f32 = 27.0;
-const COLUMNS: usize = 4;
+const COLUMNS: usize = 3;
 const SEARCH: &str = "preset-search";
 const NAME: &str = "preset-name";
 const CATEGORY: &str = "preset-category";

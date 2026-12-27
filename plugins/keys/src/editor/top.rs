@@ -77,7 +77,7 @@ impl Editor {
         let style = Text::new(10.0, t.text_faint);
         let title = Text::new(14.0, t.text).bold();
         // The category only where the whole name leaves room for it.
-        let category = look::fit(&ui.p, &self.title.1, style, 62.0);
+        let category = look::fit(&ui.p, &self.title.1, style, 84.0);
         let w = ui.p.text_width(&category, style) + 8.0;
         if ui.p.text_width(&self.title.0, title) + 12.0 + w <= text.w {
             ui.p.text_in(text.take_right(w), &category, style.align(Align::Right));
@@ -178,7 +178,8 @@ impl Editor {
         }
         let whole = Rect::new(clip.x, clip.y, clip.w, meters.bottom() - clip.y);
         let peak = self.level[0].max(self.level[1]);
-        let text = if peak > 1e-4 { format!("Output {:.1} dB. The lights: it reached full scale.", 20.0 * peak.log10()) } else { "Output level. The lights: it reached full scale.".to_owned() };
+        let level = if peak > 1e-4 { format!("{:.1} dB", 20.0 * peak.log10()) } else { "level".to_owned() };
+        let text = format!("Output {level}. The lights: it reached full scale.");
         self.hover(ui, whole, &text);
     }
 }

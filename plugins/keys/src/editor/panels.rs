@@ -106,11 +106,11 @@ impl Editor {
         ui.p.hline(field.x, field.right(), c.y, t.border);
         ui.p.vline(c.x, field.y, field.bottom(), t.border);
         let amount = self.get(drive) as f32;
-        let most = drive_curve(amount, 1.0).max(1e-3);
+        let most = drive_curve(amount, 1.0).max(-drive_curve(amount, -1.0)).max(1e-3);
         let line: Vec<Pos> = (0..=48)
             .map(|k| {
                 let x = k as f32 / 24.0 - 1.0;
-                Pos::new(c.x + 0.5 * field.w * x, c.y - 0.5 * field.h * (drive_curve(amount, x) / most).clamp(-1.0, 1.0))
+                Pos::new(c.x + 0.5 * field.w * x, c.y - 0.5 * field.h * (drive_curve(amount, x) / most))
             })
             .collect();
         let color = if !on { t.text_faint } else if it.hovered || it.held { t.accent.mix(Color::WHITE, 0.3) } else { t.accent };
