@@ -3,7 +3,7 @@
 mod samplers;
 
 use crate::pool::stage::{drums, frames_of, sine, stage, workspace, Folder, RATE};
-use crate::pool::{self, places, set_places};
+use crate::pool;
 use crate::{perform, Deed, RenderTo, RenderWhat, Workspace};
 use hum_link::Point;
 use hum_song::{ClipContent, LaneId, MachineId, SampleId, TrackSpec};
@@ -113,7 +113,7 @@ fn an_import_can_be_stopped() {
 fn without_a_cache_an_unsaved_song_takes_no_sounds_and_says_why() {
     let folder = Folder::new();
     let mut ws = workspace(&folder);
-    set_places(&mut ws, Default::default());
+    ws.places = Default::default();
     let path = folder.wav("a.wav", &sine(440.0, -6.0, 0.1));
     let why = act(&mut ws, Deed::ImportSound { path, raw: None, replace: None, place: None }).unwrap_err();
     assert!(why.contains("Save it first"), "{why}");
@@ -247,7 +247,18 @@ fn unsaved_songs_do_not_share_a_folder() {
     act(&mut ws, Deed::NewSong).unwrap();
     let other = load(&mut ws, &path);
     assert_ne!(file_of(&ws, other).parent(), first.parent());
-    assert_eq!(places(&ws).samples.len(), 1, "the other places stay");
+    assert_eq!(ws.places.samples.len(), 1, "the other places stay");
+}
+
+#[test]
+fn two_workspaces_side_by_side_have_places_of_their_own() {
+    let folder = Folder::new();
+    let path = folder.wav("a.wav", &sine(440.0, -6.0, 0.1));
+    let (mut one, mut two) = (workspace(&folder), workspace(&folder));
+    let (first, second) = (load(&mut one, &path), load(&mut two, &path));
+    assert_ne!(file_of(&one, first).parent(), file_of(&two, second).parent());
+    two.places.samples.clear();
+    assert_eq!(one.places.samples.len(), 1);
 }
 
 fn with_a_pattern(ws: &mut Workspace) -> hum_song::PatternId {

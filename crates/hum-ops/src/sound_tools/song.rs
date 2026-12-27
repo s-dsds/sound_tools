@@ -3,7 +3,6 @@
 use super::args::{short, Args};
 use super::cut;
 use crate::deed::song::{new, open, save, song_file};
-use crate::pool::places;
 use crate::toolbox::{Effect, Reply, Tool};
 use crate::Workspace;
 use serde_json::{json, Value};
@@ -49,7 +48,7 @@ pub(super) fn whole_path(ws: &Workspace, path: &str) -> Result<PathBuf, String> 
     if path.is_absolute() {
         return Ok(path.to_owned());
     }
-    let base = ws.folder().map(Path::to_owned).or_else(|| places(ws).songs);
+    let base = ws.folder().map(Path::to_owned).or_else(|| ws.places.songs.clone());
     base.map(|base| base.join(path)).ok_or_else(|| "The open song has no folder yet, so give a whole path that begins with /.".to_owned())
 }
 

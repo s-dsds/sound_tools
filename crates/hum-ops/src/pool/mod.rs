@@ -3,7 +3,7 @@
 //! **Where.** A song file keeps its sounds in one folder next to it: `samples` for a file with the usual name
 //! `song.hum`, which has a folder of its own, and `NAME-samples` for any other `NAME.hum`, so that several songs can
 //! share a folder. A song that was never saved keeps its sounds in a session folder, `unsaved-...` under the cache
-//! folder that the program gives in [`Places`]. In memory the names of all files are absolute; hum-song writes those
+//! folder that the program gives in [`Places`], which is `Workspace::places`. In memory the names of all files are absolute; hum-song writes those
 //! inside the song's folder relative to it.
 //!
 //! **Files are never changed and never deleted.** An edit writes a new file under a new name and points the sample at
@@ -21,7 +21,7 @@ pub(crate) mod stage;
 pub use files::{bring, free_file, sounds_folder};
 pub(crate) use files::plain_name;
 pub(crate) use places::end_session;
-pub use places::{places, set_places, Places};
+pub use places::Places;
 pub(crate) use sounds::{keep, replace, text_of, write_file, Progress};
 pub use sounds::{add_sample, free_sample_name, import, marks_of, open, read_file, record, store, write, Import};
 

@@ -11,7 +11,7 @@ use crate::deed::sampler;
 use crate::deed::sounds::put;
 use crate::measure::parts::alone;
 use crate::measure::{words, Report};
-use crate::pool::{self, places};
+use crate::pool;
 use crate::toolbox::{Effect, Reply, Tool};
 use crate::{RenderWhat, Workspace};
 use hum_link::Point;
@@ -283,7 +283,7 @@ fn usual_name(listen: &Listen) -> String {
 
 /// The folder for renders: next to the song, or where songs live while it has no file.
 fn renders(ws: &mut Workspace) -> Result<PathBuf, String> {
-    let base = match ws.folder().map(Path::to_owned).or_else(|| places(ws).songs) {
+    let base = match ws.folder().map(Path::to_owned).or_else(|| ws.places.songs.clone()) {
         Some(folder) => folder,
         None => pool::folder(ws)?,
     };
@@ -299,7 +299,7 @@ fn target(ws: &Workspace, renders: &Path, name: &str) -> Result<PathBuf, String>
         whole.push(".wav");
         path = path.with_file_name(whole);
     }
-    let roots: Vec<PathBuf> = ws.folder().map(Path::to_owned).into_iter().chain(places(ws).songs).chain([renders.to_owned()]).collect();
+    let roots: Vec<PathBuf> = ws.folder().map(Path::to_owned).into_iter().chain(ws.places.songs.clone()).chain([renders.to_owned()]).collect();
     // Of a path that does not exist yet, the part that does decides, with links followed.
     let real = |path: &Path| path.ancestors().find_map(|path| path.canonicalize().ok());
     let folder = path.parent().unwrap_or(&path);
