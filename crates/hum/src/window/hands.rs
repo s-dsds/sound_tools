@@ -33,14 +33,16 @@ impl Hands {
         if std::mem::replace(&mut self.opened, true) {
             return;
         }
+        let off = app.settings().midi_off.clone();
         let engine = app.workspace().link().as_any().downcast_mut::<Engine>();
-        if let Some(Err(why)) = engine.map(Engine::open_midi) {
+        if let Some(Err(why)) = engine.map(|engine| engine.open_midi(&off)) {
             app.act(Action::Say(format!("No MIDI devices: {}.", why.trim_end_matches('.'))));
         }
     }
 
-    /// The engine listens to every device. Those that were switched off are let go as soon as they turn up; after that
-    /// the setup screen decides.
+    /// The engine leaves out the devices that were switched off when Hum started. What differs from the settings all the
+    /// same is put right as soon as it turns up, such as a second device of a name switched off since; after that the setup
+    /// screen decides.
     fn listen(&mut self, app: &mut App) {
         if self.looked.is_some_and(|at| at.elapsed() < LOOK_EVERY) {
             return;
