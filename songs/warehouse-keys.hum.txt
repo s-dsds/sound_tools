@@ -50,16 +50,16 @@ Drummer muted
 # ---------------------------------------------------------------- 2. The machines that play
 
 @machine_add
-Desk type=Strip sound="Rave Master" "Limiter Drive"=4dB Threshold=-14dB "Colour Drive"=5dB to="Master gain=0dB"
+Desk type=Strip sound="Rave Master" "Limiter Drive"=4dB Make-up=1.5dB Threshold=-14dB "Colour Drive"=5dB to="Master gain=0dB"
 Echo type=Dubwise sound="Stereo Eighth" to="Desk gain=-4dB"
 Hall type=Dubwise sound="Great Plate" "Steel Plate: Decay"=2.2s to="Desk gain=-6dB"
-"Break Filter" type=Strip High-pass="24 dB" "High-pass Freq"=170Hz to="Desk gain=+1dB"
+"Break Filter" type=Strip High-pass="24 dB" "High-pass Freq"=170Hz "High Gain"=+3dB to="Desk gain=+1dB"
 "Break Rack" type=Grit sound="Break sampled fast" to="Break Filter"
 "Bass Duck" type=Strip sound="Bass Ducked by Key" to="Desk gain=0dB"
 "Strings Pump" type=Strip sound="Pad Ducked by Key" to="Desk gain=-6dB"
 Crunch type=Grit sound="Rave stab at low rate" to="Desk gain=-10dB"
-Kick type=Raver sound="Hard Short Kick" to="Desk gain=-5dB"
-Perc type=Pads sound="Dry Seventies" to="Desk gain=+4dB, Hall gain=-9dB"
+Kick type=Raver sound="Hard Short Kick" to="Desk gain=-6dB"
+Perc type=Pads sound="Dry Seventies" to="Desk gain=+6dB, Hall gain=-9dB"
 Bass type=Raver sound="Deep Sine" "Osc 2 Wave"=Sine "Osc 2 Octave"=2 "Osc 2 Level"=14% "Path Start"=+12st "Path Time"=14ms Glide=25ms to="Bass Duck"
 Bleep type=Raver sound="Deep Sine" "Osc 2 Wave"=Triangle "Osc 2 Level"=30% Glide=0ms Voices=Poly to="Desk gain=-17dB, Echo gain=-12dB"
 Piano type=Raver sound="Hard Digital Piano" to="Crunch gain=0dB, Desk gain=off, Hall gain=-14dB, Echo gain=off"
@@ -96,6 +96,10 @@ hits Kick C-3  X...9...X...9... X...9...X...9.4.
 
 @pattern_write pattern="Kick Turn" rows=32
 hits Kick C-3  X...9...X...9... X...9...X..7X.89
+
+# A hole before the change: the break goes on alone.
+@pattern_write pattern="Kick Breath" rows=32
+hits Kick C-3 once X...9...X...9... X...9...
 
 # The slices of the break as letters, an eighth each: A E I M beats 1 and 3, C G K O the snares, J L N the late kicks.
 @pattern_write pattern="Break A" rows=32
@@ -196,6 +200,15 @@ line "Both Pianos":4 gate=3  C-6/70 . . C-6/58 . . E-6/74 . . . D-6/66 . C-6/70 
 line "Both Pianos":4 at=20 gate=3  E-6/76 . . E-6/5C . . G-6/7C . . . E-6/6A . C-6/70 . . . | D-6/74 . . D-6/5C . . B-5/6C . . . D-6/6C . E-6/78 . D-6/60 .
 line "Both Pianos":5 step=2  A-3/68*3 A-3/48 . A-3/5A . G-3/50 | F-3/68*3 F-3/48 . F-3/5A . G-3/50 | C-4/68*3 C-4/48 . C-4/5A . B-3/50 | G-3/68*3 G-3/48 . G-3/5A . G#3/50
 
+# Before it: held, a hand looking for the tune. After it: the tune an octave higher.
+@pattern_write pattern="Piano Open" rows=64
+line "Both Pianos" once A-4+E-5+A-5/5C*6 A-4+E-5+A-5/48*9 === | A-4+F-5+A-5/5E*6 A-4+F-5+A-5/48*9 === | G-4+E-5+G-5/60*6 G-4+E-5+G-5/4A*9 === | G-4+D-5+G-5/62*6 G-4+D-5+G-5/4C*6 G-4+D-5+G-5/58*3 ===
+line "Both Pianos":4 step=2 once C-6/68*3 E-6/70*2 D-6/58 C-6/60 . | A-5/64*4 . C-6/5C D-6/66 . | E-6/72*3 G-6/78*2 E-6/5C C-6/62 . | D-6/70*4 B-5/58 D-6/64 E-6/6C D-6/54
+line "Both Pianos":5 step=2 once A-3/60*3 E-4/44*5 | F-3/60*3 C-4/44*5 | C-4/60*3 G-4/44*5 | G-3/62*3 D-4/46*3 G-3/5A G#3/4C
+
+@pattern_write pattern="Piano High" from="Piano Alone"
+@pattern_edit pattern="Piano High" op=transpose amount=+12 columns=["\"Both Pianos\":4"]
+
 # The last time it turns to the dominant.
 @pattern_write pattern="Piano Turn" from="Piano Alone"
 line "Both Pianos" at=20 gate=3  A-4+D-5+F-5/66 . . A-4+D-5+F-5/50 . . A-4+D-5+F-5/62 . . . A-4+D-5+F-5/58 . A-4+D-5+F-5/66 . . .
@@ -220,6 +233,8 @@ line "Both Pianos" gate=2  A-5+E-6+A-6/6C . . C-6+G-6+C-7/5C . . D-6+A-6+D-7/70 
 @pattern_edit pattern=Riff op=humanize amount=6 delay=10
 @pattern_edit pattern="Riff Turn" op=humanize amount=6 delay=10 seed=2
 @pattern_edit pattern="Piano Alone" op=humanize amount=8 delay=16 seed=3
+@pattern_edit pattern="Piano Open" op=humanize amount=8 delay=24 seed=8
+@pattern_edit pattern="Piano High" op=humanize amount=8 delay=16 seed=9
 @pattern_edit pattern="Piano Turn" op=humanize amount=8 delay=16 seed=4
 @pattern_edit pattern="Riff Lift" op=humanize amount=6 delay=10 seed=5
 
@@ -270,8 +285,9 @@ line Strings step=16 A-4+C-5+F-5/64 B-4+D-5+G-5/64 C-5+E-5+A-5/68 C-5+E-5+G-5/6C
 @song_set markers="b1 Intro\nb17 \"Piano Riff\"\nb33 \"Stab Ladder\"\nb49 \"Piano Alone\"\nb65 \"Everything\"\nb81 Out"
 
 @sequence_write mode=all
-lane Kick: "Kick Four" x7, "Kick Turn", "Kick Four" x7, "Kick Turn", "Kick Four" x7, "Kick Turn"
-at b65 "Kick Four" x7, "Kick Turn", "Kick Four" x4
+lane Kick: "Kick Four" x7, "Kick Turn", "Kick Four" x3, "Kick Breath", "Kick Four" x3, "Kick Turn"
+"Kick Four" x3, "Kick Breath", "Kick Four" x3, "Kick Breath"
+at b65 "Kick Four" x3, "Kick Breath", "Kick Four" x3, "Kick Turn", "Kick Four" x4
 lane Break
 at b5 "Break A" x5, "Break A Turn", "Break A" x3, "Break A Turn", "Break A" x2, "Break B", "Break B Turn"
 at b33 "Break B" x3, "Break B Turn", "Break B" x3, Stop
@@ -293,17 +309,17 @@ at b73 Crash
 at b81 Crash
 at b89 "Last Hit"
 lane Bass
-at b9 "Bass Riff" x12, "Bass Stab" x2, "Bass Climb", "Bass Stab" x2, "Bass Climb", "Bass Stab", "Bass Climb"
+at b9 "Bass Riff" x12, "Bass Stab" x2, "Bass Climb", "Bass Stab" x2, "Bass Climb", "Bass Stab", "Bass Climb" len=7
 at b65 "Bass Lift" x4, "Bass Riff" x3
 lane Bleep: Bleeps x8
 at b81 Bleeps x4
 lane Piano
 at b17 Riff x3, "Riff Turn", Riff x3, "Riff Turn"
-at b41 "Piano Ladder", "Piano Climb", "Piano Ladder", "Piano Climb"
-at b49 "Piano Alone" x3, "Piano Turn", "Riff Lift" x4
+at b41 "Piano Ladder", "Piano Climb", "Piano Ladder", "Piano Climb" len=7
+at b49 "Piano Open", "Piano Alone", "Piano High", "Piano Turn", "Riff Lift" x4
 lane Stab
 at b9 "Stab Hint" x4
-at b33 "Stab Ladder" x2, "Stab Climb", "Stab Ladder", "Stab Ladder", "Stab Climb", "Stab Ladder", "Stab Climb"
+at b33 "Stab Ladder" x2, "Stab Climb", "Stab Ladder", "Stab Ladder", "Stab Climb", "Stab Ladder", "Stab Climb" len=7
 at b73 "Stab Offbeats" x2, "Stab Hint" x3
 lane Hoover
 at b25 "Hoover Answer" x2
@@ -338,3 +354,8 @@ Stabs -> Echo gain=off
 Chops -> Echo gain=off
 @automation_write target="Stabs -> Echo" points="b1=off hold b16=-10dB hold b17=off hold b40+2=-5dB hold b41=off hold b48=-3dB hold b49=off hold b86=-6dB hold b88+3=off hold b89=-4dB hold"
 @automation_write target="Chops -> Echo" points="b1=off hold b48+2=-8dB hold b49=off hold b80+3=-8dB hold b81=off hold"
+
+# The whole song grows: the desk goes a little further up with every part.
+@automation_write target="Desk -> Master" points="b1=-2.5dB b15=-2.5dB b17=-1dB hold b48+3=-1dB hold b49=-0.5dB hold b65=0dB hold"
+
+@render file=warehouse-keys.wav overwrite=true
