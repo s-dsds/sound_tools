@@ -186,6 +186,9 @@ Unknown commands do nothing. `Axx`, `Bxx`, `Cxx` (speed, jump, break) are not us
 - **Audio thread:** never allocate, free, lock or panic. Queues between threads are lock-free and of fixed size;
   say what happens when one is full. Prove it with a counting-allocator test.
 - **Block size must not matter:** the same song rendered in blocks of 64, 256 and 1000 frames gives the same samples.
+- **Neither must the number of threads:** `hum-graph` runs machines that do not listen to each other side by side
+  (`HUM_THREADS`, a number or `auto`; 1 unless set), and gives the same samples to the last bit with any number.
+  So a machine keeps nothing outside of itself, and every thread that makes sound follows the audio thread's rules.
 - **Test first.** Test names are sentences. Know for each test which change in the code would break it.
 - **Files under about 600 lines.** Comments short and plain: why, not what. Every `unsafe` has a `// SAFETY:` line.
 - **Nothing copied** from other projects: no code, tables, fonts or samples. Papers, published measurements and

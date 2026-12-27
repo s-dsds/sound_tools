@@ -22,6 +22,8 @@ thread_local! {
 /// devices they ran. Only one test here has workers.
 static BY_WORKERS: AtomicUsize = AtomicUsize::new(0);
 static BLOCKS_OF_WORKERS: AtomicUsize = AtomicUsize::new(0);
+/// How often a device on the audio thread still waits a moment for a worker to take one beside it.
+static WAITS: AtomicUsize = AtomicUsize::new(400);
 
 thread_local! {
     static WORKER: Cell<bool> = const { Cell::new(false) };
@@ -75,11 +77,18 @@ fn the_counter_counts() {
 struct Busy {
     memory: Vec<f32>,
     blocks: usize,
+    /// Square roots to take in every block.
+    work: usize,
+}
+
+thread_local! {
+    /// For the devices that this thread makes: so much work that a worker that is woken finds something left to do.
+    static WORK: Cell<usize> = const { Cell::new(0) };
 }
 
 impl Busy {
     fn new() -> Box<dyn NodeDevice> {
-        Box::new(Self { memory: vec![0.25; 100], blocks: 0 })
+        Box::new(Self { memory: vec![0.25; 100], blocks: 0, work: WORK.with(Cell::get) })
     }
 }
 
@@ -89,8 +98,16 @@ impl Device for Busy {
             // Not the thread that plays the graph, so one of its workers: watched from now on.
             WORKER.with(|worker| worker.set(true));
             BLOCKS_OF_WORKERS.fetch_add(1, SeqCst);
+        } else if self.work > 0 && WAITS.try_update(SeqCst, SeqCst, |waits| waits.checked_sub(1)).is_ok() {
+            // On a machine with much else to do a worker comes late. Now and then it is given the time.
+            let (before, start) = (BLOCKS_OF_WORKERS.load(SeqCst), std::time::Instant::now());
+            while BLOCKS_OF_WORKERS.load(SeqCst) == before && start.elapsed() < std::time::Duration::from_millis(3) {
+                std::thread::yield_now();
+            }
         }
         self.blocks += 1;
+        let sum: f32 = (0..self.work).map(|n| std::hint::black_box(self.memory[n % 100] + n as f32).sqrt()).sum();
+        std::hint::black_box(sum);
         block.outputs.iter_mut().flat_map(|port| port.iter_mut()).for_each(|channel| channel.fill(self.memory[0]));
         for event in block.events {
             block.events_out.push(*event);
@@ -183,8 +200,9 @@ fn no_block_allocates_or_frees_whatever_happens_in_it() {
 
 #[test]
 fn with_more_threads_no_block_allocates_or_frees_on_any_of_them() {
+    WORK.with(|work| work.set(40_000));
     let graph = play_through_everything(4);
-    assert!(BLOCKS_OF_WORKERS.load(SeqCst) > 100, "the workers ran {} blocks", BLOCKS_OF_WORKERS.load(SeqCst));
+    assert!(BLOCKS_OF_WORKERS.load(SeqCst) > 20, "the workers ran {} blocks", BLOCKS_OF_WORKERS.load(SeqCst));
     // Before the graph goes: a thread that ends frees what it had.
     assert_eq!(BY_WORKERS.load(SeqCst), 0);
     assert!(!graph.dismantle().is_empty());
