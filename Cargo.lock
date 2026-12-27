@@ -553,13 +553,18 @@ version = "0.1.0"
 dependencies = [
  "clack-extensions",
  "clack-plugin",
+ "dubwise",
+ "growl",
  "hum-editors",
  "hum-graph",
  "hum-link",
  "hum-seq",
  "hum-song",
  "hum-tape",
+ "pads",
  "plugin-host",
+ "repeater",
+ "roots",
  "sample-kit",
 ]
 
