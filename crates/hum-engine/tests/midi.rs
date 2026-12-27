@@ -207,11 +207,11 @@ fn the_devices_are_listed_once_they_are_listened_to_and_each_can_be_left_out() {
     let mut engine = engine();
     engine.set_song(&Arc::new(Builder::new("Devices", 120.0).build()));
     assert_eq!(engine.sources(), []);
-    if let Err(why) = engine.open_midi() {
+    if let Err(why) = engine.open_midi(&[]) {
         eprintln!("skipped: this system has no MIDI: {why}");
         return;
     }
-    engine.open_midi().unwrap();
+    engine.open_midi(&[]).unwrap();
     assert!(news(&mut engine).contains(&Happened::SourcesChanged));
     let sources = engine.sources();
     assert!(sources.iter().all(|source| source.connected && !source.name.is_empty()), "{sources:?}");
