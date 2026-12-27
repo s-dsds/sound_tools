@@ -292,6 +292,24 @@ fn a_pattern_rendered_to_a_sample_is_exactly_as_long_as_it_plays() {
 }
 
 #[test]
+fn a_solo_is_in_the_render_of_the_song_and_said_but_not_in_that_of_another_machine() {
+    let folder = Folder::new();
+    let mut ws = workspace(&folder);
+    let pattern = with_a_pattern(&mut ws);
+    let (synth, other) = (machine(&mut ws, "test.synth", "Drums"), machine(&mut ws, "test.synth", "Bass"));
+    ws.edit("Solo", |song| Ok(song.machine_mut(other).unwrap().solo = true)).unwrap();
+    stage(&mut ws).player = Some(Box::new(|render| Sound::new(vec![vec![0.5; frames_of(render)]; 2], RATE)));
+    let mut render = |point| {
+        let deed = Deed::Render { what: RenderWhat::Pattern(pattern), point, to: RenderTo::Sample("One".into()), tail: 0.0 };
+        (act(&mut ws, deed).unwrap(), stage(&mut ws).rendered.remove(0).song.solo_names().len())
+    };
+    let (line, solo) = render(Point::Master);
+    assert!(solo == 1 && line.ends_with("\"One\". In it, only what passes through Bass is heard: solo is on there."), "{line}");
+    let (line, solo) = render(Point::Machine { machine: synth, port: 0 });
+    assert!(solo == 0 && !line.contains("solo"), "{line}");
+}
+
+#[test]
 fn a_song_a_range_and_a_clip_render_to_files() {
     let folder = Folder::new();
     let mut ws = workspace(&folder);
