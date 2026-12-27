@@ -55,16 +55,17 @@ impl Rack {
         }
         let mut seats = self.seats.values_mut().filter_map(|seat| if let Seat::Plugin(hosted) = seat { Some(hosted) } else { None });
         let Some(hosted) = seats.find(|hosted| hosted.serial == device.serial) else { return };
-        hosted.restarting = false;
         let id = hosted.id;
         match hosted.plugin.restart(device.device) {
             Ok(processor) => {
                 let device = hosted.device(processor, MAX_FRAMES);
+                let missed = hosted.is_back();
                 self.remote.put(wiring::node(id), Box::new(device));
                 // It may have other ports now, or be late by another amount.
                 if let Some(song) = self.song.clone() {
                     self.change_wires(&song, Vec::new(), &mut world.news);
                 }
+                self.send_again(id, missed);
             }
             Err(error) => {
                 // Its processor is gone, so there is nothing to wait for.
@@ -73,6 +74,19 @@ impl Rack {
                 }
                 let why = format!("it did not come back from the restart it had asked for: {error}");
                 world.news.push(Happened::MachineFailed { machine: id, why });
+            }
+        }
+    }
+
+    /// Sends values that may have come while the plugin was away. What a pattern or an envelope set in that time is lost
+    /// until they set it again: only the sequencer knows where such a parameter stands, and what was sent last from here
+    /// is where the song starts it.
+    fn send_again(&mut self, machine: MachineId, values: Vec<(u32, f64)>) {
+        let Some(Seat::Plugin(hosted)) = self.seats.get_mut(&machine) else { return };
+        for (id, value) in values {
+            if !self.moved.contains(&ParamTarget { machine, param: id }) {
+                let order = self.orders.send(Order::Send { machine, kind: EventKind::ParamValue { id, value } });
+                hosted.sent(id, value, order);
             }
         }
     }
