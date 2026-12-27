@@ -16,7 +16,7 @@ pub(crate) struct Gain {
     target: f32,
     step: f32,
     left: u32,
-    /// Nothing was played yet, so that a change is no step in the sound.
+    /// Nothing but silence was played yet, so that a change is no step in the sound.
     fresh: bool,
     /// Where the main thread reads what came in.
     values: Option<Arc<Values>>,
@@ -51,11 +51,11 @@ impl Gain {
         if from == to {
             return;
         }
-        self.fresh = false;
         let Block { inputs, outputs, .. } = block;
         let (Some([left, right, ..]), Some([out_left, out_right, ..])) = (inputs.first(), outputs.first_mut()) else { return };
         for frame in from..to {
             let level = self.next();
+            self.fresh &= left[frame] == 0.0 && right[frame] == 0.0;
             out_left[frame] = left[frame] * level;
             out_right[frame] = right[frame] * level;
         }
@@ -127,6 +127,23 @@ mod tests {
         let mut parts = play(&mut gain, 30, &events[..1]);
         parts.extend(play(&mut gain, 226, &[Event::param(20, 0, 0.9)]));
         assert_eq!(parts, whole);
+    }
+
+    #[test]
+    fn a_level_that_changes_before_any_sound_came_is_there_at_once() {
+        let mut gain = Gain::new(1.0, None);
+        let (mut input, mut output) = (AudioBuffers::new(&[2], 8), AudioBuffers::new(&[2], 8));
+        input.channel_mut(0, 0)[5..].fill(1.0);
+        gain.process(&mut Block {
+            frames: 8,
+            steady_time: 0,
+            transport: &Transport::default(),
+            inputs: input.ports(),
+            outputs: output.ports_mut(),
+            events: &[Event::param(4, 0, 0.5)],
+            events_out: &mut EventList::with_capacity(1),
+        });
+        assert_eq!(output.channel(0, 0), [0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.5, 0.5]);
     }
 
     #[test]

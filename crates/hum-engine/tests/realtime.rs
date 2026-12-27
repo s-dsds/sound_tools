@@ -65,15 +65,18 @@ fn the_counter_counts() {
     assert_eq!(counted(|| drop(std::hint::black_box(Box::new(5)))), 2);
 }
 
-/// Three plugins, a tape, a value column, an envelope on a cable and one on the tempo, and a loop.
-fn busy_song(engine: &mut Engine, folder: &Folder) -> (Song, MachineId) {
+/// Four plugins, a tape, a value column, an envelope on a cable and one on the tempo, and a loop. The machines returned
+/// are a gate and an effect behind it.
+fn busy_song(engine: &mut Engine, folder: &Folder) -> (Song, [MachineId; 2]) {
     let mut b = Builder::new("Busy", 170.0);
     let growl = add(engine, &mut b, "com.dsds.growl", "Growl");
     let gate = add_gate(engine, &mut b, "Gate");
+    let behind = add(engine, &mut b, FIXTURE, "Behind");
+    b.song.connect_audio((gate, HELD), (behind, 0)).unwrap();
     let echo = add(engine, &mut b, "com.dsds.dubwise", "Dubwise");
     let send = b.through(growl, echo);
     let numbers = [b.instrument(growl), b.instrument(gate)];
-    let tracks = [TrackSpec::notes("Growl", numbers[0], 2), TrackSpec::notes("Gate", numbers[1], 1).value(gate, VOICE)];
+    let tracks = [TrackSpec::notes("Growl", numbers[0], 2), TrackSpec::notes("Gate", numbers[1], 1).value(behind, GAIN)];
     let text = "00: C-3 .. 7F  G-3 | C-4 .. 40  FF \n 02: === \n 03: C-3 .. .. .. .. R02 | ===  20~ \n 07: ... | E-4  80";
     let pattern = b.pattern("A", 8, &tracks, text);
     (0..4).for_each(|n| _ = b.play(pattern, 2.0 * f64::from(n)));
@@ -91,7 +94,7 @@ fn busy_song(engine: &mut Engine, folder: &Folder) -> (Song, MachineId) {
         }
     }
     (b.song.loop_on, b.song.loop_start, b.song.loop_end) = (true, 1.0, 7.0);
-    (b.build(), gate)
+    (b.build(), [gate, behind])
 }
 
 /// An audio thread that plays blocks of all lengths until it is told to stop. Returns the playback and how often it
@@ -118,7 +121,7 @@ fn play(mut playback: Playback, stop: Arc<AtomicBool>, blocks: Arc<AtomicUsize>)
 fn nothing_is_allocated_or_freed_where_the_song_plays_whatever_is_done_to_it() {
     let folder = Folder::new();
     let mut engine = engine();
-    let (mut song, gate) = busy_song(&mut engine, &folder);
+    let (mut song, [gate, behind]) = busy_song(&mut engine, &folder);
     engine.set_song(&Arc::new(song.clone()));
     let (stop, blocks) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicUsize::new(0)));
     let thread = play(engine.hand_out().unwrap(), stop.clone(), blocks.clone());
@@ -145,7 +148,10 @@ fn nothing_is_allocated_or_freed_where_the_song_plays_whatever_is_done_to_it() {
         meanwhile(&mut engine);
         song.set_param(ParamTarget { machine: gate, param: GAIN }, 0.1 * f64::from(round)).unwrap();
         song.set_cable_gain(cable, 0.1 * round as f32).unwrap();
+        // Then the others are late by another amount.
+        song.machine_mut(behind).unwrap().bypassed = round % 2 == 0;
         engine.set_song(&Arc::new(song.clone()));
+        assert_eq!(engine.latency() as usize, if round % 2 == 0 { LATE } else { 2 * LATE });
         engine.note_on(1, 60, 0.7);
         meanwhile(&mut engine);
         engine.note_off(1, 60);
