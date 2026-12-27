@@ -124,7 +124,7 @@ fn nothing_is_allocated_or_freed_where_the_song_plays_whatever_is_done_to_it() {
     let thread = play(engine.hand_out().unwrap(), stop.clone(), blocks.clone());
     assert!(engine.hand_out().is_none());
     // Edits as they come, with some blocks between them.
-    let mut meanwhile = |engine: &mut Engine| {
+    let meanwhile = |engine: &mut Engine| {
         let start = blocks.load(SeqCst);
         while blocks.load(SeqCst) < start + 12 {
             std::thread::sleep(Duration::from_millis(1));

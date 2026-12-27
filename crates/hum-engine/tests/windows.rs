@@ -16,7 +16,7 @@ fn song(engine: &mut Engine) -> (Song, MachineId) {
 
 #[test]
 fn without_a_display_the_song_plays_and_a_window_is_refused_with_a_reason() {
-    let mut engine = Engine::new(hum_engine::Plugins { display: Some(":64999".to_owned()), ..plugins() }, RATE);
+    let mut engine = Engine::new(hum_engine::Plugins { display: Some(":4999".to_owned()), ..plugins() }, RATE);
     let (song, gate) = song(&mut engine);
     engine.set_song(&Arc::new(song.clone()));
     assert!(engine.has_editor(gate) && !engine.has_editor(song.master_id()) && !engine.has_editor(MachineId(99)));

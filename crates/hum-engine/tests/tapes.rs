@@ -54,7 +54,7 @@ fn a_missing_file_is_silence_and_a_report_and_the_rest_plays() {
     let mut b = Builder::new("Missing", 120.0);
     let lane = b.lane("Tape");
     let samples = ["gone.wav", "broken.wav", "ramp.wav"].map(|file| b.sample(file, folder.file(file).to_str().unwrap(), 48_000));
-    samples.map(|sample| b.audio(lane, sample, 0.0));
+    samples.iter().for_each(|sample| _ = b.audio(lane, *sample, 0.0));
     let song = Arc::new(b.build());
     let mut engine = engine();
     let [left, _] = hear(&mut engine, &everything(&song));
