@@ -97,6 +97,18 @@ fn a_waveform_runs_down_behind_the_text_also_of_a_clip_that_is_picked() {
 }
 
 #[test]
+fn a_block_is_filled_no_further_than_it_goes() {
+    let mut bench = down();
+    bench.press_with(hum_screen::input::Mods::SHIFT, hum_screen::input::Key::Down);
+    bench.draw();
+    let layout = layout(&bench);
+    let place = layout.px(layout.slots[0].clips);
+    let filled = |row: i32| [place.x, place.right() - 2].map(|x| bench.screen.get(x, place.y + row * 16) == Some(bench.theme.selection()));
+    // The clip that begins in it goes on for two more rows.
+    assert_eq!((filled(0)[1], filled(2), filled(3)), (true, [false; 2], [false; 2]));
+}
+
+#[test]
 fn the_songs_patterns_are_listed_beside_the_lanes() {
     let mut bench = down();
     let side = layout(&bench).side.unwrap();
