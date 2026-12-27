@@ -1,0 +1,406 @@
+# Slow Burn: funk, 88 BPM, C minor. Slower and wider than the usual kind.
+#
+#   hum run songs/slow-burn.hum.txt
+#
+# Electric piano with tremolo, a round synth bass that glides, a muted keyboard on the off-beats, a wah guitar that
+# only answers, horns as a soft pad that swells into the chorus, a half-time bridge. One macro, Heat, is drawn across
+# the last chorus: it drives the bass, makes the piano bark and brightens the horns together.
+#
+# 56 bars: 1 intro, 5 verse, 13 verse with the horns coming, 21 chorus, 29 half-time bridge, 37 second verse
+# (drums and bass alone first), 45 last chorus, 53 out.
+
+@song_set title="Slow Burn" bpm=88 volume=0dB markers="b1 Intro\nb5 Verse\nb13 \"Verse again\"\nb21 Chorus\nb29 Bridge\nb37 \"Verse two\"\nb45 \"Last chorus\"\nb53 Out"
+
+# ---------------------------------------------------------------- machines
+# Every instrument is dry; the echo and the two rooms are machines on send cables.
+@machine_add type=macro name=Heat knobs="Pressure" to=[]
+@machine_add
+# The desk: a gentle tape colour, nothing under 28 Hz, the bass in mono and a limiter at the end.
+Desk type=Strip sound="Warm Tape Master" "Limiter Drive"=9.5dB "Low Gain"=0dB to=Master
+Kit type=Pads sound="Dry Seventies" to="Desk gain=0dB, Room gain=-22dB, Echo gain=off"
+Bass type=Growl sound="Liquid Round" to="Desk gain=-13dB"
+Keys type=Keys sound="Wandering Suitcase" "Preamp Bass"=-3dB to="Desk gain=-7dB, Room gain=-20dB"
+Clav type=Keys sound="Half Muted" to="Desk gain=-10dB pan=-0.4, Room gain=-24dB"
+Gtr type=Wacka sound="Slow Foot (Worn)" Foot=Pedal "Chord Keys"="Single notes" Style=Line Clip=35% to="Desk gain=-5dB pan=0.4, Echo gain=-17dB"
+Horns type=Horns sound="Slow Crescendo" Voicing=Divide to="Desk gain=-10dB, Hall gain=-12dB"
+Echo type=Dubwise sound="Stereo Eighth" "Tape Echo: Time"="1/8." "Tape Echo: Repeats"=40% to="Desk gain=-5dB"
+Room type=Dubwise sound="Drum Room" to="Desk gain=-6dB"
+Hall type=Dubwise sound="Tiled Stairs" "Room: Mix"=100% to="Desk gain=-7dB"
+
+# ---------------------------------------------------------------- drums
+# Pads: C-3 kick, C#3 side stick, D-3 snare, D#3 clap, F-3 G-3 floor toms, F#3 hat, A#3 open hat,
+# A-3 B-3 C-4 D-4 toms, C#4 crash, D#4 ride. A is an accent, c a middle stroke, b a whisper on the hat.
+
+@pattern_write pattern=Intro rows=64
+hits Kit    C-3           X......x..X..... X.........X..... X......x..X..x.. X..x...x..X.....
+hits Kit:2  C#3 vol=50    ................ ................ ....x.......x... ....x.......x..o
+hits Kit:3  A=F#3/58 b=F#3/24 c=F#3/40  A.c.A.c.A.c.A.c. A.c.A.c.A.cbA.c. AbcbAbcbAbcbAbcb AbcbAbcbAbcbAb..
+hits Kit:4  A#3 vol=48    ................ ..............x. ................ ..............x.
+
+@pattern_write pattern=Pocket rows=64
+hits Kit    C-3           X......x..X..... X......x..X..x.. X.........X....x X..x...x..X.....
+hits Kit:2  D-3           ....X..o.o..X..o ....X..o.o..X.o. ....X..o.o..X..o ....X..o.o..X.oo
+hits Kit:3  A=F#3/60 b=F#3/26 c=F#3/44  AbcbAbcbAbcbAbcb AbcbAbcbAbcbAb.b AbcbAbcbAbcbAbcb AbcbAbcbAbcbAb.b
+hits Kit:4  A#3 vol=50    ................ ..............x. ................ ..............x.
+
+# The same bar four, turned into a fill: ghosts into the toms.
+@pattern_write pattern=PocketFill from=Pocket
+row: Kit   | Kit:2      | Kit:3 | Kit:4
+38: C-3 .. 60 | D-4 .. 48  | ---   | ---
+39: ---    | D-4 .. 28  | ---   | ---
+3A: ---    | C-4 .. 58  | ---   | ---
+3B: C-3 .. 50 | D-3 .. 24  | ---   | ---
+3C: ---    | B-3 .. 60  | ---   | ---
+3D: ---    | A-3 .. 50  | ---   | ---
+3E: ---    | G-3 .. 68  | ---   | ---
+3F: ---    | F-3 .. 74  | ---   | ---
+
+@pattern_write pattern=Lift rows=64
+hits Kit    C-3           X......x..X..... X..x...x..X..... X......x..X..x.. X..x...x..X...x.
+hits Kit:2  D-3           ....X..o.o..X..o ....X..o.o..X..o ....X..o.o..X..o ....X..o.o..X.oo
+hits Kit:3  b=F#3/24 c=F#3/38  cbcbcbcbcbcbcbcb cbcbcbcbcbcbcbcb cbcbcbcbcbcbcbcb cbcbcbcbcbcbcbcb
+hits Kit:4  D=D#4/54 d=D#4/30  D.d.D.d.D.d.D.d. D.d.D.d.D.d.D.dd D.d.D.d.D.d.D.d. D.d.D.d.D.d.D.d.
+hits Kit:5  C=C#4/50 p=D#3/44  C...p.......p... ....p.......p... ....p.......p... ....p.......p...
+
+@pattern_write pattern=LiftFill from=Lift
+row: Kit    | Kit:2     | Kit:3 | Kit:4 | Kit:5
+38: C-3 .. 60 | D-3 .. 40 | ---   | ---   | ---
+39: ---     | D-3 .. 20 | ---   | ---   | ---
+3A: ---     | D-4 .. 50 | ---   | ---   | ---
+3B: ---     | C-4 .. 54 | ---   | ---   | ---
+3C: C-3 .. 68 | D-3 .. 64 | ---   | ---   | ---
+3D: ---     | B-3 .. 58 | ---   | ---   | ---
+3E: ---     | A-3 .. 66 | ---   | ---   | ---
+3F: ---     | G-3 .. 72 | ---   | ---   | ---
+
+# The bridge: half time. The snare waits for beat three.
+@pattern_write pattern=Half rows=128
+hits Kit    C-3           X.........x..... ......x...X..... X.........x..... ..X.......x...x. X.........x..... ......x...X..... X.........x....x X.....x...x.....
+hits Kit:2  D-3           ........X......o ........X..o.... ........X......o ........X..o..o. ........X......o ........X..o.... ........X......o ........X..o.ooo
+hits Kit:3  F#3 vol=40    x.o.x.o.x.o.x.o. x.o.x.o.x.o.x.o. x.o.x.o.x.o.x.o. x.o.x.o.x.o.x... x.o.x.o.x.o.x.o. x.o.x.o.x.o.x.o. x.o.x.o.x.o.x.o. x.o.x.o.x.o.....
+hits Kit:4  A#3 vol=38    ................ ................ ................ ..............x. ................ ................ ................ ................
+hits Kit:5  k=C#3/30 D=D-4/48 C=C-4/52 B=B-3/58 A=A-3/62 G=G-3/70  ....k.......k... ....k.......k... ....k.......k... ....k.......k... ....k.......k... ....k.......k... ....k.......k... ....k.....D.CBAG
+
+# The second verse is not the first: the side stick keeps the backbeat and the kick talks more.
+@pattern_write pattern=Rim rows=64
+hits Kit    C-3           X..x......X..... X......x.xX..... X..x......X..x.. X.....x...X....x
+hits Kit:2  C#3           ....X.......X... ....X.......X... ....X.......X... ....X.......X...
+hits Kit:3  A=F#3/56 b=F#3/24 c=F#3/40  A.cbA.cbA.cbA.cb A.cbA.cbA.cbA... A.cbA.cbA.cbA.cb A.cbA.cbA.cbA...
+hits Kit:4  A#3 vol=46    ................ ..............x. ................ ..............x.
+hits Kit:5  D-3 vol=22    .......o.o.....o ................ .......o.o.....o ......o..o....o.
+
+@pattern_write pattern=RimFill from=Rim
+row: Kit    | Kit:2     | Kit:3 | Kit:4 | Kit:5
+38: C-3 .. 60 | D-3 .. 30 | ---   | ---   | ---
+3A: ---     | D-3 .. 44 | ---   | ---   | ---
+3B: ---     | D-3 .. 28 | ---   | ---   | ---
+3C: C-3 .. 68 | D-3 .. 50 | ---   | ---   | ---
+3D: ---     | D-3 .. 38 | ---   | ---   | ---
+3E: ---     | D-3 .. 66 | ---   | ---   | ---
+3F: ---     | D-3 .. 74 | ---   | ---   | ---
+
+@pattern_write pattern=Outro rows=64
+hits Kit    C-3           X......x..X..... X......x..X..x.. X............... ................
+hits Kit:2  D-3           ....X..o.o..X..o ....X..o.o..X.oo ................ ................
+hits Kit:3  A=F#3/54 b=F#3/22 c=F#3/38  AbcbAbcbAbcbAbcb AbcbAbcbAbcbA... ................ ................
+hits Kit:5  C=C#4/56 R=D#4/30 r=D#4/18  ................ ................ C............... R.......r.......
+
+# ---------------------------------------------------------------- bass
+# C-3 is the low C. A note with G glides there from the one that still sounds.
+# Each bar is a line of its own: at=00, 10, 20, 30.
+
+@pattern_write pattern=BassA rows=64
+line Bass step=1 once at=00  C-3/70*3 C-3/34 ===*2 A#2/4C C-3/68/G30*3 === . D#3/54*2 F-3/4A ===
+line Bass step=1 once at=10  C-3/6C*2 === C-3/30 ===*2 G-3/58*2 F-3/4C/G14*3 === . . A#2/48 B-2/40
+line Bass step=1 once at=20  F-2/70/G28*3 F-2/30 ===*2 C-3/50*2 D#3/5C*2 F-3/60/G20*3 === C-3/40 ===
+line Bass step=1 once at=30  G-2/70*3 G-2/30 ===*2 F-3/56*2 G-3/64/G40*2 === D-3/40 B-2/58*2 A#2/50 ===
+
+@pattern_write pattern=BassA2 rows=64
+line Bass step=1 once at=00  C-3/72*3 C-3/32 ===*2 G-2/50 A#2/52 C-3/66/G30*2 . . D#3/56*2 E-3/48 F-3/54/G20
+line Bass step=1 once at=10  G-3/62/G30*3 === C-4/4C === . A#3/46 G-3/58/G18*4 === D#3/44 D-3/40 ===
+line Bass step=1 once at=20  F-2/72*3 F-2/30 ===*2 F-3/52 === . C-3/54 D#3/58*2 G#3/60/G24*3 ===
+line Bass step=1 once at=30  G-2/70*2 === G-3/4C ===*2 F-3/50 D#3/54/G10*3 === D-3/48 === B-2/52/G14*3
+
+@pattern_write pattern=BassCh rows=64
+line Bass step=1 once at=00  G#2/72*3 G#2/36 ===*2 G#3/52 === D#3/58*3 G-3/4C G#3/60/G20*3 ===
+line Bass step=1 once at=10  G-2/70*3 === G-3/50 === D-3/52*2 F-3/58*2 G-3/62/G30*3 === G-2/44 ===
+line Bass step=1 once at=20  F-2/72*3 F-2/34 ===*2 F-3/56 === C-3/58*2 D#3/54*2 F-3/62/G20*3 ===
+line Bass step=1 once at=30  G-2/74*3 === B-2/48*2 === D-3/56*2 F-3/60*2 G-3/68/G30*2 A#3/58/G40*2 ===
+
+@pattern_write pattern=BassCh2 from=BassCh
+line Bass step=1 once at=20  F-2/72*2 === F-3/44 === . C-3/50 D-3/48 D#3/58*2 F-3/54*2 G-3/62/G24*2 G#3/60/G24*2
+line Bass step=1 once at=30  G-3/72/G30*3 === G-2/60*2 === D-3/50 F-3/54 G-3/58 A#3/66/G30*2 B-3/60/G40*2 G-3/48 ===
+
+# The last chorus pushes: more sixteenths, the octave popping.
+@pattern_write pattern=BassHot rows=64 from=BassCh
+line Bass step=1 once at=00  G#2/76*2 === G#3/58 G#2/34 === G#3/56 === D#3/60*2 G#2/44 G-3/50 G#3/64/G20*2 D#3/50 ===
+line Bass step=1 once at=10  G-2/74*2 === G-3/60 G-2/32 === D-3/54 === F-3/60*2 D-3/44 G-3/66/G30*3 D-3/48 ===
+
+@pattern_write pattern=BassB rows=64
+line Bass step=1 once at=00  C-3/6C*2 === . . C-4/4C === A#2/40 C-3/60/G30*3 === . G-2/4A A#2/54*2
+line Bass step=1 once at=10  C-3/6A/G20*3 === . . D#3/50 . F-3/58 F#3/58/G20 G-3/60/G20*3 === . .
+line Bass step=1 once at=20  . . F-2/70*3 === . . G#2/50*2 C-3/5C*2 D#3/50*2 F-3/4A/G18*2
+line Bass step=1 once at=30  G-2/70*3 G-3/50 ===*2 . F-3/48 D#3/54/G10*4 D-3/50 === B-2/4A ===
+
+@pattern_write pattern=BassBridge rows=128
+line Bass step=1 once at=00  F-2/66*14 G#2/44/G08*2 C-3/56/G10*10 === . D#3/40*2 C-3/44*2
+line Bass step=1 once at=20  D-3/62*10 F-3/50/G10*4 === . G-2/68*10 B-2/48/G0C*4 F-3/4C/G18 ===
+line Bass step=1 once at=40  G#2/66*14 A#2/44/G08*2 C-3/54/G10*6 D#3/58/G0C*6 === . G#3/40 ===
+line Bass step=1 once at=60  C#3/64*10 F-3/4C/G10*4 G#3/40 === G-2/6C*8 B-2/50 D-3/58 F-3/60 G-3/68/G30 A#3/60/G30*2 B-2/4C ===
+line Bass."Voice Glide" once step=64 220ms 220ms
+
+@pattern_write pattern=BassOut rows=64
+line Bass step=1 once at=00  G#2/6C*3 G#2/34 ===*2 G#3/48 === D#3/54*3 G-3/48 G#3/56/G20*3 ===
+line Bass step=1 once at=10  G-2/6A*3 === G-3/46 === D-3/4C*2 F-3/50*2 G-3/56/G30*2 B-2/44*3 ===
+line Bass step=1 once at=20  C-3/74/G20*24 ===
+
+# Every other bass pattern puts the glide time back first thing.
+@pattern_write pattern=BassA
+line Bass."Voice Glide" once 80ms
+@pattern_write pattern=BassB
+line Bass."Voice Glide" once 80ms
+@pattern_write pattern=BassCh
+line Bass."Voice Glide" once 80ms
+
+# ---------------------------------------------------------------- electric piano: chords with ninths
+# Verse: Cm9 | Cm9 | Fm9 | G7#9. Chorus: Abmaj9 | Gm9 | Fm9 | G7#9.
+
+@pattern_write pattern=KeysA rows=64
+line Keys step=1 once at=00  A#4+D-5+D#5+G-5/60*7 ===*3 A#4+D-5+D#5+G-5/3A*2 ===*4
+line Keys step=1 once at=10  D#5+G-5+A#5+D-6/4A*3 ===*3 D#5+G-5+A#5+D-6/54*5 === A#4+D-5+D#5+G-5/38*2 ===*2
+line Keys step=1 once at=20  G#4+C-5+D#5+G-5/5C*7 ===*3 G#4+C-5+D#5+G-5/40*2 ===*4
+line Keys step=1 once at=30  B-4+D#5+F-5+A#5/58*6 ===*2 B-4+D#5+F-5+A#5/44*2 === B-4+D#5+G#5+B-5/50*3 ===*2
+
+# The first two bars leave the floor to the drums.
+@pattern_write pattern=KeysIntro rows=64
+line Keys step=1 once at=20  A#4+D-5+D#5+G-5/48*14 ===*2
+line Keys step=1 once at=30  G#4+C-5+D#5+G-5/48*8 B-4+D#5+F-5+A#5/4C*7 ===
+
+@pattern_write pattern=KeysCh rows=64
+line Keys step=1 once at=00  C-5+D#5+G-5+A#5/64*6 ===*4 C-5+D#5+G-5+A#5/40*2 === C-5+D#5+G-5+A#5/48*2 ===
+line Keys step=1 once at=10  A#4+D-5+F-5+A-5/5C*7 ===*3 A#4+D-5+F-5+A-5/44*4 ===*2
+line Keys step=1 once at=20  G#4+C-5+D#5+G-5/60*6 ===*4 G#4+C-5+D#5+G-5/3C*2 === G#4+C-5+D#5+G-5/46*2 ===
+line Keys step=1 once at=30  B-4+D#5+F-5+A#5/62*5 === . B-4+D#5+F-5+A#5/48*2 ===*2 B-4+D#5+G#5+B-5/58*4 ===
+
+@pattern_write pattern=KeysBridge rows=128
+line Keys step=1 once at=00  G#4+C-5+D#5+G-5/48*24 ===*2 C-5+D#5+G-5+A#5/34*6
+line Keys step=1 once at=20  C-5+D-5+F-5+G#5/46*14 ===*2 B-4+D-5+F-5+G#5/4C*14 ===*2
+line Keys step=1 once at=40  C-5+D#5+G-5+A#5/4A*24 ===*2 D#5+G-5+A#5+D-6/36*6
+line Keys step=1 once at=60  C-5+D#5+F-5+G#5/48*14 ===*2 B-4+D#5+F-5+A#5/54*10 B-4+D#5+G#5+B-5/50*5 ===
+
+# Verse two: piano comes back after two bars of drums and bass.
+@pattern_write pattern=KeysB rows=64
+line Keys step=1 once at=20  . . G#4+C-5+D#5+G-5/54*4 ===*4 G#4+C-5+D#5+G-5/42*3 ===*3
+line Keys step=1 once at=30  . . B-4+D#5+F-5+A#5/58*4 ===*4 B-4+D#5+G#5+B-5/4C*4 ===*2
+
+@pattern_write pattern=KeysOut rows=64
+line Keys step=1 once at=00  C-5+D#5+G-5+A#5/58*6 ===*4 C-5+D#5+G-5+A#5/3A*2 ===*4
+line Keys step=1 once at=10  B-4+D#5+F-5+A#5/58*8 ===*2 B-4+D#5+G#5+B-5/48*4 ===*2
+# The last chord is rolled: each key a little after the one below.
+row: Keys | Keys:2 | Keys:3 | Keys:4
+20: A#4 .. 60 | D-5 .. 58 .. 60 | D#5 .. 54 .. C0 | ...
+21: ...       | ...             | ...             | G-5 .. 58 .. 20
+38: === | === | === | ===
+
+# ---------------------------------------------------------------- muted keyboard, on the off-beats
+
+@pattern_write pattern=ClavA rows=64
+line Clav step=1 once at=00  . . D#5+G-5/54 === . . D#5+G-5/38 === . . D#5+G-5/58 === . . D#5+G-5/40 ===
+line Clav step=1 once at=10  . . D#5+G-5/50 === . . D#5+G-5/34 D#5+G-5/22 === . D-5+F-5/4C === . . D#5+G-5/54 ===
+line Clav step=1 once at=20  . . D#5+G#5/54 === . . D#5+G#5/38 === . . D#5+G#5/5A === . . D#5+G#5/40 D#5+G#5/24
+line Clav step=1 once at=30  . . F-5+B-5/54 === . . F-5+B-5/3A === . . F-5+B-5/56 === . F-5+B-5/2C G#5+D-6/4C ===
+
+@pattern_write pattern=ClavCh rows=64
+line Clav step=1 once at=00  . . D#5+G-5/54 === . . D#5+G-5/38 D#5+G-5/20 === . D#5+G-5/58 === . . D#5+A#5/44 ===
+line Clav step=1 once at=10  . . D-5+F-5/52 === . . D-5+F-5/3A === . . D-5+F-5/58 D-5+F-5/24 === . F-5+A-5/48 ===
+line Clav step=1 once at=20  . . D#5+G#5/56 === . . D#5+G#5/3A D#5+G#5/22 === . D#5+G#5/5A === . . D#5+G#5/44 ===
+line Clav step=1 once at=30  . . F-5+B-5/58 === . . F-5+B-5/3C === . . F-5+B-5/58 === D#5+A#5/34 F-5+B-5/4C G#5+D-6/5A ===
+
+# Verse two: the keyboard answers late and waits out the first two bars.
+@pattern_write pattern=ClavB rows=64
+line Clav step=1 once at=20  . . . D#5+G#5/44 === . . D#5+G#5/34 ===  . . . D#5+G#5/50 === . D#5+G#5/28
+line Clav step=1 once at=30  . . . F-5+B-5/48 === . . F-5+B-5/34 F-5+B-5/20 === . . F-5+B-5/54 === G#5+D-6/3C ===
+
+# ---------------------------------------------------------------- the guitar only answers
+# Bars two and four of every four, in the holes of the piano. A velocity under 1D is a dead scratch.
+# The wah pedal is a column beside the notes.
+
+@pattern_write pattern=GtrA rows=64
+line Gtr step=1 once at=00  . . . . . . . . . . . . . . C-5/14 C-5/18
+line Gtr step=1 once at=10  . . . . . . . . G-5/56 A#5/5E C-6/6C C-6/14 A#5/4E G-5/54 === F-5/34
+line Gtr step=1 once at=20  === . . . . . . . . . C-5/14 . C-5/18 C-5/12 . .
+line Gtr step=1 once at=30  . . . . . . . . F-5+B-5/62 F-5+B-5/14 F-5+A#5/5C === F-5+B-5/54 . D-5+A#5/44 ===
+line Gtr."Wah: Position" step=4  30%~ 30%~ 30%~ 30%~ 25%~ 40%~ 85%~ 45%~ 30%~ 30%~ 30%~ 30%~ 35%~ 70%~ 90%~ 25%
+
+@pattern_write pattern=GtrA2 rows=64
+line Gtr step=1 once at=10  . . . . C-6/60 A#5/40 G-5/58 === . . F-5/52 G-5/5C === D#5/44 C-5/54 ===
+line Gtr step=1 once at=20  . . . . . . . . . . . . C-5/14 C-5/16 C-5/1A .
+line Gtr step=1 once at=30  . . . . . . G-5+D-6/5C === F-5+B-5/60 F-5+B-5/16 === . D#5+A#5/58 === D-5+G#5/4C ===
+line Gtr."Wah: Position" step=4  30%~ 30%~ 30%~ 30%~ 30%~ 85%~ 35%~ 75%~ 30%~ 30%~ 30%~ 30%~ 40%~ 90%~ 60%~ 20%
+
+@pattern_write pattern=GtrCh rows=64
+line Gtr step=1 once at=10  . . . . . . . . . . D-5+A#5/58 === F-5+D-6/64 . D-6/4A C-6/44
+line Gtr step=1 once at=20  === . . . . . . . . . . . . . C-5/16 C-5/1A
+line Gtr step=1 once at=30  . . . . . . D-6/56 D-6/14 F-6/68 === D-6/50 B-5/54 === G#5/48 F-5/58 ===
+line Gtr."Wah: Position" step=4  30%~ 30%~ 30%~ 30%~ 30%~ 30%~ 80%~ 95%~ 30%~ 30%~ 30%~ 30%~ 90%~ 50%~ 80%~ 30%
+
+@pattern_write pattern=GtrBridge rows=128
+line Gtr step=1 once at=10  . . . . . . . . . . G-5/50*2 C-6/5A*3 ===
+line Gtr step=1 once at=30  . . . . . . . . . . G#5/48*2 F-5/52*3 ===
+line Gtr step=1 once at=50  . . . . . . . . D#6/54*2 D-6/44 C-6/5A*4 ===
+line Gtr step=1 once at=70  . . . . . . G-5/44 B-5/50 D-6/58*2 === . F-6/64*3 ===
+line Gtr."Wah: Position" step=8  20%~ 30%~ 30%~ 45%~ 40%~ 70%~ 35%~ 60%~ 40%~ 75%~ 50%~ 80%~ 55%~ 90%~ 70%~ 40%
+
+# Verse two: nothing for two bars, then a longer answer.
+@pattern_write pattern=GtrB rows=64
+line Gtr step=1 once at=20  . . . . . . . . . . . . D#5+G#5/48 === C-5/14 C-5/18
+line Gtr step=1 once at=30  . . . . . . C-6/52 B-5/58 G-5/60 === . F-5/48 D#5/54 D-5/5A === .
+line Gtr."Wah: Position" step=4  30%~ 30%~ 30%~ 30%~ 30%~ 30%~ 30%~ 30%~ 40%~ 40%~ 40%~ 70%~ 30%~ 90%~ 40%~ 20%
+
+@pattern_write pattern=GtrOut rows=64
+line Gtr step=1 once at=10  . . . . . . . . G-5/50 A#5/54 C-6/5C === . . . .
+line Gtr step=1 once at=30  . . . . G-5+C-6/48*4 === . . . . . . .
+line Gtr."Wah: Position" step=8  30%~ 30%~ 60%~ 80%~ 30%~ 30%~ 70%~ 30%
+
+# ---------------------------------------------------------------- horns: a soft pad that swells into the chorus
+
+# Two bars that lead in: each chord swells over its own bar.
+@pattern_write pattern=HornUp rows=32
+line Horns step=1 once at=00  G#4+C-5+D#5/44*15 ===
+line Horns step=1 once at=10  B-4+F-5+A#5/60*12 B-4+G#5+B-5/68*3 ===
+line Horns.Articulation once Swell
+line Horns."Swell Time" once 2600ms
+
+@pattern_write pattern=HornCh rows=64
+line Horns step=1 once at=00  D#4+C-5+G-5/54*15 ===
+line Horns step=1 once at=10  D-4+A#4+F-5/48*15 ===
+line Horns step=1 once at=20  C-4+G#4+D#5/50*15 ===
+line Horns step=1 once at=30  F-4+B-4+A#5/58*11 === F-4+D-5+B-5/5C*3 ===
+line Horns.Articulation once Swell
+line Horns."Swell Time" once 1700ms
+
+@pattern_write pattern=HornHot rows=64
+line Horns step=1 once at=00  G-5+A#5+D#6/62*15 ===
+line Horns step=1 once at=10  F-5+A-5+D-6/58*15 ===
+line Horns step=1 once at=20  D#5+G-5+C-6/60*15 ===
+line Horns step=1 once at=30  F-5+A#5+D#6/68*7 === F-5+B-5+D-6/70*6 ===*2
+line Horns.Articulation once Swell
+line Horns."Swell Time" once 1300ms
+
+# Under the bridge: two low voices, barely there.
+@pattern_write pattern=HornLow rows=128
+line Horns step=1 once at=00  D#4+G#4/28*31 ===
+line Horns step=1 once at=20  D-4+G#4/30*15 === F-4+B-4/34*15 ===
+line Horns step=1 once at=40  D#4+C-5/30*31 ===
+line Horns step=1 once at=60  F-4+C-5/34*15 === F-4+B-4/44*15 ===
+line Horns.Articulation once Swell
+line Horns."Swell Time" once 5000ms
+
+# The last chord, and the horns fall off it.
+@pattern_write pattern=HornEnd rows=64
+line Horns step=1 once at=00  C-5+D#5+G-5/48*15 ===
+line Horns step=1 once at=10  B-4+F-5+A#5/54*15 ===
+line Horns step=1 once at=20  D#5+G-5+D-6/66*14 ===
+line Horns.Articulation once Swell . Fall
+line Horns."Swell Time" once 2000ms
+
+# ---------------------------------------------------------------- the player's hand: swing, then small differences
+
+@pattern_edit pattern=Intro op=swing amount=56 step=1
+@pattern_edit pattern=Pocket op=swing amount=56 step=1
+@pattern_edit pattern=PocketFill op=swing amount=56 step=1
+@pattern_edit pattern=Lift op=swing amount=56 step=1
+@pattern_edit pattern=LiftFill op=swing amount=56 step=1
+@pattern_edit pattern=Half op=swing amount=56 step=1
+@pattern_edit pattern=Rim op=swing amount=56 step=1
+@pattern_edit pattern=RimFill op=swing amount=56 step=1
+@pattern_edit pattern=Outro op=swing amount=56 step=1
+# The hats and ghosts drag a hair and move; the kick stays on the grid.
+@pattern_edit pattern=Intro op=humanize columns=["Kit:2","Kit:3"] amount=10 delay=12 seed=2
+@pattern_edit pattern=Pocket op=humanize columns=["Kit:2","Kit:3"] amount=10 delay=14 seed=3
+@pattern_edit pattern=PocketFill op=humanize columns=["Kit:2","Kit:3"] amount=12 delay=12 seed=4
+@pattern_edit pattern=Lift op=humanize columns=["Kit:2","Kit:3","Kit:4"] amount=10 delay=12 seed=5
+@pattern_edit pattern=LiftFill op=humanize columns=["Kit:2","Kit:3","Kit:4"] amount=12 delay=12 seed=6
+@pattern_edit pattern=Half op=humanize columns=["Kit:2","Kit:3","Kit:5"] amount=12 delay=18 seed=7
+@pattern_edit pattern=Rim op=humanize columns=["Kit:2","Kit:3","Kit:5"] amount=10 delay=14 seed=8
+@pattern_edit pattern=RimFill op=humanize columns=["Kit:2","Kit:3","Kit:5"] amount=12 delay=12 seed=9
+
+@pattern_edit pattern=BassA op=swing amount=56 step=1
+@pattern_edit pattern=BassA2 op=swing amount=56 step=1
+@pattern_edit pattern=BassCh op=swing amount=56 step=1
+@pattern_edit pattern=BassCh2 op=swing amount=56 step=1
+@pattern_edit pattern=BassHot op=swing amount=56 step=1
+@pattern_edit pattern=BassB op=swing amount=56 step=1
+@pattern_edit pattern=KeysA op=swing amount=56 step=1
+@pattern_edit pattern=KeysCh op=swing amount=56 step=1
+@pattern_edit pattern=KeysB op=swing amount=56 step=1
+@pattern_edit pattern=ClavA op=swing amount=56 step=1
+@pattern_edit pattern=ClavCh op=swing amount=56 step=1
+@pattern_edit pattern=ClavB op=swing amount=56 step=1
+@pattern_edit pattern=GtrA op=swing amount=56 step=1
+@pattern_edit pattern=GtrA2 op=swing amount=56 step=1
+@pattern_edit pattern=GtrCh op=swing amount=56 step=1
+@pattern_edit pattern=GtrB op=swing amount=56 step=1
+@pattern_edit pattern=KeysA op=humanize amount=8 delay=16 seed=11
+@pattern_edit pattern=KeysCh op=humanize amount=8 delay=16 seed=12
+@pattern_edit pattern=KeysBridge op=humanize amount=8 delay=24 seed=13
+@pattern_edit pattern=ClavA op=humanize amount=10 delay=10 seed=14
+@pattern_edit pattern=ClavCh op=humanize amount=10 delay=10 seed=15
+@pattern_edit pattern=GtrA op=humanize amount=6 delay=12 seed=16
+@pattern_edit pattern=GtrCh op=humanize amount=6 delay=12 seed=17
+@pattern_edit pattern=HornCh op=humanize amount=6 delay=30 seed=18
+
+# ---------------------------------------------------------------- the arrangement
+
+@sequence_write mode=all
+lane Drums: Intro, Pocket, PocketFill, Pocket, PocketFill, Lift, LiftFill, Half, Rim, RimFill, Lift, LiftFill, Outro
+lane Bass
+rest 4 bars
+BassA, BassA2, BassA, BassA2, BassCh, BassCh2, BassBridge, BassB, BassA2, BassHot, BassCh2, BassOut
+end
+lane Keys: KeysIntro, KeysA, KeysA, KeysA, KeysA, KeysCh, KeysCh, KeysBridge, KeysB, KeysA, KeysCh, KeysCh, KeysOut
+lane Clav
+rest 4 bars
+ClavA, ClavA, ClavA, ClavA, ClavCh, ClavCh
+rest 8 bars
+ClavB, ClavA, ClavCh, ClavCh
+end
+lane Guitar
+rest 8 bars
+GtrA, GtrA, GtrA2, GtrCh, GtrCh, GtrBridge, GtrB, GtrA2, GtrCh, GtrCh, GtrOut
+end
+lane Horns
+rest 18 bars
+HornUp, HornCh, HornCh, HornLow
+rest 6 bars
+HornUp, HornHot, HornHot, HornEnd
+end
+
+# ---------------------------------------------------------------- what only a modular tracker does
+
+# One knob, "Heat", moves the bass, the piano and the horns, each by its own rule.
+@modulation_set source=Heat.Pressure value=0%
+Bass."Distortion 1 Drive" 0%=22% 100%=62%
+Bass."Filter 1 Drive" 0%=40% 100%=72%
+Bass."Filter 1 Cutoff" 0%=260Hz 50%=340Hz 100%=620Hz
+Keys."Preamp Drive" 0%=25% 100%=72%
+Keys.Hammer 0%=50% 100%=88%
+Horns."Trumpet Brightness" 0%=-35% 100%=45%
+Horns."Trombone Brightness" 0%=-35% 100%=35%
+Horns."Saxophone Brightness" 0%=-35% 100%=40%
+
+# The knob is shut all song and turned up across the last chorus.
+@automation_write target=Heat.Pressure points="b1=0% hold b45=5% b49=45% b52+3=100% hold b53=100% b56=30%"
+
+# The snare is thrown into the echo at the end of a phrase, and the send shuts again.
+@automation_write target="Kit -> Echo" points="b1=off hold b12+3=-7dB hold b13=off hold b20+3=-6dB hold b21=off hold b28+3=-5dB hold b29=off hold b36+3=-6dB hold b37=off hold b44+3=-6dB hold b45=off hold b52+3=-4dB hold b53=off"
+# In the bridge the guitar is heard through its echo.
+@automation_write target="Gtr -> Echo" points="b1=-17dB hold b29=-7dB hold b37=-17dB hold b55=-8dB"
+# The bridge and the start of verse two stand back; the choruses come forward.
+@automation_write target="Kit -> Desk" points="b1=1dB hold b5=0dB hold b21=0.5dB hold b29=-3dB hold b37=-1dB hold b45=0.5dB hold b53=0dB"
+# The horns come from far away into both choruses.
+@automation_write target="Horns -> Desk" points="b1=-10dB hold b19=-18dB b21=-9dB hold b29=-12dB hold b43=-18dB b45=-9dB"
+
+@measure
+
+@render file=slow-burn.wav overwrite=true
