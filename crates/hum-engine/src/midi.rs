@@ -250,8 +250,23 @@ impl Midi {
     /// A device is gone, or is not listened to any more: it will not say that its keys, pedal and wheel were let go.
     pub fn unplugged(&mut self, source: SourceId, now: &mut Now) {
         self.release(now, |held| held.source == source);
-        self.pass_on(source, 0xB0, 0, [SUSTAIN, 0], 0, now);
-        self.pass_on(source, 0xE0, 0, [0, 0x40], 0, now);
+        self.let_controls_go(|route| route.source.is_none_or(|only| only == source), now);
+    }
+
+    /// The same for all devices at once, before a pause in which nobody hears what they say.
+    pub fn let_all_go(&mut self, now: &mut Now) {
+        self.release(now, |_| true);
+        self.let_controls_go(|_| true, now);
+    }
+
+    fn let_controls_go(&self, which: impl Fn(&Route) -> bool, now: &mut Now) {
+        for route in self.routes.0.iter().filter(|route| which(route)) {
+            // Where channels are told apart, nobody noted on which of them the pedal was pressed.
+            for channel in 0..if route.channels { 16 } else { 1 } {
+                now.send(route.machine, 0, EventKind::Midi { port: 0, data: [0xB0 | channel, SUSTAIN, 0] });
+                now.send(route.machine, 0, EventKind::Midi { port: 0, data: [0xE0 | channel, 0, 0x40] });
+            }
+        }
     }
 
     /// Everything is made quiet.
@@ -259,7 +274,8 @@ impl Midi {
         self.release(now, |_| true);
     }
 
-    /// Goes to another playback, where nothing sounds yet. What came while nobody played is not played late.
+    /// For machines at which nothing sounds: they are new, or [`let_all_go`](Self::let_all_go) went before. What came
+    /// while nobody played is not played late.
     pub fn start_over(&mut self) {
         self.held.clear();
         self.incoming.clear();
@@ -362,6 +378,19 @@ mod tests {
         let gone = heard(&mut midi, |midi, now| midi.unplugged(PADS, now));
         assert_eq!(gone, ["6: off 0/73", "6: [b0, 40, 0]", "6: [e0, 0, 40]"]);
         assert_eq!(heard(&mut midi, |midi, now| midi.hush(now)), ["5: off 0/60", "6: off 0/72"]);
+    }
+
+    #[test]
+    fn before_a_pause_the_notes_and_controls_of_all_devices_are_let_go_on_every_channel() {
+        let mut midi = midi();
+        heard(&mut midi, |midi, now| midi.event(0, event(KEYS, [0x92, 60, 100]), now));
+        heard(&mut midi, |midi, now| midi.event(0, event(KEYS, [0xB2, 64, 127]), now));
+        heard(&mut midi, |midi, now| midi.event(0, event(PADS, [0x90, 61, 100]), now));
+        let mut expected = ["5: off 2/60", "6: off 0/72", "6: off 0/73"].map(String::from).to_vec();
+        expected.extend((0..16).flat_map(|channel| [format!("5: [{:x}, 40, 0]", 0xB0 + channel), format!("5: [{:x}, 0, 40]", 0xE0 + channel)]));
+        expected.extend(["6: [b0, 40, 0]", "6: [e0, 0, 40]"].map(String::from));
+        assert_eq!(heard(&mut midi, |midi, now| midi.let_all_go(now)), expected);
+        assert!(midi.held.is_empty());
     }
 
     #[test]
