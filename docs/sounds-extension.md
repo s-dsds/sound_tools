@@ -149,3 +149,98 @@ know.
   the load key the sound's name. There is no preset discovery, so a host has to get the names from here or from the user.
 * Hosts: `crates/plugin-host/src/clap/sounds.rs`, as `Plugin::sounds`, `Plugin::current_sound`, `Plugin::load_sound` and
   `Notice::SoundsChanged`.
+
+Which plugins offer what:
+
+* Upright, Offbeat, Wacka, Roots and Dubwise (`crates/string-shell`): their presets, a factory sound once in each of its
+  takes, then the user's own.
+* Growl: its presets, then the user's own. Pads: the ready-made kits. The user's kits are files that the window opens
+  from anywhere, without a list, so they are not in this one either.
+* Scratch, Repeater and Glitch have no list of sounds in their windows, and do not offer the extension. Glitch's "Restore
+  the factory pads" is a way back, not a choice; Scratch's moves belong to keys and are all there at once.
+
+## Adding it to one of our plugins
+
+Four steps. `plugins/growl` is the example for a plugin that keeps the user's own sounds as well, `plugins/pads` for one
+that has only what it came with.
+
+**1. `src/sounds.rs`**, with `mod sounds;` in `lib.rs`. For a plugin whose window lists `core.presets` and loads with
+`core.load_preset(index)`:
+
+```rust
+//! The presets as a host sees them that lists them itself: those of the window, in its order.
+
+use crate::MainThread;
+use clack_plugin::prelude::{HostMainThreadHandle, PluginError};
+use plugin_kit::sounds::{Shelf, Sound, Sounds};
+
+impl Sounds for MainThread<'_> {
+    /// Place among the factory presets.
+    type Id = usize;
+
+    fn shelf(&self) -> &Shelf<usize> {
+        &self.shelf
+    }
+
+    fn host(&self) -> HostMainThreadHandle<'_> {
+        self.host
+    }
+
+    fn list(&self) -> Vec<Sound<usize>> {
+        let sound = |(id, p): (usize, &Preset)| Sound { id, name: p.name.into(), group: p.group.into(), user: false };
+        self.shared.core.presets.iter().enumerate().map(sound).collect()
+    }
+
+    fn current(&self) -> Option<usize> {
+        self.shared.core.preset().map(|(index, _edited)| index)
+    }
+
+    fn load(&self, id: &usize) -> Result<(), PluginError> {
+        self.shared.core.load_preset(*id);
+        Ok(())
+    }
+}
+```
+
+`load` calls the very function that the click in the window calls. Undo, "needs saving" and the way to the audio thread
+are then right by themselves. If that function takes a sound that cannot be loaded, `load` has to pass the error on.
+`Id` must not be a place in the list if the list can change: take what the plugin itself knows a sound by.
+
+**2. `src/lib.rs`**, five places:
+
+```rust
+use plugin_kit::sounds::{PluginSounds, Shelf, SoundsAsPresets};
+
+    // in declare_extensions
+    builder.register::<PluginSounds>().register::<SoundsAsPresets>();
+
+    // in new_main_thread: the handle that it gets is kept
+    Ok(MainThread { shared, host, gui, shelf: Shelf::default() })
+
+pub struct MainThread<'a> {
+    shared: &'a Shared<'a>,
+    host: HostMainThreadHandle<'a>,
+    gui: Gui<Editor>,
+    shelf: Shelf<usize>, // the same as `Id`
+}
+```
+
+**3. Only if the list can change** (the user saves sounds, a folder is read in the background): wherever the core
+exchanges its list for one that differs, it sets a flag and wakes the main thread, and `on_main_thread` does
+
+```rust
+if core.take_presets_changed() {
+    plugin_kit::sounds::refresh(self);
+}
+```
+
+See `shelve` and `tell_presets_changed` in `plugins/growl/src/core/library.rs`. Telling the host once too often is no
+harm: `refresh` compares the lists first.
+
+**4. Tests**, with `plugin-host = { path = "../../crates/plugin-host" }` under `[dev-dependencies]`. Copy
+`plugins/pads/tests/common/hosted.rs` (change the name of the crate) and take from `plugins/pads/tests/sounds.rs`: the
+list is that of the window; every sound loads as the engine has it, and is the current one then; a place behind the end is
+refused. Into the test that counts allocations on the audio thread goes a loop that loads every sound while a note plays.
+
+A window that is open has to show a sound that came from the host. It does if it reads the core with every frame. What it
+keeps for itself, such as the name to save under, needs a look: see `follow` in `plugins/growl/src/editor/presets.rs`.

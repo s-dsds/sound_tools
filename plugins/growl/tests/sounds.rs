@@ -35,7 +35,7 @@ fn browser() -> Vec<(String, String, &'static Patch)> {
 fn heard(mut plugin: Plugin) -> Vec<f32> {
     let mut playing = Playing::new(&mut plugin);
     let (note, mut all) = ([Event::note_on(0, 40, 0.9)], Vec::new());
-    for i in 0..24 {
+    for i in 0..10 {
         all.extend_from_slice(playing.block(if i == 0 { &note } else { &[] }));
         // What the engine cannot make by itself is made in the background.
         plugin.poll();

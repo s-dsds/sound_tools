@@ -72,7 +72,7 @@ fn a_kit_that_is_loaded_again_puts_back_its_room_and_bus_and_is_news_for_the_pro
     let mut plugin = hosted();
     plugin.load_sound(1).unwrap();
     let notices = plugin.poll();
-    assert!(notices.contains(&Notice::StateDirty) && notices.contains(&Notice::NoteNamesChanged), "{notices:?}");
+    assert!(notices.contains(&Notice::StateDirty), "{notices:?}");
     assert!(!notices.contains(&Notice::SoundsChanged));
     let before = loaded(&plugin);
     plugin.load_sound(1).unwrap();
@@ -86,4 +86,20 @@ fn a_kit_that_is_loaded_again_puts_back_its_room_and_bus_and_is_news_for_the_pro
     let count = plugin.sounds().len();
     assert_eq!(plugin.load_sound(count), Err(Error::UnknownSound(count)));
     assert_eq!((loaded(&plugin), plugin.current_sound()), (before, Some(1)));
+}
+
+#[test]
+fn a_kit_over_renamed_pads_is_news_of_the_key_names_and_an_edited_kit_is_still_the_current_one() {
+    let mut plugin = hosted();
+    let names = plugin.note_names().to_vec();
+    let mut doc = loaded(&plugin).0;
+    let current = plugin.current_sound();
+    doc.pads[0].name = "Boom".into();
+    plugin.load_state(&doc::save_state(&Params::new(&DEFS), &doc)).unwrap();
+    plugin.poll();
+    assert_ne!(plugin.note_names(), names);
+    assert_eq!(plugin.current_sound(), current);
+    plugin.load_sound(1).unwrap();
+    assert_eq!(plugin.note_names(), names);
+    assert!(plugin.poll().contains(&Notice::NoteNamesChanged));
 }
