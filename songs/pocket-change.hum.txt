@@ -8,7 +8,7 @@
 #   bar  1  drums alone, the snare comes in at bar 3        bar 37  bridge: organ, long bass, A minor and D
 #   bar  5  bass, then the guitar on its pedal at bar 9     bar 45  the whole band in unison, bar 48 the drummer alone
 #   bar 13  first verse with the keyboard                   bar 49  second chorus, hotter
-#   bar 21  chorus on A, the horns                          bar 57  going out, bar 63 the unison again, bar 65 the end
+#   bar 21  chorus on A, the horns                          bar 57  going out, bar 63 the unison, bar 65 the last chord
 #   bar 29  second verse, the tenor
 #
 # What only a modular tracker does here:
@@ -116,10 +116,11 @@ hits Drums:5 A=C-4/6C B=A-3/72 C=G-3/7C  ................  ................  ...
 hits Drums:2 at=10 D-3  ....X..3.3.xX4xX
 hits Drums:5 at=10 C=G-3/7C B=A-3/72  .............B.C
 
-@pattern_write pattern="Drums End" rows=16
-hits Drums   C-3  X...............
-hits Drums:2 D-3  X...............
-hits Drums:4 C#4  X...............
+@pattern_write pattern="Drums End" rows=32
+hits Drums   C-3  X...............  ............X...
+hits Drums:2 D-3  X...............  ........6.89X...
+hits Drums:4 C#4  X...............  ............X...
+hits Drums:5 A=C-4/6C B=A-3/70 C=G-3/7A  ................  .........A.BC...
 
 # ------------------------------------------------------------------------------------------------------------- the bass
 
@@ -155,8 +156,8 @@ line Bass at=50 once  C-3/6E . === C-3/60 | === . G-3/66 === | A#3/70*2 === G-3/
 line Bass at=60 once  B-2/72*6 === . B-2/60 === F#3/60 === A-3/68 === B-3/70 ===
 line Bass at=70 once  B-2/72 === B-2/66 === | B-2/6A === B-2/6E === | B-2/70 B-2/60 B-2/70 B-2/60 | C-3/70 C#3/70 D-3/74 D#3/78
 
-@pattern_write pattern="Bass End" rows=16
-line Bass once E-2/7F*14 === .
+@pattern_write pattern="Bass End" rows=32
+line Bass once E-2/7F*22 === .*5 E-2/7F*2 === .
 
 # --------------------------------------------------------- the guitar: one finger is a ninth chord, C loud, a soft, s dead
 # The toe goes down on the chords and up in between: the pedal is a column of its own.
@@ -225,11 +226,11 @@ line Guitar.Style step=64 Stab
 line Guitar.Chord step=64 9
 line Guitar."Wah: Position" step=1 90%~ 60% . 40% . . . . . . . . . . 60% .
 
-@pattern_write pattern="Guitar End" rows=16
-line Guitar once E-4/7C*8 ===
-line Guitar.Chord step=16 9
-line Guitar.Style step=16 Stab
-line Guitar."Wah: Position" once step=8 100%~ 10%
+@pattern_write pattern="Guitar End" rows=32
+line Guitar once E-4/7C*20 === .*7 E-4/7C*2 === .
+line Guitar.Chord step=32 9
+line Guitar.Style step=32 Stab
+line Guitar."Wah: Position" once step=2 90%~ .*6 10% .*5 40%~ 100%
 
 # ------------------------------------------------------------------------------------ the keyboard, in the guitar's holes
 
@@ -255,8 +256,8 @@ line Clav at=50 once  A-4/60 === . A-4/3C | === G-4+C#5/6C === . | . E-5/58 === 
 line Clav at=60 once  C-5/64 === . C-5/3C | === A#4+E-5/70 === . | C-5/40 === . . | G-5/64 === E-5/60 ===
 line Clav at=70 once  B-4/68 === . B-4/3C | === A-4+D#5/74 === . | D-5/70 === . . | . . . .
 
-@pattern_write pattern="Clav End" rows=16
-line Clav once G#4+D-5+G-5/7C*6 ===
+@pattern_write pattern="Clav End" rows=32
+line Clav once G#4+D-5+G-5/7C*14 === .*13 G#4+D-5+G-5/7C === .*2
 
 # ------------------------------------------------------------------------------------------------------------ the horns
 
@@ -305,13 +306,13 @@ line Section.Articulation at=00 once  Stab . . . | . . . . | . . . . | . . . .
 line Section.Articulation at=10 once  . . . . | . . . . | Plain . . . | . Fall . .
 line Section.Voicing step=32 Divide
 
-@pattern_write pattern="Horns End" rows=16
-line Section once D-5+G#5+B-5/7F*8 ===
-line Section.Articulation step=16 Fall
-line Section."Trumpet Fall Time" step=16 1100ms
-line Section."Trombone Fall Time" step=16 1300ms
-line Section."Saxophone Fall Time" step=16 1200ms
-line Section.Voicing step=16 Divide
+@pattern_write pattern="Horns End" rows=32
+line Section once D-5+G#5+B-5/7F*10 === .*17 D-5+G#5+B-5/7F === .*2
+line Section.Articulation once Fall .*27 Stab
+line Section."Trumpet Fall Time" step=32 1100ms
+line Section."Trombone Fall Time" step=32 1300ms
+line Section."Saxophone Fall Time" step=32 1200ms
+line Section.Voicing step=32 Divide
 
 # The tenor speaks in the second verse: phrases, and breath between them.
 @pattern_write pattern="Tenor Talk" rows=128
@@ -358,8 +359,9 @@ line Organ at=70 once  A-4+D#5+F#5+D-6*14 === .
 line Organ."Rotary Speed" step=64 Slow Fast
 line Organ.Swell step=32 45%~ 65%~ 70%~ 100%~
 
-@pattern_write pattern="Organ End" rows=16
-line Organ once E-4+G#4+D-5+F#5*14 ===
+@pattern_write pattern="Organ End" rows=32
+line Organ once E-4+G#4+D-5+F#5*20 === .*7 E-4+G#4+D-5+F#5*2 === .
+line Organ.Swell once step=2 85%~ .*4 100%~ .*4 60% .*3 100%
 
 # ------------------------------------------------------------ the unison: one line for bass, keyboard and horns at once
 
@@ -497,5 +499,5 @@ Organ.Drive 0%=30% 30%=60% 100%=80%
 @automation_write target="Section -> Desk" points="b1=-6dB hold b45=+2dB hold b49=-6dB hold b63=+2dB hold b65=-4dB"
 
 # The whole song as a sound file, with its most important numbers.
-@render file=pocket-change.wav overwrite=true tail=2
+@render file=pocket-change.wav overwrite=true tail=3
 @expect Wrote
