@@ -257,3 +257,26 @@ fn a_song_that_moves_a_parameter_starts_with_its_own_value_every_time() {
     engine.stop();
     assert_eq!(engine.param_now(voice), Some(1.0));
 }
+
+#[test]
+fn a_song_that_is_played_again_while_it_plays_begins_with_its_own_tempo_and_volume() {
+    let mut engine = engine();
+    let mut b = Builder::new("Again", 120.0);
+    let gate = add_gate(&mut engine, &mut b, "Gate");
+    let number = b.instrument(gate);
+    // From row 2 on it is faster and quieter, and stays so to the end and beyond.
+    let pattern = b.pattern("A", 8, &[TrackSpec::notes("Gate", number, 1)], "00: C-4 .. 7F \n 02: ... .. .. .. .. TFA V20");
+    b.play(pattern, 0.0);
+    engine.set_song(&Arc::new(b.build()));
+    let song = Play::Song { from: 0.0 };
+    engine.play(song);
+    let first = pull(&mut engine, 3 * BEAT, &[512]);
+    assert!(engine.status().tempo > 200.0 && peak(&first[0][BEAT..]) < 0.5 * first[0][0], "the commands did something");
+    engine.play(song);
+    let again = pull(&mut engine, 3 * BEAT, &[512]);
+    // But for the first 5 ms, in which the volume goes up again.
+    assert_same(&first.map(|side| side[240..].to_vec()), &again.map(|side| side[240..].to_vec()));
+    engine.play(song);
+    engine.pull(&mut [0.0; 64], &mut [0.0; 64]);
+    assert_eq!(engine.status().tempo, 120.0);
+}
