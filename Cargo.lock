@@ -818,6 +818,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "raver-engine"
+version = "0.1.0"
+dependencies = [
+ "dsp-kit",
+ "serde_json",
+]
+
+[[package]]
 name = "raw-window-handle"
 version = "0.6.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
