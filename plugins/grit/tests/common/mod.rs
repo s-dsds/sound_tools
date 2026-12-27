@@ -22,14 +22,14 @@ pub fn sets(settings: &Settings) -> Vec<Event> {
     grit::params::values(settings).into_iter().enumerate().map(|(i, v)| Event::param(0, DEFS[i].id, v)).collect()
 }
 
-/// A saw that changes its note, with noise that begins now and then: something at every frequency, never the
-/// same twice.
+/// A saw that changes its note and creeps up all the while, with noise that begins now and then: something at
+/// every frequency, never the same twice.
 pub fn music(frames: usize) -> [Vec<f32>; 2] {
     let (mut phase, mut seed) = (0.0f32, 1u32);
     let left: Vec<f32> = (0..frames)
         .map(|n| {
             seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-            phase = (phase + 0.002 + 0.001 * (n / 6_000 % 4) as f32).fract();
+            phase = (phase + 0.002 + 0.001 * (n / 6_000 % 4) as f32 + 3e-8 * n as f32).fract();
             let noise = (seed >> 8) as f32 / (1u32 << 24) as f32 - 0.5;
             (phase - 0.5) * 0.7 + noise * (-((n % 12_000) as f32) / 900.0).exp()
         })

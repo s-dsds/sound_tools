@@ -27,10 +27,11 @@ fn it_introduces_itself_as_an_effect_with_one_stereo_pair_and_notes() {
 #[test]
 fn the_host_hears_of_the_delay_and_finds_it_in_the_sound() {
     let mut plugin = load();
-    assert_eq!(plugin.latency() as usize, LATENCY);
+    let mut rig = Rig::new(&mut plugin);
+    assert_eq!(plugin.latency() as usize, LATENCY, "known once it is active");
     let input = music(20_000);
     let dry = [Event::param(0, id(params::MIX), 0.0)];
-    let output = Rig::new(&mut plugin).play(&input, &dry, &[256]);
+    let output = rig.play(&input, &dry, &[256]);
     // The mix takes a moment to arrive.
     for (input, output) in input.iter().zip(&output) {
         assert_eq!(output[12_000..], input[12_000 - LATENCY..20_000 - LATENCY]);
@@ -111,7 +112,9 @@ fn a_key_a_midi_note_and_the_parameter_all_hold_the_last_beat() {
         assert!(!repeats(&output[1], 93_000, beat, 2_000), "{name}: and no more after letting go");
     }
     let free = through(&input, &[], &[480]);
-    assert!(!repeats(&free[1], 30_000, beat, 20_000), "the sound itself does not repeat");
+    for (from, frames) in [(30_000, 20_000), (93_000, 2_000)] {
+        assert!(!repeats(&free[1], from, beat, frames), "the sound itself does not repeat");
+    }
 }
 
 #[test]

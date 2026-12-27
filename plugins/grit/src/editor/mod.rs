@@ -14,7 +14,7 @@ use crate::core::Core;
 use crate::params::{self, DEFS};
 use grit_engine::spectrum::Spectrum;
 use grit_engine::{Model, Settings, Telemetry, MODELS, PICTURE};
-use look::{Drag, INK};
+use look::Drag;
 use sketch::Moment;
 use std::sync::Arc;
 use std::time::Instant;
