@@ -51,13 +51,13 @@ impl SetupView {
                 screen.print(more.col, more.row + row, &line, theme.record, theme.panel);
             }
         } else if self.without_audio && !self.status.running {
-            let words = "Hum was started with --no-audio, so no sound card was opened. Enter on one in the list opens it.";
+            let words = "Started with --no-audio: no sound card was opened. Enter on one opens it.";
             for (row, line) in (0..more.rows).zip(look::wrap(words, more.cols.max(1) as usize)) {
                 screen.print(more.col, more.row + row, &line, theme.accent, theme.panel);
             }
         }
         let info = match (self.sources.is_empty(), self.without_audio) {
-            (true, true) => "none, for Hum was started with --no-audio",
+            (true, true) => "none: started with --no-audio",
             (true, false) => "none found",
             _ => "■ is listened to",
         };

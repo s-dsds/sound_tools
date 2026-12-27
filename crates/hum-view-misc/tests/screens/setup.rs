@@ -205,7 +205,7 @@ fn a_program_started_without_audio_says_so_and_opens_a_card_only_when_one_is_cho
     let (mut h, _) = open(&folder);
     h.view.set_without_audio(true);
     cards(&mut h);
-    assert!(h.shows("started with --no-audio") && h.shows("closed") && h.shows("■ none"), "{}", h.text());
+    assert!(h.shows("Started with --no-audio: no sound card") && h.shows("closed") && h.shows("■ none"), "{}", h.text());
     h.press(Key::Tab);
     h.press(Key::Left);
     h.press(Key::Down);
@@ -213,7 +213,7 @@ fn a_program_started_without_audio_says_so_and_opens_a_card_only_when_one_is_cho
     h.with(|view, ctx| view.enter(ctx));
     assert!(!h.fake().calls.iter().any(|call| call.starts_with("open_output")), "{:?}", h.fake().calls);
     ctrl(&mut h, 'o');
-    assert!(h.shows("Default output is open") && !h.shows("so no sound card was opened"), "{}", h.text());
+    assert!(h.shows("Default output is open") && !h.shows("no sound card was opened"), "{}", h.text());
 }
 
 #[test]
