@@ -156,6 +156,11 @@ impl App {
     // Unsaved changes.
 
     fn want(&mut self, intent: Intent) {
+        if self.lost_take() {
+            // That has to be read. The next time there is no recording any more, and nothing holds anybody up.
+            self.queue.clear();
+            return;
+        }
         if self.ws.is_dirty() {
             self.question = Some(Question { intent, song: self.song_name() });
             // The box gets the keys from here on: the view would never hear of them coming up. Only once the box is
@@ -164,6 +169,16 @@ impl App {
         } else {
             self.go(intent);
         }
+    }
+
+    /// A recording that runs is in no song yet, and its file goes with the session. So it ends here and becomes a sample:
+    /// a change like any other. True if that failed although something was recorded.
+    fn lost_take(&mut self) -> bool {
+        let Some((_, frames)) = self.ws.link().status().recording else { return false };
+        let before = self.ws.revision();
+        self.finish(Deed::RecordStop, None, &mut |_| true);
+        let has_ended = self.ws.link().status().recording.is_none();
+        frames > 0 && has_ended && self.ws.revision() == before
     }
 
     pub(crate) fn answer(&mut self, answer: Answer) {

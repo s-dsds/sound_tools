@@ -279,6 +279,33 @@ fn the_song_starts_with_its_own_tempo_and_master_volume_again() {
 }
 
 #[test]
+fn a_song_that_is_started_anew_while_it_plays_is_the_song_from_its_beginning() {
+    let song = one_column(&[(0, "C-5"), (2, "T96 V40"), (4, "D-5 O40")]);
+    // All that comes, but for the end of the note before, the numbers of the notes, and what is set back at the start.
+    let start = |player: &mut Player, beat: f64| {
+        player.play_song_from(beat);
+        assert_eq!((player.transport().tempo, player.transport().position_beats), (125.0, beat.max(0.0)));
+        let mut tape = Tape::default();
+        run(player, &mut tape, 8 * ROW, &[512]);
+        let lines = tape.lines().into_iter().filter(|line| !(line.starts_with("0 ") && line.contains(" = ")) && !line.contains(" off "));
+        lines.map(|line| line.split(" #").next().unwrap().to_owned()).collect::<Vec<_>>()
+    };
+    let expected = [0.0, 0.5].map(|beat| start(&mut Player::new(plan(&song), RATE), beat));
+    let mut player = Player::new(plan(&song), RATE);
+    assert_eq!(start(&mut player, 0.0), expected[0]);
+    // Past its end, in the middle, out of a pattern that plays by itself, and from no beat at all.
+    run(&mut player, &mut Tape::default(), 30 * ROW, &[512]);
+    assert_eq!(start(&mut player, 0.5), expected[1]);
+    player.play_song_from(0.0);
+    run(&mut player, &mut Tape::default(), 3 * ROW, &[512]);
+    assert_eq!(start(&mut player, 0.0), expected[0]);
+    player.play_pattern(song.patterns[0].id, 2, true);
+    run(&mut player, &mut Tape::default(), ROW, &[512]);
+    assert_eq!(start(&mut player, 0.0), expected[0]);
+    assert_eq!(start(&mut player, f64::NAN), expected[0]);
+}
+
+#[test]
 fn a_tempo_set_by_the_user_acts_at_once_and_stays() {
     let mut player = Player::new(plan(&one_column(&[(1, "C-5")])), RATE);
     let mut tape = Tape::default();

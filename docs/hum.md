@@ -207,6 +207,8 @@ does not need the sound card and does not wait for the time to pass. While it go
 is, and Esc gives it up.
 
 To record what one machine or cable gives, select it on the machine screen and press Ctrl+Shift+R; the same keys stop.
+Leaving Hum, a new song and opening another one end a recording as well: it is a sample of the song then, and the usual
+question about changes that were not saved comes after it. An assistant cannot open another song while you record.
 
 ## Assistants
 
@@ -316,4 +318,7 @@ What an assistant's program starts to reach the Hum that is running. You never s
 - **Long work holds the window.** A render, or what an assistant measures, says in the last line how far it is, and Esc
   gives it up; so does closing the window. Nothing else can be done meanwhile: the rest of the screen stands still. Keys
   that are pressed while an assistant's work runs are carried out after it.
+- **Long recordings are held in memory as a whole.** They can be of any length, but an hour in stereo at 48 kHz takes
+  about 1.4 GB, and as much again for a moment while it is read. One recording ends by itself after some three hours at
+  that rate, where a WAV file cannot be longer.
 - **No automatic saving.** A song with changes that were not saved is rescued only when the window is lost.
