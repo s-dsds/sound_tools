@@ -126,7 +126,15 @@ impl Run {
             }
             let mut face = self.face.borrow_mut();
             face.follow_look(app);
-            wait = if draw { face.draw(app) } else { IDLE };
+            wait = if app.is_working() {
+                // It begins with the next turn, and nothing is drawn while it goes on: the frame has to be there.
+                face.redraw(app);
+                Duration::ZERO
+            } else if draw {
+                face.draw(app)
+            } else {
+                IDLE
+            };
         }
     }
 
