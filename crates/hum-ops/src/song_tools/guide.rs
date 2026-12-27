@@ -6,12 +6,13 @@ use crate::toolbox::{Effect, Reply, Tool};
 use crate::Workspace;
 use serde_json::{json, Value};
 
-const TOPICS: [(&str, &str); 6] = [
+const TOPICS: [(&str, &str); 7] = [
     ("start", include_str!("guide/start.txt")),
     ("pattern", include_str!("guide/pattern.txt")),
     ("effects", include_str!("guide/effects.txt")),
     ("song_text", include_str!("guide/song_text.txt")),
     ("mixing", include_str!("guide/mixing.txt")),
+    ("samples", include_str!("guide/samples.txt")),
     ("styles", include_str!("guide/styles.txt")),
 ];
 
@@ -25,8 +26,8 @@ pub fn tool() -> Tool {
         title: "How to use Hum",
         description: "How to work with Hum. Call this first, once: without arguments it explains the song, the tools and how names, values and times are \
                       written. Then topic=pattern before writing notes, topic=song_text before song_build. Other topics: effects (commands in \
-                      patterns), mixing, and styles: drums, bass, sounds and form of jungle, rave, gabber, ska, dub, funk and dnb, all in one \
-                      or each as a topic of its own."
+                      patterns), mixing, samples (making breaks, stabs and kicks out of machines), and \
+                      styles: drums, bass, sounds and form of jungle, rave, gabber, ska, dub, funk and dnb, all in one or each as a topic of its own."
             .into(),
         schema: reads(json!({"topic": {"type": "string", "enum": topics, "default": "start"}}), &[]),
         effect: Effect::Reads,

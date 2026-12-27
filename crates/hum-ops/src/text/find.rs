@@ -247,7 +247,8 @@ pub fn audio_cable(song: &Song, raw: &str) -> Result<CableId, String> {
     };
     sound.iter().find(is_it).map(|cable| cable.id).ok_or_else(|| {
         let names: Vec<_> = song.cables.iter().filter(|c| matches!(c.kind, CableKind::Audio { .. })).map(|c| cable_name(song, c.id)).collect();
-        unknown("audio cable", raw, &names)
+        let make = format!("cable_set text=\"{} -> {} gain=off\"", machine_name(song, from.machine), machine_name(song, to.machine));
+        format!("{} To make it: {make}, or with another gain.", unknown("audio cable", raw, &names))
     })
 }
 

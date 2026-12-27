@@ -1,11 +1,23 @@
 # Sodium Lights: early gabber with a tune. F# minor, 184 BPM, the last part a tone up.
 #
-#   hum run songs/sodium-lights.hum.txt --save out/sodium-lights
+#   b1   the tune in thirds through the old sampler, pad; hats and a snare roll from b9
+#   b17  the kick; b25 stabs on the off-beats      b33  second tune, claps, the long kick in the changes
+#   b49  break-down: the tune alone, wide; b57 the climb   b65  everything, with the ride
+#   b81  a tone up (G# minor)                      b97  out, ending on a long chord
+#
+# What only a modular tracker does here:
+#   - the tune is written once, into a note hub (Anthem): it plays the lead, and the saws an octave higher;
+#   - the cables are drawn over time: the lead goes through the old sampler (Crush) in the intro and comes out
+#     clean at b17, the saws are switched in by section, the echo is opened for throws;
+#   - one knob (Blaze.Open) opens the lead's filter and drive, the pad and the echo's repeats by different rules;
+#   - both kicks are a key that ducks everything else (Music).
+#
+#   hum run songs/sodium-lights.hum.txt --save FOLDER      (the sound goes to renders/ beside the script)
 #
 # The script makes the whole song from nothing: the kick is a sine of Raver rendered to a sample and driven into
 # clipping in two samplers (a short one, and "Dive" with a long fall of pitch for the changes).
 
-@song_set title="Sodium Lights" bpm=184 volume=-3dB
+@song_set title="Sodium Lights" bpm=184 volume=0dB
 
 # The two kicks go to their own desk strip and are also the key that ducks the music.
 @machine_add
@@ -14,13 +26,14 @@ Music type=Strip sound="Pump by Key" to=Desk
 Boom type=Strip to=Desk
 Echo type=Dubwise sound="Stereo Eighth" to="Music gain=-4dB"
 Room type=Dubwise sound="Small Room" to="Desk gain=-6dB"
+Hall type=Dubwise sound="Great Plate" to="Desk gain=-4dB"
 Crush type=Grit sound="Screaming lead, dirtier" to="Music gain=-4dB"
 Source type=Raver sound="Clean Deep Kick"
-Drums type=Pads sound="Synthetic" to="Desk gain=2dB, Room gain=-12dB"
-Lead type=Raver sound="Detuned Lead" to="Music gain=-4dB, Crush gain=-6dB, Echo gain=-14dB"
-Sparkle type=Raver sound="Trance Saws" to="Music gain=-12dB, Echo gain=-18dB"
-Stab type=Raver sound="Saw Pluck" to="Music gain=-12dB, Echo gain=-20dB"
-Pad type=Raver sound="Wide Pad" to="Music gain=-14dB"
+Drums type=Pads sound="Synthetic" to="Desk gain=5dB, Room gain=-12dB"
+Lead type=Raver sound="Detuned Lead" Unison=5 to="Music gain=-2.5dB, Crush gain=-6dB, Echo gain=-14dB"
+Sparkle type=Raver sound="Trance Saws" Unison=4 to="Music gain=-12dB, Echo gain=-18dB"
+Stab type=Raver sound="Saw Pluck" to="Music gain=-9dB, Echo gain=-18dB"
+Pad type=Raver sound="Wide Pad" Unison=4 to="Music gain=-14dB"
 Anthem type=note_hub
 
 # One tune for two machines: the hub sends it to the lead as it is, and to the saws an octave higher.
@@ -33,23 +46,23 @@ Anthem -> Sparkle notes transpose=+12
 @render what=Source notes=["F#2"] beats=1.6 to_sample=Thump root=F#2
 @machine_remove machines=["Source"]
 
-@instrument_set machine=Kick layers=[{"sample":"Thump","root":"F#2","gain":30,"clip":"hard","level":-7}] envelopes={"pitch":{"points":[[0,30],[0.018,14],[0.07,2],[0.12,0]],"unit":"seconds"},"volume":{"points":[[0,1],[0.2,0.85],[0.3,0]],"unit":"seconds"}} new_note=cut scope=all
-@instrument_set machine=Dive layers=[{"sample":"Thump","root":"F#2","gain":28,"clip":"hard","level":-7}] envelopes={"pitch":{"points":[[0,36],[0.05,24],[0.25,8],[0.55,0],[0.62,-3]],"unit":"seconds"},"volume":{"points":[[0,1],[0.45,0.8],[0.62,0]],"unit":"seconds"}} new_note=cut scope=all
-@machine_set machine=Kick params={"Filter": "Low 12", "Cutoff": "7500Hz", "Sustain": "100%", "Velocity": "60%"}
-@machine_set machine=Dive params={"Filter": "Low 12", "Cutoff": "6000Hz", "Sustain": "100%", "Velocity": "60%"}
+@instrument_set machine=Kick layers=[{"sample":"Thump","root":"F#2","gain":30,"clip":"hard","level":-7},{"wave":"click","level":-13}] envelopes={"pitch":{"points":[[0,30],[0.018,14],[0.07,2],[0.12,0]],"unit":"seconds"},"volume":{"points":[[0,1],[0.2,0.85],[0.3,0]],"unit":"seconds"}} new_note=cut scope=all
+@instrument_set machine=Dive layers=[{"sample":"Thump","root":"F#2","gain":28,"clip":"hard","level":-7},{"wave":"click","level":-13}] envelopes={"pitch":{"points":[[0,36],[0.05,24],[0.25,8],[0.55,0],[0.62,-3]],"unit":"seconds"},"volume":{"points":[[0,1],[0.45,0.8],[0.62,0]],"unit":"seconds"}} new_note=cut scope=all
+@machine_set machine=Kick params={"Filter": "Low 12", "Cutoff": "10000Hz", "Sustain": "100%", "Velocity": "60%"}
+@machine_set machine=Dive params={"Filter": "Low 12", "Cutoff": "8000Hz", "Sustain": "100%", "Velocity": "60%"}
 @cable_remove cables=["Kick -> Master", "Dive -> Master"]
 @cable_set
 Kick -> Boom gain=-3dB
 Dive -> Boom gain=-4dB
 Kick -> Music:2
 Dive -> Music:2
-@machine_set machine=Boom params={"High-pass": "12 dB", "High-pass Freq": "30Hz", "Low Mid Freq": "300Hz", "Low Mid Gain": "-4dB", "High Mid Freq": "2800Hz", "High Mid Gain": "3dB", "Mono Bass": "On"}
+@machine_set machine=Boom params={"High-pass": "12 dB", "High-pass Freq": "30Hz", "Low Mid Freq": "300Hz", "Low Mid Gain": "-4dB", "High Mid Freq": "1100Hz", "High Mid Gain": "14dB", "High Mid Width": "2.2oct", "High Freq": "5000Hz", "High Gain": "5dB", "Colour On": "On", "Colour Shape": "Clip", "Colour Drive": "24dB", "Mono Bass": "On"}
 
 # --- the instruments ---
 @machine_set machine=Stab params={"Amp Decay": "170ms", "Amp Release": "90ms", "Cutoff": "900Hz", "Filter Envelope": "3.4oct", "Distortion": "Tube", "Distortion Drive": "14dB"}
 @machine_set machine=Lead params={"Cutoff": "7000Hz", "Amp Release": "90ms"}
-@machine_set machine=Music params={"Mono Bass": "On", "High-pass": "24 dB", "High-pass Freq": "170Hz", "Threshold": "-24dB", "Ratio": "5", "Release": "150ms", "Make-up": "5dB"}
-@machine_set machine=Desk params={"Limiter Drive": "6dB"}
+@machine_set machine=Music params={"Mono Bass": "On", "High-pass": "24 dB", "High-pass Freq": "170Hz", "Low Mid Freq": "500Hz", "Low Mid Gain": "-3dB", "High Mid Freq": "3000Hz", "High Mid Gain": "2dB", "High Freq": "8000Hz", "High Gain": "4dB", "Threshold": "-24dB", "Ratio": "5", "Release": "150ms", "Make-up": "4dB"}
+@machine_set machine=Desk params={"Limiter Drive": "12.5dB", "Ceiling": "-1.2dB"}
 
 # --- the tune, in thirds; F#m, D, A, E, two bars each ---
 @pattern_write pattern=TuneA rows=128
@@ -57,6 +70,12 @@ line Anthem step=2 vol=70  C#6+A-5/74*3 B-5+G#5/66*3 A-5+F#5/6C*2 | G#5+E-5/64*2
 
 @pattern_write pattern=TuneB rows=128
 line Anthem step=2 vol=70  F#5+D-5/62 A-5+F#5/68 C#6+A-5/78*2 C#6+A-5/60 B-5+G#5/66 C#6+A-5/72*2 | E-6+C#6/7A*3 D-6+B-5/70*3 C#6+A-5/6A*2 | D-6+B-5/76*3 C#6+A-5/68*3 A-5+F#5/66*2 | F#5+D-5/64*2 A-5+F#5/6C*2 D-6+B-5/76*2 C#6+A-5/66 B-5+G#5/62 | C#6+A-5/78*4 A-5+F#5/66*2 E-5+C#5/62*2 | A-5+F#5/68*2 B-5+G#5/6E*2 C#6+A-5/72*2 E-6+C#6/7C*2 | B-5+G#5/74*3 C#6+A-5/6C*3 D-6+B-5/76*2 | C#6+A-5/70*2 B-5+G#5/6A*2 G#5+E-5/64*2 E-5+C#5/70*2
+
+# Second time round the player cannot leave it alone: runs in bars 4 and 8.
+@pattern_manage action=copy pattern=TuneA new_name=TuneA2
+@pattern_write pattern=TuneA2
+line Anthem at=30 to=40 step=1 once  E-5+C#5/60*2 F#5+D-5/68*2 A-5+F#5/70*2 F#5+D-5/5A*2 D-6+B-5/7A*3 C#6+A-5/6A*3 A-5+F#5/64*2
+line Anthem at=70 to=80 step=1 once  E-5+C#5/52 G#5+E-5/5C B-5+G#5/68 E-6+C#6/7A*2 B-5+G#5/5A G#5+E-5/56 B-5+G#5/66*2 C#6+A-5/6C*2 D-6+B-5/74*2 E-6+C#6/7F*2
 
 # --- the pad and the stabs ---
 @pattern_write pattern=PadA rows=128
@@ -76,10 +95,10 @@ line Stab at=60 to=80 . . E-4+G#4+B-4/6A . . E-4+G#4+B-4/40 E-4+G#4+B-4/60 . . .
 
 # --- the kicks: they walk the roots of the chords; Dive takes over at the changes ---
 @pattern_write pattern=KickA rows=128
-hits Kick F#2 at=00 to=20 X...
+hits Kick F#2 at=00 to=20 X...X...X...X...X...X...X...X..x
 hits Kick D-2 at=20 to=3C X...
 hits Kick D-2 at=3C to=40 X.x.
-hits Kick A-2 at=40 to=60 X...
+hits Kick A-2 at=40 to=60 X...X...X...X...X...X...X...X.x.
 hits Kick E-2 at=60 to=70 X...
 hits Kick E-2 at=78 to=80 x.x.XxXX
 line Dive at=70 once E-2
@@ -101,10 +120,19 @@ hits Kick E-2 at=7C to=80 XxXX
 line Dive at=60 once F#2/60
 line Dive at=70 once F#2/70
 
+# Bars 25 to 32: the long kick answers at the end of the fourth bar.
+@pattern_manage action=copy pattern=KickA new_name=KickA2
+@pattern_write pattern=KickA2
+row: Kick | Dive
+38: === | D-2 .. 7F
+3C: --- | ...
+3E: --- | ...
+
 # --- the drums: Pads "Synthetic": D-3 snare, D#3 clap, F#3 closed hat, A#3 open hat, C#4 crash, D#4 ride ---
 @pattern_write pattern=Hats rows=128
 hits Drums:3 F#3 step=2 5o7o5o8o
-hits Drums:2 D-3 at=78 to=80 2.3.4567
+hits Drums:2 D-3 at=60 to=70 ....2...2...3...
+hits Drums:2 D-3 at=70 to=80 2.2.3.3.44556677
 
 @pattern_write pattern=Beat rows=128
 hits Drums:4 A#3 ..7...6...8...6.
@@ -139,7 +167,7 @@ line Drums:2 at=78 once D-3/40/QA3 D-3/48/QA3 D-3/50/QA3 D-3/58/QA3 D-3/60/QA2 D
 line Drums:5 once C#4/60
 
 # --- the last part: the same, a whole tone up (G# minor); drums stay where they are ---
-@pattern_manage action=copy pattern=TuneA new_name=TuneAUp
+@pattern_manage action=copy pattern=TuneA2 new_name=TuneAUp
 @pattern_edit pattern=TuneAUp op=transpose amount=+2
 @pattern_manage action=copy pattern=TuneB new_name=TuneBUp
 @pattern_edit pattern=TuneBUp op=transpose amount=+2
@@ -156,18 +184,50 @@ line Drums:5 once C#4/60
 
 # The end: the first half of the tune once more, then one long chord of G# minor that the echo keeps.
 @pattern_write pattern=TuneEnd rows=64
-line Anthem step=2 vol=60  C#6+A-5/70*3 B-5+G#5/66*3 A-5+F#5/62*2 | G#5+E-5/66*2 A-5+F#5/62*2 C#6+A-5/70*4 | B-5+G#5/6C*3 A#5+F#5/66*3 G#5+D#5/62*2 | D#6+B-5/74*8
-@pattern_edit pattern=TuneEnd op=transpose amount=0
+line Anthem step=2 vol=60  D#6+B-5/6C*3 C#6+A#5/64*3 B-5+G#5/60*2 | A#5+F#5/62*2 B-5+G#5/68*2 C#6+A#5/70*4 | D#6+B-5/78*8 | . . . . . . . .
 @pattern_write pattern=PadEnd rows=64
-line Pad at=00 to=20 once step=32 vol=48  F#4+A#4+C#5+D#5
-line Pad at=20 to=40 once step=32 vol=56  D#4+G#4+B-4+D#5
+line Pad at=00 to=10 once step=16 vol=44  E-4+G#4+B-4
+line Pad at=10 to=20 once step=16 vol=50  F#4+A#4+C#5
+line Pad at=20 to=40 once step=32 vol=58  D#4+G#4+B-4
+@pattern_write pattern=StabEnd rows=64
+line Stab at=20 once  D#4+G#4+B-4/70
 @pattern_write pattern=KickEnd rows=64
-hits Kick G#2 at=00 to=30 X...
-hits Kick F#2 at=30 to=38 X...
-line Dive at=38 once G#2
+hits Kick E-2 at=00 to=10 X...
+hits Kick F#2 at=10 to=20 X...X...X.x.XxXX
+hits Kick G#2 at=20 to=2C X...
+line Dive at=30 once G#2
+
+# Bar 80 turns the corner: the kick stops, D# major pulls towards G# minor.
+@pattern_manage action=copy pattern=TuneA new_name=TuneTurn
+@pattern_write pattern=TuneTurn
+line Anthem at=70 once step=4 G-5+D#5/68 A#5+G-5/6C C#6+A#5/72 D#6+G-5/7C
+@pattern_manage action=copy pattern=KickA new_name=KickTurn
+@pattern_write pattern=KickTurn
+row: Kick | Dive
+70: === | D#2 .. 7F
+74: --- | ...
+78: --- | ...
+7C: D#2 .. 40 | ^^^
+7D: D#2 .. 50 |
+7E: D#2 .. 60 |
+7F: D#2 .. 70 |
+@pattern_manage action=copy pattern=BeatRide new_name=BeatTurn
+@pattern_write pattern=BeatTurn
+hits Drums D#3 at=70 to=80 ................
+hits Drums:4 A#3 at=70 to=80 ................
+hits Drums:3 D#4 at=70 to=80 ................
+line Drums:2 at=70 once D-3/28 . D-3/30 . D-3/34 . D-3/38 . D-3/40/QA3 D-3/48/QA3 D-3/50/QA3 D-3/58/QA3 D-3/60/QA2 D-3/68/QA2 D-3/70/QA2 D-3/7F/QA2
+@pattern_manage action=copy pattern=StabB new_name=StabTurn
+@pattern_write pattern=StabTurn
+line Stab at=70 once step=2 . D#4+G-4+A#4/5A . D#4+G-4+A#4/66 D#4+G-4+A#4/6E D#4+G-4+A#4/74 . D#4+G-4+A#4/7F
+
+# One long kick on its own says that the floor is going away.
+@pattern_write pattern=DiveOne rows=16
+line Dive at=00 once F#2
 
 # The players' hands: nothing the same twice.
 @pattern_edit pattern=TuneA op=humanize amount=8 seed=3
+@pattern_edit pattern=TuneA2 op=humanize amount=8 seed=37
 @pattern_edit pattern=TuneB op=humanize amount=8 seed=5
 @pattern_edit pattern=Hats op=humanize amount=12 delay=10 seed=7
 @pattern_edit pattern=Beat op=humanize amount=10 delay=8 seed=11
@@ -175,27 +235,39 @@ line Dive at=38 once G#2
 @pattern_edit pattern=BeatRide op=humanize amount=10 delay=8 seed=17
 @pattern_edit pattern=StabA op=humanize amount=10 seed=19
 @pattern_edit pattern=StabB op=humanize amount=10 seed=23
+@pattern_edit pattern=KickA op=humanize amount=4 seed=29
+@pattern_edit pattern=KickB op=humanize amount=4 seed=31
 
 # 1 intro (the tune through the old sampler), 17 the kick, 33 second tune, 49 break-down, 65 everything,
 # 81 a tone up, 97 out.
 @sequence_write mode=all
-lane Tune: TuneA x2, TuneA x2, TuneB x2, TuneA, TuneB, TuneB, TuneA, TuneAUp, TuneBUp, TuneAUp len=16, TuneEnd
+lane Tune: TuneA x2, TuneA, TuneA2, TuneB x2, TuneA, TuneB, TuneB, TuneTurn, TuneAUp, TuneBUp, TuneAUp len=16, TuneEnd
 lane Pad: PadA x2, rest 128, PadA x2, rest 64, PadUp, PadUp, rest 16, PadEnd
-lane Stab: rest 96, StabA, StabB, StabA, rest 64, StabA, StabB, StabAUp, StabBUp, StabAUp len=16
-lane Kick: rest 32, KickIn, KickA x2, KickB x2, rest 64, KickB, KickA, KickAUp, KickBUp, KickAUp len=16, KickEnd
-lane Drums: rest 32, Hats, Beat x2, BeatClap x2, rest 32, Climb, BeatRide x2, BeatRide x2, Hats len=16
-lane Crash: at b17 Crash, at b33 Crash, at b65 Crash, at b81 Crash, at b89 Crash, at b97 Crash
+lane Stab: rest 96, StabA, StabB, StabA, rest 64, StabA, StabTurn, StabAUp, StabBUp, StabAUp len=16, StabEnd
+lane Kick: rest 32, KickIn, KickA, KickA2, KickB x2, DiveOne, rest 60, KickB, KickTurn, KickAUp, KickBUp, KickAUp len=16, KickEnd
+lane Drums: rest 32, Hats, Beat x2, BeatClap x2, rest 32, Climb, BeatRide, BeatTurn, BeatRide x2, Hats len=16
+lane Crash: at b17 Crash, at b33 Crash, at b49 Crash, at b65 Crash, at b81 Crash, at b89 Crash, at b97 Crash, at b104 Crash
 @song_set markers="b1 Intro\nb17 \"The Kick\"\nb33 \"Second Tune\"\nb49 \"Break Down\"\nb65 \"All Lamps\"\nb81 \"A Tone Up\"\nb97 Out"
 
 # --- the cables are played over time ---
 # The intro is the tune through the old sampler only; at bar 17 it comes out clean.
-@automation_write target="Lead -> Music" points="b1=off hold b17=-4dB hold"
+@automation_write target="Lead -> Music" points="b1=off hold b17=-2.5dB hold"
 @automation_write target="Lead -> Crush" points="b1=-10dB b17=-3dB hold b17+0.1=off hold b97=off hold b101=-5dB"
 # The saws an octave up are only in the second tune, the break-down and after.
 @automation_write target="Sparkle -> Music" points="b1=off hold b33=-16dB hold b49=-8dB hold b65=-12dB hold b81=-9dB hold b97=off hold"
 # Echo throws: the ends of phrases, the break-down wide open, the last chord.
 @automation_write target="Lead -> Echo" points="b1=-18dB hold b31=-18dB b32+3=-5dB hold b33=-18dB hold b49=-10dB b63=-6dB b65=-18dB hold b79=-18dB b80+3=-5dB hold b81=-16dB hold b102=-12dB b104=-4dB"
-@automation_write target="Stab -> Echo" points="b1=-22dB hold b40+2=-7dB hold b41=-22dB hold b72+2=-7dB hold b73=-22dB hold b96+2=-6dB hold b97=-22dB"
+@automation_write target="Stab -> Echo" points="b1=-20dB hold b40+2=-7dB hold b41=-22dB hold b72+2=-7dB hold b73=-22dB hold b96+2=-6dB hold b97=-22dB"
+# The last chord goes into a plate, which holds it when the players have stopped.
+@cable_set
+Lead -> Hall gain=off
+Pad -> Hall gain=off
+@automation_write target="Lead -> Hall" points="b1=off hold b103=-6dB hold"
+@automation_write target="Pad -> Hall" points="b1=off hold b103=-8dB hold"
+@automation_write target=Pad."Amp Release" points="b1=1300ms hold b103=6000ms hold"
+
+# The intro is quiet and the break-down stands back, so that the kick is the loud thing.
+@automation_write target="Music -> Desk" points="b1=-12dB b9=-13dB b15=-11dB b17=0dB hold b49=-12dB b57=-14dB b63+3=-10dB b65=0dB hold b97=-2dB b101=-7dB b105=-9dB"
 # The kick strip fades up into the drop: the first kicks are far away.
 @automation_write target="Boom -> Desk" points="b9=-18dB b15=-8dB b17=0dB hold"
 
@@ -206,8 +278,6 @@ Lead."Filter Drive" 0%=10% 100%=65%
 Lead."Amp Release" 0%=260ms 100%=90ms
 Echo."Tape Echo: Repeats" 0%=35% 60%=45% 100%=68%
 Pad.Cutoff 0%=700Hz 100%=4500Hz
-@automation_write target=Blaze.Open points="b1=15% b17=60% hold b17+0.1=75% hold b49=10% b57=40% b65=100% hold b65+0.1=75% hold b81=90% hold b97=75% b104=15%"
+@automation_write target=Blaze.Open points="b1=15% b17=60% hold b17+0.1=75% hold b49=10% b57=40% b65=100% hold b65+0.1=75% hold b81=90% hold b97=75% b101=40% b104+2=70%"
 
-@measure each=section
-@song_save path=/tmp/claude-1000/s/072286526163/scratchpad/daw/out/songs/sodium-lights/sodium-lights.hum
-@render file=sodium-lights.wav tail=4 overwrite=true
+@render file=sodium-lights.wav tail=9 overwrite=true

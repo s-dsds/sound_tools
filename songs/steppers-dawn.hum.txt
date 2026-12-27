@@ -2,6 +2,8 @@
 #
 #   hum run songs/steppers-dawn.hum.txt
 #
+# It saves the song folder and the sound file under the scratch folder named at its end.
+#
 # The kick on every beat, a two-bar bass line that two machines play from one pattern, an organ through a tape echo,
 # a siren made of a sine, cuts to the bass alone while the echo is held, and a guitar that comes in for the second
 # half, where the bass also changes its last note.
@@ -25,7 +27,7 @@
 @machine_add
 Desk type=Strip sound="Dub Master" to=Master
 Echo type=Dubwise sound="Echo Chamber" to="Desk gain=-2dB"
-Spring type=Dubwise sound="Kicked Tank" to="Desk gain=-1dB"
+Spring type=Dubwise sound="Kicked Tank" to="Desk gain=2dB"
 
 # Kick, hats and toms on one drum machine, rim and snare on another, so that only the snare side goes to the effects.
 @machine_add
@@ -59,16 +61,17 @@ Skank type=Offbeat sound="Rub-a-Dub (Worn)" to="Desk gain=-6dB, Echo gain=off, S
 Siren -> Desk gain=-29dB
 Siren -> Echo gain=-18dB
 
-@machine_set machine=Desk params={"Input Gain":"3.5dB"}
+@machine_set machine=Desk params={"Input Gain":"5.4dB"}
+@machine_set machine=Duck params={"Threshold":"-19dB"}
 @machine_set machine=Echo params={"Tape Echo: Time":"1/8.","Tape Echo: Repeats":"48%","Tape Echo: Mix":"100%"}
 
 # ---- one knob for the gaps ----
 # Turned up, the echo feeds back harder, loses its bottom, and the spring rings longer. It is drawn up over every cut.
 @machine_add name=Gap type=macro knobs="Hold"
 @modulation_set source=Gap.Hold
-Echo."Tape Echo: Repeats" 0%=48% 100%=80%
+Echo."Tape Echo: Repeats" 0%=48% 100%=86%
 Echo."Tape Echo: Tone" 0%=35% 100%=60%
-Echo."Big Knob: Big Knob" 0%=250Hz 100%=600Hz
+Echo."Big Knob: Big Knob" 0%=250Hz 100%=500Hz
 Spring."Spring Tank: Decay" 0%=3.0s 100%=6.0s
 
 # ---- drums ----
@@ -129,6 +132,24 @@ line Bassline step=2 once  D-3/78*2 D-3/54 F-3/70*2 D-3/5A G-3/66 F-3/55  D-3/76
 @pattern_write pattern="Bass B" rows=64
 line Bassline step=2 once  D-3/7A*2 D-3/58 F-3/70*2 D-3/5A G-3/68 F-3/55  D-3/76*2 === A-2/64 C-3/70*2 C#3/72 ===  D-3/7C*2 D-3/52 F-3/74*2 D-3/58 A-3/6A G-3/52  D-3/74*2 === A-2/68 C-3/72*2 C#3/76 ===
 
+# The same ostinato with a turn in its last bar, for every second time round: an octave pop and a walk.
+@pattern_write pattern="Bass A Turn" from="Bass A"
+line Bassline at=30 step=2 once  D-3/7C D-4/48 F-3/70 === D-3/5A F-3/60 G-3/68 A-2/70
+@pattern_write pattern="Bass B Turn" from="Bass B"
+line Bassline at=30 step=2 once  D-3/7C D-4/4A F-3/72 === A-3/62 G-3/5C E-3/66 C#3/76
+
+# ---- the player's hand: nothing lands twice the same ----
+@pattern_edit pattern=Stomp op=swing amount=54 step=1 columns=["Kit:2","Crack:2"]
+@pattern_edit pattern="Stomp Open" op=swing amount=54 step=1 columns=["Kit:2","Crack:2"]
+@pattern_edit pattern="Stomp Hard" op=swing amount=54 step=1 columns=["Kit:2","Crack:2"]
+@pattern_edit pattern=Stomp op=humanize columns=["Kit:2","Crack:2"] amount=14 delay=10 seed=3
+@pattern_edit pattern="Stomp Open" op=humanize columns=["Kit:2","Kit:3","Crack:2"] amount=14 delay=10 seed=5
+@pattern_edit pattern="Stomp Hard" op=humanize columns=["Kit:2","Kit:3","Crack:2"] amount=14 delay=10 seed=7
+@pattern_edit pattern="Count In" op=humanize columns=["Kit:2"] amount=14 delay=10 seed=9
+@pattern_edit pattern="Count In B" op=humanize columns=["Kit:2","Crack:2"] amount=14 delay=10 seed=11
+@pattern_edit pattern="Bass A" op=humanize amount=6 seed=13
+@pattern_edit pattern="Bass B" op=humanize amount=6 seed=15
+
 # ---- organ ----
 # A call, two bars of room for the echo, an answer. The rotor speeds up on the long notes.
 @pattern_write pattern="Lead A" rows=128
@@ -152,6 +173,11 @@ line Skank step=1 once  . . D-4+F-4+A-4/68 === . . D-4+F-4+A-4/54 === . . D-4+F-
 # The same hand, busier.
 @pattern_write pattern="Chops Busy" rows=64
 line Skank step=1 once  . . D-4+F-4+A-4/6A D-4+F-4+A-4/2C === . D-4+F-4+A-4/54 === . . D-4+F-4+A-4/68 D-4+F-4+A-4/30 === . D-4+F-4+A-4/58 === . . C-4+E-4+A-4/68 === . . C-4+E-4+A-4/56 C-4+E-4+A-4/2A === . C-4+E-4+A-4/64 === . . C#4+E-4+A-4/60 === . . D-4+F-4+A-4/6C D-4+F-4+A-4/30 === . D-4+F-4+A-4/52 === . . D-4+F-4+A-4/66 === . . D-4+F-4+A-4/5C D-4+F-4+A-4/34 . . C-4+E-4+A-4/68 === . . C-4+E-4+A-4/58 === . . C-4+E-4+A-4/6A C-4+E-4+A-4/2E === C#4+E-4+A-4/3C C#4+E-4+A-4/68 ===
+
+@pattern_edit pattern=Chops op=humanize amount=12 delay=14 seed=17
+@pattern_edit pattern="Chops Busy" op=humanize amount=12 delay=14 seed=19
+@pattern_edit pattern="Lead A" op=humanize columns=["Organ"] amount=8 delay=18 seed=21
+@pattern_edit pattern="Lead B" op=humanize columns=["Organ"] amount=8 delay=18 seed=23
 
 # ---- siren ----
 @pattern_write pattern=Wail rows=64
@@ -201,8 +227,20 @@ Stomp
 Last
 lane Bass
 rest 8 bars
-"Bass A" x10
-"Bass B" x7
+"Bass A"
+"Bass A Turn"
+"Bass A"
+"Bass A Turn"
+"Bass A"
+"Bass A Turn"
+"Bass A" x2
+"Bass A"
+"Bass A Turn"
+"Bass B" x2
+"Bass B"
+"Bass B Turn"
+"Bass B" x2
+"Bass B Turn"
 "Bass B" len=8
 rest 1 bars
 at b80 Last
@@ -250,7 +288,7 @@ at b77 "Wail High"
 
 # ---- the mix as a performance ----
 # The knob goes up over every cut, so the echo holds across the gap, and comes down when the drums return.
-@automation_write target=Gap.Hold points="b1=0% hold b22+2=100% hold b25=0% hold b31+3=100% hold b37=20% hold b41=0% hold b54+2=100% hold b57=0% hold b64+3=100% hold b67=0% hold b77=45% hold b79=100%"
+@automation_write target=Gap.Hold points="b1=0% hold b22+2=100% hold b25=0% hold b31+3=100% hold b37=20% hold b41=0% hold b54+2=100% hold b57=0% hold b64+3=100% hold b67=0% hold b77=40% hold b79=65%"
 # One snare or rim thrown into the echo, just before a cut or a change.
 @automation_write target="Crack -> Echo" points="b1=off hold b8+2=-8dB hold b8+3=off hold b16+2=-8dB hold b17=off hold b22+2=-2dB hold b23=off hold b31+2=-2dB hold b32=off hold b40+2=-8dB hold b41=off hold b54+2=-2dB hold b55=off hold b64+2=-4dB hold b65=off hold b80=-2dB"
 @automation_write target="Organ -> Echo" points="b1=-7dB hold b22=-2dB hold b25=-4dB hold b33=-7dB hold b80=-1dB"
@@ -258,4 +296,8 @@ at b77 "Wail High"
 # The siren sends more into the echo in the break-down and at the end.
 @automation_write target="Siren -> Echo" points="b1=-18dB hold b33=-12dB hold b41=-18dB hold b77=-10dB"
 
+# In the cuts the bass stands alone, and comes down a little, so that the drums come back as a blow.
+@automation_write target="Duck -> Desk" points="b1=0dB hold b23=-4dB hold b25=0dB hold b32=-4dB hold b41=0dB hold b55=-4dB hold b57=0dB hold b65=-4dB hold b67=0dB"
+
 @song_save path=/tmp/claude-1000/s/072286526163/scratchpad/daw/out/songs/steppers-dawn/steppers-dawn.hum overwrite=true
+@render file=steppers-dawn.wav tail=12 overwrite=true

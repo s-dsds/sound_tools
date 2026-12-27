@@ -68,6 +68,19 @@ fn the_pattern_in_the_guide_can_be_written() {
 }
 
 #[test]
+fn the_new_order_of_a_break_in_the_guide_can_be_written() {
+    let mut desk = Desk::new();
+    let text = desk.topic("samples");
+    desk.call("machine_add", json!({"type": "Raver", "name": "Break"}));
+    for (name, from, to) in [("Letters", "hits Break", "\nor as a line"), ("Line", "line Break", "\nO80")] {
+        let answer = desk.call("pattern_write", json!({"pattern": name, "rows": 32, "text": between(&text, from, to)}));
+        assert!(!answer.contains("do not"), "{answer}");
+    }
+    let notes: Vec<usize> = desk.ws.song().patterns.iter().map(|pattern| pattern.note_count()).collect();
+    assert_eq!(notes, [13, 15]);
+}
+
+#[test]
 fn the_grooves_of_every_style_can_be_written_and_come_out_even() {
     for style in ["jungle", "rave", "gabber", "ska", "dub", "funk", "dnb"] {
         let mut desk = Desk::new();
