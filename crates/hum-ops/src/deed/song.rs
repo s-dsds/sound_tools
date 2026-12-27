@@ -136,7 +136,7 @@ pub(crate) fn save(ws: &mut Workspace, path: Option<&Path>) -> Result<Saved, Str
     let mut song = Song::clone(ws.song());
     let sounds = sounds_folder(&path);
     let (old_folder, old_sounds) = (ws.folder().map(Path::to_owned), ws.path.as_deref().map(sounds_folder));
-    let cache = pool::places(ws).cache;
+    let cache = ws.places.cache.clone();
     let at_home = |file: &Path| {
         let of_another_song = old_sounds.as_ref().is_some_and(|old| *old != sounds && file.starts_with(old));
         let of_no_song = cache.as_ref().is_some_and(|cache| file.starts_with(cache) && !folder.starts_with(cache));

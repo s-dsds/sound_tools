@@ -1,7 +1,7 @@
 //! What the tests of sounds need: a folder of their own, generated sounds, and an engine that hands out sound where
 //! the stand-in of hum-link has none.
 
-use super::{set_places, sounds::write_file, Places};
+use super::{sounds::write_file, Places};
 use crate::deed::sampler;
 use crate::Workspace;
 use hum_link::{Fake, Happened, Link, NoteSeen, Play, PluginChoice, Point, Recorded, Render, Rendered, Result, Source, Status, Template};
@@ -121,7 +121,7 @@ pub fn workspace(folder: &Folder) -> Workspace {
     let mut ws = Workspace::new(Box::new(stage));
     let samples = folder.join("sounds");
     std::fs::create_dir_all(&samples).unwrap();
-    set_places(&mut ws, Places { samples: vec![samples], songs: Some(folder.to_path_buf()), ..Places::new(folder.join("cache")) });
+    ws.places = Places { samples: vec![samples], songs: Some(folder.to_path_buf()), ..Places::new(folder.join("cache")) };
     ws
 }
 

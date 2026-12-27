@@ -5,7 +5,7 @@ mod listening;
 mod samplers;
 
 use crate::pool::stage::{drums, sine, stage, workspace, Folder, RATE};
-use crate::pool::{self, set_places, Places};
+use crate::pool::{self, Places};
 use crate::{Toolbox, Workspace};
 use sample_kit::{Loop, LoopKind, Marker};
 use sample_ops::Sound;
@@ -335,7 +335,7 @@ fn a_song_is_saved_and_opened_by_name_and_nothing_is_lost_by_accident() {
     call(&mut ws, "song_save", json!({"path": "two.hum"}));
     call(&mut ws, "song_save", json!({"path": "dub one.hum", "overwrite": true}));
     assert!(refused(&mut ws, "song_open", json!({"path": "nothing"})).contains("nothing.hum"));
-    set_places(&mut ws, Places::default());
+    ws.places = Places::default();
     ws.path = None;
     assert!(refused(&mut ws, "song_open", json!({"path": "x", "discard": true})).contains("whole path"));
 }

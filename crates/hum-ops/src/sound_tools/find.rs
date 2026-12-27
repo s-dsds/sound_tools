@@ -4,7 +4,7 @@ use super::args::Args;
 use super::read::one_line;
 use super::cut;
 use crate::measure::{note_name, words};
-use crate::pool::{places, read_file};
+use crate::pool::read_file;
 use crate::toolbox::{Effect, Reply, Tool};
 use crate::Workspace;
 use sample_kit::slice::guess_bpm_of;
@@ -70,7 +70,7 @@ fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
         lines.extend(ours);
     }
 
-    let places = places(ws);
+    let places = &ws.places;
     let mut folders = places.samples.clone();
     if let Some(folder) = args.text("folder")?.filter(|folder| !folder.is_empty()) {
         folders = vec![inside(&places.samples, folder)?];

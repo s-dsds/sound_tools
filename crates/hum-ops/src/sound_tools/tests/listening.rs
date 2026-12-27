@@ -112,6 +112,38 @@ fn each_machine_is_heard_alone_and_told_apart() {
 }
 
 #[test]
+fn a_mix_that_was_turned_is_measured_again_without_playing_its_machines_again() {
+    let folder = Folder::new();
+    let mut ws = listening(&folder, song_with(&["Drums", "Bass", "Pad"]));
+    let line = |text: &str| text.lines().find(|line| line.trim_start().starts_with("Bass") && line.contains("LUFS  peak")).unwrap().to_owned();
+    let before = line(&call(&mut ws, "measure", json!({"each": "machine"})));
+    assert_eq!(stage(&mut ws).rendered.len(), 4);
+    let cable = ws.song().cables[1].id;
+    ws.edit("Turn", |song| Ok(song.set_cable_gain(cable, 0.5)?)).unwrap();
+    let after = line(&call(&mut ws, "measure", json!({"each": "machine"})));
+    assert_eq!(stage(&mut ws).rendered.len(), 5, "the whole again, the machines from memory");
+    assert_ne!(before, after, "its new gain is counted");
+}
+
+#[test]
+fn a_client_in_a_hurry_gets_the_machines_in_several_calls() {
+    let folder = Folder::new();
+    let mut ws = listening(&folder, song_with(&["Drums", "Bass", "Pad"]));
+    // The whole alone takes longer than there is time.
+    let mut renders = 0;
+    stage(&mut ws).player = Some(Box::new(move |render| {
+        renders += 1;
+        std::thread::sleep(std::time::Duration::from_millis(if renders == 1 { 1100 } else { 0 }));
+        player(render)
+    }));
+    let first = call(&mut ws, "measure", json!({"each": "machine", "within": 1}));
+    assert!(first.contains("  not yet: Bass, Pad.") && first.contains("  Drums "), "one is done all the same: {first}");
+    let second = call(&mut ws, "measure", json!({"each": "machine", "within": 100_000}));
+    assert!(!second.contains("not yet") && second.contains("  Pad "), "{second}");
+    assert_eq!(stage(&mut ws).rendered.len(), 2 + 3, "the whole again, and only what was left");
+}
+
+#[test]
 fn a_machine_far_from_the_others_is_named() {
     let folder = Folder::new();
     let mut ws = listening(&folder, song_with(&["Drums", "Pad", "Shout", "Dust"]));

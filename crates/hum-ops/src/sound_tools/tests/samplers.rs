@@ -76,6 +76,46 @@ fn one_layer_is_changed_added_and_taken_out_by_its_name_or_number() {
 }
 
 #[test]
+fn a_layer_has_a_filter_and_envelopes_of_its_own_and_layers_take_turns() {
+    let folder = Folder::new();
+    let mut ws = with_samples(&folder);
+    let kick = json!({"sample": "Kick", "tracking": 0, "adsr": {"decay": 0.2, "sustain": 0}, "filter": {"cutoff": 900, "drive": 12},
+        "envelopes": {"pitch": {"points": [[0, 24], [0.05, 0]]}}});
+    let text = call(&mut ws, "instrument_set", json!({"machine": "Kit", "layers": [kick, "Snare"], "pick": "turn"}));
+    for words in [
+        "2 layers; pick: turn.",
+        "its layers play in turn",
+        "tracking 0  its own attack 0 s, decay 0.2 s, sustain 0, release 0.01 s  its own filter low12 at 900 Hz, resonance 0.2, drive 12 dB",
+        "its own pitch envelope: 0 s 24 semitones, 0.05 s 0 semitones",
+    ] {
+        assert!(text.contains(words), "{words}\n{text}");
+    }
+    let layers = state(ws.song(), "Kit").instrument.layers;
+    assert!(layers[0].envelopes.as_ref().unwrap().pitch.on && layers[1].envelopes.is_none() && layers[1].filter.is_none());
+    let change = json!([{"layer": 1, "adsr": "off", "filter": {"kind": "high24"}, "envelopes": "off", "tracking": 1}]);
+    call(&mut ws, "instrument_set", json!({"machine": "Kit", "change": change, "pick": "all"}));
+    let layer = state(ws.song(), "Kit").instrument.layers.remove(0);
+    let filter = layer.filter.unwrap();
+    assert!(layer.adsr.is_none() && layer.envelopes.is_none() && layer.key_tracking == 1.0);
+    assert_eq!((filter.cutoff, super::super::instrument::filter_word(filter.kind)), (900.0, "high24"), "the rest of it stays");
+    assert!(refused(&mut ws, "instrument_set", json!({"machine": "Kit", "change": [{"layer": 1, "filter": {"cutof": 3}}]})).contains("In \"filter\": "));
+}
+
+#[test]
+fn an_instrument_tells_which_of_its_parameters_are_turned() {
+    let folder = Folder::new();
+    let mut ws = with_samples(&folder);
+    assert!(!call(&mut ws, "instrument_set", json!({"machine": "Kit", "layers": ["Kick"]})).contains("turned"));
+    let (id, turned) = {
+        let machine = ws.song().machines.iter().find(|machine| machine.name == "Kit").unwrap();
+        (machine.id, state(ws.song(), "Kit").with("filter", 1.0).with("cutoff", 7000.0))
+    };
+    ws.edit("Turn", |song| crate::deed::sampler::write(song, id, turned)).unwrap();
+    let text = call(&mut ws, "instrument_set", json!({"machine": "Kit"}));
+    assert!(text.contains("parameters that are turned: Filter Low 12, Cutoff 7000 Hz"), "{text}");
+}
+
+#[test]
 fn mistakes_in_an_instrument_are_answered_with_what_is_right() {
     let folder = Folder::new();
     let mut ws = with_samples(&folder);

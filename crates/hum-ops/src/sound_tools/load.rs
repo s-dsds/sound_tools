@@ -5,7 +5,7 @@ use super::read::one_line;
 use super::song::whole_path;
 use super::{cut, names, units};
 use crate::deed::sounds::put;
-use crate::pool::{self, places};
+use crate::pool;
 use crate::toolbox::{Effect, Reply, Tool};
 use crate::Workspace;
 use hum_song::{LaneId, SampleId, Song};
@@ -127,10 +127,10 @@ fn wanted(ws: &Workspace, file: &Value) -> Result<Wanted, String> {
 /// Finds a file and makes sure that it lies in a folder from which sounds may be read. Raw bytes of any file could
 /// carry what is in it out of the computer, so this is asked before anything is read, and with links followed.
 fn allowed(ws: &Workspace, path: &str) -> Result<PathBuf, String> {
-    let places = places(ws);
-    let mut folders = places.samples;
+    let places = &ws.places;
+    let mut folders = places.samples.clone();
     folders.extend(ws.folder().map(Path::to_owned));
-    folders.extend(places.songs);
+    folders.extend(places.songs.clone());
     let whole: Vec<PathBuf> = match Path::new(path).is_absolute() {
         true => vec![PathBuf::from(path)],
         false => folders.iter().map(|folder| folder.join(path)).chain(whole_path(ws, path).ok()).collect(),
