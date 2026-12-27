@@ -58,6 +58,8 @@ pub struct Core {
     values_changed: AtomicBool,
     /// The project needs saving and the host has not been told.
     state_dirty: AtomicBool,
+    /// The list of sounds is another one and the host has not been told.
+    sounds_changed: AtomicBool,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -97,6 +99,7 @@ impl Core {
             main_thread_notifier: Mutex::new(None),
             values_changed: AtomicBool::new(false),
             state_dirty: AtomicBool::new(false),
+            sounds_changed: AtomicBool::new(false),
         });
         core.rescan();
         core
@@ -170,6 +173,11 @@ impl Core {
     /// True once after something changed that the host cannot see in the parameters alone.
     pub fn take_state_dirty(&self) -> bool {
         self.state_dirty.swap(false, Ordering::AcqRel)
+    }
+
+    /// True once after the list of sounds has become another one.
+    pub fn take_sounds_changed(&self) -> bool {
+        self.sounds_changed.swap(false, Ordering::AcqRel)
     }
 
     // ---- saved state --------------------------------------------------------------------------

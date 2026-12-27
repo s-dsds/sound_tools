@@ -156,6 +156,9 @@ Which plugins offer what:
   takes, then the user's own.
 * Growl: its presets, then the user's own. Pads: the ready-made kits. The user's kits are files that the window opens
   from anywhere, without a list, so they are not in this one either.
+* Raver: its sounds, group by group, then the user's own.
+* Keys: its presets by category, then the user's own.
+* Horns: the presets of its menu, then the user's own.
 * Scratch, Repeater and Glitch have no list of sounds in their windows, and do not offer the extension. Glitch's "Restore
   the factory pads" is a way back, not a choice; Scratch's moves belong to keys and are all there at once.
 

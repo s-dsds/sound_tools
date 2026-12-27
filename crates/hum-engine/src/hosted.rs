@@ -1,0 +1,205 @@
+//! The main thread's side of a machine that is a plugin, and what the song and the plugin know of each other.
+
+use crate::editors::Windows;
+use crate::finder::{params, ports, Finder};
+use crate::stereo::{PluginDevice, Stereo};
+use hum_song::{Blob, Machine, MachineId, Param, ParamTarget, PluginRef};
+use hum_link::Happened;
+use plugin_host::{LogLevel, Notice, ParamChange, Plugin, Processor};
+use std::collections::{HashMap, HashSet};
+
+/// What a plugin is activated with.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Activation {
+    pub sample_rate: f64,
+    pub max_frames: usize,
+    /// It plays into a file.
+    pub offline: bool,
+}
+
+pub(crate) struct Hosted {
+    pub id: MachineId,
+    pub plugin: Plugin,
+    pub named: PluginRef,
+    /// Names this loading. Its device carries the same number.
+    pub serial: u64,
+    /// The processor is on its way back, to be restarted.
+    pub restarting: bool,
+    /// The state it was last given or last gave. What the song holds is compared with this.
+    state: Option<Blob>,
+    /// Its state when it was made, for a song in which it has none.
+    first: Option<Blob>,
+    /// Its state has to be asked for at the next capture: it says that it changed, or the song never had one.
+    dirty: bool,
+    /// Values that came from here or from the plugin's own window, so that nothing is sent back to where it came from.
+    known: HashMap<u32, f64>,
+    /// Those of them that the audio thread may not have passed on yet: value, and the number of the order.
+    under_way: HashMap<u32, (f64, u64)>,
+}
+
+/// Values this close are the same: plugins keep them in single precision, or as a share of their range.
+fn same(min: f64, max: f64, a: f64, b: f64) -> bool {
+    (a - b).abs() <= 1e-6 * (max - min).abs()
+}
+
+impl Hosted {
+    /// Loads the plugin with the state and the values that the song has of it, ready to play.
+    pub fn load(machine: &Machine, named: &PluginRef, finder: &mut Finder, with: Activation, serial: u64) -> Result<(Self, PluginDevice), String> {
+        let mut plugin = finder.load(named)?;
+        if with.offline {
+            plugin.set_offline(true);
+        }
+        let first = plugin.save_state().ok().map(Blob::from_bytes);
+        if let Some(state) = &machine.state {
+            plugin.load_state(state.as_bytes()).map_err(|error| error.to_string())?;
+        }
+        let mut hosted = Self {
+            id: machine.id,
+            plugin,
+            named: named.clone(),
+            serial,
+            restarting: false,
+            state: machine.state.clone().or_else(|| first.clone()),
+            first,
+            dirty: false,
+            known: HashMap::new(),
+            under_way: HashMap::new(),
+        };
+        // Before the first block these take effect at once.
+        for (id, value) in hosted.differing(machine) {
+            _ = hosted.plugin.set_param(id, value);
+            hosted.known.insert(id, value);
+        }
+        hosted.forget_news();
+        hosted.dirty = machine.state.is_none();
+        let processor = hosted.plugin.activate(with.sample_rate, with.max_frames).map_err(|error| error.to_string())?;
+        let device = hosted.device(processor, with.max_frames);
+        Ok((hosted, device))
+    }
+
+    pub fn device(&self, processor: Processor, max_frames: usize) -> PluginDevice {
+        let channels = |ports: &[plugin_host::AudioPort]| ports.iter().map(|port| port.channels).collect::<Vec<_>>();
+        let (inputs, outputs) = (channels(self.plugin.audio_inputs()), channels(self.plugin.audio_outputs()));
+        Stereo::new(processor, self.serial, &inputs, &outputs, max_frames)
+    }
+
+    pub fn ports(&self) -> (u16, u16) {
+        (self.plugin.audio_inputs().len() as u16, self.plugin.audio_outputs().len() as u16)
+    }
+
+    /// What the plugin says because of something that was done to it from here is no news.
+    fn forget_news(&mut self) {
+        self.plugin.poll();
+        self.dirty = false;
+    }
+
+    /// The values of the song that the plugin does not have. Only those it can be given.
+    fn differing(&self, machine: &Machine) -> Vec<(u32, f64)> {
+        let differs = |param: &&Param| {
+            let settable = self.plugin.param(param.id).is_some_and(|info| !info.flags.read_only);
+            settable && self.plugin.param_value(param.id).is_none_or(|value| !same(param.min, param.max, value, param.value))
+        };
+        machine.params.iter().filter(differs).map(|param| (param.id, param.value)).collect()
+    }
+
+    /// The song's state of the machine is another one than before. If the plugin does not have it already, as after an
+    /// undo, it is loaded, and the values are returned that are then to be set. The error means that the plugin refuses
+    /// the state.
+    pub fn follow_state(&mut self, machine: &Machine) -> Result<Option<Vec<(u32, f64)>>, String> {
+        let wanted = machine.state.as_ref().or(self.first.as_ref());
+        let Some(wanted) = wanted.filter(|wanted| Some(*wanted) != self.state.as_ref()).cloned() else { return Ok(None) };
+        self.plugin.load_state(wanted.as_bytes()).map_err(|error| error.to_string())?;
+        self.state = Some(wanted);
+        self.known.clear();
+        self.under_way.clear();
+        self.forget_news();
+        Ok(Some(self.differing(machine)))
+    }
+
+    /// Whether a value that the song has now is news to the plugin.
+    pub fn wants(&self, id: u32, value: f64) -> bool {
+        let settable = self.plugin.param(id).filter(|info| !info.flags.read_only);
+        settable.is_some_and(|info| self.known.get(&id).is_none_or(|known| !same(info.min, info.max, *known, value)))
+    }
+
+    /// A value is on its way with the order of this number.
+    pub fn sent(&mut self, id: u32, value: f64, order: u64) {
+        self.known.insert(id, value);
+        self.under_way.insert(id, (value, order));
+    }
+
+    /// Asks the plugin how it is and says what is to be known of it. True if it wants to be restarted.
+    pub fn poll(&mut self, windows: &mut Windows, news: &mut Vec<Happened>) -> bool {
+        let mut restart = false;
+        let (mut state, mut shape) = (false, false);
+        for notice in self.plugin.poll() {
+            windows.hear(self.id, &mut self.plugin, &notice);
+            match notice {
+                Notice::Param { id, change } => {
+                    let target = ParamTarget { machine: self.id, param: id };
+                    news.push(match change {
+                        ParamChange::Begin => Happened::ParamHeld { target, held: true },
+                        ParamChange::End => Happened::ParamHeld { target, held: false },
+                        ParamChange::Value(plain) => {
+                            self.known.insert(id, plain);
+                            self.under_way.remove(&id);
+                            Happened::ParamMoved { target, plain }
+                        }
+                    });
+                }
+                Notice::ParamsRescanned { values, infos, all, .. } => {
+                    if values {
+                        self.known.clear();
+                    }
+                    shape |= infos || all;
+                    state |= values;
+                }
+                Notice::StateDirty => {
+                    self.dirty = true;
+                    state = true;
+                }
+                Notice::AudioPortsChanged | Notice::NotePortsChanged => shape = true,
+                Notice::RestartWanted => restart = true,
+                Notice::Log { level: LogLevel::Error, text } => {
+                    news.push(Happened::Message(format!("{}: {text}", self.plugin.info().name)));
+                }
+                _ => {}
+            }
+        }
+        news.extend(state.then_some(Happened::StateChanged(self.id)));
+        news.extend(shape.then_some(Happened::ShapeChanged(self.id)));
+        restart
+    }
+
+    /// The machine as the plugin has it now, or None if the song has it like that already. Parameters in `moved` are
+    /// moved by the song itself: their value of the moment is not kept, but the one they start from. `obeyed` is the
+    /// number of the last order that the audio thread has carried out.
+    pub fn captured(&mut self, machine: &Machine, moved: &HashSet<ParamTarget>, obeyed: u64) -> Option<Machine> {
+        self.under_way.retain(|_, (_, order)| *order > obeyed);
+        if std::mem::take(&mut self.dirty) {
+            self.state = self.plugin.save_state().ok().map(Blob::from_bytes).or(self.state.take());
+        }
+        let mut now = params(&self.plugin);
+        for param in &mut now {
+            let before = machine.param(param.id);
+            let is_moved = moved.contains(&ParamTarget { machine: machine.id, param: param.id });
+            let value = self.under_way.get(&param.id).map_or(param.value, |(value, _)| *value);
+            param.value = match before {
+                Some(before) if is_moved || same(param.min, param.max, before.value, value) => before.value.clamp(param.min, param.max),
+                _ => value,
+            };
+        }
+        let ports = ports(&self.plugin);
+        let state = self.state.clone().or_else(|| machine.state.clone());
+        if now == machine.params && ports == machine.ports && state == machine.state {
+            return None;
+        }
+        Some(Machine { params: now, ports, state, ..machine.clone() })
+    }
+
+    /// The value at this moment, with what is on its way there.
+    pub fn value(&self, id: u32, obeyed: u64) -> Option<f64> {
+        let under_way = self.under_way.get(&id).filter(|(_, order)| *order > obeyed);
+        under_way.map(|(value, _)| *value).or_else(|| self.plugin.param_value(id))
+    }
+}

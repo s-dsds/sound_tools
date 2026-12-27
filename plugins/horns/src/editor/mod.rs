@@ -15,7 +15,7 @@ mod note;
 mod stage;
 mod top;
 
-use crate::core::Core;
+use crate::core::{Core, PresetId};
 use dsp_kit::spec::Spec;
 use horns_engine::gesture::{Lead, Style};
 use horns_engine::params::{self, table, Values, PLAYERS};
@@ -83,8 +83,9 @@ pub struct Editor {
     chosen: usize,
     /// Parameters whose gesture with the host is open.
     held: Vec<usize>,
-    /// The name being typed to save a preset.
+    /// The name being typed to save a preset, and the preset it was started from.
     saving: Option<String>,
+    named: Option<PresetId>,
 }
 
 impl Editor {
@@ -103,6 +104,7 @@ impl Editor {
             chosen: 0,
             held: Vec::new(),
             saving: None,
+            named: core.preset(),
             core,
         };
         editor.read();
@@ -186,6 +188,7 @@ impl Editor {
         self.time = ui.input.time;
         self.revision = Some(self.core.revision());
         self.read();
+        self.follow();
         let tel = self.core.telemetry.load();
         if tel != self.tel {
             self.tel = tel;
@@ -205,6 +208,17 @@ impl Editor {
         }
         if self.notice.as_ref().is_some_and(|(_, until)| *until < self.time) {
             self.notice = None;
+        }
+    }
+
+    /// A host or undo loads sounds too: saving under the old name would write over another one.
+    fn follow(&mut self) {
+        let sound = self.core.preset();
+        if self.named != sound {
+            self.named = sound;
+            if let Some(name) = &mut self.saving {
+                *name = self.core.name().0;
+            }
         }
     }
 
@@ -285,6 +299,19 @@ fn draw_handle(ui: &mut Ui, at: Pos, color: Color, active: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_sound_loaded_from_outside_brings_its_name_for_saving() {
+        let core = Core::with_folder(None);
+        let mut editor = Editor::new(Arc::clone(&core));
+        editor.saving = Some("half a na".into());
+        editor.follow();
+        assert_eq!(editor.saving.as_deref(), Some("half a na"), "what is being typed stays");
+        core.load_preset(&PresetId::Factory(3)).unwrap();
+        editor.follow();
+        assert_eq!(editor.saving, Some(core.name().0));
+        core.shutdown();
+    }
 
     #[test]
     fn the_regions_fill_the_window_without_overlapping() {
