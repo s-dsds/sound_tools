@@ -112,10 +112,12 @@ fn a_loud_key_ducks_the_input_and_no_key_does_not() {
     assert!((level(&y[0][6000..12_000]) + 12.0).abs() < 0.05, "{}", level(&y[0][6000..12_000]));
     // 20 dB over, three quarters of it.
     assert!((level(&y[0][18_000..]) + 27.0).abs() < 0.8, "{}", level(&y[0][18_000..]));
-    // A host that has no cable there.
+    // A host that has no cable there. The last blow is let go first: 15 dB with a release of 120 ms.
     events.clear();
-    let y = play(&mut processor, &x, None, &events, BLOCK);
-    assert!((level(&y[0][18_000..]) + 12.0).abs() < 0.05);
+    let long = [sine(1000.0, -12.0, 72_000), sine(1000.0, -12.0, 72_000)];
+    let y = play(&mut processor, &long, None, &events, BLOCK);
+    assert!(level(&y[0][..2000]) < -20.0, "still held back: {}", level(&y[0][..2000]));
+    assert!((level(&y[0][60_000..]) + 12.0).abs() < 0.01, "{}", level(&y[0][60_000..]));
 }
 
 #[test]
@@ -150,6 +152,46 @@ fn a_state_brings_everything_back() {
     assert_eq!(other.save_state().unwrap(), state);
     assert!(other.load_state(b"{}").is_err());
     assert_eq!(other.save_state().unwrap(), state, "a damaged state changes nothing");
+}
+
+#[test]
+fn the_host_lists_the_presets_of_the_menu_and_each_loads_as_the_engine_has_it() {
+    let mut plugin = load();
+    let listed: Vec<_> = plugin.sounds().iter().map(|s| (s.name.as_str(), s.group.as_str(), s.user)).collect();
+    assert_eq!(listed, presets().iter().map(|p| (p.name, p.group, false)).collect::<Vec<_>>());
+    assert_eq!(plugin.current_sound(), Some(0), "as it is");
+    for (i, p) in presets().iter().enumerate() {
+        // Something else was there before.
+        plugin.set_param(id(WIDTH), 1.7).unwrap();
+        plugin.set_param(id(THRESHOLD), -7.0).unwrap();
+        plugin.poll();
+        plugin.load_sound(i).unwrap();
+        for (k, def) in PARAMS.iter().enumerate() {
+            assert_eq!(plugin.param_value(def.id), Some(p.settings().get(k)), "{}: {}", p.name, def.spec.name);
+        }
+        assert_eq!(plugin.current_sound(), Some(i), "{}", p.name);
+        let notices = plugin.poll();
+        assert!(notices.contains(&Notice::StateDirty) && !notices.contains(&Notice::SoundsChanged), "{notices:?}");
+        // A project knows it too, and an edited one is still the one it was.
+        let mut other = load();
+        plugin.set_param(id(BALANCE), 0.3).unwrap();
+        other.load_state(&plugin.save_state().unwrap()).unwrap();
+        assert_eq!((other.current_sound(), other.param_value(id(BALANCE))), (Some(i), plugin.param_value(id(BALANCE))));
+    }
+    let count = presets().len();
+    assert_eq!(plugin.load_sound(count), Err(Error::UnknownSound(count)));
+}
+
+#[test]
+fn a_preset_chosen_while_it_plays_is_heard_from_the_next_block() {
+    let mut plugin = load();
+    let mut processor = plugin.activate(RATE, BLOCK).unwrap();
+    let x = [sine(1000.0, 0.0, 24_000), sine(1000.0, 0.0, 24_000)];
+    assert!(peak(&play(&mut processor, &x, None, &[], BLOCK)[0]) > 0.99);
+    let place = plugin.sounds().iter().position(|s| s.name == "Nothing but the Limiter").unwrap();
+    plugin.load_sound(place).unwrap();
+    let y = play(&mut processor, &x, None, &[], BLOCK);
+    assert!(peak(&y[0][2000..]) < 0.892 && peak(&y[0][2000..]) > 0.86, "{}", peak(&y[0][2000..]));
 }
 
 #[test]

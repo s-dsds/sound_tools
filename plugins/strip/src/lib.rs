@@ -6,6 +6,7 @@
 //! * [`core`]: state shared between host, audio thread and window.
 //! * [`processor`]: the audio thread.
 //! * [`editor`]: the window.
+//! * [`sounds`]: the presets, for hosts that list them themselves.
 //!
 //! This file is the CLAP face of the plugin: descriptor, ports, latency, parameters and state. The sound is
 //! in `crates/strip-engine`.
@@ -14,6 +15,7 @@ pub mod core;
 pub mod editor;
 pub mod params;
 pub mod processor;
+mod sounds;
 pub mod state;
 
 use crate::core::Core;
@@ -23,12 +25,15 @@ use clack_extensions::audio_ports::{
 };
 use clack_extensions::gui::PluginGui;
 use clack_extensions::latency::{PluginLatency, PluginLatencyImpl};
-use clack_extensions::params::{HostParams, ParamDisplayWriter, ParamInfoWriter, PluginMainThreadParams, PluginParams};
-use clack_extensions::state::{PluginState, PluginStateImpl};
+use clack_extensions::params::{
+    HostParams, ParamDisplayWriter, ParamInfoWriter, ParamRescanFlags, PluginMainThreadParams, PluginParams,
+};
+use clack_extensions::state::{HostState, PluginState, PluginStateImpl};
 use clack_plugin::plugin::features::{AUDIO_EFFECT, COMPRESSOR, EQUALIZER, LIMITER, MASTERING, MIXING, STEREO};
 use clack_plugin::prelude::*;
 use clack_plugin::stream::{InputStream, OutputStream};
 use plugin_kit::gui::Gui;
+use plugin_kit::sounds::{PluginSounds, Shelf, SoundsAsPresets};
 use std::ffi::CStr;
 use std::io::{Read, Write};
 use std::sync::Arc;
@@ -55,7 +60,9 @@ impl Plugin for StripPlugin {
             .register::<PluginLatency>()
             .register::<PluginParams>()
             .register::<PluginState>()
-            .register::<PluginGui>();
+            .register::<PluginGui>()
+            .register::<PluginSounds>()
+            .register::<SoundsAsPresets>();
     }
 }
 
@@ -75,7 +82,13 @@ impl DefaultPluginFactory for StripPlugin {
         Ok(Shared { host, core: Core::new() })
     }
 
-    fn new_main_thread<'a>(_host: HostMainThreadHandle<'a>, shared: &'a Shared<'a>) -> Result<MainThread<'a>, PluginError> {
+    fn new_main_thread<'a>(host: HostMainThreadHandle<'a>, shared: &'a Shared<'a>) -> Result<MainThread<'a>, PluginError> {
+        // A preset is news for the host (values, the project needs saving); it hears of it in `on_main_thread`.
+        {
+            // SAFETY: as for the notifier below.
+            let host = unsafe { std::mem::transmute::<HostSharedHandle<'a>, HostSharedHandle<'static>>(shared.host) };
+            shared.core.set_main_thread_notifier(Some(Box::new(move || host.request_callback())));
+        }
         // Edits made in the window reach the host through `flush` when audio is not running.
         if let Some(host_params) = shared.host.get_extension::<HostParams>() {
             // SAFETY: only the lifetime changes. The closure is removed by `Core::shutdown`, which
@@ -89,7 +102,7 @@ impl DefaultPluginFactory for StripPlugin {
             core.set_waker(Some(Box::new(move || waker.wake())));
             Editor::new(core)
         });
-        Ok(MainThread { shared, gui })
+        Ok(MainThread { shared, host, gui, shelf: Shelf::default() })
     }
 }
 
@@ -102,12 +115,22 @@ impl<'a> PluginShared<'a> for Shared<'a> {}
 
 pub struct MainThread<'a> {
     shared: &'a Shared<'a>,
+    host: HostMainThreadHandle<'a>,
     gui: Gui<Editor>,
+    shelf: Shelf<usize>,
 }
 
 impl<'a> PluginMainThread<'a, Shared<'a>> for MainThread<'a> {
     fn on_main_thread(&self) {
         self.gui.on_main_thread();
+        if self.shared.core.take_preset_loaded() {
+            if let Some(params) = self.shared.host.get_extension::<HostParams>() {
+                params.rescan(&self.host, ParamRescanFlags::VALUES);
+            }
+            if let Some(state) = self.shared.host.get_extension::<HostState>() {
+                state.mark_dirty(&self.host);
+            }
+        }
     }
 }
 

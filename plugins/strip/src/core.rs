@@ -3,7 +3,7 @@
 
 use crate::{params, state};
 use plugin_kit::{Edit, Edits, Latest, Params};
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use strip_engine::{presets, Preset, Settings, Strip, Telemetry, Watch};
 
@@ -22,6 +22,9 @@ pub struct Core {
     revision: AtomicU64,
     waker: Mutex<Option<Waker>>,
     host_notifier: Mutex<Option<Waker>>,
+    /// A preset was loaded and the host has not been told.
+    preset_loaded: AtomicBool,
+    main_thread_notifier: Mutex<Option<Waker>>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -41,6 +44,8 @@ impl Core {
             revision: AtomicU64::new(0),
             waker: Mutex::new(None),
             host_notifier: Mutex::new(None),
+            preset_loaded: AtomicBool::new(false),
+            main_thread_notifier: Mutex::new(None),
         })
     }
 
@@ -55,16 +60,24 @@ impl Core {
         (name, same)
     }
 
-    /// Takes all settings from a preset, and tells the host about each that changes.
+    /// Takes all settings from a preset. The host reads the values anew: these are no moves of a hand that it
+    /// should write down one by one.
     pub fn load_preset(&self, preset: &Preset) {
         let settings = preset.settings();
         for i in 0..self.params.len() {
-            if self.params.get(i) as f32 != settings.values()[i] {
-                self.param_set(i, settings.get(i));
-            }
+            self.params.set(i, settings.get(i));
         }
         preset.name.clone_into(&mut lock(&self.preset));
+        self.preset_loaded.store(true, Ordering::Release);
+        if let Some(notify) = lock(&self.main_thread_notifier).as_ref() {
+            notify();
+        }
         self.touch();
+    }
+
+    /// Whether a preset was loaded since this was last asked.
+    pub fn take_preset_loaded(&self) -> bool {
+        self.preset_loaded.swap(false, Ordering::AcqRel)
     }
 
     pub fn save_state(&self) -> Vec<u8> {
@@ -122,6 +135,11 @@ impl Core {
         *lock(&self.host_notifier) = notifier;
     }
 
+    /// Called (from any thread) when the host's main thread has something to do, see [`Self::take_preset_loaded`].
+    pub fn set_main_thread_notifier(&self, notifier: Option<Waker>) {
+        *lock(&self.main_thread_notifier) = notifier;
+    }
+
     /// A parameter change made in the window: applies it and reports it to the host.
     pub fn param_edit(&self, index: usize, edit: Edit) {
         self.edits.push(&self.params, index, edit);
@@ -141,6 +159,7 @@ impl Core {
     pub fn shutdown(&self) {
         self.set_waker(None);
         self.set_host_notifier(None);
+        self.set_main_thread_notifier(None);
     }
 }
 
@@ -156,6 +175,7 @@ mod tests {
         let preset = strip_engine::presets::find("Dub Master").unwrap();
         core.load_preset(preset);
         assert_eq!((core.settings(), core.preset()), (preset.settings(), ("Dub Master".to_owned(), true)));
+        assert!(core.take_preset_loaded() && !core.take_preset_loaded(), "said once");
         core.param_set(WIDTH, 0.5);
         assert_eq!(core.preset(), ("Dub Master".to_owned(), false));
 
