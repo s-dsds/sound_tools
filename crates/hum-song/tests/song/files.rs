@@ -117,7 +117,7 @@ fn missing_fields_get_their_usual_values() {
         "lanes": [{"id": 4, "clips": [{"id": 5, "length": 4, "content": {"pattern": {"pattern": 3}}}]}],
         "samples": [{"id": 6, "file": "a.wav"}],
         "next_id": 7}"#;
-    let Loaded { song, repairs } = read(text);
+    let Loaded { song, repairs, .. } = read(text);
     assert_eq!(repairs.iter().map(|problem| problem.kind).collect::<Vec<_>>(), [ProblemKind::BuiltIn; 3], "{repairs:?}");
     let param = &song.machine(MachineId(1)).unwrap().params[0];
     assert_eq!((param.name.as_str(), param.max, param.value, param.automatable), ("Parameter 4", 1.0, 0.5, true));
@@ -128,7 +128,7 @@ fn missing_fields_get_their_usual_values() {
 }
 
 #[test]
-fn a_file_that_is_no_song_or_from_later_is_refused() {
+fn a_file_that_is_no_song_or_cannot_be_understood_is_refused() {
     let error = |text: &str| from_text(text, None).unwrap_err();
     assert!(matches!(error("RIFF...."), FileError::NotASong(_)));
     assert!(matches!(error("{\"title\": \"x\"}"), FileError::NotASong(_)));
@@ -136,7 +136,42 @@ fn a_file_that_is_no_song_or_from_later_is_refused() {
     assert!(matches!(error("{\"format\": 0}"), FileError::NotASong(_)));
     // Even if nothing else in it can be understood.
     assert!(matches!(error("{\"format\": 2, \"machines\": 5}"), FileError::TooNew { format: 2 }));
-    assert!(matches!(error("{\"format\": 99999999999}"), FileError::TooNew { .. }));
+    assert!(matches!(error("{\"format\": 99999999999, \"lpb\": \"four\"}"), FileError::TooNew { format: u32::MAX }));
+}
+
+#[test]
+fn what_no_part_of_a_song_asks_for_is_counted_and_the_first_is_named() {
+    for song in [Song::new(), small().song, rich()] {
+        assert_eq!(read(&to_text(&song, None)).unknown, Unknown::default(), "what this Hum writes it knows");
+    }
+    let text = to_text(&small().song, None);
+    let with = |after: &str, more: &str| {
+        assert!(text.contains(after), "{after}");
+        text.replacen(after, &format!("{after}{more}"), 1)
+    };
+    for (after, more, place) in [
+        ("{", "\"mood\": {\"title\": [1, 2]}, ", "\"mood\""),
+        ("{\"id\": 1, \"name\": \"Tempo\", ", "\"mutted\": true, ", "\"mutted\" in machines 1, params 2"),
+        ("{\"audio\": {", "\"gian\": 0.5, ", "\"gian\" in cables 1, kind"),
+        ("{\"param\": {", "\"curve\": null, ", "\"curve\" in patterns 1, tracks 1, columns 3"),
+        ("{\"id\": 7, ", "\"color\": 3, ", "\"color\" in lanes 1, clips 1"),
+    ] {
+        let loaded = read(&with(after, more));
+        assert_eq!(loaded.unknown, Unknown { keys: 1, first: Some(place.to_owned()), format: None });
+        assert_eq!((loaded.song, loaded.repairs), (small().song, vec![]), "all else is as it was");
+    }
+    let two = with("{", "\"mood\": 1, ").replacen("\"next_id\"", "\"one\\nmore\": 2, \"next_id\"", 1);
+    let unknown = read(&two).unknown;
+    assert_eq!(unknown.to_string(), "2 keys of the file are not known here (the first: \"mood\")");
+}
+
+#[test]
+fn a_song_of_a_later_format_opens_if_it_can_be_read_and_the_format_is_told() {
+    let text = to_text(&small().song, None).replacen("\"format\": 1", "\"format\": 2, \"mood\": 1", 1);
+    let loaded = read(&text);
+    assert_eq!((loaded.song.format, &loaded.unknown.format), (FORMAT, &Some(2)));
+    let told = "the file was written by a newer Hum (format 2, this one knows 1); 1 key of the file is not known here: \"mood\"";
+    assert_eq!(loaded.unknown.to_string(), told);
 }
 
 #[test]
