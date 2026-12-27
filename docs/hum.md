@@ -128,7 +128,11 @@ The song has a pool of sounds. This screen shows one of them and changes it. Eve
 | Alt+T, Alt+Shift+T, Ctrl+Shift+T | Speed, pitch at the same length, length at the same pitch |
 | Alt+X, Alt+Shift+X | Repair the selection as a click; find clicks |
 | Ctrl+L, Ctrl+U, Alt+V | Loop the selection, find a good end, crossfade the loop |
-| Ctrl+H, Ctrl+Shift+H, Insert | Slice by hits, evenly, at the cursor |
+| Ctrl+H, Ctrl+Shift+H, Insert | Slice by hits, evenly, at the cursor; the mouse moves a slice by its line or its number |
+| 1 to 9, 0 | Hear one of the first ten slices; with Shift the next ten |
+| Alt+1 | A new instrument that plays the sample: its slices on keys of their own, or the whole of it on all keys |
+| Alt+5 | One more layer of the instrument in hand, if that is a sampler |
+| Alt+2, Alt+3 | A pattern that plays the slices in order; each slice a sample of its own |
 | Ctrl+P | Process through a machine |
 
 ### Arrangement (F11)
@@ -207,7 +211,7 @@ A script is a text of such calls, and a whole song can be made by one. [crates/h
 is a short one that makes four bars of double bass, looks at the numbers and renders a file:
 
 ```sh
-hum run first.hum.txt --save first     # makes the folder first with the song in it, and renders/first.wav
+hum run first.hum.txt --save first     # makes the folder first with the song in it, and first/renders/first.wav
 hum run louder.txt --song first --save first
 ```
 
@@ -216,8 +220,10 @@ hum run louder.txt --song first --save first
 - `@expect WORDS` stops the script if the answer before it does not have these words in it.
 - Every call is printed with its answer, the same one that an assistant would get. The first call that is refused stops
   the script; with `--keep-going` it goes on, and Hum still ends with 1. `--quiet` prints only what went wrong.
-- Paths count from the song's folder, or from the script's folder as long as the song has no file. A script may save by
-  itself with `@song_save path=NAME`.
+- With `--save FOLDER` the song belongs into that folder from the first call on: what the script renders goes to
+  `FOLDER/renders`, and the song is saved at the end. `--renders FOLDER` sends the renders somewhere else.
+- Without `--save`, paths count from the song's folder, or from the script's folder as long as the song has no file. A
+  script may save by itself with `@song_save path=NAME`.
 - `hum run -` reads the script from standard input.
 
 ### hum render
@@ -249,3 +255,20 @@ Draws a screen of the program as a picture, after pressing the keys. The song on
 
 What an assistant's program starts to reach the Hum that is running. You never start it yourself:
 [hum-assistants.md](hum-assistants.md) says how to set it up.
+
+## What is not there yet
+
+- **Nobody has heard it.** Sound has only been played into the `null` device, and as silence into the default output.
+- **Real-time priority** for the audio thread is asked for the plain way only, which works where your user has an
+  `rtprio` limit (`/etc/security/limits.d`). Desktop systems also grant it through RealtimeKit; Hum does not ask there.
+  Without either, sound may drop out when the computer is busy.
+- **A plugin that crashes takes Hum down.** Plugins run inside the program; only the look into a new plugin file is made
+  by a process of its own.
+- **Only CLAP plugins.** No other plugin format is hosted, and the machines of the old modular trackers cannot be loaded.
+  [design/reference/compat.md](design/reference/compat.md) holds the research.
+- **No piano roll.**
+- **No control machines** such as a slow oscillator or an envelope follower. Parameters are moved by macro knobs, pattern
+  columns, drawn envelopes and controllers from outside.
+- **Long work holds the window.** A render says how far it is and Esc gives it up, but nothing else can be done
+  meanwhile. A measurement that an assistant asks for holds it too, without saying so.
+- **No automatic saving.** A song with changes that were not saved is rescued only when the window is lost.

@@ -3,7 +3,7 @@
 use super::*;
 use crate::pool::stage::frames_of;
 use hum_link::{Point, Render};
-use hum_song::{Builder, MachineId, MachineKind, Song, TrackSpec};
+use hum_song::{Builder, EnvTarget, MachineId, MachineKind, Song, TrackSpec};
 
 const LEVEL: f64 = -20.0;
 
@@ -30,6 +30,14 @@ fn player(render: &Render) -> Sound {
     };
     let frames = frames_of(render);
     let mut out = vec![0.0f32; frames];
+    // Behind a cable its drawn gain counts.
+    let drawn = |beat: f64| match render.point {
+        Point::Cable(cable) => {
+            let envelope = song.lanes.iter().flat_map(|lane| &lane.envelopes).find(|one| one.target == EnvTarget::CableGain(cable));
+            envelope.and_then(|envelope| hum_song::value_at(&envelope.points, beat)).map_or(1.0, crate::text::points::gain_of)
+        }
+        _ => 1.0,
+    };
     let beat = 60.0 / song.tempo() * RATE;
     for machine in song.machines.iter().filter(|m| !m.muted && crate::measure::parts::reaches(song, m.id, end)) {
         let (hz, db) = tone(&machine.name);
@@ -37,7 +45,8 @@ fn player(render: &Render) -> Sound {
             let peak = 10f64.powf(db / 20.0);
             let range = ((from - render.from).max(0.0) * beat) as usize..(((to - render.from).max(0.0) * beat) as usize).min(frames);
             for i in range {
-                out[i] += (peak * (std::f64::consts::TAU * hz * i as f64 / RATE).sin()) as f32;
+                let gain = drawn(render.from + i as f64 / beat);
+                out[i] += (gain * peak * (std::f64::consts::TAU * hz * i as f64 / RATE).sin()) as f32;
             }
         }
     }
@@ -123,6 +132,82 @@ fn a_mix_that_was_turned_is_measured_again_without_playing_its_machines_again() 
     let after = line(&call(&mut ws, "measure", json!({"each": "machine"})));
     assert_eq!(stage(&mut ws).rendered.len(), 5, "the whole again, the machines from memory");
     assert_ne!(before, after, "its new gain is counted");
+}
+
+#[test]
+fn a_machine_whose_cable_is_drawn_is_told_as_loud_as_it_is_drawn() {
+    let folder = Folder::new();
+    let mut song = song_with(&["Drums", "Bass", "Pad"]);
+    let cable = song.cables[2].id;
+    song.set_cable_gain(cable, 0.0).unwrap();
+    let mut ws = listening(&folder, song);
+    let line = |text: &str| text.lines().find(|line| line.trim_start().starts_with("Pad") && !line.contains("different: ")).unwrap().to_owned();
+    call(&mut ws, "automation_write", json!({"target": "Pad -> Master", "points": "b1=off hold b11=0dB hold"}));
+    let text = call(&mut ws, "measure", json!({"each": "machine", "from": "bar 9", "to": "bar 13"}));
+    assert!(line(&text).contains(" -20.2 LUFS  peak  -20.0 dB"), "{text}");
+    let picture = line(&text).split('|').nth(1).unwrap().to_owned();
+    assert!(picture.starts_with('·') && picture.ends_with('█'), "{text}");
+    let text = call(&mut ws, "measure", json!({"each": "machine", "from": "bar 9", "to": "bar 11"}));
+    assert!(line(&text).contains("silent") && text.contains("- Pad: its cable is shut here"), "{text}");
+}
+
+#[test]
+fn a_bus_whose_machines_are_muted_on_purpose_is_no_fault() {
+    let folder = Folder::new();
+    let mut ws = listening(&folder, song_with(&["Drums", "Bass", "Pad"]));
+    let template = ws.link().template("clap", "test.echo").unwrap();
+    ws.edit("Bus", |song| {
+        let bus = song.add_plugin("Room", template.plugin, template.ports, template.params, (0, 0))?;
+        let pad = song.machines[3].id;
+        song.connect_audio(pad, bus)?;
+        song.connect_audio(bus, song.master_id())?;
+        song.machine_mut(pad).unwrap().muted = true;
+        Ok(())
+    })
+    .unwrap();
+    let text = call(&mut ws, "measure", json!({"each": "machine"}));
+    assert!(text.contains("  Room   silent: Pad muted") && !text.contains("- Room") && text.contains("  muted: Pad"), "{text}");
+    let text = call(&mut ws, "measure", json!({"what": "Room"}));
+    assert!(text.contains("what goes into \"Room\" is muted: Pad"), "{text}");
+}
+
+#[test]
+fn a_steady_tone_is_drawn_without_gaps_however_short_the_marks_are() {
+    let folder = Folder::new();
+    let mut song = song_with(&["Drums"]);
+    let tempo = hum_song::ParamTarget { machine: song.master_id(), param: hum_song::MASTER_TEMPO };
+    song.set_param(tempo, 172.0).unwrap();
+    let mut ws = listening(&folder, song);
+    let text = call(&mut ws, "measure", json!({"from": "bar 2", "to": "bar 4"}));
+    assert!(text.contains(&format!("|{}| a mark is a quarter of a beat", "█".repeat(32))), "{text}");
+}
+
+#[test]
+fn a_file_that_was_rendered_is_measured_by_its_sections_without_rendering() {
+    let folder = Folder::new();
+    let mut ws = listening(&folder, song_with(&["Drums", "Bass", "Pad"]));
+    let fresh = call(&mut ws, "measure", json!({"each": "section", "tail": 4}));
+    call(&mut ws, "render", json!({"file": "mix.wav", "format": "wav32f"}));
+    let count = stage(&mut ws).rendered.len();
+    let told = call(&mut ws, "measure", json!({"file": "mix.wav", "each": "section"}));
+    let path = folder.join("renders/mix.wav");
+    let note = format!("read from {}, not rendered again\n", path.display());
+    assert!(told.contains(&note), "{told}");
+    assert_eq!(told.replace(&note, ""), fresh, "the same as a render says");
+    let part = call(&mut ws, "measure", json!({"file": "mix", "from": "bar 9", "to": "bar 13"}));
+    assert!(part.starts_with("Song \"First Light\", bar 9 to bar 13, 8.00 s\n") && !part.contains("mostly"), "{part}");
+    assert_eq!(stage(&mut ws).rendered.len(), count, "nothing was rendered");
+
+    call(&mut ws, "render", json!({"file": "part.wav", "from": "bar 9", "to": "bar 13"}));
+    let alone = call(&mut ws, "measure", json!({"file": "part.wav"}));
+    assert!(alone.contains("8.00 s, 48000 Hz, stereo") && alone.contains("shorter than the song: give \"from\"") && alone.contains("LUFS"), "{alone}");
+    let part = call(&mut ws, "measure", json!({"file": "part.wav", "from": "bar 9", "to": "bar 13"}));
+    assert!(part.starts_with("Song \"First Light\", bar 9 to bar 13, 8.00 s\n"), "{part}");
+    assert!(refused(&mut ws, "measure", json!({"file": "part.wav", "from": "bar 1", "to": "bar 13"})).contains("rendered with"));
+    assert!(refused(&mut ws, "measure", json!({"file": "none.wav"})).contains("There is no file"));
+    assert!(refused(&mut ws, "measure", json!({"file": "mix.wav", "each": "machine"})).contains("one by one"));
+    assert!(refused(&mut ws, "measure", json!({"file": "mix.wav", "at": "Bass"})).contains("\"from\" and \"to\""));
+    assert!(refused(&mut ws, "measure", json!({"file": "/etc/hostname"})).contains("not to"));
 }
 
 #[test]

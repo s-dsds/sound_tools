@@ -1,6 +1,7 @@
 //! What of a song is worth listening to by itself: its sections, its machines, and one machine without the rest.
 
-use hum_song::{CableKind, ClipContent, MachineId, MachineKind, Song};
+use crate::text::points::gain_of;
+use hum_song::{value_at, Cable, CableId, CableKind, ClipContent, EnvTarget, MachineId, MachineKind, Song};
 
 /// More sections than this are no help.
 const MOST: usize = 40;
@@ -119,6 +120,61 @@ pub fn alone(song: &Song, machine: MachineId) -> Song {
     small
 }
 
+/// The song with a cable as the only way out of its machine, into the master: what is behind it need not be there to
+/// hear what it carries.
+pub fn cable_alone(song: &Song, id: CableId) -> Song {
+    let Some(from) = song.cable(id).map(|cable| cable.from) else { return song.clone() };
+    let mut small = song.clone();
+    let others: Vec<CableId> = song.cables_out_of(from).map(|cable| cable.id).filter(|other| *other != id).collect();
+    for other in others {
+        let _ = small.disconnect(other);
+    }
+    let master = small.master_id();
+    for cable in small.cables.iter_mut().filter(|cable| cable.id == id) {
+        cable.to = master;
+        if let CableKind::Audio { to_port, .. } = &mut cable.kind {
+            *to_port = 0;
+        }
+    }
+    alone(&small, from)
+}
+
+/// The gain of a cable as an envelope draws it between two beats: the root of its mean power. None if none does.
+fn drawn_gain(song: &Song, cable: &Cable, from: f64, to: f64) -> Option<f64> {
+    const PLACES: u32 = 512;
+    let lanes = song.lanes.iter().filter(|lane| song.lane_sounds(lane));
+    let envelope = lanes.flat_map(|lane| &lane.envelopes).find(|one| one.target == EnvTarget::CableGain(cable.id) && !one.points.is_empty())?;
+    let gain = |k: u32| value_at(&envelope.points, from + (to - from) * (f64::from(k) + 0.5) / f64::from(PLACES)).map_or(0.0, gain_of);
+    Some(((0..PLACES).map(|k| gain(k).powi(2)).sum::<f64>() / f64::from(PLACES)).sqrt())
+}
+
+/// Why no sound can come into a machine: the muted ones that it all comes from. None if something else feeds it, or
+/// nothing at all.
+pub fn muted_before(song: &Song, machine: MachineId) -> Option<Vec<String>> {
+    let into = |id: MachineId| song.cables_into(id).filter(|cable| !cable.muted && matches!(cable.kind, CableKind::Audio { .. })).map(|cable| cable.from);
+    let mut open: Vec<MachineId> = into(machine).collect();
+    let (mut seen, mut names) = (open.clone(), Vec::new());
+    while let Some(id) = open.pop() {
+        let of = song.machine(id)?;
+        if of.muted {
+            names.push(of.name.clone());
+            continue;
+        }
+        let new: Vec<MachineId> = into(id).collect();
+        if new.is_empty() {
+            return None;
+        }
+        for id in new.into_iter().filter(|id| *id != machine) {
+            if !seen.contains(&id) {
+                seen.push(id);
+                open.push(id);
+            }
+        }
+    }
+    names.sort();
+    (!names.is_empty()).then_some(names)
+}
+
 /// How a machine takes part in the mix.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Voice {
@@ -127,6 +183,8 @@ pub struct Voice {
     pub name: String,
     /// The gain of the loudest cable that takes its sound away, in dB; None if no cable does, or all are muted.
     pub gain: Option<f64>,
+    /// That cable, if its gain is drawn over the song: then no single number says how loud the machine is behind it.
+    pub drawn: Option<CableId>,
     /// It makes sound of its own: nothing goes into it.
     pub source: bool,
     /// Straight into the master.
@@ -134,17 +192,21 @@ pub struct Voice {
     pub muted: bool,
 }
 
-/// Every output of a machine from which sound can come, in the order of the song; without the master.
-pub fn voices(song: &Song) -> Vec<Voice> {
+/// Every output of a machine from which sound can come, in the order of the song; without the master. `span` is the
+/// part of the song that is asked about, in beats; a pattern alone has none, and hears nothing of what is drawn.
+pub fn voices(song: &Song, span: Option<(f64, f64)>) -> Vec<Voice> {
     let mut found = Vec::new();
     for machine in song.machines.iter().filter(|machine| machine.kind != MachineKind::Master) {
         for (port, output) in machine.ports.audio_out.iter().enumerate().take(64) {
-            let (mut gain, mut direct): (Option<f64>, bool) = (None, false);
+            let (mut gain, mut drawn, mut direct): (Option<f64>, Option<CableId>, bool) = (None, None, false);
             for cable in song.cables_out_of(machine.id).filter(|cable| !cable.muted) {
                 if let CableKind::Audio { from_port, gain: linear, .. } = cable.kind {
                     if usize::from(from_port) == port {
-                        let db = 20.0 * f64::from(linear).max(1e-6).log10();
-                        gain = Some(gain.map_or(db, |gain| gain.max(db)));
+                        let curve = span.and_then(|(from, to)| drawn_gain(song, cable, from, to));
+                        let db = 20.0 * curve.unwrap_or(f64::from(linear.abs())).max(1e-6).log10();
+                        if gain.is_none_or(|gain| db > gain) {
+                            (gain, drawn) = (Some(db), curve.map(|_| cable.id));
+                        }
                         direct |= cable.to == song.master_id();
                     }
                 }
@@ -154,7 +216,7 @@ pub fn voices(song: &Song) -> Vec<Voice> {
             }
             let source = !song.cables_into(machine.id).any(|cable| matches!(cable.kind, CableKind::Audio { .. }));
             let name = if port == 0 { machine.name.clone() } else { format!("{}:{output}", machine.name) };
-            found.push(Voice { machine: machine.id, port: port as u16, name, gain, source, direct, muted: machine.muted });
+            found.push(Voice { machine: machine.id, port: port as u16, name, gain, drawn, source, direct, muted: machine.muted });
         }
     }
     found
@@ -220,11 +282,47 @@ mod tests {
         let (drums, room) = (b.synth("Drums", &[]), b.effect("Room", &[]));
         let cable = b.through(drums, room);
         b.song.set_cable_gain(cable, 0.5).unwrap();
-        let of = voices(&b.song);
+        let of = voices(&b.song, None);
         assert_eq!((of[0].name.as_str(), of[0].source, of[0].direct), ("Drums", true, false));
         assert!((of[0].gain.unwrap() + 6.02).abs() < 0.01, "{:?}", of[0]);
         assert_eq!((of[1].name.as_str(), of[1].source, of[1].direct, of[1].gain), ("Room", false, true, Some(0.0)));
         b.song.mute_cable(cable, true).unwrap();
-        assert_eq!(voices(&b.song)[0].gain, None);
+        assert_eq!(voices(&b.song, None)[0].gain, None);
+    }
+
+    #[test]
+    fn a_cable_that_is_drawn_counts_as_it_is_drawn() {
+        let mut b = Builder::new("", 125.0);
+        let (lead, room) = (b.synth("Lead", &[]), b.effect("Room", &[]));
+        let send = b.song.connect_audio(lead, room).unwrap();
+        let main = b.song.cables_out_of(lead).find(|cable| cable.to != room).unwrap().id;
+        b.song.set_cable_gain(main, 0.0).unwrap();
+        b.song.set_cable_gain(send, 0.1).unwrap();
+        let lane = b.lane("Draw");
+        let envelope = b.song.add_envelope(lane, EnvTarget::CableGain(main)).unwrap();
+        let point = |at, value| hum_song::Point { at, value, shape: hum_song::Shape::Hold };
+        b.song.lane_mut(lane).unwrap().envelopes.iter_mut().find(|one| one.id == envelope).unwrap().points = vec![point(0.0, 0.0), point(8.0, 0.5)];
+        let of = |from, to| voices(&b.song, Some((from, to))).remove(0);
+        assert_eq!((of(8.0, 16.0).drawn, of(8.0, 16.0).gain), (Some(main), Some(0.0)));
+        assert!((of(0.0, 16.0).gain.unwrap() + 3.01).abs() < 0.01, "open for half of the time");
+        assert_eq!(of(0.0, 8.0).drawn, None, "shut all the time: the send is the louder way out");
+        let small = cable_alone(&b.song, main);
+        assert_eq!((small.machines.len(), small.cables.len(), small.cables[0].id), (2, 1, main));
+        assert_eq!(small.lanes, b.song.lanes, "with its envelope");
+    }
+
+    #[test]
+    fn a_bus_is_silent_because_all_that_feeds_it_is_muted() {
+        let mut b = Builder::new("", 125.0);
+        let (kick, hat, bus, desk) = (b.synth("Kick", &[]), b.synth("Hat", &[]), b.effect("Bus", &[]), b.effect("Desk", &[]));
+        b.through(kick, bus);
+        b.through(hat, bus);
+        b.through(bus, desk);
+        assert_eq!(muted_before(&b.song, desk), None);
+        b.song.machine_mut(kick).unwrap().muted = true;
+        assert_eq!(muted_before(&b.song, desk), None, "the hat still plays");
+        b.song.machine_mut(hat).unwrap().muted = true;
+        assert_eq!(muted_before(&b.song, desk), Some(vec!["Hat".into(), "Kick".into()]));
+        assert_eq!(muted_before(&b.song, kick), None, "nothing feeds it");
     }
 }

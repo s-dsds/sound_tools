@@ -48,11 +48,11 @@ pub(super) fn whole_path(ws: &Workspace, path: &str) -> Result<PathBuf, String> 
     if path.is_absolute() {
         return Ok(path.to_owned());
     }
-    let base = ws.folder().map(Path::to_owned).or_else(|| ws.places.songs.clone());
+    let base = ws.file().and_then(Path::parent).map(Path::to_owned).or_else(|| ws.places.songs.clone());
     base.map(|base| base.join(path)).ok_or_else(|| "The open song has no folder yet, so give a whole path that begins with /.".to_owned())
 }
 
-fn open_run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
+pub(super) fn open_run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
     let args = Args::new(arguments, &["path", "discard"])?;
     let path = args.text("path")?.filter(|path| !path.is_empty()).map(|path| whole_path(ws, path)).transpose()?;
     if ws.is_dirty() && args.flag("discard")? != Some(true) {
@@ -63,8 +63,11 @@ fn open_run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
         new(ws);
         return Ok(Reply::text("An empty song is open: a master at 125 beats per minute and nothing else."));
     };
+    // A song that is only going to have a folder is read from where it came from.
+    let elsewhere = args.text("path")?.into_iter().flat_map(|name| ws.folder().into_iter().chain(ws.places.songs.as_deref()).map(move |base| base.join(name)));
+    let all: Vec<PathBuf> = std::iter::once(path.clone()).chain(elsewhere).flat_map(|path| [path.clone(), song_file(&path)]).collect();
     // The name may have been given without its ending.
-    let path = if path.exists() { path } else { song_file(&path) };
+    let path = all.into_iter().find(|path| path.exists()).unwrap_or_else(|| song_file(&path));
     let opened = open(ws, &path)?;
     let song = ws.song();
     let mut text = opened.line();
@@ -76,10 +79,10 @@ fn open_run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
     Ok(cut(text, "the other warnings are of the same kind"))
 }
 
-fn save_run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
+pub(super) fn save_run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
     let args = Args::new(arguments, &["path", "overwrite"])?;
     let path = args.text("path")?.filter(|path| !path.is_empty()).map(|path| whole_path(ws, path)).transpose()?;
-    if path.is_none() && ws.path.is_none() {
+    if path.is_none() && ws.file().is_none() {
         return Err("The song was never saved: give a \"path\", like \"dub-one.hum\".".to_owned());
     }
     let path = path.map(|path| song_file(&path));

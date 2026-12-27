@@ -6,6 +6,7 @@
 //! 10-3F = 00-0F
 //! hits Drums:2 D-3 step=2  ..X...X.
 //! line Bass step=2 vol=60  D-3*3 F-3 G-3*4
+//! slices Break step=2  1 2 3 4 | 1 1 7*2
 //! curve Bass.Cutoff 00=20% 3F=80%
 //! ```
 
@@ -14,7 +15,7 @@ use super::grid::{row_name, shown_by_itself};
 use super::head::{needs_four_digits, track_name, voices, At, Columns};
 use super::names::{cut, setting, short, split, unquote, without_comment, words};
 use super::points;
-use super::strokes;
+use super::strokes::{self, Form};
 use super::units::{hex, parse_number, read_row, read_rows};
 use super::value::{Scale, Voice};
 use hum_song::{Column, Curve, Note, NoteCell, ParamCell, Pattern, PatternId, Shape, Shown, Song};
@@ -68,7 +69,7 @@ pub fn lines(text: &str) -> Vec<Line<'_>> {
 }
 
 const FORMS: &str = "A pattern's text has a head (row: Drums | Drums:2 | Bass.Cutoff) with rows under it (0C: C-3 .. 7F | ... | 35%), \
-                     or lines that begin with hits, line, curve, track or show, or repeats like 10-3F = 00-0F.";
+                     or lines that begin with hits, line, slices, curve, track or show, or repeats like 10-3F = 00-0F.";
 
 /// Writes a text into a pattern. After an error the song is half changed: work on a copy.
 pub fn write(song: &mut Song, voice: &mut dyn Voice, id: PatternId, text: &[Line], mode: Mode) -> Result<Written, String> {
@@ -181,8 +182,9 @@ impl Reader<'_> {
         let keyword = first.trim_end_matches(':').to_lowercase();
         match keyword.as_str() {
             "row" | "rows" => self.head(rest.trim_start_matches([':', '|']).trim()),
-            "hits" | "lane" => self.strokes(rest, true),
-            "line" => self.strokes(rest, false),
+            "hits" | "lane" => self.strokes(rest, Form::Hits),
+            "line" => self.strokes(rest, Form::Line),
+            "slices" => self.strokes(rest, Form::Slices),
             "curve" => self.curve(rest),
             "track" => self.track(rest),
             "show" => self.show(rest),
@@ -288,9 +290,9 @@ impl Reader<'_> {
         }
     }
 
-    fn strokes(&mut self, text: &str, hits: bool) -> Result<(), String> {
+    fn strokes(&mut self, text: &str, form: Form) -> Result<(), String> {
         let before = self.touched.len();
-        let made = strokes::read(&mut self.columns, self.voice, text, hits)?;
+        let made = strokes::read(&mut self.columns, self.voice, text, form)?;
         for (at, rows) in made.places {
             // What a line says of its rows is all there is; a second line for the same column adds to the first.
             if !self.touched[..before].contains(&at) {

@@ -22,9 +22,15 @@ pub fn set_tool() -> Tool {
                       Hub -> Bass notes keys=C-3..B-4 transpose=+12\n\
                       Heat.Filter -> Bass.Cutoff 0%=200Hz 75%=1kHz 100%=8kHz\n\
                       Gains are in dB, off is silence, inverted turns the wave over. This is where the loudness of a machine is set. Drums:2 -> Echo takes \
-                      the second output. For one knob that moves many parameters modulation_set is shorter."
+                      the second output. A new cable does not take the old ones away: the answer says who still goes to Master too. For one knob that moves many parameters modulation_set is shorter."
             .into(),
-        schema: changes(json!({"text": {"type": "string", "description": "One cable in a line: From -> To with its settings"}}), &["text"]),
+        schema: changes(
+            json!({
+                "text": {"type": "string", "description": "One cable in a line: From -> To with its settings"},
+                "cables": {"type": "array", "items": {"type": "string"}, "description": "The same as a list: [\"Drums -> Echo gain=-14dB\"]"}
+            }),
+            &[],
+        ),
         effect: Effect::Changes,
         idempotent: true,
         run: run_set,
@@ -41,12 +47,29 @@ fn gain_of(song: &Song, id: CableId) -> Option<f32> {
     song.cable(id).and_then(|cable| if let CableKind::Audio { gain, .. } = cable.kind { Some(gain) } else { None })
 }
 
+/// Who got a new way out here and still has the one to the master beside it, which nobody spoke of: twice as loud if the
+/// new one leads to a bus. As it should be for a send, so it is no warning.
+fn both_ways(song: &Song, new: &[CableId], said: &[CableId]) -> Option<String> {
+    let master = song.master_id();
+    let goes_on = |cable: &&hum_song::Cable| !cable.muted && matches!(cable.kind, CableKind::Audio { to_port: 0, gain, .. } if gain != 0.0);
+    let mut names = Vec::new();
+    for cable in new.iter().filter_map(|&id| song.cable(id)).filter(goes_on).filter(|cable| cable.to != master) {
+        let name = machine_name(song, cable.from);
+        let old = song.cables_out_of(cable.from).filter(goes_on).any(|old| old.to == master && !said.contains(&old.id));
+        if old && !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    let go = if names.len() == 1 { "goes" } else { "go" };
+    (!names.is_empty()).then(|| format!(" {} also still {go} to Master (cable_remove ends that).", list(&names)))
+}
+
 fn run_set(ws: &mut Workspace, value: &Value) -> Result<Reply, String> {
-    let args = Args::new(value, &["text"])?;
-    let text = args.need("text", "\"Drums -> Echo gain=-14dB\"")?;
+    let args = Args::new(value, &["text", "cables"])?;
+    let text = [args.text("text")?.unwrap_or_default(), args.list("cables")?.join("\n")].join("\n");
     change(ws, &args, "Set cables", |ws| {
         ws.edit_linked("Set cables", |song, mut link| {
-            let (mut done, mut ids) = (Vec::new(), Vec::new());
+            let (mut done, mut ids, mut new) = (Vec::new(), Vec::new(), Vec::new());
             for (number, line) in useful(&text) {
                 let old = song.clone();
                 let (id, is_new) = CableLine::read(line).and_then(|line| cable::put(song, &mut link, &line)).map_err(|why| format!("Line {number}: {why}"))?;
@@ -59,12 +82,14 @@ fn run_set(ws: &mut Workspace, value: &Value) -> Result<Reply, String> {
                     _ => name,
                 });
                 ids.push(id);
+                new.extend(is_new.then_some(id));
             }
             if ids.is_empty() {
                 return Err("There is no cable in the text. Write one in a line: Drums -> Echo gain=-14dB".into());
             }
             let state: Vec<_> = song.cables.iter().filter(|cable| ids.contains(&cable.id)).map(|cable| cable::show(song, &mut link, cable)).collect();
-            Ok(Done { what: format!("Cables: {}.", done.join("; ")), warnings: Vec::new(), state: state.join("\n") })
+            let both = both_ways(song, &new, &ids).unwrap_or_default();
+            Ok(Done { what: format!("Cables: {}.{both}", done.join("; ")), warnings: Vec::new(), state: state.join("\n") })
         })
     })
 }
@@ -150,7 +175,8 @@ pub fn modulation_tool() -> Tool {
                       Bass.Cutoff 0%=200Hz 75%=1kHz 100%=8kHz\n\
                       Echo.Mix 0%=0% 100%=60%\n\
                       Bass.Drive 0%=40% 100%=0%\n\
-                      \"Bass.Cutoff remove\" unties one. If there is no machine called Heat, a macro of that name is made with a knob Filter. Move the \
+                      \"Bass.Cutoff remove\" unties one. If there is no machine called Heat, a macro of that name is made with a knob Filter. value says \
+                      where the knob stands now, and the parameters go there; otherwise they stay until it is moved. Move the \
                       knob with value, machine_set, a pattern column Heat.Filter, or automation_write. Answers with a table of what the parameters show."
             .into(),
         schema: changes(
@@ -182,8 +208,9 @@ fn knob(song: &mut Song, raw: &str, made: &mut Vec<String>) -> Result<ParamTarge
     let id = match find::machine(song, &raw[..at]) {
         Ok(id) => id,
         Err(why) => {
+            // A slip of the pen, and not a new macro: something is called nearly so and has that very knob.
             let names: Vec<_> = song.machines.iter().map(|machine| machine_name(song, machine.id)).collect();
-            if !nearest(&machine, &names).is_empty() {
+            if nearest(&machine, &names).iter().any(|near| target(song, &format!("{near}.{}", &raw[at + 1..])).is_ok()) {
                 return Err(why);
             }
             made.push(format!("macro {machine}"));
@@ -224,6 +251,12 @@ fn run_modulation(ws: &mut Workspace, value: &Value) -> Result<Reply, String> {
                 let all = words(line);
                 let count = all.iter().take_while(|word| setting(word).is_none() && !word.eq_ignore_ascii_case("remove") && !word.eq_ignore_ascii_case("direct")).count();
                 let to = all[..count].join(" ");
+                if cut(&to, "->").is_some() {
+                    return Err(format!(
+                        "Line {number}: no knob moves the gain of a cable. Draw it with automation_write target=\"{to}\", or put a machine with a level \
+                         into the cable and tie that level."
+                    ));
+                }
                 let result = if all[count..].iter().any(|word| word.eq_ignore_ascii_case("remove")) {
                     find_cables(song, &format!("{name} -> {to}")).and_then(|ids| {
                         ids.into_iter().try_for_each(|id| song.disconnect(id).map(|_| ()))?;

@@ -5,6 +5,10 @@ use super::instrument_text::describe;
 use super::units::{db, key, Clock};
 use super::{cut, names};
 use crate::deed::sampler::{self, check_count};
+use crate::text::cable::{self, CableLine};
+use crate::text::find::machine_name;
+use crate::text::names::split;
+use crate::text::value::Voice;
 use crate::toolbox::{Effect, Reply, Tool};
 use crate::Workspace;
 use hum_song::{Machine, MachineId, Note, Sample, SampleId, Song};
@@ -19,8 +23,8 @@ const LAYER: [&str; 27] = [
 ];
 const NEW_NOTES: [&str; 4] = ["cut", "continue", "off", "fade"];
 const SCOPES: [&str; 4] = ["key", "layer", "channel", "all"];
-const HEAD: [&str; 13] =
-    ["machine", "rename", "layers", "add", "change", "remove", "kit", "from_key", "pick", "envelopes", "fade_out", "new_note", "scope"];
+const HEAD: [&str; 14] =
+    ["machine", "rename", "to", "layers", "add", "change", "remove", "kit", "from_key", "pick", "envelopes", "fade_out", "new_note", "scope"];
 const PICKS: [&str; 3] = ["all", "turn", "random"];
 const FILTERS: [(&str, FilterKind); 7] = [
     ("off", FilterKind::Off), ("low12", FilterKind::Low12), ("low24", FilterKind::Low24), ("high12", FilterKind::High12),
@@ -39,7 +43,7 @@ pub(super) fn tool() -> Tool {
         title: "Set up a sampler",
         description: "Say what a sampler machine (plugin Layers) plays: up to 16 layers of samples with key and velocity ranges, gain into clipping, \
                       loops, slices on keys, envelopes, and what a new note does to the old one. A name that no machine has makes a new sampler, \
-                      with an instrument number and a cable to the master. Give only what changes. With \"machine\" alone it shows the \
+                      with an instrument number and a cable to the master, or to what \"to\" names. Give only what changes. With \"machine\" alone it shows the \
                       instrument. Its filter, short envelope, glide and so on are ordinary parameters: use machine_set.\n\
                       A drum kit: {\"machine\": \"Kit\", \"kit\": [\"Kick\", \"Snare\", \"Hat\"], \"from_key\": \"C-3\"} puts each on a key of its own.\n\
                       A layer: sample (or wave: sine, triangle, saw, square, noise, kick, click); keys \"C-3\" or \"C-3 to B-4\"; velocity [1, 127]; root \
@@ -57,6 +61,7 @@ pub(super) fn tool() -> Tool {
         schema: json!({"type": "object", "additionalProperties": false, "required": ["machine"], "properties": {
             "machine": {"type": "string", "description": "Name of the sampler; a new one is made if there is none"},
             "rename": {"type": "string"},
+            "to": {"type": ["string", "array"], "items": {"type": "string"}, "description": "For a new one: where its sound goes, \"Bus gain=-3dB, Echo gain=-12dB\", or none"},
             "layers": with("All its layers, in place of those it has"),
             "add": with("More layers"),
             "change": with("Changes to layers, each with \"layer\": its number or name"),
@@ -90,7 +95,7 @@ pub(super) fn numbers(song: &Song, machine: MachineId) -> Vec<u8> {
     song.instruments.iter().filter(|instrument| instrument.machine == machine).map(|instrument| instrument.number).collect()
 }
 
-fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
+pub(super) fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
     let args = Args::new(arguments, &HEAD)?;
     let name = args.need_text("machine", "the name of a sampler, or of a new one")?;
     ws.capture_quietly();
@@ -106,6 +111,11 @@ fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
         return Ok(cut(describe(ws, id), "ask for fewer layers"));
     }
 
+    let to = cables_to(&args)?;
+    if to.is_some() && old.is_some() {
+        return Err(format!("\"to\" is for a new sampler, and \"{}\" is there: change its cables with cable_set and cable_remove.", short(name)));
+    }
+
     let mut state = match &old {
         Some((_, state)) => state.clone(),
         None => State::new(Instrument { name: name.to_owned(), layers: Vec::new(), ..Instrument::default() }),
@@ -118,7 +128,7 @@ fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
     state.instrument.sanitize();
     let new = if old.is_none() { Some(sampler::empty(ws, &short(name))?) } else { None };
     let rename = args.text("rename")?.filter(|name| !name.is_empty()).map(short);
-    let id = ws.edit(if old.is_some() { "Set up sampler" } else { "New sampler" }, |song| {
+    let id = ws.edit_linked(if old.is_some() { "Set up sampler" } else { "New sampler" }, |song, mut link| {
         let id = match (old, new) {
             (Some((id, _)), _) => {
                 sampler::write(song, id, state)?;
@@ -126,7 +136,11 @@ fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
             }
             (None, Some(mut new)) => {
                 new.state = state;
-                sampler::add(song, new)?.machine
+                let id = sampler::add(song, new)?.machine;
+                if let Some(to) = &to {
+                    wire(song, &mut link, id, to)?;
+                }
+                id
             }
             (None, None) => return Err("There is nothing to change.".to_owned()),
         };
@@ -137,6 +151,23 @@ fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
     })?;
     let head = if done.is_empty() { "Changed.".to_owned() } else { format!("{}.", done.join("; ")) };
     Ok(cut(format!("{head}\n\n{}", describe(ws, id)), "call it with \"machine\" alone"))
+}
+
+/// Where the sound of a new sampler goes, a text for each cable; none if nothing is said about it.
+fn cables_to(args: &Args) -> Result<Option<Vec<String>>, String> {
+    let Some(list) = args.list("to") else { return Ok(None) };
+    let texts = list.iter().map(|one| one.as_str().ok_or("\"to\" names machines, like \"Bus gain=-3dB, Echo gain=-12dB\"."));
+    let texts = texts.collect::<Result<Vec<_>, _>>()?;
+    let all = texts.into_iter().flat_map(|text| split(text, ',')).filter(|to| !to.is_empty() && !to.eq_ignore_ascii_case("none"));
+    Ok(Some(all.map(str::to_owned).collect()))
+}
+
+/// These cables in place of the one to the master that a new sampler has.
+fn wire(song: &mut Song, voice: &mut dyn Voice, id: MachineId, to: &[String]) -> Result<(), String> {
+    let first: Vec<_> = song.cables_out_of(id).map(|cable| cable.id).collect();
+    first.into_iter().try_for_each(|cable| song.disconnect(cable).map(|_| ()))?;
+    let name = machine_name(song, id);
+    to.iter().try_for_each(|to| cable::put(song, voice, &CableLine::read(&format!("{name} -> {to}"))?).map(|_| ()))
 }
 
 /// Carries all changes out on a state, and says what they were.

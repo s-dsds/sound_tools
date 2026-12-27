@@ -9,7 +9,7 @@ use crate::text::pattern::column_names;
 use crate::text::units::{count, number};
 use crate::toolbox::{Effect, Reply, Tool};
 use crate::Workspace;
-use hum_song::{ClipContent, Column, PatternId, Song, MAX_ROWS};
+use hum_song::{Block, ClipContent, Column, PatternId, Place, Song, MAX_ROWS};
 use serde_json::{json, Value};
 
 const ACTIONS: [&str; 7] = ["copy", "rename", "resize", "remove", "remove_columns", "mute", "unmute"];
@@ -18,7 +18,8 @@ pub fn tool() -> Tool {
     Tool {
         name: "pattern_manage",
         title: "Copy, rename, resize or remove patterns",
-        description: "Work on a pattern as a whole. copy new_name=\"Beat 2\" (then change the copy with pattern_write), rename new_name=..., resize rows=128 \
+        description: "Work on a pattern as a whole. copy new_name=\"Beat 2\" (then change the copy with pattern_write; \
+                      transpose=+2 moves its notes, those of columns=[\"Lead\"] only if you name some, since drums and slices should stay), rename new_name=..., resize rows=128 \
                       (repeat=true fills the new rows with what is there), remove (its clips in the sequence go too), remove_columns columns=[\"Drums:3\", \
                       \"Bass.Cutoff\"], mute and unmute columns=[\"Hats\"] (whole tracks)."
             .into(),
@@ -29,7 +30,8 @@ pub fn tool() -> Tool {
                 "new_name": {"type": "string", "description": "For copy and rename"},
                 "rows": {"type": "integer", "minimum": 1, "maximum": MAX_ROWS, "description": "For resize, in decimal; also for copy"},
                 "repeat": {"type": "boolean", "default": false, "description": "For resize: new rows repeat the old ones"},
-                "columns": {"type": "array", "items": {"type": "string"}, "description": "For remove_columns, mute and unmute"}
+                "transpose": {"type": "string", "description": "For copy: semitones, \"+2\" or \"-12\""},
+                "columns": {"type": "array", "items": {"type": "string"}, "description": "For remove_columns, mute and unmute, and for copy with transpose"}
             }),
             &["action", "pattern"],
         ),
@@ -61,13 +63,20 @@ fn free(song: &Song, id: Option<PatternId>, name: &str) -> Result<String, String
 }
 
 fn run(ws: &mut Workspace, value: &Value) -> Result<Reply, String> {
-    let args = Args::new(value, &["action", "pattern", "new_name", "rows", "repeat", "columns"])?;
+    let args = Args::new(value, &["action", "pattern", "new_name", "rows", "repeat", "columns", "transpose"])?;
     args.need("action", "copy")?;
     let action = args.choice("action", &ACTIONS, "copy")?;
     let raw = args.need("pattern", "Beat")?;
     let rows = args.whole("rows", 1, MAX_ROWS)?;
     let repeat = args.flag("repeat")?.unwrap_or(false);
     let columns = args.list("columns")?;
+    let transpose = args.number("transpose")?;
+    if transpose.is_some_and(|by| by.fract() != 0.0 || by.abs() > 120.0) {
+        return Err("transpose is a whole number of semitones, like +2 or -12.".into());
+    }
+    if transpose.is_some() && action != "copy" {
+        return Err("transpose goes with action=copy. pattern_edit op=transpose moves the notes of a pattern that is there.".into());
+    }
     change(ws, &args, &format!("{action} {raw}"), |ws| {
         ws.edit(action, |song| {
             let id = find::pattern(song, &raw)?;
@@ -84,8 +93,19 @@ fn run(ws: &mut Workspace, value: &Value) -> Result<Reply, String> {
                     if let Some(rows) = rows {
                         resize(song, new, rows, repeat)?;
                     }
+                    let mut moved = String::new();
+                    if let Some(by) = transpose {
+                        let places = if columns.is_empty() { None } else { Some(select_all(song, song.pattern(new).ok_or("the pattern is gone")?, &columns)?) };
+                        song.edit_pattern(new, |pattern| {
+                            let places = places.clone().unwrap_or_else(|| pattern.places());
+                            let last = pattern.rows - 1;
+                            let whole = |(track, column)| Block { first: Place { track, column, row: 0 }, last: Place { track, column, row: last } };
+                            places.into_iter().try_for_each(|place| pattern.transpose_block(whole(place), by as i32))
+                        })?;
+                        moved = format!(", {by:+} semitones");
+                    }
                     shown = Some(new);
-                    format!("Copied {name} to {}.", pattern_name(song, new))
+                    format!("Copied {name} to {}{moved}.", pattern_name(song, new))
                 }
                 "rename" => {
                     let new = free(song, Some(id), &args.need("new_name", "\"Beat 2\"")?)?;

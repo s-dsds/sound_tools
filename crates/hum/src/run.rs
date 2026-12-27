@@ -20,13 +20,15 @@ A script is a text of calls like these, one after the other; what stands below a
     @render file=riff.wav overwrite=true
 
 \"hum tools\" lists the calls, \"hum tools NAME\" explains one, and \"hum call guide\" says how to go about it. Each call is
-printed with its answer. The first one that is refused ends the script. Paths in a script that are not absolute count
-from the folder that the song is in; as long as the song has no file, from the folder that the script is in. Files are
-written over only where the script says so (overwrite=true).",
+printed with its answer. The first one that is refused ends the script. With --save the song belongs into that folder
+from the first call on: its sounds and its folder \"renders\" are made there. Without it, paths that are not absolute
+count from the folder that the song is in, and for a song without a file from the folder that the script is in. Files
+are written over only where the script says so (overwrite=true).",
     words: &[Word { name: "SCRIPT", needed: true, about: "the script; \"-\" reads it from standard input" }],
     options: &[
         SONG,
-        Opt::value("--save", "DIR", "save the song in this folder at the end, over the one that may be there"),
+        Opt::value("--save", "DIR", "save the song in this folder at the end, over the one that may be there; its renders go there too"),
+        Opt::value("--renders", "DIR", "write what the script renders into this folder"),
         Opt::switch("--keep-going", "go on after a call that was refused; Hum still ends with 1, and saves"),
         Opt::switch("--quiet", "print only what went wrong"),
         PLUGINS,
@@ -40,6 +42,12 @@ fn run(args: &Args) -> Result<(), Stop> {
     let (mut text, base) = read(name)?;
     let (keep_going, quiet) = (args.has("--keep-going"), args.has("--quiet"));
     let mut open = pieces::workspace(args, args.path(SONG.name).as_deref(), &base, RATE)?;
+    if let Some(place) = args.path("--save") {
+        open.is_for(&place)?;
+    }
+    if let Some(folder) = args.path("--renders") {
+        open.renders_to(&folder)?;
+    }
     let ws = &mut open.ws;
     let toolbox = Toolbox::new();
     let (mut calls, mut mistakes) = (0, 0);

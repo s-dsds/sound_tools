@@ -2,9 +2,9 @@
 
 use super::args::Args;
 use super::listen::{properties, Listen, ARGS};
-use super::{cut, names};
+use super::{cut, from_file, names};
 use crate::deed::render::{render_song, sound_of};
-use crate::measure::parts::{alone, reaches, sections, sources_of, voices, Section, Voice};
+use crate::measure::parts::{alone, cable_alone, muted_before, reaches, sections, sources_of, voices, Section, Voice};
 use crate::measure::repeats::{bars, count, longest};
 use crate::measure::{words, Question, Report, BANDS, OCTAVES};
 use crate::toolbox::{Effect, Reply, Tool};
@@ -30,6 +30,7 @@ pub(super) fn tool() -> Tool {
     let all = properties.as_object_mut().expect("it was written as an object");
     all.insert("each".into(), json!({"type": "string", "enum": ["none", "machine", "section"], "default": "none",
         "description": "machine: every machine by itself too, which takes a render for each. section: the balance of every section too"}));
+    all.insert("file".into(), json!({"type": "string", "description": "Listen to this file that render has written instead of rendering again, which takes a moment only: \"mix.wav\" in the renders of the song. from and to still name a part of the song"}));
     all.insert("machines".into(), json!({"type": "array", "items": {"type": "string"}, "description": "With each: machine, only these"}));
     all.insert("within".into(), json!({"type": "number", "minimum": 1, "description": "With each: machine, seconds after which no further machine is begun (one always is), for a client that does not wait longer; the answer names those that are left, and the same call again goes on with them"}));
     Tool {
@@ -39,7 +40,8 @@ pub(super) fn tool() -> Tool {
                       the balance of the frequencies, stereo, loudness over time and by section, silences, and warnings in words that say what \
                       to do. Use it after every larger change, since you cannot hear. With \"each\": \"machine\" it also listens to every machine \
                       alone: how loud, which frequencies and notes, when it plays, how many of its bars differ, and which two are in each \
-                      other's way: do this before you call a mix done. Nothing is changed or written.\n\
+                      other's way: do this before you call a mix done. A whole song takes long: render it once, then ask for its parts \
+                      with \"file\". Nothing is changed or written.\n\
                       Good to know: a finished loud track has -14 to -8 LUFS and a true peak below -1 dB; bass is the loudest band in dance music; \
                       correlation below 120 Hz should be near 1.\n\
                       Example: {\"what\": \"song\", \"from\": \"bar 17\", \"to\": \"bar 33\", \"each\": \"machine\"}"
@@ -52,10 +54,19 @@ pub(super) fn tool() -> Tool {
 }
 
 fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
-    let args = Args::new(arguments, &[&ARGS[..], &["each", "machines", "within"]].concat())?;
+    let args = Args::new(arguments, &[&ARGS[..], &["each", "machines", "within", "file"]].concat())?;
     let each = args.word("each", &["none", "machine", "section"])?.unwrap_or("none");
     let until = args.number_in("within", 1.0, 1e6)?.map(|seconds| Instant::now() + Duration::from_secs_f64(seconds));
     ws.capture_quietly();
+    if let Some(file) = args.text("file")?.filter(|file| !file.is_empty()) {
+        if each == "machine" || args.has("machines") {
+            return Err("A file holds the sum of all machines: leave \"file\" out to hear them one by one.".to_owned());
+        }
+        return match from_file::open(ws, &args, file)? {
+            from_file::Heard::Song(listen, sound) => Ok(answer(ws, &listen, sound, each, &[], None)?),
+            from_file::Heard::Alone(text) => Ok(Reply::text(text)),
+        };
+    }
     let listen = Listen::parse(ws.song(), &args, 3.0)?;
     let only = args.list("machines").unwrap_or_default();
     let only = only.iter().map(|name| {
@@ -65,15 +76,20 @@ fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
     let only = only.collect::<Result<Vec<_>, String>>()?;
 
     let sound = listen.sound(ws)?;
+    answer(ws, &listen, sound, if only.is_empty() { each } else { "machine" }, &only, until)
+}
+
+/// All that there is to say about a sound.
+fn answer(ws: &mut Workspace, listen: &Listen, sound: Sound, each: &str, only: &[MachineId], until: Option<Instant>) -> Result<Reply, String> {
     let report = Report::of(&sound);
-    let mut lines = overview(&listen, &report);
-    let mut warnings = warnings(&listen, &report);
+    let mut lines = overview(listen, &report);
+    let mut warnings = warnings(listen, &report);
     if !listen.is_pattern() {
-        lines.extend(by_section(&listen, &report, &sound, each == "section", &mut warnings));
+        lines.extend(by_section(listen, &report, &sound, each == "section", &mut warnings));
     }
     drop(sound);
-    if each == "machine" || !only.is_empty() {
-        lines.extend(by_machine(ws, &listen, &report, &only, until, &mut warnings)?);
+    if each == "machine" {
+        lines.extend(by_machine(ws, listen, &report, only, until, &mut warnings)?);
     } else if listen.point != Point::Master {
         lines.push(format!("partials  {}", report.partials(5)));
     }
@@ -123,7 +139,7 @@ fn over_time(listen: &Listen, report: &Report) -> (String, String) {
         (lines, if each == 0.25 { "a mark is a quarter of a beat".to_owned() } else { format!("a mark is {each} beats") })
     };
     let top = report.loudness.short_term().or(report.loudness.momentary()).unwrap_or(0.0);
-    let levels: Vec<Option<f64>> = lines.windows(2).map(|line| Some(report.loudness.part(line[0], line[1]).plain())).collect();
+    let levels: Vec<Option<f64>> = lines.windows(2).map(|line| Some(report.loudness.plain(line[0], line[1]))).collect();
     (words::chart(&levels, top, STEP), column)
 }
 
@@ -162,6 +178,9 @@ fn why_silent(listen: &Listen) -> String {
         let numbers: Vec<u8> = song.instruments.iter().filter(|instrument| instrument.machine == machine).map(|instrument| instrument.number).collect();
         let played = song.patterns.iter().any(|pattern| numbers.iter().any(|number| pattern.names_instrument(*number)));
         let fed = song.cables_into(machine).next().is_some();
+        if let Some(muted) = muted_before(song, machine).filter(|_| numbers.is_empty()) {
+            return format!("nothing is heard at all: what goes into \"{name}\" is muted: {}", words::list(&muted));
+        }
         return match (fed, numbers.is_empty(), played) {
             (false, true, _) => format!("nothing is heard at all: \"{name}\" has no instrument number, so no pattern can play it"),
             (false, false, false) => format!("nothing is heard at all: no pattern plays instrument {} (\"{name}\")", numbers[0]),
@@ -169,7 +188,7 @@ fn why_silent(listen: &Listen) -> String {
         };
     }
     let master = song.master_id();
-    let reaching = voices(song).into_iter().filter(|voice| voice.source && !voice.muted && reaches(song, voice.machine, master)).count();
+    let reaching = voices(song, None).into_iter().filter(|voice| voice.source && !voice.muted && reaches(song, voice.machine, master)).count();
     match reaching {
         0 => "nothing is heard at all: no machine that makes sound has a cable to the master, or all are muted".to_owned(),
         _ => "nothing is heard at all: look whether the patterns have notes, and tracks their instrument numbers".to_owned(),
@@ -224,6 +243,11 @@ struct Heard {
     loudness: Option<f64>,
 }
 
+/// The gain that is still to be counted to what was heard of a machine, in dB.
+fn still(voice: &Voice) -> f64 {
+    voice.gain.filter(|_| voice.drawn.is_none()).unwrap_or(0.0)
+}
+
 fn by_machine(
     ws: &mut Workspace,
     listen: &Listen,
@@ -233,7 +257,8 @@ fn by_machine(
     warnings: &mut Vec<String>,
 ) -> Result<Vec<String>, String> {
     let song = listen.song.clone();
-    let mut wanted: Vec<Voice> = voices(&song).into_iter().filter(|voice| only.is_empty() || only.contains(&voice.machine)).collect();
+    let span = (!listen.is_pattern()).then_some((listen.from, listen.to));
+    let mut wanted: Vec<Voice> = voices(&song, span).into_iter().filter(|voice| only.is_empty() || only.contains(&voice.machine)).collect();
     let muted: Vec<String> = wanted.iter().filter(|voice| voice.muted && only.is_empty()).map(|voice| voice.name.clone()).collect();
     wanted.retain(|voice| !voice.muted || !only.is_empty());
     let left_out = wanted.len().saturating_sub(MACHINES);
@@ -243,11 +268,12 @@ fn by_machine(
     let mut later: Vec<String> = Vec::new();
     let mut fresh = false;
     for voice in wanted {
-        let mut small = alone(&song, voice.machine);
+        // A gain that is drawn is in the sound, so it is listened to behind the cable.
+        let mut small = voice.drawn.map_or_else(|| alone(&song, voice.machine), |cable| cable_alone(&song, cable));
         if let Some(machine) = small.machine_mut(voice.machine) {
             machine.muted = false;
         }
-        let point = Point::Machine { machine: voice.machine, port: voice.port };
+        let point = voice.drawn.map_or(Point::Machine { machine: voice.machine, port: voice.port }, Point::Cable);
         // Its length is that of the whole song, also if its own last clip is earlier.
         let what = match listen.is_pattern() {
             true => listen.what.clone(),
@@ -269,7 +295,7 @@ fn by_machine(
                 report
             }
         };
-        let loudness = report.loudness.integrated().map(|loudness| loudness + voice.gain.unwrap_or(0.0));
+        let loudness = report.loudness.integrated().map(|loudness| loudness + still(&voice));
         heard.push(Heard { voice, report, loudness });
     }
 
@@ -278,10 +304,11 @@ fn by_machine(
     for one in &heard {
         let name = &one.voice.name;
         if one.report.is_silent() {
-            lines.push(format!("  {name:<width$}  silent"));
+            let muted = muted_before(&song, one.voice.machine).map_or(String::new(), |muted| format!(": {} muted", words::list(&muted)));
+            lines.push(format!("  {name:<width$}  silent{muted}"));
             continue;
         }
-        let peak = one.report.peaks.true_peak_db() + one.voice.gain.unwrap_or(0.0);
+        let peak = one.report.peaks.true_peak_db() + still(&one.voice);
         let feeding = sources_of(&song, one.voice.machine);
         let (written, different) = count(&bars(&song, pattern, listen.from, listen.to, Some(&feeding)));
         let (chart, _) = over_time(listen, &one.report);
@@ -309,6 +336,14 @@ fn machine_warnings(listen: &Listen, mix: &Report, heard: &[Heard]) -> Vec<Strin
     for one in heard {
         let name = &one.voice.name;
         if one.report.is_silent() {
+            // Who muted all that feeds it knows that.
+            if muted_before(song, one.voice.machine).is_some() {
+                continue;
+            }
+            if one.voice.gain.is_some_and(|gain| gain < -60.0) {
+                found.push(format!("{name}: its cable is shut here"));
+                continue;
+            }
             let why = why_silent(&Listen { point: Point::Machine { machine: one.voice.machine, port: one.voice.port }, song: song.clone(), what: listen.what.clone(), note: None, keys: None, ..*listen });
             found.push(format!("{name}: {}", why.trim_start_matches("nothing is heard at all: ")));
             continue;

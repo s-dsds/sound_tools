@@ -105,6 +105,28 @@ pub fn workspace(args: &Args, song: Option<&Path>, base: &Path, rate: u32) -> Re
     Ok(Open { ws, _sounds: sounds })
 }
 
+impl Open {
+    /// The song is going to be saved there at the end: a folder, or a `.hum` file.
+    pub fn is_for(&mut self, place: &Path) -> Result<(), Stop> {
+        let mut file = whole(place)?;
+        if file.extension().is_none_or(|extension| extension != "hum") {
+            file.push(hum_song::FILE_NAME);
+        }
+        self.ws.places.home = Some(file);
+        Ok(())
+    }
+
+    /// Files of the tool `render` go there.
+    pub fn renders_to(&mut self, folder: &Path) -> Result<(), Stop> {
+        self.ws.places.renders = Some(whole(folder)?);
+        Ok(())
+    }
+}
+
+fn whole(path: &Path) -> Result<PathBuf, Stop> {
+    std::path::absolute(path).map_err(|error| Stop::Failed(format!("\"{}\" is no folder: {error}.", path.display())))
+}
+
 /// A folder that is deleted with everything in it when this goes.
 pub struct Scratch(Option<PathBuf>);
 
@@ -120,7 +142,7 @@ impl Drop for Scratch {
 /// Tells the operations their folders. What an unsaved song keeps on disk is worth nothing once the command has
 /// ended, so it lies in a folder of this process, that lives as long as the answer.
 pub fn settle_places(ws: &mut Workspace, base: &Path) -> Result<Scratch, Stop> {
-    let base = std::path::absolute(base).map_err(|error| format!("\"{}\" is no folder: {error}.", base.display()))?;
+    let base = whole(base)?;
     let sounds = cache().map(|cache| cache.join(format!("command-{}", std::process::id())));
     let mut places = Places::default();
     (places.cache, places.samples, places.songs) = (sounds.clone(), vec![base.clone()], Some(base));

@@ -126,6 +126,21 @@ fn patterns_are_copied_renamed_resized_and_removed() {
     let (answer, song) = bench.change("pattern_manage", json!({"action": "copy", "pattern": "Beat", "new_name": "Beat 2"}));
     assert_eq!((song.patterns[1].name.as_str(), &song.patterns[1].tracks), ("Beat 2", &song.patterns[0].tracks));
     assert!(answer.contains("Copied Beat to \"Beat 2\".") && answer.contains("Warning: pattern \"Beat 2\" is not in the sequence"), "{answer}");
+    let keys = |song: &hum_song::Song, name: &str| -> Vec<u8> {
+        let pattern = song.patterns.iter().find(|pattern| pattern.name == name).unwrap();
+        let cells = pattern.tracks.iter().flat_map(|track| &track.columns).filter_map(|column| if let Column::Notes(notes) = column { Some(&notes.cells) } else { None });
+        cells.flatten().filter_map(|cell| if let hum_song::Note::Key(key) = cell.note { Some(key) } else { None }).collect()
+    };
+    let (answer, higher) = bench.change("pattern_manage", json!({"action": "copy", "pattern": "Beat", "new_name": "Up", "transpose": "+2"}));
+    assert!(answer.contains("Copied Beat to Up, +2 semitones."), "{answer}");
+    assert_eq!(keys(&higher, "Up"), keys(&higher, "Beat").iter().map(|key| key + 2).collect::<Vec<_>>());
+    bench.ws.undo();
+    let (_, higher) = bench.change("pattern_manage", json!({"action": "copy", "pattern": "Beat", "new_name": "Up", "transpose": 2, "columns": ["Bass"]}));
+    let moved = keys(&higher, "Up").iter().zip(keys(&higher, "Beat")).filter(|(up, old)| **up == old + 2).count();
+    assert!(moved > 0 && moved < keys(&higher, "Beat").len(), "the drums stay");
+    bench.ws.undo();
+    assert!(bench.refused("pattern_manage", json!({"action": "copy", "pattern": "Beat", "transpose": 120})).contains("leave the range"));
+    assert!(bench.refused("pattern_manage", json!({"action": "rename", "pattern": "Beat", "new_name": "B", "transpose": 2})).contains("pattern_edit"));
     let (_, song) = bench.change("pattern_manage", json!({"action": "rename", "pattern": "beat 2", "new_name": "Other"}));
     assert_eq!(song.patterns[1].name, "Other");
     let (answer, song) = bench.change("pattern_manage", json!({"action": "resize", "pattern": "Fill", "rows": 32, "repeat": true}));

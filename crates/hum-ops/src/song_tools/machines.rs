@@ -113,7 +113,7 @@ pub fn add_tool() -> Tool {
     let first = json!({
         "type": {"type": "string", "description": "Name or id of a plugin, or macro, note_hub, midi_in, tape"},
         "name": {"type": "string", "description": "What to call it in this song: Bass, Echo. The type's name if left out"},
-        "to": {"type": "array", "items": {"type": "string"}, "description": "Where its sound goes, with the cable's settings: [\"Master gain=-6dB\", \"Echo gain=-14dB\"]. [\"Master\"] if left out; [] for nowhere"},
+        "to": {"type": "array", "items": {"type": "string"}, "description": "Where its sound goes, with the cable's settings: [\"Master gain=-6dB\", \"Echo gain=-14dB\"]. [\"Master\"] if left out; none for nowhere"},
         "from": {"type": "array", "items": {"type": "string"}, "description": "For an effect: what goes into it: [\"Drums gain=-12dB\"]"},
         "insert": {"type": "string", "description": "For an effect: put it into this cable: \"Drums -> Master\""}
     });
@@ -124,7 +124,8 @@ pub fn add_tool() -> Tool {
         description: "Add an instrument, an effect or a built-in machine, choose its sound, set parameters and wire it. A machine that makes sound goes to \
                       Master unless \"to\" says otherwise; one that takes notes gets an instrument number and can be used in patterns by its name at \
                       once. Examples: type=Growl name=Bass sound=\"Deep Sub\" to=[\"Master gain=-6dB\"]; type=Dubwise name=Echo from=[\"Drums \
-                      gain=-14dB\"]; type=macro name=Heat knobs=\"Filter, Dirt\". Several at once: text, one machine in a line."
+                      gain=-14dB\"]; type=macro name=Heat knobs=\"Filter, Dirt\". Several at once: text, one machine in a line, with to=\"Bus gain=-3dB, Echo gain=-14dB\" for two \
+                      cables and to=none for no cable."
             .into(),
         schema: changes(with(with(first, shared_properties()), text), &[]),
         effect: Effect::Changes,

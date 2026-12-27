@@ -291,6 +291,11 @@ impl Workspace {
         self.saved = self.song.clone();
     }
 
+    /// The file that whatever is written for the song goes next to: the one it is going to have, or the one it has.
+    pub fn file(&self) -> Option<&Path> {
+        self.places.home.as_deref().or(self.path.as_deref())
+    }
+
     /// Where the song's samples and recordings live: the folder of its file.
     pub fn folder(&self) -> Option<&Path> {
         self.path.as_deref().and_then(Path::parent)

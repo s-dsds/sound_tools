@@ -57,7 +57,7 @@ pub(super) fn tool() -> Tool {
     }
 }
 
-fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
+pub(super) fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
     let args = Args::new(arguments, &[&ARGS[..], &MINE[..]].concat())?;
     let overwrite = args.flag("overwrite")? == Some(true);
     let looped = args.flag("loop")? == Some(true);
@@ -281,9 +281,13 @@ fn usual_name(listen: &Listen) -> String {
     name
 }
 
-/// The folder for renders: next to the song, or where songs live while it has no file.
-fn renders(ws: &mut Workspace) -> Result<PathBuf, String> {
-    let base = match ws.folder().map(Path::to_owned).or_else(|| ws.places.songs.clone()) {
+/// The folder for renders: the one that was named for them, or next to the song, or where songs live while it has no
+/// file.
+pub(super) fn renders(ws: &mut Workspace) -> Result<PathBuf, String> {
+    if let Some(folder) = &ws.places.renders {
+        return Ok(folder.clone());
+    }
+    let base = match ws.file().and_then(Path::parent).map(Path::to_owned).or_else(|| ws.places.songs.clone()) {
         Some(folder) => folder,
         None => pool::folder(ws)?,
     };
@@ -291,7 +295,7 @@ fn renders(ws: &mut Workspace) -> Result<PathBuf, String> {
 }
 
 /// Where a file of that name goes. Only the song's own folder and the folder for songs are written to.
-fn target(ws: &Workspace, renders: &Path, name: &str) -> Result<PathBuf, String> {
+pub(super) fn target(ws: &Workspace, renders: &Path, name: &str) -> Result<PathBuf, String> {
     let name = Path::new(name);
     let mut path = renders.join(name);
     if !path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("wav")) {
@@ -299,7 +303,7 @@ fn target(ws: &Workspace, renders: &Path, name: &str) -> Result<PathBuf, String>
         whole.push(".wav");
         path = path.with_file_name(whole);
     }
-    let roots: Vec<PathBuf> = ws.folder().map(Path::to_owned).into_iter().chain(ws.places.songs.clone()).chain([renders.to_owned()]).collect();
+    let roots: Vec<PathBuf> = ws.file().and_then(Path::parent).map(Path::to_owned).into_iter().chain(ws.places.songs.clone()).chain([renders.to_owned()]).collect();
     // Of a path that does not exist yet, the part that does decides, with links followed.
     let real = |path: &Path| path.ancestors().find_map(|path| path.canonicalize().ok());
     let folder = path.parent().unwrap_or(&path);

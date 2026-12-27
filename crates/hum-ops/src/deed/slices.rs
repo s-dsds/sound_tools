@@ -64,19 +64,52 @@ pub(crate) struct Player {
 impl Player {
     pub fn line(&self, song: &Song) -> String {
         let machine = song.machine(self.made.machine).map_or("?", |machine| &machine.name);
-        let (number, slices) = (self.made.instrument, self.made.keys.len());
+        let number = self.made.instrument;
         let keys = sampler::keys_words(&self.made.keys);
-        format!("Instrument {number:02X} \"{machine}\" plays the {slices} slices of \"{}\" on {keys}.", self.sample)
+        match self.made.keys.len() {
+            1 => format!("Instrument {number:02X} \"{machine}\" plays \"{}\" on all keys, as it was recorded on {keys}.", self.sample),
+            slices => format!("Instrument {number:02X} \"{machine}\" plays the {slices} slices of \"{}\" on {keys}.", self.sample),
+        }
     }
 }
 
 /// One undo step.
 pub(crate) fn to_sampler(ws: &mut Workspace, id: SampleId) -> Result<Player, String> {
-    let sample = ws.song().sample(id).cloned().ok_or("That sample is not in the song any more.")?;
-    check(&sample)?;
+    check(&found(ws, id)?)?;
+    to_instrument(ws, id)
+}
+
+/// The same for a sample with or without slices.
+pub(crate) fn to_instrument(ws: &mut Workspace, id: SampleId) -> Result<Player, String> {
+    let sample = found(ws, id)?;
     let machine = sampler::prepare(ws, &sample)?;
-    let made = ws.edit("Slices to sampler", |song| sampler::add(song, machine))?;
+    let label = if sample.slices.is_empty() { "Sample to sampler" } else { "Slices to sampler" };
+    let made = ws.edit(label, |song| sampler::add(song, machine))?;
     Ok(Player { sample: sample.name, made })
+}
+
+fn found(ws: &Workspace, id: SampleId) -> Result<Sample, String> {
+    ws.song().sample(id).cloned().ok_or("That sample is not in the song any more.".to_owned())
+}
+
+/// One undo step.
+pub(crate) fn to_layer(ws: &mut Workspace, id: SampleId, number: u8) -> Result<String, String> {
+    let sample = found(ws, id)?;
+    // What was changed in the plugin's own window stays.
+    ws.capture_quietly();
+    let machine = ws.song().instrument(number).and_then(|instrument| ws.song().machine(instrument.machine));
+    let machine = machine.ok_or(format!("There is no instrument {number:02X}: make one of the sample first."))?;
+    let (target, name) = (machine.id, machine.name.clone());
+    if !sampler::is_sampler(machine) {
+        return Err(format!("Instrument {number:02X} \"{name}\" is no sampler: choose one that is, or make one of the sample."));
+    }
+    let mut state = sampler::read(machine)?;
+    let layer = sampler::layer(ws, &sample)?;
+    let count = state.instrument.layers.len() + 1;
+    sampler::check_count(count)?;
+    state.instrument.layers.push(layer);
+    ws.edit("Sample to layer", |song| sampler::write(song, target, state))?;
+    Ok(format!("\"{}\" is layer {count} of instrument {number:02X} \"{name}\". Its keys and envelopes are set in the plugin's window.", sample.name))
 }
 
 pub(crate) struct Played {

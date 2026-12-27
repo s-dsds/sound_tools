@@ -53,6 +53,21 @@ fn a_flag_moves_its_slice_point_in_one_step() {
 }
 
 #[test]
+fn a_slice_point_is_taken_by_its_number_too_and_does_not_jump_to_the_pointer() {
+    let mut h = one(12_000);
+    h.ws.edit("Slices", |song| Ok(song.sample_mut(song.samples[0].id).unwrap().slices = vec![3000, 9000])).unwrap();
+    h.draw();
+    let y = h.view.layout.flags.y + 5;
+    let number = x(&h, 3000) + 9;
+    pull(&mut h, (number, y), (number, y), Mods::NONE);
+    assert_eq!(first(&h).slices, [3000, 9000], "a click alone moves nothing");
+    let far = x(&h, 6000) - x(&h, 3000);
+    pull(&mut h, (number, y), (number + far, y), Mods::NONE);
+    assert!(first(&h).slices[0].abs_diff(6000) <= 10, "{:?}", first(&h).slices);
+    assert_eq!(selection(&h), None, "and nothing was selected");
+}
+
+#[test]
 fn the_ends_of_the_loop_are_pulled_and_cannot_pass_each_other() {
     let mut h = one(12_000);
     h.ws.edit("Loop", |song| {

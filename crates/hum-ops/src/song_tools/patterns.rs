@@ -105,6 +105,7 @@ pub fn write_tool() -> Tool {
                       10-3F = 00-0F\n\
                       hits Drums:3 F#3 step=2  X.x.X.xo\n\
                       line Bass step=2 vol=60  D-3*3 F-3 . === A-2 C-3\n\
+                      slices Break step=2  1 2 3 4 1 1 7 8 (the slices of a sampler, by number)\n\
                       Rows, instruments and volumes are hex; C-5 is middle C (MIDI 60); a column is named after the machine that plays it. A cell is NOTE \
                       INSTRUMENT VOLUME PAN DELAY EFFECT EFFECT and may stop early; ... leaves it, --- empties it, === ends the note; ~ behind a value \
                       glides to the next. hits: X loud, x less, o ghost, . nothing, a mark for each step rows, again until the end. \
@@ -113,7 +114,7 @@ pub fn write_tool() -> Tool {
         schema: changes(
             json!({
                 "pattern": {"type": "string", "description": "Its name; a new name makes a new pattern"},
-                "text": {"type": "string", "description": "Grid, hits and line, in any mixture"},
+                "text": {"type": "string", "description": "Grid, hits, line and slices, in any mixture"},
                 "rows": {"type": "integer", "minimum": 1, "maximum": MAX_ROWS, "description": "Its length, in decimal. A new pattern has 64 (4 bars at 4 rows in a beat); another stays as it is"},
                 "lpb": {"type": "integer", "minimum": 0, "maximum": 255, "description": "Rows in a beat for this pattern alone, like 8 for fast rolls; 0 takes the song's"},
                 "from": {"type": "string", "description": "Begin with a copy of this pattern; the text then changes the copy"},

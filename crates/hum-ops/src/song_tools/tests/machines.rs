@@ -94,6 +94,31 @@ fn several_machines_are_added_in_one_step_or_not_at_all() {
 }
 
 #[test]
+fn a_machine_that_is_wired_to_a_bus_and_still_goes_to_the_master_is_named() {
+    let mut bench = Bench::small();
+    bench.change("machine_add", json!({"text": "Kit type=\"Test Synth\"\nHat type=\"Test Synth\"\nBus type=\"Test Echo\""}));
+    let (answer, song) = bench.change("cable_set", json!({"cables": ["Kit -> Bus gain=-3dB", "Hat -> Bus"]}));
+    assert!(answer.contains("Kit and Hat also still go to Master (cable_remove ends that)."), "{answer}");
+    assert_eq!(cable(&song, "Kit", "Bus").unwrap().0.round(), -3.0);
+    let (answer, _) = bench.change("cable_set", json!({"text": "Kit -> Bus gain=-6dB"}));
+    assert!(!answer.contains("also still"), "it is not new: {answer}");
+    bench.change("cable_remove", json!({"cables": ["Kit -> Bus", "Hat -> Bus"]}));
+    let (answer, _) = bench.change("cable_set", json!({"text": "Kit -> Bus\nKit -> Master gain=-6dB"}));
+    assert!(!answer.contains("also still"), "who names both knows it: {answer}");
+}
+
+#[test]
+fn a_line_can_say_that_a_machine_goes_nowhere() {
+    let mut bench = Bench::small();
+    let text = "Alone type=\"Test Synth\" to=none\nLone type=\"Test Echo\" to=[]\nTwo type=\"Test Synth\" to=\"Echo gain=-3dB, Lone gain=-12dB\"";
+    let (_, song) = bench.change("machine_add", json!({"text": text}));
+    assert_eq!((cable(&song, "Alone", "Master"), cable(&song, "Lone", "Master"), cable(&song, "Two", "Master")), (None, None, None));
+    assert_eq!((cable(&song, "Two", "Echo").unwrap().0.round(), cable(&song, "Two", "Lone").unwrap().0.round()), (-3.0, -12.0));
+    let (_, song) = bench.change("machine_add", json!({"type": "Test Synth", "name": "Solo", "to": "none"}));
+    assert_eq!(cable(&song, "Solo", "Master"), None);
+}
+
+#[test]
 fn a_machine_without_a_name_gets_a_free_one() {
     let mut bench = Bench::new();
     for wanted in ["Test Synth", "Test Synth 2"] {
@@ -207,6 +232,12 @@ fn a_macro_is_made_for_a_source_that_nothing_is_called_like() {
     let space = song.machine(find::machine(&song, "Space").unwrap()).unwrap();
     assert_eq!((space.kind.clone(), space.params[0].name.as_str()), (MachineKind::Macro, "Depth"));
     assert!(answer.contains("Made macro Space and knob Space.Depth."), "{answer}");
+    // A machine that is only called a little like it has no such knob, so it cannot be meant.
+    let (answer, _) = bench.change("modulation_set", json!({"source": "Heal.Rise", "text": "Echo.Level 0%=0 100%=1\nBass.Level 0%=1 100%=0"}));
+    assert!(answer.contains("Made macro Heal and knob Heal.Rise.") && answer.contains("Heal.Rise: Echo.Level, Bass.Level."), "{answer}");
+    assert!(bench.refused("modulation_set", json!({"source": "Basss.Tone", "text": "Echo.Level 0%=0 100%=1"})).contains("Did you mean Bass"));
+    let why = bench.refused("modulation_set", json!({"source": "Heat.Filter", "text": "Drums -> Echo 0%=off 100%=0dB"}));
+    assert!(why.contains("the gain of a cable") && why.contains("automation_write"), "{why}");
     assert!(bench.refused("modulation_set", json!({"source": "Hea.Filter", "text": "Echo.Level 0%=0 100%=1"})).contains("Did you mean Heat"));
     assert!(bench.refused("modulation_set", json!({"source": "Heat.Filter", "text": "Echo.Levl 0%=0 100%=1"})).contains("Did you mean Level"));
     assert!(bench.refused("modulation_set", json!({"source": "Heat.Filter", "text": "Echo.Level 0%=0"})).contains("at least two"));

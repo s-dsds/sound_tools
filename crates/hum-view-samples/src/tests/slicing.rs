@@ -92,13 +92,24 @@ fn points_go_to_zero_crossings_one_or_all() {
 }
 
 #[test]
-fn the_three_ways_out_ask_the_program_for_this_sample() {
+fn the_ways_out_ask_the_program_for_this_sample() {
     let mut h = one(1000);
     h.ws.edit("Slices", |song| Ok(song.sample_mut(song.samples[0].id).unwrap().slices = vec![500])).unwrap();
     let id = first(&h).id;
     keys(&mut h, "Alt+1 Alt+2 Alt+3");
     let actions = h.take_actions();
-    assert!(matches!(actions[0], Action::Do(Deed::SlicesToSampler(of)) if of == id));
+    assert!(matches!(actions[0], Action::Do(Deed::ToSampler(of)) if of == id));
     assert!(matches!(actions[1], Action::Do(Deed::SlicesToPattern(of)) if of == id));
     assert!(matches!(actions[2], Action::Do(Deed::SlicesToSamples(of)) if of == id));
+}
+
+#[test]
+fn a_sample_without_slices_becomes_an_instrument_or_a_layer_of_the_one_in_hand() {
+    let mut h = one(1000);
+    h.session.instrument = 7;
+    let id = first(&h).id;
+    keys(&mut h, "Alt+1 Alt+5");
+    let actions = h.take_actions();
+    assert!(matches!(actions[0], Action::Do(Deed::ToSampler(of)) if of == id));
+    assert!(matches!(actions[1], Action::Do(Deed::ToLayer(of, 7)) if of == id));
 }

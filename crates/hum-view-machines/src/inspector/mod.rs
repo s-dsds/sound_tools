@@ -30,6 +30,8 @@ pub struct Panel {
     /// The sound loaded last, by its place in that list.
     sound: Option<(MachineId, usize)>,
     placed: Vec<Placed>,
+    /// How wide its lines are.
+    cols: i32,
     /// The bar that the mouse holds.
     pulled: Option<Placed>,
     of: Option<Selected>,

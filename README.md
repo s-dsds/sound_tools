@@ -4,23 +4,24 @@ Audio plugins, CLAP first, written in Rust on a small framework of our own, and 
 
 ## Hum
 
-A tracker where a song is a graph of machines: every instrument and every effect is a plugin, wired with cables for
-sound, notes and control. Patterns are typed on the computer keyboard as on the trackers of the DOS days, one pattern
-can play any number of machines, and the arrangement holds patterns, recordings and drawn envelopes side by side.
-Whatever can be done to a song can also be done by a script and by an AI assistant, through the same tools.
+A modular tracker for Linux: a song is a graph of machines. Every instrument and every effect is a CLAP plugin, wired
+with cables for sound, notes and control. Patterns are typed on the computer keyboard as on the trackers of the DOS
+days, one pattern can play any number of machines, and the arrangement holds patterns, recordings and drawn envelopes
+side by side. A script can build a whole song, and an AI assistant can work on the open one, both through the same
+tools.
 
 ```sh
 scripts/install.sh           # the program to ~/.local/bin, the plugins to ~/.clap
 hum                          # the window, with the song that was open last
-hum songs/dub                # with this one
-hum render songs/dub -o dub.wav
+hum path/to/song             # with this one: a folder with a song in it, or a .hum file
+hum render path/to/song -o song.wav
 hum --help                   # the other commands: run, call, tools, plugins, shot, mcp
 ```
 
-F1 shows the keys of the screen one is on. [docs/hum.md](docs/hum.md) is the manual,
-[docs/hum-assistants.md](docs/hum-assistants.md) says how to let an assistant work on a song,
-[docs/design/hum.md](docs/design/hum.md) how it is built. The rest of this page is about the plugins, which work in any
-host.
+F1 shows the keys of the screen one is on. [docs/hum.md](docs/hum.md) is the manual, [songs/](songs/README.md) holds
+fourteen demo songs as scripts that build them, [docs/hum-assistants.md](docs/hum-assistants.md) says how to let an
+assistant work on a song, and [docs/design/hum.md](docs/design/hum.md) how Hum is built. The rest of this page is about
+the plugins, which work in any host.
 
 ## Scratch
 

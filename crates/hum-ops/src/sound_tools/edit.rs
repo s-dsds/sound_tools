@@ -80,7 +80,7 @@ fn known_op(op: &str) -> Result<&'static (&'static str, &'static [&'static str],
     })
 }
 
-fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
+pub(super) fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
     let empty = Map::new();
     let given = arguments.as_object().unwrap_or(&empty);
     let head = ["sample", "as", "steps"];

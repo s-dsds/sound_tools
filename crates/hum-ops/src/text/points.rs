@@ -51,7 +51,7 @@ pub fn read(
 }
 
 /// An envelope on a cable's gain keeps 0 for silence, 0.5 for unity and 1 for four times (+12 dB).
-fn gain_of(share: f32) -> f64 {
+pub fn gain_of(share: f32) -> f64 {
     4.0 * f64::from(share) * f64::from(share)
 }
 
