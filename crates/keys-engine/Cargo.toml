@@ -1,0 +1,21 @@
+[package]
+name = "keys-engine"
+description = "The electric keyboards of funk, soul and reggae without the plugin: a tine piano, a reed piano and a struck-string keyboard. Renders offline."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+amp-kit = { path = "../amp-kit" }
+bass-fx = { path = "../bass-fx" }
+dsp-kit = { path = "../dsp-kit" }
+serde_json = { workspace = true }
+
+[[example]]
+name = "keys-render"
+path = "examples/render.rs"
+
+[[example]]
+name = "keys-bench"
+path = "examples/bench.rs"
