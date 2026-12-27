@@ -40,8 +40,8 @@ impl Drop for NoDenormals {
         #[cfg(target_arch = "x86_64")]
         {
             let before = self.saved as u32;
-            // SAFETY: puts back what `begin` found.
-            unsafe { std::arch::asm!("ldmxcsr [{}]", in(reg) &before, options(nostack, preserves_flags, readonly)) };
+            // SAFETY: puts back what `begin` found, also the flags of past exceptions, which nobody looks at.
+            unsafe { std::arch::asm!("ldmxcsr [{}]", in(reg) &before, options(nostack, readonly)) };
         }
         #[cfg(target_arch = "aarch64")]
         // SAFETY: puts back what `begin` found.
