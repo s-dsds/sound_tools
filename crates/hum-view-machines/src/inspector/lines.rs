@@ -20,6 +20,7 @@ pub enum Field {
     Number,
     Sound,
     Mute,
+    Solo,
     Bypass,
     Param(u32),
     /// A cable from or to the machine: its gain can be set from here.
@@ -81,6 +82,9 @@ fn machine(song: &Song, id: MachineId, sounds: usize, editor: bool) -> Vec<Line>
     }
     if machine.kind != MachineKind::Macro {
         lines.push(Line::Field(Field::Mute));
+    }
+    if song.can_be_solo(id) {
+        lines.push(Line::Field(Field::Solo));
     }
     if matches!(machine.kind, MachineKind::Plugin(_)) && !machine.ports.audio_in.is_empty() {
         lines.push(Line::Field(Field::Bypass));
