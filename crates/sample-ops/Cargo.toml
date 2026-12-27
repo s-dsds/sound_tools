@@ -1,0 +1,10 @@
+[package]
+name = "sample-ops"
+description = "What a sample editor does to a sample: levels, cutting, rate and depth, time-stretch, click repair, loops, slices, measures. Samples in, samples out."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+sample-kit = { path = "../sample-kit" }
