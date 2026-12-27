@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 use strip::core::Core;
-use strip::editor::{band_point, Editor, HEIGHT, WIDTH};
+use strip::editor::{band_point, ceiling_point, squeeze_point, Editor, HEIGHT, WIDTH};
 use strip_engine::params::*;
 use ui_kit::window::{Act, Snapshot};
 use ui_kit::{open, Pos, WindowOptions};
@@ -64,4 +64,32 @@ fn pulling_at_a_filter_that_is_off_turns_it_on() {
     }
     let s = core.settings();
     assert!(s.get(HP_SLOPE) == 2.0 && s.get(HP_FREQ) > 100.0, "{} {}", s.get(HP_SLOPE), s.get(HP_FREQ));
+}
+
+#[test]
+fn the_ceiling_is_pulled_at_its_line_and_the_drive_beside_it() {
+    let core = Core::new();
+    let at = ceiling_point(&core.settings());
+    if !play(&core, pull(at, Pos::new(0.0, 25.0))) {
+        return;
+    }
+    let s = core.settings();
+    let now = ceiling_point(&s);
+    assert!((now.y - at.y - 25.0).abs() < 1.5 && s.on(LIMIT_ON), "{at:?} to {now:?}");
+    assert_eq!(s.get(LIMIT_DRIVE), 0.0);
+    play(&core, pull(Pos::new(now.x, now.y + 50.0), Pos::new(0.0, -25.0)));
+    let after = core.settings();
+    assert!(after.get(CEILING) == s.get(CEILING) && after.get(LIMIT_DRIVE) > 3.0, "{}", after.get(LIMIT_DRIVE));
+}
+
+#[test]
+fn the_square_of_the_compressor_takes_threshold_and_ratio() {
+    let core = Core::new();
+    let before = core.settings();
+    if !play(&core, pull(squeeze_point(), Pos::new(-30.0, 30.0))) {
+        return;
+    }
+    let s = core.settings();
+    assert!(s.on(COMP_ON) && s.get(THRESHOLD) < before.get(THRESHOLD) - 5.0, "{}", s.get(THRESHOLD));
+    assert!(s.get(RATIO) > before.get(RATIO) + 0.5, "pulled down it holds back more: {}", s.get(RATIO));
 }

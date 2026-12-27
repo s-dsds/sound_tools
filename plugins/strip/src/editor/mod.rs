@@ -82,6 +82,16 @@ const fn place(index: usize, way: Way, rect: Rect, label: &'static str, color: C
     Place { index, way, rect, label, color }
 }
 
+/// Where the bar of a number begins (0..=1): at the value that does nothing, if that lies inside its range.
+fn rest(index: usize) -> f32 {
+    let spec = &PARAMS[index].spec;
+    match index {
+        strip_engine::params::WIDTH => spec.to_normalized(1.0),
+        _ if spec.min < 0.0 && spec.max > 0.0 => spec.to_normalized(0.0),
+        _ => 0.0,
+    }
+}
+
 /// Everything that is not dragged in a picture. The equaliser's numbers are those of the chosen band.
 fn places(a: &Areas, band: usize) -> Vec<Place> {
     let mut all = tone::places(a.tone, band);
@@ -214,9 +224,13 @@ impl Editor {
                 self.wheel(ui, it.hovered && !it.held, p.index);
                 let lit = it.hovered || it.held;
                 ui.p.rrect(p.rect, 5.0, if lit { t.control } else { t.well });
-                let mut bar = p.rect.inset_xy(1.0, 1.0);
-                bar.w *= self.core.params.normalized(p.index) as f32;
-                ui.p.rrect(bar, 4.0, p.color.alpha(if lit { 0.34 } else { 0.22 }));
+                let whole = p.rect.inset_xy(1.0, 1.0);
+                let (from, to) = (rest(p.index), self.core.params.normalized(p.index) as f32);
+                let bar = Rect::new(whole.x + whole.w * from.min(to), whole.y, whole.w * (to - from).abs(), whole.h);
+                ui.p.rrect(bar, 4.0_f32.min(0.5 * bar.w), p.color.alpha(if lit { 0.34 } else { 0.22 }));
+                if from > 0.0 {
+                    ui.p.vline(whole.x + whole.w * from, whole.y + 3.0, whole.bottom() - 3.0, p.color.alpha(0.55));
+                }
                 let inner = p.rect.inset_xy(7.0, 0.0);
                 ui.p.text_in(inner, p.label, Text::new(t.font_small, t.text_dim));
                 let text = self.core.params.def(p.index).text(self.core.params.get(p.index));
@@ -357,6 +371,16 @@ pub fn edge_point(settings: &Settings, edge: usize) -> Pos {
     tone::edge_at(whole_plot(), settings, edge)
 }
 
+/// Where the ceiling lies in the picture of the limiter.
+pub fn ceiling_point(settings: &Settings) -> Pos {
+    limit::ceiling_at(areas(Rect::new(0.0, 0.0, WIDTH, HEIGHT)).limit, settings)
+}
+
+/// The middle of the square with the compressor's curve.
+pub fn squeeze_point() -> Pos {
+    dynamics::square(areas(Rect::new(0.0, 0.0, WIDTH, HEIGHT)).comp).center()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -368,6 +392,8 @@ mod tests {
         let mut seen = [false; COUNT];
         for band in 0..4 {
             let all = places(&a, band);
+            let row = tone::places(a.tone, band).iter().map(|p| p.rect.right()).fold(0.0, f32::max);
+            assert!((row - a.tone.right()).abs() < 0.1, "the row under the picture is as wide as it: {row}");
             for (i, p) in all.iter().enumerate() {
                 seen[p.index] = true;
                 let r = p.rect;

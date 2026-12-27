@@ -816,6 +816,7 @@ dependencies = [
  "clack-plugin",
  "dsp-kit",
  "layers-engine",
+ "plugin-host",
  "plugin-kit",
  "sample-kit",
  "ui-kit",

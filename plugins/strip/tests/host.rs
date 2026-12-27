@@ -89,6 +89,9 @@ fn its_latency_is_what_it_says_and_untouched_sound_passes_bit_by_bit() {
         let mut processor = plugin.activate(rate, BLOCK).unwrap();
         let late = plugin.latency() as usize;
         assert_eq!(late, Strip::new(rate).latency());
+        // Before that it said what it would be at 48 kHz.
+        let news = plugin.poll().iter().any(|n| matches!(n, Notice::LatencyChanged(_)));
+        assert_eq!(news, rate != 48_000.0, "{rate}");
         let x = [sine(440.0, -6.0, 9000), sine(660.0, -9.0, 9000)];
         let y = play(&mut processor, &x, None, &[], BLOCK);
         for ch in 0..2 {
