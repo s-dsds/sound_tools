@@ -458,6 +458,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 
 [[package]]
+name = "hum-app"
+version = "0.1.0"
+dependencies = [
+ "baseview",
+ "glow",
+ "hum-link",
+ "hum-ops",
+ "hum-screen",
+ "hum-song",
+ "hum-ui",
+ "hum-view-arrange",
+ "hum-view-machines",
+ "hum-view-misc",
+ "hum-view-pattern",
+ "hum-view-samples",
+ "keyboard-types",
+ "raw-window-handle",
+ "x11rb",
+]
+
+[[package]]
 name = "hum-link"
 version = "0.1.0"
 dependencies = [
