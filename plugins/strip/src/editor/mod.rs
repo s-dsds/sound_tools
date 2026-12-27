@@ -357,6 +357,16 @@ pub fn edge_point(settings: &Settings, edge: usize) -> Pos {
     tone::edge_at(whole_plot(), settings, edge)
 }
 
+/// Where the ceiling lies in the picture of the limiter.
+pub fn ceiling_point(settings: &Settings) -> Pos {
+    limit::ceiling_at(areas(Rect::new(0.0, 0.0, WIDTH, HEIGHT)).limit, settings)
+}
+
+/// The middle of the square with the compressor's curve.
+pub fn squeeze_point() -> Pos {
+    dynamics::square(areas(Rect::new(0.0, 0.0, WIDTH, HEIGHT)).comp).center()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

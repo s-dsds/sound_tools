@@ -51,7 +51,7 @@ const COMP_FIRST: f32 = 1.0;
 const TUBE: f32 = 1.0;
 const CLIP: f32 = 2.0;
 
-static PRESETS: [Preset; 40] = [
+static PRESETS: [Preset; 42] = [
     preset(START, "As It Is", "Everything open, nothing changed.", &[]),
     // ---- the whole mix
     preset(MASTER, "Clean Master", "A little glue, bass in the middle, true peaks below -1 dB.", &[
@@ -60,7 +60,7 @@ static PRESETS: [Preset; 40] = [
         (DETECT, AVERAGE), (KEY_HP, 90.0), (MAKEUP, 1.0),
         (MONO_ON, ON), (MONO_FREQ, 90.0), (LIMIT_ON, ON), (LIMIT_DRIVE, 2.0), (CEILING, -1.2), (LIMIT_RELEASE, 120.0),
     ]),
-    preset(MASTER, "Loud Master", "Glue, a touch of tape and several dB into the limiter.", &[
+    preset(MASTER, "Loud Master", "Glue, a touch of tape, several dB into the limiter. Louder: Limiter Drive.", &[
         (HP_SLOPE, DB24), (HP_FREQ, 28.0), (LOW_FREQ, 70.0), (LOW_GAIN, 1.0), (HIGH_FREQ, 9000.0), (HIGH_GAIN, 1.5),
         (COMP_ON, ON), (THRESHOLD, -16.0), (RATIO, 2.0), (KNEE, 8.0), (ATTACK, 25.0), (RELEASE, 140.0), (AUTO_RELEASE, ON),
         (DETECT, AVERAGE), (KEY_HP, 110.0), (MAKEUP, 2.0), (COLOUR_ON, ON), (DRIVE, 4.0), (COLOUR_MIX, 0.6),
@@ -132,6 +132,10 @@ static PRESETS: [Preset; 40] = [
         (HP_SLOPE, DB12), (HP_FREQ, 28.0), (COMP_ON, ON), (SOURCE, KEY), (THRESHOLD, -30.0), (RATIO, 4.0), (ATTACK, 1.0),
         (RELEASE, 120.0), (MONO_ON, ON), (MONO_FREQ, 120.0),
     ]),
+    preset(BASS, "Bass Lightly Ducked by Key", "As above, but a step back instead of out of the way.", &[
+        (HP_SLOPE, DB12), (HP_FREQ, 28.0), (COMP_ON, ON), (SOURCE, KEY), (THRESHOLD, -22.0), (RATIO, 1.8), (KNEE, 8.0), (ATTACK, 2.0),
+        (RELEASE, 90.0), (MONO_ON, ON), (MONO_FREQ, 120.0),
+    ]),
     preset(BASS, "Bass Tube", "Overtones for small speakers.", &[
         (COLOUR_ON, ON), (SHAPE, TUBE), (DRIVE, 12.0), (COLOUR_MIX, 0.8), (MONO_ON, ON), (MONO_FREQ, 150.0), (OUT_GAIN, -1.0),
     ]),
@@ -170,6 +174,9 @@ static PRESETS: [Preset; 40] = [
     preset(TONES, "Wide Strings", "More to the sides, nothing lost in the middle.", &[
         (HP_SLOPE, DB12), (HP_FREQ, 100.0), (HIGH_FREQ, 8000.0), (HIGH_GAIN, 1.5), (WIDTH, 1.5), (MONO_ON, ON), (MONO_FREQ, 200.0),
         (OUT_GAIN, -1.0),
+    ]),
+    preset(TONES, "Echo Return", "Keeps the lows and the hiss out of what an echo or a reverb sends back.", &[
+        (HP_SLOPE, DB12), (HP_FREQ, 220.0), (LP_SLOPE, DB12), (LP_FREQ, 5000.0), (WIDTH, 1.2),
     ]),
     preset(TONES, "Make Room", "Cuts the crowded middle so that a lead stands in front.", &[
         (MID1_FREQ, 350.0), (MID1_GAIN, -3.0), (MID1_WIDTH, 1.8), (MID2_FREQ, 2500.0), (MID2_GAIN, -3.0), (MID2_WIDTH, 1.8),
