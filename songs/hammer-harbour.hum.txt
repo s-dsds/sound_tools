@@ -59,7 +59,7 @@ Crew -> Hall gain=-20dB
 @instrument_set machine=Hammer layers=[{"sample":"Box Kick","gain":36,"clip":"hard","level":-4,"root":"A-2"},{"sample":"Box Kick","gain":36,"clip":"hard","level":-16,"root":"A-2","tune":12.1},{"wave":"click","level":-14}] envelopes={"pitch":{"points":[[0,42],[0.012,24],[0.045,8],[0.085,1],[0.12,0]]},"volume":{"points":[[0,1],[0.24,1],[0.32,0]]}} new_note=cut scope=all
 @instrument_set machine=Tick layers=[{"wave":"kick","level":0}] new_note=cut scope=all
 @machine_set
-Hammer Filter=Off Sustain=100% Velocity=35%
+Hammer Filter=Off Decay=260ms Sustain=100% Velocity=35%
 Tick Filter=Off Decay=45ms Sustain=0% Velocity=30%
 # The drum machine now plays its hats and claps, with a little of the machine's age on it.
 Box Grit=30% Humanize=30% Room=6% "Pad 1 Decay"=100%
@@ -318,19 +318,23 @@ Echo."Tape Echo: Repeats" 0%=20% 60%=35% 100%=62%
 @automation_write target=Furnace.Heat points="b1=0% b9=5% b17=60% hold b31=60% b33=85% b34=60% hold b45=60% b49=100% hold b57=30% hold b73=55% b81=100% hold b85=65% b89=100% hold b97=70% b105=0% hold b113=70% hold"
 
 # The kick is beaten into shape: the plain drum machine at bar 1, more of it with every bar, the hammer at bar 17, and back at the end. The knob
-# has three rules: the gain into the sampler's clipping, the boost of the middle, and the clipping behind it.
+# has five rules: the gain into the sampler's clipping, the boost of the middle, the clipping behind it, how loud that
+# leaves the kick, and how long its tail is held.
 @modulation_set source=Furnace.Forge value=100%
 Hammer.Gain 0%=-28dB 50%=-14dB 100%=0dB
 Anvil."High Mid Gain" 0%=1dB 60%=8dB 100%=16dB
 Anvil."Colour Drive" 0%=0dB 50%=12dB 100%=36dB
+Anvil."Output Gain" 0%=-1dB 50%=1dB 100%=8dB
+Hammer.Sustain 0%=25% 50%=70% 100%=100%
 @automation_write target=Furnace.Forge points="b1=0% b9=18% b16=50% hold b17=100% hold b105=100% b112=15% hold b113=100% hold"
 
 # The hand on the master: how hard the whole song leans on the limiter.
-@automation_write target=Desk."Limiter Drive" points="b1=6dB b16=4dB hold b17=9dB hold b49=4dB hold b61=4dB b64=5.5dB hold b65=9dB hold"
+@automation_write target=Desk."Limiter Drive" points="b1=6dB b16=4dB hold b17=9dB hold b49=4dB hold b61=4dB b64=5.5dB hold b65=9dB hold b105=9dB b112=4dB hold b113=8dB hold"
 
 # Throws and floods: cables drawn over time.
 @automation_write target="Anvil -> Hall" points="b1=off hold b48+2=-8dB hold b49=off hold b80+3=-12dB hold b81=off hold b113=-3dB hold"
 @automation_write target="Anvil -> Desk" points="b1=-8dB hold b65=-6.5dB hold b97=-8dB hold b113=-6dB hold"
+@automation_write target="Box -> Desk" points="b1=2dB b16=4dB hold b17=6dB hold b105=6dB b112=2dB"
 @automation_write target="Box -> Hall" points="b1=off hold b36+3=-6dB hold b37=off hold b40+3=-4dB hold b41=off hold b68+3=-6dB hold b69=off hold b72+3=-4dB hold b73=off hold b88+3=-5dB hold b89=off hold b96+3=-3dB hold b97=off"
 @automation_write target="Lead -> Duck" points="b33=-3dB hold b49=-13dB hold b57=-14dB b64=-10dB hold b65=2dB hold"
 @automation_write target="Rail -> Desk" points="b1=1dB hold b57=-3dB hold b65=1dB hold"
