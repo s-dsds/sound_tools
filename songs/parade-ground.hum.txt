@@ -1,0 +1,569 @@
+# Parade Ground: ska the old way, 126 beats a minute, B flat major, 73 bars.
+#
+#   hum run songs/parade-ground.hum.txt --save FOLDER
+#
+# A drum cadence and a bugler on the far side of the square; the band falls in; a sixteen-bar tune in octaves; a
+# minor strain with the organ answering; twelve bars of trombone; drums and bass, and the bugler again; the tune in
+# three parts; a tag, and a held chord that falls.
+#
+# Things to turn: Baton.Lungs is how hard the whole band plays. The tune is written once, in the track Section, a hub
+# that hands it to the three horns, each in its own octave. Trumpet -> Master and Trumpet -> Square are drawn over time:
+# that is the bugler walking up. Notes are written straight; the swing and the unevenness are put on at the end of
+# each pattern.
+
+@song_set title="Parade Ground" bpm=126 volume=0dB markers="b1 Cadence\nb5 Fall in\nb9 Tune\nb25 Minor strain\nb33 Trombone\nb45 Drums and bass\nb53 Tune again\nb69 Tag\nb72 Last chord"
+
+# Drums, double bass, guitar, organ, a trumpet, a tenor and a trombone, and a second trombone chair for the solo. All of
+# it dry; Room is a small room for the horns, Square is what comes back from the barracks wall.
+@machine_add
+Desk type=Strip sound="Clean Master" to="Master gain=0dB"
+Room type=Dubwise sound="Small Room" to="Desk gain=-2dB"
+Square type=Dubwise sound="Tiled Stairs" to="Desk gain=-4dB"
+Drums type=Pads sound="Dry Seventies" to="Desk gain=-1dB"
+Bass type=Upright sound="Velvet Walker (Open Mic)" Legato=Off to="Desk gain=-5dB"
+Skank type=Offbeat sound="Sixty-Four (Bright)" to="Desk gain=-10dB pan=-0.35"
+Organ type=Bubble sound="The Bubble" Velocity=60% to="Desk gain=-16dB pan=0.35"
+Section type=note_hub
+Trumpet type=Horns sound="Trumpet" to="Desk gain=-10dB pan=-0.12, Room gain=-15dB, Square gain=off"
+Tenor type=Horns sound="Tenor Saxophone" to="Desk gain=-11dB pan=-0.3, Room gain=-15dB"
+Trombone type=Horns sound="Trombone" to="Desk gain=-10dB pan=0.3, Room gain=-15dB"
+Soloist type=Horns sound="Trombone Melody" to="Desk gain=-7dB, Room gain=-16dB"
+Baton type=macro knobs="Lungs, Gesture"
+
+# One line of notes, two octaves of brass.
+@cable_set
+Section -> Trumpet notes
+Section -> Tenor notes transpose=-12
+Section -> Trombone notes transpose=-12
+
+# The baton. Lungs: everybody plays harder, each in his own way. Gesture: how the section ends its notes, one knob for
+# three players (0% plain, 38% a fall, 63% a scoop).
+@modulation_set source=Baton.Lungs value=40%
+Trumpet."Trumpet Brightness" 0%=-35% 60%=0% 100%=30%
+Tenor."Saxophone Brightness" 0%=-30% 100%=20%
+Trombone."Trombone Brightness" 0%=-30% 100%=25%
+Skank."Tweed: Drive" 0%=28% 60%=40% 100%=62%
+Organ.Drive 0%=12% 100%=48%
+@modulation_set source=Baton.Gesture value=0%
+Trumpet.Articulation 0%=Plain 100%=Swell
+Tenor.Articulation 0%=Plain 100%=Swell
+Trombone.Articulation 0%=Plain 100%=Swell
+
+# DRUMS. Columns: kick, side stick, snare, hats, open hat, cymbals, toms. Kick and stick fall together on two and four.
+
+@pattern_write pattern="Drum Cadence" rows=64
+hits Drums C-3 at=00 to=40 once  8.......7....... 8.......7....... 8.......7....... 8.......7...8...
+hits Drums:3 D-3 B=D-3/2C/Q23 b=D-3/18/Q23 L=D-3/50/Q23 f=D-3/70/Q83 at=00 to=40 once  8..3b.436..3b.43 8..3b.437.437.43 9..3b.436..3b.43 8.438.43bbbbBBLL
+@pattern_edit pattern="Drum Cadence" op=swing amount=52 step=2 columns=["Drums"]
+@pattern_edit pattern="Drum Cadence" op=swing amount=54 step=1 columns=["Drums"]
+@pattern_edit pattern="Drum Cadence" op=humanize amount=8 delay=4 seed=3 columns=["Drums"]
+
+@pattern_write pattern="Drum Fall In" rows=64
+hits Drums C-3 at=00 to=40 once  9...8...2..38... 3...8.3.2...8..3 2...8...3.4.8... 3...8...6.....8.
+hits Drums:2 C#3 at=00 to=40 once  ....9.......9... ....8..1....9... ....9.......8..2 ....9...........
+hits Drums:3 D-3 B=D-3/2C/Q23 b=D-3/18/Q23 L=D-3/50/Q23 f=D-3/70/Q83 at=00 to=40 once  ................ ................ ................ ........8.35....
+hits Drums:4 F#3 p=G#3/38 at=00 to=40 once  ....347.4.72347. 4.72347.4.7.3472 5.7.347.4.72347. 4.7234..........
+hits Drums:6 C#4 R=D#4/58 r=D#4/40 q=D#4/28 at=00 to=40 once  8............... ................ ................ ................
+hits Drums:7 A-3 H=C-4/6C h=C-4/48 M=B-3/6C m=B-3/48 W=A-3/70 w=A-3/50 F=G-3/74 g=G-3/58 V=F-3/7A at=00 to=40 once  ................ ................ ................ ............HMWF
+@pattern_edit pattern="Drum Fall In" op=swing amount=56 step=2 columns=["Drums"]
+@pattern_edit pattern="Drum Fall In" op=swing amount=54 step=1 columns=["Drums"]
+@pattern_edit pattern="Drum Fall In" op=humanize amount=9 delay=7 seed=5 columns=["Drums"]
+
+@pattern_write pattern="Drum Tune 1" rows=256
+hits Drums C-3 at=00 to=40 once  9...8...2..38... 3...8.3.2...8..3 2...8...3.4.8... 2..38...2...8.4.
+hits Drums C-3 at=40 to=80 once  3...8...2..38... 2...8.4.2...8... 3...8...3.4.8..3 2...8...2..38...
+hits Drums C-3 at=80 to=C0 once  2...8...2..38... 3...8.3.2...8..3 2...8...3.4.8... 2..38...2...8.4.
+hits Drums C-3 at=C0 to=100 once  3...8...2..38... 2...8.4.2...8... 2...8...3.4.8... 3...8...8.......
+hits Drums:2 C#3 at=00 to=40 once  ....9.......9... ....8..1....9... ....9.......8..2 ....9..2.1..9...
+hits Drums:2 C#3 at=40 to=80 once  ....8.......9.1. ....9..1....8..2 ....9.......9... ....9.......9...
+hits Drums:2 C#3 at=80 to=C0 once  ....9.......9... ....8..1....9... ....9.......8..2 ....9..2.1..9...
+hits Drums:2 C#3 at=C0 to=100 once  ....8.......9.1. ....9..1....8..2 ....9.......8..2 ....9...........
+hits Drums:3 D-3 B=D-3/2C/Q23 b=D-3/18/Q23 L=D-3/50/Q23 f=D-3/70/Q83 at=40 to=80 once  ................ ................ ................ ............4.79
+hits Drums:3 D-3 B=D-3/2C/Q23 b=D-3/18/Q23 L=D-3/50/Q23 f=D-3/70/Q83 at=80 to=C0 once  ................ ................ ................ ..............46
+hits Drums:3 D-3 B=D-3/2C/Q23 b=D-3/18/Q23 L=D-3/50/Q23 f=D-3/70/Q83 at=C0 to=100 once  ................ ................ ................ ........467.4699
+hits Drums:4 F#3 p=G#3/38 at=00 to=40 once  ....347.4.72347. 4.72347.4.7.3472 5.7.347.4.72347. 4.7234.24.72347.
+hits Drums:4 F#3 p=G#3/38 at=40 to=80 once  4.72347.4.7.347. 5.72347.4.72347. 4.7.347.4.72347. 4.72347.4.72347.
+hits Drums:4 F#3 p=G#3/38 at=80 to=C0 once  ....p.......p... ....p.......p... ....p.......p... ....p.......p...
+hits Drums:4 F#3 p=G#3/38 at=C0 to=100 once  4.72347.4.7.347. 5.72347.4.72347. 5.7.347.4.72347. 4.72347.........
+hits Drums:5 A#3 at=40 to=80 once  ................ ................ ................ ..............7.
+hits Drums:5 A#3 at=C0 to=100 once  ......7......... ................ ................ ................
+hits Drums:6 C#4 R=D#4/58 r=D#4/40 q=D#4/28 at=00 to=40 once  8............... ................ ................ ................
+hits Drums:6 C#4 R=D#4/58 r=D#4/40 q=D#4/28 at=80 to=C0 once  X...r.Rqr.R.r.R. r.R.r.R.r.Rqr.Rq r.Rqr.R.r.R.r.Rq r.R.r.Rqr.R.r.R.
+@pattern_edit pattern="Drum Tune 1" op=swing amount=56 step=2 columns=["Drums"]
+@pattern_edit pattern="Drum Tune 1" op=swing amount=54 step=1 columns=["Drums"]
+@pattern_edit pattern="Drum Tune 1" op=humanize amount=9 delay=7 seed=7 columns=["Drums"]
+
+@pattern_write pattern="Drum Minor" rows=128
+hits Drums C-3 at=00 to=40 once  2...8...2..38... 3...8.3.2...8..3 2...8...3.4.8... 2..38...2...8.4.
+hits Drums C-3 at=40 to=80 once  3...8...2..38... 2...8.4.2...8... 8.....8...8..... 8...............
+hits Drums:2 C#3 at=00 to=40 once  ....9.......9... ....8..1....9... ....9.......8..2 ....9..2.1..9...
+hits Drums:2 C#3 at=40 to=80 once  ....8.......9.1. ....9..1....8..2 ......8......... ................
+hits Drums:3 D-3 B=D-3/2C/Q23 b=D-3/18/Q23 L=D-3/50/Q23 f=D-3/70/Q83 at=00 to=40 once  ................ ......2...2..... ................ ................
+hits Drums:3 D-3 B=D-3/2C/Q23 b=D-3/18/Q23 L=D-3/50/Q23 f=D-3/70/Q83 at=40 to=80 once  ................ ..........2..2.. 8.....8...8..357 9.....3.6.468999
+hits Drums:4 F#3 p=G#3/38 at=00 to=40 once  ....3.7.4.7.3.7. 4.72347.4.7.3472 5.7.347.4.72347. 4.7234.24.72347.
+hits Drums:4 F#3 p=G#3/38 at=40 to=80 once  ..72347.4.72347. 5.72347.4.72347. ................ ................
+hits Drums:5 A#3 at=00 to=40 once  ................ ................ ................ ..............7.
+hits Drums:6 C#4 R=D#4/58 r=D#4/40 q=D#4/28 at=00 to=40 once  X............... ................ ................ ................
+hits Drums:6 C#4 R=D#4/58 r=D#4/40 q=D#4/28 at=40 to=80 once  ................ ................ ................ 7...............
+@pattern_edit pattern="Drum Minor" op=swing amount=56 step=2 columns=["Drums"]
+@pattern_edit pattern="Drum Minor" op=swing amount=54 step=1 columns=["Drums"]
+@pattern_edit pattern="Drum Minor" op=humanize amount=9 delay=7 seed=9 columns=["Drums"]
+
+@pattern_write pattern="Drum Solo" rows=192
+hits Drums C-3 at=00 to=40 once  2...8...2..38... 3...8.3.2...8..3 2...8...3.4.8... 2..38...2...8.4.
+hits Drums C-3 at=40 to=80 once  3...8...2..38... 2...8.4.2...8... 3...8...3.4.8..3 3...8.3.2...8..3
+hits Drums C-3 at=80 to=C0 once  2...8...3.4.8... 3...8...2..38... 2...8.4.2...8... 3...8...8...8...
+hits Drums:2 C#3 at=00 to=40 once  ....9.......9... ....8..1....9... ....9.......8..2 ....9..2.1..9...
+hits Drums:2 C#3 at=40 to=80 once  ....8.......9.1. ....9..1....8..2 ....9.......9... ....8..1....9...
+hits Drums:2 C#3 at=80 to=C0 once  ....9.......8..2 ....8.......9.1. ....9..1....8..2 ....9...........
+hits Drums:3 D-3 B=D-3/2C/Q23 b=D-3/18/Q23 L=D-3/50/Q23 f=D-3/70/Q83 at=00 to=40 once  ................ ................ ................ .............2.5
+hits Drums:3 D-3 B=D-3/2C/Q23 b=D-3/18/Q23 L=D-3/50/Q23 f=D-3/70/Q83 at=40 to=80 once  ................ ................ ................ ............3.68
+hits Drums:3 D-3 B=D-3/2C/Q23 b=D-3/18/Q23 L=D-3/50/Q23 f=D-3/70/Q83 at=80 to=C0 once  ................ ................ ................ ......46..46....
+hits Drums:4 F#3 p=G#3/38 at=00 to=40 once  ....p.......p... ....p.......p... ....p.......p... ....p.......p...
+hits Drums:4 F#3 p=G#3/38 at=40 to=80 once  ....p.......p... ....p.......p... ....p.......p... ....p.......p...
+hits Drums:4 F#3 p=G#3/38 at=80 to=C0 once  ....p.......p... ....p.......p... ....p.......p... 4.723...........
+hits Drums:6 C#4 R=D#4/58 r=D#4/40 q=D#4/28 at=00 to=40 once  X...r.Rqr.R.r.R. r.R.r.R.r.Rqr.Rq r.Rqr.R.r.R.r.Rq r.R.r.Rqr.R.r.R.
+hits Drums:6 C#4 R=D#4/58 r=D#4/40 q=D#4/28 at=40 to=80 once  r.R.r.R.r.Rqr.Rq r.Rqr.R.r.R.r.Rq r.R.r.Rqr.R.r.R. r.R.r.R.r.Rqr.Rq
+hits Drums:6 C#4 R=D#4/58 r=D#4/40 q=D#4/28 at=80 to=C0 once  8...r.Rqr.Rqr.R. r.R.r.R.r.Rqr.Rq r.Rqr.R.r.R.r.Rq ................
+hits Drums:7 A-3 H=C-4/6C h=C-4/48 M=B-3/6C m=B-3/48 W=A-3/70 w=A-3/50 F=G-3/74 g=G-3/58 V=F-3/7A at=80 to=C0 once  ................ ................ ................ ........H...W.gF
+@pattern_edit pattern="Drum Solo" op=swing amount=56 step=2 columns=["Drums"]
+@pattern_edit pattern="Drum Solo" op=swing amount=54 step=1 columns=["Drums"]
+@pattern_edit pattern="Drum Solo" op=humanize amount=9 delay=7 seed=11 columns=["Drums"]
+
+@pattern_write pattern="Drum Break" rows=128
+hits Drums C-3 at=00 to=40 once  9.......2....... 2.......8.....3. 2.......8....... 2.......8..3....
+hits Drums C-3 at=40 to=80 once  7...8...2...8... 2...8...2.3.8... 2...8...2...8... 8.......8...8.8.
+hits Drums:2 C#3 at=00 to=40 once  ........9....... ...2....9..1.... ........9......2 ..2.....9.......
+hits Drums:2 C#3 at=40 to=80 once  ....8.......8... ....8..2....8... ....8.......8.2. ................
+hits Drums:3 D-3 B=D-3/2C/Q23 b=D-3/18/Q23 L=D-3/50/Q23 f=D-3/70/Q83 at=00 to=40 once  ................ ................ ................ ............3.35
+hits Drums:3 D-3 B=D-3/2C/Q23 b=D-3/18/Q23 L=D-3/50/Q23 f=D-3/70/Q83 at=40 to=80 once  ................ ................ ................ b.b.b.b.B.BBLLff
+hits Drums:4 F#3 p=G#3/38 at=00 to=40 once  ..5...5...5...52 ..5...5...5..25. ..5..25...5...5. ..5...5...5.....
+hits Drums:4 F#3 p=G#3/38 at=40 to=80 once  4.7.4.7.4.7.4.72 4.7.4.724.7.4.7. 4.7234724.723472 ................
+hits Drums:5 A#3 at=00 to=40 once  ................ ................ ..............5. ................
+hits Drums:6 C#4 R=D#4/58 r=D#4/40 q=D#4/28 at=00 to=40 once  8............... ................ ................ ................
+@pattern_edit pattern="Drum Break" op=swing amount=56 step=2 columns=["Drums"]
+@pattern_edit pattern="Drum Break" op=swing amount=54 step=1 columns=["Drums"]
+@pattern_edit pattern="Drum Break" op=humanize amount=9 delay=7 seed=13 columns=["Drums"]
+
+@pattern_write pattern="Drum Tune 2" rows=256
+hits Drums C-3 at=00 to=40 once  9...9...3..38..3 3...8.3.2...8..3 2...8...3.4.8... 2..38...2...8.4.
+hits Drums C-3 at=40 to=80 once  3...8...2..38... 2...8.4.2...8... 3...8...3.4.8..3 3...8.....8...8.
+hits Drums C-3 at=80 to=C0 once  2...8...2..38... 3...8.3.2...8..3 2...8...3.4.8... 3...8...8...8...
+hits Drums C-3 at=C0 to=100 once  9...8...2..38... 3...8.3.2...8..3 2...8...3.4.8... 3...8...6.....8.
+hits Drums:2 C#3 at=00 to=40 once  ....9.......9... ....8..1....9... ....9.......8..2 ....9..2.1..9...
+hits Drums:2 C#3 at=40 to=80 once  ....8.......9.1. ....9..1....8..2 ....9.......9... ....9...........
+hits Drums:2 C#3 at=80 to=C0 once  ....9.......9... ....8..1....9... ....9.......8..2 ....9...........
+hits Drums:2 C#3 at=C0 to=100 once  ....9.......9... ....8..1....9... ....9.......8..2 ....9...........
+hits Drums:3 D-3 B=D-3/2C/Q23 b=D-3/18/Q23 L=D-3/50/Q23 f=D-3/70/Q83 at=00 to=40 once  ....5.......5... ....4.......5... ....4.......5... ....5.......4.35
+hits Drums:3 D-3 B=D-3/2C/Q23 b=D-3/18/Q23 L=D-3/50/Q23 f=D-3/70/Q83 at=40 to=80 once  ....5.......5... ....4..2....5... ....5.......5... ......3585.38.5.
+hits Drums:3 D-3 B=D-3/2C/Q23 b=D-3/18/Q23 L=D-3/50/Q23 f=D-3/70/Q83 at=80 to=C0 once  ....5.......5... ....5..2....6... ....5..2....6... ......46..46....
+hits Drums:3 D-3 B=D-3/2C/Q23 b=D-3/18/Q23 L=D-3/50/Q23 f=D-3/70/Q83 at=C0 to=100 once  ....6.......6... ....5.......6..3 ....6.......6... ........8.35....
+hits Drums:4 F#3 p=G#3/38 at=00 to=40 once  ....347.4.72347. 4.72347.4.7.3472 5.7.347.4.72347. 4.7234.24.72347.
+hits Drums:4 F#3 p=G#3/38 at=40 to=80 once  ....347.4.72347. 5.72347.4.72347. 4.7.347.4.72347. 4.7.............
+hits Drums:4 F#3 p=G#3/38 at=80 to=C0 once  ....p.......p... ....p.......p... ....p.......p... 4.723...........
+hits Drums:4 F#3 p=G#3/38 at=C0 to=100 once  ....347.4.72347. 4.72347.4.7.3472 5.7.347.4.72347. 4.7234..........
+hits Drums:5 A#3 at=C0 to=100 once  ................ ................ ......7.......7. ................
+hits Drums:6 C#4 R=D#4/58 r=D#4/40 q=D#4/28 at=00 to=40 once  X............... ................ ................ ................
+hits Drums:6 C#4 R=D#4/58 r=D#4/40 q=D#4/28 at=40 to=80 once  7............... ................ ................ ................
+hits Drums:6 C#4 R=D#4/58 r=D#4/40 q=D#4/28 at=80 to=C0 once  X...r.R.r.Rqr.R. r.R.r.R.r.Rqr.Rq r.Rqr.R.r.R.r.Rq ................
+hits Drums:6 C#4 R=D#4/58 r=D#4/40 q=D#4/28 at=C0 to=100 once  X............... ................ ................ ................
+hits Drums:7 A-3 H=C-4/6C h=C-4/48 M=B-3/6C m=B-3/48 W=A-3/70 w=A-3/50 F=G-3/74 g=G-3/58 V=F-3/7A at=80 to=C0 once  ................ ................ ................ ........H...W.gF
+hits Drums:7 A-3 H=C-4/6C h=C-4/48 M=B-3/6C m=B-3/48 W=A-3/70 w=A-3/50 F=G-3/74 g=G-3/58 V=F-3/7A at=C0 to=100 once  ................ ................ ................ ............HMWF
+@pattern_edit pattern="Drum Tune 2" op=swing amount=56 step=2 columns=["Drums"]
+@pattern_edit pattern="Drum Tune 2" op=swing amount=54 step=1 columns=["Drums"]
+@pattern_edit pattern="Drum Tune 2" op=humanize amount=9 delay=7 seed=17 columns=["Drums"]
+
+@pattern_write pattern="Drum Tag" rows=80
+hits Drums C-3 at=00 to=40 once  9...8...9...8... 9...8...9...8... 9...9...9....... X...............
+hits Drums C-3 at=40 to=50 once  ............X...
+hits Drums:2 C#3 at=00 to=40 once  ....9.......9... ....9.......9... ....9........... ................
+hits Drums:3 D-3 B=D-3/2C/Q23 b=D-3/18/Q23 L=D-3/50/Q23 f=D-3/70/Q83 at=00 to=40 once  ....6.......6... ....6..3....7.35 ....7...6463.799 ........bbbbbbbb
+hits Drums:3 D-3 B=D-3/2C/Q23 b=D-3/18/Q23 L=D-3/50/Q23 f=D-3/70/Q83 at=40 to=50 once  BBBBBBBBLLLLX...
+hits Drums:4 F#3 p=G#3/38 at=00 to=40 once  4.72347.4.72347. 4.72347.4.72347. 4.72347......... ................
+hits Drums:6 C#4 R=D#4/58 r=D#4/40 q=D#4/28 at=00 to=40 once  X............... 8............... ................ X...............
+hits Drums:6 C#4 R=D#4/58 r=D#4/40 q=D#4/28 at=40 to=50 once  ............9...
+hits Drums:7 A-3 H=C-4/6C h=C-4/48 M=B-3/6C m=B-3/48 W=A-3/70 w=A-3/50 F=G-3/74 g=G-3/58 V=F-3/7A at=00 to=40 once  ................ ................ ............H... ................
+@pattern_edit pattern="Drum Tag" op=swing amount=56 step=2 columns=["Drums"]
+@pattern_edit pattern="Drum Tag" op=swing amount=54 step=1 columns=["Drums"]
+@pattern_edit pattern="Drum Tag" op=humanize amount=9 delay=7 seed=19 columns=["Drums"]
+
+# BASS. A finger on every beat, a soft dead note between them now and then.
+
+@pattern_write pattern="Bass Fall In" rows=64
+line Bass step=1 at=00 to=20 once  A#2/5C . . . D-3/4B . . . F-3/59 . . . D-3/4A . . . | G-2/5E . . . A#2/4D . . . D-3/52 . . . B-2/4F . . .
+line Bass step=1 at=20 to=40 once  C-3/58 . . . D#3/4E . . . G-3/52 . . . F#3/4A . G-3/1A . | F-3/59 . . . C-3/4C . . . F-3/59 . . . A-3/54 . . .
+@pattern_edit pattern="Bass Fall In" op=swing amount=56 step=2 columns=["Bass"]
+@pattern_edit pattern="Bass Fall In" op=humanize amount=5 delay=6 seed=2 columns=["Bass"]
+
+@pattern_write pattern="Bass Tune 1" rows=256
+line Bass step=1 at=00 to=20 once  A#2/63 . . . D-3/52 . . . F-3/61 . . . G-3/4E . . . | G-3/66 . . . D-3/50 . . . G-2/57 . . . B-2/4E . . .
+line Bass step=1 at=20 to=40 once  C-3/60 . . . D#3/57 . . . G-3/57 . . . D#3/54 . . . | F-3/64 . . . A-3/51 . . . C-4/5C . . . A-3/4E . F-3/15 .
+line Bass step=1 at=40 to=60 once  A#3/64 . . . F-3/52 . . . D-3/59 . . . F-3/54 . . . | G-3/61 . . . A#3/51 . . . D-4/5F . . . C#4/55 . . .
+line Bass step=1 at=60 to=80 once  C-4/5F . . . G-3/54 . . . F-3/5B . . . A-3/58 . . . | A#3/65 . . . F-3/50 . F-3/15 . A#2/5A . . . D-3/56 . . .
+line Bass step=1 at=80 to=A0 once  D#3/5E . . . G-3/53 . . . A#3/55 . . . C-4/55 . . . | D#4/65 . . . C-4/54 . . . A#3/60 . . . F#3/51 . . .
+line Bass step=1 at=A0 to=C0 once  F-3/64 . . . A#2/54 . . . D-3/5C . . . F-3/52 . . . | C-4/66 . . . E-3/58 . . . F-3/5B . . . A-3/55 . . .
+line Bass step=1 at=C0 to=E0 once  A#3/5D . . . F-3/55 . . . D-3/5D . . . A#2/59 . . . | G-2/66 . . . A#2/50 . . . D-3/5A . . . G-3/55 . G-3/17 .
+line Bass step=1 at=E0 to=100 once  C-4/5E . . . A#3/4E . . . A-3/56 . . . F-3/56 . . . | A#2/5E . . . F-3/50 . . . A#3/5A . . . A-3/57 . . .
+@pattern_edit pattern="Bass Tune 1" op=swing amount=56 step=2 columns=["Bass"]
+@pattern_edit pattern="Bass Tune 1" op=humanize amount=5 delay=6 seed=3 columns=["Bass"]
+
+@pattern_write pattern="Bass Minor" rows=128
+line Bass step=1 at=00 to=20 once  G-2/5F . . . A#2/54 . . . D-3/5E . . . G-3/5A . . . | F-3/68 . . . D-3/59 . . . A#2/5A . . . B-2/54 . . .
+line Bass step=1 at=20 to=40 once  C-3/62 . . . D#3/5A . . . G-3/62 . . . C-4/51 . . . | D-4/60 . . . C-4/52 . . . A-3/5A . . . F#3/55 . F#3/16 .
+line Bass step=1 at=40 to=60 once  G-3/5E . . . D-3/54 . . . A#2/5B . . . D-3/56 . . . | D#3/69 . . . G-3/57 . . . A#3/5D . . . C-4/56 . . .
+line Bass step=1 at=60 to=80 once  C-4/66 . . . . . G-3/50 . . . E-3/5A . . . . . | F-3/67 . . . . . === . . . . . F-3/59 . A-3/54 .
+@pattern_edit pattern="Bass Minor" op=swing amount=56 step=2 columns=["Bass"]
+@pattern_edit pattern="Bass Minor" op=humanize amount=5 delay=6 seed=4 columns=["Bass"]
+
+@pattern_write pattern="Bass Solo" rows=192
+line Bass step=1 at=00 to=20 once  A#2/5F . . . C-3/4C . . . D-3/5B . . . F-3/4C . . . | A#3/5B . . . G-3/4E . . . F-3/55 . . . D-3/4F . D-3/14 .
+line Bass step=1 at=20 to=40 once  A#2/5C . . . D-3/4C . . . F-3/57 . . . G-3/4B . . . | G#3/64 . . . F-3/52 . . . D-3/55 . . . A#2/4E . . .
+line Bass step=1 at=40 to=60 once  D#3/5E . . . G-3/4F . . . A#3/54 . . . C-4/55 . . . | D#4/66 . . . C-4/51 . . . A#3/59 . . . G-3/4C . . .
+line Bass step=1 at=60 to=80 once  F-3/5B . . . A#2/4F . . . D-3/56 . . . F-3/55 . F-3/14 . | G-3/65 . . . F-3/51 . . . D-3/55 . . . B-2/52 . . .
+line Bass step=1 at=80 to=A0 once  C-3/5A . . . D#3/51 . . . G-3/5F . . . A#3/55 . . . | A-3/62 . . . F-3/4E . . . D#3/57 . . . C-3/4D . . .
+line Bass step=1 at=A0 to=C0 once  A#2/63 . . . D-3/51 . . . F-3/5C . . . G-3/4F . . . | F-3/5D . . . D#3/55 . . . C-3/5F . . . A-2/55 . . .
+@pattern_edit pattern="Bass Solo" op=swing amount=56 step=2 columns=["Bass"]
+@pattern_edit pattern="Bass Solo" op=humanize amount=5 delay=6 seed=5 columns=["Bass"]
+
+@pattern_write pattern="Bass Break" rows=128
+line Bass step=1 at=00 to=20 once  A#2/6C . . . . . D-3/5D . F-3/64 . . . G-3/56 . . . | A#3/68 . . . . . G-3/57 . F-3/5B . . . === . F-3/16 .
+line Bass step=1 at=20 to=40 once  D#3/6A . . . . . G-3/5E . A#3/60 . . . C-4/5E . . . | A#3/6E . . . F-3/5E . D-3/57 . . . . . A#2/56 . . .
+line Bass step=1 at=40 to=60 once  G-2/65 . . . . . A#2/55 . D-3/5D . . . G-3/5A . . . | C-3/6D . . . . . D#3/5D . G-3/61 . . . A#3/5B . . .
+line Bass step=1 at=60 to=80 once  F-3/6C . . . . . F-3/54 . A-3/63 . . . C-4/5E . . . | D#4/6B . . . C-4/5C . . . A-3/61 . . . F-3/55 . . .
+@pattern_edit pattern="Bass Break" op=swing amount=56 step=2 columns=["Bass"]
+@pattern_edit pattern="Bass Break" op=humanize amount=5 delay=6 seed=6 columns=["Bass"]
+
+@pattern_write pattern="Bass Tune 2" rows=256
+line Bass step=1 at=00 to=20 once  A#2/6B . . . D-3/57 . . . F-3/65 . . . A#3/5F . . . | G-3/67 . . . F-3/58 . . . D-3/66 . . . B-2/5C . B-2/15 .
+line Bass step=1 at=20 to=40 once  C-3/64 . . . G-3/5E . . . D#3/65 . . . G-3/55 . . . | F-3/6C . . . A-3/5F . . . D#4/63 . . . C-4/57 . . .
+line Bass step=1 at=40 to=60 once  A#3/69 . . . A-3/55 . . . G-3/5B . . . F-3/5F . . . | G-3/6A . . . D-3/59 . . . A#2/66 . . . C#3/58 . . .
+line Bass step=1 at=60 to=80 once  C-3/6C . . . D#3/5D . . . F-3/5E . . . A-3/56 . . . | A#3/66 . A#3/18 . F-3/56 . . . D-3/60 . . . A#2/55 . . .
+line Bass step=1 at=80 to=A0 once  D#3/6D . . . A#3/57 . . . G-3/60 . . . D#3/5A . . . | D#3/6D . . . F#3/58 . . . A#3/66 . . . C-4/59 . . .
+line Bass step=1 at=A0 to=C0 once  D-4/68 . . . A#3/59 . . . F-3/5B . . . D-3/58 . . . | C-3/64 . . . E-3/53 . . . F-3/65 . . . A-3/55 . . .
+line Bass step=1 at=C0 to=E0 once  A#3/68 . . . D-4/5C . . . A#3/62 . . . F-3/57 . F-3/18 . | G-3/6B . . . D-3/54 . . . G-2/62 . . . A#2/56 . . .
+line Bass step=1 at=E0 to=100 once  C-3/65 . . . D#3/5C . . . F-3/61 . . . A-3/5A . . . | A#3/6B . . . F-3/5E . . . G-3/60 . . . B-2/5A . . .
+@pattern_edit pattern="Bass Tune 2" op=swing amount=56 step=2 columns=["Bass"]
+@pattern_edit pattern="Bass Tune 2" op=humanize amount=5 delay=6 seed=7 columns=["Bass"]
+
+@pattern_write pattern="Bass Tag" rows=80
+line Bass step=1 at=00 to=20 once  C-3/6A . . . D#3/5B . . . F-3/65 . . . A-3/5A . . . | D-3/6A . . . F-3/5B . . . G-3/68 . . . B-3/5D . . .
+line Bass step=1 at=20 to=40 once  C-4/6F . . . G-3/60 . . . F-3/60 . F-3/5C . A-3/60 . . . | A#2/6E . . . . . . . . . . . . . . .
+line Bass step=1 at=40 to=50 once  === . . . . . . . A#2/5E . . . . . . .
+@pattern_edit pattern="Bass Tag" op=swing amount=56 step=2 columns=["Bass"]
+@pattern_edit pattern="Bass Tag" op=humanize amount=5 delay=6 seed=8 columns=["Bass"]
+
+# GUITAR. Three strings on every off-beat; scratches and doubles where a player would put them.
+
+@pattern_write pattern="Guitar Fall In" rows=64
+line Skank step=1 at=00 to=20 once  . . A#4+D-5+F-5/47 . . . A#4+D-5+F-5/4B . . . A#4+D-5+F-5/45 . . . A#4+D-5+F-5/4B . | . . A#4+D-5+G-5/4A . . . A#4+D-5+G-5/52 . . . A#4+D-5+G-5/4C . . . A#4+D-5+G-5/4C .
+line Skank step=1 at=20 to=40 once  . . C-5+D#5+G-5/4A . . . C-5+D#5+G-5/51 . . . C-5+D#5+G-5/44 . . . C-5+D#5+G-5/53 . | . . A-4+D#5+F-5/4D . . . A-4+D#5+F-5/4C . . . A-4+D#5+F-5/4D . . . A-4+D#5+F-5/52 A-4+D#5+F-5/34
+@pattern_edit pattern="Guitar Fall In" op=swing amount=55 step=2 columns=["Skank"]
+@pattern_edit pattern="Guitar Fall In" op=humanize amount=7 delay=8 seed=2 columns=["Skank"]
+
+@pattern_write pattern="Guitar Tune 1" rows=256
+line Skank step=1 at=00 to=20 once  . . A#4+D-5+F-5/4C . . . A#4+D-5+F-5/58 . . . A#4+D-5+F-5/4F . . . A#4+D-5+F-5/50 . | . . A#4+D-5+G-5/4B . . . A#4+D-5+G-5/53 . . . A#4+D-5+G-5/4A . . . A#4+D-5+G-5/50 .
+line Skank step=1 at=20 to=40 once  . . C-5+D#5+G-5/4A . . . C-5+D#5+G-5/55 . . . C-5+D#5+G-5/47 . . . C-5+D#5+G-5/54 . | . . A-4+D#5+F-5/4B . . . A-4+D#5+F-5/4E . . . A-4+D#5+F-5/4A . . . A-4+D#5+F-5/58 A-4+D#5+F-5/3A
+line Skank step=1 at=40 to=60 once  . . A#4+D-5+F-5/4C . . . A#4+D-5+F-5/4F . . . A#4+D-5+F-5/51 . . . A#4+D-5+F-5/56 . | . . A#4+D-5+G-5/51 . . . A#4+D-5+G-5/4F . . . A#4+D-5+G-5/4A . . . A#4+D-5+G-5/4E .
+line Skank step=1 at=60 to=80 once  . . C-5+D#5+G-5/4F . . . C-5+D#5+G-5/51 . . . A-4+D#5+F-5/48 . . . A-4+D#5+F-5/52 . | . . A#4+D-5+F-5/50 . . . A#4+D-5+F-5/56 . . A#4+D-5+F-5/16 A#4+D-5+F-5/50 . . . A#4+D-5+F-5/4F .
+line Skank step=1 at=80 to=A0 once  . . A#4+D#5+G-5/50 . . . A#4+D#5+G-5/54 . . . A#4+D#5+G-5/4E . . . A#4+D#5+G-5/4F . | . . A#4+D#5+F#5/48 . . . A#4+D#5+F#5/55 . . . A#4+D#5+F#5/4B . . . A#4+D#5+F#5/53 A#4+D#5+F#5/35
+line Skank step=1 at=A0 to=C0 once  . . A#4+D-5+F-5/50 . . . A#4+D-5+F-5/54 . . . A#4+D-5+F-5/4F . . . A#4+D-5+F-5/4F . | . . A#4+E-5+G-5/50 . . A#4+E-5+G-5/16 A#4+E-5+G-5/55 . . . A-4+D#5+F-5/50 . . . A-4+D#5+F-5/53 .
+line Skank step=1 at=C0 to=E0 once  . . A#4+D-5+F-5/4A . . . A#4+D-5+F-5/54 . . . A#4+D-5+F-5/50 . . . A#4+D-5+F-5/51 . | . . A#4+D-5+G-5/48 . . . A#4+D-5+G-5/53 . . . A#4+D-5+G-5/49 . . A#4+D-5+G-5/16 A#4+D-5+G-5/55 .
+line Skank step=1 at=E0 to=100 once  . . C-5+D#5+G-5/49 . . . C-5+D#5+G-5/4F . . . A-4+D#5+F-5/49 . . . A-4+D#5+F-5/51 . | . . A#4+D-5+F-5/4A . . . A#4+D-5+F-5/56 . . . . . . . . .
+@pattern_edit pattern="Guitar Tune 1" op=swing amount=55 step=2 columns=["Skank"]
+@pattern_edit pattern="Guitar Tune 1" op=humanize amount=7 delay=8 seed=3 columns=["Skank"]
+
+@pattern_write pattern="Guitar Minor" rows=128
+line Skank step=1 at=00 to=20 once  . . A#4+D-5+G-5/4D . . . A#4+D-5+G-5/55 . . . A#4+D-5+G-5/4B . . . A#4+D-5+G-5/55 . | . . A#4+D-5+G-5/4B . . . A#4+D-5+G-5/59 . . . A#4+D-5+G-5/51 . . . A#4+D-5+G-5/58 A#4+D-5+G-5/3A
+line Skank step=1 at=20 to=40 once  . . C-5+D#5+G-5/50 . . . C-5+D#5+G-5/5B . . . C-5+D#5+G-5/4C . . . C-5+D#5+G-5/5A . | . . A-4+C-5+F#5/4F . . A-4+C-5+F#5/16 A-4+C-5+F#5/5D . . . A-4+C-5+F#5/53 . . . A-4+C-5+F#5/5A A-4+C-5+F#5/3C
+line Skank step=1 at=40 to=60 once  . . A#4+D-5+G-5/50 . . . A#4+D-5+G-5/59 . . . A#4+D-5+G-5/55 . . . A#4+D-5+G-5/55 . | . . A#4+D#5+G-5/53 . . . A#4+D#5+G-5/59 . . . A#4+D#5+G-5/51 . . . A#4+D#5+G-5/5A A#4+D#5+G-5/3C
+line Skank step=1 at=60 to=80 once  . . . . . . A#4+E-5+G-5/53 . . . . . . . A#4+E-5+G-5/57 A#4+E-5+G-5/39 | . . . . . . . . . . . . . . . .
+@pattern_edit pattern="Guitar Minor" op=swing amount=55 step=2 columns=["Skank"]
+@pattern_edit pattern="Guitar Minor" op=humanize amount=7 delay=8 seed=4 columns=["Skank"]
+
+@pattern_write pattern="Guitar Solo" rows=192
+line Skank step=1 at=00 to=20 once  . . A#4+D-5+F-5/49 . . . A#4+D-5+F-5/51 . . . A#4+D-5+F-5/48 . . . A#4+D-5+F-5/4B . | . . A#4+D-5+F-5/43 . . . A#4+D-5+F-5/4B . . . A#4+D-5+F-5/46 . . . A#4+D-5+F-5/4A .
+line Skank step=1 at=20 to=40 once  . . A#4+D-5+F-5/45 . . . A#4+D-5+F-5/4B . . . A#4+D-5+F-5/4B . . . A#4+D-5+F-5/52 . | . . G#4+D-5+F-5/46 . . . G#4+D-5+F-5/4A . . . G#4+D-5+F-5/4B . . . G#4+D-5+F-5/4F G#4+D-5+F-5/31
+line Skank step=1 at=40 to=60 once  . . A#4+D#5+G-5/45 . . . A#4+D#5+G-5/48 . . . A#4+D#5+G-5/45 . . . A#4+D#5+G-5/4D . | . . A#4+D#5+G-5/46 . . A#4+D#5+G-5/16 A#4+D#5+G-5/50 . . . A#4+D#5+G-5/46 . . . A#4+D#5+G-5/48 .
+line Skank step=1 at=60 to=80 once  . . A#4+D-5+F-5/44 . . . A#4+D-5+F-5/49 . . . A#4+D-5+F-5/45 . . . A#4+D-5+F-5/48 . | . . B-4+D-5+F-5/41 . . . B-4+D-5+F-5/4B . . . B-4+D-5+F-5/43 . . . B-4+D-5+F-5/52 B-4+D-5+F-5/34
+line Skank step=1 at=80 to=A0 once  . . C-5+D#5+G-5/46 . . . C-5+D#5+G-5/50 . . . C-5+D#5+G-5/48 . . . C-5+D#5+G-5/4F . | . . A-4+D#5+F-5/4A . . . A-4+D#5+F-5/4C . . . A-4+D#5+F-5/44 . . . A-4+D#5+F-5/52 .
+line Skank step=1 at=A0 to=C0 once  . . A#4+D-5+F-5/42 . . A#4+D-5+F-5/16 A#4+D-5+F-5/55 . . . A#4+D-5+F-5/47 . . . A#4+D-5+F-5/48 . | . . A-4+D#5+F-5/49 . . . A-4+D#5+F-5/55 A-4+D#5+F-5/37 . . . . . . A-4+D#5+F-5/53 A-4+D#5+F-5/35
+@pattern_edit pattern="Guitar Solo" op=swing amount=55 step=2 columns=["Skank"]
+@pattern_edit pattern="Guitar Solo" op=humanize amount=7 delay=8 seed=5 columns=["Skank"]
+
+@pattern_write pattern="Guitar Break" rows=128
+line Skank step=1 at=00 to=20 once  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . . .
+line Skank step=1 at=20 to=40 once  . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . A#4+D-5+F-5/55 A#4+D-5+F-5/37
+line Skank step=1 at=40 to=60 once  . . A#4+D-5+G-5/51 . . . A#4+D-5+G-5/56 . . . A#4+D-5+G-5/4F . . . A#4+D-5+G-5/56 . | . . C-5+D#5+G-5/50 . . . C-5+D#5+G-5/55 . . . C-5+D#5+G-5/49 . . . C-5+D#5+G-5/5C C-5+D#5+G-5/3E
+line Skank step=1 at=60 to=80 once  . . A-4+D#5+F-5/50 . . A-4+D#5+F-5/16 A-4+D#5+F-5/5B . . . A-4+D#5+F-5/4E . . . A-4+D#5+F-5/57 . | . . A-4+D#5+F-5/4A . . . A-4+D#5+F-5/57 . . . A-4+D#5+F-5/4C . . . A-4+D#5+F-5/51 .
+@pattern_edit pattern="Guitar Break" op=swing amount=55 step=2 columns=["Skank"]
+@pattern_edit pattern="Guitar Break" op=humanize amount=7 delay=8 seed=6 columns=["Skank"]
+
+@pattern_write pattern="Guitar Tune 2" rows=256
+line Skank step=1 at=00 to=20 once  . . A#4+D-5+F-5/52 . . . A#4+D-5+F-5/5D . . . A#4+D-5+F-5/51 . . . A#4+D-5+F-5/5D . | . . A#4+D-5+G-5/59 . . . A#4+D-5+G-5/5B . . . A#4+D-5+G-5/53 . . A#4+D-5+G-5/16 A#4+D-5+G-5/61 .
+line Skank step=1 at=20 to=40 once  . . C-5+D#5+G-5/56 . . . C-5+D#5+G-5/5E . . . C-5+D#5+G-5/55 . . . C-5+D#5+G-5/5C . | . . A-4+D#5+F-5/50 . . A-4+D#5+F-5/16 A-4+D#5+F-5/5D . . . A-4+D#5+F-5/52 . . . A-4+D#5+F-5/61 A-4+D#5+F-5/43
+line Skank step=1 at=40 to=60 once  . . A#4+D-5+F-5/52 . . . A#4+D-5+F-5/5C . . . A#4+D-5+F-5/4F . . . A#4+D-5+F-5/57 . | . . A#4+D-5+G-5/52 . . . A#4+D-5+G-5/5D . . . A#4+D-5+G-5/56 . . . A#4+D-5+G-5/61 A#4+D-5+G-5/43
+line Skank step=1 at=60 to=80 once  . . C-5+D#5+G-5/52 . . . C-5+D#5+G-5/5B . . . A-4+D#5+F-5/54 . . . A-4+D#5+F-5/5B . | . . A#4+D-5+F-5/50 . . . A#4+D-5+F-5/5F . . . A#4+D-5+F-5/55 A#4+D-5+F-5/37 . . A#4+D-5+F-5/64 A#4+D-5+F-5/46
+line Skank step=1 at=80 to=A0 once  . . A#4+D#5+G-5/58 . . . A#4+D#5+G-5/56 . . . A#4+D#5+G-5/54 . . . A#4+D#5+G-5/5E . | . . A#4+D#5+F#5/59 . . A#4+D#5+F#5/16 A#4+D#5+F#5/60 . . . A#4+D#5+F#5/52 . . . A#4+D#5+F#5/58 .
+line Skank step=1 at=A0 to=C0 once  . . A#4+D-5+F-5/58 . . . A#4+D-5+F-5/58 . . . A#4+D-5+F-5/55 . . . A#4+D-5+F-5/57 . | . . A#4+E-5+G-5/54 . . . A#4+E-5+G-5/60 . . . A-4+D#5+F-5/50 . . . A-4+D#5+F-5/62 A-4+D#5+F-5/44
+line Skank step=1 at=C0 to=E0 once  . . A#4+D-5+F-5/54 . . . A#4+D-5+F-5/5F . . . A#4+D-5+F-5/56 . . . A#4+D-5+F-5/58 . | . . A#4+D-5+G-5/58 . . . A#4+D-5+G-5/5B . . A#4+D-5+G-5/16 A#4+D-5+G-5/55 . . . A#4+D-5+G-5/56 .
+line Skank step=1 at=E0 to=100 once  . . C-5+D#5+G-5/54 . . . C-5+D#5+G-5/5B . . . A-4+D#5+F-5/52 . . . A-4+D#5+F-5/57 . | . . A#4+D-5+F-5/52 . . . A#4+D-5+F-5/59 . . . B-4+D-5+F-5/5B B-4+D-5+F-5/3D . . B-4+D-5+F-5/5A B-4+D-5+F-5/3C
+@pattern_edit pattern="Guitar Tune 2" op=swing amount=55 step=2 columns=["Skank"]
+@pattern_edit pattern="Guitar Tune 2" op=humanize amount=7 delay=8 seed=7 columns=["Skank"]
+
+@pattern_write pattern="Guitar Tag" rows=80
+line Skank step=1 at=00 to=20 once  . . C-5+D#5+G-5/5B . . . C-5+D#5+G-5/62 . . . A-4+D#5+F-5/54 . . . A-4+D#5+F-5/63 . | . . A-4+D-5+F-5/5A . . . A-4+D-5+F-5/63 . . . B-4+D-5+F-5/56 . . . B-4+D-5+F-5/62 B-4+D-5+F-5/44
+line Skank step=1 at=20 to=30 once  . . C-5+D#5+G-5/57 . . . C-5+D#5+G-5/64 . . . A-4+D#5+F-5/5D A-4+D#5+F-5/3F . . A-4+D#5+F-5/62 A-4+D#5+F-5/44
+line Skank step=1 at=30 to=50 once  A#4+D-5+F-5/70
+
+@pattern_edit pattern="Guitar Tag" op=swing amount=55 step=2 columns=["Skank"]
+@pattern_edit pattern="Guitar Tag" op=humanize amount=7 delay=8 seed=8 columns=["Skank"]
+
+# ORGAN. It bubbles behind the guitar: left hand on the e and the a, right hand on the and. In the minor strain a tune
+# of its own (the fourth column and up is the right hand alone).
+
+@pattern_write pattern="Organ Tune 1" rows=128
+line Organ step=1 at=00 to=20 once  . G-4/31 A#4+D#5+G-5/49 G-4/35 . G-4/33 A#4+D#5+G-5/56 G-4/3D . G-4/37 A#4+D#5+G-5/49 G-4/37 . G-4/38 A#4+D#5+G-5/4E G-4/3E | . F#4/37 A#4+D#5+F#5/51 F#4/3E . F#4/3A A#4+D#5+F#5/57 F#4/45 . F#4/33 A#4+D#5+F#5/4F F#4/35 . F#4/3B A#4+D#5+F#5/51 F#4/43
+line Organ step=1 at=20 to=40 once  . F-4/34 A#4+D-5+F-5/49 F-4/35 . F-4/3D A#4+D-5+F-5/4E F-4/40 . F-4/30 A#4+D-5+F-5/4A F-4/3D . F-4/3E A#4+D-5+F-5/4F F-4/42 | . G-4/30 A#4+E-5+G-5/4D G-4/39 . G-4/34 A#4+E-5+G-5/4E G-4/3C . F-4/37 A-4+D#5+F-5/4C F-4/37 . F-4/3D A-4+D#5+F-5/58 F-4/3F
+line Organ step=1 at=40 to=60 once  . F-4/2E A#4+D-5+F-5/48 F-4/35 . F-4/36 A#4+D-5+F-5/4D F-4/3D . F-4/2F A#4+D-5+F-5/4D F-4/3F . F-4/3B A#4+D-5+F-5/51 F-4/3F | . G-4/32 A#4+D-5+G-5/4B G-4/38 . G-4/33 A#4+D-5+G-5/4F G-4/46 . G-4/2E A#4+D-5+G-5/4C G-4/3C . G-4/3C A#4+D-5+G-5/4F G-4/3D
+line Organ step=1 at=60 to=80 once  . G-4/2F C-5+D#5+G-5/4B G-4/39 . G-4/3D C-5+D#5+G-5/56 G-4/44 . F-4/2C A-4+D#5+F-5/46 F-4/3D . F-4/3D A-4+D#5+F-5/52 F-4/41 | . F-4/2C A#4+D-5+F-5/4B F-4/3F . F-4/3C A#4+D-5+F-5/56 F-4/46 . . . . . . . .
+
+@pattern_edit pattern="Organ Tune 1" op=swing amount=55 step=2 columns=["Organ"]
+@pattern_edit pattern="Organ Tune 1" op=swing amount=54 step=1 columns=["Organ"]
+@pattern_edit pattern="Organ Tune 1" op=humanize amount=6 delay=6 seed=2 columns=["Organ"]
+
+@pattern_write pattern="Organ Minor" rows=128
+line Organ step=1 at=00 to=20 once  . G-4/2D A#4+D-5+G-5/4C G-4/3A . G-4/31 A#4+D-5+G-5/4B G-4/3E . G-4/31 A#4+D-5+G-5/49 G-4/35 . G-4/37 A#4+D-5+G-5/4A G-4/3C | . G-4/30 A#4+D-5+G-5/50 G-4/3A . G-4/3B A#4+D-5+G-5/50 G-4/3B . G-4/2D A#4+D-5+G-5/50 G-4/3A . G-4/34 A#4+D-5+G-5/4A G-4/3E
+line Organ step=1 at=20 to=40 once  . G-4/32 C-5+D#5+G-5/49 G-4/35 . G-4/38 C-5+D#5+G-5/55 G-4/3B . G-4/2A C-5+D#5+G-5/48 G-4/37 . G-4/38 C-5+D#5+G-5/4C G-4/42 | . F#4/33 A-4+C-5+F#5/4A F#4/34 . F#4/3C A-4+C-5+F#5/4E F#4/42 . F#4/2D A-4+C-5+F#5/47 F#4/3B . F#4/34 A-4+C-5+F#5/55 F#4/3E
+line Organ step=1 at=40 to=60 once  . G-4/2C A#4+D-5+G-5/47 G-4/37 . G-4/38 A#4+D-5+G-5/55 G-4/3A . G-4/2F A#4+D-5+G-5/47 G-4/3E . G-4/32 A#4+D-5+G-5/4B G-4/39 | . G-4/2F A#4+D#5+G-5/4F G-4/3D . G-4/39 A#4+D#5+G-5/56 G-4/43 . G-4/2E A#4+D#5+G-5/46 G-4/3D . G-4/39 A#4+D#5+G-5/4A G-4/40
+line Organ step=1 at=60 to=80 once  . . . . . G-4/35 A#4+E-5+G-5/4E G-4/3C . . . . . G-4/32 A#4+E-5+G-5/4A G-4/3B | . . . . . . . . . . . . . . . .
+line Organ:4 step=1 at=00 to=20 once  === . . . . . . . . . . . . . . . | === . . . G-6/65 === F-6/68 === D-6/65 === C-6/6C === A#5/6A === A-5/70 ===
+line Organ:4 step=1 at=20 to=40 once  G-5/72 === . . === . . . . . . . . . . . | === . . . F#5/69 === A-5/6F === C-6/68 === D-6/6D === D#6/63 === D-6/6F ===
+line Organ:4 step=1 at=40 to=60 once  A#5/6D . . === . . . . . . . . . . . . | === . . . . . . . . . G-6/70 === F-6/69 === D#6/6A ===
+line Organ:4 step=1 at=60 to=80 once  E-6/71 . . . . === . . . . . . . . . . | === . . . . . . . . . . . . . . .
+
+@pattern_edit pattern="Organ Minor" op=swing amount=55 step=2 columns=["Organ"]
+@pattern_edit pattern="Organ Minor" op=swing amount=54 step=1 columns=["Organ"]
+@pattern_edit pattern="Organ Minor" op=humanize amount=6 delay=6 seed=3 columns=["Organ"]
+
+@pattern_write pattern="Organ Solo" rows=192
+line Organ step=1 at=00 to=20 once  . F-4/2A A#4+D-5+F-5/4B F-4/2F . F-4/38 A#4+D-5+F-5/48 F-4/38 . F-4/30 A#4+D-5+F-5/4A F-4/33 . F-4/2D A#4+D-5+F-5/4C F-4/38 | . F-4/31 A#4+D-5+F-5/42 F-4/32 . F-4/37 A#4+D-5+F-5/46 F-4/39 . F-4/30 A#4+D-5+F-5/49 F-4/2E . F-4/2C A#4+D-5+F-5/47 F-4/3F
+line Organ step=1 at=20 to=40 once  . F-4/29 A#4+D-5+F-5/49 F-4/39 . F-4/30 A#4+D-5+F-5/49 F-4/3F . F-4/2D A#4+D-5+F-5/43 F-4/37 . F-4/30 A#4+D-5+F-5/49 F-4/34 | . F-4/2F G#4+D-5+F-5/4B F-4/36 . F-4/37 G#4+D-5+F-5/46 F-4/37 . F-4/2C G#4+D-5+F-5/4B F-4/39 . F-4/31 G#4+D-5+F-5/49 F-4/39
+line Organ step=1 at=40 to=60 once  . G-4/2C A#4+D#5+G-5/4B G-4/30 . G-4/36 A#4+D#5+G-5/4F G-4/3E . G-4/2F A#4+D#5+G-5/47 G-4/32 . G-4/30 A#4+D#5+G-5/4A G-4/3D | . G-4/27 A#4+D#5+G-5/42 G-4/37 . G-4/2F A#4+D#5+G-5/47 G-4/34 . G-4/2D A#4+D#5+G-5/44 G-4/3A . G-4/37 A#4+D#5+G-5/52 G-4/37
+line Organ step=1 at=60 to=80 once  . F-4/27 A#4+D-5+F-5/41 F-4/34 . F-4/35 A#4+D-5+F-5/4B F-4/37 . F-4/2B A#4+D-5+F-5/47 F-4/36 . F-4/35 A#4+D-5+F-5/50 F-4/3C | . G-4/27 B-4+D-5+F-5/4A G-4/32 . G-4/33 B-4+D-5+F-5/4A G-4/3D . G-4/28 B-4+D-5+F-5/43 G-4/31 . G-4/2E B-4+D-5+F-5/51 G-4/3B
+line Organ step=1 at=80 to=A0 once  . G-4/2A C-5+D#5+G-5/45 G-4/3A . G-4/32 C-5+D#5+G-5/49 G-4/3E . G-4/2E C-5+D#5+G-5/4C G-4/2F . G-4/32 C-5+D#5+G-5/50 G-4/3E | . F-4/31 A-4+D#5+F-5/40 F-4/32 . F-4/2D A-4+D#5+F-5/48 F-4/40 . F-4/2D A-4+D#5+F-5/4B F-4/32 . F-4/36 A-4+D#5+F-5/4B F-4/37
+line Organ step=1 at=A0 to=C0 once  . F-4/2F A#4+D-5+F-5/4B F-4/2F . F-4/33 A#4+D-5+F-5/4D F-4/37 . F-4/2A A#4+D-5+F-5/42 F-4/30 . F-4/2F A#4+D-5+F-5/4D F-4/3C | . F-4/28 A-4+D#5+F-5/40 F-4/32 . F-4/34 A-4+D#5+F-5/48 F-4/38 . . . . . . . .
+
+@pattern_edit pattern="Organ Solo" op=swing amount=55 step=2 columns=["Organ"]
+@pattern_edit pattern="Organ Solo" op=swing amount=54 step=1 columns=["Organ"]
+@pattern_edit pattern="Organ Solo" op=humanize amount=6 delay=6 seed=4 columns=["Organ"]
+
+@pattern_write pattern="Organ Break" rows=64
+line Organ step=16  A#4+D-5+G-5/50 C-5+D#5+G-5/58 A-4+D#5+F-5/64 A-4+C-5+D#5+F-5/70
+
+@pattern_write pattern="Organ Tune 2" rows=256
+line Organ step=1 at=00 to=20 once  . F-4/36 A#4+D-5+F-5/58 F-4/43 . F-4/3B A#4+D-5+F-5/55 F-4/47 . F-4/3B A#4+D-5+F-5/56 F-4/3D . F-4/3C A#4+D-5+F-5/5C F-4/47 | . G-4/37 A#4+D-5+G-5/52 G-4/47 . G-4/3E A#4+D-5+G-5/5B G-4/46 . G-4/39 A#4+D-5+G-5/58 G-4/48 . G-4/3E A#4+D-5+G-5/56 G-4/4B
+line Organ step=1 at=20 to=40 once  . G-4/36 C-5+D#5+G-5/4E G-4/47 . G-4/3F C-5+D#5+G-5/5E G-4/47 . G-4/3F C-5+D#5+G-5/54 G-4/3E . G-4/3A C-5+D#5+G-5/5B G-4/4A | . F-4/3F A-4+D#5+F-5/4F F-4/43 . F-4/3E A-4+D#5+F-5/5A F-4/44 . F-4/37 A-4+D#5+F-5/54 F-4/47 . F-4/3B A-4+D#5+F-5/5A F-4/4C
+line Organ step=1 at=40 to=60 once  . F-4/40 A#4+D-5+F-5/50 F-4/3E . F-4/45 A#4+D-5+F-5/60 F-4/48 . F-4/35 A#4+D-5+F-5/59 F-4/41 . F-4/45 A#4+D-5+F-5/5B F-4/4C | . G-4/36 A#4+D-5+G-5/57 G-4/3F . G-4/3F A#4+D-5+G-5/5E G-4/4C . G-4/36 A#4+D-5+G-5/51 G-4/41 . G-4/40 A#4+D-5+G-5/59 G-4/43
+line Organ step=1 at=60 to=80 once  . G-4/37 C-5+D#5+G-5/57 G-4/47 . G-4/3A C-5+D#5+G-5/5B G-4/4B . F-4/34 A-4+D#5+F-5/58 F-4/3D . F-4/41 A-4+D#5+F-5/5B F-4/4A | . F-4/38 A#4+D-5+F-5/53 F-4/43 . F-4/3F A#4+D-5+F-5/5C F-4/47 . F-4/39 A#4+D-5+F-5/4E F-4/43 . F-4/40 A#4+D-5+F-5/57 F-4/4B
+line Organ step=1 at=80 to=A0 once  . G-4/3D A#4+D#5+G-5/53 G-4/3E . G-4/40 A#4+D#5+G-5/55 G-4/44 . G-4/39 A#4+D#5+G-5/4F G-4/41 . G-4/40 A#4+D#5+G-5/54 G-4/4A | . F#4/35 A#4+D#5+F#5/57 F#4/45 . F#4/40 A#4+D#5+F#5/55 F#4/48 . F#4/39 A#4+D#5+F#5/59 F#4/3E . F#4/44 A#4+D#5+F#5/60 F#4/4B
+line Organ step=1 at=A0 to=C0 once  . F-4/3E A#4+D-5+F-5/50 F-4/48 . F-4/40 A#4+D-5+F-5/5F F-4/4D . F-4/36 A#4+D-5+F-5/57 F-4/47 . F-4/3B A#4+D-5+F-5/58 F-4/4B | . G-4/36 A#4+E-5+G-5/59 G-4/3F . G-4/44 A#4+E-5+G-5/56 G-4/48 . F-4/3F A-4+D#5+F-5/50 F-4/3F . F-4/40 A-4+D#5+F-5/58 F-4/42
+line Organ step=1 at=C0 to=E0 once  . F-4/36 A#4+D-5+F-5/50 F-4/47 . F-4/42 A#4+D-5+F-5/5F F-4/44 . F-4/3D A#4+D-5+F-5/4F F-4/42 . F-4/42 A#4+D-5+F-5/58 F-4/4C | . G-4/3B A#4+D-5+G-5/55 G-4/47 . G-4/3B A#4+D-5+G-5/60 G-4/4A . G-4/39 A#4+D-5+G-5/58 G-4/3F . G-4/46 A#4+D-5+G-5/5B G-4/46
+line Organ step=1 at=E0 to=100 once  . G-4/3D C-5+D#5+G-5/53 G-4/3E . G-4/43 C-5+D#5+G-5/55 G-4/4C . F-4/37 A-4+D#5+F-5/56 F-4/48 . F-4/41 A-4+D#5+F-5/5C F-4/46 | . F-4/34 A#4+D-5+F-5/4E F-4/3E . F-4/41 A#4+D-5+F-5/59 F-4/48 . G-4/3F B-4+D-5+F-5/50 G-4/3F . G-4/42 B-4+D-5+F-5/54 G-4/42
+
+@pattern_edit pattern="Organ Tune 2" op=swing amount=55 step=2 columns=["Organ"]
+@pattern_edit pattern="Organ Tune 2" op=swing amount=54 step=1 columns=["Organ"]
+@pattern_edit pattern="Organ Tune 2" op=humanize amount=6 delay=6 seed=5 columns=["Organ"]
+
+@pattern_write pattern="Organ Tag" rows=80
+line Organ step=1 at=00 to=20 once  . G-4/3A C-5+D#5+G-5/51 G-4/42 . G-4/3F C-5+D#5+G-5/5D G-4/4B . F-4/38 A-4+D#5+F-5/57 F-4/44 . F-4/3E A-4+D#5+F-5/61 F-4/47 | . F-4/38 A-4+D-5+F-5/51 F-4/46 . F-4/46 A-4+D-5+F-5/5F F-4/49 . G-4/39 B-4+D-5+F-5/50 G-4/46 . G-4/43 B-4+D-5+F-5/5A G-4/4C
+line Organ step=1 at=20 to=30 once  . G-4/3B C-5+D#5+G-5/5B G-4/47 . G-4/3F C-5+D#5+G-5/61 G-4/45 . F-4/3C A-4+D#5+F-5/55 F-4/41 . F-4/3D A-4+D#5+F-5/5F F-4/44
+line Organ step=4 at=30 to=50 once  A#4+D-5+F-5+G-5+A#5/70 . . . . . . ===
+line Organ:2 step=4 at=48 to=50 once  . ===
+line Organ:3 step=4 at=48 to=50 once  . ===
+line Organ:4 step=4 at=48 to=50 once  . ===
+line Organ:5 step=4 at=48 to=50 once  . ===
+
+# THE BUGLER. Only the notes a bugle has. The trumpet plays it, from the other side of the square.
+
+@pattern_write pattern="Bugle Far" rows=128
+line Trumpet step=1 at=00 to=20 once  === . . . . . . . . . . . . . . . | === . . . . . . . F-5/61 . === F-5/54 F-5/5C . . ===
+line Trumpet step=1 at=20 to=40 once  A#5/65 . === A#5/51 A#5/60 . . === F-5/61 . === A#5/53 D-6/5D . . === | A#5/66 . === D-6/4E F-6/6E . . . . . . === . . . .
+line Trumpet step=1 at=40 to=60 once  D-6/6C . === D-6/53 D-6/62 . . === A#5/5B . === D-6/53 F-5/62 . . === | A#5/68 . === A#5/52 D-6/65 . . . . . . === . . . .
+line Trumpet step=1 at=60 to=80 once  === . . . . . . . . . . . . . . . | === . . . . . . . . . . . . . . .
+@pattern_edit pattern="Bugle Far" op=humanize amount=6 delay=14 seed=2 columns=["Trumpet"]
+
+@pattern_write pattern="Bugle Near" rows=128
+line Trumpet step=1 at=00 to=20 once  === . . . . . . . . . . . . . . . | === . . . . . . . . . . . . . . .
+line Trumpet step=1 at=20 to=40 once  A#5/65 . === A#5/4C D-6/5D . === A#5/4B F-6/63 . . . . . . === | D-6/6C . === F-6/54 A#5/6A . . . . . . === . . . .
+line Trumpet step=1 at=40 to=60 once  === . . . . . . . . . . . . . . . | === . . . . . . . F-5/68 . === F-5/54 A#5/67 . . ===
+line Trumpet step=1 at=60 to=80 once  A#5/6F . === D-6/5B F-6/68 . . === D-6/66 . === F-6/59 A#6/6D . . === | F-6/7A . . . . . . . . . . === . . . .
+@pattern_edit pattern="Bugle Near" op=humanize amount=6 delay=14 seed=3 columns=["Trumpet"]
+
+# THE TUNE. Written once, for the hub Section: the trumpet plays it as it stands, tenor and trombone an octave below.
+# The column Baton.Gesture bends the ends of the long notes.
+
+@pattern_write pattern="Horns Tune 1" rows=256
+line Section step=1 at=00 to=20 once  A#5/6D . . . . === A#5/5B === D-6/5A . . === F-6/59 . . === | G-6/7A . . . . === F-6/65 === D-6/64 . . . . === . .
+line Section step=1 at=20 to=40 once  D#6/63 . . === D-6/61 === C-6/64 . . . . === . . C-6/5E === | F-5/6F . . . . === G-5/63 === A-5/60 . . === C-6/5F . . ===
+line Section step=1 at=40 to=60 once  A#5/70 . . . . === A#5/62 === D-6/62 . . === F-6/60 . . === | G-6/6F . . . . === A#6/70 === G-6/61 . . === F-6/5F === D-6/61 ===
+line Section step=1 at=60 to=80 once  . . D#6/6E . . === D-6/64 === C-6/5B . . === A-5/63 . . === | A#5/69 . . . . === . . . . F-5/5F === G-5/5C === A-5/68 ===
+line Section step=1 at=80 to=A0 once  G-6/7A . . . . . . . . === F-6/61 === D#6/5C . . === | F#6/77 . . . . . . . . === F-6/67 === D#6/62 . . ===
+line Section step=1 at=A0 to=C0 once  F-6/70 . . . . === D-6/68 === A#5/5D . . === D-6/62 . . === | E-6/69 . . === C-6/65 === E-6/69 === D#6/74 . . === C-6/5E === A-5/6A ===
+line Section step=1 at=C0 to=E0 once  A#5/74 . . . . === A#5/6B === D-6/5E . . === F-6/5F . . === | G-6/6C . . . . === A#6/70 === G-6/66 . . === F-6/66 . . ===
+line Section step=1 at=E0 to=100 once  D#6/6D . . === D-6/67 === C-6/69 === . . A-5/65 === C-6/5F . . === | A#5/68 . . === . . A#5/79 === . . . . . . . .
+line Baton.Gesture step=1 at=80 to=A0 once  63% . . 0% . . . . . . . . . . . . 63% . . 0%
+@pattern_edit pattern="Horns Tune 1" op=swing amount=56 step=2 columns=["Section"]
+@pattern_edit pattern="Horns Tune 1" op=humanize amount=5 delay=9 seed=4 columns=["Section"]
+
+# The pickup into it, over the last beat of the fall-in.
+@pattern_write pattern="Horns Pickup" rows=16
+line Section step=1 at=00 to=10 once  === . . . . . . . . . F-5/59 === G-5/56 === A-5/69 ===
+@pattern_edit pattern="Horns Pickup" op=swing amount=56 step=2 columns=["Section"]
+
+# MINOR STRAIN. The section calls, the organ answers, then three stops in close harmony.
+
+@pattern_write pattern="Horns Minor" rows=128
+line Section step=1 at=00 to=20 once  G-5/65 === . . A#5/60 === . . D-6/6E . . === C-6/64 === A#5/65 === | G-5/68 === . . . . . . . . . . . . . .
+line Section step=1 at=20 to=40 once  C-6/6F === . . D#6/62 === . . G-6/74 . . === F-6/63 === D#6/61 === | D-6/69 === . . . . . . . . . . . . . .
+line Section step=1 at=40 to=60 once  G-5/69 === . . A#5/65 === . . D-6/6E . . === C-6/64 === A#5/66 === | G-6/6C . . . . === F-6/6A === D#6/63 . . . . === . .
+line Trumpet step=1 at=60 to=80 once  E-6/7A . . . . === E-6/7A . . === E-6/7A . . . . === | D#6/7A . . . . === . . . . . . . . . .
+line Tenor step=1 at=60 to=80 once  A#5/7A . . . . === A#5/7A . . === G-5/7A . . . . === | A-5/7A . . . . === . . . . . . . . . .
+line Trombone step=1 at=60 to=80 once  C-5/7A . . . . === C-5/7A . . === C-5/7A . . . . === | F-4/7A . . . . === . . . . . . A#3/6A === C-4/73 ===
+line Baton.Gesture step=1 at=70 to=80 once  38% . . . . . 0%
+@pattern_edit pattern="Horns Minor" op=swing amount=56 step=2 columns=["Section","Trumpet","Tenor","Trombone"]
+@pattern_edit pattern="Horns Minor" op=humanize amount=5 delay=8 seed=5 columns=["Section","Trumpet","Tenor","Trombone"]
+
+# TROMBONE. Twelve bars. Beside the notes stands how he takes them: a scoop up, a growl at the top, a fall.
+
+@pattern_write pattern="Trombone Solo" rows=192
+line Soloist step=1 at=00 to=20 once  === . F-4/5C . A#4/5E . C-5/5C . D-5/5C . . . . . C-5/60 . | A#4/63 . . . G-4/57 . F-4/60 . . . === . . . . .
+line Soloist step=1 at=20 to=40 once  === . F-4/5C . A#4/5F . C-5/62 . D-5/5F . F-5/74 . . . . . | F-5/63 . D-5/60 . C-5/5C . A#4/65 . G#4/59 . . . === . . .
+line Soloist step=1 at=40 to=60 once  G-4/6F . . . . . A#4/5D . D#5/6E . . . . . . . | D#5/64 . F-5/67 . D#5/5F . C-5/61 . A#4/62 . . . G-4/5C . . .
+line Soloist step=1 at=60 to=80 once  F-4/67 . . . === . D-5/72 . === . D-5/66 . C-5/62 . A#4/65 . | B-4/67 . D-5/63 . F-5/5D . G-5/7A . . . . . F-5/62 . D-5/67 .
+line Soloist step=1 at=80 to=A0 once  D#5/6B . . . . . D-5/65 . C-5/64 . G-4/66 . D#4/5E . G-4/65 . | A-4/6E . C-5/64 . D#5/5F . F-5/77 . . . . . D#5/64 . C-5/6A .
+line Soloist step=1 at=A0 to=C0 once  D-5/7A . . . . . . . A#4/60 . . . === . . . | === . F-4/65 . F-4/62 . G-4/68 . A-4/61 . === . C-5/62 === . .
+line Soloist.Articulation step=1 at=00 to=10 once  Plain . . . . . . . Scoop . . . . . Plain
+line Soloist.Articulation step=2 at=28 to=30 once  . Scoop . .
+line Soloist.Articulation step=2 at=30 to=40 once  Plain
+line Soloist.Articulation step=2 at=40 to=60 once  . . . . Scoop . . . | Plain
+line Soloist.Articulation step=2 at=70 to=80 once  . . . Growl . . Plain
+line Soloist.Articulation step=2 at=90 to=B0 once  . . . Growl . . Plain . | Fall . . . Plain
+@pattern_edit pattern="Trombone Solo" op=swing amount=57 step=2 columns=["Soloist"]
+@pattern_edit pattern="Trombone Solo" op=humanize amount=6 delay=22 seed=6 columns=["Soloist"]
+
+# Trumpet and tenor behind him, from the fifth bar: two short breaths a bar.
+
+@pattern_write pattern="Horns Behind" rows=192
+line Trumpet step=1 at=40 to=60 once  === . . . . . A#5/3D === . . A#5/45 . . === . . | === . . . . . A#5/45 === . . C-6/3F . . === . .
+line Trumpet step=1 at=60 to=80 once  === . . . . . A#5/4B === . . D-6/42 . . === . . | === . . . . . B-5/48 === . . B-5/4E . . === . .
+line Trumpet step=1 at=80 to=A0 once  === . . . . . C-6/50 === . . C-6/4F . . === . . | === . . . . . C-6/4F === . . D#6/4D . . === . .
+line Trumpet step=1 at=A0 to=C0 once  === . . . . . D-6/54 === . . D-6/4F . . === . . | C-6/57 === . . C-6/51 === . . === . . . . . . .
+line Tenor step=1 at=40 to=60 once  === . . . . . G-5/3B === . . G-5/3F . . === . . | === . . . . . G-5/46 === . . G-5/45 . . === . .
+line Tenor step=1 at=60 to=80 once  === . . . . . F-5/46 === . . F-5/48 . . === . . | === . . . . . F-5/49 === . . F-5/46 . . === . .
+line Tenor step=1 at=80 to=A0 once  === . . . . . G-5/4E === . . G-5/4C . . === . . | === . . . . . F-5/52 === . . A-5/54 . . === . .
+line Tenor step=1 at=A0 to=C0 once  === . . . . . F-5/52 === . . A#5/54 . . === . . | A-5/5C === . . A-5/51 === . . === . . . . . . .
+@pattern_edit pattern="Horns Behind" op=swing amount=56 step=2 columns=["Trumpet","Tenor"]
+@pattern_edit pattern="Horns Behind" op=humanize amount=6 delay=8 seed=7 columns=["Trumpet","Tenor"]
+
+# THE TUNE AGAIN, in three parts: the trumpet has it, the tenor goes in thirds below, the trombone in octaves with the
+# trumpet and walking against it where the tune holds a note.
+
+@pattern_write pattern="Horns Tune 2" rows=256
+line Trumpet step=1 at=00 to=20 once  A#5/6E . . . . === A#5/6A === D-6/68 . . === F-6/67 . . === | G-6/7A . . . . === F-6/6C === D-6/6B . . . . === . .
+line Trumpet step=1 at=20 to=40 once  D#6/6E . . === D-6/65 === C-6/6C . . . . === . . C-6/6A === | F-5/6F . . . . === G-5/69 === A-5/68 === C-6/6C === D#6/75 . . ===
+line Trumpet step=1 at=40 to=60 once  A#5/71 . . . . === A#5/69 === D-6/66 . . === F-6/67 . . === | G-6/73 . . . . === A#6/7A === G-6/6B . . === F-6/63 === D-6/6C ===
+line Trumpet step=1 at=60 to=80 once  . . D#6/7A . . === D-6/6A === C-6/67 . . === A-5/6C . . === | A#5/70 . . . . === . . . . F-6/6C === G-6/64 === A-6/7A ===
+line Trumpet step=1 at=80 to=A0 once  A#6/7A . . . . . . . . === G-6/6C === D#6/64 . . === | F#6/7A . . . . . . . . === F-6/6D === D#6/6B . . ===
+line Trumpet step=1 at=A0 to=C0 once  F-6/76 . . . . === D-6/6F === A#5/6D . . === D-6/6A . . === | E-6/71 . . === C-6/6E === E-6/6B === D#6/7A . . === C-6/69 === A-5/70 ===
+line Trumpet step=1 at=C0 to=E0 once  A#5/74 . . . . === A#5/73 === D-6/69 . . === F-6/66 . . === | G-6/76 . . . . === A#6/7A === G-6/66 . . === F-6/6A . . ===
+line Trumpet step=1 at=E0 to=100 once  D#6/73 . . === D-6/6D === C-6/6E === . . A-5/6D === C-6/69 . . === | A#5/76 . . === . . A#5/74 === B-5/6C === . . B-5/77 . . ===
+line Tenor step=1 at=00 to=20 once  F-5/6E . . . . === F-5/61 === A#5/5B . . === D-6/5A . . === | D-6/6E . . . . === D-6/66 === A#5/65 . . . . === . .
+line Tenor step=1 at=20 to=40 once  C-6/67 . . === A#5/60 === G-5/65 . . . . === . . G-5/68 === | C-5/6B . . . . === D#5/65 === F-5/63 === A-5/67 === C-6/6D . . ===
+line Tenor step=1 at=40 to=60 once  F-5/6B . . . . === F-5/65 === A#5/5C . . === D-6/63 . . === | D-6/6C . . . . === D-6/68 === D-6/5E . . === A#5/5F === G-5/62 ===
+line Tenor step=1 at=60 to=80 once  . . C-6/72 . . === A#5/62 === A-5/5C . . === F-5/63 . . === | F-5/6D . . . . === . . . . D-6/63 === D#6/60 === F-6/74 ===
+line Tenor step=1 at=80 to=A0 once  D#6/7A . . . . . . . . === D#6/68 === A#5/64 . . === | D#6/7A . . . . . . . . === C-6/6B === A#5/66 . . ===
+line Tenor step=1 at=A0 to=C0 once  D-6/6C . . . . === A#5/6B === F-5/67 . . === A#5/66 . . === | C-6/68 . . === G-5/67 === C-6/69 === A-5/6D . . === A-5/5F === F-5/6C ===
+line Tenor step=1 at=C0 to=E0 once  F-5/73 . . . . === F-5/66 === A#5/60 . . === D-6/61 . . === | D-6/6F . . . . === D-6/7A === D-6/63 . . === A#5/61 . . ===
+line Tenor step=1 at=E0 to=100 once  C-6/72 . . === A#5/68 === G-5/66 === . . F-5/6D === A-5/67 . . === | F-5/71 . . === . . F-5/6C === F-5/6A === . . F-5/77 . . ===
+line Trombone step=1 at=00 to=20 once  A#4/72 . . . . === A#4/63 === D-5/64 . . === F-5/62 . . === | G-5/72 . . . . === F-5/66 === D-5/6B . . . . === . .
+line Trombone step=1 at=20 to=40 once  G-4/71 . . . . . . === G-4/61 === A#4/64 === C-5/5F . . === | A-4/71 . . . . === F-4/63 === F-4/63 === F-4/64 === D#5/72 . . ===
+line Trombone step=1 at=40 to=60 once  A#4/71 . . . . === A#4/69 === D-5/68 . . === F-5/5F . . === | G-5/75 . . . . === G-5/68 === G-5/65 . . === F-5/66 === D-5/6C ===
+line Trombone step=1 at=60 to=80 once  . . G-4/76 . . === G-4/68 === F-4/6A . . === D#4/61 . . === | D-4/74 . . . . === . . . . A#4/6B === C-5/61 === D-5/79 ===
+line Trombone step=1 at=80 to=A0 once  . . A#3/6C === D#4/6B . . === G-4/65 . . === A#4/6B . . === | . . A#3/6B === D#4/67 . . === F#4/6B . . === A#4/62 . . ===
+line Trombone step=1 at=A0 to=C0 once  D-5/77 . . . . === A#4/6D === F-4/66 . . === D-4/6B . . === | C-4/6F . . === E-4/68 === G-4/6C === F-4/79 . . === A-4/65 === C-5/6B ===
+line Trombone step=1 at=C0 to=E0 once  A#4/75 . . . . === A#4/6D === D-5/6C . . === F-5/66 . . === | G-5/79 . . . . === G-5/7A === D-5/69 . . === D-5/67 . . ===
+line Trombone step=1 at=E0 to=100 once  G-4/72 . . === G-4/6E === D#4/6F === . . F-4/70 === D#4/68 . . === | D-4/70 . . === . . D-4/6C === G-4/6B === . . G-4/79 . . ===
+line Baton.Gesture step=1 at=10 to=20 once  63% . . 0%
+line Baton.Gesture step=1 at=80 to=A0 once  63% . . 0% . . . . . . . . . . . . 63% . . 0%
+line Baton.Gesture step=2 at=F0 to=100 once  . . . . . . 38% .
+@pattern_edit pattern="Horns Tune 2" op=swing amount=56 step=2 columns=["Trumpet","Tenor","Trombone"]
+@pattern_edit pattern="Horns Tune 2" op=humanize amount=6 delay=12 seed=8 columns=["Trumpet","Tenor","Trombone"]
+
+# TAG. Three times up the stairs, then the chord, held, and it falls.
+
+@pattern_write pattern="Horns Tag" rows=80
+line Trumpet step=1 at=00 to=20 once  D#6/73 . . === D-6/63 === C-6/6E === . . A-5/70 === C-6/76 . . === | F-6/6B . . === D#6/66 === D-6/67 === . . B-5/69 === D-6/7A . . ===
+line Trumpet step=1 at=20 to=40 once  G-6/71 . . === F-6/6A === D#6/6F === . . F-6/70 === A-6/77 . . === | A#6/7A . . . . . . . . . . . . . . .
+line Trumpet step=1 at=40 to=50 once  === . . . . . . . A#6/77 . . === . . . .
+line Tenor step=1 at=00 to=20 once  C-6/6E . . === A#5/65 === G-5/6A === . . F-5/65 === A-5/74 . . === | D-6/6C . . === C-6/67 === A-5/64 === . . G-5/65 === B-5/6D . . ===
+line Tenor step=1 at=20 to=40 once  D#6/6F . . === D-6/68 === C-6/6A === . . C-6/67 === D#6/75 . . === | D-6/7A . . . . . . . . . . . . . . .
+line Tenor step=1 at=40 to=50 once  === . . . . . . . D-6/73 . . === . . . .
+line Trombone step=1 at=00 to=20 once  G-4/6C . . === G-4/64 === D#4/69 === . . F-4/68 === D#4/73 . . === | A-4/6F . . === A-4/6A === F-4/66 === . . G-4/6B === F-4/6F . . ===
+line Trombone step=1 at=20 to=40 once  C-5/6A . . === A#4/69 === G-4/6B === . . A-4/6E === C-5/73 . . === | F-5/7A . . . . . . . . . . . . . . .
+line Trombone step=1 at=40 to=50 once  === . . . . . . . A#4/73 . . === . . . .
+line Baton.Gesture step=2 at=2E to=3E once  38%
+@pattern_edit pattern="Horns Tag" op=swing amount=56 step=2 rows="00-2F" columns=["Trumpet","Tenor","Trombone"]
+@pattern_edit pattern="Horns Tag" op=humanize amount=5 delay=8 seed=9 columns=["Trumpet","Tenor","Trombone"]
+
+# THE ORDER
+@sequence_write mode=all
+lane Drums: "Drum Cadence", "Drum Fall In", "Drum Tune 1", "Drum Minor", "Drum Solo", "Drum Break", "Drum Tune 2", "Drum Tag"
+lane Bass
+rest 4 bars
+"Bass Fall In"
+"Bass Tune 1"
+"Bass Minor"
+"Bass Solo"
+"Bass Break"
+"Bass Tune 2"
+"Bass Tag"
+end
+lane Guitar
+rest 4 bars
+"Guitar Fall In"
+"Guitar Tune 1"
+"Guitar Minor"
+"Guitar Solo"
+"Guitar Break"
+"Guitar Tune 2"
+"Guitar Tag"
+end
+lane Organ
+at b17 "Organ Tune 1"
+"Organ Minor"
+"Organ Solo"
+at b49 "Organ Break"
+"Organ Tune 2"
+"Organ Tag"
+end
+lane Horns
+at b1 "Bugle Far" len=28
+"Horns Pickup"
+"Horns Tune 1"
+"Horns Minor"
+"Horns Behind"
+"Bugle Near"
+"Horns Tune 2"
+"Horns Tag"
+end
+lane Lead
+at b33 "Trombone Solo"
+end
+
+# THE BUGLER WALKS UP. Far away the wall answers louder than the horn; by the time the band falls in he stands in line.
+@automation_write target="Trumpet -> Desk" points="b1=-24dB b4=-20dB b7=-14dB hold b8+2=-10dB hold b45=-22dB b48=-17dB b52=-9dB hold b53=-10dB"
+@automation_write target="Trumpet -> Square" points="b1=-9dB b4=-9dB b7=-14dB b8=off hold b45=-9dB b50=-10dB b52=-14dB b53=off"
+
+# How hard the band blows.
+@automation_write target=Baton.Lungs points="b1=20% b9=40% hold b17=50% b25=60% hold b33=35% b44=60% b45=30% hold b53=70% b69=80% b72=100%"
+
