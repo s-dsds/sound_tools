@@ -37,6 +37,8 @@ pub(crate) struct Hosted {
     known: HashMap<u32, f64>,
     /// Those of them that the audio thread may not have passed on yet: value, and the number of the order.
     under_way: HashMap<u32, (f64, u64)>,
+    /// What it said while a state was loaded and has not been looked at yet.
+    put_off: Vec<Notice>,
 }
 
 /// Values this close are the same: plugins keep them in single precision, or as a share of their range.
@@ -67,6 +69,7 @@ impl Hosted {
             keeps_back: false,
             known: HashMap::new(),
             under_way: HashMap::new(),
+            put_off: Vec::new(),
         };
         // Before the first block these take effect at once.
         for (id, value) in hosted.differing(machine) {
@@ -74,6 +77,8 @@ impl Hosted {
             hosted.known.insert(id, value);
         }
         hosted.forget_news();
+        // All of it is read when it is activated.
+        hosted.put_off.clear();
         hosted.dirty = machine.state.is_none();
         let processor = hosted.plugin.activate(with.sample_rate, with.max_frames).map_err(|error| error.to_string())?;
         let device = hosted.device(processor, with.max_frames);
@@ -90,9 +95,13 @@ impl Hosted {
         (self.plugin.audio_inputs().len() as u16, self.plugin.audio_outputs().len() as u16)
     }
 
-    /// What the plugin says because of something that was done to it from here is no news.
+    /// What the plugin says of its values and its state because it was given them from here is no news. All else is, such
+    /// as that it wants to be restarted, and it is not going to say so twice.
     fn forget_news(&mut self) {
-        self.plugin.poll();
+        let echo = |notice: &Notice| {
+            matches!(notice, Notice::Param { change: ParamChange::Value(_), .. } | Notice::ParamsRescanned { .. } | Notice::StateDirty)
+        };
+        self.put_off.extend(self.plugin.poll().into_iter().filter(|notice| !echo(notice)));
         (self.dirty, self.keeps_back) = (false, false);
     }
 
@@ -164,7 +173,9 @@ impl Hosted {
     pub fn poll(&mut self, windows: &mut Windows, news: &mut Vec<Happened>) -> bool {
         let mut restart = false;
         let (mut state, mut shape) = (false, false);
-        for notice in self.plugin.poll() {
+        let mut notices = std::mem::take(&mut self.put_off);
+        notices.append(&mut self.plugin.poll());
+        for notice in notices {
             windows.hear(self.id, &mut self.plugin, &notice);
             match notice {
                 // A meter: the song has no use for where it stands.

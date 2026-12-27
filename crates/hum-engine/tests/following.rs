@@ -283,3 +283,24 @@ fn a_meter_that_a_plugin_reports_is_neither_news_nor_a_change_of_the_song() {
     engine.capture(&mut captured);
     assert_eq!(captured, song, "the song keeps the value that it had");
 }
+
+#[test]
+fn a_restart_that_a_plugin_asks_for_as_its_state_is_loaded_is_not_forgotten() {
+    let mut engine = engine();
+    let (mut b, gates) = song(&mut engine);
+    engine.set_song(&Arc::new(b.song.clone()));
+    assert_eq!(engine.latency() as usize, LATE);
+    let mut playback = engine.hand_out().unwrap();
+    let mut play = || playback.process(&mut [0.0; 512], &mut [0.0; 512]);
+    // It wants to be later by another 32 frames, and nobody has heard of it when the state of another song comes.
+    engine.set_param(ParamTarget { machine: gates[0], param: COMMAND }, 3.0);
+    play();
+    b.song.machine_mut(gates[0]).unwrap().state = Some(hum_song::Blob::from_bytes("fixture 1.5 2".into()));
+    engine.set_song(&Arc::new(b.song.clone()));
+    for _ in 0..5 {
+        assert_eq!(news(&mut engine), []);
+        play();
+    }
+    assert_eq!(engine.latency() as usize, 2 * LATE);
+    engine.take_back(playback);
+}
