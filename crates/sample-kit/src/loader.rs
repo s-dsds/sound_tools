@@ -8,7 +8,7 @@ use symphonia::core::codecs::audio::AudioDecoderOptions;
 use symphonia::core::errors::Error as SymphoniaError;
 use symphonia::core::formats::probe::Hint;
 use symphonia::core::formats::{FormatOptions, TrackType};
-use symphonia::core::io::MediaSourceStream;
+use symphonia::core::io::{MediaSource, MediaSourceStream};
 use symphonia::core::meta::MetadataOptions;
 
 /// Longest file accepted, to keep a mis-click from eating all the memory.
@@ -53,7 +53,17 @@ pub fn decode(bytes: Vec<u8>, extension: Option<&str>) -> Result<SampleData, Loa
 /// frames so far and the sample rate; once it refuses, what has been decoded is the result.
 pub fn decode_while(mut bytes: Vec<u8>, extension: Option<&str>, go_on: &dyn Fn(usize, f64) -> bool) -> Result<SampleData, LoadError> {
     repair_flac_stream_info(&mut bytes);
-    let stream = MediaSourceStream::new(Box::new(Cursor::new(bytes)), Default::default());
+    decode_source(Box::new(Cursor::new(bytes)), extension, MAX_SECONDS, go_on)
+}
+
+/// Decodes `source` as long as `go_on` agrees; an error if it is longer than `limit` seconds.
+pub(crate) fn decode_source(
+    source: Box<dyn MediaSource>,
+    extension: Option<&str>,
+    limit: f64,
+    go_on: &dyn Fn(usize, f64) -> bool,
+) -> Result<SampleData, LoadError> {
+    let stream = MediaSourceStream::new(source, Default::default());
     let mut hint = Hint::new();
     if let Some(ext) = extension {
         hint.with_extension(ext);
@@ -105,7 +115,7 @@ pub fn decode_while(mut bytes: Vec<u8>, extension: Option<&str>, go_on: &dyn Fn(
             }
         }
         let seconds = channels[0].len() as f64 / rate.max(1.0);
-        if seconds > MAX_SECONDS {
+        if seconds > limit {
             return Err(LoadError::TooLong { seconds });
         }
         if !go_on(channels[0].len(), rate) {
@@ -126,7 +136,7 @@ pub fn decode_while(mut bytes: Vec<u8>, extension: Option<&str>, go_on: &dyn Fn(
 /// some encoders count it. The decoder used here then expects a variable-block-size stream,
 /// rejects every (fixed-size) frame and reports an unexpected end of file. When the first frame
 /// says the stream is fixed-size, the stated minimum is corrected to match the maximum.
-fn repair_flac_stream_info(bytes: &mut [u8]) {
+pub(crate) fn repair_flac_stream_info(bytes: &mut [u8]) {
     const STREAM_INFO_LEN: usize = 34;
     // "fLaC", then a metadata block header (1 byte type, 3 bytes length), then STREAMINFO.
     if bytes.len() < 8 + STREAM_INFO_LEN || &bytes[..4] != b"fLaC" || bytes[4] & 0x7f != 0 {
