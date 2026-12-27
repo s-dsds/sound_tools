@@ -433,6 +433,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "grit"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-plugin",
+ "dsp-kit",
+ "grit-engine",
+ "plugin-host",
+ "plugin-kit",
+ "serde",
+ "serde_json",
+ "ui-kit",
+ "x11rb",
+]
+
+[[package]]
+name = "grit-engine"
+version = "0.1.0"
+dependencies = [
+ "dsp-kit",
+]
+
+[[package]]
 name = "growl"
 version = "0.1.0"
 dependencies = [
