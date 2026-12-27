@@ -174,7 +174,7 @@ fn play(
     }
     // What is heard first is as late as the plugins on the way are. The file begins where the song does.
     let late = rack.latency(what.point) as usize;
-    rack.order(Order::PlaySong { from: what.from });
+    rack.play_song(what.from);
     let most = (LONGEST * playback.sample_rate()) as usize;
     let share_of_song = {
         let song = (what.to - what.from) * 60.0 / rack.tempo().max(1.0);
