@@ -273,4 +273,7 @@ What an assistant's program starts to reach the Hum that is running. You never s
   columns, drawn envelopes and controllers from outside.
 - **Long work holds the window.** A render says how far it is and Esc gives it up, but nothing else can be done
   meanwhile. A measurement that an assistant asks for holds it too, without saying so.
+- **Long recordings are held in memory as a whole.** They can be of any length, but an hour in stereo at 48 kHz takes
+  about 1.4 GB, and as much again for a moment while it is read. One recording ends by itself after some three hours at
+  that rate, where a WAV file cannot be longer.
 - **No automatic saving.** A song with changes that were not saved is rescued only when the window is lost.

@@ -269,18 +269,28 @@ impl Link for Engine {
         Ok(())
     }
 
+    /// A recording that broke off by itself is a recording as well, as far as its file is whole.
     fn record_stop(&mut self) -> Result<Recorded> {
         self.hear();
+        self.watch_recording();
         let Some(Recording { mut recorder, sample_rate, at, .. }) = self.recording.take() else {
             return Err("nothing is being recorded".to_owned());
         };
-        recorder.finish()?;
+        let was_told = recorder.has_ended();
+        if let Err(why) = recorder.finish() {
+            if recorder.whole() == 0 {
+                return Err(why);
+            }
+            if !was_told {
+                self.world.news.push(Happened::Message(format!("the end of the recording is missing: {why}")));
+            }
+        }
         let beat_at = |frame: u64| {
             let (marked, beat, tempo) = at?;
             Some(beat? + (frame as f64 - marked as f64) / f64::from(sample_rate) * tempo / 60.0)
         };
         let started_at = recorder.began().and_then(beat_at);
-        Ok(Recorded { file: recorder.file.clone(), frames: recorder.frames(), sample_rate, started_at })
+        Ok(Recorded { file: recorder.file.clone(), frames: recorder.whole(), sample_rate, started_at })
     }
 
     fn outputs(&self) -> Vec<(String, String)> {
