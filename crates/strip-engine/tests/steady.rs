@@ -99,6 +99,22 @@ fn every_preset_passes_pink_noise_without_clipping_and_none_is_silent() {
 }
 
 #[test]
+fn a_master_preset_keeps_the_true_peak_of_a_far_too_hot_mix_below_minus_one() {
+    // Drums that were clipped before they came here, and white noise over them: full up to the end of the band.
+    let mut rng = Rng(21);
+    let hot: Vec<f32> = pink(60_000, 2.0, 22).iter().map(|x| (1.2 * x).clamp(-1.0, 1.0) + 0.3 * rng.next() as f32).collect();
+    let x = [hot.clone(), hot.iter().map(|x| 0.8 * x).collect()];
+    let limited: Vec<_> = presets().iter().filter(|p| p.group == "Master" && p.settings().on(LIMIT_ON)).collect();
+    assert_eq!(limited.len(), 5);
+    for p in limited {
+        let y = run(&p.settings(), &x, None);
+        let top = db(true_peak(&y[0]).max(true_peak(&y[1])));
+        println!("{:28} {top:.2}", p.name);
+        assert!(top < -1.0 && top > -2.0, "{}: {top:.2}", p.name);
+    }
+}
+
+#[test]
 fn colour_adds_overtones_but_nothing_that_is_folded_back() {
     // 5 kHz: everything between the harmonics is alias. What lands above 20 kHz is let be.
     let x = same(sine(5000.0, 0.0, 48_000));

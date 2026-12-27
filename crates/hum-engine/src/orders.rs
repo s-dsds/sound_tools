@@ -1,5 +1,6 @@
 //! What the main thread tells the one that plays, and what it hears back.
 
+use crate::late::Waiting;
 use crate::ring::{ring, Reader, Writer};
 use hum_seq::Plan;
 use hum_song::{MachineId, ParamTarget, PatternId};
@@ -14,6 +15,8 @@ const ORDERS: usize = 1024;
 pub(crate) enum Order {
     /// The song after an edit. The plan before it goes back.
     Plan(Arc<Plan>),
+    /// Other machines get their sound late, or by another amount. The one before it goes back.
+    Late(Box<Waiting>),
     PlaySong { from: f64 },
     PlayPattern { pattern: PatternId, from_row: u32, looped: bool },
     Stop,
@@ -21,12 +24,18 @@ pub(crate) enum Order {
     /// A parameter moved by hand or by an edit; control cables follow. Without `itself` only they do: the plugin moved
     /// the parameter and has its value already.
     Set { target: ParamTarget, value: f64, itself: bool },
-    /// Straight to a machine, for what is played by hand.
-    Send { machine: MachineId, kind: EventKind },
+    /// Straight to a machine. `live` for what is played by hand.
+    Send { machine: MachineId, kind: EventKind, live: bool },
     /// Where a cable's fader stands while no envelope moves it.
     Fader { cable: hum_song::CableId, gain: f32 },
     /// All that sounds ends at once.
     Hush,
+}
+
+/// What an order took the place of. It is freed on the main thread.
+pub(crate) enum Worn {
+    Plan(#[allow(dead_code, reason = "only sent to be dropped there")] Arc<Plan>),
+    Late(#[allow(dead_code, reason = "as above")] Box<Waiting>),
 }
 
 /// Where the song is, for whoever wants to show it. Written after every block.
@@ -77,7 +86,7 @@ impl Dial {
 pub(crate) struct Orders {
     orders: Writer<Order>,
     waiting: VecDeque<Order>,
-    worn: Reader<Arc<Plan>>,
+    worn: Reader<Worn>,
     sent: u64,
     pub dial: Arc<Dial>,
 }
@@ -85,8 +94,10 @@ pub(crate) struct Orders {
 /// The audio thread's end.
 pub(crate) struct Inbox {
     orders: Reader<Order>,
-    worn: Writer<Arc<Plan>>,
+    worn: Writer<Worn>,
     taken: u64,
+    /// So many orders were carried out, and at this frame everybody will have heard of them.
+    heard: Option<(u64, u64)>,
     pub dial: Arc<Dial>,
 }
 
@@ -94,7 +105,7 @@ pub(crate) fn orders() -> (Orders, Inbox) {
     let ((orders, orders_out), (worn_in, worn)) = (ring(ORDERS), ring(ORDERS));
     let dial = Arc::new(Dial::new());
     let main = Orders { orders, waiting: VecDeque::new(), worn, sent: 0, dial: dial.clone() };
-    (main, Inbox { orders: orders_out, worn: worn_in, taken: 0, dial })
+    (main, Inbox { orders: orders_out, worn: worn_in, taken: 0, heard: None, dial })
 }
 
 impl Orders {
@@ -129,8 +140,8 @@ impl Orders {
 
 impl Inbox {
     pub fn next(&mut self) -> Option<Order> {
-        // A plan takes the place of another one, which has to have somewhere to go.
-        if matches!(self.orders.peek(), Some(Order::Plan(_))) && self.worn.free() == 0 {
+        // These take the place of another one, which has to have somewhere to go.
+        if matches!(self.orders.peek(), Some(Order::Plan(_) | Order::Late(_))) && self.worn.free() == 0 {
             return None;
         }
         let order = self.orders.pop();
@@ -138,15 +149,26 @@ impl Inbox {
         order
     }
 
-    pub fn give_back(&mut self, plan: Arc<Plan>) {
-        if let Err(plan) = self.worn.push(plan) {
+    pub fn give_back(&mut self, worn: Worn) {
+        if let Err(worn) = self.worn.push(worn) {
             // Cannot happen, see `next`. If it does, losing memory is better than freeing it here.
-            std::mem::forget(plan);
+            std::mem::forget(worn);
         }
     }
 
-    /// The plugins have been through a block since the last order was taken.
-    pub fn report_done(&self) {
-        self.dial.obeyed.store(self.taken, Release);
+    /// The plugins have been through a block since the last order was taken, and it is the frame `now`. What an order
+    /// has to say to them may wait for so many frames on the way.
+    pub fn report_done(&mut self, now: u64, longest: u64) {
+        if longest == 0 {
+            self.heard = None;
+            self.dial.obeyed.store(self.taken, Release);
+            return;
+        }
+        if let Some((taken, _)) = self.heard.take_if(|(_, frame)| *frame <= now) {
+            self.dial.obeyed.store(taken, Release);
+        }
+        if self.heard.is_none() && self.dial.obeyed.load(Relaxed) != self.taken {
+            self.heard = Some((self.taken, now + longest));
+        }
     }
 }

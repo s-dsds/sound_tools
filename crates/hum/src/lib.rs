@@ -3,9 +3,15 @@
 //! One module per command. [`command`] knows how a command line is read and how help looks; [`remote`] is how
 //! assistants reach the tools, here and in the window program.
 
+mod call;
 pub mod command;
 mod mcp;
+pub mod pieces;
+mod plugins;
 pub mod remote;
+mod render;
+mod run;
+mod shot;
 mod tools;
 
 use command::{Args, Command, Stop};
@@ -14,7 +20,15 @@ use std::path::Path;
 use std::process::ExitCode;
 
 /// In the order in which `hum --help` lists them.
-pub const COMMANDS: &[&Command] = &[&tools::COMMAND, &mcp::COMMAND];
+pub const COMMANDS: &[&Command] = &[
+    &run::COMMAND,
+    &call::COMMAND,
+    &tools::COMMAND,
+    &render::COMMAND,
+    &plugins::COMMAND,
+    &shot::COMMAND,
+    &mcp::COMMAND,
+];
 
 const ABOUT: &str = "Hum, a modular tracker: machines wired with cables, patterns, a sequencer.";
 
@@ -29,6 +43,13 @@ Hum ends with 0 when all went well, 1 when the work failed, and 2 when the comma
 pub fn main(words: Vec<OsString>) -> ExitCode {
     let first = words.first().and_then(|word| word.to_str()).unwrap_or("");
     match first {
+        // This program itself, started to look into one plugin file: see [`pieces::SCAN`].
+        pieces::SCAN => {
+            if let Some(file) = words.get(1) {
+                plugin_host::print_scan(Path::new(file));
+            }
+            return ExitCode::SUCCESS;
+        }
         "--help" | "-h" | "help" => {
             command::say(&help());
             return ExitCode::SUCCESS;

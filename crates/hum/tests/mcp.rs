@@ -131,7 +131,6 @@ fn an_assistant_sees_every_tool_while_hum_is_closed_and_is_told_what_to_do_when_
 }
 
 #[test]
-#[ignore = "needs one tool in the box: hum-ops has none yet"]
 fn a_call_reaches_the_open_song_as_one_step_of_undo_and_its_answer_comes_back_whole() {
     let home = Home::new();
     // Not the usual place, so that the option is seen to count.
@@ -158,7 +157,6 @@ fn a_call_reaches_the_open_song_as_one_step_of_undo_and_its_answer_comes_back_wh
 }
 
 #[test]
-#[ignore = "needs one tool in the box: hum-ops has none yet"]
 fn the_usual_place_is_in_the_folder_for_running_programs() {
     let home = Home::new();
     let mut running = Running::open(&home.path("run/hum/mcp.sock"));

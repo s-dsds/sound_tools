@@ -26,6 +26,8 @@ const NO_CARD: &str = "Hum cannot open a sound card yet";
 const FIRST_LIVE_NOTE: i32 = 1 << 30;
 /// Note cables that are listened to at one time. The graph has room for 64 listeners of all kinds.
 const SEEN: usize = 16;
+/// To have what was sent arrive.
+const MOST_BLOCKS: usize = 64;
 
 /// Plays a song. Everything here belongs to one thread, the main one; the sound is made by its [`Playback`].
 ///
@@ -92,6 +94,12 @@ impl Engine {
         std::mem::take(&mut self.world.windows.keys)
     }
 
+    /// How many frames later than the song's place its sound comes out: plugins may need some time, and all others wait
+    /// for them. A render has this taken off already.
+    pub fn latency(&self) -> u32 {
+        self.rack.latency(Point::Master)
+    }
+
     /// Hands the playback out, to be called by an audio thread. None if it is out already. Meanwhile the engine counts
     /// as running: everything arrives as the blocks go by.
     pub fn hand_out(&mut self) -> Option<Playback> {
@@ -111,7 +119,8 @@ impl Engine {
             return;
         };
         let (left, right) = (&mut [0.0; MAX_FRAMES], &mut [0.0; MAX_FRAMES]);
-        for _ in 0..4 {
+        // Mostly it takes three. More if something waits for sound that is late.
+        for _ in 0..MOST_BLOCKS {
             playback.process(left, right);
             self.rack.tend(&mut self.world);
             if self.rack.is_settled() {
@@ -121,7 +130,7 @@ impl Engine {
     }
 
     fn send(&mut self, machine: MachineId, kind: EventKind) {
-        self.rack.order(Order::Send { machine, kind });
+        self.rack.order(Order::Send { machine, kind, live: true });
     }
 }
 
@@ -218,7 +227,7 @@ impl Link for Engine {
         self.settle();
         self.started = true;
         match what {
-            Play::Song { from } => self.rack.order(Order::PlaySong { from }),
+            Play::Song { from } => self.rack.play_song(from),
             Play::Pattern { pattern, from_row, looped } => self.rack.play_pattern(pattern, from_row, looped),
         }
     }
@@ -230,7 +239,7 @@ impl Link for Engine {
     }
 
     fn seek(&mut self, beat: f64) {
-        self.rack.order(Order::Seek(beat));
+        self.rack.seek(beat);
         self.settle();
     }
 

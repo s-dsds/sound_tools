@@ -1,0 +1,31 @@
+# Four bars of double bass through a room, from nothing to a sound file:
+#
+#   hum run first.hum.txt --save first
+#
+# It needs two plugins of this repository, Upright and Dubwise. The lines with @expect stop the script if the
+# answer before them is not the one it was written for.
+
+@song_set title="First Steps" bpm=126 volume=-3dB
+
+# The bass is heard twice: as it is, and softly through a room.
+@machine_add
+Bass type=Upright to="Master gain=-1dB, Room gain=-14dB"
+Room type=Dubwise sound="Small Room" to=Master
+@expect Added Bass with instrument 01 and Room
+
+@pattern_write pattern=Walk rows=32
+line Bass step=4  G-2/70 A#2/58 D-3/6A F-3/58 | D#3/70 D-3/5C C-3/68 A-2/5A
+
+@pattern_write pattern=Home rows=32
+line Bass step=4 once  G-2/74 D-3/5C G-3/6C F-3/5A | D-3/70 A#2/5C G-2/7A
+
+@sequence_write mode=all
+lane Bass: Walk, Home
+@expect 4 bars
+
+# Nothing was heard so far. These numbers say whether it sounds.
+@measure
+@expect LUFS
+
+@render file=first.wav overwrite=true
+@expect Wrote

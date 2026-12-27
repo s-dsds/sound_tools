@@ -1,6 +1,17 @@
 # sound_tools
 
-Audio plugins, CLAP first, written in Rust on a small framework of our own.
+Audio plugins, CLAP first, written in Rust on a small framework of our own, and Hum, a modular tracker to play them in.
+
+## Hum
+
+A tracker where a song is a graph of machines: every instrument and every effect is a plugin, wired with cables for
+sound, notes and control. Patterns are typed on the computer keyboard as on the trackers of the DOS days, one pattern
+can play any number of machines, and the arrangement holds patterns, recordings and drawn envelopes side by side.
+Whatever can be done to a song can also be done by a script and by an AI assistant, through the same tools.
+
+[docs/hum.md](docs/hum.md) is its manual, [docs/hum-assistants.md](docs/hum-assistants.md) says how to let an
+assistant work on a song, [docs/design/hum.md](docs/design/hum.md) how it is built. The rest of this page is about the
+plugins, which work in any host.
 
 ## Scratch
 
@@ -300,8 +311,8 @@ missing for the rest is in [docs/otakit-plugin-effects.md](docs/otakit-plugin-ef
 Needs a Rust toolchain. On Linux the editors need X11 and OpenGL at run time (XWayland is fine).
 
 ```sh
-# Builds and installs Scratch, Repeater, Glitch, Pads, Growl, Upright, Offbeat, Wacka, Roots and Dubwise (.clap) in ~/.clap:
-scripts/install.sh
+# Builds everything and installs the plugins (.clap) in ~/.clap and the program hum in ~/.local/bin:
+scripts/install.sh            # or only one half: scripts/install.sh plugins, scripts/install.sh hum
 cargo test --workspace    # the GUI tests open short-lived windows when a display is available
 ```
 
@@ -361,6 +372,7 @@ cargo run --release -p string-engine --example effect-render -- "Dub Station" sk
 | `crates/string-shell` | The plugin around it: parameters, sound with undo, preset library, audio processor, and the editor with the five looks. |
 | `crates/plugin-kit` | CLAP plumbing shared by all plugins, on top of `clack`: parameters, host edits, host transport and song position, stereo in-place audio, editor window hosting, the tape view, the file browser. |
 | `crates/plugin-host` | The other side of CLAP, for a DAW: finding and scanning plugins, loading them, parameters, state, notes, song position, editors, and a processor for the audio thread. Knows nothing of tracks or clips. |
+| `crates/hum` | Hum's program: the command line, and what joins the other `hum-*` crates. The table of those is in [docs/design/hum.md](docs/design/hum.md). |
 | `crates/ui-kit` | Immediate-mode UI toolkit: `baseview` window, `femtovg` drawing, widgets. |
 | `plugins/scratch` | The Scratch plugin: parameters, saved state, audio processor, editor. |
 | `plugins/repeater` | The Repeater plugin: parameters, saved state, audio processor, editor. |
