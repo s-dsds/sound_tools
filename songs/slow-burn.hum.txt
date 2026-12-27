@@ -16,7 +16,7 @@
 @machine_add type=macro name=Heat knobs="Pressure" to=[]
 @machine_add
 # The desk: a gentle tape colour, nothing under 28 Hz, the bass in mono and a limiter at the end.
-Desk type=Strip sound="Warm Tape Master" "High-pass Freq"=33Hz Ceiling=-1.1dB "Limiter Drive"=13dB "Low Gain"=0dB "High Freq"=7500Hz "High Gain"=2dB to=Master
+Desk type=Strip sound="Warm Tape Master" "High-pass Freq"=33Hz Ceiling=-1.1dB "Limiter Drive"=14.5dB "Low Gain"=0dB "High Freq"=7500Hz "High Gain"=2dB to=Master
 Kit type=Pads sound="Dry Seventies" Clip=25% to="Desk gain=-2.5dB, Room gain=-25dB, Echo gain=off"
 Bass type=Growl sound="Liquid Round" to="Desk gain=-13dB"
 Keys type=Keys sound="Wandering Suitcase" "Preamp Bass"=-3dB "Tremolo Rate"=2.93Hz to="Desk gain=-7dB, Room gain=-20dB"
