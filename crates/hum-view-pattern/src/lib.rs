@@ -220,7 +220,7 @@ impl View for PatternView {
         Some(Play::Pattern { pattern, from_row: self.cursor.row, looped: true })
     }
 
-    fn lively(&self, _ctx: &Ctx) -> bool {
-        self.playing || self.hand.sounds()
+    fn lively(&self, ctx: &Ctx) -> bool {
+        self.playing || self.hand.sounds(ctx.now) || self.meters_move()
     }
 }
