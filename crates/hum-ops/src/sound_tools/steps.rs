@@ -277,7 +277,7 @@ pub(super) fn step(ws: &mut Workspace, sound: &mut Sound, op: &str, args: &Args)
         }
         "apply_machine" => {
             let (chain, tail) = (effects::chain(ws, args)?, effects::tail(args)?);
-            let (wet, names) = through(ws, sound, range, &chain, tail, &mut |_| true)?;
+            let (wet, names) = ws.watched(|ws, watch| through(ws, sound, range, &chain, tail, watch))?;
             *sound = wet;
             format!("through {names}{part}")
         }

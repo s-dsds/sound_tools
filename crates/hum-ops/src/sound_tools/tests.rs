@@ -322,6 +322,22 @@ fn a_sample_goes_through_a_machine_by_its_name() {
 }
 
 #[test]
+fn who_watches_a_tool_hears_how_far_it_is_and_can_give_it_up() {
+    let folder = Folder::new();
+    let mut ws = with_break(&folder);
+    let heard = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let told = heard.clone();
+    ws.watch = Some(Box::new(move |share| {
+        told.borrow_mut().push(share);
+        false
+    }));
+    let step = json!({"sample": "Break", "op": "apply_machine", "plugin": "Test Echo"});
+    assert!(refused(&mut ws, "sample_edit", step.clone()).contains("stopped"), "what the engine said of it");
+    assert!(refused(&mut ws, "measure", json!({"from": 0, "to": 4})).contains("stopped"));
+    assert_eq!(*heard.borrow(), [0.5, 0.5], "it goes on watching");
+}
+
+#[test]
 fn a_sample_goes_through_plugins_that_are_not_in_the_song() {
     let folder = Folder::new();
     let mut ws = with_break(&folder);
