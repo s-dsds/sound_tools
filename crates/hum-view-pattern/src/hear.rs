@@ -1,7 +1,7 @@
 //! Sound under the hand: notes as they are typed, the row or the note under the cursor, and recording what is
 //! played while the song runs.
 
-use crate::playing::{lane_of, pattern_on, row_and_delay, row_at};
+use crate::playing::{first_heard, lane_of, pattern_on, row_and_delay, row_at};
 use crate::PatternView;
 use hum_link::Happened;
 use hum_screen::input::{Key, KeyEvent, Physical};
@@ -283,7 +283,7 @@ impl PatternView {
     /// Goes along with the song: when the lane that played this pattern goes on to another one, so does the view.
     pub(crate) fn follow_lane(&mut self, ctx: &mut Ctx) {
         let status = ctx.link().status();
-        self.playing = status.playing;
+        let starts = !std::mem::replace(&mut self.playing, status.playing) && status.playing;
         if !status.playing || status.pattern.is_some() {
             self.lane = None;
             return;
@@ -291,6 +291,13 @@ impl PatternView {
         let Some((song, id)) = self.open(ctx) else { return };
         if let Some(lane) = lane_of(&song, id, status.beat) {
             self.lane = Some(lane);
+        } else if starts && ctx.session.follow && self.popup.is_none() {
+            // A pattern that waits for its turn, or has none, would show nothing of the song that was just started.
+            if let Some((lane, next)) = first_heard(&song, status.beat, ctx.session.lane) {
+                ctx.session.pattern = Some(next);
+                self.settle(ctx);
+                self.lane = Some(lane);
+            }
         } else if let Some(next) = self.lane.and_then(|lane| pattern_on(&song, lane, status.beat)) {
             if ctx.session.follow && !self.stays(ctx) && self.popup.is_none() {
                 let lane = self.lane;

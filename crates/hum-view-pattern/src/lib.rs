@@ -113,7 +113,8 @@ impl PatternView {
         }
         self.beside = self.beside.filter(|id| song.pattern(*id).is_some() && Some(*id) != self.pattern);
         let Some(pattern) = self.pattern.and_then(|id| song.pattern(id)) else {
-            (self.cursor, self.mark) = (Cursor::default(), None);
+            // Of a song that has nothing yet: what was typed last belongs to the one before.
+            (self.cursor, self.mark, self.last) = (Cursor::default(), None, Last::default());
             return;
         };
         self.cursor.settle(pattern);
@@ -204,6 +205,8 @@ impl View for PatternView {
     fn enter(&mut self, ctx: &mut Ctx) {
         self.settle(ctx);
         self.loose = false;
+        // What plays already does not start now: a pattern that was opened meanwhile stays.
+        self.playing = ctx.link().status().playing;
     }
 
     fn leave(&mut self, ctx: &mut Ctx) {

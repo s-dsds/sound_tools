@@ -115,6 +115,23 @@ fn hex_digits_go_through_the_field_and_then_down() {
 }
 
 #[test]
+fn a_volume_of_nothing_silences_its_own_row_and_not_the_notes_typed_after_it() {
+    let mut h = stage("");
+    show(&mut h, 0, 0, ALL);
+    put(&mut h, 0, 0, Stop::Volume(0), 0);
+    h.type_text("40");
+    put(&mut h, 0, 0, Stop::Note, 1);
+    h.tap(C);
+    put(&mut h, 0, 0, Stop::Volume(0), 2);
+    h.type_text("00");
+    put(&mut h, 0, 0, Stop::Note, 3);
+    h.tap(C);
+    put(&mut h, 0, 0, Stop::Volume(0), 4);
+    keys(&mut h, "Space");
+    assert_eq!(text(&h), "00: ... .. 40\n01: C-4 01 40\n02: ... .. 00\n03: C-4 01\n04: ... .. 00", "Space writes it again");
+}
+
+#[test]
 fn a_digit_replaces_only_its_own_place() {
     let mut h = stage("00: C-4 01 5F");
     put(&mut h, 0, 0, Stop::Volume(1), 0);

@@ -15,7 +15,7 @@ impl Song {
         check_rows(rows)?;
         tracks.iter().try_for_each(|track| self.check_track(track))?;
         let tracks = tracks.iter().map(|track| track.build(rows)).collect::<Edit<_>>()?;
-        let name = if name.is_empty() { format!("Pattern {}", self.patterns.len() + 1) } else { name.to_owned() };
+        let name = if name.is_empty() { format!("Pattern {:02X}", self.patterns.len()) } else { name.to_owned() };
         let id = PatternId(self.fresh_id());
         self.patterns.push(Arc::new(Pattern { id, name, rows, lpb: 0, tracks, curves: Vec::new() }));
         Ok(id)
