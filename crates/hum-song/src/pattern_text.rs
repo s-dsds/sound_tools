@@ -32,22 +32,29 @@ enum AnyCell {
 }
 
 impl Column {
-    fn text(&self, row: usize, form: TextForm) -> String {
-        match (self, form) {
-            (Column::Notes(notes), TextForm::Full) => notes.cells[row].to_string(),
-            (Column::Notes(notes), TextForm::Sparse) => notes.cells[row].short_text(),
-            // The width of a value of its size with the sign for a glide.
-            (Column::Param(param), TextForm::Full) => {
-                format!("{:<1$}", param.cells[row].text(param.digits), usize::from(param.digits) + 1)
-            }
-            (Column::Param(param), TextForm::Sparse) => param.cells[row].text(param.digits),
+    /// What a row holds. A row that is not there is empty: a song may be looked at before it is repaired.
+    fn cell(&self, row: usize) -> AnyCell {
+        match self {
+            Column::Notes(notes) => AnyCell::Note(notes.cells.get(row).copied().unwrap_or_default()),
+            Column::Param(param) => AnyCell::Param(param.cells.get(row).copied().unwrap_or_default()),
         }
     }
 
-    pub(crate) fn is_empty_at(&self, row: usize) -> bool {
-        match self {
-            Column::Notes(notes) => notes.cells[row].is_empty(),
-            Column::Param(param) => param.cells[row] == ParamCell::default(),
+    fn text(&self, row: usize, form: TextForm) -> String {
+        let digits = if let Column::Param(param) = self { param.digits } else { 0 };
+        match (self.cell(row), form) {
+            (AnyCell::Note(cell), TextForm::Full) => cell.to_string(),
+            (AnyCell::Note(cell), TextForm::Sparse) => cell.short_text(),
+            // The width of a value of its size with the sign for a glide.
+            (AnyCell::Param(cell), TextForm::Full) => format!("{:<1$}", cell.text(digits), usize::from(digits) + 1),
+            (AnyCell::Param(cell), TextForm::Sparse) => cell.text(digits),
+        }
+    }
+
+    fn is_empty_at(&self, row: usize) -> bool {
+        match self.cell(row) {
+            AnyCell::Note(cell) => cell.is_empty(),
+            AnyCell::Param(cell) => cell == ParamCell::default(),
         }
     }
 }
