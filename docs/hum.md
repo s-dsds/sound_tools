@@ -25,8 +25,15 @@ hum --no-audio               # without a sound card and MIDI devices
 ```
 
 The sound card is chosen on the setup screen: press F12 twice. There are also the MIDI devices to listen to, the
-colours and the size of the letters, folders with more plugins, and the switch that lets assistants in. If the sound
-card cannot be opened, Hum says so in its last line and works without sound.
+colours and the size of the letters, folders with more plugins, and the switch that lets assistants in.
+
+The list of sound cards begins with the default output, which is the right one for most. Then come the sound servers,
+and each output of each card twice: "direct" takes what the card does by itself and has the card to itself, "with
+conversions" plays any rate. Below the line stands all else that the system offers: rate converters, surround, other
+ways to the same cards. Enter opens a card. The screen says which one is open, at what rate, with blocks of how many
+frames, and how many gaps there were in the sound since then; if there are any, take larger blocks. A card that does
+not open leaves its reason there, and the one before goes on. If the card of the last time cannot be opened at the
+start, Hum says so in its last line and works without sound. After `--no-audio` no card is open until you open one.
 
 A song is one file, `NAME.hum`, and the folder `NAME-samples` beside it with the sounds it uses. A folder of its own with
 the file `song.hum` and the folder `samples` is as good. Without a name Hum opens the song you had last. If the window is ever lost while a song has
