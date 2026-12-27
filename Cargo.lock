@@ -466,6 +466,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hum-mcp"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "hum-ops"
 version = "0.1.0"
 dependencies = [

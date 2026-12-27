@@ -1,0 +1,10 @@
+[package]
+name = "hum-mcp"
+description = "The remote control of Hum for assistants: the Model Context Protocol, the socket into the running program and the bridge to it."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+serde_json = { workspace = true }
