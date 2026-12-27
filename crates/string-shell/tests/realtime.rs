@@ -2,6 +2,8 @@
 //! thread while it does audio-thread work is counted.
 
 mod common;
+#[path = "common/hosted.rs"]
+mod hosted;
 
 use clack_host::events::event_types::NoteExpressionType;
 use clack_host::prelude::*;
@@ -386,4 +388,28 @@ fn an_effect_neither_allocates_nor_frees_whatever_somebody_does_at_the_desk() {
     }
     assert!(loudest > 0.2 && tails > 1.0, "{loudest} {tails}");
     core.shutdown();
+}
+
+#[test]
+fn sounds_that_a_host_loads_while_it_plays_neither_allocate_nor_free_on_the_audio_thread() {
+    use plugin_host::Event;
+    for kind in Kind::ALL {
+        let mut plugin = hosted::hosted(kind);
+        let mut playing = hosted::Playing::new(&mut plugin);
+        let key = i16::from(kind.range().0) + 12;
+        let (before, mut loudest) = (counted(), 0.0f32);
+        for index in 0..plugin.sounds().len() {
+            let notes = [Event::note_on(0, key, 0.9)];
+            let notes = if kind.is_effect() { &[][..] } else { &notes };
+            loudest = audio(|| playing.block(notes).iter().fold(loudest, |m, v| m.max(v.abs())));
+            plugin.load_sound(index).unwrap();
+            for _ in 0..4 {
+                loudest = audio(|| playing.block(&[]).iter().fold(loudest, |m, v| m.max(v.abs())));
+                plugin.poll();
+            }
+            assert_eq!(counted(), before, "{kind:?}, sound {index}: {} allocations or frees", counted() - before);
+        }
+        assert!(loudest > 0.05, "{kind:?} played: {loudest}");
+        plugin.deactivate(playing.processor).unwrap();
+    }
 }

@@ -248,3 +248,26 @@ fn a_state_knows_its_factory_preset() {
     core.load_state(&state).unwrap();
     assert_eq!(core.preset(), Some(PresetId::Factory(last)));
 }
+
+#[test]
+fn a_host_that_lists_the_presets_hears_of_another_list_and_of_nothing_else() {
+    let dir = TempDir::new();
+    let core = dir.core();
+    let asked = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&asked);
+    core.set_main_thread_notifier(Some(Box::new(move || {
+        count.fetch_add(1, Ordering::SeqCst);
+    })));
+    assert!(!core.take_presets_changed(), "the folder is empty");
+    let id = core.save_preset("Mine", "Own").unwrap();
+    assert!(core.take_presets_changed() && !core.take_presets_changed());
+    assert!(asked.load(Ordering::SeqCst) > 0, "the main thread is called for it");
+    core.save_preset("Mine", "Own").unwrap();
+    core.rescan_presets();
+    wait(|| !core.is_scanning());
+    core.load_preset(&PresetId::Factory(2)).unwrap();
+    assert!(!core.take_presets_changed(), "it is the same list");
+    core.delete_preset(&id).unwrap();
+    assert!(core.take_presets_changed());
+    core.shutdown();
+}

@@ -2,7 +2,7 @@
 
 use super::play::cards;
 use super::play::stage::{self, Board};
-use super::{areas, bottom, desk, groove, keys, play, rig, top, Areas, Tab, HEIGHT, WIDTH};
+use super::{areas, bottom, desk, groove, keys, play, presets, rig, top, Areas, Tab, HEIGHT, WIDTH};
 use string_engine::patch::{Groove, Step};
 use string_engine::Kind;
 use ui_kit::{Pos, Rect};
@@ -20,6 +20,11 @@ pub fn tab(tab: Tab) -> Rect {
 /// Undo, or redo.
 pub fn undo(back: bool) -> Rect {
     top::undo(at().top, back)
+}
+
+/// The button that saves the sound as a preset, while the presets are shown.
+pub fn save_preset() -> Rect {
+    presets::save_button(at().page)
 }
 
 /// The volume.

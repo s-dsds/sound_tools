@@ -2,7 +2,7 @@
 
 use super::look::{self, INK};
 use super::{Editor, Overlay};
-use crate::core::{Preset, PresetId};
+use crate::core::{Core, Preset, PresetId};
 use ui_kit::{Align, Color, Key, MouseCursor, Pos, Rect, Text, Ui};
 
 const ROW: f32 = 27.0;
@@ -28,6 +28,8 @@ pub(super) struct Panel {
     replace: Option<String>,
     /// Asked once whether to delete this one.
     delete: Option<PresetId>,
+    /// The sound that `name` and `category` go with: see [`Panel::follow`].
+    sound: u64,
 }
 
 /// The categories, in the order they first appear.
@@ -58,12 +60,34 @@ fn listed(presets: &[Preset], shelf: &Shelf, search: &str) -> Vec<usize> {
     (0..presets.len()).filter(|&i| (all || on_shelf(&presets[i])) && found(&presets[i])).collect()
 }
 
+impl Panel {
+    /// A preset that the host loaded is offered for saving under its name, as after a click on it here.
+    fn follow(&mut self, core: &Core, presets: &[Preset]) {
+        let sound = core.sound_id();
+        if std::mem::replace(&mut self.sound, sound) == sound {
+            return;
+        }
+        let current = core.preset();
+        if let Some(preset) = presets.iter().find(|p| current.as_ref() == Some(&p.id)) {
+            self.load(preset);
+        }
+    }
+
+    fn load(&mut self, preset: &Preset) {
+        (self.name, self.category) = (preset.name.clone(), preset.category.clone());
+        self.replace = None;
+    }
+}
+
 impl Editor {
     pub(super) fn open_presets(&mut self, save: bool) {
         let category = if self.doc.category == "Init" { "User".to_owned() } else { self.doc.category.clone() };
         let name = if self.doc.name == "Init" { String::new() } else { self.doc.name.clone() };
         self.core.rescan_presets();
-        self.overlay = Overlay::Presets(Box::new(Panel { shelf: Shelf::All, search: String::new(), name, category, replace: None, delete: None }));
+        let sound = self.core.sound_id();
+        self.overlay = Overlay::Presets(Box::new(Panel {
+            shelf: Shelf::All, search: String::new(), name, category, replace: None, delete: None, sound,
+        }));
         self.focus_name = save;
     }
 
@@ -75,6 +99,7 @@ impl Editor {
         ui.panel(area);
         let mut inner = area.inset(14.0);
         let presets = self.core.presets();
+        panel.follow(&self.core, &presets);
         let mut left = inner.take_left(190.0);
         inner.take_left(16.0);
         let mut stay = true;
@@ -204,8 +229,8 @@ impl Editor {
                 if let Err(e) = self.core.load_preset(&preset.id) {
                     self.notify(format!("{}: {e}", preset.name), true);
                 }
-                (panel.name, panel.category) = (preset.name.clone(), preset.category.clone());
-                panel.replace = None;
+                panel.load(preset);
+                panel.sound = self.core.sound_id();
             }
             if gone {
                 if !asked {

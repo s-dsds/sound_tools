@@ -51,20 +51,24 @@ static WACKA: clap_plugin_entry = clack_plugin::clack_entry!(SinglePluginEntry<S
 static ROOTS: clap_plugin_entry = clack_plugin::clack_entry!(SinglePluginEntry<StringPlugin<Dub>>);
 static DUBWISE: clap_plugin_entry = clack_plugin::clack_entry!(SinglePluginEntry<StringPlugin<Desk>>);
 
-pub fn entry(kind: Kind) -> PluginEntry {
+/// The entry point of an instrument, for a host of any make.
+pub fn raw_entry(kind: Kind) -> &'static clap_plugin_entry {
     // Instances look for the user's presets as they start: send them to a folder that does not
     // exist, before the first one, so these tests never meet the real ones.
     static ELSEWHERE: std::sync::Once = std::sync::Once::new();
     ELSEWHERE.call_once(|| std::env::set_var("XDG_DATA_HOME", std::env::temp_dir().join("string-shell-tests-no-presets")));
-    let descriptor = match kind {
+    match kind {
         Kind::Upright => &UPRIGHT,
         Kind::Offbeat => &OFFBEAT,
         Kind::Wacka => &WACKA,
         Kind::Roots => &ROOTS,
         Kind::Dubwise => &DUBWISE,
-    };
+    }
+}
+
+pub fn entry(kind: Kind) -> PluginEntry {
     // SAFETY: the descriptor is a static entry point made by clack.
-    unsafe { PluginEntry::load_from_raw(descriptor, c"/test/strings.clap") }.unwrap()
+    unsafe { PluginEntry::load_from_raw(raw_entry(kind), c"/test/strings.clap") }.unwrap()
 }
 
 pub struct HostShared {
