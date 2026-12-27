@@ -25,6 +25,14 @@ pub fn row_at(song: &Song, id: PatternId, beat: f64, lane: Option<LaneId>) -> Op
     rows.min_by_key(|(on, _)| Some(*on) != lane).map(|(_, row)| row)
 }
 
+/// The row of a pattern that plays by itself, at a beat from its top. It goes round.
+pub fn row_alone(song: &Song, id: PatternId, beat: f64) -> Option<f64> {
+    let pattern = song.pattern(id)?;
+    let rows = f64::from(pattern.rows.max(1));
+    let row = (beat * f64::from(song.lpb_of(pattern))).rem_euclid(rows);
+    Some(if row + HAIR >= rows { 0.0 } else { row })
+}
+
 /// The row of a pattern that plays now, if it does.
 pub fn row_now(song: &Song, status: &Status, id: PatternId, lane: Option<LaneId>) -> Option<f64> {
     if !status.playing {

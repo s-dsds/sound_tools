@@ -237,12 +237,15 @@ impl SetupView {
             return;
         };
         let on = !source.connected;
-        ctx.link().connect_source(source.id, on);
-        self.sources[at].connected = on;
+        // The settings know them by name, so those of one name go together.
+        for twin in self.sources.iter_mut().filter(|other| other.name == source.name) {
+            ctx.link().connect_source(twin.id, on);
+            twin.connected = on;
+        }
         self.keep(ctx, |settings| {
-            settings.midi.retain(|name| *name != source.name);
-            if on {
-                settings.midi.push(source.name.clone());
+            settings.midi_off.retain(|name| *name != source.name);
+            if !on {
+                settings.midi_off.push(source.name.clone());
             }
         });
         self.show();

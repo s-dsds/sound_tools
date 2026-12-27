@@ -6,6 +6,7 @@ use crate::card::{self, Card};
 use crate::devices::Devices;
 use crate::editors::Windows;
 use crate::finder::{Finder, Plugins};
+use crate::heard::heard;
 use crate::orders::{Order, Played, Said};
 use crate::playback::Playback;
 use crate::pool::Pool;
@@ -27,6 +28,7 @@ use std::ops::Range;
 use std::path::Path;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 /// Ids of notes played by hand. The sequencer stays below.
 const FIRST_LIVE_NOTE: i32 = 1 << 30;
@@ -34,6 +36,8 @@ const FIRST_LIVE_NOTE: i32 = 1 << 30;
 const SEEN: usize = 48;
 /// To have what was sent arrive.
 const MOST_BLOCKS: usize = 64;
+/// For so long the song counts as just begun: longer than any card holds back what it is given.
+const BEGUN: Duration = Duration::from_millis(500);
 
 /// Plays a song. Everything here belongs to one thread, the main one; the sound is made by its [`Playback`].
 ///
@@ -55,6 +59,8 @@ pub struct Engine {
     card: Option<Card>,
     /// The song was told to play, so it must not be moved on to have orders carried out.
     started: bool,
+    /// When it was told to play or to go elsewhere last, and from which beat.
+    begun: Option<(Instant, f64)>,
     /// What the last order to play, stop or go elsewhere leads to, as long as the audio thread has not come to it.
     soon: Option<(u64, Place)>,
     /// Where the song waits while a pattern plays by itself.
@@ -103,6 +109,7 @@ impl Engine {
             playback: Some(playback),
             card: None,
             started: false,
+            begun: None,
             soon: None,
             song_beat: 0.0,
             watches: [None, None, None, None],
@@ -194,6 +201,16 @@ impl Engine {
         }
         let dial = self.rack.dial();
         Place { playing: dial.playing.load(Relaxed), beat: dial.beat(), pattern: dial.audition() }
+    }
+
+    /// By how many beats the song is further than what comes out of the sound card.
+    fn ahead(&self, place: &Place) -> f64 {
+        let Some(card) = self.card.as_ref().filter(|_| place.playing) else { return 0.0 };
+        let frames = card.negotiated().buffer_frames + self.latency();
+        let ahead = f64::from(frames) / self.how.sample_rate * self.rack.dial().tempo() / 60.0;
+        let begun = self.begun.filter(|(at, _)| at.elapsed() < BEGUN).map(|(_, beat)| beat);
+        let song = self.rack.song().filter(|song| song.loop_on && place.pattern.is_none());
+        place.beat - heard(place.beat, ahead, begun, song.map(|song| (song.loop_start, song.loop_end)))
     }
 
     fn release(&mut self, played: Played, machine: MachineId, note: NoteAddress) {
@@ -288,6 +305,7 @@ impl Engine {
 
     /// Tells the program what the audio thread said.
     fn hear(&mut self) {
+        let place = self.place();
         while let Some(said) = self.rack.hear() {
             if let Said::Mark { number, frame, beat, tempo } = said {
                 let recording = self.recording.as_mut().filter(|recording| recording.mark == number);
@@ -296,9 +314,11 @@ impl Engine {
             }
             self.world.news.push(match said {
                 Said::Note { played: Played { instrument, key }, velocity: Some(velocity), beat } => {
+                    let beat = beat - self.ahead(&Place { beat, ..place });
                     Happened::NotePlayed { instrument, key, velocity, beat }
                 }
                 Said::Note { played: Played { instrument, key }, velocity: None, beat } => {
+                    let beat = beat - self.ahead(&Place { beat, ..place });
                     Happened::NoteReleased { instrument, key, beat }
                 }
                 Said::Controller { source, channel, number, value } => {

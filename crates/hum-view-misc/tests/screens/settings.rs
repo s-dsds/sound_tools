@@ -10,7 +10,7 @@ fn full() -> Settings {
         output: "hw:1,0".into(),
         sample_rate: 44_100,
         period_frames: 128,
-        midi: vec!["Keys = 25 ".into(), "Pads".into()],
+        midi_off: vec!["Keys = 25 ".into(), "Pads".into()],
         plugin_folders: vec![PathBuf::from("/opt/my plugins"), PathBuf::from("/srv/clap")],
         recent: vec![PathBuf::from("/songs/b.hum"), PathBuf::from("/songs/a.hum")],
         folders: vec![PathBuf::from("/sounds")],
@@ -31,6 +31,14 @@ fn what_is_written_is_read_again() {
 fn a_missing_file_gives_the_defaults() {
     let folder = Folder::new("settings");
     assert_eq!(Settings::load(&folder.path().join("none")), Settings::default());
+}
+
+/// They named the device that was switched on last, and all others were left out.
+#[test]
+fn midi_devices_that_an_older_version_wrote_down_do_not_silence_the_others() {
+    let folder = Folder::new("settings");
+    let settings = Settings::load(&folder.file("settings", b"midi = Pads\nmidi_off = Keys\n"));
+    assert_eq!((settings.midi_off, settings.other), (vec!["Keys".to_owned()], Vec::new()));
 }
 
 #[test]

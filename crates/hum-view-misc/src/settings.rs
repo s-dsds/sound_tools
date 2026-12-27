@@ -17,8 +17,8 @@ pub struct Settings {
     pub output: String,
     pub sample_rate: u32,
     pub period_frames: u32,
-    /// MIDI devices to listen to, by name.
-    pub midi: Vec<String>,
+    /// MIDI devices that are not listened to, by name. A new one is.
+    pub midi_off: Vec<String>,
     /// Folders searched for plugins besides the usual ones.
     pub plugin_folders: Vec<PathBuf>,
     /// Songs opened lately, the latest first.
@@ -40,7 +40,7 @@ impl Default for Settings {
             output: "default".into(),
             sample_rate: 48_000,
             period_frames: 256,
-            midi: Vec::new(),
+            midi_off: Vec::new(),
             plugin_folders: Vec::new(),
             recent: Vec::new(),
             folders: Vec::new(),
@@ -96,7 +96,9 @@ impl Settings {
             "output" => self.output = value.into(),
             "sample_rate" => read(word, 8_000..=384_000, &mut self.sample_rate),
             "period_frames" => read(word, 16..=8192, &mut self.period_frames),
-            "midi" => self.midi.push(value.into()),
+            "midi_off" => self.midi_off.push(value.into()),
+            // Older versions wrote what was switched on last, and then left out everything else.
+            "midi" => {}
             "plugin_folder" => self.plugin_folders.push(value.into()),
             "recent" => self.recent.push(value.into()),
             "folder" => self.folders.push(value.into()),
@@ -134,7 +136,7 @@ impl Settings {
             format!("period_frames = {}", self.period_frames),
             format!("assistants = {}", if self.assistants { "yes" } else { "no" }),
         ];
-        lines.extend(self.midi.iter().map(|name| format!("midi = {name}")));
+        lines.extend(self.midi_off.iter().map(|name| format!("midi_off = {name}")));
         let paths = [("plugin_folder", &self.plugin_folders), ("recent", &self.recent), ("folder", &self.folders)];
         for (key, paths) in paths {
             // A path that is no text cannot be kept in a text file.

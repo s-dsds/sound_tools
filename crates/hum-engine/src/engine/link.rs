@@ -67,12 +67,14 @@ impl Link for Engine {
     }
 
     fn status(&self) -> Status {
-        let Place { playing, beat, pattern } = self.place();
+        let place = self.place();
+        let Place { playing, beat, pattern } = place;
         let stats = self.card.as_ref().map(Card::stats).unwrap_or_default();
         Status {
             running: self.playback.is_none(),
             playing,
             beat,
+            ahead: self.ahead(&place),
             tempo: self.rack.dial().tempo(),
             pattern,
             sample_rate: self.how.sample_rate as u32,
@@ -99,6 +101,7 @@ impl Link for Engine {
                 (order, Place { playing: true, beat, pattern: Some((pattern, row)), ..place })
             }
         };
+        self.begun = Some((Instant::now(), soon.1.beat));
         self.soon = Some(soon);
         self.started = true;
     }
@@ -117,6 +120,7 @@ impl Link for Engine {
         let order = self.rack.seek(beat);
         if place.pattern.is_none() {
             self.soon = Some((order, Place { beat: beat.max(0.0), ..place }));
+            self.begun = Some((Instant::now(), beat.max(0.0)));
         } else {
             // The pattern is not disturbed.
             self.song_beat = beat.max(0.0);
