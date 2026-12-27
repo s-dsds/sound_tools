@@ -88,11 +88,11 @@ fn run() -> Result<(), String> {
     bass.iter_mut().for_each(|c| c.resize(frames, 0.0));
 
     let find = |name: &str| presets().iter().find(|p| p.name.eq_ignore_ascii_case(name)).ok_or(format!("no preset {name}"));
-    // The rough mix: 12 dB of room, the bass against the drums as it comes.
+    // The rough mix: the bass against the drums as it comes, peaks near -3 dB as songs reach a master.
     let rough = |bass: &Stereo| {
         let mut mix = [vec![0.0; frames], vec![0.0; frames]];
-        add(&mut mix, &drums, -8.0);
-        add(&mut mix, bass, -12.0);
+        add(&mut mix, &drums, -1.0);
+        add(&mut mix, bass, -2.0);
         mix
     };
     let dry = rough(&bass);

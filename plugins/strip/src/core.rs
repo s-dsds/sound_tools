@@ -94,11 +94,13 @@ impl Core {
 
     // ---- what the audio thread reports --------------------------------------------------------
 
-    /// Main thread: a strip was made for the audio thread.
-    pub fn activated(&self, strip: &Strip) {
+    /// Main thread: a strip was made for the audio thread. True if its latency is not what it was before.
+    pub fn activated(&self, strip: &Strip) -> bool {
         *lock(&self.watch) = Some(strip.watch());
-        self.latency.store(strip.latency() as u32, Ordering::Relaxed);
+        let late = strip.latency() as u32;
+        let before = self.latency.swap(late, Ordering::Relaxed);
         self.touch();
+        before != late
     }
 
     /// The recent past of the sound, once audio has been activated.

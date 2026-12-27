@@ -1,0 +1,38 @@
+MIXING
+
+HOW LOUD
+How loud a machine is stands on its cable: cable_set "Bass -> Master gain=-6dB". Leave the machine's own volume where its
+sound has it. Begin low: with six to ten machines, drums at -6 to -8 dB, bass at -8 to -10, everything else at -12 to -20.
+Then measure each=machine and move the gains, not the master.
+Aim for: true peak below -1 dB, no clipped samples, loudness between -13 and -9 LUFS (fast hard styles loud, dub and ska
+quiet). If it is all too hot, take every cable to Master down by the same amount, or song_set volume.
+The kick and the bass should not fight: one of them owns 40 to 60 Hz. Bass and kick in the middle (pan 0).
+Drums lead: nothing but the bass comes near them.
+
+ROOMS AND ECHOES ARE SENDS
+One echo and one room for the whole song, each on its own machine, fed by cables with their own gains:
+  machine Echo type=Dubwise sound="..." to="Master gain=-3dB"
+  Drums -> Echo gain=-16dB
+  Skank -> Echo gain=-8dB
+On a send the effect gives only its wet sound: set its Mix to 100% (or its dry level to nothing).
+An insert sits in the way instead: machine_add insert="Drums -> Master" puts an effect into a cable.
+
+THE GAIN OF A CABLE CAN BE DRAWN
+That is how an echo throw is made: the send is off, opens for one snare, closes again, and the echo rings on.
+  automation_write target="Drums -> Echo" points="b8=off hold b8+3=-3dB hold b9=off"
+Values between two points go in a line that sounds even; "hold" stays until the next point.
+
+ONE KNOB THAT MOVES MANY
+A macro machine has eight knobs. modulation_set ties a knob to parameters, each by its own rule:
+  modulation_set source=Heat.Filter text=
+    Bass.Cutoff  0%=200Hz 75%=1kHz 100%=8kHz
+    Echo.Mix     0%=0% 50%=10% 100%=60%
+    Bass.Drive   0%=40% 100%=0%          (the other way around)
+Then draw the knob: automation_write target=Heat.Filter points="b1=0% b9=100% smooth", or give it a column in a pattern:
+Heat.Filter in the head, with ~ to glide.
+
+NOT DULL
+- Velocities: no two hits in a row the same. Hats x X x o; ghost snares at 20 to 40. pattern_edit op=humanize moves them a little.
+- Time: op=swing for shuffles; single notes late with the delay column.
+- Something changes every 8 bars: a fill, a machine that comes or goes, an opened filter, a second bass line.
+- Leave holes. A bar without the kick makes the next one heavy.

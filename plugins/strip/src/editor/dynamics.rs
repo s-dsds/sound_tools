@@ -9,7 +9,7 @@ use ui_kit::{Align, MouseCursor, Pos, Rect, Text, Ui};
 const FLOOR: f32 = -60.0;
 const LINE: f32 = 20.0;
 
-fn square(card: Rect) -> Rect {
+pub fn square(card: Rect) -> Rect {
     let mut r = card.inset(8.0);
     r.take_top(28.0);
     Rect::new(r.x, r.y, 142.0, 142.0)
