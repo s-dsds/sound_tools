@@ -1,0 +1,260 @@
+# Steppers Dawn: steppers dub at 140 in D minor, 80 bars.
+#
+#   hum run songs/steppers-dawn.hum.txt
+#
+# The kick on every beat, a two-bar bass line that two machines play from one pattern, an organ through a tape echo,
+# a siren made of a sine, cuts to the bass alone while the echo is held, and a guitar that comes in for the second
+# half, where the bass also changes its last note.
+#
+#   1-8    Count In     drums to mix in on, the siren calls
+#   9-16   The Line     bass alone with the drums
+#   17-24  Organ        the lead; 23-24 cut to the bass, the echo held
+#   25-32  Open Hats    organ stabs into the echo; 32 cut
+#   33-40  Bass Alone   the break-down: bass, siren, the hats creep back
+#   41-48  Daybreak     all of it
+#   49-56  Skank        the guitar comes in, the bass ends on C sharp; 55-56 cut
+#   57-64  Full Light   busier guitar and hats, the organ answers
+#   65-72  Last Cuts    65-66 cut, then all of it once more
+#   73-80  Home         the organ leaves, then the guitar, then the bass; one last blow into the echo
+
+@song_set title="Steppers Dawn" bpm=140 volume=0dB
+@song_set markers="b1 \"Count In\"\nb9 \"The Line\"\nb17 Organ\nb25 \"Open Hats\"\nb33 \"Bass Alone\"\nb41 Daybreak\nb49 Skank\nb57 \"Full Light\"\nb65 \"Last Cuts\"\nb73 Home"
+
+# ---- the machines ----
+# The desk that everything goes through, and two effects that only get what is sent to them.
+@machine_add
+Desk type=Strip sound="Dub Master" to=Master
+Echo type=Dubwise sound="Echo Chamber" to="Desk gain=-6dB"
+Spring type=Dubwise sound="Kicked Tank" to="Desk gain=-6dB"
+
+# Kick, hats and toms on one drum machine, rim and snare on another, so that only the snare side goes to the effects.
+@machine_add
+Kit type=Pads sound="One Drop" Room=12% "Pad 7 Level"=6dB "Pad 11 Level"=3dB to="Desk gain=0dB"
+Crack type=Pads sound="One Drop" Room=18% to="Desk gain=-1dB, Spring gain=-18dB, Echo gain=off"
+
+# The kick holds the bass down a little: its cable also goes into the key input of the compressor on the bass.
+Duck type=Strip sound="Bass Lightly Ducked by Key" to="Desk gain=0dB"
+
+# One bass line, two machines: the hub hands the notes to the bass guitar and to a plain low synth under it.
+@machine_add name=Bassline type=note_hub
+@machine_add
+Bass type=Roots sound="Heavyweight (Round)" to="Duck gain=-7dB"
+Low type=Growl sound="Clean Sub" to="Duck gain=-13dB"
+@cable_set
+Bassline -> Bass notes
+Bassline -> Low notes
+Kit -> Duck:2
+
+@machine_add
+Organ type=Bubble sound="Greasy Lead" to="Desk gain=-10dB, Echo gain=-9dB"
+Skank type=Offbeat sound="Rub-a-Dub (Worn)" to="Desk gain=-7dB, Echo gain=off, Spring gain=-20dB"
+@machine_set machine=Skank params={"Chord Keys":"As played","Groove On":"Off"}
+@machine_set machine=Organ params={"Rotary Speaker":"On","Rotary Speed":"Slow"}
+
+# The siren is a bare sine in the sampler. Its pitch wobbles by an envelope that goes round while the key is held.
+@instrument_set machine=Siren layers=[{"wave":"sine","root":"C-3"}] envelopes={"pitch":{"points":[[0,0],[0.75,5],[1.5,0]],"unit":"beats","loop":[1,3]}} new_note=cut
+@machine_set machine=Siren params={"Filter":"Off","Velocity":"40%","Attack":"60ms","Decay":"500ms","Sustain":"100%","Release":"900ms"}
+@cable_remove cables=["Siren -> Master"]
+@cable_set
+Siren -> Desk gain=-29dB
+Siren -> Echo gain=-18dB
+
+@machine_set machine=Echo params={"Tape Echo: Time":"1/8.","Tape Echo: Repeats":"48%","Tape Echo: Mix":"100%"}
+
+# ---- one knob for the gaps ----
+# Turned up, the echo feeds back harder, loses its bottom, and the spring rings longer. It is drawn up over every cut.
+@machine_add name=Gap type=macro knobs="Hold"
+@modulation_set source=Gap.Hold
+Echo."Tape Echo: Repeats" 0%=48% 100%=80%
+Echo."Tape Echo: Tone" 0%=35% 100%=60%
+Echo."Big Knob: Big Knob" 0%=250Hz 100%=600Hz
+Spring."Spring Tank: Decay" 0%=3.0s 100%=6.0s
+
+# ---- drums ----
+# Count In: the kick and thin hats, then the hats fill up and the rim arrives.
+@pattern_write pattern="Count In" rows=64
+hits Kit C-3       9...8...9...8...
+hits Kit:2 F#3 step=2  6.5.6.54
+row: Crack
+38: C#3 .. 40
+3C: C#3 .. 58
+3E: C#3 .. 28
+
+@pattern_write pattern="Count In B" rows=64
+hits Kit C-3       X...9...X...9...
+hits Kit:2 F#3     6.3. 5.34 7.3. 5.43
+hits Crack C#3     ........9.......
+hits Crack:2 D-3   ................ ................ ................ ..........o..356
+
+@pattern_write pattern=Stomp rows=64
+hits Kit C-3       X...9...X...9...
+hits Kit:2 F#3     7.35 6.34 8.35 6.44
+hits Crack C#3     ........X.......
+hits Crack:2 D-3   ...............o ..........o..... ...............o .......o..o.3.45
+
+@pattern_write pattern="Stomp Open" rows=64
+hits Kit C-3       X...9...X...9...
+hits Kit:2 F#3     7.35 ..34 8.35 ..44
+hits Kit:3 A#3     ....  ..5. .... ..4.
+hits Crack C#3     ........X.......
+hits Crack:2 D-3   .......o.......o .......o..4..o.. .......o.......o ....4..o.o3.5.67
+
+# Full Light: every sixteenth on the hat, and the rim doubled by a snare in the gaps.
+@pattern_write pattern="Stomp Hard" rows=64
+hits Kit C-3       X...X...X...X...
+hits Kit:2 F#3     8353 62.3 9354 63.4 8353 62.3 9354 6456
+hits Kit:3 A#3     .... .... .... ..5.
+hits Crack C#3     ........X.....3.
+hits Crack:2 D-3   ....o..o...o...o .......o.o.3.o.. ....o..o...o...o ...3...o3.4.5679
+
+# One bar of toms and flams, before a change.
+@pattern_write pattern="Tom Fill" rows=16
+hits Kit C-3       X...9...X...X...
+hits Kit:2 F#3     7.35 6... .... ....
+hits Kit:4 A=D-4/55 B=C-4/5E C=A-3/68 D=F-3/78  .... .... AAB. CC.D
+hits Crack:2 D-3   .... ..34 ...3 ..5o
+
+# Hats alone with the rim, for the way back out of the break-down.
+@pattern_write pattern="Creep" rows=64
+hits Kit:2 F#3     ................ ................ 3.2. 3.21 4.3. 4.32 5.34 6.34 7.45 6578
+hits Crack C#3     ........5....... ........6....... ........7....... ........8.......
+
+# ---- bass ----
+# Two bars, said twice with other weight. In the first half the pair ends on A.
+@pattern_write pattern="Bass A" rows=64
+line Bassline step=2 once  D-3/78*2 D-3/54 F-3/70*2 D-3/5A G-3/66 F-3/55  D-3/76*2 === A-2/62 C-3/70*2 A-2/68 ===  D-3/7C*2 D-3/50 F-3/72*2 D-3/58 G-3/6A F-3/52  D-3/74*2 === A-2/66 C-3/72*2 A-2/6E ===
+
+# The second half: the same, and the last note is now C sharp, which leads back to D from underneath.
+@pattern_write pattern="Bass B" rows=64
+line Bassline step=2 once  D-3/7A*2 D-3/58 F-3/70*2 D-3/5A G-3/68 F-3/55  D-3/76*2 === A-2/64 C-3/70*2 C#3/72 ===  D-3/7C*2 D-3/52 F-3/74*2 D-3/58 A-3/6A G-3/52  D-3/74*2 === A-2/68 C-3/72*2 C#3/76 ===
+
+# ---- organ ----
+# A call, two bars of room for the echo, an answer. The rotor speeds up on the long notes.
+@pattern_write pattern="Lead A" rows=128
+line Organ step=2 once  D-5/60 F-5/58 A-5/70*3 === . .  G-5/64 F-5/58 D-5/68*3 === . .  . . . . . . . .  . . . . A-5/54 C-6/60 D-6/70*2  D-6/72*3 C-6/60 A-5/68*3 ===  A#5/66 A-5/58 F-5/64*3 === . .  E-5/62*3 F-5/58 G-5/68*2 F-5/56 E-5/54  D-5/70*5 === . .
+line Organ."Rotary Speed" step=16 once  Slow Fast Slow Slow Fast Slow Slow Fast
+
+# The second half's lead: higher, and it ends on the same C sharp as the bass.
+@pattern_write pattern="Lead B" rows=128
+line Organ step=2 once  D-6/70*3 === . F-6/60 E-6/56 D-6/64  C-6/66*2 A-5/62*3 === . .  . . . . . . . .  . . . . D-5/52 E-5/58 F-5/62 G-5/68  A-5/72*3 A#5/64 A-5/58 === F-5/66*2  G-5/68*3 === . . . .  F-5/56 G-5/60 A-5/66 D-6/74*3 === .  C#6/70*4 === . . .
+line Organ."Rotary Speed" step=16 once  Fast Slow Slow Slow Fast Slow Slow Fast
+
+# Short chords thrown into the echo.
+@pattern_write pattern=Stabs rows=64
+line Organ step=2 once  . . . D-5+F-5+A-5/64 === . . .  . . . . . . . .  . . . . . . C-5+E-5+A-5/5C ===  . . . . . D-5/48 F-5/54 ===
+
+# ---- guitar ----
+# Off-beats, short. Over the C sharp of the bass the last chop is A major.
+@pattern_write pattern=Chops rows=64
+line Skank step=1 once  . . D-4+F-4+A-4/68 === . . D-4+F-4+A-4/54 === . . D-4+F-4+A-4/64 === . . D-4+F-4+A-4/56 === . . C-4+E-4+A-4/6A === . . C-4+E-4+A-4/52 === . . C-4+E-4+A-4/66 === . . C#4+E-4+A-4/58 === . . D-4+F-4+A-4/6C === . . D-4+F-4+A-4/54 === . . D-4+F-4+A-4/62 === . . D-4+F-4+A-4/5A === . . C-4+E-4+A-4/68 === . . C-4+E-4+A-4/56 === . . C-4+E-4+A-4/68 === . . C#4+E-4+A-4/60 ===
+
+# The same hand, busier.
+@pattern_write pattern="Chops Busy" rows=64
+line Skank step=1 once  . . D-4+F-4+A-4/6A D-4+F-4+A-4/2C === . D-4+F-4+A-4/54 === . . D-4+F-4+A-4/68 D-4+F-4+A-4/30 === . D-4+F-4+A-4/58 === . . C-4+E-4+A-4/68 === . . C-4+E-4+A-4/56 C-4+E-4+A-4/2A === . C-4+E-4+A-4/64 === . . C#4+E-4+A-4/60 === . . D-4+F-4+A-4/6C D-4+F-4+A-4/30 === . D-4+F-4+A-4/52 === . . D-4+F-4+A-4/66 === . . D-4+F-4+A-4/5C D-4+F-4+A-4/34 . . C-4+E-4+A-4/68 === . . C-4+E-4+A-4/58 === . . C-4+E-4+A-4/6A C-4+E-4+A-4/2E === C#4+E-4+A-4/3C C#4+E-4+A-4/68 ===
+
+# ---- siren ----
+@pattern_write pattern=Wail rows=64
+line Siren step=1 once  D-6/70 . . . . . . . . . . . . . . . . . . . . . . . ===
+@pattern_write pattern="Wail High" rows=64
+line Siren step=1 once  . . . . . . . . . . . . . . . . A-6/60 . . . . . . . === . . . . . . . . D-6/54 . . . . . . . === 
+
+# The last blow: kick, rim, bass and an organ chord, then only the echo.
+@pattern_write pattern=Last rows=16
+row: Kit      | Kit:3      | Crack      | Bassline
+00: C-3 .. 7F | C#4 .. 48  | C#3 .. 7F  | D-3 .. 7A
+0C: ...       | ...        | ...        | ===
+@pattern_write pattern=Last
+line Organ step=16 once  D-4+A-4+D-5+F-5/58
+
+# ---- the arrangement ----
+@sequence_write mode=all
+lane Drums
+"Count In"
+"Count In B"
+Stomp
+Stomp len=12
+"Tom Fill"
+Stomp
+Stomp len=8
+rest 2 bars
+"Stomp Open"
+"Stomp Open" len=12
+rest 1 bars
+at b37 Creep
+"Stomp Open"
+"Stomp Open" len=12
+"Tom Fill"
+"Stomp Open"
+"Stomp Open" len=8
+rest 2 bars
+"Stomp Hard"
+"Stomp Hard" len=12
+"Tom Fill"
+rest 2 bars
+"Stomp Hard" len=8
+"Stomp Hard" len=12
+"Tom Fill"
+Stomp
+"Count In B" len=8
+"Tom Fill"
+Last
+lane Bass
+rest 8 bars
+"Bass A" x10
+"Bass B" x7
+"Bass B" len=8
+rest 1 bars
+at b80 Last
+lane Organ
+rest 16 bars
+"Lead A" len=24
+rest 2 bars
+Stabs
+Stabs len=12
+rest 9 bars
+"Lead A" len=24
+"Stabs" len=8
+"Lead B" len=24
+rest 2 bars
+"Lead B"
+rest 2 bars
+"Lead A" len=24
+rest 8 bars
+at b80 Last
+lane Skank
+rest 48 bars
+Chops
+Chops len=8
+rest 2 bars
+"Chops Busy" x2
+rest 2 bars
+"Chops Busy" len=8
+"Chops Busy" len=16
+Chops
+Chops len=8
+lane Siren
+rest 4 bars
+Wail
+rest 16 bars
+"Wail High" len=8
+rest 6 bars
+Wail
+"Wail High"
+rest 16 bars
+"Wail High" len=8
+rest 6 bars
+Wail len=8
+rest 6 bars
+at b77 "Wail High"
+
+# ---- the mix as a performance ----
+# The knob goes up over every cut, so the echo holds across the gap, and comes down when the drums return.
+@automation_write target=Gap.Hold points="b1=0% hold b22+2=100% hold b25=0% hold b31+3=100% hold b37=20% hold b41=0% hold b54+2=100% hold b57=0% hold b64+3=100% hold b67=0% hold b77=45% hold b79=100%"
+# One snare or rim thrown into the echo, just before a cut or a change.
+@automation_write target="Crack -> Echo" points="b1=off hold b8+2=-8dB hold b8+3=off hold b16+2=-8dB hold b17=off hold b22+2=-2dB hold b23=off hold b31+2=-2dB hold b32=off hold b40+2=-8dB hold b41=off hold b54+2=-2dB hold b55=off hold b64+2=-4dB hold b65=off hold b80=-2dB"
+@automation_write target="Organ -> Echo" points="b1=-9dB hold b22=-3dB hold b25=-6dB hold b33=-9dB hold b80=-2dB"
+@automation_write target="Skank -> Echo" points="b1=off hold b54+3=-5dB hold b55=off hold b64+3=-5dB hold b65=off hold b72+3=-6dB hold b73=off hold b76+3=-4dB hold b77=off"
+# The siren sends more into the echo in the break-down and at the end.
+@automation_write target="Siren -> Echo" points="b1=-18dB hold b33=-12dB hold b41=-18dB hold b77=-10dB"
+
+@song_save path=/tmp/claude-1000/s/072286526163/scratchpad/daw/out/songs/steppers-dawn/steppers-dawn.hum overwrite=true
