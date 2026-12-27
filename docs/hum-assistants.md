@@ -1,0 +1,89 @@
+# Letting an assistant work on your song
+
+Hum can let an AI assistant (Claude, ChatGPT, Codex) read and change the song you have open. You talk to the assistant in
+its own program; it works in Hum, and you watch the song change. It is off until you turn it on.
+
+It works with programs installed on this computer. The web sites and phone apps cannot reach Hum.
+
+## 1. Allow it in Hum
+
+Start Hum and turn on **Allow assistants** in its settings. As long as it is on, Hum answers to programs that you
+yourself run on this computer, and to nobody else.
+
+## 2. Tell the assistant's program about Hum
+
+You do this once. Write the **full path** of Hum where it says `/full/path/hum`; `which hum` or `realpath hum` in a
+terminal shows it.
+
+**Claude Code**
+
+```
+claude mcp add --scope user hum -- /full/path/hum mcp
+```
+
+`claude mcp get hum` shows whether it connects.
+
+**Claude Desktop**: Settings, Developer, Edit Config. The file (`~/.config/Claude/claude_desktop_config.json`) must then hold:
+
+```json
+{ "mcpServers": { "hum": { "command": "/full/path/hum", "args": ["mcp"] } } }
+```
+
+If other programs are in there already, add only the part `"hum": { ... }` beside them, with a comma between. Then quit
+Claude Desktop and start it again.
+
+**ChatGPT desktop**: Settings, MCP servers, Add server, STDIO. Name `hum`, command `/full/path/hum`, argument `mcp`.
+Save, then Restart.
+
+**Codex**, or ChatGPT desktop without its window (they share one setup):
+
+```
+codex mcp add hum -- /full/path/hum mcp
+```
+
+or by hand in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.hum]
+command = "/full/path/hum"
+args = ["mcp"]
+tool_timeout_sec = 300
+```
+
+The last line lets long work, like rendering a song, take five minutes instead of one.
+
+## 3. Ask for something
+
+Keep Hum open and write, for example:
+
+- "What is in the song that is open in Hum?"
+- "Write a jungle break over 64 rows in a new pattern."
+- "The bass fights with the kick. Find out where and fix it."
+
+The assistant sees the song as text: machines, cables, patterns, the arrangement. What exactly it can do is the list of
+tools of your version of Hum; its program shows them (in Claude Code and Codex: `/mcp`). It cannot hear: it goes by
+what you tell it and by what Hum measures.
+
+Your song stays yours: every change it makes is one step of undo, like your own. What the assistant reads of the song is
+sent to the company that runs it, as everything is that you write to it.
+
+## Turning it off
+
+- **For now**: turn off **Allow assistants** in Hum. A connected assistant is cut off at once.
+- **For good**: remove the entry again: `claude mcp remove hum`, `codex mcp remove hum`, or delete the part you added
+  to the file.
+
+## If it does not work
+
+| The assistant says | Do this |
+|---|---|
+| Hum is not running, or assistants are not allowed in it | Start Hum, turn on **Allow assistants**, ask again |
+| Hum is running but does not answer | Look at Hum: a window may be waiting for you |
+| It is connected through another version of Hum | Restart the assistant's program; check that the path is that of the Hum you run |
+| It knows no tool named hum | Restart its program after changing its settings; check the path |
+| Hum says another Hum is already open to assistants | Only one Hum at a time can be. Close the other one, or turn it off there |
+
+If Hum runs but is never found, the two may be looking in different places: Hum waits in the folder `hum` in
+`$XDG_RUNTIME_DIR`, or in `/run/user/<your number>` where that is not set. If you have set that variable to something
+unusual, give it to the assistant's program too: `--env XDG_RUNTIME_DIR=...` after `hum` in the two commands above,
+`"env": { "XDG_RUNTIME_DIR": "..." }` in the JSON file.
