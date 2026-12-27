@@ -279,7 +279,12 @@ fn a_busy_screen_is_drawn_fast() {
         for _ in 0..times {
             bench.draw();
         }
-        let each = (busy() - started) * 1000.0 / f64::from(times);
+        let clear = busy();
+        for _ in 0..times {
+            bench.screen.clear(bench.theme.background);
+        }
+        println!("{name}: {:.3} ms of it to clear the screen", (busy() - clear) * 1000.0 / f64::from(times));
+        let each = (clear - started) * 1000.0 / f64::from(times);
         println!("{name}: {each:.3} ms a drawing");
         assert!(each < 60.0, "{name}: {each:.3} ms, and this build is only so much slower than a release");
     }

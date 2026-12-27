@@ -4,8 +4,8 @@
 //! * `draw`, `keys`, `mouse`, `commands`: the plane on the screen and what one does there.
 //! * `inspector`: the panel at the right, as a list of lines, with the pictures of a cable.
 //! * `popup`, `connect`, `add`: menus, lists to choose from, new cables and new machines.
-//! * `levels`, `signal`, `strip`, `curve`: what moves, and how it is drawn.
-//! * `graph`: the changes of the song, until hum-song has them.
+//! * `levels`, `signal`, `strip`, `trace`, `curve`: what moves, and how it is drawn.
+//! * `graph`: changes of the song that take several of hum-song's steps.
 
 mod add;
 mod commands;
@@ -22,13 +22,14 @@ mod popup;
 mod signal;
 mod strip;
 mod text;
+mod trace;
 
 use add::Working;
 use connect::Connect;
 use hum_link::{Happened, Point};
 use hum_screen::input::{KeyEvent, MouseEvent};
 use hum_screen::{Align, Border, Cells, Color, Screen};
-use hum_song::{CableId, CableKind, MachineId, Song};
+use hum_song::{CableId, CableKind, MachineId, ParamTarget, Song};
 use hum_ui::{Ctx, Held, HelpLine, View};
 use inspector::{Panel, Selected};
 use levels::Levels;
@@ -37,6 +38,7 @@ use plane::Plane;
 use popup::{Input, Popup};
 use signal::Signal;
 use strip::Strip;
+use trace::Trace;
 
 /// The slot of the engine's watches that this view uses.
 const SLOT: usize = 0;
@@ -66,6 +68,7 @@ pub struct MachinesView {
     levels: Levels,
     signal: Signal,
     strip: Strip,
+    trace: Trace,
     /// The cable that the pictures show.
     watched: Option<CableId>,
     heard: Vec<[f32; 2]>,
@@ -79,7 +82,7 @@ impl MachinesView {
     /// What is selected. There is always something: the master, if nothing else.
     fn selected(&self, ctx: &Ctx) -> Selected {
         let song = ctx.song();
-        match ctx.session.cable.filter(|id| graph::cable(song, *id).is_some()) {
+        match ctx.session.cable.filter(|id| song.cable(*id).is_some()) {
             Some(id) => Selected::Cable(id),
             None => self.base(ctx),
         }
@@ -104,11 +107,12 @@ impl MachinesView {
 
     /// Listens to the cable that is selected, and to no other.
     fn watch(&mut self, ctx: &mut Ctx, song: &Song, selected: Selected) {
-        let cable = if let Selected::Cable(id) = selected { graph::cable(song, id) } else { None };
+        let cable = if let Selected::Cable(id) = selected { song.cable(id) } else { None };
         if self.watched != cable.map(|c| c.id) {
             self.watched = cable.map(|c| c.id);
             self.signal.clear();
             self.strip.clear();
+            self.trace.clear();
             let sound = cable.filter(|c| matches!(c.kind, CableKind::Audio { .. }));
             ctx.link().watch(SLOT, sound.map(|c| Point::Cable(c.id)));
         }
@@ -121,7 +125,12 @@ impl MachinesView {
                 self.signal.feed(&self.heard, link.status().sample_rate);
             }
             Some(CableKind::Notes { .. }) => self.strip.feed(&self.levels.notes, ctx.now),
-            _ => {}
+            Some(CableKind::Control { knob, transfer, .. }) => {
+                let from = cable.map_or(song.master_id(), |c| c.from);
+                let input = levels::knob_now(song, ctx.ws.link(), ParamTarget { machine: from, param: *knob }).unwrap_or(0.0) as f32;
+                self.trace.feed(ctx.now, input, transfer.at(input));
+            }
+            None => {}
         }
     }
 }
@@ -148,7 +157,6 @@ impl View for MachinesView {
         }
         self.watch(ctx, &song, selected);
 
-        screen.fill_rect(self.plane.area, ctx.theme.background);
         self.draw_plane(ctx, screen, &song, selected);
         self.draw_head(ctx, screen, head, &song);
         self.draw_foot(ctx.theme, screen, foot);

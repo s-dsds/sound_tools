@@ -63,6 +63,38 @@ fn a_sound_that_is_not_loaded_yet_is_an_empty_box_with_its_name() {
 }
 
 #[test]
+fn a_name_ends_where_a_later_clip_lies_over_it() {
+    let mut bench = across();
+    bench.ws.edit("Over", |song| edit::move_clips(song, &[C2], -14.0, 0)).unwrap();
+    // The cursor out of the way.
+    at(&mut bench, VOICE, 32.0);
+    bench.draw();
+    let layout = layout(&bench);
+    let y = layout.px(layout.slots[0].clips).y;
+    let first = bench.screen.runs().into_iter().find(|run| run.y == y && run.text.starts_with("00")).unwrap();
+    assert_eq!(first.x, layout.px_of(0.0) + 4);
+    let over = layout.px_of(2.0);
+    // The strip of the second clip's name begins with its frame and its own ground, not with the end of "Beat".
+    for x in over + 1..over + 4 {
+        for dy in 1..14 {
+            assert_eq!(bench.screen.get(x, y + dy), Some(bench.theme.raised));
+        }
+    }
+}
+
+#[test]
+fn lanes_with_sound_or_a_curve_are_higher_until_someone_sizes_them() {
+    let mut bench = across();
+    let rows = |bench: &Bench| layout(bench).slots.iter().map(|slot| slot.clips.rows).collect::<Vec<_>>();
+    assert_eq!(rows(&bench), [4, 4, 7]);
+    bench.ws.edit("Curve", |song| edit::add_envelope(song, BASS, EnvTarget::CableGain(CableId(60)))).unwrap();
+    assert_eq!(rows(&bench), [4, 6, 7]);
+    at(&mut bench, VOICE, 0.0);
+    bench.press_with(hum_screen::input::Mods::ALT, hum_screen::input::Key::PageDown);
+    assert_eq!(rows(&bench), [4, 6, 8]);
+}
+
+#[test]
 fn the_ruler_shows_bars_markers_and_the_loop() {
     let mut bench = across();
     bench.ws.edit("Marker", |song| Ok(edit::set_marker(song, 8.0, "Drop"))).unwrap();
