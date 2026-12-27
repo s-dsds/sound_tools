@@ -33,6 +33,7 @@ pub enum Command {
     Mask,
     Back,
     Glide,
+    Present,
     InsertRow(Span),
     DeleteRow(Span),
     // Moving.
@@ -158,6 +159,7 @@ pub const TABLE: &[Line] = &[
     line("Typing", "Write with notes, or not", C::Mask, &[",", "[Comma]"]),
     line("Typing", "Back by one step", C::Back, &["Backspace"]),
     Line { group: "Typing", label: "Glide to the next value", command: C::Glide, keys: &["G"], when: When::OnValue },
+    Line { group: "Typing", label: "Write the value it has now", command: C::Present, keys: &["Ctrl+W"], when: When::OnValue },
     line("Typing", "Delete row in the column", C::DeleteRow(Span::Column), &["Delete"]),
     line("Typing", "Delete row in the track", C::DeleteRow(Span::Track), &["Shift+Delete"]),
     line("Typing", "Delete row in all tracks", C::DeleteRow(Span::Pattern), &["Alt+Delete"]),
@@ -264,6 +266,7 @@ const BY_HAND: &[(&str, &str, &str)] = &[
     ("Typing", "A to Z, then two digits", "An effect"),
     ("Moving", "Arrows", "One field, or as many rows as the step"),
     ("Hand", "Alt+0 to Alt+9", "Set the step"),
+    ("Hand", "A knob, with Record on", "Moves of a parameter are written into its column, if the pattern has one"),
     ("Block", "Shift+arrows, pages, Home, End", "Mark while moving"),
     ("Mouse", "Click, drag", "Place the cursor, mark a block"),
     ("Mouse", "Drag a marked block", "Move it; with Ctrl: a copy of it"),
