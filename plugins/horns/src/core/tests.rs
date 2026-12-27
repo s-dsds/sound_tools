@@ -61,10 +61,11 @@ fn a_drag_is_one_undo_step_and_the_host_hears_it_as_a_gesture() {
 fn undo_leaves_alone_what_the_host_automated_since() {
     let core = core();
     let (volume, air) = (index_of("volume").unwrap(), index_of("air").unwrap());
+    let before = core.params.get(volume);
     core.param_set(volume, -6.0);
     core.params.set(air, 0.9);
     core.undo();
-    assert_eq!((core.params.get(volume), core.params.get(air)), (0.0, 0.9));
+    assert_eq!((core.params.get(volume), core.params.get(air)), (before, 0.9));
 }
 
 #[test]
