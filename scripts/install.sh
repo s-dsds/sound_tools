@@ -1,29 +1,59 @@
 #!/bin/sh
-# Builds the plugins in release mode and installs them for the current user.
+# Builds Hum and all plugins in release mode and installs them for the current user.
 #
-#   scripts/install.sh            # build and install to ~/.clap
-#   CLAP_DIR=/some/dir scripts/install.sh
+#   scripts/install.sh            # the program to ~/.local/bin, the plugins to ~/.clap
+#   scripts/install.sh plugins    # only the plugins
+#   scripts/install.sh hum        # only the program
+#   BIN_DIR=/some/dir CLAP_DIR=/other/dir scripts/install.sh
 set -eu
 cd "$(dirname "$0")/.."
 : "${CLAP_DIR:=$HOME/.clap}"
+: "${BIN_DIR:=$HOME/.local/bin}"
+built="${CARGO_TARGET_DIR:-target}/release"
 
-cargo build --release -p scratch -p repeater -p glitch -p pads -p growl \
-    -p upright -p offbeat -p wacka -p roots -p dubwise
-mkdir -p "$CLAP_DIR"
-# On Linux a .clap is the shared library itself. Install via a temp file so a host that has the
-# old one open keeps a consistent file.
-install_plugin() {
-    cp "target/release/lib$1.so" "$CLAP_DIR/.$2.clap.tmp"
-    mv -f "$CLAP_DIR/.$2.clap.tmp" "$CLAP_DIR/$2.clap"
-    echo "installed $CLAP_DIR/$2.clap"
+case "${1:-all}" in
+    all) program=yes; plugins=yes ;;
+    hum) program=yes; plugins=no ;;
+    plugins) program=no; plugins=yes ;;
+    *) echo "usage: scripts/install.sh [hum|plugins]" >&2; exit 2 ;;
+esac
+
+# Every folder under plugins/ is a plugin; its file is named after it, with a capital.
+names=""
+if [ "$plugins" = yes ]; then
+    for folder in plugins/*/; do
+        names="$names $(basename "$folder")"
+    done
+fi
+
+set --
+[ "$program" = yes ] && set -- "$@" -p hum
+for name in $names; do
+    set -- "$@" -p "$name"
+done
+cargo build --release "$@"
+
+# Through a file beside it that takes the name at the end, so that a program that has the old one open keeps a
+# whole file.
+install_file() {
+    cp "$1" "$2/.$3.new"
+    mv -f "$2/.$3.new" "$2/$3"
+    echo "installed $2/$3"
 }
-install_plugin scratch Scratch
-install_plugin repeater Repeater
-install_plugin glitch Glitch
-install_plugin pads Pads
-install_plugin growl Growl
-install_plugin upright Upright
-install_plugin offbeat Offbeat
-install_plugin wacka Wacka
-install_plugin roots Roots
-install_plugin dubwise Dubwise
+
+if [ "$plugins" = yes ]; then
+    mkdir -p "$CLAP_DIR"
+    for name in $names; do
+        first=$(printf %s "$name" | cut -c1 | tr '[:lower:]' '[:upper:]')
+        # On Linux a .clap is the shared library itself.
+        install_file "$built/lib$name.so" "$CLAP_DIR" "$first$(printf %s "$name" | cut -c2-).clap"
+    done
+fi
+if [ "$program" = yes ]; then
+    mkdir -p "$BIN_DIR"
+    install_file "$built/hum" "$BIN_DIR" hum
+    case ":$PATH:" in
+        *":$BIN_DIR:"*) ;;
+        *) echo "note: $BIN_DIR is not in your PATH; start Hum as $BIN_DIR/hum, or add the folder" ;;
+    esac
+fi
