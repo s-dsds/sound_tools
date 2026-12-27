@@ -1127,6 +1127,7 @@ dependencies = [
  "clack-plugin",
  "clap-sys",
  "dsp-kit",
+ "plugin-host",
  "plugin-kit",
  "raver-engine",
  "serde_json",
