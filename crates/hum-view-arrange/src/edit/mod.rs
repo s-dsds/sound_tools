@@ -38,27 +38,39 @@ pub fn end(clip: &Clip) -> f64 {
     clip.start + clip.length
 }
 
-/// Where the last clip ends.
-pub fn song_end(song: &Song) -> f64 {
-    song.lanes.iter().flat_map(|lane| &lane.clips).map(end).fold(0.0, f64::max)
-}
-
 pub fn bar(song: &Song) -> f64 {
     f64::from(song.beats_per_bar.max(1))
 }
 
-/// Seconds that so many beats take at the tempo the song starts with.
-pub fn seconds(song: &Song, beats: f64) -> f64 {
-    beats * 60.0 / song.tempo().max(1.0)
+/// Seconds that so many beats take from a place on, as the tempo is there; negative for beats before it.
+pub fn seconds(song: &Song, from: f64, beats: f64) -> f64 {
+    song.seconds_between(from, from + beats)
 }
 
-pub fn beats(song: &Song, seconds: f64) -> f64 {
-    seconds * song.tempo().max(1.0) / 60.0
+/// The beats that take so many seconds from a place on: the other way round.
+pub fn beats(song: &Song, from: f64, seconds: f64) -> f64 {
+    let mut beats = seconds * song.tempo_at(from) / 60.0;
+    // At a steady tempo this is it already; under a tempo envelope each round comes closer.
+    for _ in 0..40 {
+        let off = seconds - self::seconds(song, from, beats);
+        if off.abs() < 1e-9 {
+            break;
+        }
+        beats += off * song.tempo_at(from + beats) / 60.0;
+    }
+    beats
 }
 
-/// How many times faster than recorded an audio clip runs.
-pub fn speed(audio: &AudioClip) -> f64 {
-    2f64.powf(f64::from(audio.pitch) / 12.0)
+/// Seconds of a clip.
+pub fn lasts(song: &Song, clip: &Clip) -> f64 {
+    seconds(song, clip.start, clip.length)
+}
+
+/// Turns the piece of the sample that a clip plays round. Backwards the offset counts from the sample's end.
+pub fn turn(song: &Song, audio: &mut AudioClip, lasts: f64) {
+    let whole = sample_seconds(song, audio).unwrap_or(0.0);
+    audio.offset = (whole - audio.offset - lasts * audio.speed()).max(0.0);
+    audio.reverse = !audio.reverse;
 }
 
 /// Seconds of its sample.
@@ -81,8 +93,8 @@ pub fn own_length(song: &Song, clip: &Clip) -> Option<f64> {
     match &clip.content {
         ClipContent::Pattern { pattern, .. } => pattern_beats(song, *pattern),
         ClipContent::Audio(audio) => {
-            let left = sample_seconds(song, audio)? - if audio.reverse { 0.0 } else { audio.offset };
-            Some(beats(song, left / speed(audio)).max(LEAST))
+            let left = sample_seconds(song, audio)? - audio.offset;
+            Some(beats(song, clip.start, left / audio.speed()).max(LEAST))
         }
     }
 }

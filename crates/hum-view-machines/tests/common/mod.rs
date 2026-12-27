@@ -2,9 +2,16 @@
 #![allow(dead_code)]
 
 use hum_song::{
-    Cable, CableId, CableKind, Instrument, Machine, MachineId, MachineKind, MidiSource, NoteRule, Param, PluginRef, Ports, Song,
-    Transfer,
+    Cable, CableId, CableKind, Instrument, Machine, MachineId, MachineKind, MidiSource, NoteRule, Param, ParamTarget, PluginRef, Ports,
+    SampleId, Song, Transfer,
 };
+use hum_link::{
+    Fake, Happened, Link, NoteSeen, Play, PluginChoice, Point, Recorded, Render, Rendered, Source, Status, Template,
+};
+use hum_ui::{Harness, Workspace};
+use hum_view_machines::MachinesView;
+use sample_kit::sample::{Peaks, SampleData};
+use std::cell::RefCell;
 use std::sync::Arc;
 
 pub fn param(id: u32, module: &str, name: &str, value: f64) -> Param {
@@ -162,4 +169,79 @@ pub fn busy() -> Song {
     cable(&mut song, macros, echo, control(2, 2, &[(0.0, 0.2), (0.4, 0.25), (0.8, 0.8), (1.0, 0.85)]));
     cable(&mut song, macros, made[2], control(1, 6, &[(0.0, 0.0), (1.0, 0.7)]));
     song
+}
+
+thread_local! {
+    /// Notes that pass a cable: the next question for them gets them.
+    pub static PASSING: RefCell<Vec<(CableId, NoteSeen)>> = const { RefCell::new(Vec::new()) };
+}
+
+pub fn passes(cable: CableId, key: u8, velocity: f32) {
+    PASSING.with_borrow_mut(|all| all.push((cable, NoteSeen { key, velocity, beat: 0.0 })));
+}
+
+/// The stand-in engine, and notes on its cables.
+pub struct WithNotes(Fake);
+
+macro_rules! hand_on {
+    ($(fn $name:ident(&mut self $(, $arg:ident: $what:ty)*) $(-> $out:ty)?;)* $(ask $ask:ident(&self $(, $a:ident: $w:ty)*) -> $o:ty;)*) => {
+        $(fn $name(&mut self $(, $arg: $what)*) $(-> $out)? { self.0.$name($($arg),*) })*
+        $(fn $ask(&self $(, $a: $w)*) -> $o { self.0.$ask($($a),*) })*
+    };
+}
+
+impl Link for WithNotes {
+    fn as_any(&mut self) -> &mut dyn std::any::Any {
+        &mut self.0
+    }
+
+    fn notes_seen(&mut self, cable: CableId, out: &mut Vec<NoteSeen>) {
+        PASSING.with_borrow_mut(|all| all.retain(|(at, note)| *at != cable || { out.push(*note); false }));
+    }
+
+    hand_on! {
+        fn set_song(&mut self, song: &Arc<Song>);
+        fn capture(&mut self, song: &mut Song);
+        fn rescan(&mut self) -> Result<usize, String>;
+        fn template(&mut self, format: &str, id: &str) -> Result<Template, String>;
+        fn param_text(&mut self, target: ParamTarget, plain: f64) -> Option<String>;
+        fn sounds(&mut self, machine: MachineId) -> Vec<(String, String)>;
+        fn load_sound(&mut self, machine: MachineId, index: usize) -> Result<(), String>;
+        fn open_editor(&mut self, machine: MachineId) -> Result<(), String>;
+        fn close_editor(&mut self, machine: MachineId);
+        fn play(&mut self, what: Play);
+        fn stop(&mut self);
+        fn seek(&mut self, beat: f64);
+        fn note_on(&mut self, instrument: u8, key: u8, velocity: f32);
+        fn note_off(&mut self, instrument: u8, key: u8);
+        fn hush(&mut self);
+        fn follow(&mut self, instrument: u8);
+        fn set_param(&mut self, target: ParamTarget, plain: f64);
+        fn level(&mut self, point: Point) -> (f32, f32);
+        fn watch(&mut self, slot: usize, point: Option<Point>);
+        fn scope(&mut self, slot: usize, out: &mut Vec<[f32; 2]>);
+        fn happened(&mut self, out: &mut Vec<Happened>);
+        fn sound(&mut self, sample: SampleId) -> Option<Arc<SampleData>>;
+        fn peaks(&mut self, sample: SampleId) -> Option<Arc<Peaks>>;
+        fn audition(&mut self, sound: Arc<SampleData>, frames: std::ops::Range<usize>, looped: bool);
+        fn audition_stop(&mut self);
+        fn render(&mut self, what: &Render, progress: &mut dyn FnMut(f32) -> bool) -> Result<Rendered, String>;
+        fn record_start(&mut self, point: Point, file: &std::path::Path) -> Result<(), String>;
+        fn record_stop(&mut self) -> Result<Recorded, String>;
+        fn open_output(&mut self, device: &str, sample_rate: u32, period_frames: u32) -> Result<(), String>;
+        fn connect_source(&mut self, id: u32, on: bool);
+        ask plugins(&self) -> Vec<PluginChoice>;
+        ask has_editor(&self, machine: MachineId) -> bool;
+        ask status(&self) -> Status;
+        ask param_now(&self, target: ParamTarget) -> Option<f64>;
+        ask outputs(&self) -> Vec<(String, String)>;
+        ask sources(&self) -> Vec<Source>;
+    }
+}
+
+/// A harness whose engine can let notes pass.
+pub fn with_notes(width: i32, height: i32, song: Song) -> Harness<MachinesView> {
+    let mut h = Harness::sized(MachinesView::new(), width, height);
+    h.ws = Workspace::new(Box::new(WithNotes(Fake::with_plugins())));
+    h.with_song(song)
 }

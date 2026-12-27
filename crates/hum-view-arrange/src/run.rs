@@ -32,7 +32,7 @@ impl ArrangeView {
             Cmd::PageBack => self.go(ctx, None, grid::down((beat - page).max(0.0), step)),
             Cmd::PageOn => self.go(ctx, None, grid::down(beat + page, step)),
             Cmd::SongStart => self.go(ctx, None, 0.0),
-            Cmd::SongEnd => self.go(ctx, None, grid::down(edit::song_end(&song), step)),
+            Cmd::SongEnd => self.go(ctx, None, grid::down(song.length(), step)),
             Cmd::EdgeBefore | Cmd::EdgeAfter => self.go_edge(ctx, cmd == Cmd::EdgeAfter),
             Cmd::MarkerBefore | Cmd::MarkerAfter => {
                 let places = song.markers.iter().map(|marker| marker.at).collect();
@@ -299,7 +299,7 @@ impl ArrangeView {
         };
         let done = ctx.edit("New pattern", |song| {
             let lane = lane_or_new(song, lane);
-            let pattern = edit::add_pattern(song, length, instrument);
+            let pattern = edit::add_pattern(song, length, instrument)?;
             edit::place_pattern(song, lane, from, step, pattern, None)?;
             Ok((lane, pattern))
         });
@@ -425,7 +425,7 @@ impl ArrangeView {
     pub(crate) fn resize_lane(&mut self, ctx: &mut Ctx, by: i32) {
         let song = ctx.ws.song().clone();
         let Some((id, at)) = ctx.session.lane.zip(lane_index(&song, ctx.session)) else { return };
-        let mut size = self.size(&song, at);
+        let mut size = self.size(&song.lanes[at]);
         if self.across {
             size.rows = (size.rows + by).clamp(1, 30);
         } else {
@@ -480,7 +480,7 @@ impl ArrangeView {
             self.zoom = layout::whole_song(song, self.layout(song, self.area).body_px());
         } else {
             let rows = f64::from(self.layout(song, self.area).body.rows.max(1));
-            let fits = |step: &Step| step.beats(song) * rows >= edit::song_end(song);
+            let fits = |step: &Step| step.beats(song) * rows >= song.length();
             // Longer rows than one would choose for work, if the song takes them.
             self.step = Step::all(song).chain([32, 64, 128].map(Step::Bars)).find(fits).unwrap_or(Step::Bars(255));
         }

@@ -191,16 +191,46 @@ fn a_split_leaves_both_halves_playing_what_they_played() {
     }
 }
 
+/// The offset of a clip that runs backwards counts from the end of its sample: so the tape machine plays it.
 #[test]
-fn the_halves_of_a_clip_that_runs_backwards_swap_what_they_take_from_the_sample() {
+fn a_clip_that_runs_backwards_is_cut_and_trimmed_as_the_tape_plays_it() {
     let mut song = song();
-    edit::each_sound(&mut song, &[SUNG], |_, audio, _| audio.reverse = true).unwrap();
-    let half = edit::split_clips(&mut song, &[SUNG], 6.0).unwrap()[0];
-    let offset = |id| match &edit::find_clip(&song, id).unwrap().1.content {
+    edit::move_ends(&mut song, &[SUNG], -2.0).unwrap();
+    edit::each_sound(&mut song, &[SUNG], edit::turn).unwrap();
+    let offset = |song: &Song, id| match &edit::find_clip(song, id).unwrap().1.content {
         ClipContent::Audio(audio) => audio.offset,
         _ => panic!(),
     };
-    assert_eq!((offset(SUNG), offset(half)), (3.0, 0.0), "the first second heard is the last one of the sample");
+    assert_eq!(offset(&song, SUNG), 1.0, "it still plays the first three of its four seconds, the third one first");
+    let half = edit::split_clips(&mut song, &[SUNG], 6.0).unwrap()[0];
+    assert_eq!((offset(&song, SUNG), offset(&song, half)), (1.0, 2.0));
+    edit::move_starts(&mut song, &[half], 1.0).unwrap();
+    assert_eq!(offset(&song, half), 2.5);
+    edit::move_ends(&mut song, &[half], 100.0).unwrap();
+    assert_eq!(edit::find_clip(&song, half).unwrap().1.length, 3.0, "a second and a half is left");
+    edit::each_sound(&mut song, &[SUNG], edit::turn).unwrap();
+    assert_eq!(offset(&song, SUNG), 2.0, "forwards again it plays the same second");
+}
+
+#[test]
+fn sound_keeps_its_time_under_a_tempo_that_moves() {
+    let mut song = song();
+    let tempo = EnvTarget::Param(ParamTarget { machine: song.master_id(), param: MASTER_TEMPO });
+    let envelope = edit::add_envelope(&mut song, DRUMS, tempo).unwrap();
+    let to = |bpm: f64| edit::param(&song, tempo).unwrap().normalized(bpm) as f32;
+    let (slow, fast) = (to(60.0), to(180.0));
+    edit::set_point(&mut song, envelope, 0.0, slow).unwrap();
+    edit::set_point(&mut song, envelope, 16.0, fast).unwrap();
+    for (from, seconds) in [(0.0, 3.0), (5.5, 7.0), (12.0, 9.0), (10.0, -4.0), (40.0, 1.0)] {
+        let beats = edit::beats(&song, from, seconds);
+        assert!((edit::seconds(&song, from, beats) - seconds).abs() < 1e-6, "{seconds} s from {from}: {beats}");
+    }
+    let id = edit::place_sample(&mut song, BASS, 20.0, TAKE).unwrap();
+    assert!((edit::find_clip(&song, id).unwrap().1.length - 12.0).abs() < 1e-3, "four seconds at three beats a second");
+    let id = edit::place_sample(&mut song, BASS, 0.0, TAKE).unwrap();
+    let half = edit::split_clips(&mut song, &[id], 3.0).unwrap()[0];
+    let ClipContent::Audio(audio) = &edit::find_clip(&song, half).unwrap().1.content else { panic!() };
+    assert!((audio.offset - edit::seconds(&song, 0.0, 3.0)).abs() < 1e-9 && audio.offset > 2.0, "{}", audio.offset);
 }
 
 #[test]

@@ -59,7 +59,9 @@ impl PatternView {
             return;
         }
         let text = format!("{} Tracks {} to {} of {} {}", '◂', first.track + 1, last.track + 1, pattern.tracks.len(), '▸');
-        screen.print_right(grid.heads.right(), grid.heads.row - 1, &text, theme.dim, theme.panel);
+        if grid.heads.right() - text.chars().count() as i32 >= self.header_end() {
+            screen.print_right(grid.heads.right(), grid.heads.row - 1, &text, theme.dim, theme.panel);
+        }
     }
 
     pub(crate) fn draw_heads(&mut self, ctx: &mut Ctx, screen: &mut Screen, song: &Song, pattern: &Pattern, grid: &Grid) {
@@ -125,6 +127,12 @@ impl PatternView {
             *level = level.max(left).max(right);
         }
         levels.retain(|(id, _)| song.machine(*id).is_some());
+    }
+
+    /// A meter still shows something: it has to be drawn until it has fallen.
+    pub(crate) fn meters_move(&self) -> bool {
+        let floor = 10f32.powf(FLOOR / 20.0);
+        self.places.levels.iter().any(|(_, level)| *level > floor)
     }
 
     fn level_of(&self, song: &Song, number: u8) -> Option<f32> {

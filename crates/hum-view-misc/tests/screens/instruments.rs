@@ -56,6 +56,22 @@ fn piano_keys_play_the_instrument_as_long_as_they_are_held() {
 }
 
 #[test]
+fn the_octave_of_the_piano_keys_goes_up_and_down_with_the_pattern_editors_keys() {
+    let mut h = open();
+    h.press_with(Mods::ALT, Key::Up);
+    h.tap(Physical::NumpadMultiply);
+    assert_eq!(h.session.octave, 6);
+    h.tap(Physical::NumpadDivide);
+    h.tap(Physical::KeyZ);
+    assert!(h.fake().called("note_on 1 60"));
+    for _ in 0..12 {
+        h.press_with(Mods::ALT, Key::Down);
+    }
+    assert_eq!(h.session.octave, 0);
+    assert!(h.with(|view, _| view.help().iter().any(|line| line.keys == "Alt+Up  Numpad *")));
+}
+
+#[test]
 fn an_instrument_is_renamed_as_one_step() {
     let mut h = open();
     ctrl(&mut h, 'r');
@@ -196,9 +212,9 @@ fn the_machine_view_is_shown_with_the_machine_selected() {
 fn an_instrument_plays_higher_or_lower() {
     let mut h = open();
     for _ in 0..3 {
-        h.press_with(Mods::ALT, Key::Down);
+        h.press_with(Mods::CTRL, Key::Left);
     }
-    h.press_with(Mods::ALT, Key::Up);
+    h.press_with(Mods::CTRL, Key::Right);
     assert_eq!(h.song().instruments[0].transpose, -2);
     assert!(h.shows("-2 semitones"));
     h.ws.undo();

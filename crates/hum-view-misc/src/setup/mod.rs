@@ -96,15 +96,15 @@ impl SetupView {
         let tabs = |names: Vec<String>| choice(&names.iter().map(String::as_str).collect::<Vec<_>>());
         let themes = Theme::ALL.map(|theme| theme.name);
         let sound = Form::new(13, vec![
-            Line::new(Part::Rate, "Rate", 34, tabs(names(&RATES))),
-            Line::new(Part::Block, "Block", 42, tabs(names(&BLOCKS))),
+            Line::new(Part::Rate, "Rate", 31, tabs(names(&RATES))),
+            Line::new(Part::Block, "Block", 36, tabs(names(&BLOCKS))),
             Line::new(Part::Open, "", 12, Field::Press(hum_screen::widgets::Button::new("Open"))),
         ]);
         let look = Form::new(13, vec![
-            Line::new(Part::Theme, "Colours", 34, choice(&themes)),
-            Line::new(Part::Scale, "Size", 34, choice(&["1", "2", "3"])),
-            Line::new(Part::Font, "Letters", 34, choice(&["tall", "square"])),
-            Line::new(Part::Assistants, "Assistants", 8, Field::Switch(Toggle::new("on", false))),
+            Line::new(Part::Theme, "Colours", 15, choice(&themes)),
+            Line::new(Part::Scale, "Size", 15, choice(&["1", "2", "3"])),
+            Line::new(Part::Font, "Letters", 15, choice(&["tall", "square"])),
+            Line::new(Part::Assistants, "Assistants", 15, Field::Switch(Toggle::new("on", false))),
         ]);
         let empty = || List::new(Vec::<ListItem>::new());
         let mut view = Self {
@@ -202,7 +202,8 @@ impl SetupView {
         let (rate, block) = (self.settings.sample_rate, self.settings.period_frames);
         match ctx.link().open_output(name, rate, block) {
             Ok(()) => {
-                ctx.say(if name.is_empty() { "The sound card is closed".into() } else { format!("{name} is open at {rate} Hz") });
+                let words = self.cards.iter().find(|(card, words)| card == name && !words.is_empty()).map_or(name, |(_, words)| words);
+                ctx.say(if name.is_empty() { "The sound card is closed".into() } else { format!("{words} is open at {rate} Hz") });
                 self.keep(ctx, |settings| settings.output = name.to_owned());
             }
             Err(why) => ctx.say(why),

@@ -11,7 +11,7 @@ use crate::sound::db_of;
 use crate::state::ArrangeView;
 use crate::words;
 use hum_link::Link;
-use hum_screen::{Align, Cells, Color, Screen, Theme};
+use hum_screen::{Align, Cells, Color, Rect, Screen, Theme};
 use hum_song::{ClipContent, ClipId, Lane, LaneId, Song};
 use hum_ui::Ctx;
 use std::sync::Arc;
@@ -26,6 +26,8 @@ pub struct Scene<'a> {
     pub lane: Option<LaneId>,
     pub beat: f64,
     pub chosen: Vec<ClipId>,
+    /// Those of them that were chosen on purpose.
+    pub picked: Vec<ClipId>,
     pub marked_lanes: Vec<LaneId>,
     mark: (f64, f64),
     /// The point of the edited envelope that the cursor is on.
@@ -35,6 +37,14 @@ pub struct Scene<'a> {
     any_solo: bool,
 }
 
+/// The name of a clip on the timeline, and where it may be read.
+pub struct Name {
+    pub room: Rect,
+    pub x: i32,
+    pub text: String,
+    pub ink: Color,
+}
+
 impl Scene<'_> {
     pub fn sounds(&self, lane: &Lane) -> bool {
         !lane.muted && (lane.solo || !self.any_solo)
@@ -42,10 +52,6 @@ impl Scene<'_> {
 
     pub fn in_mark(&self, lane: LaneId, beat: f64, step: f64) -> bool {
         self.marked_lanes.contains(&lane) && beat < self.mark.1 - edit::SAME && beat + step > self.mark.0 + edit::SAME
-    }
-
-    pub fn lane_of(&self, clip: ClipId) -> LaneId {
-        edit::find_clip(self.song, clip).map_or(LaneId(0), |(at, _)| self.song.lanes[at].id)
     }
 }
 
@@ -84,6 +90,7 @@ impl ArrangeView {
             lane: ctx.session.lane,
             beat: ctx.session.beat,
             chosen: self.chosen(&song, ctx.session),
+            picked: self.picked(&song, ctx.session),
             marked_lanes,
             mark: self.mark.map_or((0.0, 0.0), |mark| (mark.from, mark.to)),
             point: self.envelope.and_then(|id| self.point_here(ctx, id)),
@@ -91,9 +98,13 @@ impl ArrangeView {
             any_solo: song.lanes.iter().any(|lane| lane.solo),
         };
         screen.fill_cells(layout.heads, ' ', theme.text, theme.panel);
+        let (heads, ruler) = (layout.heads, layout.ruler);
+        let corner = if layout.across { Cells { col: heads.col, cols: heads.cols, ..ruler } } else { Cells { col: ruler.col, cols: ruler.cols, ..heads } };
+        screen.fill_cells(corner, ' ', theme.text, theme.panel);
         let current = ctx.session.pattern;
         let link = ctx.ws.link();
-        if layout.across { self.draw_across(&scene, link, screen) } else { self.draw_down(&scene, link, screen) }
+        let mut names = Vec::new();
+        if layout.across { self.draw_across(&scene, link, screen, &mut names) } else { self.draw_down(&scene, link, screen) }
         self.draw_heads(&scene, link, screen);
         self.draw_bar(&scene, screen);
         if let Some(side) = layout.side {
@@ -101,6 +112,11 @@ impl ArrangeView {
         }
         self.draw_title(&scene, screen);
         self.draw_info(&scene, link, screen);
+        // Last, so that no line runs through them. Also the screen looks through all text that was put on pixels for
+        // each area that is filled after it: a few hundred names in between would cost more than the whole drawing.
+        for name in &names {
+            screen.clipped(name.room, |screen| screen.print_px(name.x, name.room.y, &name.text, name.ink, Color::NONE));
+        }
         if song.lanes.is_empty() {
             let lines = ["The song has no lanes yet.", "N makes a pattern here, I imports a sound file, Ctrl+Enter adds a lane, Esc shows the menu."];
             for (i, line) in (0..).zip(lines) {
@@ -175,7 +191,7 @@ impl ArrangeView {
         let (song, layout) = (scene.song, scene.layout);
         let unit = scroll_unit(song, self.step.beats(song), layout.across);
         let seen = layout.span();
-        let all = edit::song_end(song).max(scene.beat).max(song.loop_end).max(layout.from + seen).max(seen * 1.25);
+        let all = song.length().max(scene.beat).max(song.loop_end).max(layout.from + seen).max(seen * 1.25);
         let bar = &mut self.scroll[usize::from(layout.across)];
         bar.set_range((all / unit).ceil() as usize, (seen / unit).floor().max(1.0) as usize);
         bar.set_position((layout.from / unit).round() as usize);
@@ -211,12 +227,12 @@ impl ArrangeView {
 
     fn draw_title(&self, scene: &Scene, screen: &mut Screen) {
         let (song, theme) = (scene.song, scene.theme);
-        let end = edit::song_end(song);
+        let end = song.length();
         let count = song.lanes.len();
         let looped = format!("{} to {}", words::place(song, song.loop_start), words::place(song, song.loop_end));
         let facts = [
             ("Lanes", format!("{count}"), theme.text),
-            ("Length", format!("{}  {}", words::length(song, end), words::clock(edit::seconds(song, end))), theme.text),
+            ("Length", format!("{}  {}", words::length(song, end), words::clock(edit::seconds(song, 0.0, end))), theme.text),
             ("Row", self.step.name(), theme.text),
             ("Loop", looped, if song.loop_on { theme.live } else { theme.faint }),
         ];
