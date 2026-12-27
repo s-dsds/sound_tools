@@ -52,8 +52,8 @@ Timekeeper muted
 
 # ---------------------------------------------------------------- the machines
 @machine_add
-Final type=Strip sound="Rave Master" "Limiter Drive"=5dB to=Master
-Drumbus type=Strip sound="Drum Bus" to="Final gain=-1dB"
+Final type=Strip sound="Rave Master" Threshold=-11dB "Limiter Drive"=3dB to=Master
+Drumbus type=Strip sound="Drum Bus" Threshold=-13dB to="Final gain=-1dB"
 Shutter type=Strip sound="Break Glue" Low-pass="12 dB" "Low-pass Freq"=20000Hz to="Drumbus gain=0dB"
 Crunch type=Grit sound="Crushed layer under a clean break" to="Drumbus gain=-14dB"
 Echo type=Dubwise sound="Echo Chamber" to="Final gain=-6dB"
@@ -120,12 +120,28 @@ line Chops.Tune once  0st
 line Chops.Reverse once at=00  off
 line Chops.Reverse once at=18  on . off
 
+# Second verses: the same hand, another thought in the last two bars.
+@pattern_write pattern="Chop One B" rows=64
+hits Chops A=C-3 B=C#3 C=D-3 D=D#3 E=E-3 F=F-3 G=F#3 H=G-3 I=G#3 J=A-3 K=A#3 L=B-3 M=C-4 N=C#4 O=D-4 P=D#4 b=C#3/50 c=D-3/54 d=D#3/50 h=G-3/58 k=A#3/4C n=C#4/50 q=A#3/50/Q82 w=A#3/66/Q82  A.B.C.dkE.F.G.H. I.k.K.L.A.N.PhP. A.b.C.D.k.nFGkd. N.F.K.C.I.h.CcPw
+line Chops.Tune once  0st
+
+@pattern_write pattern="Chop Two B" rows=64
+hits Chops A=C-3 B=C#3 C=D-3 D=D#3 E=E-3 F=F-3 G=F#3 H=G-3 I=G#3 J=A-3 K=A#3 L=B-3 M=C-4 N=C#4 O=D-4 P=D#4 b=C#3/50 c=D-3/54 d=D#3/50 h=G-3/58 k=A#3/4C n=C#4/50 q=A#3/50/Q82 w=A#3/66/Q82  A.F.C..kA..C.hN. I.D.K.kAE.C.O... A..AC.L.bAN.K.H. F.k.CcG.I.d.K.qw
+line Chops.Tune once  0st
+line Chops.Reverse once at=00  off
+line Chops.Reverse once at=2C  on . . off
+
+@pattern_write pattern="Chop Three B" rows=64
+hits Chops A=C-3 B=C#3 C=D-3 D=D#3 E=E-3 F=F-3 G=F#3 H=G-3 I=G#3 J=A-3 K=A#3 L=B-3 M=C-4 N=C#4 O=D-4 P=D#4 b=C#3/50 c=D-3/54 d=D#3/50 h=G-3/58 k=A#3/4C n=C#4/50 q=A#3/50/Q82 w=A#3/66/Q82  A.B.K.hAN.b.C.D. I.k.CkL.F.A.G.K. N.N.O...A.F.KkM. F.F.G.dEB.CkPcqw
+line Chops.Tune once  0st
+line Chops.Reverse once at=00  off
+line Chops.Reverse once at=26  on . off
+
 @pattern_write pattern="Fill Low" rows=16
 hits Chops A=C-3 B=C#3 C=D-3 D=D#3 E=E-3 F=F-3 G=F#3 H=G-3 I=G#3 J=A-3 K=A#3 L=B-3 M=C-4 N=C#4 O=D-4 P=D#4 b=C#3/50 c=D-3/54 d=D#3/50 h=G-3/58 k=A#3/4C n=C#4/50 q=A#3/50/Q82 w=A#3/66/Q82  A.C.B.C.FkK.N.P.
 line Chops.Tune step=2 once  0st 0st -2st -3st -5st -7st -9st -12st
 
 @pattern_write pattern="Fill Roll" rows=16
-line Chops.Tune once  0st
 row: Chops
 00: C-3
 02: C#3
@@ -139,6 +155,7 @@ row: Chops
 0D: A#3 .. 5C .. .. Q02
 0E: A#3 .. 6A .. .. Q02
 0F: A#3 .. 7C .. .. Q02
+line Chops.Tune once  0st
 
 @pattern_write pattern="Fill Stop" rows=16
 hits Chops A=C-3 B=C#3 C=D-3 D=D#3 E=E-3 F=F-3 G=F#3 H=G-3 I=G#3 J=A-3 K=A#3 L=B-3 M=C-4 N=C#4 O=D-4 P=D#4 b=C#3/50 c=D-3/54 d=D#3/50 h=G-3/58 k=A#3/4C n=C#4/50 q=A#3/50/Q82 w=A#3/66/Q82  A.B.C.D.O...C...
@@ -179,6 +196,20 @@ row: Sub
 38: C-3 .. 70
 3C: E-2 .. .. .. .. G30
 
+@pattern_write pattern="Low One B" from="Low One"
+row: Sub
+20: F-2 .. 78
+24: ===
+26: F-2 .. 5C
+28: G#2 .. 70
+2B: A#2 .. .. .. .. G18
+2D: G#2 .. .. .. .. G18
+2F: F-2 .. .. .. .. G18
+30: C#3 .. 74
+36: ===
+38: D#2 .. 70
+3C: E-2 .. .. .. .. G10
+
 @pattern_write pattern="Low Two" rows=64
 row: Hub
 00: F-2 .. 7C
@@ -198,6 +229,21 @@ row: Hub
 28: C-3 .. 70
 2C: G#2 .. .. .. .. G18
 30: C-3 .. 78
+38: E-2 .. .. .. .. G0C
+3D: ===
+3E: E-2 .. 64
+
+@pattern_write pattern="Low Two B" from="Low Two"
+row: Hub
+20: C#3 .. 78
+23: ===
+24: C#3 .. 54
+26: F-3 .. 6C
+28: C#3 .. .. .. .. G40
+2C: C-3 .. 70
+2F: ===
+30: C-3 .. 78
+34: G-2 .. .. .. .. G20
 38: E-2 .. .. .. .. G0C
 3D: ===
 3E: E-2 .. 64
@@ -259,33 +305,33 @@ line Pad once  F-3+C-4+G-4+G#4/50 . . . . . . . . . . . . . . . . . . . . . . . 
 lane Break
 Straight x4
 "Chop One"
-"Chop One" len=12
+"Chop One B" len=12
 "Fill Stop"
 "Chop One"
-"Chop One" len=12
+"Chop One B" len=12
 "Fill Roll"
 "Chop One"
 "Chop Two" len=12
 "Fill Low"
 "Chop Two"
-"Chop Two" len=12
+"Chop Two B" len=12
 "Fill Roll"
 "Chop Two"
-"Chop One" len=12
+"Chop One B" len=12
 "Fill Low"
 at b57 Straight x3
 Straight len=4
 "Fill Roll"
 "Chop Three"
-"Chop Three" len=12
+"Chop Three B" len=12
 "Fill Stop"
 "Chop Three"
-"Chop One" len=12
+"Chop One B" len=12
 "Fill Low"
-"Chop Two"
+"Chop Two B"
 "Chop Three" len=12
 "Fill Roll"
-"Chop Three"
+"Chop Three B"
 "Chop Two" len=12
 "Fill Low"
 Straight x2
@@ -317,9 +363,21 @@ lane Cymbal
 at b81 Open
 end
 lane Bass
-at b17 "Low One" x8
+at b17 "Low One"
+"Low One B"
+"Low One"
+"Low One B"
+"Low One"
+"Low One B"
+"Low One"
+"Low One B"
 "Low Long"
-at b65 "Low Two" x6
+at b65 "Low Two"
+"Low Two B"
+"Low Two"
+"Low Two B"
+"Low Two"
+"Low Two B"
 "Low One"
 at b101 "Last Low"
 end
@@ -360,6 +418,10 @@ end
 
 # ---------------------------------------------------------------- what is drawn
 @automation_write target=Light.Canopy points="b1=12% b9=38% b16=78% b17=100% hold b49=100% b50=30% hold b57=30% b64=85% b65=100% hold b93=100% b101=15%"
+# The parts stand back in the intro and the clearing, so that a drop is a drop.
+@automation_write target="Shutter -> Drumbus" points="b1=-9dB b16+3=-7dB hold b17=0dB hold b57=-9dB b64+3=-3dB hold b65=0dB hold b93=0dB b101=-6dB"
+@automation_write target="Mist -> Final" points="b1=-19dB b13=-14dB hold b16=-22dB hold b25=-11dB hold b41=-11dB hold b49=-13dB hold b61=-13dB b65=-18dB hold b73=-10dB hold b97=-13dB"
+@automation_write target="Subfloor -> Final" points="b1=-1dB hold b49=-10dB b57=-14dB hold b65=-1dB"
 # Echo throws: the send of the whole drum bus is open for one snare, and shut again before the next kick.
 @automation_write target="Drumbus -> Echo" points="b1=off hold b8+3=-6dB hold b9=off hold b16+3=-3dB hold b17=off hold b24+1=-6dB hold b24+2=off hold b28+3=-6dB hold b28+3.5=off hold b32+3=-3dB hold b33=off hold b40+1=-6dB hold b40+2=off hold b44+3=-6dB hold b44+3.5=off hold b48+3=-2dB hold b49=off hold b72+3=-3dB hold b73=off hold b80+3=-3dB hold b81=off hold b84+1=-6dB hold b84+2=off hold b92+3=-6dB hold b92+3.5=off hold b96+3=-3dB hold b97=off hold b98+3=-6dB hold b99=off hold b100+3=-2dB hold b101=off"
 @automation_write target="Shutter -> Crunch" points="b1=off hold b17=0dB hold b49=off hold b65=+3dB hold b97=off"
