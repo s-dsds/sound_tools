@@ -1,0 +1,171 @@
+//! The audio thread's side of the engine: a song that plays, whoever asks for the frames.
+
+use crate::orders::{Inbox, Order, NO_PATTERN};
+use crate::wiring::{fader, node};
+use hum_graph::{Graph, NodeDevice, NodeId};
+use hum_seq::{Player, Sink};
+use hum_song::{CableId, MachineId, ParamTarget, MASTER_VOLUME};
+use plugin_host::{Event, EventKind, Transport};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::Arc;
+
+/// How many times faster than now the song may be from one frame to the next: from 20 to 999 beats a minute.
+const FASTER: u64 = 50;
+
+/// Plays what its other half, on the main thread, tells it to. Made for the callback of a sound card and for a loop that
+/// writes a file alike: whoever has it calls [`process`](Self::process) for as many frames as are needed.
+///
+/// After it was made nothing in it allocates, frees, locks or waits. Dropping it does: it goes back to the main thread
+/// for that, best to the engine it came from.
+pub struct Playback {
+    player: Player,
+    graph: Graph,
+    inbox: Inbox,
+    /// A pattern plays by itself: the tapes keep still, which play the song's clips.
+    alone: Arc<AtomicBool>,
+    sample_rate: f64,
+    max_frames: usize,
+}
+
+/// Brings what the sequencer sends to the machines.
+struct Machines<'a> {
+    graph: &'a mut Graph,
+    /// Gets nothing: the value comes from there.
+    except: Option<ParamTarget>,
+}
+
+impl Sink for Machines<'_> {
+    fn event(&mut self, machine: MachineId, event: Event) {
+        if let (Some(source), EventKind::ParamValue { id, .. }) = (self.except, event.kind) {
+            if source == (ParamTarget { machine, param: id }) {
+                return;
+            }
+        }
+        self.graph.events_for(node(machine)).push(event);
+    }
+
+    fn cable_gain(&mut self, cable: CableId, frame: u32, gain: f32) {
+        self.graph.events_for(fader(cable)).push(Event::param(frame, MASTER_VOLUME, gain.into()));
+    }
+}
+
+impl Playback {
+    pub(crate) fn new(player: Player, graph: Graph, inbox: Inbox, alone: Arc<AtomicBool>, sample_rate: f64, max_frames: usize) -> Self {
+        Self { player, graph, inbox, alone, sample_rate, max_frames }
+    }
+
+    pub fn sample_rate(&self) -> f64 {
+        self.sample_rate
+    }
+
+    /// Frames made so far.
+    pub fn now(&self) -> u64 {
+        self.graph.now()
+    }
+
+    /// Where the song is at the next frame.
+    pub fn transport(&self) -> Transport {
+        self.player.transport()
+    }
+
+    /// Makes the next frames, as many as both sides have room for.
+    pub fn process(&mut self, left: &mut [f32], right: &mut [f32]) {
+        self.obey();
+        let frames = left.len().min(right.len());
+        let mut at = 0;
+        while at < frames {
+            at += self.piece(frames - at, &mut left[at..], &mut right[at..]);
+        }
+        self.report(frames > 0);
+    }
+
+    /// The same, but the song does not play on beyond a beat. Returns how many frames were made: fewer than there is
+    /// room for if the beat has come. For a song that plays, without a loop on its way there.
+    pub(crate) fn process_until(&mut self, beat: f64, left: &mut [f32], right: &mut [f32]) -> usize {
+        self.obey();
+        let frames = left.len().min(right.len());
+        let mut at = 0;
+        let mut probed = false;
+        while at < frames {
+            let ahead = self.frames_until(beat);
+            if ahead == 0 {
+                break;
+            }
+            // How far it is depends on the tempo, and that the song may change it at the very next frame is only known
+            // once that frame has been played. So near the end a single frame goes first.
+            let near = ahead <= FASTER * self.max_frames as u64;
+            let most = if near && !probed { 1 } else { ahead.min((frames - at) as u64) as usize };
+            probed = near && !probed;
+            at += self.piece(most, &mut left[at..], &mut right[at..]);
+        }
+        self.report(at > 0);
+        at
+    }
+
+    /// The first frame that is not before the beat, counted from the next one.
+    fn frames_until(&self, beat: f64) -> u64 {
+        let song = self.player.transport();
+        // The sequencer lets a beat be late by this part of a frame, too.
+        let frames = (beat - song.position_beats) * 60.0 * self.sample_rate / song.tempo - 1e-4;
+        frames.ceil().max(0.0) as u64
+    }
+
+    /// Plays on as far as the song goes on evenly.
+    fn piece(&mut self, most: usize, left: &mut [f32], right: &mut [f32]) -> usize {
+        let most = most.min(self.max_frames);
+        let segment = self.player.segment(most, &mut Machines { graph: &mut self.graph, except: None });
+        self.alone.store(self.player.audition().is_some(), Relaxed);
+        self.graph.process(segment.frames, &segment.transport, left, right);
+        segment.frames
+    }
+
+    fn obey(&mut self) {
+        // What the graph was sent before, such as the nodes these orders are about, is there first.
+        let song = self.player.transport();
+        self.graph.process(0, &song, &mut [], &mut []);
+        while let Some(order) = self.inbox.next() {
+            let mut machines = Machines { graph: &mut self.graph, except: None };
+            match order {
+                Order::Plan(plan) => {
+                    let old = self.player.swap_plan(plan);
+                    self.inbox.give_back(old);
+                }
+                Order::PlaySong { from } => {
+                    self.player.seek(from);
+                    self.player.play_song();
+                }
+                Order::PlayPattern { pattern, from_row, looped } => _ = self.player.play_pattern(pattern, from_row, looped),
+                Order::Stop => self.player.stop(&mut machines),
+                Order::Seek(beat) => self.player.seek(beat),
+                Order::Set { target, value, itself } => {
+                    machines.except = (!itself).then_some(target);
+                    self.player.set_param(target, value, &mut machines);
+                }
+                Order::Send { machine, kind } => _ = self.graph.events_for(node(machine)).push(Event { frame: 0, live: true, kind }),
+                Order::Fader { cable, gain } => machines.cable_gain(cable, 0, gain),
+                Order::Hush => self.graph.reset(),
+            }
+        }
+    }
+
+    /// `heard` if the machines have been through a block since the orders were carried out.
+    fn report(&self, heard: bool) {
+        let dial = &self.inbox.dial;
+        let song = self.player.transport();
+        dial.playing.store(self.player.is_playing(), Relaxed);
+        dial.beat.store(song.position_beats.to_bits(), Relaxed);
+        dial.tempo.store(song.tempo.to_bits(), Relaxed);
+        let audition = self.player.audition();
+        dial.pattern.store(audition.map_or(NO_PATTERN, |(pattern, _)| pattern.0), Relaxed);
+        dial.row.store(audition.map_or(0.0, |(_, row)| row).to_bits(), Relaxed);
+        dial.lost.store(self.player.lost(), Relaxed);
+        if heard {
+            self.inbox.report_done();
+        }
+    }
+
+    /// Takes it apart, on the main thread, and gives the devices to whoever knows their other halves.
+    pub(crate) fn dismantle(self) -> Vec<(NodeId, Box<dyn NodeDevice>)> {
+        self.graph.dismantle()
+    }
+}
