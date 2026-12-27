@@ -252,6 +252,25 @@ fn a_disconnected_device_stays_so_when_it_is_plugged_in_again() {
 }
 
 #[test]
+fn a_device_whose_name_is_left_out_is_not_heard_for_a_moment_until_it_is_connected() {
+    let _alone = alone();
+    let (name, other) = (fresh_name(), fresh_name());
+    let (sender, changes) = mpsc::channel();
+    let config = MidiInputConfig { name: fresh_name(), left_out: vec![format!("{name}: out")], ..MidiInputConfig::default() };
+    let (input, _receiver) = MidiInput::open(config, move |list| drop(sender.send(list.to_vec()))).expect(NEEDED);
+    let (device, _other) = (Device::plug_in(&name), Device::plug_in(&other));
+    assert!(listed(&input, &other).connected);
+    // As it was in the first list that had it.
+    let first = wait_for("the first list", || changes.try_iter().find_map(|list| find(&list, &name)));
+    assert!(!first.connected && !listed(&input, &name).connected);
+    input.connect(first.id).unwrap();
+    drop(device);
+    wait_for("the device to go", || find(&input.sources(), &name).is_none().then_some(()));
+    let _device = Device::plug_in(&name);
+    assert!(listed(&input, &name).connected, "switched on once, it stays so");
+}
+
+#[test]
 fn two_devices_of_the_same_name_are_told_apart() {
     let _alone = alone();
     let name = fresh_name();

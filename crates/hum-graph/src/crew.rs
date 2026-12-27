@@ -47,7 +47,8 @@ struct Desk {
     /// Nodes of the job that workers have finished.
     done: AtomicUsize,
     job: UnsafeCell<Job>,
-    /// Workers that are parked or about to be, by their numbers.
+    /// Workers that are parked or about to be, by their numbers. A worker says it before each look at the ticket
+    /// that may end in parking, and whoever wakes it takes it back.
     asleep: Box<[AtomicBool]>,
     quit: AtomicBool,
     /// What a device panicked with on a worker, for the audio thread to go down with as it would have alone.
@@ -152,7 +153,8 @@ impl Crew {
             if more == 0 {
                 break;
             }
-            // Taken back here, so that the next level does not count on a worker that is still waking up.
+            // Taken back here, so that the next level counts this one as up and does not wake it once more. If the
+            // worker finds nothing to do, it says it again.
             if asleep.swap(false, SeqCst) {
                 worker.thread().unpark();
                 more -= 1;
@@ -245,10 +247,20 @@ impl Desk {
                 spin_loop();
             }
         }
-        // Said before the last look: whoever gives out a level after that look finds this and wakes the thread,
-        // and a wake-up that comes before the thread parks is kept for it.
-        self.asleep[me].store(true, SeqCst);
-        while !self.calls() {
+        // No wake-up can be lost. Here `asleep` is said and then the ticket looked at; `share_part` puts the ticket
+        // out and then looks at `asleep`. All of it is SeqCst, so there is one order of these steps for everybody. If
+        // the look misses a ticket, that ticket came later, and what was said before the look came before it. Then
+        // `wake` finds it said and unparks this thread, or it had taken it back for an earlier ticket, but after it
+        // was said here, and unparked for that one. Either way the unpark comes after the last `park` returned: it
+        // ends the next one, or is kept for it. `quit` is stored before an unpark that comes in any case.
+        //
+        // Said again before every look, not only the first: `wake` takes it back, and a worker that came too late
+        // and found nothing would else sleep on as one that is up, whom nobody wakes any more.
+        loop {
+            self.asleep[me].store(true, SeqCst);
+            if self.calls() {
+                break;
+            }
             std::thread::park();
         }
         self.asleep[me].store(false, SeqCst);
@@ -284,6 +296,33 @@ fn work(desk: &Desk, me: usize, mut bench: Bench) {
                 }
             }
             desk.done.fetch_add(1, SeqCst);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn soon(what: impl Fn() -> bool) -> bool {
+        let started = Instant::now();
+        while !what() {
+            if started.elapsed() > Duration::from_secs(5) {
+                return false;
+            }
+            std::thread::sleep(Duration::from_micros(100));
+        }
+        true
+    }
+
+    #[test]
+    fn a_worker_that_is_woken_when_nothing_is_left_can_be_woken_again() {
+        let crew = Crew::new(&Settings { threads: 2, ..Settings::new(48_000.0, 64) }).unwrap();
+        let sleeps = || crew.desk.asleep[0].load(SeqCst);
+        for round in 0..20 {
+            assert!(soon(sleeps), "round {round}: it sleeps and does not say so");
+            // As in a level that the audio thread has done by itself before the worker is up.
+            crew.wake(1);
         }
     }
 }
