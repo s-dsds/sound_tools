@@ -219,12 +219,17 @@ impl App {
     }
 
     pub(crate) fn song_name(&self) -> String {
+        self.named().unwrap_or_else(|| "Untitled".to_owned())
+    }
+
+    /// The title, or the name of the file.
+    fn named(&self) -> Option<String> {
         let title = self.ws.song().title.trim();
         if !title.is_empty() {
-            return title.to_owned();
+            return Some(title.to_owned());
         }
         let file = self.ws.path.as_deref().and_then(|path| path.file_stem());
-        file.map_or_else(|| "Untitled".to_owned(), |name| name.to_string_lossy().into_owned())
+        file.map(|name| name.to_string_lossy().into_owned())
     }
 
     /// The user has left, and the song is saved or given up. The driver ends the program.
@@ -537,9 +542,11 @@ impl App {
         }
         let (theme, now) = (self.theme, self.now);
         let view = self.front(|view, _| view.title()).unwrap_or("");
+        let name = self.named().unwrap_or_default();
         let top = Top {
             view,
             song: self.ws.song(),
+            name: &name,
             dirty: self.ws.is_dirty(),
             status,
             session: &self.session,

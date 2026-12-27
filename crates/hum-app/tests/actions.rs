@@ -261,3 +261,13 @@ fn another_song_is_looked_at_with_a_fresh_machine_view() {
     assert_eq!(machines.seen().made, made + 1);
     assert_eq!(calls[calls.len() - 2..], ["leave", "enter"], "{calls:?}");
 }
+
+#[test]
+fn a_song_without_a_title_is_called_by_its_file_on_the_first_line() {
+    let mut rig = Rig::new("called");
+    assert!(rig.text().contains("untitled"));
+    rig.view_asks(vec![Action::Do(Deed::SaveSong(Some("/songs/First Hour.hum".into())))]);
+    rig.rest();
+    let text = rig.text();
+    assert!(text.lines().next().unwrap().contains("First Hour"), "{text}");
+}
