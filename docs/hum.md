@@ -33,7 +33,9 @@ can do, "with conversions" any rate. Below the line stands all else that the sys
 ways to the same cards. Enter opens a card. The screen says which one is open, at what rate, with blocks of how many
 frames, and how many gaps there were in the sound since then; if there are any, take larger blocks. A card that does
 not open leaves its reason there, and the one before goes on. If the card of the last time cannot be opened at the
-start, Hum says so in its last line and works without sound. After `--no-audio` no card is open until you open one.
+start, Hum says so in its last line and works without sound. If the card stops while it is open, because it was pulled
+out or has taken no sound for some seconds, the song stops and the last line says why; Enter on a card in the list
+opens it again. After `--no-audio` no card is open until you open one.
 
 A song is one file, `NAME.hum`, and the folder `NAME-samples` beside it with the sounds it uses. A folder of its own with
 the file `song.hum` and the folder `samples` is as good. Without a name Hum opens the song you had last.
@@ -205,7 +207,8 @@ click switches one off, and it stays off the next time. Other programs find Hum 
 What is played goes to the instrument in hand, with its velocity. Pitch bend, controllers, the pedal and pressure go to the
 same plugin, which does with them what it does; Hum itself does not tie a knob to a controller. To send a keyboard elsewhere,
 add a "MIDI in" machine (F4, Insert) and draw a notes cable from it to an instrument or a note hub: then its notes go there
-and no longer to the instrument in hand. In the panel it can be told to listen to one device only.
+and no longer to the instrument in hand. In the panel it can be told to listen to one device only. Notes that are held
+while a sound card is opened, or opened anew with other blocks, end there; what is played while none is open is not heard.
 
 With Rec on (Alt+R) the pattern editor writes down what is played:
 
@@ -220,7 +223,8 @@ With Rec on (Alt+R) the pattern editor writes down what is played:
 A pattern becomes a sample with Ctrl+R in the pattern editor. The arrangement renders a clip (Ctrl+R), its pattern alone
 (Shift+R) or the marked range (Alt+R) to a sample; its menu has the same for files, and for the whole song. Rendering
 does not need the sound card and does not wait for the time to pass. While it goes on, the last line shows how far it
-is, and Esc gives it up.
+is, and Esc gives it up. The whole song is offered its title as the name of the file; when the file is done, the last
+line says where it is.
 
 To record what one machine or cable gives, select it on the machine screen and press Ctrl+Shift+R; the same keys stop.
 Leaving Hum, a new song and opening another one end a recording as well: it is a sample of the song then, and the usual
