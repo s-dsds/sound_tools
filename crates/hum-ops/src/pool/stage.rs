@@ -121,7 +121,8 @@ pub fn workspace(folder: &Folder) -> Workspace {
     let mut ws = Workspace::new(Box::new(stage));
     let samples = folder.join("sounds");
     std::fs::create_dir_all(&samples).unwrap();
-    ws.places = Places { samples: vec![samples], songs: Some(folder.to_path_buf()), ..Places::new(folder.join("cache")) };
+    let (songs, rescue) = (Some(folder.to_path_buf()), Some(folder.join("rescued")));
+    ws.places = Places { samples: vec![samples], songs, rescue, ..Places::new(folder.join("cache")) };
     ws
 }
 
