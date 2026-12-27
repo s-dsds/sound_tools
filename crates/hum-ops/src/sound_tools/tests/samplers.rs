@@ -32,6 +32,26 @@ fn a_kit_puts_each_sample_on_a_key_where_it_sounds_as_it_is() {
 }
 
 #[test]
+fn slices_are_written_by_their_numbers() {
+    let folder = Folder::new();
+    let mut ws = with_samples(&folder);
+    call(&mut ws, "sample_edit", json!({"sample": "Kick", "op": "slice", "count": 8}));
+    call(&mut ws, "instrument_set", json!({"machine": "Chops", "layers": [{"sample": "Kick", "slices": "D-4"}]}));
+    call(&mut ws, "instrument_set", json!({"machine": "Whole", "kit": ["Snare"]}));
+    let text = "slices Chops step=2  1 2 | 3/60*2 . 1 x2 8/Q82 ===\nslices Chops:2 at=1C once  1+4";
+    call(&mut ws, "pattern_write", json!({"pattern": "Order", "rows": 32, "text": text}));
+    let read = call(&mut ws, "pattern_read", json!({"pattern": "Order", "rows": "00-0F"}));
+    for (row, cell) in [("00", "D-4"), ("02", "D#4"), ("04", "E-4 .. 60"), ("0A", "D-4"), ("0C", "D-4"), ("0E", "A-4 .. .. .. .. Q82")] {
+        assert!(read.lines().any(|line| line.starts_with(&format!("{row}:")) && line.contains(cell)), "{row} {cell}: {read}");
+    }
+    let read = call(&mut ws, "pattern_read", json!({"pattern": "Order", "columns": ["Chops:2", "Chops:3"]}));
+    assert!(read.lines().any(|line| line.starts_with("1C:") && line.contains("D-4") && line.contains("F-4")), "{read}");
+    let why = refused(&mut ws, "pattern_write", json!({"pattern": "Order", "text": "slices Chops 1 9"}));
+    assert!(why.contains("Chops has the slices 1 to 8, and no 9"), "{why}");
+    assert!(refused(&mut ws, "pattern_write", json!({"pattern": "Order", "text": "slices Whole 1"})).contains("Whole plays no slices"));
+}
+
+#[test]
 fn a_new_sampler_goes_where_it_is_told() {
     let folder = Folder::new();
     let mut ws = with_samples(&folder);

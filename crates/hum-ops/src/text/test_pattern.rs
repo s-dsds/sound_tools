@@ -292,7 +292,7 @@ fn mistakes_are_answered_with_the_line_and_what_to_do() {
         ("row: Drums | Drums:1\n", "named twice"),
         ("row: Drums\n00: H-3", "Line 2: row 00"),
         ("row: Drums\n00: C-3 v99", "00 to 7F"),
-        ("play Drums", "hits, line, curve"),
+        ("play Drums", "hits, line, slices, curve"),
         ("hits Drums X...", "no note"),
         ("hits Drums C-3 X..z", "\"z\" is not a mark"),
         ("hits Drums C-3 sped=2 X...", "step=2"),
@@ -301,6 +301,8 @@ fn mistakes_are_answered_with_the_line_and_what_to_do() {
         ("line Bass D-3*x", "D-3*4"),
         ("line Bass D-3+F-3 ===+===", "one === releases the whole chord"),
         ("row: Drums\n08-0F = 00-0F", "overlap"),
+        ("slices", "slices Break step=2"),
+        ("slices Bass 1 2 3", "is no sampler"),
         ("track Hats", "track Hats (03)"),
         ("curve Bass.Cutoff 20=1", "no row 20"),
     ] {
@@ -319,7 +321,7 @@ fn a_table_drawn_with_other_bars_is_read_too() {
 
 #[test]
 fn random_text_never_panics() {
-    let pieces = ["row", ":", "|", "Drums", "Bass.Cutoff", "00", "0F", "-", "=", "C-5", "7F", "hits", "line", "step=", "2", "X.x.", "*", "/", "+", "~", "\"", ";", "\n",
+    let pieces = ["row", ":", "|", "Drums", "Bass.Cutoff", "00", "0F", "-", "=", "C-5", "7F", "hits", "line", "slices", "step=", "2", "X.x.", "*", "/", "+", "~", "\"", ";", "\n",
         " ", "track", "(01)", "curve", "show", "ins", "#1", ">", "at=", "once", "é", "gate=1", "[", "]", "10-1F", "K=C-3", "::", "...", "1C+0.5=80%", "smooth", "@", "lane", "%"];
     let mut seed = 7u32;
     let mut next = |most: usize| {

@@ -1,20 +1,32 @@
-//! The two short forms for the text of a pattern, which only writing knows.
+//! The short forms for the text of a pattern, which only writing knows.
 //!
 //! * `hits Drums:2 D-3 step=2  ..X...X.`: one sound, a mark for every `step` rows. `X` is loud, `x` less, `o` a ghost,
 //!   `1` to `9` are tenths, `.` is nothing, `-` ends the note, `^` cuts it. `R=D-3/60/Q82` gives a letter a meaning.
 //! * `line Bass step=2  D-3*3 F-3/60 . ===`: a melody, or values: one word for every `step` rows, `*3` for one that
 //!   lasts three steps, `x3` behind one that is played three times, `C-5+E-5+G-5` for a chord in columns side by side.
 //!
-//! Both fill the pattern from `at` on (its first row) and start again until its end, unless `once` or `to` ends them.
+//! * `slices Break step=2  1 2 3 4 1*2 16/60`: a melody whose notes are the slices of a sampler by their numbers.
+//!
+//! All fill the pattern from `at` on (its first row) and start again until its end, unless `once` or `to` ends them.
 
+use super::find::machine_name;
 use super::head::{track_name, voices, At, Columns};
 use super::names::{setting, short, words};
 use super::pattern::{read_value, Stroke};
 use super::units::{hex, parse_number, read_row, read_step};
 use super::value::{Scale, Voice};
+use crate::deed::sampler;
 use hum_song::{Column, Fx, Note, NoteCell};
 use std::collections::HashMap;
 use std::ops::Range;
+
+/// The first word of a line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Form {
+    Hits,
+    Line,
+    Slices,
+}
 
 /// What a line writes.
 #[derive(Debug, Default)]
@@ -45,9 +57,10 @@ struct Event<T> {
     what: T,
 }
 
-pub fn read(columns: &mut Columns, voice: &mut dyn Voice, text: &str, hits: bool) -> Result<Strokes, String> {
+pub fn read(columns: &mut Columns, voice: &mut dyn Voice, text: &str, form: Form) -> Result<Strokes, String> {
+    let hits = form == Form::Hits;
     let all = words(text);
-    let (name, rest) = split_name(columns, &all, hits)?;
+    let (name, rest) = split_name(columns, &all, form)?;
     let rows = columns.pattern()?.rows;
     let mut settings = Settings { step: 1.0, rows: 0..rows, once: false, volume: None, instrument: 0, gate: None, marks: HashMap::new() };
     let mut body = Vec::new();
@@ -61,7 +74,10 @@ pub fn read(columns: &mut Columns, voice: &mut dyn Voice, text: &str, hits: bool
     if settings.rows.is_empty() {
         return Err("The line ends before it begins: \"to\" is the first row that it leaves alone.".into());
     }
-    if hits {
+    if form == Form::Slices {
+        let notes = slice_notes(columns, &name, &body)?;
+        read_melody(columns, &name, &notes.iter().map(String::as_str).collect::<Vec<_>>(), &settings)
+    } else if hits {
         read_hits(columns, &name, &body, &settings)
     } else if columns.is_value(&name) {
         read_values(columns, voice, &name, &body, &settings)
@@ -70,10 +86,39 @@ pub fn read(columns: &mut Columns, voice: &mut dyn Voice, text: &str, hits: bool
     }
 }
 
+/// The words of a line for slices with the notes of the keys that the slices are on, which only the sampler knows.
+fn slice_notes(columns: &mut Columns, name: &str, body: &[&str]) -> Result<Vec<String>, String> {
+    let at = columns.find(name, &[])?;
+    let track = &columns.pattern()?.tracks[at.0];
+    let cut = "Cut its sample with sample_edit op=slice, then instrument_set layers=[{\"sample\": NAME, \"slices\": true}]";
+    let instrument = columns.song.instruments.iter().find(|instrument| instrument.number == track.instrument);
+    let machine = instrument.and_then(|instrument| columns.song.machine(instrument.machine)).ok_or_else(|| format!("{name} has no machine, and so no slices."))?;
+    let label = machine_name(columns.song, machine.id);
+    let state = sampler::read(machine)?;
+    let layer = state.instrument.layers.iter().find(|layer| layer.slices.on);
+    let slices = &layer.ok_or_else(|| format!("{label} plays no slices. {cut}."))?.slices;
+    let (base, count) = (usize::from(slices.base_key), slices.markers.len());
+    let note = |digits: &str| match digits.parse::<usize>() {
+        Ok(number) if (1..=count).contains(&number) => Ok(Note::Key((base + number - 1) as u8).to_string()),
+        _ if digits.is_empty() || !digits.chars().all(|c| c.is_ascii_digit()) => Ok(digits.to_owned()),
+        _ => Err(format!("{label} has the slices 1 to {count}, and no {}.", short(digits, 20))),
+    };
+    let word = |word: &&str| {
+        let end = word.find(['/', '*']).unwrap_or(word.len());
+        let notes = word[..end].split('+').map(note).collect::<Result<Vec<_>, _>>()?;
+        Ok(notes.join("+") + &word[end..])
+    };
+    body.iter().map(word).collect()
+}
+
 /// The words that name the column: as many as make a name that is known.
-fn split_name<'a>(columns: &Columns, all: &[&'a str], hits: bool) -> Result<(String, Vec<&'a str>), String> {
-    let form = if hits { "hits Drums:2 D-3 step=1  ....X.......X..." } else { "line Bass step=2  D-3 . F-3 ===" };
-    let Some(first) = all.first() else { return Err(format!("The line is empty. Write it like: {form}")) };
+fn split_name<'a>(columns: &Columns, all: &[&'a str], form: Form) -> Result<(String, Vec<&'a str>), String> {
+    let example = match form {
+        Form::Hits => "hits Drums:2 D-3 step=1  ....X.......X...",
+        Form::Line => "line Bass step=2  D-3 . F-3 ===",
+        Form::Slices => "slices Break step=2  1 2 3 4 1 1 7 8",
+    };
+    let Some(first) = all.first() else { return Err(format!("The line is empty. Write it like: {example}")) };
     // A word of signs alone (a rest, a note off, a bar line) is never part of a name: names are compared without them.
     let is_end = |word: &&str| {
         setting(word).is_some()
