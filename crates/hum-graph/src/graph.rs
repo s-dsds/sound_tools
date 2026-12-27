@@ -98,14 +98,22 @@ impl Graph {
         }
     }
 
-    /// Where the events for a node's next block go, in any order. [`process`](Self::process) empties the list. What
-    /// is written for a node that does not exist gets lost, without being counted.
+    /// Where the events for a node's next block go, in any order. [`process`](Self::process) empties the list.
+    ///
+    /// They go to the device that is there at their frame: one that is on its way out still gets them. A node whose
+    /// plan waits for something else to fade out keeps them until its first frame. What is written for a node that
+    /// does not exist gets lost, without being counted.
     pub fn events_for(&mut self, node: NodeId) -> &mut EventList {
         if self.stage.node(node).is_none() {
             // It may have been sent since the last block.
             self.take_in();
         }
-        let body = self.stage.node(node).and_then(|i| self.stage.nodes[i].body.as_deref_mut());
+        let present = self.stage.node(node).map(|i| (&mut self.stage, i));
+        let place = present.or_else(|| {
+            let (_, next) = self.next_stage.as_mut()?;
+            next.node(node).map(|i| (next, i))
+        });
+        let body = place.and_then(|(stage, i)| stage.nodes[i].body.as_deref_mut());
         body.map_or(&mut self.nowhere, |body| &mut body.given)
     }
 
@@ -161,8 +169,12 @@ impl Graph {
         self.bodies(|body| {
             lost += body.given.lost() + body.sent.lost();
             body.given.clear();
+            body.early = 0;
             body.meter.busy.add(std::mem::take(&mut body.spent), frames);
         });
+        if let Some((_, next)) = &mut self.next_stage {
+            next.nodes.iter_mut().filter_map(|node| node.body.as_mut()).for_each(|body| body.early = body.given.len());
+        }
         if lost > 0 {
             self.tools.shared.lost_events.fetch_add(lost as u64, Relaxed);
         }
@@ -239,7 +251,11 @@ impl Graph {
     }
 
     fn receive(&mut self) {
-        while self.next_stage.is_none() && self.can_give_back() {
+        // As many as there are now: the main thread may send more all the time.
+        for _ in 0..self.commands.len() {
+            if self.next_stage.is_some() || !self.can_give_back() {
+                break;
+            }
             // A node changes its device one at a time.
             if let Some(Command::Put(node, _) | Command::Take(node)) = self.commands.peek() {
                 let body = self.stage.node(*node).and_then(|i| self.stage.nodes[i].body.as_ref());
