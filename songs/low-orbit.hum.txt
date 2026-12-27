@@ -62,7 +62,7 @@ hits Drummer:5  D#4  ..3...4...3...4. ..3...4...3.....
 # One desk at the end. The drums go together through the old sampler; kick and snare are also the key that makes room
 # in the bass. The hub gives one bass line to two machines: the growl above 120 Hz, and a clean sub below it, in the middle.
 @machine_add
-Desk     type=Strip sound="Loud Master" Threshold=-11dB "Limiter Drive"=7.5dB
+Desk     type=Strip sound="Loud Master" Threshold=-11dB "Limiter Drive"=9dB
 Tank     type=Dubwise sound="Great Plate" "Steel Plate: Decay"=2.4s "Big Knob: Big Knob"=350Hz to="Desk gain=-7dB"
 Echo     type=Dubwise sound="Dark Buckets" "Buckets: Repeats"=62% to="Desk gain=-5dB, Tank gain=-14dB"
 Drums    type=Strip sound="Drum Bus" "Low Mid Freq"=230Hz "Low Mid Gain"=2dB Threshold=-13dB Make-up=1.5dB "High Freq"=9kHz "High Gain"=5dB to="Desk gain=-1dB, Echo gain=off, Tank gain=-24dB"
@@ -346,15 +346,15 @@ at b104 "Swell In"
 # The rides at the ends and in the middle: a drop is only as heavy as what stands before it is light.
 @automation_write target="Drums -> Desk" points="b1=-16dB b9=-13dB b16+3=-9dB hold b17=-1dB hold b49=-17dB b57=-13dB b64+3=-9dB hold b65=-1dB hold b97=-3dB b105=-8dB"
 
-@automation_write target="Duck -> Desk" points="b1=-10dB b16+3=-7dB hold b17=-3dB hold b57=-11dB b64+3=-7dB hold b65=-3dB hold b97=-6dB hold b105=-4dB"
+@automation_write target="Duck -> Desk" points="b1=-14dB b16+3=-10dB hold b17=-3dB hold b57=-15dB b64+3=-10dB hold b65=-3dB hold b97=-8dB hold b105=-9dB b106=-34dB"
 
 # The echo is shut but for single snares and chords. In bar 32 it is all there is.
 @automation_write target="Drums -> Echo" points="b1=off hold b24+3=-8dB hold b25=off hold b31+3=+2dB hold b32=off hold b38+3=-6dB hold b39=off hold b48+3=-4dB hold b49=off hold b72+2=-8dB hold b73=off hold b79+3=0dB hold b80=off hold b88+2=-8dB hold b89=off hold b96+2=-5dB hold b97=off"
-@automation_write target="Echo -> Desk" points="b1=-5dB hold b32=+3dB hold b33=-5dB"
-@automation_write target="Stabs -> Echo" points="b1=-8dB hold b17=-16dB hold b31=0dB hold b32=-16dB hold b49=-6dB hold b65=-16dB hold b97=-8dB"
+@automation_write target="Echo -> Desk" points="b1=-5dB hold b32=+3dB hold b33=-5dB hold b105=+3dB"
+@automation_write target="Stabs -> Echo" points="b1=-8dB hold b17=-16dB hold b31=0dB hold b32=-16dB hold b49=-6dB hold b65=-16dB hold b97=-8dB hold b105=-2dB"
 
 # ---------------------------------------------------------------- 5. the numbers, and the file
 
 @measure from="bar 17" to="bar 25"
 @expect clipped samples 0
-@render file=low-orbit.wav overwrite=true tail=2
+@render file=low-orbit.wav overwrite=true tail=4
