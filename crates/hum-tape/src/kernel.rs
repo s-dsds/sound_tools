@@ -57,17 +57,20 @@ impl Kernel {
         let row = (place as usize).min(self.places - 1);
         let between = (place - row as f64) as f32;
         let (first, second) = self.rows[row * width..(row + 2) * width].split_at(width);
-        let mut sums = ([0.0f32; LANES], [0.0f32; LANES]);
-        let rows = first.chunks_exact(LANES).zip(second.chunks_exact(LANES));
-        for (frames, (first, second)) in frames[..width].chunks_exact(LANES).zip(rows) {
-            for lane in 0..LANES {
-                sums.0[lane] += frames[lane] * first[lane];
-                sums.1[lane] += frames[lane] * second[lane];
-            }
-        }
-        let (first, second) = (sums.0.iter().sum::<f32>(), sums.1.iter().sum::<f32>());
+        let (first, second) = (dot(&frames[..width], first), dot(&frames[..width], second));
         first + (second - first) * between
     }
+}
+
+/// One row at a time: with both in one loop the compiler mixes them up, at half the speed.
+fn dot(a: &[f32], b: &[f32]) -> f32 {
+    let mut sums = [0.0f32; LANES];
+    for (a, b) in a.chunks_exact(LANES).zip(b.chunks_exact(LANES)) {
+        for lane in 0..LANES {
+            sums[lane] += a[lane] * b[lane];
+        }
+    }
+    sums.iter().sum()
 }
 
 /// How many times wider the kernel is than for a sound at its own speed. Speeds with the same one share a kernel.

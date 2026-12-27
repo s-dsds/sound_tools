@@ -16,7 +16,7 @@ fn main() {
         Arc::new(MemorySound::new(Arc::new(SampleData::new(vec![channel(0.01), channel(0.013)], rate))))
     };
     let path = std::env::args().nth(1);
-    println!("32 stereo clips, {SECONDS} s at 48 kHz in blocks of {BLOCK}:");
+    println!("32 stereo clips, {SECONDS} s at 48 kHz in blocks of {BLOCK}. Fastest block, fastest tenth, median:");
     for (name, rate, pitch) in [("copied", 48_000.0, 0.0), ("from 44.1 kHz", 44_100.0, 0.0), ("7 semitones up", 48_000.0, 7.0)] {
         measure(name, &memory(rate), pitch);
     }
@@ -36,7 +36,7 @@ fn measure(name: &str, sound: &Arc<dyn Sound>, pitch: f32) {
     let mut events_out = EventList::with_capacity(1);
     let mut transport = Transport::at(0.0, 120.0, (4, 4));
     let mut run = |frames: usize, transport: &mut Transport| {
-        let (mut longest, mut total) = (Duration::ZERO, Duration::ZERO);
+        let mut times = Vec::new();
         for _ in 0..frames / BLOCK {
             let start = Instant::now();
             tape.process(&mut Block {
@@ -48,16 +48,18 @@ fn measure(name: &str, sound: &Arc<dyn Sound>, pitch: f32) {
                 events: &[],
                 events_out: &mut events_out,
             });
-            let took = start.elapsed();
-            (longest, total) = (longest.max(took), total + took);
+            times.push(start.elapsed().as_secs_f64());
             *transport = transport.after(BLOCK, SR);
         }
-        (longest, total)
+        times.sort_by(f64::total_cmp);
+        times
     };
     run(4 * BLOCK, &mut transport);
     std::thread::sleep(Duration::from_millis(300));
     transport.playing = true;
-    let (longest, total) = run(SECONDS * SR as usize, &mut transport);
-    let part = total.as_secs_f64() / SECONDS as f64 * 100.0;
-    println!("  {name:>15}: {part:.2} % of one core, longest block {longest:?}, {} frames missed", handle.missed_frames());
+    let times = run(SECONDS * SR as usize, &mut transport);
+    // On a busy machine the median says more about the others than about the tape.
+    let [fastest, tenth, median] = [0, times.len() / 10, times.len() / 2].map(|i| times[i] / (BLOCK as f64 / SR) * 100.0);
+    let missed = handle.missed_frames();
+    println!("  {name:>15}: {fastest:.1} / {tenth:.1} / {median:.1} % of a core, {missed} frames missed");
 }
