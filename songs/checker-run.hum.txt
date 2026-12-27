@@ -198,9 +198,10 @@ line Guitar at=60 once step=2 . E-4/6A E-4/2C E-4/56 . E-4/70 E-4/30 E-4/5A
 line Guitar at=70 once step=2 . B-3/6C B-3/30 B-3/58 B-3/6E B-3/44 B-3/74 B-3/66
 line Guitar.Chord at=00 once step=16 Major Major Minor Minor Major Major Minor =7
 
-# In the build the guitar creeps back.
+# In the build the guitar creeps back: two bars each of E minor, C, A minor and B7, under the bass.
 @pattern_write pattern=GtrBuild rows=128
-line Guitar step=2 to=40 . E-4/28 . E-4/24 . E-4/2E . E-4/28 . C-4/36 . C-4/30 . C-4/3C . C-4/34
+line Guitar step=2 to=20 . E-4/28 . E-4/24 . E-4/2E . E-4/28
+line Guitar step=2 at=20 to=40 . C-4/36 . C-4/30 . C-4/3C . C-4/34
 line Guitar step=2 at=40 to=60 . A-3/4A . A-3/40 . A-3/52 . A-3/48
 line Guitar step=2 at=60 . B-3/5A B-3/40 B-3/60 B-3/48 B-3/68 B-3/58 B-3/74 B-3/64
 line Guitar.Chord step=32 Minor Major Minor =7
@@ -266,6 +267,7 @@ line Section."Trumpet On" step=64 On On
 # The verse leaves two bars of every four to the voice; the section answers in the other two.
 @pattern_write pattern=Answer rows=128
 line Tune at=00 once step=2 ===
+line Section.Voicing step=64 Unison Unison
 line Tune at=20 once step=2 . . G-5/68 G-5/56 === E-5/64 G-5/72 ===
 line Tune at=30 once step=2 F#5/70 === D#5/62 === B-4/6C . === .
 line Tune at=60 once step=2 . . C-6/74 B-5/60 === G-5/64 E-5/6C ===
@@ -274,6 +276,7 @@ line Tune at=70 once step=2 D#5/62 F#5/68 === A-5/7A . === . .
 # The same places, another answer: it climbs.
 @pattern_write pattern=AnswerTwo rows=128
 line Tune at=00 once step=2 ===
+line Section.Voicing step=64 Unison Unison
 line Tune at=20 once step=2 . E-5/66 G-5/68 . C-6/76 === B-5/6A G-5/60
 line Tune at=30 once step=2 A-5/72 === F#5/64 D#5/60 F#5/70 === . .
 line Tune at=60 once step=2 . G-5/66 . C-6/74 === E-6/7A === D-6/68
