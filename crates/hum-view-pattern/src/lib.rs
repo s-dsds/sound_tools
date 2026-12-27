@@ -29,6 +29,8 @@ mod resolution;
 mod rows;
 mod run;
 mod shape;
+#[cfg(test)]
+mod tests;
 mod typing;
 
 use clipboard::Clip;

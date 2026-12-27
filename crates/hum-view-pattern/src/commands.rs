@@ -303,7 +303,9 @@ impl Bindings {
             When::OnNote => stop == Stop::Note,
             When::OnValue => matches!(stop, Stop::Value(_)),
         };
-        self.0.iter().find(|(key, when, _)| there(*when) && key.matches(event)).map(|(_, _, command)| *command)
+        let all = || self.0.iter().filter(|(key, when, _)| there(*when) && key.matches(event));
+        // A sign counts with or without Shift; one that has a command of its own with Shift means that.
+        all().find(|(key, ..)| key.mods == event.mods).or_else(|| all().next()).map(|(_, _, command)| *command)
     }
 }
 

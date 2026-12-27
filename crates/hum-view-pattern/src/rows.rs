@@ -85,10 +85,10 @@ impl<'a> RowPainter<'a> {
                     let over = if end == grid.layout.width { grid.font.width() / 2 } else { 0 };
                     screen.fill_rect(Rect { w: all.w - over, ..all }, ground);
                 }
-                self.number(screen, y, &rows);
+                self.number(screen, y, &rows, ground);
                 screen.clipped(grid.tracks_rect(), |screen| {
                     self.block_ground(screen, y, &rows);
-                    self.cells(screen, y, &rows);
+                    self.cells(screen, y, &rows, ground);
                 });
             }
         });
@@ -109,7 +109,7 @@ impl<'a> RowPainter<'a> {
         }
     }
 
-    fn number(&self, screen: &mut Screen, y: i32, rows: &Range<u32>) {
+    fn number(&self, screen: &mut Screen, y: i32, rows: &Range<u32>, ground: Color) {
         let theme = self.theme;
         let row = rows.start;
         let fg = if self.marks.play == Some(row) {
@@ -126,24 +126,35 @@ impl<'a> RowPainter<'a> {
         let digits = self.grid.numbers - 2;
         for i in 0..digits {
             let digit = row >> (4 * (digits - 1 - i)) & 0xF;
-            screen.put(self.grid.cells.col + 1 + i, y, hex(digit as u8), fg, Color::NONE);
+            screen.put(self.grid.cells.col + 1 + i, y, hex(digit as u8), fg, ground);
         }
     }
 
+    fn block_in(&self, rows: &Range<u32>) -> Option<Block> {
+        self.marks.block.filter(|block| (block.first.row..=block.last.row).contains(&rows.start))
+    }
+
     fn block_ground(&self, screen: &mut Screen, y: i32, rows: &Range<u32>) {
-        let Some(block) = self.marks.block.filter(|block| (block.first.row..=block.last.row).contains(&rows.start)) else { return };
+        let Some(block) = self.block_in(rows) else { return };
         let Some((from, to)) = self.grid.layout.span(&block) else { return };
         let cells = Cells::new(self.grid.col(from), y, to - from, 1).pixels(self.grid.font);
         screen.fill_rect(Rect { x: cells.x - 4, w: cells.w + 8, ..cells }, self.theme.selection());
     }
 
-    fn cells(&self, screen: &mut Screen, y: i32, rows: &Range<u32>) {
+    /// `ground` is what the line was painted with: characters on a known colour are drawn much faster.
+    fn cells(&self, screen: &mut Screen, y: i32, rows: &Range<u32>, ground: Color) {
         let grid = self.grid;
+        let block = self.block_in(rows);
         let (left, right) = (grid.left, grid.left + grid.room());
         for column in grid.layout.columns.iter().filter(|column| column.at + column.width > left && column.at < right) {
             let track = &self.pattern.tracks[column.track];
             let ink = if track.muted || self.marks.read_only { &self.quiet } else { &self.bright };
-            let mut pen = Pen { screen, col: grid.col(column.at), row: y, ink, under: None, theme: self.theme };
+            let is_marked = block.is_some_and(|block| {
+                let ends = |place: hum_song::Place| (place.track, place.column);
+                (ends(block.first)..=ends(block.last)).contains(&(column.track, column.column))
+            });
+            let ground = if is_marked { self.theme.selection() } else { ground };
+            let mut pen = Pen { screen, col: grid.col(column.at), row: y, ink, under: None, theme: self.theme, ground };
             if let Some(cursor) = self.marks.cursor.filter(|cursor| rows.contains(&cursor.row)) {
                 if (cursor.track, cursor.column) == (column.track, column.column) {
                     let stop = column.fields.stops().find(|(stop, ..)| *stop == cursor.stop);
@@ -196,12 +207,13 @@ struct Pen<'a> {
     ink: &'a Ink,
     under: Option<Range<i32>>,
     theme: &'a Theme,
+    ground: Color,
 }
 
 impl Pen<'_> {
     fn put(&mut self, at: i32, ch: char, color: Color) {
         let is_under = self.under.as_ref().is_some_and(|under| under.contains(&at));
-        let (fg, bg) = if is_under { (self.theme.on_accent, self.theme.accent) } else { (color, Color::NONE) };
+        let (fg, bg) = if is_under { (self.theme.on_accent, self.theme.accent) } else { (color, self.ground) };
         self.screen.put(self.col + at, self.row, ch, fg, bg);
     }
 
