@@ -6,6 +6,7 @@ use hum_engine::Engine;
 use hum_screen::input::{Key, KeyEvent, Mods};
 use hum_song::MachineId;
 use hum_ui::piano::{key_of, Held};
+use hum_ui::Action;
 use std::time::{Duration, Instant};
 
 /// A MIDI device may be plugged in at any time.
@@ -13,6 +14,7 @@ const LOOK_EVERY: Duration = Duration::from_secs(2);
 
 pub struct Hands {
     midi: bool,
+    opened: bool,
     looked: Option<Instant>,
     /// The instrument that MIDI devices were last told to play.
     follows: Option<u8>,
@@ -21,7 +23,17 @@ pub struct Hands {
 
 impl Hands {
     pub fn new(midi: bool) -> Self {
-        Self { midi, looked: None, follows: None, held: Held::default() }
+        Self { midi, opened: false, looked: None, follows: None, held: Held::default() }
+    }
+
+    fn open(&mut self, app: &mut App) {
+        if std::mem::replace(&mut self.opened, true) {
+            return;
+        }
+        let engine = app.workspace().link().as_any().downcast_mut::<Engine>();
+        if let Some(Err(why)) = engine.map(Engine::open_midi) {
+            app.act(Action::Say(format!("No MIDI devices: {}.", why.trim_end_matches('.'))));
+        }
     }
 
     /// Listens to the devices of the settings that are there and not listened to yet.
@@ -88,6 +100,7 @@ fn is_programs(event: &KeyEvent) -> bool {
 impl Pump for Hands {
     fn turn(&mut self, app: &mut App) -> bool {
         if self.midi {
+            self.open(app);
             self.listen(app);
             self.follow(app);
         }

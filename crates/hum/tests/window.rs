@@ -21,6 +21,8 @@ use x11rb::rust_connection::RustConnection;
 static TURN: Mutex<()> = Mutex::new(());
 
 const F2: u8 = 68;
+const F5: u8 = 71;
+const F8: u8 = 74;
 const F4: u8 = 70;
 const CTRL: u8 = 37;
 const Z: u8 = 52;
@@ -52,7 +54,7 @@ impl Running {
         let (conn, screen) = x11rb::connect(Some(&display)).unwrap();
         let root = conn.setup().roots[screen].root;
         let mut command = home.with_plugins();
-        let program = command.arg("--no-audio").args(words).env("DISPLAY", &display).stdin(Stdio::null()).spawn().unwrap();
+        let program = command.args(words).env("DISPLAY", &display).stdin(Stdio::null()).spawn().unwrap();
         let mut running = Running { program, conn, root, window: 0, _turn: turn };
         until("the window is on the screen", || {
             assert_eq!(running.program.try_wait().unwrap(), None, "it ended");
@@ -145,7 +147,7 @@ fn an_assistant_and_the_user_work_on_the_song_in_the_window_and_everything_is_go
     song::small(&home);
     std::fs::create_dir_all(home.path("config/hum")).unwrap();
     home.write("config/hum/settings", "output = null\nassistants = yes\n");
-    let Some(mut hum) = Running::start(&home, &["small"]) else { return };
+    let Some(mut hum) = Running::start(&home, &["--no-audio", "small"]) else { return };
     hum.until_title("Hum - Small");
     let socket = home.path("run/hum/mcp.sock");
     until("the socket is there", || socket.exists());
@@ -175,7 +177,7 @@ fn an_assistant_and_the_user_work_on_the_song_in_the_window_and_everything_is_go
     assistant.close();
     drop(hum);
     // Opened again without a name, it shows the same song.
-    let mut again = Running::start(&home, &[]).unwrap();
+    let mut again = Running::start(&home, &["--no-audio"]).unwrap();
     again.until_title("Hum - Small");
     again.close();
     assert_eq!(again.ended(), 0);
@@ -185,9 +187,39 @@ fn an_assistant_and_the_user_work_on_the_song_in_the_window_and_everything_is_go
 fn a_song_that_cannot_be_read_leaves_an_empty_one_and_the_switch_keeps_assistants_out() {
     let home = Home::new();
     home.write("broken.hum", "this is no song");
-    let Some(mut hum) = Running::start(&home, &["broken.hum"]) else { return };
+    let Some(mut hum) = Running::start(&home, &["--no-audio", "broken.hum"]) else { return };
     hum.until_title("Hum - Untitled");
     assert!(!home.path("run/hum/mcp.sock").exists());
     hum.close();
     assert_eq!(hum.ended(), 0);
+}
+
+/// The only sound card that is ever opened here: it throws everything away.
+#[test]
+fn the_song_plays_through_the_sound_card_of_the_settings_and_stops() {
+    let home = Home::new();
+    song::small(&home);
+    std::fs::create_dir_all(home.path("config/hum")).unwrap();
+    home.write("config/hum/settings", "output = null\nassistants = yes\n");
+    let Some(mut hum) = Running::start(&home, &["small"]) else { return };
+    hum.until_title("Hum - Small");
+    until("the socket is there", || home.path("run/hum/mcp.sock").exists());
+    let mut assistant = Assistant::start(&home, &[]);
+    let state = |assistant: &mut Assistant| {
+        let answer = call(assistant, 2, "transport", json!({"action": "status"}));
+        answer[0]["text"].as_str().unwrap().to_owned()
+    };
+    assert!(state(&mut assistant).starts_with("Stopped"));
+    let song = json!({"loop": "b1 b2 on"});
+    call(&mut assistant, 3, "song_set", song);
+    hum.tap(F5);
+    until("it plays", || state(&mut assistant).starts_with("Playing the song"));
+    let playing = state(&mut assistant);
+    assert!(!playing.contains("No sound card"), "{playing}");
+    hum.picture("test-playing");
+    hum.tap(F8);
+    until("it stops", || state(&mut assistant).starts_with("Stopped"));
+    assistant.close();
+    // It would ask about the loop, which is a change; closing is tested above.
+    drop(hum);
 }
