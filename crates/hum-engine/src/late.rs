@@ -10,8 +10,8 @@ use std::collections::{BTreeMap, VecDeque};
 
 /// What a plugin says beyond this is not believed.
 pub(crate) const LATEST: u32 = 1 << 17;
-/// Events that can wait for one node.
-const ROOM: usize = 4096;
+/// Events that can wait for one node. An envelope sends one every 64 frames.
+const ROOM: usize = 1024;
 
 /// Stereo in, the same out, some frames later.
 pub(crate) struct Delay {

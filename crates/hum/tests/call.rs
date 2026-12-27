@@ -54,3 +54,20 @@ fn a_refusal_ends_with_1_and_a_wrong_command_line_with_2() {
         assert!(told.err.starts_with("hum call: ") && told.err.contains(why), "{told:?}");
     }
 }
+
+#[test]
+fn a_picture_in_the_answer_is_written_where_png_says() {
+    let home = Home::new();
+    song::small(&home);
+    home.play(&["call", "render", r#"{"what": "B", "to_sample": "Low"}"#, "--song", "small", "--save"]).well();
+    let read = |more: &[&str]| {
+        let words = ["call", "sample_read", r#"{"sample": "Low", "picture": true}"#, "--song", "small"];
+        home.play(&words.iter().chain(more).copied().collect::<Vec<_>>())
+    };
+    read(&["--png", "low.png"]).well();
+    assert!(std::fs::read(home.path("low.png")).unwrap().starts_with(b"\x89PNG"));
+    assert_eq!(read(&[]).err, "note: the answer has a picture; --png FILE keeps it.\n");
+    let none = home.play(&["call", "song_read", "--song", "small", "--png", "none.png"]);
+    assert_eq!((none.code, none.err.as_str()), (0, "note: the answer has no picture, so --png wrote nothing.\n"));
+    assert!(!home.path("none.png").exists());
+}
