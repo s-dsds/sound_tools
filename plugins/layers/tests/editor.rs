@@ -199,8 +199,8 @@ fn a_sound_added_while_the_files_are_listed_is_shown_in_their_place() {
     std::fs::create_dir_all(&folder.0).unwrap();
     let core = sine();
     let dir = folder.0.clone();
-    let mut script = vec![to(167.0, 556.0), Press, Release, Wait, Act::Key(Key::Down), Wait, Act::Key(Key::Enter), Wait, Wait];
-    // Over the list this would do nothing.
+    let mut script = vec![to(167.0, 556.0), Press, Release, Wait, to(167.0, 524.0), Wait, Press, Release, Wait, Wait];
+    // Over the list of files this would do nothing.
     script.extend(drag(&[(400.0, WAVE_Y), (500.0, WAVE_Y), (600.0, WAVE_Y)]));
     let show = move |e: &mut Editor| {
         e.show_tool(Tool::Loop);
