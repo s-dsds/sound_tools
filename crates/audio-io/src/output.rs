@@ -4,7 +4,7 @@ use crate::backend;
 use crate::block::Block;
 use crate::error::Error;
 use crate::format::SampleFormat;
-use crate::pump::{Pump, Shared, PANICKED};
+use crate::pump::{Card, Pump, Shared, PANICKED};
 use crate::schedule::{self, Scheduling};
 use crate::stats::Stats;
 use std::sync::atomic::Ordering;
@@ -95,8 +95,11 @@ impl Output {
     pub fn start(config: OutputConfig, callback: impl FnMut(&mut Block) + Send + 'static) -> Result<Self, Error> {
         config.check()?;
         let (card, negotiated) = backend::open(&config)?;
+        Self::play(card, negotiated, Box::new(callback))
+    }
+
+    fn play(card: impl Card + Send + 'static, negotiated: Negotiated, mut callback: Callback) -> Result<Self, Error> {
         let shared = Arc::new(Shared::default());
-        let mut callback: Callback = Box::new(callback);
         let (report, reported) = mpsc::sync_channel(1);
         let theirs = Arc::clone(&shared);
         let work = move || {
@@ -136,11 +139,12 @@ impl Output {
         self.shared.meter.reset_peak();
     }
 
-    /// Why the output ended by itself, if it has: the device is gone, or the callback panicked.
+    /// Why the output ended by itself, if it has: the device is gone or stuck, or the callback panicked.
     pub fn failure(&self) -> Option<Error> {
         match self.shared.failure.load(Ordering::Acquire) {
             0 => None,
             PANICKED => Some(Error::CallbackPanicked),
+            libc::ETIMEDOUT => Some(Error::Stuck),
             code => Some(Error::Device { action: "play", code, text: backend::explain(code) }),
         }
     }
@@ -166,5 +170,53 @@ impl Drop for MarkPanic<'_> {
         if std::thread::panicking() {
             self.0.failure.store(PANICKED, Ordering::Release);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    /// Never has room and never says why. Its clock runs a thousand times too fast.
+    struct Stuck(u64);
+
+    impl Card for Stuck {
+        fn room(&mut self) -> Result<usize, i32> {
+            Ok(0)
+        }
+
+        fn wait(&mut self) -> Result<bool, i32> {
+            std::thread::sleep(Duration::from_micros(100));
+            self.0 += 100_000_000;
+            Ok(false)
+        }
+
+        fn write(&mut self, _frames: &[u8]) -> Result<usize, i32> {
+            Err(libc::EAGAIN)
+        }
+
+        fn recover(&mut self, code: i32) -> Result<(), i32> {
+            Err(code)
+        }
+
+        fn nap(&mut self, _ns: u64) {}
+
+        fn now(&mut self) -> u64 {
+            self.0
+        }
+    }
+
+    #[test]
+    fn an_output_whose_device_is_stuck_ends_and_says_so() {
+        let format = SampleFormat::F32;
+        let spec = Negotiated { sample_rate: 48_000, channels: 2, period_frames: 256, buffer_frames: 768, format };
+        let output = Output::play(Stuck(0), spec, Box::new(|_| ())).unwrap();
+        let end = Instant::now() + Duration::from_secs(60);
+        while output.failure().is_none() {
+            assert!(Instant::now() < end, "it is never given up");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert_eq!(output.failure(), Some(Error::Stuck));
     }
 }

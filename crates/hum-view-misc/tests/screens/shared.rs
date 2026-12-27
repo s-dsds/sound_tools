@@ -130,7 +130,7 @@ fn a_frame_of_each_screen_costs_a_few_screens_of_text() {
     let mut screen = Screen::new(1600, 1000);
     let (song, status, session) = (band(), Status::default(), Session::default());
     let top = Top { view: "Song", song: &song, name: &song.title, dirty: true, status: &status, session: &session, level: (0.1, 0.1) };
-    let line = fastest(|| top_line(&mut screen, &Theme::AMBER, Cells::new(0, 0, 200, 1), &top));
+    let line = fastest(|| drop(top_line(&mut screen, &Theme::AMBER, Cells::new(0, 0, 200, 1), &top)));
     println!("top line: {line:.3} ms");
 }
 

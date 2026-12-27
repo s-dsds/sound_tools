@@ -33,7 +33,9 @@ can do, "with conversions" any rate. Below the line stands all else that the sys
 ways to the same cards. Enter opens a card. The screen says which one is open, at what rate, with blocks of how many
 frames, and how many gaps there were in the sound since then; if there are any, take larger blocks. A card that does
 not open leaves its reason there, and the one before goes on. If the card of the last time cannot be opened at the
-start, Hum says so in its last line and works without sound. After `--no-audio` no card is open until you open one.
+start, Hum says so in its last line and works without sound. If the card stops while it is open, because it was pulled
+out or has taken no sound for some seconds, the song stops and the last line says why; Enter on a card in the list
+opens it again. After `--no-audio` no card is open until you open one.
 
 A song is one file, `NAME.hum`, and the folder `NAME-samples` beside it with the sounds it uses. A folder of its own with
 the file `song.hum` and the folder `samples` is as good. Without a name Hum opens the song you had last. If the window is ever lost while a song has
@@ -74,6 +76,14 @@ Notes are typed on two rows of keys, by their place and not by what is printed o
 `Q 2 W 3 E R` ... the next one up. With the cursor on a note, these keys write; elsewhere digits and letters write the
 field under the cursor.
 
+The octave, the step and the instrument in hand stand in the top line of the window, beside the marks Rec and Follow. The
+mouse works there on every screen: the wheel turns the octave and the step, a click switches Rec and Follow, a click on
+the instrument shows the list of them. Where a column hides its instrument numbers (Alt+H), a `*` behind a note says that
+another instrument than the track's plays it.
+
+In a small window the names in the top line get shorter and then go. Where there is no room left for the octave, the step
+and the instrument, the line over the rows of the pattern editor shows them, as far as they fit.
+
 The key in the middle is C-5 here, as in the old trackers. Plugins' own windows usually write it C4: a key has there an
 octave number that is one lower. The sampler's keyboard shows the number of the key
 under the pointer as well, 60 for this one.
@@ -99,7 +109,8 @@ one plays meanwhile.
 | Ctrl+T | Add a track |
 | Ctrl+Shift+N, Ctrl+Shift+P | Add a note column, a parameter column |
 | Alt+H, Alt+T | Which parts of a column are shown; fold the track |
-| Ctrl+R | Render to a sample |
+| Ctrl+R, Ctrl+Shift+R | Render the pattern to a sample, to a file |
+| Ctrl+P, then Ctrl+R or Ctrl+Shift+R | Render the pattern marked in the list, without opening it: to a sample, to a file |
 | Alt+R | Rec: write what is played into the pattern, see [MIDI keyboards](#midi-keyboards) |
 
 ### Machines and cables (F4)
@@ -170,6 +181,9 @@ shown, or cut. Behind the last slice or a loop it is cut unless you choose other
 Lanes hold pattern clips, pieces of recordings, and envelopes for any parameter. F11 again turns the same lanes on their
 side: time runs down as in a tracker, or to the right.
 
+A click on the line of an envelope makes a point there, a point is moved by pulling it, and the right button on a point
+removes it. The line at the bottom says the value while the point is held.
+
 | Key | |
 |---|---|
 | P, N | Put a pattern here from a list; a new pattern here |
@@ -193,7 +207,8 @@ click switches one off, and it stays off the next time. Other programs find Hum 
 What is played goes to the instrument in hand, with its velocity. Pitch bend, controllers, the pedal and pressure go to the
 same plugin, which does with them what it does; Hum itself does not tie a knob to a controller. To send a keyboard elsewhere,
 add a "MIDI in" machine (F4, Insert) and draw a notes cable from it to an instrument or a note hub: then its notes go there
-and no longer to the instrument in hand. In the panel it can be told to listen to one device only.
+and no longer to the instrument in hand. In the panel it can be told to listen to one device only. Notes that are held
+while a sound card is opened, or opened anew with other blocks, end there; what is played while none is open is not heard.
 
 With Rec on (Alt+R) the pattern editor writes down what is played:
 
@@ -208,7 +223,8 @@ With Rec on (Alt+R) the pattern editor writes down what is played:
 A pattern becomes a sample with Ctrl+R in the pattern editor. The arrangement renders a clip (Ctrl+R), its pattern alone
 (Shift+R) or the marked range (Alt+R) to a sample; its menu has the same for files, and for the whole song. Rendering
 does not need the sound card and does not wait for the time to pass. While it goes on, the last line shows how far it
-is, and Esc gives it up.
+is, and Esc gives it up. The whole song is offered its title as the name of the file; when the file is done, the last
+line says where it is.
 
 To record what one machine or cable gives, select it on the machine screen and press Ctrl+Shift+R; the same keys stop.
 Leaving Hum, a new song and opening another one end a recording as well: it is a sample of the song then, and the usual

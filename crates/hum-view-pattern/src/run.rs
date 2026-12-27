@@ -3,9 +3,9 @@
 use crate::commands::Command;
 use crate::popup::Popup;
 use crate::PatternView;
-use hum_link::Play;
-use hum_song::Note;
-use hum_ui::{Ctx, Deed, RenderTo, RenderWhat, Session};
+use hum_link::{Play, Point};
+use hum_song::{Note, PatternId};
+use hum_ui::{Action, Ctx, Deed, FileRequest, RenderTo, RenderWhat, Session};
 
 impl PatternView {
     pub(crate) fn run(&mut self, ctx: &mut Ctx, command: Command) {
@@ -54,15 +54,24 @@ impl PatternView {
             Stop => ctx.link().stop(),
             PlayRow => self.play_row(ctx),
             PlayNote => self.play_note(ctx),
-            Render => {
-                let Some((song, id)) = self.open(ctx) else { return };
-                let name = song.pattern(id).map_or(String::new(), |pattern| pattern.name.clone());
-                let (what, to) = (RenderWhat::Pattern(id), RenderTo::Sample(name));
-                ctx.perform(Deed::Render { what, point: hum_link::Point::Master, to, tail: 0.0 });
+            Render | RenderFile => {
+                let Some((_, id)) = self.open(ctx) else { return };
+                self.render(ctx, id, command == RenderFile);
             }
             SmallRows => self.small = !self.small,
             Menu => self.popup = Some(Popup::menu(None)),
             _ => self.shape(ctx, command),
+        }
+    }
+
+    /// To a new sample of the pattern's name, or to a file that the user is asked for.
+    pub(crate) fn render(&self, ctx: &mut Ctx, id: PatternId, to_file: bool) {
+        let name = ctx.song().pattern(id).map_or(String::new(), |pattern| pattern.name.clone());
+        let (what, point, tail) = (RenderWhat::Pattern(id), Point::Master, 0.0);
+        if to_file {
+            ctx.act(Action::Ask(FileRequest::RenderFile { what, point, tail }));
+        } else {
+            ctx.perform(Deed::Render { what, point, to: RenderTo::Sample(name), tail });
         }
     }
 

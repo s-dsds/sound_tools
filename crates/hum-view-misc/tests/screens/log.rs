@@ -5,7 +5,7 @@ use hum_link::Status;
 use hum_screen::input::{Key, MouseEvent};
 use hum_screen::{Cells, Screen, Theme};
 use hum_ui::{Action, Harness, HelpLine, Session, View};
-use hum_view_misc::{status_line, top_line, HelpView, MessagesView, Top};
+use hum_view_misc::{status_line, top_line, HelpView, MessagesView, Top, TopSpot};
 
 fn help() -> Harness<HelpView> {
     let mut view = HelpView::new();
@@ -169,6 +169,20 @@ fn the_top_line_says_everything_about_the_song_and_where_it_plays() {
 }
 
 #[test]
+fn the_top_line_answers_where_its_marks_stand_for_the_mouse() {
+    for cols in [200, 128, 90] {
+        let mut screen = Screen::new(cols * 8, 48);
+        let (song, status, session) = (band(), Status { running: true, ..Status::default() }, Session::default());
+        let top = Top { view: "Pattern", song: &song, name: &song.title, dirty: false, status: &status, session: &session, level: (0.0, 0.0) };
+        let spots = top_line(&mut screen, &Theme::AMBER, Cells::new(0, 0, cols, 1), &top);
+        for (spot, word) in [(TopSpot::Record, "● Rec"), (TopSpot::Follow, "Follow")] {
+            let at = spots.iter().find(|(_, other)| *other == spot).map(|(cells, _)| (cells.col, cells.row));
+            assert_eq!(at, screen.find(word), "{word} in {cols} columns");
+        }
+    }
+}
+
+#[test]
 fn a_pattern_on_its_own_is_told_from_the_song() {
     let (_, text) = line(200, |status, _, _| {
         (status.playing, status.beat, status.pattern) = (true, 40.0, Some((hum_song::PatternId(50), 6.4)));
@@ -180,6 +194,14 @@ fn a_pattern_on_its_own_is_told_from_the_song() {
 fn nothing_in_the_top_line_moves_while_the_song_plays() {
     let at = |beat| line(200, |status, _, _| (status.playing, status.beat) = (true, beat)).1.find("Tempo");
     assert_eq!(at(0.0), at(3999.75));
+}
+
+#[test]
+fn a_smaller_window_has_shorter_words_for_the_numbers_that_say_nothing_alone() {
+    let (_, text) = line(128, |_, session, _| (session.instrument, session.octave, session.step) = (3, 5, 2));
+    for words in ["Pattern", "Oct 5", "Step 2", "03 Growl", "● Rec", "Follow"] {
+        assert!(text.contains(words), "{words}\n{text}");
+    }
 }
 
 #[test]
