@@ -19,6 +19,7 @@ impl PatternView {
             PickUp => self.pick_up(ctx),
             Mask => self.switch_mask(ctx),
             Glide => self.switch_glide(ctx),
+            Present => self.write_present(ctx),
             InsertRow(span) => self.shift_rows(ctx, span, true),
             DeleteRow(span) => self.shift_rows(ctx, span, false),
             Back | NextTrack | PreviousTrack | Beside(_) | Bar(_) | FirstRow | LastRow | Home | End | Row(_) => self.go(ctx, command),

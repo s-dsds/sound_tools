@@ -5,7 +5,7 @@ use crate::playing::{lane_of, pattern_on, row_and_delay, row_at};
 use crate::PatternView;
 use hum_link::Happened;
 use hum_screen::input::{Key, KeyEvent, Physical};
-use hum_song::{Column, Note, Pattern, PatternId, Place};
+use hum_song::{Column, Note, ParamTarget, Pattern, PatternId, Place};
 use hum_ui::{Ctx, Held};
 
 /// A row that was played from the menu has no key that comes up: it rings this long, in seconds.
@@ -236,8 +236,30 @@ impl PatternView {
                     self.record_end(ctx, instrument, key, Some(beat));
                 }
             }
+            Happened::ParamMoved { target, plain } if ctx.session.record => self.record_move(ctx, target, plain),
             _ => {}
         }
+    }
+
+    /// A knob was moved: its value goes into the row that plays, or to the cursor while the song stands, if the
+    /// pattern has a column for it.
+    fn record_move(&mut self, ctx: &mut Ctx, target: ParamTarget, plain: f64) {
+        let live = self.live(ctx, None);
+        let Some((song, id)) = self.open(ctx) else { return };
+        let (Some(pattern), Ok(param)) = (song.pattern(id), song.target(target)) else { return };
+        let is_for = |&(track, column): &(usize, usize)| {
+            matches!(&pattern.tracks[track].columns[column], Column::Param(param) if param.target == target)
+        };
+        let here = Some((self.cursor.track, self.cursor.column)).filter(|_| self.cursor.on(pattern).is_some()).filter(is_for);
+        let place = match live {
+            Some((row, _)) => here.or_else(|| pattern.places().into_iter().find(is_for)).map(|place| (place, row)),
+            None if ctx.link().status().playing => None,
+            None => here.map(|place| (place, self.cursor.row)),
+        };
+        let Some(((track, column), row)) = place else { return };
+        let share = param.normalized(plain);
+        let edit = |pattern: &mut Pattern| crate::typing::set_share(pattern, Place { track, column, row }, share);
+        ctx.edit_more("Record values", |song| song.edit_pattern(id, edit).map_err(|why| why.to_string()));
     }
 
     /// Goes along with the song: when the lane that played this pattern goes on to another one, so does the view.

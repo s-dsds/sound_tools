@@ -7,6 +7,7 @@ mod mouse;
 mod playing;
 mod shaping;
 mod typing;
+mod work;
 
 use crate::cursor::Cursor;
 use crate::fields::Stop;
