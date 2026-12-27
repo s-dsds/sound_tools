@@ -112,6 +112,7 @@ impl PatternView {
         let Some(popup) = self.popup.take() else { return };
         match popup {
             Popup::Menu(menu) => self.menu_key(ctx, menu, event),
+            Popup::List(list) if self.renders_from(ctx, &list, event) => self.popup = Some(Popup::List(list)),
             Popup::List(mut list) => match list.list.key(event) {
                 Reply::Chosen(index) => self.chosen(ctx, list.choices, index),
                 Reply::Cancelled => {}
@@ -129,6 +130,22 @@ impl PatternView {
             },
             Popup::Parts(parts) => self.parts_key(ctx, parts, event),
         }
+    }
+
+    /// In the list of patterns the keys that render mean the marked one.
+    fn renders_from(&mut self, ctx: &mut Ctx, list: &ListBox, event: &KeyEvent) -> bool {
+        let Choices::Pattern(ids) = &list.choices else { return false };
+        let to_file = match self.keys.find(event, self.cursor.stop) {
+            Some(Command::Render) => false,
+            Some(Command::RenderFile) => true,
+            _ => return false,
+        };
+        if let Some(id) = list.list.selected().and_then(|index| ids.get(index)).copied().filter(|_| event.down) {
+            self.render(ctx, id, to_file);
+            // The question for the file is another screen: the list is there again after it.
+            self.list_again = to_file.then_some(id);
+        }
+        true
     }
 
     pub(crate) fn popup_mouse(&mut self, ctx: &mut Ctx, event: &MouseEvent) {
@@ -338,13 +355,13 @@ impl PatternView {
         self.popup = Some(Popup::Delete(Prompt::new("Delete pattern", &message, &["Delete", "Cancel"]), id));
     }
 
-    pub(crate) fn ask_pattern(&mut self, ctx: &Ctx) {
+    pub(crate) fn ask_pattern(&mut self, ctx: &Ctx, marked: Option<PatternId>) {
         let song = ctx.song();
         let line = |(index, pattern): (usize, &std::sync::Arc<Pattern>)| {
             ListItem::new(format!("{index:02X}  {}", pattern.name), format!("{} rows", pattern.rows))
         };
         let items = song.patterns.iter().enumerate().map(line).collect();
-        let at = song.patterns.iter().position(|pattern| Some(pattern.id) == ctx.session.pattern).unwrap_or(0);
+        let at = song.patterns.iter().position(|pattern| Some(pattern.id) == marked).unwrap_or(0);
         let ids = song.patterns.iter().map(|pattern| pattern.id).collect();
         self.popup = Some(Popup::list("Patterns", items, at, Choices::Pattern(ids)));
     }
@@ -457,8 +474,14 @@ impl ListBox {
     fn draw(&mut self, screen: &mut Screen, theme: &Theme) {
         screen.fill_rect(screen.area(), Color::BLACK.alpha(120));
         let rows = (self.list.items().len() as i32).clamp(1, (screen.rows() - 10).max(1));
-        let cells = screen.cells().centered(64, rows + 6);
+        let renders = i32::from(matches!(self.choices, Choices::Pattern(_)));
+        let cells = screen.cells().centered(64, rows + renders + 6);
         let inside = panel(screen, theme, cells, &self.title, true).inset_xy(2, 1);
+        let (inside, below) = inside.split_bottom(renders);
+        if renders > 0 {
+            let keys = "Render: Ctrl+R to a sample, Ctrl+Shift+R to a file";
+            screen.print_in(below, hum_screen::Align::Left, keys, theme.dim, theme.panel);
+        }
         let (list, hint) = inside.split_bottom(1);
         self.list.draw(screen, theme, list.split_bottom(1).0, true);
         let typed = self.list.typed();
