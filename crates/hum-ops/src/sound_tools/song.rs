@@ -55,6 +55,10 @@ pub(super) fn whole_path(ws: &Workspace, path: &str) -> Result<PathBuf, String> 
 pub(super) fn open_run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
     let args = Args::new(arguments, &["path", "discard"])?;
     let path = args.text("path")?.filter(|path| !path.is_empty()).map(|path| whole_path(ws, path)).transpose()?;
+    if ws.link().status().recording.is_some() {
+        let why = "it is part of no song before it is stopped, and the open song is to have it";
+        return Err(format!("A recording is running: {why}. Whoever records stops it on the machine screen (Ctrl+Shift+R). Then call again."));
+    }
     if ws.is_dirty() && args.flag("discard")? != Some(true) {
         let title = short(&ws.song().title);
         return Err(format!("The open song \"{title}\" has changes that are not saved. Save it with song_save, or call again with \"discard\": true."));

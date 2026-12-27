@@ -163,6 +163,8 @@ does not need the sound card and does not wait for the time to pass. While it go
 is, and Esc gives it up.
 
 To record what one machine or cable gives, select it on the machine screen and press Ctrl+Shift+R; the same keys stop.
+Leaving Hum, a new song and opening another one end a recording as well: it is a sample of the song then, and the usual
+question about changes that were not saved comes after it. An assistant cannot open another song while you record.
 
 ## Assistants
 
