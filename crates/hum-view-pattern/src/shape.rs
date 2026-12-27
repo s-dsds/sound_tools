@@ -282,12 +282,20 @@ impl PatternView {
         let Some(mut new) = columns.get(here.column).and_then(shown).or_else(|| columns.iter().find_map(shown)) else {
             return ctx.say("Only a column of notes has parts to show and hide");
         };
+        let switch = |is_on: &mut bool| {
+            *is_on = !*is_on;
+            !*is_on
+        };
+        // Whether it was shown until now; of effects two are the most.
         let on = match part {
-            Part::Instrument => std::mem::replace(&mut new.instrument, !new.instrument),
-            Part::Volume => std::mem::replace(&mut new.volume, !new.volume),
-            Part::Pan => std::mem::replace(&mut new.pan, !new.pan),
-            Part::Delay => std::mem::replace(&mut new.delay, !new.delay),
-            Part::Effects => std::mem::replace(&mut new.effects, (new.effects + 1) % 3) == 2,
+            Part::Instrument => switch(&mut new.instrument),
+            Part::Volume => switch(&mut new.volume),
+            Part::Pan => switch(&mut new.pan),
+            Part::Delay => switch(&mut new.delay),
+            Part::Effects => {
+                new.effects = (new.effects + 1) % 3;
+                new.effects == 0
+            }
         };
         let label = format!("{} {}", if on { "Hide" } else { "Show" }, part.name());
         self.change(ctx, &label, |pattern| {
