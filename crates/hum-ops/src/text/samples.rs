@@ -18,6 +18,8 @@ pub fn rich() -> Song {
     let hub = b.song.add_machine("Hub", MachineKind::NoteHub, (1, 2)).unwrap();
     let keys = b.song.add_machine("Keyboard", MachineKind::MidiIn(MidiSource::Device("My Keys".into())), (0, 0)).unwrap();
     b.song.add_machine("Any", MachineKind::MidiIn(MidiSource::All), (0, 1)).unwrap();
+    // Somebody has put them there.
+    b.song.move_machine(knobs, (-3, 8)).unwrap();
     b.song.machine_mut(knobs).unwrap().params[0].name = "Filter & Co".into();
     b.song.machine_mut(knobs).unwrap().params[0].value = 0.3;
     b.song.machine_mut(room).unwrap().bypassed = true;

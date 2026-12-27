@@ -77,6 +77,8 @@ pub enum Deed {
     RecordStart(Point),
     /// Ends it; the recording becomes a sample.
     RecordStop,
+    /// Puts all boxes of the machine view in order. From then on the layout keeps them so, until one is moved by hand.
+    Tidy,
 }
 
 /// Carries a deed out. Gives a line for the status bar. `progress` gets 0 to 1 during long work and returns false
@@ -100,6 +102,10 @@ pub fn perform(ws: &mut Workspace, deed: Deed, progress: &mut dyn FnMut(f32) -> 
         Deed::Render { what, point, to, tail } => render::perform(ws, &what, point, &to, tail, progress),
         Deed::RecordStart(point) => record::start(ws, point),
         Deed::RecordStop => record::stop(ws),
+        Deed::Tidy => {
+            ws.edit("Put the boxes in order", |song| Ok(song.tidy_up()))?;
+            Ok("The boxes are in order.".to_owned())
+        }
     }
 }
 

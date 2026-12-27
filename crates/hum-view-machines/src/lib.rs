@@ -59,6 +59,8 @@ pub struct MachinesView {
     line: i32,
     /// The boxes have been brought into sight once.
     placed: bool,
+    /// The song that was drawn last, by its revision, and whether all of its boxes were in sight.
+    drawn: (u64, bool),
     focus: Zone,
     panel: Panel,
     popup: Option<Popup>,
@@ -163,6 +165,11 @@ impl View for MachinesView {
             self.placed = true;
             self.show_all(&song);
         }
+        // The layout moves boxes when machines come and go. If one saw all of them, one goes on seeing all.
+        if song.tidy && self.drawn.1 && self.drawn.0 != ctx.ws.revision() && !self.plane.holds(&song) {
+            self.show_all(&song);
+        }
+        self.drawn = (ctx.ws.revision(), self.plane.holds(&song));
         self.watch(ctx, &song, selected);
 
         self.draw_plane(ctx, screen, &song, selected);

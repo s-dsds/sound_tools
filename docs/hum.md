@@ -106,7 +106,7 @@ side shows what is selected: the parameters of a machine, or for a cable its set
 | Tab | To the panel and back. There: Up, Down to a line, Left, Right to change it |
 | Ctrl+Shift+R | Record what passes the box or the cable; again: stop |
 | Delete, Ctrl+Delete | Delete; take an effect out and join its cables |
-| Alt+T | Put the boxes in order |
+| Alt+T | Put all boxes in order, from the sources at the left to the master at the right. They are kept so when machines or cables come and go, until you move a box by hand |
 
 With the mouse: drag a box to move it, drag its edge to connect it, drag the arrow on a sound cable for its gain,
 double-click a box for the plugin's own window. While a plugin's window is in front, the note keys play that plugin, and

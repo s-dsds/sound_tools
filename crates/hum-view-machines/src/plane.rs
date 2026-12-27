@@ -1,7 +1,7 @@
 //! The plane the boxes stand on: where each box and cable is in pixels, and what is under the pointer.
 
 use hum_screen::{Cells, Font, Rect};
-use hum_song::{Cable, CableId, CableKind, Machine, MachineId, Song};
+use hum_song::{Cable, CableId, Machine, MachineId, Song};
 
 /// How far from its line a cable still takes a click, in pixels.
 const REACH: f32 = 6.0;
@@ -64,7 +64,7 @@ impl Wire {
 
 impl Plane {
     /// Boxes are measured in units of the plane: cells of the tall font when it is shown large.
-    pub const BOX: (i32, i32) = (18, 4);
+    pub const BOX: (i32, i32) = hum_song::BOX;
 
     pub fn font(&self) -> Font {
         if self.small { Font::Dense } else { Font::Tall }
@@ -241,50 +241,6 @@ pub fn free_place(song: &Song, wanted: (i32, i32)) -> (i32, i32) {
     (0..64).flat_map(ring).map(step).find(|place| free(*place)).unwrap_or(wanted)
 }
 
-/// Puts every box in a row by how many cables lie between it and the master, sources on top; within a row the boxes
-/// stand over what they lead to.
-pub fn tidy(song: &Song) -> Vec<(MachineId, (i32, i32))> {
-    let master = song.master().id;
-    let mut depth: Vec<(MachineId, i32)> = song.machines.iter().map(|m| (m.id, 0)).collect();
-    let at = |depth: &[(MachineId, i32)], id: MachineId| depth.iter().find(|(m, _)| *m == id).map_or(0, |(_, d)| *d);
-    // Control cables may run in circles: as many rounds as there are machines are enough for all others.
-    for _ in 0..song.machines.len() {
-        let mut moved = false;
-        for cable in song.cables.iter().filter(|c| c.from != c.to && c.from != master) {
-            let wanted = at(&depth, cable.to) + 1;
-            let control = matches!(cable.kind, CableKind::Control { .. });
-            if let Some(entry) = depth.iter_mut().find(|(m, d)| *m == cable.from && *d < wanted && (!control || wanted < 12)) {
-                entry.1 = wanted;
-                moved = true;
-            }
-        }
-        if !moved {
-            break;
-        }
-    }
-    // What leads nowhere stands beside the master's row, not on it.
-    for (id, depth) in depth.iter_mut().filter(|(id, depth)| *depth == 0 && *id != master) {
-        *depth = if song.cables.iter().any(|c| c.to == *id) { 1 } else { 2 };
-    }
-    let deepest = depth.iter().map(|(_, d)| *d).max().unwrap_or(0);
-    let step = (Plane::BOX.0 + 4, Plane::BOX.1 + 5);
-    let mut placed: Vec<(MachineId, (i32, i32))> = Vec::new();
-    for level in 0..=deepest {
-        let mut row: Vec<(f32, MachineId)> = Vec::new();
-        for (id, _) in depth.iter().filter(|(_, d)| *d == level) {
-            let below: Vec<f32> = song.cables.iter().filter(|c| c.from == *id).filter_map(|c| {
-                placed.iter().find(|(m, _)| *m == c.to).map(|(_, place)| place.0 as f32)
-            }).collect();
-            let over = if below.is_empty() { f32::MAX } else { below.iter().sum::<f32>() / below.len() as f32 };
-            row.push((over, *id));
-        }
-        row.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let left = -((row.len() as i32 - 1) * step.0) / 2;
-        placed.extend(row.iter().enumerate().map(|(i, (_, id))| (*id, (left + i as i32 * step.0, -level * step.1))));
-    }
-    placed
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -381,22 +337,6 @@ mod tests {
             let outline = plane.outline((24, 16));
             let (col, row) = plane.place_at(outline.x + 1, outline.y + 1);
             assert!((col - 24).abs() <= 1 && row == 16, "{small}: {col} {row}");
-        }
-    }
-
-    #[test]
-    fn tidying_puts_sources_over_what_they_lead_to_and_no_box_on_another() {
-        let (mut song, [master, tape, ..]) = song();
-        song.connect(tape, master, graph::plain_audio()).unwrap();
-        for (id, place) in tidy(&song) {
-            song.machine_mut(id).unwrap().place = place;
-        }
-        let place = |id| song.machine(id).unwrap().place;
-        assert!(place(tape).1 < place(master).1);
-        for (i, a) in song.machines.iter().enumerate() {
-            for b in &song.machines[..i] {
-                assert!((a.place.0 - b.place.0).abs() >= 18 || (a.place.1 - b.place.1).abs() >= 4, "{} on {}", a.name, b.name);
-            }
         }
     }
 }

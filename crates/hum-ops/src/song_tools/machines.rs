@@ -95,7 +95,7 @@ fn shared_properties() -> Value {
         "sound": {"type": "string", "description": "A sound (preset) of the plugin by its name, \"Name\" or \"Group/Name\"; machine_read lists them"},
         "params": {"type": "object", "additionalProperties": {"type": ["string", "number", "boolean"]}, "description": "Parameters by name, in their own unit: {\"Cutoff\": \"800 Hz\", \"Mix\": \"35%\", \"Wave\": \"Saw\"}. Set on top of the sound"},
         "instrument": {"type": "string", "description": "Its number in patterns, two hex digits. New machines get the next free one"},
-        "at": {"type": "string", "description": "Place in the machine view: \"x,y\". Found by itself if left out"},
+        "at": {"type": "string", "description": "Place in the machine view: \"x,y\". Best left out: the boxes are kept in order by themselves until one gets a place by hand"},
         "muted": {"type": "boolean"},
         "bypassed": {"type": "boolean", "description": "Sound goes through unchanged"},
         "knobs": {"type": "string", "description": "Names for the knobs of a macro: \"Filter, Dirt, Space\""}

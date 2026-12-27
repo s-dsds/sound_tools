@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! song "Night Bus" bpm=172 lpb=4 volume=-3dB
-//! machine Bass type=Growl at=-52,0 ins=01 Cutoff=800Hz
+//! machine Bass type=Growl ins=01 Cutoff=800Hz
 //! cable Bass -> Master gain=-6dB
 //! pattern Riff rows=64
 //! row: Bass
@@ -87,7 +87,10 @@ pub fn machine_line(song: &Song, voice: &mut dyn Voice, plugins: &[PluginChoice]
     if let MachineKind::MidiIn(MidiSource::Device(device)) = &machine.kind {
         line.push_str(&format!(" device={}", in_quotes(device)));
     }
-    line.push_str(&format!(" at={},{}", machine.place.0, machine.place.1));
+    // The layout finds its own places again; those of a person have to be said.
+    if !song.tidy {
+        line.push_str(&format!(" at={},{}", machine.place.0, machine.place.1));
+    }
     if !machine.ports.note_in.is_empty() {
         let plain = song.instruments.iter().find(|instrument| instrument.machine == machine.id && is_plain(song, machine, instrument));
         line.push_str(&plain.map_or(" ins=none".to_owned(), |instrument| format!(" ins={:02X}", instrument.number)));

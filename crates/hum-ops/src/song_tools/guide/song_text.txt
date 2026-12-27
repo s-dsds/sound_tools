@@ -45,7 +45,7 @@ machine   NAME type=TYPE and any of:
                                                  (type, name, at, ins, muted, gain, pan, to, sound ...) it stands in quotes
             to="Master gain=-6dB, Echo"          its cables, with their settings. A machine without a cable is not heard
             ins=02 | ins=none                    its instrument number; without it, it gets the next free one
-            muted, bypassed, at=x,y              place in the machine view, which is found by itself
+            muted, bypassed, at=x,y              place in the machine view; leave it out: they are kept in order
             knobs="Filter, Dirt"                 names of a macro's eight knobs
             device="NAME"                        for midi_in
           TYPE is the name or id of a plugin (machine_types), or macro, note_hub, midi_in, tape.
