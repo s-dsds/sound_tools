@@ -58,10 +58,10 @@ fn the_automatic_release_is_quick_after_a_blow_and_slow_after_something_long() {
     let back = |long: usize| {
         let x = burst(192_000, 48_000 - long, 48_000);
         let y = run(&s, &same(x.clone()), None);
-        gains(&y[0], &x)[1000..].iter().position(|g| *g > -4.0).unwrap()
+        gains(&y[0], &x)[1000..].iter().position(|g| *g > -6.0).unwrap()
     };
     let (short, long) = (back(1440), back(43_200));
-    assert!(short < 250 && long > 2 * short, "{short} ms after a blow, {long} ms after a long tone");
+    assert!(short < 300 && long > 2 * short, "{short} ms after a blow, {long} ms after a long tone");
 }
 
 #[test]

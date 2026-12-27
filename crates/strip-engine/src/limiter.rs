@@ -19,8 +19,8 @@ const SPARE: f64 = 0.1;
 /// is learnt (seconds), and how many times longer than the release it takes to be forgotten. This is what
 /// keeps a bass from being bent at every one of its waves.
 const HABIT: f64 = 0.95;
-const LEARN: f64 = 0.15;
-const FORGET: f64 = 16.0;
+const LEARN: f64 = 0.1;
+const FORGET: f64 = 8.0;
 const NOTHING: f64 = 1e-4;
 /// One, in the whole numbers the averages are made of: they add up without ever drifting.
 const ONE: f64 = (1u64 << 40) as f64;

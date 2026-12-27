@@ -20,7 +20,7 @@ const LOUD: f64 = -9.0;
 /// The automatic release: how much of the usual reduction it falls back to quickly, how fast that usual
 /// amount is learnt (seconds), and how many times longer than the release it takes to be forgotten.
 const HABIT: f64 = 0.75;
-const LEARN: f64 = 0.25;
+const LEARN: f64 = 0.5;
 const FORGET: f64 = 6.0;
 /// Reductions below this are none.
 const NOTHING: f64 = 1e-5;
