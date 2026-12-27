@@ -24,8 +24,8 @@ pub(crate) enum Order {
     /// A parameter moved by hand or by an edit; control cables follow. Without `itself` only they do: the plugin moved
     /// the parameter and has its value already.
     Set { target: ParamTarget, value: f64, itself: bool },
-    /// Straight to a machine, for what is played by hand.
-    Send { machine: MachineId, kind: EventKind },
+    /// Straight to a machine. `live` for what is played by hand.
+    Send { machine: MachineId, kind: EventKind, live: bool },
     /// Where a cable's fader stands while no envelope moves it.
     Fader { cable: hum_song::CableId, gain: f32 },
     /// All that sounds ends at once.

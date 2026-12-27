@@ -59,6 +59,18 @@ fn run(args: &Args) -> Result<(), Stop> {
     call.extend([("format".into(), json!(format)), ("file".into(), json!(file)), ("overwrite".into(), json!(true))]);
 
     let mut open = pieces::workspace(args, Some(&song), &folder, rate)?;
+    let song = open.ws.song();
+    let is_pattern = |name: &str| song.patterns.iter().any(|pattern| pattern.name.eq_ignore_ascii_case(name.trim()));
+    match args.value("--pattern").map(|name| name.to_string_lossy()) {
+        // The tool would take the name of a machine as well, and render the whole song there.
+        Some(name) if !is_pattern(&name) => {
+            let names = song.patterns.iter().map(|pattern| pattern.name.as_str()).collect::<Vec<_>>().join(", ");
+            return Err(Stop::Failed(format!("the song has no pattern \"{name}\". Its patterns are: {names}.")));
+        }
+        // It would take the pattern for the song.
+        None if is_pattern("song") => _ = call.insert("what".into(), song.master().name.as_str().into()),
+        _ => {}
+    }
     let answer = Toolbox::new().call(&mut open.ws, "render", &Value::Object(call));
     pieces::tell_news(&mut open.ws);
     match answer.is_error {

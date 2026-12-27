@@ -152,7 +152,7 @@ impl Playback {
                     machines.except = (!itself).then_some(target);
                     self.player.set_param(target, value, &mut machines);
                 }
-                Order::Send { machine, kind } => machines.event(machine, Event { frame: 0, live: true, kind }),
+                Order::Send { machine, kind, live } => machines.event(machine, Event { frame: 0, live, kind }),
                 Order::Fader { cable, gain } => machines.cable_gain(cable, 0, gain),
                 Order::Hush => self.graph.reset(),
             }
