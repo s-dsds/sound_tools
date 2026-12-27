@@ -94,7 +94,11 @@ impl ArrangeView {
                         return self.run(ctx, cmd);
                     }
                 }
-                let reply = menus.group.as_mut().unwrap_or(&mut menus.main).key(event);
+                // Some commands have these keys themselves. In a menu they belong to the menu, whose widget looks at
+                // the keys of its commands first, but only with the modifiers these have.
+                let moves = matches!(event.key, Key::Up | Key::Down | Key::Home | Key::End | Key::Enter);
+                let mods = if moves && event.mods == Mods::NONE { Mods::CTRL | Mods::ALT | Mods::SHIFT } else { event.mods };
+                let reply = menus.group.as_mut().unwrap_or(&mut menus.main).key(&KeyEvent { mods, ..event.clone() });
                 self.menu_reply(ctx, reply);
             }
             Some(Ask::Pick(picker)) => {

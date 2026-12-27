@@ -481,7 +481,8 @@ impl ArrangeView {
         } else {
             let rows = f64::from(self.layout(song, self.area).body.rows.max(1));
             let fits = |step: &Step| step.beats(song) * rows >= edit::song_end(song);
-            self.step = Step::all(song).find(fits).unwrap_or(Step::Bars(16));
+            // Longer rows than one would choose for work, if the song takes them.
+            self.step = Step::all(song).chain([32, 64, 128].map(Step::Bars)).find(fits).unwrap_or(Step::Bars(255));
         }
     }
 }

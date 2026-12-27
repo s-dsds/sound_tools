@@ -17,7 +17,7 @@ fn clips_are_boxes_from_their_start_to_their_end() {
     assert_eq!(bench.screen.find_px("01 Fill"), Some((left + 4, drums.y)));
     assert_eq!(bench.screen.find_px("Drums").map(|at| at.1), Some(drums.y));
     let voice = layout.px(layout.slots[2].clips);
-    assert_eq!(bench.screen.find_px("voice take"), Some((body.x + 64 + 4 + 24, voice.y)));
+    assert_eq!(bench.screen.find_px("voice take"), Some((body.x + 64 + 4 + 16, voice.y)));
 }
 
 #[test]

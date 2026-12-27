@@ -106,6 +106,23 @@ fn escape_opens_a_menu_whose_groups_hold_every_command_with_its_key() {
     }
 }
 
+#[test]
+fn arrows_and_enter_belong_to_the_menu_while_it_is_open() {
+    let mut bench = down();
+    bench.press(Key::Esc);
+    while !on_group(&bench, Group::Moving) {
+        bench.press(Key::Down);
+    }
+    bench.press(Key::Enter);
+    assert!(bench.shows("The song's start"), "the first command of the menu, which has Enter as its key, is not run");
+    for _ in 0..5 {
+        bench.press(Key::Down);
+    }
+    assert_eq!((bench.view.captures_keys(), bench.session.beat), (true, 0.0));
+    bench.press(Key::Enter);
+    assert_eq!((bench.view.captures_keys(), bench.session.beat), (false, 16.0), "four bars later is the sixth line");
+}
+
 /// The arrows of the open menu are on this group.
 fn on_group(bench: &Bench, group: Group) -> bool {
     let Some(crate::ask::Ask::Menu(menus)) = &bench.view.ask else { return false };
@@ -143,6 +160,12 @@ fn a_lane_or_a_clip_removed_behind_the_views_back_does_no_harm() {
         for key in [Key::Delete, Key::Enter, Key::Down, Key::Char('m')] {
             bench.press(key);
             bench.text();
+        }
+        // Enter on an empty place asks for a pattern, and what is typed then finds one.
+        for _ in 0..3 {
+            if bench.view.captures_keys() {
+                bench.press(Key::Esc);
+            }
         }
         bench.ws.edit("Elsewhere", |song| Ok(song.lanes.clear())).unwrap();
         assert!(bench.text().contains("no lanes yet"));
