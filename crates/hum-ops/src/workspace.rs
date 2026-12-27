@@ -83,6 +83,33 @@ impl Workspace {
         Ok(result)
     }
 
+    /// Brings what the plugins hold (their state, their parameters' values and lists) into the song as one undo
+    /// step: after a sound was chosen in a plugin's own window, or its parameter list changed.
+    pub fn capture(&mut self, label: &str) {
+        let mut next = (*self.song).clone();
+        self.link.capture(&mut next);
+        self.undo.push(Step { label: label.to_owned(), song: self.song.clone() });
+        if self.undo.len() > HISTORY {
+            self.undo.remove(0);
+        }
+        self.redo.clear();
+        self.last_edit = None;
+        self.song = Arc::new(next);
+        self.link.set_song(&self.song);
+    }
+
+    /// The same without an undo step, and without telling the engine (it is where the news came from): before
+    /// the song is saved or rendered, so that the file holds what one hears.
+    pub fn capture_quietly(&mut self) {
+        let was_saved = Arc::ptr_eq(&self.song, &self.saved);
+        let mut next = (*self.song).clone();
+        self.link.capture(&mut next);
+        self.song = Arc::new(next);
+        if was_saved {
+            self.saved = self.song.clone();
+        }
+    }
+
     /// Ends a stream of [`edit_more`](Self::edit_more): the next one starts a new step.
     pub fn settle(&mut self) {
         self.last_edit = None;
@@ -215,6 +242,29 @@ mod tests {
         assert!(!ws.is_dirty());
         ws.undo();
         assert!(ws.is_dirty(), "the file now holds something else than the song");
+    }
+
+    #[test]
+    fn capturing_the_plugins_is_a_step_that_can_be_taken_back() {
+        let mut ws = workspace();
+        ws.edit("Title", |song| Ok(song.title = "One".into())).unwrap();
+        ws.capture("Sound chosen");
+        assert_eq!(ws.undo_label(), Some("Sound chosen"));
+        ws.undo();
+        assert_eq!(ws.undo_label(), Some("Title"));
+        assert_eq!(ws.song().title, "One");
+    }
+
+    #[test]
+    fn capturing_quietly_leaves_no_step_and_a_saved_song_stays_saved() {
+        let mut ws = workspace();
+        ws.capture_quietly();
+        assert_eq!(ws.undo_label(), None);
+        assert!(!ws.is_dirty(), "nothing was edited: what the plugins hold is what the file holds");
+        ws.edit("Title", |song| Ok(song.title = "One".into())).unwrap();
+        ws.capture_quietly();
+        assert!(ws.is_dirty());
+        assert_eq!(ws.undo_label(), Some("Title"));
     }
 
     #[test]

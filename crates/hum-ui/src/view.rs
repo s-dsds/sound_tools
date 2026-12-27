@@ -1,5 +1,5 @@
 use crate::Ctx;
-use hum_link::Play;
+use hum_link::{Happened, Play};
 use hum_screen::input::{KeyEvent, MouseEvent};
 use hum_screen::{Cells, Screen};
 
@@ -41,6 +41,13 @@ pub trait View {
     fn mouse(&mut self, ctx: &mut Ctx, event: &MouseEvent, area: Cells) -> bool {
         let _ = (ctx, event, area);
         false
+    }
+
+    /// The engine noticed something while this view is in front: a note played on a MIDI device (to record it
+    /// into a pattern), a controller moved, a sample that finished loading. The program has already done its own
+    /// part (a parameter moved in a plugin's window is in the song by now).
+    fn happened(&mut self, ctx: &mut Ctx, what: &Happened) {
+        let _ = (ctx, what);
     }
 
     /// Every command of the view with its keys.

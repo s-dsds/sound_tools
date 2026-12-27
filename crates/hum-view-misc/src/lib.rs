@@ -17,7 +17,7 @@ use hum_screen::input::KeyEvent;
 use hum_screen::{Align, Cells, Color, Screen, Theme};
 use hum_song::Song;
 use hum_ui::{Ctx, FileRequest, HelpLine, Session, View};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Choosing a file. The program calls [`FilesView::ask`] and then shows this screen; the answer is `Action::Chosen` or `Action::Back`.
 #[derive(Default)]
@@ -180,16 +180,24 @@ impl MessagesView {
 /// a change of the look is also sent to the program as `Action::SetLook`.
 pub struct SetupView {
     settings: Settings,
+    /// Where the settings are written. Tests give a file of their own; the program gives [`Settings::path`].
+    file: PathBuf,
 }
 
 impl SetupView {
-    pub fn new(settings: Settings) -> Self {
-        Self { settings }
+    pub fn new(settings: Settings, file: PathBuf) -> Self {
+        Self { settings, file }
     }
 
     /// The settings as they are now.
     pub fn settings(&self) -> &Settings {
         &self.settings
+    }
+
+    /// Changes them from outside this screen (the program notes the songs opened lately) and writes the file.
+    pub fn change(&mut self, change: impl FnOnce(&mut Settings)) -> std::io::Result<()> {
+        change(&mut self.settings);
+        self.settings.save(&self.file)
     }
 }
 
