@@ -43,10 +43,14 @@ impl PatternView {
         if line.cols >= TOP_SAYS_IT {
             return;
         }
-        // Rec first: what is typed depends on it most. What does not fit is cut at the end.
+        // In the order of what typing depends on most. What does not fit whole is left out.
         let on = |is_on: bool, color: Color| if is_on { color } else { theme.faint };
         col = screen.print(col, line.row, "● Rec", on(session.record, theme.record), theme.panel) + 2;
-        for (label, value) in [("Oct", session.octave.to_string()), ("Step", session.step.to_string()), ("In", format!("{:02X}", session.instrument))] {
+        let instrument = format!("{:02X}", session.instrument);
+        for (label, value) in [("In", instrument), ("Oct", session.octave.to_string()), ("Step", session.step.to_string())] {
+            if col + (label.len() + 1 + value.len()) as i32 > line.right() {
+                break;
+            }
             col = screen.print(col, line.row, label, theme.dim, theme.panel) + 1;
             col = screen.print(col, line.row, &value, theme.text, theme.panel) + 2;
         }

@@ -35,6 +35,21 @@ fn in_a_narrow_window_the_header_says_what_the_top_line_has_no_room_for() {
 }
 
 #[test]
+fn in_a_narrow_header_the_instrument_stays_longest_and_nothing_is_cut_in_two() {
+    let mut b = Builder::new("Test", 120.0);
+    let bass = b.synth("Bass", &[]);
+    let number = b.instrument(bass);
+    b.pattern("Two Step Push", 64, &[TrackSpec::notes("Bass", number, 1)], "");
+    let session = stage("").session.clone();
+    let mut h = Harness::sized(PatternView::new(), 512, 300).with_song(b.build());
+    h.session = session;
+    assert!(h.shows("● Rec  In 01"), "{}", h.text());
+    let screen = h.text();
+    let header = screen.lines().find(|line| line.contains("Rec")).unwrap();
+    assert!(header.trim_end().ends_with("In 01") || header.trim_end().ends_with("Oct 4"), "{header}");
+}
+
+#[test]
 fn a_long_name_of_a_parameter_stands_whole_over_its_column() {
     let mut b = Builder::new("Test", 120.0);
     let bass = b.synth("Bass", &["Cutoff", "Filter/FX Filter Cutoff"]);
