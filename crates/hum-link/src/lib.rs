@@ -33,6 +33,12 @@ pub trait Link {
     /// saving, before rendering, and before a machine is removed (so that undo brings it back as it was).
     fn capture(&mut self, song: &mut Song);
 
+    /// The machines whose plugins would not say at the last [`capture`](Self::capture) what they hold. The song has
+    /// what it knew of them before, and the next capture asks them again.
+    fn not_captured(&self) -> Vec<MachineId> {
+        Vec::new()
+    }
+
     // Plugins.
 
     /// What is installed, as last scanned.

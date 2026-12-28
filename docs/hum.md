@@ -45,6 +45,10 @@ If the window is ever lost while a song has changes that were not saved, the son
 copy, with a line that says what it is and where the song came from. If it cannot be kept there, the sounds that were
 recorded or made in this session stay where they are, and the terminal names the folder.
 
+The file holds the sound of every plugin as it is at that moment. If a plugin cannot save its sound, the last line names the
+machine, and so does the answer to Ctrl+S. The song then has the sound that the plugin gave before, and the plugin
+is asked again with the next save.
+
 ## The screens
 
 One screen is in front at a time. **F1 shows every key of that screen.** Esc or the right mouse button opens a menu with
