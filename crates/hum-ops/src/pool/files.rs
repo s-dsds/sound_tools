@@ -52,9 +52,12 @@ pub fn bring(source: &Path, folder: &Path) -> io::Result<PathBuf> {
 /// Copies a file, under another name until it is whole: a full disk must not leave half a sound under a good name. When
 /// this returns the copy is on the disk, for the original may be deleted next. See also [`settle_folder`].
 pub(crate) fn copy_whole(source: &Path, target: &Path) -> io::Result<()> {
-    let mut part = target.as_os_str().to_owned();
-    part.push(format!(".{}.part", std::process::id()));
-    let done = fs::copy(source, &part).and_then(|_| File::open(&part)?.sync_all()).and_then(|()| fs::rename(&part, target));
+    let mut from = File::open(source)?;
+    let (part, mut file) = hum_song::unfinished(target)?;
+    let done = io::copy(&mut from, &mut file)
+        .and_then(|_| file.set_permissions(from.metadata()?.permissions()))
+        .and_then(|()| file.sync_all())
+        .and_then(|()| fs::rename(&part, target));
     if done.is_err() {
         let _ = fs::remove_file(&part);
     }
@@ -119,5 +122,18 @@ mod tests {
         assert_eq!(bring(&from.join("a.wav"), &to).unwrap(), to.join("a-2.wav"), "another sound under the same name");
         assert_eq!(fs::read_dir(&*to).unwrap().count(), 2, "no half files are left");
         assert!(bring(&from.join("gone.wav"), &to).is_err());
+    }
+
+    #[test]
+    fn a_copy_is_not_written_through_a_link_that_has_the_name_of_an_unfinished_one() {
+        let (from, to) = (Folder::new(), Folder::new());
+        fs::write(from.join("a.wav"), "one").unwrap();
+        fs::write(from.join("mine"), "the person's").unwrap();
+        for name in [format!("a.wav.{}.part", std::process::id()), format!(".a.wav.{}.part", std::process::id())] {
+            std::os::unix::fs::symlink(from.join("mine"), to.join(name)).unwrap();
+        }
+        assert_eq!(bring(&from.join("a.wav"), &to).unwrap(), to.join("a.wav"));
+        assert_eq!(fs::read(to.join("a.wav")).unwrap(), b"one");
+        assert!(fs::read(from.join("mine")).unwrap() == b"the person's" && !to.join("a.wav").is_symlink());
     }
 }

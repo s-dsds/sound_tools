@@ -60,7 +60,7 @@ pub use describe::{describe, describe_machine};
 pub use edit_cables::Plug;
 pub use edit_machines::MACRO_KNOBS;
 pub use error::{Edit, EditError, PortSide};
-pub use file::{from_text, load, missing_samples, sample_path, save, to_text, FileError, Loaded, FILE_NAME};
+pub use file::{from_text, load, missing_samples, sample_path, save, to_text, unfinished, FileError, Loaded, FILE_NAME};
 pub use ids::{CableId, ClipId, EnvelopeId, LaneId, MachineId, PatternId, SampleId};
 pub use machine::{Blob, Machine, MachineKind, MidiSource, Param, PluginRef, Ports, MASTER_TEMPO, MASTER_VOLUME};
 pub use notation::{NotationError, TOP_KEY};

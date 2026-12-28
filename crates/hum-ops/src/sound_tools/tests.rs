@@ -2,6 +2,7 @@
 
 mod evening;
 mod fence;
+mod fence_paths;
 mod listening;
 mod samplers;
 

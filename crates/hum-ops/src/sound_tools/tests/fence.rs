@@ -8,7 +8,7 @@ use std::os::unix::fs::symlink;
 use std::path::Path;
 
 /// Hum's folder for songs is not there yet; the sample folder has one sound.
-fn guarded(folder: &Folder) -> Workspace {
+pub(super) fn guarded(folder: &Folder) -> Workspace {
     let mut ws = workspace(folder);
     folder.wav("sounds/Kick.wav", &sine(50.0, -6.0, 0.3));
     folder.wav("Diary.wav", &sine(500.0, -6.0, 0.3));
@@ -18,18 +18,18 @@ fn guarded(folder: &Folder) -> Workspace {
 }
 
 #[track_caller]
-fn asked(ws: &mut Workspace, tool: &str, arguments: Value) -> String {
+pub(super) fn asked(ws: &mut Workspace, tool: &str, arguments: Value) -> String {
     let answer = ws.behind_fence(|ws| Toolbox::new().call(ws, tool, &arguments));
     assert!(!answer.is_error, "{tool} refused: {}", answer.reply.text);
     answer.reply.text
 }
 
 #[track_caller]
-fn denied(ws: &mut Workspace, tool: &str, arguments: Value) -> String {
+pub(super) fn denied(ws: &mut Workspace, tool: &str, arguments: Value) -> String {
     ws.behind_fence(|ws| refused(ws, tool, arguments))
 }
 
-fn person(ws: &mut Workspace, deed: Deed) {
+pub(super) fn person(ws: &mut Workspace, deed: Deed) {
     perform(ws, deed, &mut |_| true).unwrap();
 }
 
@@ -128,7 +128,7 @@ fn folders_of_the_song_that_lead_out_of_it_are_closed() {
 }
 
 /// A song with something to render, which the person saved at `dub/song.hum`.
-fn with_bass(folder: &Folder) -> Workspace {
+pub(super) fn with_bass(folder: &Folder) -> Workspace {
     let mut ws = guarded(folder);
     let text = "song title=\"Tune\"\nmachine Bass type=\"Test Synth\"\npattern A rows=16\nline Bass step=4 C-3\nend\nlane Bass: A\ncable Bass -> Master";
     call(&mut ws, "song_build", json!({"text": text}));
@@ -136,7 +136,7 @@ fn with_bass(folder: &Folder) -> Workspace {
     ws
 }
 
-fn names_in(folder: &Path) -> Vec<String> {
+pub(super) fn names_in(folder: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().file_name().into_string().unwrap()).collect();
     names.sort();
     names
@@ -261,7 +261,7 @@ fn a_song_in_a_folder_that_is_itself_reached_through_a_link_has_its_folders() {
 }
 
 /// A song that a stranger made, or an old Hum: a sample of it and a sampler play a file far from the song.
-fn far_away(folder: &Folder) -> Workspace {
+pub(super) fn far_away(folder: &Folder) -> Workspace {
     let mut ws = guarded(folder);
     call(&mut ws, "sample_load", json!({"files": ["Kick.wav"]}));
     call(&mut ws, "instrument_set", json!({"machine": "Kit", "kit": ["Kick"]}));

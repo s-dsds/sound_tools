@@ -463,3 +463,31 @@ fn a_recording_becomes_a_sample_and_lies_muted_where_it_was_made() {
     act(&mut ws, Deed::RecordStop).unwrap();
     assert!(ws.song().lanes.is_empty(), "it was played by hand, so it has no place in the song");
 }
+
+/// Beside a stranger's song anything may go by this name: a pipe would hold Hum for ever, a link tell what is in other
+/// files, and a device never end.
+#[test]
+fn a_note_beside_a_song_is_read_only_if_it_is_an_ordinary_and_short_file() {
+    let folder = Folder::new();
+    let (note, song, far) = (folder.join("rescued-from.txt"), folder.join("song.hum"), folder.join("far.txt"));
+    let told = || {
+        let (send, heard) = std::sync::mpsc::channel();
+        let song = song.clone();
+        // On a thread of its own: whoever opens a pipe waits.
+        std::thread::spawn(move || send.send(super::rescue::told(&song)));
+        heard.recv_timeout(std::time::Duration::from_secs(5)).expect("it waits for a pipe")
+    };
+    std::fs::write(&note, "It came from: here\n").unwrap();
+    assert!(told().is_some_and(|line| line.ends_with("it came from here.")));
+    std::fs::write(&note, "x".repeat(100_000)).unwrap();
+    assert_eq!(told(), None, "no note is as long");
+    std::fs::remove_file(&note).unwrap();
+    std::fs::write(&far, "It came from: made up private words\n").unwrap();
+    for to in [far, folder.join("gone"), "/dev/null".into()] {
+        std::os::unix::fs::symlink(to, &note).unwrap();
+        assert_eq!(told(), None);
+        std::fs::remove_file(&note).unwrap();
+    }
+    assert!(std::process::Command::new("mkfifo").arg(&note).status().unwrap().success());
+    assert_eq!(told(), None);
+}

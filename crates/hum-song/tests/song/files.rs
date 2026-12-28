@@ -326,3 +326,18 @@ fn a_small_file_that_asks_for_endless_cells_is_refused_before_they_are_made() {
     assert!(refused(&ending(",{\"rows\":\"many\"}")).contains("damaged"));
     assert!(refused(&ending(",{\"rows\":70000}")).contains("together"));
 }
+
+#[test]
+fn a_song_is_not_written_through_a_link_that_has_the_name_of_an_unfinished_one() {
+    let folder = std::env::temp_dir().join(format!("hum-song-part-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let (mine, link) = (folder.join("mine"), folder.join(format!(".song.hum.{}.part", std::process::id())));
+    std::fs::write(&mine, "the person's").unwrap();
+    std::os::unix::fs::symlink(&mine, &link).unwrap();
+    save(&Song::new(), &folder.join("song.hum")).unwrap();
+    let (kept, whole) = (std::fs::read(&mine).unwrap(), load(&folder.join("song.hum")).is_ok());
+    let names = std::fs::read_dir(&folder).unwrap().count();
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert!(kept == b"the person's" && whole);
+    assert_eq!(names, 3, "nothing is left lying around");
+}

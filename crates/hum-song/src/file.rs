@@ -6,6 +6,7 @@ use crate::unknown::{self, Notes};
 use crate::{Problem, SampleId, Song, Unknown, FORMAT};
 use serde::Deserialize;
 use std::fmt;
+use std::fs::File;
 use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
@@ -128,6 +129,20 @@ pub fn from_text(text: &str, folder: Option<&Path>) -> Result<Loaded, FileError>
     Ok(Loaded { song, repairs, unknown })
 }
 
+/// A new file beside `target`, to be given its name once it is whole. Something may be there by any name: a link would be
+/// written through and a pipe waited for, so only a file that was not there will do.
+pub fn unfinished(target: &Path) -> io::Result<(PathBuf, File)> {
+    let name = target.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    let mut number = 0;
+    loop {
+        let path = target.with_file_name(format!(".{name}.{}-{number}.part", std::process::id()));
+        match File::create_new(&path) {
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists && number < 1000 => number += 1,
+            done => return done.map(|file| (path, file)),
+        }
+    }
+}
+
 /// Saves a song. The new file takes the place of the old one only when it is whole, so that a full disk or a crash
 /// leaves the old one as it was.
 pub fn save(song: &Song, path: &Path) -> Result<(), FileError> {
@@ -136,10 +151,8 @@ pub fn save(song: &Song, path: &Path) -> Result<(), FileError> {
     let text = to_text(song, path.parent());
     // A link stays a link: the file it leads to is replaced.
     let target = path.canonicalize().unwrap_or_else(|_| path.clone());
-    let name = target.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-    let temporary = target.with_file_name(format!(".{name}.{}.part", std::process::id()));
+    let (temporary, mut file) = unfinished(&target).map_err(|error| fail("cannot save", &path, error))?;
     let written = (|| {
-        let mut file = std::fs::File::create(&temporary)?;
         file.write_all(text.as_bytes())?;
         if let Ok(old) = std::fs::metadata(&target) {
             file.set_permissions(old.permissions())?;
