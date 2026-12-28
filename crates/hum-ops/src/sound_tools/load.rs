@@ -131,11 +131,13 @@ fn allowed(ws: &Workspace, path: &str) -> Result<PathBuf, String> {
         return fence::sound_file(ws, path).map(|(_, found)| found);
     }
     let places = &ws.places;
-    let mut folders = places.samples.clone();
-    folders.extend(ws.file().and_then(Path::parent).map(Path::to_owned));
-    folders.extend(ws.folder().map(Path::to_owned));
-    folders.extend(places.songs.iter().chain(&places.renders).cloned());
-    folders.dedup();
+    let mut folders: Vec<PathBuf> = Vec::new();
+    let of_song = ws.file().and_then(Path::parent).into_iter().chain(ws.folder()).map(Path::to_owned);
+    for folder in places.samples.iter().cloned().chain(of_song).chain(places.songs.iter().chain(&places.renders).cloned()) {
+        if !folders.contains(&folder) {
+            folders.push(folder);
+        }
+    }
     let whole: Vec<PathBuf> = match Path::new(path).is_absolute() {
         true => vec![PathBuf::from(path)],
         false => folders.iter().map(|folder| folder.join(path)).chain(whole_path(ws, path).ok()).collect(),
@@ -149,8 +151,7 @@ fn allowed(ws: &Workspace, path: &str) -> Result<PathBuf, String> {
     let inside = folders.iter().filter_map(|folder| folder.canonicalize().ok()).any(|folder| found.starts_with(folder));
     if !inside {
         return Err(format!(
-            "\"{}\" is outside the folders that sounds may come from ({there}). Ask the user to add its folder to the sample folders, or to load \
-             the file by hand.",
+            "\"{}\" is outside the folders that sounds may come from ({there}). Copy the file into one of them, or load it in Hum's window.",
             short(path)
         ));
     }

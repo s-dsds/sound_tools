@@ -148,7 +148,7 @@ fn the_sampler_plays_from_the_song_folder_after_saving_and_after_moving() {
     assert_eq!(path(&ws), folder.join("Moved/samples/Break.wav"));
     fs::remove_file(folder.join("Moved/samples/Break.wav")).unwrap();
     let line = act(&mut ws, Deed::OpenSong(folder.join("Moved"))).unwrap();
-    assert!(line.contains("1 sound files missing"), "said once, not for the sample and for the sampler: {line}");
+    assert!(line.contains("1 sound file missing"), "said once, not for the sample and for the sampler: {line}");
 }
 
 #[test]

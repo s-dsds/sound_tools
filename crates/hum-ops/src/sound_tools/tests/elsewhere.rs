@@ -79,7 +79,7 @@ fn saving_does_not_copy_what_was_not_read_and_the_file_says_what_it_said() {
     ws.edit("Title", |song| Ok(song.title = "Mine".into())).unwrap();
     for place in [None, Some(folder.join("mine/two.hum"))] {
         let told = person(&mut ws, Deed::SaveSong(place));
-        assert!(told.contains("were not copied: Diary") && !told.contains("missing"), "{told}");
+        assert!(told.contains("this sound lies elsewhere and was not copied: Diary") && !told.contains("missing"), "{told}");
         let saved = ws.path.clone().unwrap();
         assert!(!crate::pool::sounds_folder(&saved).exists());
         assert_eq!(named(&hum_song::load(&saved).unwrap().song), (vec![diary.clone()], vec![diary.clone()]));
@@ -121,7 +121,7 @@ fn a_song_is_followed_to_its_own_folders_and_to_those_that_are_used_but_to_nothi
     tone(&folder, "Diary.wav");
     for file in not {
         stranger(&song, &[&file]);
-        assert!(open(&mut ws, song.clone()).contains("1 sound files were not read"), "{file:?}");
+        assert!(open(&mut ws, song.clone()).contains("1 sound file was not read, for it lies neither"), "{file:?}");
     }
 }
 
@@ -214,7 +214,7 @@ fn an_assistant_opens_no_song_whose_pads_or_scratch_would_read_a_file_elsewhere(
             assert!(why.contains("Only the user can open it"), "{id} {file}: {why}");
             assert_eq!(ws.path, Some(folder.join("pack/mine.hum")));
             // For the person nothing changes: kits come from anywhere.
-            assert_eq!(open(&mut ws, folder.join("pack/song.hum")), "Opened \"song.hum\", 1 plugins missing.");
+            assert_eq!(open(&mut ws, folder.join("pack/song.hum")), "Opened \"song.hum\", 1 plugin missing.");
             assert_eq!(ws.song().machines[1].state.as_ref().unwrap().as_bytes(), state.as_bytes());
         }
     }
@@ -256,7 +256,7 @@ fn a_text_that_names_a_sound_with_its_path_is_the_persons_own_word() {
     call(&mut ws, "song_build", json!({"text": format!("sample D file=\"{}\"", diary.display())}));
     call(&mut ws, "sample_read", json!({"sample": "D"}));
     let told = person(&mut ws, Deed::SaveSong(Some(folder.join("dub/song.hum"))));
-    assert!(told.contains("1 sounds copied"), "{told}");
+    assert!(told.contains("1 sound copied"), "{told}");
     // The text of a song whose sounds were not read does not bring them in when it is sent back.
     stranger(&folder.join("pack/song.hum"), &[&diary]);
     open(&mut ws, folder.join("pack/song.hum"));

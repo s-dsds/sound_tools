@@ -69,7 +69,7 @@ fn a_script_that_names_a_sound_with_its_path_is_the_persons_own_word() {
     let script = format!("@song_build\nsample Voice file=\"{}\"\nlane Tape: audio \"Voice\"\n", sound.display());
     home.write("song.hum.txt", script);
     let told = home.hum(&["run", "song.hum.txt", "--save", "made"]).well();
-    assert!(told.contains("1 sounds copied"), "{told}");
+    assert!(told.contains("1 sound copied"), "{told}");
     assert_eq!(files_in(&home.path("made")), ["samples/Voice.wav", "song.hum"]);
     home.hum(&["render", "made", "-o", "a.wav"]).well();
 }

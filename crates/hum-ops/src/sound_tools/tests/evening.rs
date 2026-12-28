@@ -81,7 +81,7 @@ fn a_break_is_loaded_cut_bent_played_measured_saved_and_found_again() {
 
     // Saved, closed, opened: everything is where it was, and lies next to the song.
     let saved = call(&mut ws, "song_save", json!({"path": "dusty/song"}));
-    assert!(saved.contains("dusty/song.hum") && saved.contains("sounds copied"), "{saved}");
+    assert!(saved.contains("dusty/song.hum") && saved.contains(" copied next to it"), "{saved}");
     let before = ws.song().clone();
     call(&mut ws, "song_open", json!({}));
     let opened = call(&mut ws, "song_open", json!({"path": "dusty/song.hum"}));

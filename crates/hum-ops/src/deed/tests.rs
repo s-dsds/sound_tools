@@ -177,7 +177,7 @@ fn a_saved_song_has_its_sounds_next_to_it_and_opens_the_same() {
     ws.edit("Title", |song| Ok(song.title = "First Light".into())).unwrap();
     let path = folder.join("songs/first.hum");
     let line = act(&mut ws, Deed::SaveSong(Some(folder.join("songs/first")))).unwrap();
-    assert!(line.contains("1 sounds copied"), "{line}");
+    assert!(line.contains("1 sound copied"), "{line}");
     assert_eq!((ws.path.as_deref(), ws.is_dirty()), (Some(path.as_path()), false));
     assert_eq!(file_of(&ws, id), folder.join("songs/first-samples/Break.wav"));
     assert!(fs::read_to_string(&path).unwrap().contains("\"first-samples/Break.wav\""), "relative in the file");
@@ -295,7 +295,7 @@ fn what_a_song_misses_is_told_when_it_is_opened() {
     fs::remove_file(file_of(&ws, id)).unwrap();
     stage(&mut ws).fake.choices.clear();
     let line = act(&mut ws, Deed::OpenSong(folder.join("one.hum"))).unwrap();
-    assert_eq!(line, "Opened \"one.hum\", 1 sound files missing, 1 plugins missing.");
+    assert_eq!(line, "Opened \"one.hum\", 1 sound file missing, 1 plugin missing.");
     assert_eq!(ws.song().samples.len(), 1, "the sample stays in the song");
     for (name, text) in [("no.hum", "hello"), ("new.hum", "{\"format\": 99, \"lpb\": \"x\"}"), ("half.hum", "{\"format\": 1, \"machines\"")] {
         fs::write(folder.join(name), text).unwrap();

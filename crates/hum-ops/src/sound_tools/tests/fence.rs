@@ -46,7 +46,7 @@ fn an_assistant_makes_a_song_from_nothing_in_the_folder_for_songs() {
     asked(&mut ws, "measure", json!({"file": "try", "from": 0}));
     asked(&mut ws, "render", json!({"to_sample": "Stab", "what": "A"}));
     asked(&mut ws, "sample_edit", json!({"sample": "Stab", "op": "reverse"}));
-    assert!(asked(&mut ws, "song_save", json!({"path": "first"})).contains("sounds copied next to it"));
+    assert!(asked(&mut ws, "song_save", json!({"path": "first"})).contains(" copied next to it"));
     assert!(songs.join("first.hum").is_file() && songs.join("first-samples/Kick.wav").is_file());
     // Its own sounds and renders are its own, by every name.
     for name in ["Kick.wav", "first-samples/Kick.wav", "renders/try.wav", songs.join("first-samples/Kick.wav").to_str().unwrap()] {

@@ -3,6 +3,7 @@
 use super::{rescue, sampler};
 use crate::pool::fence::{self, shown};
 use crate::pool::{self, bring, elsewhere, renders_folder, sounds_folder};
+use crate::text::units::count;
 use crate::Workspace;
 use hum_song::{missing_samples, sample_path, was_aside, MachineKind, Problem, Song, Unknown, FILE_NAME};
 use std::collections::HashMap;
@@ -58,17 +59,18 @@ impl Opened {
     pub fn line(&self) -> String {
         let mut line = format!("Opened \"{}\"", if self.title.is_empty() { name_of(&self.path) } else { self.title.clone() });
         let counts = [
-            (self.missing_sounds.len(), "sound files missing"),
-            (self.missing_plugins.len(), "plugins missing"),
-            (self.repairs.len(), "things mended"),
+            (self.missing_sounds.len(), "sound file", " missing"),
+            (self.missing_plugins.len(), "plugin", " missing"),
+            (self.repairs.len(), "thing", " mended"),
         ];
-        counts.iter().filter(|(count, _)| *count > 0).for_each(|(count, what)| line += &format!(", {count} {what}"));
+        counts.iter().filter(|(number, ..)| *number > 0).for_each(|(number, what, how)| line += &format!(", {}{how}", count(*number, what)));
         if !self.left_out.is_empty() {
             let more = self.left_out.len().saturating_sub(NAMED);
             let files: Vec<String> = self.left_out.iter().take(NAMED).map(|(_, file)| shown(file)).collect();
             let more = if more > 0 { format!(" and {more} more") } else { String::new() };
-            let count = self.left_out.len();
-            line += &format!(", {count} sound files were not read, for they lie neither with it nor in the folders you use: {}{more}", files.join(", "));
+            let not = if self.left_out.len() == 1 { "was not read, for it lies" } else { "were not read, for they lie" };
+            let sounds = count(self.left_out.len(), "sound file");
+            line += &format!(", {sounds} {not} neither with it nor in the folders you use: {}{more}", files.join(", "));
         }
         if !self.unknown.is_empty() {
             line += &format!(", but {}; the first save leaves that out and keeps this file beside the new one", self.unknown);
@@ -159,7 +161,7 @@ impl Saved {
     pub fn line(&self) -> String {
         let mut line = format!("Saved as {}", self.path.display());
         if self.copied > 0 {
-            line += &format!(", {} sounds copied next to it", self.copied);
+            line += &format!(", {} copied next to it", count(self.copied, "sound"));
         }
         if let Some(kept) = &self.kept {
             line += &format!("; the file as it was before is now \"{}\"", name_of(kept));
@@ -172,10 +174,12 @@ impl Saved {
             line += &format!("; the plugins of these machines could not save their sound, so the file has the one from before: {names}");
         }
         if !self.outside.is_empty() {
-            line += &format!("; these samples were not copied, for assistants may not read their files: {}", self.outside.join(", "));
+            let (what, whose) = if self.outside.len() == 1 { ("this sample was", "its file") } else { ("these samples were", "their files") };
+            line += &format!("; {what} not copied, for assistants may not read {whose}: {}", self.outside.join(", "));
         }
         if !self.left_out.is_empty() {
-            line += &format!("; these sounds lie elsewhere and were not copied: {}", self.left_out.join(", "));
+            let what = if self.left_out.len() == 1 { "this sound lies elsewhere and was" } else { "these sounds lie elsewhere and were" };
+            line += &format!("; {what} not copied: {}", self.left_out.join(", "));
         }
         line + "."
     }

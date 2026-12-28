@@ -71,3 +71,18 @@ fn a_picture_in_the_answer_is_written_where_png_says() {
     assert_eq!((none.code, none.err.as_str()), (0, "note: the answer has no picture, so --png wrote nothing.\n"));
     assert!(!home.path("none.png").exists());
 }
+
+#[test]
+fn a_sound_outside_the_folders_is_refused_in_words_for_the_person_and_names_each_folder_once() {
+    let (home, away) = (Home::new(), Home::new());
+    let sound = away.write("noise.raw", vec![90u8; 900]);
+    std::fs::create_dir_all(home.path("dub")).unwrap();
+    hum_song::save(&hum_song::Song::new(), &home.path("dub/song.hum")).unwrap();
+    let words = serde_json::json!({"files": [sound], "raw": {}}).to_string();
+    for (song, folders) in [(vec![], vec![""]), (vec!["--song", "dub"], vec!["", "dub"])] {
+        let told = home.hum(&[vec!["call", "sample_load", &words], song].concat());
+        let folders: Vec<String> = folders.iter().map(|folder| home.path(folder).display().to_string().trim_end_matches('/').to_owned()).collect();
+        assert!(told.code == 1 && told.err.contains(&format!("may come from ({}).", folders.join(", "))), "{told:?}");
+        assert!(told.err.contains("Copy the file into one of them, or load it in Hum's window.") && !told.err.contains("Ask the user"), "{told:?}");
+    }
+}
