@@ -239,6 +239,37 @@ fn a_level_mark_moves_while_the_machine_sounds_and_comes_to_rest() {
 }
 
 #[test]
+fn a_machine_that_a_solo_cuts_off_shows_no_level() {
+    let mut h = open();
+    let wire = |song: &mut Song| {
+        let master = song.master_id();
+        [2, 3].into_iter().for_each(|id| drop(song.connect_audio(MachineId(id), master).unwrap()));
+        Ok(())
+    };
+    h.ws.edit("Wire", wire).unwrap();
+    let sounds = |h: &mut Harness<InstrumentsView>| {
+        h.fake().levels.insert(Point::Machine { machine: MachineId(3), port: 0 }, (0.5, 0.2));
+        for _ in 0..40 {
+            h.now += 0.5;
+            h.draw();
+        }
+        h.with(|view, ctx| view.lively(ctx))
+    };
+    let solo = |h: &mut Harness<InstrumentsView>, id, on| {
+        h.ws.edit("Solo", |song| Ok(song.machine_mut(id).unwrap().solo = on)).unwrap();
+    };
+    assert!(sounds(&mut h));
+    solo(&mut h, MachineId(2), true);
+    assert!(h.song().silenced_by_solo().contains(&MachineId(3)));
+    assert!(!sounds(&mut h), "another one is solo");
+    solo(&mut h, MachineId(3), true);
+    assert!(sounds(&mut h), "both are");
+    solo(&mut h, MachineId(2), false);
+    solo(&mut h, MachineId(3), false);
+    assert!(sounds(&mut h), "none is");
+}
+
+#[test]
 fn an_instrument_removed_behind_the_view_is_let_go() {
     let mut h = open();
     ctrl(&mut h, 'r');
