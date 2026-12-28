@@ -1,5 +1,6 @@
 //! The tools as an assistant calls them.
 
+mod elsewhere;
 mod evening;
 mod fence;
 mod fence_paths;

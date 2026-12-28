@@ -108,7 +108,7 @@ fn a_song_that_names_a_sound_of_another_song_in_the_folder_for_songs_does_not_op
             person(&mut ws, Deed::OpenSong(folder.join(home)));
             for (tool, arguments) in [("sample_read", json!({"sample": "Mine"})), ("sample_edit", json!({"sample": "Mine", "op": "copy", "as": "Got"}))] {
                 let why = denied(&mut ws, tool, arguments);
-                assert!(why.contains("outside"), "{why}");
+                assert!(why.contains("outside") || why.contains("elsewhere"), "{why}");
             }
             asked(&mut ws, "song_save", json!({}));
             assert!(!pool::sounds_folder(&folder.join(home)).exists(), "nothing was brought along");

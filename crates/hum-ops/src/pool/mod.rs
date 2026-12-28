@@ -12,14 +12,19 @@
 //! **A song carries its sounds.** Importing copies the file in. Saving copies whatever does not lie with the song
 //! yet: the session's sounds at the first save, everything when it is saved under another name.
 //!
+//! **A song is not followed to sounds elsewhere.** What a song file names outside of its own folders and of those that
+//! the person uses is not read when the song is opened, nor copied when it is saved: `elsewhere.rs`.
+//!
 //! **Assistants stay behind a fence.** The person may name any place. A call that runs in `Workspace::behind_fence`
 //! reads only the open song's sounds and renders and the sample folders, and writes only there and in the folder for
 //! songs: `fence.rs` has the rule, and docs/hum-assistants.md tells it to people.
 
+pub(crate) mod elsewhere;
 pub(crate) mod fence;
 mod files;
 mod places;
 mod sounds;
+mod states;
 #[cfg(test)]
 pub(crate) mod stage;
 

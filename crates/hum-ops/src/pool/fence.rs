@@ -4,7 +4,7 @@
 //! [`Workspace::behind_fence`], and then the folders below are all there is. Paths are judged by where they lead, with
 //! links followed, and before anything is said about whether they are there.
 
-use super::{renders_folder, sounds_folder};
+use super::{renders_folder, sounds_folder, states};
 use crate::deed::sampler;
 use crate::Workspace;
 use hum_song::{sample_path, Sample, Song};
@@ -47,7 +47,7 @@ fn is_shown(inside: &Path) -> bool {
     !inside.iter().any(|name| name.to_string_lossy().starts_with('.'))
 }
 
-fn is_inside(path: &Path, folder: &Path) -> bool {
+pub(super) fn is_inside(path: &Path, folder: &Path) -> bool {
     real(path).zip(real(folder)).is_some_and(|(path, folder)| path.starts_with(folder))
 }
 
@@ -62,7 +62,7 @@ fn kept_in(folder: PathBuf, home: &Path) -> Option<PathBuf> {
     is_in_place(&folder, home).then_some(folder)
 }
 
-fn own_folders(song: &Path) -> Vec<PathBuf> {
+pub(super) fn own_folders(song: &Path) -> Vec<PathBuf> {
     let home = song.parent().unwrap_or(song);
     [sounds_folder(song), renders_folder(home)].into_iter().filter_map(|folder| kept_in(folder, home)).collect()
 }
@@ -88,7 +88,7 @@ pub(crate) fn readable(ws: &Workspace) -> Vec<PathBuf> {
 
 /// Whether a file lies in a sample folder. What is hidden there is not meant: people open and save things in their
 /// home folder, which then is one of these.
-fn in_samples(ws: &Workspace, path: &Path) -> bool {
+pub(super) fn in_samples(ws: &Workspace, path: &Path) -> bool {
     let Some(path) = real(path) else { return false };
     ws.places.samples.iter().filter_map(|folder| real(folder)).any(|folder| path.strip_prefix(folder).is_ok_and(is_shown))
 }
@@ -165,20 +165,20 @@ pub(crate) fn may_copy(ws: &Workspace, path: &Path) -> bool {
     !ws.places.fenced || may_keep(ws, path)
 }
 
-/// Whether a song that is opened from `song` may use this file. Without the fence it may use any.
-pub(crate) fn may_use(ws: &Workspace, song: &Path, file: &Path) -> bool {
-    !ws.places.fenced || in_samples(ws, file) || own_folders(song).iter().any(|own| is_inside(file, own))
-}
-
 /// Behind the fence: whether a song may be opened from there that uses these files. To open it is to read them.
 pub(crate) fn check_opened(ws: &Workspace, song: &Song, path: &Path) -> Result<(), String> {
     if !ws.places.fenced {
         return Ok(());
     }
-    let folder = path.parent().unwrap_or(Path::new(""));
+    let (folder, own) = (path.parent().unwrap_or(Path::new("")), own_folders(path));
+    // What a plugin reads by itself is asked for as well, and what cannot be asked is not opened.
+    if let Some(machine) = song.machines.iter().find(|machine| sampler::is_sampler(machine) && sampler::read(machine).is_err()) {
+        return Err(states::cannot_look_into(machine));
+    }
     let samples = song.samples.iter().map(|sample| sample_path(&sample.file, folder));
-    let mut files = samples.chain(sampler::files(song));
-    match files.find(|file| !may_use(ws, path, file)) {
+    let mut files = samples.chain(sampler::files(song)).chain(states::files(song)?);
+    let is_fine = |file: &PathBuf| in_samples(ws, file) || own.iter().any(|own| is_inside(file, own));
+    match files.find(|file| !is_fine(file)) {
         None => Ok(()),
         Some(file) => Err(format!(
             "This song uses the file \"{}\", which lies outside its own folders and the sample folders. Only the user can open it, in Hum.",
@@ -286,7 +286,7 @@ pub(crate) fn check_render(ws: &Workspace, renders: &Path, path: &Path) -> Resul
 }
 
 /// A path for a message: in one line, whatever is in it.
-fn shown(path: &Path) -> String {
+pub(crate) fn shown(path: &Path) -> String {
     path.display().to_string().replace(char::is_control, "?")
 }
 

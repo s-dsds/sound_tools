@@ -1,6 +1,6 @@
 //! The sounds of the song's pool, decoded.
 
-use hum_song::{sample_path, Sample, Song};
+use hum_song::{sample_path, was_aside, Sample, Song};
 use hum_tape::{MemorySound, Sound};
 use sample_kit::open::open_audio;
 use sample_kit::sample::{Peaks, SampleData};
@@ -79,6 +79,9 @@ impl Drop for FileReader {
 
 /// Of any length, as when it came into the song: what was recorded for hours is to be heard as well.
 fn load(path: &Path, go_on: &dyn Fn() -> bool) -> Result<Held, String> {
+    if let Some(file) = was_aside(path) {
+        return Err(format!("{} lies elsewhere, neither with the song nor in the folders you use, and was not read", file.display()));
+    }
     let opened = open_audio(path, &|_, _| go_on());
     let data = Arc::new(opened.map_err(|error| format!("{}: {error}", path.display()))?.sample);
     Ok(Held { sound: Arc::new(MemorySound::new(data.clone())), data, peaks: None })
@@ -193,6 +196,8 @@ mod tests {
     fn a_device_is_no_sound_and_a_missing_file_is_said_to_be_missing() {
         let why = |path: &str| load(Path::new(path), &|| true).err().unwrap();
         assert_eq!(why("/dev/null"), "/dev/null: cannot read file: this is no ordinary file");
+        let aside = hum_song::set_aside(Path::new("/home/me/a.wav"));
+        assert!(why(aside.to_str().unwrap()).starts_with("/home/me/a.wav lies elsewhere"));
         assert!(why("/nowhere/a.wav").contains("No such file"), "{}", why("/nowhere/a.wav"));
     }
 }

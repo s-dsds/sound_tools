@@ -1,9 +1,10 @@
 //! New songs, and songs from and to their files.
 
 use super::{rescue, sampler};
-use crate::pool::{self, bring, fence, sounds_folder};
+use crate::pool::fence::{self, shown};
+use crate::pool::{self, bring, elsewhere, renders_folder, sounds_folder};
 use crate::Workspace;
-use hum_song::{missing_samples, sample_path, MachineKind, Problem, Song, Unknown, FILE_NAME};
+use hum_song::{missing_samples, sample_path, was_aside, MachineKind, Problem, Song, Unknown, FILE_NAME};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -30,6 +31,8 @@ pub(crate) struct Opened {
     pub unknown: Unknown,
     /// Name of the sample, and where its file should be.
     pub missing_sounds: Vec<(String, PathBuf)>,
+    /// The same for sounds to which the song was not followed: see [`elsewhere`].
+    pub left_out: Vec<(String, PathBuf)>,
     /// Name of the machine, and of its plugin.
     pub missing_plugins: Vec<(String, String)>,
     /// What it is, if it is a copy that was kept of something unsaved.
@@ -41,11 +44,15 @@ impl Opened {
         let sounds = self.missing_sounds.iter().map(|(name, path)| {
             format!("the file of sample \"{name}\" is missing: {}; it is silent until sample_load gives it another one", path.display())
         });
+        let left_out = self.left_out.iter().map(|(name, path)| {
+            let why = "neither with the song nor in a folder that is used for sounds";
+            format!("the file of sample \"{name}\" lies elsewhere, {why}, and was not read: {}; it is silent until it is loaded by hand", shown(path))
+        });
         let plugins = self.missing_plugins.iter().map(|(machine, plugin)| {
             format!("machine \"{machine}\" is silent: its plugin \"{plugin}\" is not installed; the song keeps all its settings")
         });
         let repairs = self.repairs.iter().map(|problem| format!("mended: {}; {}", problem.what, problem.fix));
-        sounds.chain(plugins).chain(repairs).collect()
+        sounds.chain(left_out).chain(plugins).chain(repairs).collect()
     }
 
     pub fn line(&self) -> String {
@@ -56,6 +63,13 @@ impl Opened {
             (self.repairs.len(), "things mended"),
         ];
         counts.iter().filter(|(count, _)| *count > 0).for_each(|(count, what)| line += &format!(", {count} {what}"));
+        if !self.left_out.is_empty() {
+            let more = self.left_out.len().saturating_sub(NAMED);
+            let files: Vec<String> = self.left_out.iter().take(NAMED).map(|(_, file)| shown(file)).collect();
+            let more = if more > 0 { format!(" and {more} more") } else { String::new() };
+            let count = self.left_out.len();
+            line += &format!(", {count} sound files were not read, for they lie neither with it nor in the folders you use: {}{more}", files.join(", "));
+        }
         if !self.unknown.is_empty() {
             line += &format!(", but {}; the first save leaves that out and keeps this file beside the new one", self.unknown);
         }
@@ -64,6 +78,9 @@ impl Opened {
         line
     }
 }
+
+/// Files that are named in the line about a song that was opened.
+const NAMED: usize = 3;
 
 fn name_of(path: &Path) -> String {
     path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
@@ -79,14 +96,16 @@ pub(crate) fn open(ws: &mut Workspace, path: &Path) -> Result<Opened, String> {
     let folder = path.parent().unwrap_or(Path::new(""));
     // Samplers know their files by the whole path, which is another one if the song was moved.
     let sounds = sounds_folder(&path);
+    elsewhere::as_named(&mut song);
     let ours: Vec<PathBuf> = song.samples.iter().map(|sample| sample_path(&sample.file, folder)).collect();
     sampler::repoint(&mut song, |file| {
         let here = sounds.join(file.file_name()?);
-        // Whether a file is there that an assistant may not read is not told, neither by opening nor by refusing.
-        let is_gone = fence::may_use(ws, &path, &here) && (!fence::may_use(ws, &path, file) || !file.exists());
-        (is_gone && (here.is_file() || ours.contains(&here))).then_some(here)
+        // Whether a file is there that the song is not followed to is not told, neither by opening nor by refusing.
+        let is_away = elsewhere::follows(ws, &path, &here) && (!elsewhere::follows(ws, &path, file) || !file.exists());
+        (is_away && (here.is_file() || ours.contains(&here))).then_some(here)
     });
     fence::check_opened(ws, &song, &path)?;
+    let left_out = elsewhere::leave_out(ws, &mut song, &path);
     let name = |id| song.sample(id).map(|sample| sample.name.clone()).unwrap_or_default();
     let mut missing_sounds: Vec<(String, PathBuf)> = missing_samples(&song, folder).into_iter().map(|(id, path)| (name(id), path)).collect();
     for file in sampler::files(&song) {
@@ -102,12 +121,14 @@ pub(crate) fn open(ws: &mut Workspace, path: &Path) -> Result<Opened, String> {
         _ => None,
     });
     let missing_plugins = missing_plugins.collect();
+    missing_sounds.retain(|(_, file)| was_aside(file).is_none());
     let opened = Opened {
         title: song.title.clone(),
         path: path.clone(),
         repairs: loaded.repairs,
         unknown: loaded.unknown,
         missing_sounds,
+        left_out,
         missing_plugins,
         rescued: rescue::told(&path),
     };
@@ -130,6 +151,8 @@ pub(crate) struct Saved {
     pub kept_back: Vec<String>,
     /// Of samples whose files an assistant may not copy: the song goes on naming them where they are.
     pub outside: Vec<String>,
+    /// Of sounds that were not read when the song was opened, and are named as before.
+    pub left_out: Vec<String>,
 }
 
 impl Saved {
@@ -150,6 +173,9 @@ impl Saved {
         }
         if !self.outside.is_empty() {
             line += &format!("; these samples were not copied, for assistants may not read their files: {}", self.outside.join(", "));
+        }
+        if !self.left_out.is_empty() {
+            line += &format!("; these sounds lie elsewhere and were not copied: {}", self.left_out.join(", "));
         }
         line + "."
     }
@@ -191,8 +217,8 @@ pub(crate) fn save(ws: &mut Workspace, path: Option<&Path>) -> Result<Saved, Str
     pool::settled(ws);
     ws.mark_saved();
     remember(ws);
-    let Written { moved, missing, kept, outside, kept_back, .. } = written;
-    Ok(Saved { path, copied: moved.len(), missing, kept, outside, kept_back })
+    let Written { moved, missing, kept, outside, left_out, kept_back, .. } = written;
+    Ok(Saved { path, copied: moved.len(), missing, kept, outside, left_out, kept_back })
 }
 
 /// What came along with a song that was written.
@@ -207,6 +233,8 @@ pub(super) struct Written {
     kept: Option<PathBuf>,
     /// Of samples whose files stay where they are: see [`Saved::outside`].
     outside: Vec<String>,
+    /// See [`Saved::left_out`].
+    left_out: Vec<String>,
     /// See [`Saved::kept_back`].
     kept_back: Vec<String>,
 }
@@ -236,19 +264,29 @@ pub(super) fn write(ws: &mut Workspace, path: &Path) -> Result<Written, String> 
     let sounds = sounds_folder(path);
     let old_sounds: Vec<PathBuf> = ws.path.iter().chain(&ws.places.home).map(|path| sounds_folder(path)).filter(|old| *old != sounds).collect();
     let cache = ws.places.cache.clone();
+    // The song is opened again only with what lies in its own folders. A song that is kept in the cache is saved in need:
+    // there may be no room to copy anything.
+    let own = [sounds.clone(), renders_folder(&folder)];
+    let in_cache = cache.as_ref().is_some_and(|cache| folder.starts_with(cache));
     let at_home = |file: &Path| {
         let of_another_song = old_sounds.iter().any(|old| file.starts_with(old));
         let of_no_song = cache.as_ref().is_some_and(|cache| file.starts_with(cache) && !folder.starts_with(cache));
-        file.starts_with(&folder) && !of_another_song && !of_no_song
+        let is_kept = own.iter().any(|own| file.starts_with(own)) || in_cache && file.starts_with(&folder);
+        is_kept && !of_another_song && !of_no_song
     };
     // Samples may share a file, and samplers play the files of samples and sometimes others.
     let base = ws.folder().unwrap_or(&folder).to_owned();
     let samples = song.samples.iter().map(|sample| (sample_path(&sample.file, &base), sample.name.clone()));
     let others = sampler::files(&song).into_iter().map(|file| (file.clone(), name_of(&file)));
-    let (mut missing, mut outside): (Vec<String>, Vec<String>) = Default::default();
+    let (mut missing, mut outside, mut left_out): (Vec<String>, Vec<String>, Vec<(PathBuf, String)>) = Default::default();
     let mut moved: HashMap<PathBuf, PathBuf> = HashMap::new();
     for (file, name) in samples.chain(others) {
         if at_home(&file) || moved.contains_key(&file) {
+            continue;
+        }
+        if was_aside(&file).is_some() {
+            // A sampler may play the file of a sample.
+            left_out.extend(Some((file, name)).filter(|(file, _)| !left_out.iter().any(|(known, _)| known == file)));
             continue;
         }
         if !fence::may_copy(ws, &file) {
@@ -264,13 +302,15 @@ pub(super) fn write(ws: &mut Workspace, path: &Path) -> Result<Written, String> 
         let copy = copy.map_err(|error| format!("Cannot copy \"{}\" to the song: {error}. Not saved.", file.display()))?;
         moved.insert(file, copy);
     }
-    let mut written = Written { base, moved, missing, kept: None, outside, kept_back };
+    let left_out = left_out.into_iter().map(|(_, name)| name).collect();
+    let mut written = Written { base, moved, missing, kept: None, outside, left_out, kept_back };
     written.settle(&mut song)?;
     if !written.moved.is_empty() {
         // Before a song names them. What they were copied from may be deleted at any time after this.
         pool::settle_folder(&sounds);
     }
     written.kept = keep_unknown(ws, path)?;
+    elsewhere::as_named(&mut song);
     hum_song::save(&song, path).map_err(|error| sentence(&error.to_string()))?;
     Ok(written)
 }
