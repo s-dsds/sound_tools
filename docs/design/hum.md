@@ -193,6 +193,7 @@ Unknown commands do nothing. `Axx`, `Bxx`, `Cxx` (speed, jump, break) are not us
 - **Neither must the number of threads:** `hum-graph` runs machines that do not listen to each other side by side
   (`HUM_THREADS`, a number or `auto`; 1 unless set), and gives the same samples to the last bit with any number.
   So a machine keeps nothing outside of itself, and every thread that makes sound follows the audio thread's rules.
+  Live, its workers ask for the priority of the audio thread; in a render they do not.
 - **Test first.** Test names are sentences. Know for each test which change in the code would break it.
 - **Files under about 600 lines.** Comments short and plain: why, not what. Every `unsafe` has a `// SAFETY:` line.
 - **Nothing copied** from other projects: no code, tables, fonts or samples. Papers, published measurements and

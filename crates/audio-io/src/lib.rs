@@ -38,5 +38,5 @@ pub use format::SampleFormat;
 pub use midi::{frame_offset, midi_queue, MidiEvent, MidiReceiver, MidiSender, Source, SourceId};
 pub use midi_input::{MidiInput, MidiInputConfig, Stamping};
 pub use output::{output_devices, Negotiated, Output, OutputConfig, OutputDevice};
-pub use schedule::Scheduling;
+pub use schedule::{raise_like_audio, Scheduling};
 pub use stats::{Load, Stats};

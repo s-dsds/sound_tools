@@ -12,6 +12,15 @@ use std::sync::{Arc, Mutex};
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 
+/// The threads that called `started`, which only one test passes on.
+static STARTED: Mutex<Vec<ThreadId>> = Mutex::new(Vec::new());
+
+fn started() {
+    // Time enough to run into a device before this is done, if anybody could.
+    std::thread::sleep(Duration::from_millis(20));
+    STARTED.lock().unwrap().push(std::thread::current().id());
+}
+
 type Threads = Arc<Mutex<HashSet<ThreadId>>>;
 
 /// A voice that depends on everything it ever got: its sound is fed back into itself, bent, and moved by the notes
@@ -208,6 +217,39 @@ fn workers_that_came_too_late_for_many_levels_still_come_when_there_is_work() {
     slow.store(true, SeqCst);
     rig.play(128 * 10);
     assert_eq!(seen.lock().unwrap().len(), 2, "threads that ran devices");
+}
+
+#[test]
+fn every_worker_calls_the_start_hook_once_before_it_runs_a_device_and_the_audio_thread_never_does() {
+    let mut rig = Rig::new();
+    (rig.remote, rig.graph) = graph_with(Settings { threads: 3, ..Settings::new(RATE, 128) }, Some(started));
+    rig.apply(&layout(&[0, 1, 2, 3], &[0, 1, 2, 3].map(|node| (node, MASTER))));
+    let me = std::thread::current().id();
+    let (seen, early) = (Threads::default(), Threads::default());
+    for node in 0..4 {
+        let (seen, early) = (seen.clone(), early.clone());
+        let device = act(move |block| {
+            block.silence();
+            let this = std::thread::current().id();
+            if this != me && !STARTED.lock().unwrap().contains(&this) {
+                early.lock().unwrap().insert(this);
+            }
+            seen.lock().unwrap().insert(this);
+            std::thread::sleep(Duration::from_millis(1));
+            Status::Continue
+        });
+        rig.remote.put(NodeId(node), device);
+    }
+    let since = Instant::now();
+    while seen.lock().unwrap().len() < 3 {
+        assert!(since.elapsed() < Duration::from_secs(20), "the workers do not come");
+        rig.play(128);
+    }
+    assert!(early.lock().unwrap().is_empty(), "ran a device before the hook");
+    let mut all = seen.lock().unwrap().clone();
+    assert!(all.remove(&me));
+    let started = STARTED.lock().unwrap();
+    assert_eq!((started.len(), started.iter().copied().collect::<HashSet<_>>()), (2, all));
 }
 
 #[test]

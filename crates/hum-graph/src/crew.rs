@@ -72,8 +72,8 @@ unsafe impl Send for Desk {}
 
 impl Crew {
     /// The workers that the settings ask for besides the audio thread, each with its own bench. None if that is
-    /// none, or if the system gives no thread.
-    pub fn new(settings: &Settings) -> Option<Self> {
+    /// none, or if the system gives no thread. Each calls `start` before anything else.
+    pub fn new(settings: &Settings, start: Option<fn()>) -> Option<Self> {
         let wanted = settings.threads.clamp(1, MOST) - 1;
         if wanted == 0 {
             return None;
@@ -90,7 +90,7 @@ impl Crew {
         for number in 0..wanted {
             let (desk, bench) = (desk.clone(), Bench::new(settings));
             let thread = std::thread::Builder::new().name(format!("graph worker {}", number + 1));
-            match thread.spawn(move || work(&desk, number, bench)) {
+            match thread.spawn(move || work(&desk, number, bench, start)) {
                 Ok(worker) => workers.push(worker),
                 Err(_) => break,
             }
@@ -205,7 +205,8 @@ impl Drop for Close<'_> {
         while self.desk.done.load(SeqCst) != theirs {
             turns = turns.wrapping_add(1);
             if turns % 2048 == 0 {
-                // The worker may have lost its core: it can have this one.
+                // The worker may have lost its core: it can have this one. A real-time thread only makes room for one
+                // of its own priority, which is what the hook of `graph_with` is for.
                 std::thread::yield_now();
             } else {
                 spin_loop();
@@ -268,7 +269,11 @@ impl Desk {
 }
 
 /// What a worker does all its life.
-fn work(desk: &Desk, me: usize, mut bench: Bench) {
+fn work(desk: &Desk, me: usize, mut bench: Bench, start: Option<fn()>) {
+    // Here and not by whoever made the thread: a priority is asked for by the thread that wants it.
+    if let Some(start) = start {
+        start();
+    }
     // The same arithmetic as on the audio thread, or the sound would depend on who made it.
     let _guard = NoDenormals::begin();
     loop {
@@ -317,7 +322,7 @@ mod tests {
 
     #[test]
     fn a_worker_that_is_woken_when_nothing_is_left_can_be_woken_again() {
-        let crew = Crew::new(&Settings { threads: 2, ..Settings::new(48_000.0, 64) }).unwrap();
+        let crew = Crew::new(&Settings { threads: 2, ..Settings::new(48_000.0, 64) }, None).unwrap();
         let sleeps = || crew.desk.asleep[0].load(SeqCst);
         for round in 0..20 {
             assert!(soon(sleeps), "round {round}: it sleeps and does not say so");
