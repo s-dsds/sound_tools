@@ -3,7 +3,7 @@
 //! [`Song::validate`] mends a copy and tells what it met on the way. So the two can never disagree: what the one
 //! reports, the other repairs, and a repaired song has no problems.
 
-use crate::check_ids::MAX_ID;
+use crate::check_ids::{MAX_ID, MOST_BEATS};
 use crate::{Column, EnvTarget, Lane, Machine, MachineId, MachineKind, Param, ParamTarget, Pattern, Point, Song};
 use crate::{LoopMode, Sample, MAX_ROWS};
 use std::fmt;
@@ -119,7 +119,7 @@ impl Song {
         at_least_one(&mut self.tpl, 6, "ticks in a row");
         at_least_one(&mut self.beats_per_bar, 4, "beats in a bar");
         let fine = self.loop_start.is_finite() && self.loop_end.is_finite();
-        if !fine || self.loop_start < 0.0 || self.loop_end < self.loop_start {
+        if !fine || self.loop_start < 0.0 || self.loop_end < self.loop_start || self.loop_end > MOST_BEATS {
             let what = format!("the loop goes from {} to {}", self.loop_start, self.loop_end);
             (self.loop_on, self.loop_start, self.loop_end) = (false, 0.0, 16.0);
             report.add(ProblemKind::Song, what, "set to the first 16 beats and switched off");
@@ -327,7 +327,7 @@ impl Song {
     }
 
     fn mend_markers(&mut self, report: &mut Report) {
-        for marker in self.markers.iter_mut().filter(|marker| !marker.at.is_finite() || marker.at < 0.0) {
+        for marker in self.markers.iter_mut().filter(|marker| !(0.0..=MOST_BEATS).contains(&marker.at)) {
             report.add(ProblemKind::Marker, format!("marker \"{}\" stands at beat {}", marker.name, marker.at), "moved to 0");
             marker.at = 0.0;
         }
@@ -403,7 +403,7 @@ pub(crate) fn mend_points(points: &mut Vec<Point>, whose: &str, report: &mut Rep
     }
     let mut is_off = false;
     for point in points.iter_mut() {
-        let inside = (point.at.max(0.0), point.value.clamp(0.0, 1.0));
+        let inside = (point.at.clamp(0.0, MOST_BEATS), point.value.clamp(0.0, 1.0));
         is_off |= inside != (point.at, point.value);
         (point.at, point.value) = inside;
     }
