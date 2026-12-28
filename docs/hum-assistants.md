@@ -78,7 +78,8 @@ What the assistant reads of the song is sent to the company that runs it, as eve
 
 ## Which files it may touch
 
-You can open and save anything anywhere, in the window and on the command line. An assistant works behind a fence. It
+You can open and save anything anywhere, in the window and on the command line; only the tool `sample_load` takes sounds
+there from the folder of the script, or the one you are in, and from that of the song. An assistant works behind a fence. It
 holds for every call that comes in through `hum mcp`, no call can take it down, and links and `..` in a name are
 followed before Hum looks at which side of it a file is.
 
@@ -97,13 +98,16 @@ of the folders you used: better give your songs a folder of their own.
 
 **It writes** only
 
-- the sounds and renders of the open song, into the two folders named above,
+- the sounds and renders of the open song, into the two folders named above; the sounds of a song that has no file yet wait
+  in a folder of Hum's own under `~/.cache/hum` until it is saved,
 - songs: the open one into its own file, or under a new name into the folder of the song that you yourself opened or
   saved last, or into Hum's folder for songs, `~/.local/share/hum/songs` (made when it is first needed). That is also
   where a song goes that has no file yet, and its renders into `renders` there.
 
 The copy of your song that is put aside before it opens another one is written by Hum, to `~/.local/share/hum/rescued`. It
-cannot open songs there. A sound that it may not read is not copied along: the copy names it where it is.
+cannot open songs there. A sound that it may not read, such as one that you took from elsewhere in the window of Layers and
+had not saved with the song yet, is not copied along: the copy names it where it is, and does not play it. The file itself is
+untouched: Alt+R on the samples screen loads it again, or the window of Layers if only Layers plays it.
 
 It never writes over the file of another song, nor saves a song where a folder for its sounds or renders is there already
 that is not the song's. It opens songs from the same places as it saves them in, and only if all the sounds that a song
@@ -120,14 +124,19 @@ the song. From then on the assistant may read it, like every other sound of the 
 
 What it can see is not fenced: a picture of the files screen shows the names of the files that are listed there.
 
-Three rules hold for everybody, you included:
+Four rules hold for everybody, you included:
 
 - A song never reaches for sounds outside its own folder and the folders you use. It is followed only to its `samples` (or
   `NAME-samples`) and its `renders`, and into the folders you last used on the files screen, but there to nothing whose
   name begins with a dot. If it names another file, for a sample or in Layers, Hum does not read, play or copy it. It
   lists the files when the song opens, and you load them yourself if you want them: Alt+R on the samples screen (F3)
-  takes a file for a silent sample, and the Layers machines that played it follow. A file that only Layers names is
-  loaded again in the window of Layers. A song that you saved in Hum has its sounds with it, so nothing is asked of you.
+  takes a file for a silent sample, and the Layers machines that played it follow. A file that only the sampler, Layers,
+  names is loaded again in the sampler's own window. A song that you save in Hum has its sounds with it, but for those of Pads
+  and Scratch, so nothing is asked of you. An earlier Hum did not copy a sound that lay beside the song file and not in its
+  samples folder: that one is read, and copied by your next save, only if the folder is one you used. To open the song on the
+  files screen makes it one; after `hum SONG` alone the sound may be among those that were not read.
+- A folder for samples or renders that is itself a link to another place, say on another disk, is not followed, for you
+  either, unless the place it leads to is a folder you used.
 - A song never brings a plugin along. Hum loads plugins only from the usual plugin folders and from those you named (on
   the setup screen, with `--plugins` or in `HUM_PLUGINS`). If a song names a plugin file elsewhere, Hum looks for that
   plugin in your folders; if it is not there, the machine stays silent and keeps its settings.
