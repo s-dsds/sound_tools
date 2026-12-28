@@ -395,14 +395,17 @@ pub fn feed(roster: &mut Roster, ctx: &mut Ctx) {
     roster.fed = ctx.now;
     roster.playing = ctx.link().status().playing;
     let song = ctx.song().clone();
+    let silenced = song.silenced_by_solo();
     roster.meters.retain(|id, _| song.machine(*id).is_some());
     for (i, instrument) in song.instruments.iter().enumerate() {
         // Several instruments may share a machine, and a level can be asked for only once.
         let first = song.instruments[..i].iter().all(|other| other.machine != instrument.machine);
         if first && song.machine(instrument.machine).is_some() {
             let (left, right) = ctx.link().level(Point::Machine { machine: instrument.machine, port: 0 });
+            // It runs on, but nothing of it is heard.
+            let level = if silenced.contains(&instrument.machine) { 0.0 } else { left.max(right) };
             let meter = roster.meters.entry(instrument.machine).or_default();
-            meter.feed(left.max(right), seconds);
+            meter.feed(level, seconds);
             if !sounds(meter) {
                 meter.reset();
             }
