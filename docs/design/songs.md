@@ -2,8 +2,8 @@
 
 The owner asked that Hum does, out of the box, "amazing jungle, early hardcore breakbeat rave, gabber tracks, ska, dub,
 funk, dnb (do 2 tests songs for each)". These are the fourteen. Each is a script of tool calls under `songs/`
-(`hum run songs/NAME.hum.txt` builds and renders it), so that each one is also a test of the tools, and so that the
-owner can open any of them, see how it is made and change it.
+(`hum run songs/NAME.hum.txt --save FOLDER` builds it in that folder and renders it), so that each one is also a test of the
+tools, and so that the owner can open any of them, see how it is made and change it.
 
 ## Rules for all of them
 
@@ -53,4 +53,4 @@ owner can open any of them, see how it is made and change it.
 4. The arrangement (`sequence_write`), envelopes (`automation_write`), macros (`modulation_set`).
 5. `measure` with `each: "machine"` and by section; then the mix is corrected in the script itself (the script is the
    song: nothing is fixed by hand afterwards).
-6. `song_save` next to the script, and `render` to `renders/NAME.wav`.
+6. `render` to `renders/NAME.wav`. The script does not save the song itself: `--save FOLDER` does, at the end.
