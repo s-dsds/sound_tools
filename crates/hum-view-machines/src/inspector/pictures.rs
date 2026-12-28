@@ -13,11 +13,16 @@ const SCOPE: usize = 1024;
 /// Frames that the dot picture shows.
 const DOTS: usize = 1024;
 
-/// A heading across, as the lists have it. Gives the pixels below it.
+/// A heading across, as the lists have it. Of what stands at its end, parts that have no room go. Gives the cells below.
 fn section(screen: &mut Screen, theme: &Theme, cells: Cells, title: &str, end: &str) -> Cells {
     let (head, body) = cells.split_top(1);
     screen.fill_cells(head, ' ', theme.dim, theme.raised);
     screen.print(head.col, head.row, title, theme.text, theme.raised);
+    let room = (head.cols as usize).saturating_sub(title.chars().count() + 1);
+    let mut end = end;
+    while end.chars().count() > room {
+        end = end.rsplit_once("   ").map_or("", |(front, _)| front);
+    }
     screen.print_right(head.right(), head.row, end, theme.dim, theme.raised);
     body
 }
@@ -44,7 +49,11 @@ impl MachinesView {
                 let Some(curve) = transfer(cable) else { return };
                 let input = knob_now(song, ctx.ws.link(), ParamTarget { machine: cable.from, param: *knob }).unwrap_or(0.0) as f32;
                 let out = curve.at(input);
-                let words = format!("{} here is {} there", text::percent(input), text::percent(out));
+                let words = if area.cols < 32 {
+                    format!("{} is {}", text::percent(input), text::percent(out))
+                } else {
+                    format!("{} here is {} there", text::percent(input), text::percent(out))
+                };
                 let (top, rest) = area.split_top(((area.cols - 20) / 2 + 1).min(area.rows));
                 let body = section(screen, theme, top, "Curve", &words);
                 self.panel.curve.draw(screen, theme, body, curve, Some((input, out)), theme.control, focused);
@@ -61,8 +70,9 @@ impl MachinesView {
 
 fn sound(screen: &mut Screen, theme: &Theme, area: Cells, signal: &Signal) {
     let rows = area.rows;
-    let level = (rows / 4).clamp(4, 11);
-    let scope = (rows - level) * 9 / 20;
+    // Two pictures one can read are better than three heads without any.
+    let level = if rows < 12 { rows / 2 } else { (rows / 4).clamp(4, 11) };
+    let scope = if rows < 12 { rows - level } else { (rows - level) * 9 / 20 };
     let (top, rest) = area.split_top(scope);
     let (middle, bottom) = rest.split_top(rows - level - scope);
 
@@ -70,14 +80,16 @@ fn sound(screen: &mut Screen, theme: &Theme, area: Cells, signal: &Signal) {
     let place = screen.rect_of(body);
     oscilloscope(screen, theme, Rect { h: place.h - 4, ..place }, signal);
 
-    let loudest = signal.bands.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).filter(|(_, db)| **db > signal::FLOOR + 6.0);
-    let words = loudest.map_or_else(String::new, |(band, _)| {
-        let hertz = signal::frequency(band as f32 + 0.5);
-        if hertz < 1000.0 { format!("peak {hertz:.0} Hz") } else { format!("peak {:.1} kHz", hertz / 1000.0) }
-    });
-    let body = section(screen, theme, middle, "Spectrum", &words);
-    let place = screen.rect_of(body);
-    spectrum(screen, theme, Rect { h: place.h - 4, ..place }, signal);
+    if middle.rows > 0 {
+        let loudest = signal.bands.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).filter(|(_, db)| **db > signal::FLOOR + 6.0);
+        let words = loudest.map_or_else(String::new, |(band, _)| {
+            let hertz = signal::frequency(band as f32 + 0.5);
+            if hertz < 1000.0 { format!("peak {hertz:.0} Hz") } else { format!("peak {:.1} kHz", hertz / 1000.0) }
+        });
+        let body = section(screen, theme, middle, "Spectrum", &words);
+        let place = screen.rect_of(body);
+        spectrum(screen, theme, Rect { h: place.h - 4, ..place }, signal);
+    }
 
     let now = signal.history().next_back().unwrap_or(signal::FLOOR);
     let db = |db: f32| if db <= signal::FLOOR { "silent".to_owned() } else { format!("{db:.1} dB") };
@@ -134,7 +146,9 @@ fn spectrum(screen: &mut Screen, theme: &Theme, area: Rect, signal: &Signal) {
         for (hertz, name) in [(100.0, "100"), (1000.0, "1k"), (10_000.0, "10k")] {
             let x = edge(signal::band_of(hertz));
             screen.vline(x, floor, 4, theme.dim);
-            screen.print_px(x + 3, floor + 2, name, theme.dim, Color::NONE);
+            if x + 3 + name.len() as i32 * 8 <= area.right() {
+                screen.print_px(x + 3, floor + 2, name, theme.dim, Color::NONE);
+            }
         }
     });
 }

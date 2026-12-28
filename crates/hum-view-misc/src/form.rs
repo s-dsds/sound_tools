@@ -25,6 +25,9 @@ pub enum Value {
     Pressed,
 }
 
+/// Cells from which on a note may go on in the next row.
+const WORDS: i32 = 16;
+
 pub struct Line<T> {
     id: T,
     label: &'static str,
@@ -33,13 +36,25 @@ pub struct Line<T> {
     width: i32,
     /// Stands behind the field: a unit, what the value comes to.
     pub note: String,
+    /// Stands there instead where the note has no room. Without room for this one there is nothing.
+    pub short: String,
     /// Where it was drawn last.
     place: Rect,
 }
 
 impl<T> Line<T> {
     pub fn new(id: T, label: &'static str, width: i32, field: Field) -> Self {
-        Self { id, label, field, width, note: String::new(), place: Rect::default() }
+        Self { id, label, field, width, note: String::new(), short: String::new(), place: Rect::default() }
+    }
+
+    /// What stands behind the field in so many cells, in no more than so many rows.
+    fn words(&self, cols: i32, rows: i32) -> Vec<String> {
+        let fits = |lines: &Vec<String>| lines.len() as i32 <= rows && lines.iter().all(|line| line.chars().count() as i32 <= cols);
+        // Broken into scraps a sentence is no easier to read than cut.
+        let lines = if cols >= WORDS || rows == 1 { look::wrap(&self.note, cols.max(1) as usize) } else { Vec::new() };
+        Some(lines).filter(|lines| !lines.is_empty() && fits(lines)).unwrap_or_else(|| {
+            Some(vec![self.short.clone()]).filter(fits).unwrap_or_default()
+        })
     }
 
     /// Other words on a button.
@@ -82,6 +97,12 @@ impl<T: Copy + PartialEq> Form<T> {
 
     pub fn rows(&self) -> i32 {
         self.lines.len() as i32
+    }
+
+    /// The rows it takes in cells of this width: the note of the last field may go on below.
+    pub fn rows_in(&self, cols: i32) -> i32 {
+        let more = self.lines.last().map_or(0, |line| line.words(cols - self.label_cols - line.width - 2, 3).len() as i32 - 1);
+        self.rows() + more.max(0)
     }
 
     pub fn line(&mut self, id: T) -> &mut Line<T> {
@@ -206,6 +227,7 @@ impl<T: Copy + PartialEq> Form<T> {
     /// One field in a row. With fewer rows than fields the one that has the keys stays in sight.
     pub fn draw(&mut self, screen: &mut Screen, theme: &Theme, cells: Cells, focused: bool) {
         let first = (self.at as i32 - cells.rows + 1).max(0);
+        let last = self.rows() - 1;
         for (i, line) in (0..).zip(&mut self.lines) {
             line.place = Rect::default();
             if i < first || i - first >= cells.rows {
@@ -223,8 +245,9 @@ impl<T: Copy + PartialEq> Form<T> {
                 Field::Switch(widget) => widget.draw(screen, theme, field, focused),
                 Field::Press(widget) => widget.draw(screen, theme, field, focused),
             }
-            if rest.cols > 3 {
-                screen.print(rest.col + 2, rest.row, &look::fit(&line.note, rest.cols - 2), theme.dim, Color::NONE);
+            let below = if i == last { cells.rows - (i - first) } else { 1 };
+            for (row, words) in (rest.row..).zip(line.words(rest.cols - 2, below)) {
+                screen.print(rest.col + 2, row, &words, theme.dim, Color::NONE);
             }
         }
     }

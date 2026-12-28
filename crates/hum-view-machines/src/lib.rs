@@ -52,6 +52,9 @@ enum Zone {
 }
 
 /// The machine view.
+/// Columns that are left of the panel when it is folded.
+const FOLDED: i32 = 3;
+
 #[derive(Default)]
 pub struct MachinesView {
     plane: Plane,
@@ -62,6 +65,10 @@ pub struct MachinesView {
     /// The song that was drawn last, by its revision, and whether all of its boxes were in sight.
     drawn: (u64, bool),
     focus: Zone,
+    /// Only a strip of the panel is there, and the boxes have the window.
+    folded: bool,
+    /// How large the plane was in the last drawing.
+    size: (i32, i32),
     panel: Panel,
     popup: Option<Popup>,
     connect: Option<Connect>,
@@ -81,6 +88,16 @@ pub struct MachinesView {
 impl MachinesView {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The keys go to the panel, which opens for them.
+    fn to_panel(&mut self) {
+        (self.focus, self.folded) = (Zone::Panel, false);
+    }
+
+    fn fold(&mut self) {
+        self.folded = !self.folded;
+        self.focus = Zone::Plane;
     }
 
     /// The cell of the screen's text under a pixel.
@@ -157,13 +174,23 @@ impl View for MachinesView {
         if self.connect.is_some_and(|c| song.machine(c.from).is_none() || c.to.is_some_and(|to| song.machine(to).is_none())) {
             self.connect = None;
         }
-        let (left, panel) = area.split_right(if area.cols >= 180 { 60 } else { 52 });
+        let wide = if area.cols >= 180 { 60 } else { 52 };
+        let (left, panel) = area.split_right(if self.folded { FOLDED } else { wide.min(area.cols / 2) });
         let (head, rest) = left.split_top(1);
         let (plane, foot) = rest.split_bottom(1);
         self.plane.area = screen.rect_of(plane);
         if !self.placed {
             self.placed = true;
             self.show_all(&song);
+        }
+        let size = (plane.cols, plane.rows);
+        if std::mem::replace(&mut self.size, size) != size {
+            // With another size of the window or the panel one goes on seeing what one saw.
+            match self.place_of_selected(&song, ctx) {
+                _ if self.drawn.1 => self.show_all(&song),
+                Some(place) => self.plane.reveal(place),
+                None => {}
+            }
         }
         // The layout moves boxes when machines come and go. If one saw all of them, one goes on seeing all.
         if song.tidy && self.drawn.1 && self.drawn.0 != ctx.ws.revision() && !self.plane.holds(&song) {
@@ -175,7 +202,11 @@ impl View for MachinesView {
         self.draw_plane(ctx, screen, &song, selected);
         self.draw_head(ctx, screen, head, &song);
         self.draw_foot(ctx.theme, screen, foot);
-        self.draw_panel(ctx, screen, panel, selected);
+        if self.folded {
+            self.draw_folded(ctx.theme, screen, panel);
+        } else {
+            self.draw_panel(ctx, screen, panel, selected);
+        }
         if let Some(popup) = &mut self.popup {
             popup.draw(screen, ctx.theme);
         }

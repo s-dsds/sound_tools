@@ -1,28 +1,51 @@
 //! What the setup screen looks like: devices and fields at the left, plugins at the right.
 
-use super::{SetupView, Zone};
+use super::{SetupView, Zone, ZONES};
 use crate::look::{self, count, fit, fit_end, part};
 use hum_screen::widgets::List;
-use hum_screen::{Cells, Screen, Theme};
+use hum_screen::{Cells, Color, Screen, Theme};
 use hum_ui::Ctx;
 
+/// So many columns the fields of the sound card need to be seen whole.
+const FIELDS: i32 = 59;
+
 impl SetupView {
+    /// Where each part stands, in the order of Tab.
+    fn places(&self, body: Cells) -> Vec<Cells> {
+        let (left, right) = body.split_left(body.cols / 2);
+        let left = Cells { cols: left.cols - 1, ..left };
+        let folders = self.settings.plugin_folders.len() as i32 + 3;
+        let (cards, midi) = (self.card_rows.len() as i32 + 2, self.sources.len() as i32 + 2);
+        if left.cols < FIELDS {
+            // Side by side the fields would be cut: one below the other, as far as there is room.
+            let sound = self.sound.rows() + if self.says_why() { 4 } else { 2 };
+            let look = self.look.rows_in(body.cols - 2) + 1;
+            let rows = [cards.min((body.rows / 3).max(5)), sound, midi.clamp(3, 5), look, folders.clamp(4, 6), 8];
+            let active = ZONES.iter().position(|zone| *zone == self.zone).unwrap_or(0);
+            return look::stack(body, &rows, active);
+        }
+        // The fields always have their rows; the two lists of devices get what they need of the others.
+        let sound_rows = self.sound.rows() + 4;
+        let look_rows = self.look.rows_in(left.cols - 2) + 2;
+        let lists = (left.rows - sound_rows - look_rows).max(4);
+        let midi_rows = midi.clamp(3, (lists / 2).max(3));
+        let (cards, rest) = left.split_top(cards.min(lists - midi_rows));
+        let (sound, rest) = rest.split_top(sound_rows);
+        let (midi, look) = rest.split_top(midi_rows);
+        let (folders, plugins) = right.split_top(folders.clamp(4, (right.rows / 3).max(4)));
+        vec![cards, sound, midi, look, folders, plugins]
+    }
+
+    /// Something is said about why there is no sound.
+    fn says_why(&self) -> bool {
+        self.trouble().is_some() || self.without_audio && !self.status.running
+    }
+
     pub(super) fn draw_parts(&mut self, ctx: &mut Ctx, screen: &mut Screen, area: Cells) {
         let theme = ctx.theme;
         let (body, hint) = area.split_bottom(1);
-        let (left, right) = body.split_left(area.cols / 2);
-        let left = Cells { cols: left.cols - 1, ..left };
-
-        // The fields always have their rows; the two lists of devices get what they need of the others.
-        let sound_rows = self.sound.rows() + 4;
-        let look_rows = self.look.rows() + 2;
-        let lists = (left.rows - sound_rows - look_rows).max(4);
-        let midi_rows = (self.sources.len() as i32 + 2).clamp(3, (lists / 2).max(3));
-        let card_rows = (self.card_rows.len() as i32 + 2).min(lists - midi_rows);
-        let (cards, rest) = left.split_top(card_rows);
-        let (sound, rest) = rest.split_top(sound_rows);
-        let (midi, look_cells) = rest.split_top(midi_rows);
-
+        let places = self.places(body);
+        let [cards, sound, midi, look_cells, folders, plugins] = places[..] else { return };
         let info = if self.status.running { format!("{} is open", self.plain_name(&self.output.device)) } else { "closed".into() };
         self.zone_list(screen, theme, cards, Zone::Cards, "Sound card", &info);
         // What the system calls it, under the list.
@@ -42,7 +65,8 @@ impl SetupView {
             let words = format!("{} Hz   blocks of {}   load {load:.0}%   {gaps}", self.status.sample_rate, self.output.period_frames);
             let color = if self.status.underruns > 0 { theme.accent } else { theme.live };
             if !more.is_empty() {
-                screen.print(more.col + 13, more.row, &fit(&words, more.cols - 13), color, theme.panel);
+                let indent = if words.chars().count() as i32 + 13 <= more.cols { 13 } else { 0 };
+                screen.print(more.col + indent, more.row, &fit(&words, more.cols - indent), color, theme.panel);
             }
         }
         if let Some(why) = self.trouble() {
@@ -64,10 +88,8 @@ impl SetupView {
         self.zone_list(screen, theme, midi, Zone::Midi, "MIDI devices", info);
         let active = self.zone == Zone::Look;
         let inside = part(screen, theme, look_cells, "Look and remote control", "", active).inset_xy(1, 0);
-        self.look.draw(screen, theme, Cells { rows: self.look.rows().min(inside.rows), ..inside }, active);
+        self.look.draw(screen, theme, inside, active);
 
-        let folder_rows = (self.settings.plugin_folders.len() as i32 + 3).clamp(4, (right.rows / 3).max(4));
-        let (folders, plugins) = right.split_top(folder_rows);
         self.zone_list(screen, theme, folders, Zone::Folders, "Plugin folders", "besides the usual ones");
         if self.settings.plugin_folders.is_empty() && folders.rows > 1 {
             let words = "None. Insert adds one";
@@ -83,7 +105,7 @@ impl SetupView {
         let (plugins, about) = plugins.split_bottom(1);
         self.zone_list(screen, theme, plugins, Zone::Plugins, "Plugins", &info);
         screen.fill_cells(about, ' ', theme.text, theme.panel);
-        if let Some(plugin) = self.plugin_list.selected().and_then(|at| self.plugins.get(at)) {
+        if let Some(plugin) = self.plugin_list.selected().filter(|_| about.rows > 0).and_then(|at| self.plugins.get(at)) {
             screen.print(about.col + 1, about.row, &fit_end(&plugin.path, about.cols - 2), theme.faint, theme.panel);
         }
 
@@ -96,7 +118,17 @@ impl SetupView {
             Zone::Folders => &[("Insert", "add"), ("Delete", "remove"), ("Ctrl+R", "search again"), ("Esc", "all commands")],
             Zone::Plugins => &[("letters", "find"), ("Ctrl+R", "search again"), ("Esc", "all commands")],
         };
+        let hidden = |parts: &[Cells]| parts.iter().any(|part| part.rows == 0);
+        let at = ZONES.iter().position(|zone| *zone == self.zone).unwrap_or(0);
+        let more = match (hidden(&places[..at]), hidden(&places[at..])) {
+            (true, true) => "▲▼ more",
+            (true, false) => "▲ more",
+            (false, true) => "▼ more",
+            _ => "",
+        };
+        let (hint, mark) = hint.split_right(if more.is_empty() { 0 } else { 9 });
         look::hints(screen, theme, hint, words);
+        screen.print_right(mark.right() - 1, mark.row, more, theme.accent, Color::NONE);
         let at = match self.zone {
             Zone::Cards => cards,
             Zone::Sound => sound,

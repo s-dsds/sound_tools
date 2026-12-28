@@ -139,6 +139,7 @@ side shows what is selected: the parameters of a machine, or for a cable its set
 | Tab | To the panel and back. There: Up, Down to a line, Left, Right to change it |
 | Ctrl+Shift+R | Record what passes the box or the cable; again: stop |
 | Delete, Ctrl+Delete | Delete; take an effect out and join its cables |
+| Alt+P | Hide the panel, so that the boxes have the whole window; again, or Tab: open it. The mouse does it at the ▶ in the panel's first line and at the strip that is left |
 | Alt+T | Put all boxes in order, from the sources at the left to the master at the right. They are kept so when machines or cables come and go, until you move a box by hand |
 
 While a machine is solo, only sound that passes through it gets to the master. What feeds it stays, and so do the effects

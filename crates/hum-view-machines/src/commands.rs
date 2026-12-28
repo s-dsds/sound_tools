@@ -27,6 +27,7 @@ pub enum Cmd {
     InsertEffect,
     Record,
     Panel,
+    Fold,
     Find,
     ShowAll,
     Zoom,
@@ -62,6 +63,7 @@ pub const ENTRIES: &[Entry] = &[
     entry(Cmd::InsertEffect, "Cables", "Put an effect into the cable", &["Alt+E"]),
     entry(Cmd::Record, "Cables", "Record what passes, or stop", &["Ctrl+Shift+R"]),
     entry(Cmd::Panel, "Screen", "Go to the panel, and back", &["Tab"]),
+    entry(Cmd::Fold, "Screen", "Hide the panel, to see more boxes", &["Alt+P"]),
     entry(Cmd::Find, "Screen", "Find a machine", &["Ctrl+F"]),
     entry(Cmd::ShowAll, "Screen", "Show all boxes", &["Home"]),
     entry(Cmd::Zoom, "Screen", "Small boxes, or large ones", &["Alt+Z"]),
@@ -93,6 +95,7 @@ const MORE: &[(&str, &str, &str)] = &[
     ("Curve", "Ctrl+Arrows", "Move the point; with Shift finely"),
     ("Curve", "Insert Delete", "Add a point, remove it"),
     ("Curve", "Enter", "Type the point: in and out in percent"),
+    ("Mouse", "Click ▶ of the panel", "Hide it; a click on what is left opens it"),
     ("Mouse", "Drag a box", "Move it"),
     ("Mouse", "Drop an effect on a cable", "Put it into the cable, if it has no cables yet"),
     ("Mouse", "Drag its edge", "Connect; also with Shift or the right button"),
@@ -175,6 +178,7 @@ impl MachinesView {
             }
             let checked = match (e.cmd, selected) {
                 (Cmd::Zoom, _) => self.plane.small,
+                (Cmd::Fold, _) => self.folded,
                 (Cmd::Mute, Selected::Machine(id)) => song.machine(id).is_some_and(|m| m.muted),
                 (Cmd::Mute, Selected::Cable(id)) => song.cable(id).is_some_and(|c| c.muted),
                 (Cmd::Solo, Selected::Machine(id)) => song.machine(id).is_some_and(|m| m.solo),
@@ -201,7 +205,7 @@ impl MachinesView {
                 Cmd::Solo if selected == Selected::Machine(song.master_id()) => "everything goes through the master anyway".into(),
                 Cmd::Solo => format!("no sound comes out of {named}"),
                 Cmd::Record => format!("no sound passes through {named}"),
-                Cmd::Open => return self.focus = Zone::Panel,
+                Cmd::Open => return self.to_panel(),
                 _ => format!("{} is not for {named}", label(cmd).to_lowercase()),
             };
             return ctx.say(why);
@@ -212,7 +216,7 @@ impl MachinesView {
             Cmd::Open => {
                 if let Some(m) = machine {
                     if !ctx.link().has_editor(m.id) {
-                        self.focus = Zone::Panel;
+                        self.to_panel();
                     } else if let Err(why) = ctx.link().open_editor(m.id) {
                         ctx.say(why);
                     }
@@ -253,7 +257,9 @@ impl MachinesView {
                 }
             }
             Cmd::Record => record(ctx, &song, selected),
-            Cmd::Panel => self.focus = if self.focus == Zone::Plane { Zone::Panel } else { Zone::Plane },
+            Cmd::Panel if self.focus == Zone::Plane => self.to_panel(),
+            Cmd::Panel => self.focus = Zone::Plane,
+            Cmd::Fold => self.fold(),
             Cmd::Find => self.popup = Some(Popup::find(&song)),
             Cmd::ShowAll => self.show_all(&song),
             Cmd::Zoom => self.zoom(&song, ctx),
