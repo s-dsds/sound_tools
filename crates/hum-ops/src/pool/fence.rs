@@ -31,9 +31,15 @@ fn is_inside(path: &Path, folder: &Path) -> bool {
     real(path).zip(real(folder)).is_some_and(|(path, folder)| path.starts_with(folder))
 }
 
-/// The folder, if it does not lead out of the one it is in.
+/// Whether a folder, there or not yet, is where its name says: in `home`, and no link. A link to a neighbour, or to
+/// `home` itself, would make files the song's own that are not.
+fn is_in_place(folder: &Path, home: &Path) -> bool {
+    let place = real(home).zip(folder.file_name()).map(|(home, name)| home.join(name));
+    place.is_some() && real(folder) == place
+}
+
 fn kept_in(folder: PathBuf, home: &Path) -> Option<PathBuf> {
-    is_inside(&folder, home).then_some(folder)
+    is_in_place(&folder, home).then_some(folder)
 }
 
 fn own_folders(song: &Path) -> Vec<PathBuf> {
@@ -198,16 +204,30 @@ pub(crate) fn check_save(ws: &Workspace, path: &Path) -> Result<(), String> {
 /// Behind the fence: whether the folder for sounds of that song is where it seems to be.
 pub(crate) fn check_sounds(ws: &Workspace, song: &Path) -> Result<(), String> {
     let (sounds, home) = (sounds_folder(song), song.parent().unwrap_or(song));
-    if !ws.places.fenced || is_inside(&sounds, home) {
+    if !ws.places.fenced || is_in_place(&sounds, home) {
         return Ok(());
     }
-    Err(format!("The folder \"{}\" leads out of the song's folder, and an assistant writes only inside of it.", shown(&sounds)))
+    Err(led_away(&sounds))
+}
+
+fn led_away(folder: &Path) -> String {
+    format!("The folder \"{}\" is a link to another place, and an assistant uses only one that lies beside the song itself.", shown(folder))
+}
+
+/// Behind the fence: whether the folder for renders is where it seems to be. To be asked before a name is chosen in it:
+/// a number behind the name, too, would tell what is there.
+pub(crate) fn check_renders(ws: &Workspace, renders: &Path) -> Result<(), String> {
+    let is_theirs = |folder: &PathBuf| folder == renders || renders.parent() == Some(folder) && is_in_place(renders, folder);
+    if !ws.places.fenced || song_folders(ws).iter().any(is_theirs) {
+        return Ok(());
+    }
+    Err(led_away(renders))
 }
 
 /// Behind the fence: whether a render may be written to, or read from, this file. Renders go into their folder only.
 pub(crate) fn check_render(ws: &Workspace, renders: &Path, path: &Path) -> Result<(), String> {
-    let known = || song_folders(ws).iter().any(|folder| is_inside(renders, folder));
-    if !ws.places.fenced || known() && is_inside(path, renders) {
+    check_renders(ws, renders)?;
+    if !ws.places.fenced || is_inside(path, renders) {
         return Ok(());
     }
     Err(format!(
