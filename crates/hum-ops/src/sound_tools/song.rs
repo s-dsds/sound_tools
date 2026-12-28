@@ -73,23 +73,31 @@ pub(super) fn open_run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, S
     };
     // A song that is only going to have a folder is read from where it came from.
     let elsewhere = args.text("path")?.into_iter().flat_map(|name| ws.folder().into_iter().chain(ws.places.songs.as_deref()).map(move |base| base.join(name)));
-    let all: Vec<PathBuf> = std::iter::once(path.clone()).chain(elsewhere).flat_map(|path| [path.clone(), song_file(&path)]).collect();
+    let all: Vec<PathBuf> = std::iter::once(path.clone()).chain(elsewhere).collect();
     if ws.places.fenced {
-        return opened(ws, fenced(ws, all)?);
+        return opened(ws, fenced(ws, args.text("path")?.unwrap_or_default(), all)?);
     }
     // The name may have been given without its ending.
-    let path = all.into_iter().find(|path| path.exists()).unwrap_or_else(|| song_file(&path));
+    let path = all.into_iter().flat_map(|path| [path.clone(), song_file(&path)]).find(|path| path.exists()).unwrap_or_else(|| song_file(&path));
     opened(ws, path)
 }
 
 /// The one of these files that an assistant may open. Only names of song files: what is wrong with another one would
 /// tell what is in it.
-fn fenced(ws: &Workspace, all: Vec<PathBuf>) -> Result<PathBuf, String> {
-    let mut all: Vec<PathBuf> = all.iter().map(|path| song_file(path)).collect();
-    let first = all.first().cloned().unwrap_or_default();
-    all.retain(|path| fence::check_open(ws, path).is_ok());
-    let there = all.iter().find(|path| path.exists()).or(all.first());
-    there.cloned().map_or_else(|| fence::check_open(ws, &first).map(|()| first.clone()), Ok)
+fn fenced(ws: &Workspace, name: &str, all: Vec<PathBuf>) -> Result<PathBuf, String> {
+    // As it was given first: to make a file name of it is to look whether it is a folder.
+    let named = all.iter().map(|path| fence::check_song(ws, path, name, "open").map(|()| song_file(path)));
+    let mut why = String::new();
+    let mut found = Vec::new();
+    for path in named.map(|path| path.and_then(|path| fence::check_open(ws, &path).map(|()| path))) {
+        match path {
+            Ok(path) => found.push(path),
+            Err(error) if why.is_empty() => why = error,
+            Err(_) => {}
+        }
+    }
+    let there = found.iter().position(|path| path.exists()).unwrap_or(0);
+    if found.is_empty() { Err(why) } else { Ok(found.swap_remove(there)) }
 }
 
 fn opened(ws: &mut Workspace, path: PathBuf) -> Result<Reply, String> {
@@ -109,6 +117,9 @@ pub(super) fn save_run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, S
     let path = args.text("path")?.filter(|path| !path.is_empty()).map(|path| whole_path(ws, path)).transpose()?;
     if path.is_none() && ws.file().is_none() {
         return Err("The song was never saved: give a \"path\", like \"dub-one.hum\".".to_owned());
+    }
+    if let (Some(path), Some(name)) = (path.as_ref().filter(|path| ws.path.as_ref() != Some(path)), args.text("path")?) {
+        fence::check_song(ws, path, name, "save")?;
     }
     let path = path.map(|path| song_file(&path));
     path.iter().try_for_each(|path| fence::check_save(ws, path))?;

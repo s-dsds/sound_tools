@@ -31,3 +31,62 @@ fn a_song_that_the_person_opened_through_a_link_to_another_folder_is_saved_by_th
     person(&mut ws, Deed::OpenSong(folder.join("dub/near-link.hum")));
     asked(&mut ws, "song_save", json!({}));
 }
+
+#[test]
+fn what_is_refused_outside_is_told_in_the_words_it_was_asked_in_and_not_whether_it_is_there() {
+    let folder = Folder::new();
+    let mut ws = guarded(&folder);
+    person(&mut ws, Deed::SaveSong(Some(folder.join("dub/song.hum"))));
+    fs::create_dir_all(folder.join("away/is")).unwrap();
+    fs::create_dir_all(folder.join("dub/set")).unwrap();
+    fs::copy(folder.join("dub/song.hum"), folder.join("dub/set/song.hum")).unwrap();
+    fs::write(folder.join("away/file"), "made up").unwrap();
+    symlink(folder.join("away/is"), folder.join("dub/to-is")).unwrap();
+    symlink(folder.join("away/no"), folder.join("dub/to-no")).unwrap();
+    symlink(folder.join("away/file"), folder.join("dub/to-file.hum")).unwrap();
+    symlink(folder.join("away/no"), folder.join("dub/to-none.hum")).unwrap();
+    let whole = |name: &str| folder.join(name).to_str().unwrap().to_owned();
+    for (is, no) in [
+        (whole("away/is"), whole("away/no")),
+        (whole("away/file"), whole("away/no")),
+        (whole("away/is/"), whole("away/no/")),
+        ("../away/is".into(), "../away/no".into()),
+        ("to-is".into(), "to-no".into()),
+        ("to-is/x".into(), "to-no/x".into()),
+        ("to-file.hum".into(), "to-none.hum".into()),
+        // Through a place outside and back again.
+        (whole("away/is/../../dub/set"), whole("away/no/../../dub/set")),
+        ("../away/is/../../dub/set".into(), "../away/no/../../dub/set".into()),
+    ] {
+        for tool in ["song_open", "song_save"] {
+            let told = [&is, &no].map(|name| denied(&mut ws, tool, json!({"path": name})));
+            assert!(told[0].contains(&format!("not at \"{is}\"")) || !is.starts_with('/'), "{}", told[0]);
+            assert_eq!(told[0].replace(&is, "X").replace(&whole("dub/to-file.hum"), "X"), told[1].replace(&no, "X").replace(&whole("dub/to-none.hum"), "X"));
+        }
+    }
+    for back in [whole("away/is/../../sounds/Kick.wav"), whole("away/no/../../sounds/Kick.wav"), whole("sounds/.private/../Kick.wav")] {
+        assert!(denied(&mut ws, "sample_load", json!({"files": [back]})).contains("is outside the folders"));
+    }
+    for name in ["set", "set/", "set/song", "set/../set", "../dub/set", "./set/song.hum"] {
+        asked(&mut ws, "song_open", json!({"path": whole("dub/set")}));
+        person(&mut ws, Deed::OpenSong(folder.join("dub/song.hum")));
+        asked(&mut ws, "song_open", json!({"path": name}));
+        person(&mut ws, Deed::OpenSong(folder.join("dub/song.hum")));
+    }
+}
+
+/// What is wrong with such a file would tell what is in it.
+#[test]
+fn a_link_with_the_name_of_a_song_is_opened_only_if_it_leads_to_one() {
+    let folder = Folder::new();
+    let mut ws = guarded(&folder);
+    person(&mut ws, Deed::SaveSong(Some(folder.join("dub/song.hum"))));
+    fs::write(folder.join("dub/app.json"), r#"{"format": 1, "lpb": "made-up-secret"}"#).unwrap();
+    fs::write(folder.join("dub/plain.txt"), "a secret").unwrap();
+    for (to, link) in [("app.json", "one"), ("plain.txt", "two"), ("gone.json", "three"), ("song.hum", "four")] {
+        symlink(to, folder.join("dub").join(link).with_extension("hum")).unwrap();
+    }
+    let told = ["one", "two", "three"].map(|name| denied(&mut ws, "song_open", json!({"path": name})).replace(name, "X"));
+    assert!(!told[0].contains("secret") && told[0] == told[1] && told[1] == told[2], "{told:?}");
+    asked(&mut ws, "song_open", json!({"path": "four"}));
+}

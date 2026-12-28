@@ -9,7 +9,7 @@ use crate::deed::sampler;
 use crate::Workspace;
 use hum_song::{sample_path, Sample, Song};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 /// Where a path leads, with links followed and '..' resolved. Of one that does not exist yet, the part that does
 /// decides. None for a link that leads nowhere, and for '..' behind something that is not there.
@@ -25,6 +25,26 @@ pub(crate) fn real(path: &Path) -> Option<PathBuf> {
         rest.push(there.file_name()?.to_owned());
         there = there.parent()?.to_owned();
     }
+}
+
+/// Whether each `..` in a path goes up from a place that is known to be there: from one of the folders, from what lies
+/// open in it, or from what it lies in. From any other one the answer would tell whether that is a folder.
+fn goes_known_ways(path: &Path, folders: &[PathBuf]) -> bool {
+    let is_known = |here: &Path| folders.iter().any(|folder| folder.starts_with(here) || here.strip_prefix(folder).is_ok_and(is_shown));
+    let mut here = PathBuf::new();
+    path.components().all(|part| {
+        if part != Component::ParentDir {
+            here.push(part);
+            return true;
+        }
+        let known = is_known(&here);
+        here.pop();
+        known
+    })
+}
+
+fn is_shown(inside: &Path) -> bool {
+    !inside.iter().any(|name| name.to_string_lossy().starts_with('.'))
 }
 
 fn is_inside(path: &Path, folder: &Path) -> bool {
@@ -70,7 +90,6 @@ pub(crate) fn readable(ws: &Workspace) -> Vec<PathBuf> {
 /// home folder, which then is one of these.
 fn in_samples(ws: &Workspace, path: &Path) -> bool {
     let Some(path) = real(path) else { return false };
-    let is_shown = |inside: &Path| !inside.iter().any(|name| name.to_string_lossy().starts_with('.'));
     ws.places.samples.iter().filter_map(|folder| real(folder)).any(|folder| path.strip_prefix(folder).is_ok_and(is_shown))
 }
 
@@ -89,7 +108,8 @@ pub(crate) fn sound_file(ws: &Workspace, name: &str) -> Result<(PathBuf, PathBuf
         true => vec![path.to_owned()],
         false => home.chain(folders.iter().map(|folder| &**folder)).map(|folder| folder.join(path)).collect(),
     };
-    all.retain(|path| may_read(ws, path));
+    let known: Vec<PathBuf> = folders.iter().cloned().chain(ws.file().and_then(Path::parent).map(Path::to_owned)).collect();
+    all.retain(|path| goes_known_ways(path, &known) && may_read(ws, path));
     let there = listed(&folders);
     if all.is_empty() {
         return Err(format!(
@@ -161,21 +181,29 @@ fn song_places(ws: &Workspace) -> Vec<PathBuf> {
     ws.places.songs.iter().cloned().chain(own).collect()
 }
 
-fn check_song(ws: &Workspace, path: &Path, what: &str) -> Result<(), String> {
+/// Behind the fence: whether a song may be opened or saved (`what`) by this name, which stands for `path`. To be asked
+/// before the disk is, whether that is a folder, and answered in the words of the name.
+pub(crate) fn check_song(ws: &Workspace, path: &Path, name: &str, what: &str) -> Result<(), String> {
     let folders = song_places(ws);
-    if folders.iter().any(|folder| is_inside(path, folder)) {
+    if !ws.places.fenced || goes_known_ways(path, &folders) && folders.iter().any(|folder| is_inside(path, folder)) {
         return Ok(());
     }
     let there = match folders.is_empty() {
         true => "nowhere, for Hum has no folder for songs".to_owned(),
         false => format!("only in {}", listed(&folders)),
     };
-    Err(format!("An assistant can {what} songs {there}, not at \"{}\". The user can {what} it anywhere, in Hum.", shown(path)))
+    Err(format!("An assistant can {what} songs {there}, not at \"{}\". The user can {what} it anywhere, in Hum.", name.replace(char::is_control, "?")))
 }
 
 /// Behind the fence: whether a song may be opened from this file.
 pub(crate) fn check_open(ws: &Workspace, path: &Path) -> Result<(), String> {
-    if ws.places.fenced { check_song(ws, path, "open") } else { Ok(()) }
+    let is_song = || real(path).is_some_and(|real| real.extension() == Some("hum".as_ref()));
+    if !ws.places.fenced || check_song(ws, path, "", "open").is_ok() && is_song() {
+        return Ok(());
+    }
+    // One answer for all links that lead astray. What is wrong with a file of another kind would tell what is in it.
+    let there = listed(&song_places(ws));
+    Err(format!("\"{}\" leads to no song file in {there}, and an assistant opens no others. The user can open it in Hum.", shown(path)))
 }
 
 /// Behind the fence: whether the open song may be saved in this file.
@@ -191,7 +219,7 @@ pub(crate) fn check_save(ws: &Workspace, path: &Path) -> Result<(), String> {
         }
         return check_sounds(ws, path);
     }
-    check_song(ws, path, "save")?;
+    check_song(ws, path, &shown(path), "save")?;
     if ws.path.as_deref().and_then(real).is_some_and(|open| Some(open) == real(path)) {
         return check_sounds(ws, path);
     }
