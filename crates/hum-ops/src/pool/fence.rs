@@ -180,7 +180,15 @@ pub(crate) fn check_open(ws: &Workspace, path: &Path) -> Result<(), String> {
 
 /// Behind the fence: whether the open song may be saved in this file.
 pub(crate) fn check_save(ws: &Workspace, path: &Path) -> Result<(), String> {
-    if !ws.places.fenced || ws.path.as_deref() == Some(path) {
+    if !ws.places.fenced {
+        return Ok(());
+    }
+    if ws.path.as_deref() == Some(path) {
+        // The person may have opened a link; it is saved to where it leads.
+        if real(path).as_deref().and_then(Path::parent) != path.parent().and_then(real).as_deref() {
+            let path = shown(path);
+            return Err(format!("\"{path}\" is a link to a song elsewhere, where an assistant does not save. The user can save it in Hum, or give it another name here."));
+        }
         return check_sounds(ws, path);
     }
     check_song(ws, path, "save")?;
