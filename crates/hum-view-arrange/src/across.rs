@@ -155,9 +155,14 @@ impl ArrangeView {
                 if let Some(notes) = self.pictures.notes(song, *pattern) {
                     let rows = song.pattern(*pattern).map_or(1.0, |pattern| f64::from(pattern.rows.max(1)));
                     let per_row = layout.px_per_beat / f64::from(lpb);
-                    // Where the pattern begins again.
-                    let mut again = rows - f64::from(*first_row);
-                    while rows * per_row >= 6.0 && again < clip.length * f64::from(lpb) - 1e-6 {
+                    // Where the pattern begins again, as far as it is seen: a clip may be longer than anybody can count.
+                    let seen = place.intersect(screen.clip());
+                    let first = rows - f64::from(*first_row);
+                    let px = |row: f64| f64::from(place.x) + row * per_row;
+                    let before = ((f64::from(seen.x - 1) - px(first)) / (rows * per_row)).ceil().max(0.0);
+                    let mut again = first + before * rows;
+                    let end = clip.length * f64::from(lpb) - 1e-6;
+                    while rows * per_row >= 6.0 && again < end && px(again) < f64::from(seen.right()) {
                         screen.vline(place.x + (again * per_row).round() as i32, picture.y, picture.h, theme.grid);
                         again += rows;
                     }

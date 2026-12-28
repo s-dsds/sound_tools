@@ -7,7 +7,6 @@ use crate::layout;
 use crate::state::{lane_index, ArrangeView, Mark};
 use hum_song::{ClipContent, ClipId, LaneId, PatternId, Song};
 use hum_ui::{Ctx, Which};
-use std::sync::Arc;
 
 /// Beats of the smallest nudge: five thousandths of a second at a middling tempo.
 const HAIR: f64 = 1.0 / 96.0;
@@ -321,11 +320,14 @@ impl ArrangeView {
             return ctx.say("There is no pattern clip here");
         };
         let new = ctx.edit("Copy pattern", |song| {
-            let mut copy = song.pattern(pattern).ok_or("that pattern is gone")?.clone();
-            let id = PatternId(song.fresh_id());
-            copy.id = id;
-            copy.name = format!("{} copy", copy.name).trim().to_owned();
-            song.patterns.push(Arc::new(copy));
+            let name = format!("{} copy", song.pattern(pattern).ok_or("that pattern is gone")?.name);
+            let id = song.copy_pattern(pattern).map_err(|error| error.to_string())?;
+            song.rename_pattern(id, name.trim()).map_err(|error| error.to_string())?;
+            // At the end, so that the others keep their numbers.
+            if let Some(at) = song.patterns.iter().position(|pattern| pattern.id == id) {
+                let copy = song.patterns.remove(at);
+                song.patterns.push(copy);
+            }
             if let ClipContent::Pattern { pattern, .. } = &mut edit::clip_mut(song, clip)?.content {
                 *pattern = id;
             }

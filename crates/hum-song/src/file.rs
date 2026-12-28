@@ -1,6 +1,7 @@
 //! The song file, `song.hum`: JSON that a person can read, with the patterns as lines of the notation.
 
 use crate::layout::lay_out;
+use crate::room::Sizes;
 use crate::unknown::{self, Notes};
 use crate::{Problem, SampleId, Song, Unknown, FORMAT};
 use serde::Deserialize;
@@ -24,6 +25,8 @@ pub enum FileError {
     NotASong(String),
     /// It was written by a later Hum, and cannot be understood.
     TooNew { format: u32 },
+    /// It asks for more cells than there is room for.
+    TooBig(String),
     /// Where reading stopped, both from 1.
     Broken { line: usize, column: usize, message: String },
 }
@@ -36,6 +39,7 @@ impl fmt::Display for FileError {
             Self::TooNew { format } => {
                 write!(f, "the song has format {format}, but this Hum reads only up to {FORMAT}; a newer one is needed")
             }
+            Self::TooBig(why) => write!(f, "the song is too big: {why}"),
             Self::Broken { line, column, message } => {
                 write!(f, "the song file is damaged at line {line}, column {column}: {message}")
             }
@@ -107,9 +111,11 @@ pub fn from_text(text: &str, folder: Option<&Path>) -> Result<Loaded, FileError>
         Some(0) => return Err(FileError::NotASong("its \"format\" is 0; the first was 1".to_owned())),
         Some(format) => Some(format).filter(|format| *format > FORMAT),
     };
+    let unreadable = |error| newer.map_or_else(|| broken(error), |format| FileError::TooNew { format });
+    serde_json::from_str::<Sizes>(text).map_err(unreadable)?.check().map_err(FileError::TooBig)?;
     let mut notes = Notes::default();
     let song = unknown::read(&mut serde_json::Deserializer::from_str(text), &mut notes);
-    let mut song: Song = song.map_err(|error| newer.map_or_else(|| broken(error), |format| FileError::TooNew { format }))?;
+    let mut song: Song = song.map_err(unreadable)?;
     let unknown = Unknown { format: newer, ..notes.unknown };
     song.format = FORMAT;
     let repairs = song.repair();

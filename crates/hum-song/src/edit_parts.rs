@@ -3,6 +3,7 @@
 
 use crate::error::not_negative;
 use crate::pattern_edit::check_rows;
+use crate::room::{self, check_pattern};
 use crate::{add_point, move_point, remove_point, simplify, CableKind, ClipContent, ColumnSpec, Curve, Edit, EditError};
 use crate::{EnvTarget, Envelope, EnvelopeId, LaneId, Marker, ParamTarget, Pattern, PatternId, Point, Sample, SampleId};
 use crate::{Song, TrackSpec};
@@ -14,6 +15,8 @@ impl Song {
     pub fn add_pattern(&mut self, name: &str, rows: u32, tracks: &[TrackSpec]) -> Edit<PatternId> {
         check_rows(rows)?;
         tracks.iter().try_for_each(|track| self.check_track(track))?;
+        let columns = tracks.iter().map(|track| track.columns.len()).sum();
+        check_pattern(self, None, name, rows, columns).map_err(EditError::BadValue)?;
         let tracks = tracks.iter().map(|track| track.build(rows)).collect::<Edit<_>>()?;
         let name = if name.is_empty() { format!("Pattern {:02X}", self.patterns.len()) } else { name.to_owned() };
         let id = PatternId(self.fresh_id());
@@ -29,22 +32,25 @@ impl Song {
     /// shared with older copies of the song. Columns for parameters are added with [`add_track`](Self::add_track)
     /// and [`add_column`](Self::add_column), which know what parameters there are.
     pub fn edit_pattern<T>(&mut self, id: PatternId, edit: impl FnOnce(&mut Pattern) -> Edit<T>) -> Edit<T> {
-        let slot = self.patterns.iter_mut().find(|pattern| pattern.id == id).ok_or(EditError::NoPattern(id))?;
-        let mut pattern = Pattern::clone(slot);
+        let index = self.patterns.iter().position(|pattern| pattern.id == id).ok_or(EditError::NoPattern(id))?;
+        let mut pattern = Pattern::clone(&self.patterns[index]);
         let answer = edit(&mut pattern)?;
         check_rows(pattern.rows)?;
         let mut columns = pattern.tracks.iter().flat_map(|track| &track.columns);
         if pattern.id != id || columns.any(|column| column.len() != pattern.rows as usize) {
             return Err(EditError::BadValue("a pattern keeps its id and one cell for each row in every column".to_owned()));
         }
-        *slot = Arc::new(pattern);
+        check_pattern(self, Some(index), &pattern.name, pattern.rows, room::columns(&pattern)).map_err(EditError::BadValue)?;
+        self.patterns[index] = Arc::new(pattern);
         Ok(answer)
     }
 
     /// Puts it right behind the pattern it was made from.
     pub fn copy_pattern(&mut self, id: PatternId) -> Edit<PatternId> {
         let index = self.patterns.iter().position(|pattern| pattern.id == id).ok_or(EditError::NoPattern(id))?;
-        let mut copy = Pattern::clone(&self.patterns[index]);
+        let old = &self.patterns[index];
+        check_pattern(self, None, &old.name, old.rows, room::columns(old)).map_err(EditError::BadValue)?;
+        let mut copy = Pattern::clone(old);
         copy.id = PatternId(self.fresh_id());
         copy.name = crate::edit_machines::free_name(&copy.name, |name| self.patterns.iter().any(|other| other.name == name));
         let new = copy.id;

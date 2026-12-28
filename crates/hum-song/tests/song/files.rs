@@ -300,3 +300,29 @@ fn only_an_ordinary_file_of_a_sensible_size_is_read_as_a_song() {
     std::os::unix::fs::symlink(&song, &link).unwrap();
     assert_eq!(load(&link).unwrap().song, load(&song).unwrap().song);
 }
+
+/// A song with patterns of these numbers of rows and note columns.
+fn crowded(patterns: &[(u32, usize)]) -> String {
+    let pattern = |(i, (rows, columns)): (usize, &(u32, usize))| {
+        let columns = vec!["{\"notes\":{}}"; *columns].join(",");
+        format!("{{\"id\":{},\"name\":\"P{i}\",\"rows\":{rows},\"tracks\":[{{\"name\":\"T\",\"columns\":[{columns}]}}]}}", i + 10)
+    };
+    let patterns: Vec<String> = patterns.iter().enumerate().map(pattern).collect();
+    format!("{{\"format\":1,\"patterns\":[{}]}}", patterns.join(","))
+}
+
+#[test]
+fn a_small_file_that_asks_for_endless_cells_is_refused_before_they_are_made() {
+    assert_eq!(read(&crowded(&[(64, 3), (65_536, 2)])).song.patterns.len(), 2);
+    // Without the song: it would fill the disk with its cells if the test failed.
+    let refused = |text: &str| from_text(text, None).map(|_| "it was read").unwrap_err().to_string();
+    // Just above what one pattern holds, and just above what they hold together.
+    let why = refused(&crowded(&[(64, 1), (65_536, 257)]));
+    assert!(why.contains("\"P1\"") && why.contains("257 columns") && why.contains("65536 rows"), "{why}");
+    let why = refused(&crowded(&[(65_536, 206); 5]));
+    assert!(why.contains("patterns") && why.contains("67502080"), "{why}");
+    // What is wrong behind them does not let them through.
+    let ending = |end: &str| crowded(&[(65_536, 256); 9]).replace("]}]}]}", &format!("]}}]}}{end}]}}"));
+    assert!(refused(&ending(",{\"rows\":\"many\"}")).contains("damaged"));
+    assert!(refused(&ending(",{\"rows\":70000}")).contains("together"));
+}

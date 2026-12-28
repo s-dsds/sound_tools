@@ -42,6 +42,7 @@ mod notation;
 mod pattern;
 mod pattern_edit;
 mod pattern_text;
+mod room;
 mod sample;
 mod serial;
 mod solo;

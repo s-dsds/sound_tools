@@ -393,3 +393,21 @@ fn a_problem_says_what_it_is_and_what_is_done_about_it() {
     song.instruments[0].machine = MachineId(99);
     assert_eq!(song.validate()[0].to_string(), "instrument 01 \"Bass\" is of machine 99, which does not exist; removed");
 }
+
+#[test]
+fn places_and_lengths_beyond_all_music_are_cut_and_said_and_long_ones_stay() {
+    let mut song = rich();
+    let long = 6.5e9;
+    let lane = Arc::make_mut(&mut song.lanes[0]);
+    lane.clips[0].length = long;
+    assert_eq!(song.repair(), [], "the tools make clips of that length");
+    let lane = Arc::make_mut(&mut song.lanes[0]);
+    (lane.clips[0].start, lane.clips[0].length) = (1e15, 1e300);
+    song.loop_end = 1e15;
+    let repairs = song.repair();
+    let clip = &song.lanes[0].clips[0];
+    assert_eq!((clip.start, clip.length, song.loop_end), (1e10, 1e10, 16.0));
+    assert!(repairs.iter().any(|repair| repair.what.contains("beats long") && repair.fix.contains("shortened")), "{repairs:?}");
+    assert_eq!(repairs.len(), 3, "{repairs:?}");
+    assert_eq!(song.repair(), []);
+}
