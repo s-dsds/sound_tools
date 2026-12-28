@@ -206,8 +206,9 @@ impl MachinesView {
             screen.print(col, cells.row, "■", color, theme.panel);
             col = screen.print(col + 2, cells.row, name, theme.dim, theme.panel) + 2;
         }
+        let fold = if self.folded { "show it" } else { "hide it" };
         let mut keys =
-            vec![("Ins", "add"), ("Alt+C", "connect"), ("PgDn", "next cable"), ("Tab", "panel"), ("Alt+P", "hide it"), ("Esc", "all commands")];
+            vec![("Ins", "add"), ("Alt+C", "connect"), ("PgDn", "next cable"), ("Tab", "panel"), ("Alt+P", fold), ("Esc", "all commands")];
         let wide = |keys: &[(&str, &str)]| keys.iter().map(|(key, what)| (key.chars().count() + what.chars().count()) as i32 + 4).sum::<i32>() - 2;
         // The last leads to all others: it is the last to go.
         while !keys.is_empty() && cells.right() - wide(&keys) <= col {

@@ -487,3 +487,31 @@ fn what_is_typed_can_be_cut_and_pasted() {
     h.press(Key::Enter);
     assert_eq!(chosen(&mut h), Some((folder.path().join("take 2.hum"), None)));
 }
+
+#[test]
+fn in_a_narrow_window_nothing_of_the_files_screen_is_cut() {
+    let folder = Folder::new("narrow");
+    folder.dir("loops");
+    for name in ["Snare Room Mix 12.wav", "take.wav"] {
+        folder.file(name, &[0; 1500]);
+    }
+    let mut h = ask(FileRequest::ImportSound { raw: true, replace: None, place: None }, folder.path());
+    for (width, height) in [(1024, 600), (640, 400), (512, 300)] {
+        h.screen.resize(width, height);
+        let text = h.text();
+        for word in ["float", "unsigned", "stereo", "last", "8363", "Snare Room Mix 12.wav", "take.wav", "loops/", "all commands"] {
+            assert!(text.contains(word), "{word} at {width}\n{text}");
+        }
+        let below = text.lines().skip(3).collect::<Vec<_>>().join("\n");
+        assert!(!below.contains('…'), "{width}\n{text}");
+    }
+    // The places take turns with the files.
+    assert!(!h.shows("Everything"));
+    h.press(Key::Left);
+    assert!(h.shows("Everything") && !h.shows("take.wav"), "{}", h.text());
+    h.press(Key::Right);
+    assert!(h.shows("take.wav"));
+    let mut h = ask(FileRequest::OpenSong, folder.path());
+    h.screen.resize(512, 300);
+    assert!(h.shows("Everything") && h.shows("loops/") && !h.text().lines().skip(3).any(|line| line.contains('…')), "{}", h.text());
+}

@@ -79,6 +79,10 @@ does what it always does. Only where you are typing a name, a path or a value do
 | Ctrl+Z, Ctrl+Y | Take back the last change, bring it again |
 | Ctrl+Q | Leave Hum |
 
+In a small window, or with letters of double size, the setup screen shows its parts below each other: `▼ more` says that
+there are others, and Tab leads to them. When a sound is loaded, the places and the files take turns there; Left and Right
+go between them.
+
 ### Patterns (F2)
 
 Rows run down, tracks stand side by side. A track has note columns (note, instrument, volume, pan, delay, effects) and

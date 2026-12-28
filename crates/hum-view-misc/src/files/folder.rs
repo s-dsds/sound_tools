@@ -24,6 +24,11 @@ pub struct Entry {
 }
 
 impl Entry {
+    /// The size alone.
+    pub fn brief(&self) -> String {
+        if self.folder { String::new() } else { bytes(self.size) }
+    }
+
     /// It has one of these endings.
     pub fn ends_in(&self, endings: &[&str]) -> bool {
         let ending = Path::new(&self.name).extension().map(|ending| ending.to_string_lossy().to_lowercase());
