@@ -273,3 +273,30 @@ fn a_save_that_fails_says_so_and_leaves_the_place_as_it_was() {
     let error = load(Path::new("/nowhere/song.hum")).unwrap_err();
     assert!(error.to_string().starts_with("cannot open \"/nowhere/song.hum\""), "{error}");
 }
+
+#[test]
+fn only_an_ordinary_file_of_a_sensible_size_is_read_as_a_song() {
+    let folder = Folder::new("odd");
+    let refused = |path: &Path, why: &str| {
+        let error = load(path).unwrap_err().to_string();
+        assert!(error.ends_with(why), "{error}");
+    };
+    refused(Path::new("/dev/null"), "this is no ordinary file");
+    refused(&folder.0, "this is no ordinary file");
+    // With a hole in it, so that it takes no room.
+    let large = folder.0.join("large.hum");
+    std::fs::File::create(&large).unwrap().set_len((1 << 30) + 1).unwrap();
+    refused(&large, "it is too large for a song");
+    // One would wait at a pipe for ever, so another thread asks.
+    let pipe = folder.0.join("pipe.hum");
+    assert!(std::process::Command::new("mkfifo").arg(&pipe).status().unwrap().success());
+    let (say, said) = std::sync::mpsc::channel();
+    std::thread::spawn(move || say.send(load(&pipe).map(|_| ()).unwrap_err().to_string()));
+    let error = said.recv_timeout(std::time::Duration::from_secs(10)).expect("nothing waits");
+    assert!(error.ends_with("this is no ordinary file"), "{error}");
+    // A link to a song is a song.
+    let (song, link) = (folder.0.join("song.hum"), folder.0.join("link.hum"));
+    save(&small().song, &song).unwrap();
+    std::os::unix::fs::symlink(&song, &link).unwrap();
+    assert_eq!(load(&link).unwrap().song, load(&song).unwrap().song);
+}

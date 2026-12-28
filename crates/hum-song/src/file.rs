@@ -12,6 +12,9 @@ use std::sync::Arc;
 /// The usual name of a song file, in a folder of its own.
 pub const FILE_NAME: &str = "song.hum";
 
+/// No song comes near this, however much its plugins keep in it.
+const LARGEST: u64 = 1 << 30;
+
 /// Why a song could not be read or written.
 #[derive(Debug)]
 pub enum FileError {
@@ -149,6 +152,15 @@ pub fn save(song: &Song, path: &Path) -> Result<(), FileError> {
 pub fn load(path: &Path) -> Result<Loaded, FileError> {
     let fail = |error| FileError::Io { what: format!("cannot open \"{}\"", path.display()), error };
     let absolute = std::path::absolute(path).map_err(fail)?;
+    // A device has no end, and a pipe lets one wait for ever.
+    let about = std::fs::metadata(&absolute).map_err(fail)?;
+    let odd = |why: &str| Err(fail(io::Error::new(io::ErrorKind::InvalidInput, why)));
+    if !about.is_file() {
+        return odd("this is no ordinary file");
+    }
+    if about.len() > LARGEST {
+        return odd("it is too large for a song");
+    }
     let bytes = std::fs::read(&absolute).map_err(fail)?;
     let text = String::from_utf8(bytes).map_err(|_| FileError::NotASong("it is not text".to_owned()))?;
     from_text(&text, absolute.parent())

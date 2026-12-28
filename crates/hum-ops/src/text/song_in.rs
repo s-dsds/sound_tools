@@ -7,15 +7,17 @@
 use super::cable::{self, CableLine};
 use super::find::{self, new_name};
 use super::machine::{self, MachineLine, Number};
-use super::names::{setting, short, unquote, without_comment, words};
+use super::names::{setting, short, unquote, without_comment, words, Setting};
 use super::pattern::{self, lines, Line, Mode};
 use super::sequence::{read_head, write_lane, Fill, LaneHead};
 use super::settings::{put_instrument, read_loop, read_marker, read_song_line, small};
 use super::units::{parse_number, read_key};
+use crate::pool::{self, fence};
 use crate::Workspace;
 use hum_link::Link;
 use hum_song::{Loop, LoopMode, MachineId, Song, MAX_ROWS};
-use std::path::{Path, PathBuf};
+use std::collections::HashMap;
+use std::path::{Component, Path, PathBuf};
 
 /// A part of the text, with the line it begins in.
 #[derive(Debug)]
@@ -134,6 +136,7 @@ pub fn build(ws: &mut Workspace, text: &str, anew: bool) -> Result<Built, String
 
 pub fn build_parts(ws: &mut Workspace, parts: &[(usize, Part)], anew: bool) -> Result<Built, String> {
     let old = ws.song().clone();
+    let files = sample_files(ws, parts)?;
     let mut built = Built::default();
     let folder = ws.folder().map(Path::to_path_buf);
     let machines: Vec<(usize, &MachineLine)> =
@@ -159,7 +162,7 @@ pub fn build_parts(ws: &mut Workspace, parts: &[(usize, Part)], anew: bool) -> R
         ws.capture("Sounds");
     }
     ws.edit_linked("Build", |song, link| {
-        let mut maker = Maker { song, voice: link, old: &old, folder: folder.as_deref(), anew, built: &mut built };
+        let mut maker = Maker { song, voice: link, old: &old, folder: folder.as_deref(), files: &files, anew, built: &mut built };
         maker.settings(parts)?;
         maker.params(&machines, &ids)?;
         maker.rest(parts, &machines)
@@ -253,8 +256,58 @@ struct Maker<'a> {
     voice: &'a mut dyn Link,
     old: &'a Song,
     folder: Option<&'a Path>,
+    files: &'a Files,
     anew: bool,
     built: &'a mut Built,
+}
+
+/// Behind the fence: the files that sample lines may name, by the name that stands there, and what the song calls them.
+/// None for somebody who may name any.
+type Files = Option<HashMap<String, String>>;
+
+/// Looks at the files of all sample lines before anything is done. The open song's own may be named as they are, so
+/// that its text can be sent back.
+fn sample_files(ws: &Workspace, parts: &[(usize, Part)]) -> Result<Files, String> {
+    if !ws.places.fenced {
+        return Ok(None);
+    }
+    let (mut files, mut mistakes) = (HashMap::new(), Mistakes::default());
+    for (number, part) in parts {
+        let Part::Sample(text) = part else { continue };
+        let Some(file) = SampleLine::read(text).value("file").map(str::to_owned) else { continue };
+        if ws.song().samples.iter().any(|sample| sample.file == file) {
+            files.insert(file.clone(), file);
+            continue;
+        }
+        let found = fence::sound_file(ws, &file).and_then(|(named, real)| {
+            let is_plain = !named.components().any(|part| part == Component::ParentDir);
+            pool::text_of(if is_plain { &named } else { &real })
+        });
+        match found {
+            Ok(found) => _ = files.insert(file, found),
+            Err(why) => mistakes.add(*number, why),
+        }
+    }
+    mistakes.check()?;
+    Ok(Some(files))
+}
+
+/// `Vocals file="samples/vocals.wav" root=C-5`: the name, and what is set. A word that sets nothing is an error in the list.
+struct SampleLine<'a> {
+    name: String,
+    settings: Vec<Result<Setting, &'a str>>,
+}
+
+impl<'a> SampleLine<'a> {
+    fn read(text: &'a str) -> Self {
+        let words = words(text);
+        let count = words.iter().take_while(|word| setting(word).is_none()).count();
+        Self { name: words[..count].join(" "), settings: words[count..].iter().map(|word| setting(word).ok_or(*word)).collect() }
+    }
+
+    fn value(&self, wanted: &str) -> Option<&str> {
+        self.settings.iter().flatten().find(|s| s.key.eq_ignore_ascii_case(wanted)).map(|s| s.value.as_str())
+    }
 }
 
 impl Maker<'_> {
@@ -378,13 +431,15 @@ impl Maker<'_> {
 
     /// `Vocals file="samples/vocals.wav" root=C-5 loop=100-900 slices=100,400`
     fn sample(&mut self, text: &str) -> Result<(), String> {
-        let words = words(text);
-        let count = words.iter().take_while(|word| setting(word).is_none()).count();
-        let name = words[..count].join(" ");
-        let settings: Vec<_> = words[count..].iter().map(|word| setting(word).ok_or(*word)).collect();
-        let value = |wanted: &str| settings.iter().flatten().find(|s| s.key.eq_ignore_ascii_case(wanted)).map(|s| s.value.as_str());
-        let there = if self.anew { None } else { find::sample(self.song, &name).ok() };
-        let id = match (there, value("file")) {
+        let line = SampleLine::read(text);
+        let value = |wanted: &str| line.value(wanted);
+        let name = &line.name;
+        let file = match (value("file"), self.files) {
+            (Some(file), Some(files)) => Some(files.get(file).ok_or("its file was not looked at")?.as_str()),
+            (file, _) => file,
+        };
+        let there = if self.anew { None } else { find::sample(self.song, name).ok() };
+        let id = match (there, file) {
             (Some(id), None) => id,
             (Some(id), Some(file)) => {
                 self.song.sample_mut(id).ok_or("the sample is gone")?.file = file.to_owned();
@@ -401,13 +456,13 @@ impl Maker<'_> {
                 };
                 let narrow = "a sample has a rate in hertz and one or two channels";
                 let (rate, channels) = (u32::try_from(rate).map_err(|_| narrow)?, u8::try_from(channels).map_err(|_| narrow)?);
-                let id = self.song.add_sample(&new_name(&name), file, frames, rate, channels)?;
-                self.song.sample_mut(id).ok_or("the sample is gone")?.name = new_name(&name);
+                let id = self.song.add_sample(&new_name(name), file, frames, rate, channels)?;
+                self.song.sample_mut(id).ok_or("the sample is gone")?.name = new_name(name);
                 id
             }
         };
         let sample = self.song.sample_mut(id).ok_or("the sample is gone")?;
-        for setting in settings {
+        for setting in line.settings {
             let (key, value) = match setting {
                 Ok(setting) => (setting.key.to_lowercase(), setting.value),
                 Err(word) => (word.to_lowercase(), String::new()),

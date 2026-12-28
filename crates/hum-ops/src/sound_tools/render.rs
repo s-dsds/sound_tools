@@ -11,7 +11,7 @@ use crate::deed::sampler;
 use crate::deed::sounds::put;
 use crate::measure::parts::alone;
 use crate::measure::{words, Report};
-use crate::pool;
+use crate::pool::{self, fence};
 use crate::toolbox::{Effect, Reply, Tool};
 use crate::{RenderWhat, Workspace};
 use hum_link::Point;
@@ -218,6 +218,7 @@ fn file(ws: &mut Workspace, listen: &Listen, args: &Args, overwrite: bool, loope
             (base.with_file_name(format!("{stem} - {}.wav", pool::plain_name(&name))), Some((cable, name)))
         }));
     }
+    wanted.iter().try_for_each(|(path, _)| pool::check_over(ws, path))?;
     if let Some((path, _)) = wanted.iter().find(|(path, _)| path.exists() && !overwrite) {
         return Err(format!("\"{}\" is there already. Take another name, or call again with \"overwrite\": true.", path.display()));
     }
@@ -294,11 +295,12 @@ pub(super) fn renders(ws: &mut Workspace) -> Result<PathBuf, String> {
         Some(folder) => folder,
         None => pool::folder(ws)?,
     };
-    Ok(base.join("renders"))
+    Ok(pool::renders_folder(&base))
 }
 
 /// Where a file of that name goes. Only the song's own folder and the folder for songs are written to.
 pub(super) fn target(ws: &Workspace, renders: &Path, name: &str) -> Result<PathBuf, String> {
+    fence::check_name(ws, name)?;
     let name = Path::new(name);
     let mut path = renders.join(name);
     if !path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("wav")) {
@@ -314,5 +316,6 @@ pub(super) fn target(ws: &Workspace, renders: &Path, name: &str) -> Result<PathB
     if path.components().any(|part| part == Component::ParentDir) || !roots.iter().any(is_inside) {
         return Err(format!("Renders are written to {} or below the song's folder, not to \"{}\". A plain name like \"mix.wav\" is enough.", renders.display(), name.display()));
     }
+    fence::check_render(ws, renders, &path)?;
     Ok(path)
 }

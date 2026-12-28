@@ -24,6 +24,7 @@ pub struct Opened {
 /// Opens an audio file of any length. `go_on` is asked every few thousand frames, with the frames so
 /// far and the sample rate; once it refuses, what has been decoded is the result.
 pub fn open_audio(path: &Path, go_on: &dyn Fn(usize, f64) -> bool) -> Result<Opened, LoadError> {
+    loader::check_ordinary(path)?;
     let extension = path.extension().and_then(|e| e.to_str());
     let mut file = File::open(path).map_err(LoadError::Io)?;
     let marks = wav::read_marks(&mut file);
@@ -42,6 +43,7 @@ pub fn open_audio(path: &Path, go_on: &dyn Fn(usize, f64) -> bool) -> Result<Ope
 /// Opens any file: as audio if it is that, and otherwise as raw sound in the format `raw`. Fails only
 /// if the file cannot be read or holds not even one frame.
 pub fn open_any(path: &Path, raw: &RawFormat, go_on: &dyn Fn(usize, f64) -> bool) -> Result<Opened, LoadError> {
+    loader::check_ordinary(path)?;
     if looks_like_audio(path) {
         match open_audio(path, go_on) {
             Err(LoadError::Io(e)) => return Err(LoadError::Io(e)),
@@ -121,6 +123,33 @@ mod tests {
             let opened = open_audio(&path, &yes).unwrap();
             assert_eq!(opened.sample.channels(), &channels[..2], "{format:?}");
         }
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_device_a_pipe_and_a_folder_are_refused_and_a_link_to_a_file_is_followed() {
+        let folder = crate::files::test_folder("open-odd");
+        let (pipe, link, file) = (folder.join("pipe.wav"), folder.join("link.wav"), folder.join("file.wav"));
+        assert!(std::process::Command::new("mkfifo").arg(&pipe).status().unwrap().success());
+        wav::write(&file, &[vec![0.5; 100]], 48_000.0, WavFormat::Int16, &Marks::default(), &|_| true).unwrap();
+        std::os::unix::fs::symlink(&file, &link).unwrap();
+        // Beside this thread: whoever opens the pipe would wait for ever.
+        let (say, said) = std::sync::mpsc::channel();
+        for path in [Path::new("/dev/null").to_owned(), pipe, folder.clone()] {
+            let say = say.clone();
+            std::thread::spawn(move || {
+                let raw = RawFormat::default();
+                let all = [open_audio(&path, &yes).err(), open_any(&path, &raw, &yes).err(), loader::load(&path).err()];
+                say.send(all.map(|error| error.map(|error| error.to_string()))).unwrap();
+            });
+        }
+        for _ in 0..3 {
+            let why = said.recv_timeout(std::time::Duration::from_secs(10)).expect("nothing waits");
+            assert!(why.iter().all(|why| why.as_deref() == Some("cannot read file: this is no ordinary file")), "{why:?}");
+        }
+        assert_eq!(open_audio(&link, &yes).unwrap().sample.frames(), 100);
+        let gone = open_audio(&folder.join("gone.wav"), &yes).err().unwrap().to_string();
+        assert!(gone.contains("No such file"), "{gone}");
         std::fs::remove_dir_all(folder).unwrap();
     }
 
