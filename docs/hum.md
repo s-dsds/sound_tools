@@ -46,7 +46,13 @@ one from somebody else may do, Hum does not read it: the last line names such fi
 not copy them, and the file goes on naming them. If you want one, load it yourself: Alt+R on the samples screen takes a file
 for the sample in view, as for one whose file is gone, and the Layers machines that played it follow; what only Layers plays
 is loaded in the window of Layers. The commands below keep to the same rule. Pads and Scratch read their own files, from
-wherever you took them. A song you saved in Hum has all other sounds with it.
+wherever you took them.
+
+All other sounds are copied to the song when you save it, so a song you saved asks nothing of you, but for two cases. An
+earlier Hum left a sound where it was if it lay beside the song file: such a sound is read, and copied by the next save, only
+if the folder is one you used on the files screen; to open the song there is enough. And if the folder of the sounds, or
+`renders`, is a link to another place, say on another disk, Hum does not follow it, unless the place it leads to is a folder
+you used.
 
 A file may hold keys that this Hum does not know: a later one wrote them, or they were misspelled by hand. Such a song
 opens, and Hum says how many there are, which is the first, and whether the file has a later format. They are not in the
@@ -70,6 +76,7 @@ most of them, except where Esc closes something first. The tables below are the 
 
 The keys of the next table work while a menu, a list or a question with buttons is open as well: it is closed, and the key
 does what it always does. Only where you are typing a name, a path or a value do they wait until you are done: Enter or Esc.
+The question about changes that were not saved stays as well, until you answer it: S, D, or C and Esc.
 
 | Key | Screen, or what it does |
 |---|---|
@@ -95,7 +102,8 @@ go between them.
 ### Patterns (F2)
 
 Rows run down, tracks stand side by side. A track has note columns (note, instrument, volume, pan, delay, effects) and
-parameter columns. One pattern can play any number of machines.
+parameter columns. One pattern can play any number of machines. It has up to 65,536 rows, and at that length up to 256
+columns, more if it is shorter; all patterns of a song together may be four times as large as that.
 
 Notes are typed on two rows of keys, by their place and not by what is printed on them: `Z S X D C V` ... is one octave,
 `Q 2 W 3 E R` ... the next one up. With the cursor on a note, these keys write; elsewhere digits and letters write the
@@ -211,7 +219,8 @@ to the next ones.
 ### Arrangement (F11)
 
 Lanes hold pattern clips, pieces of recordings, and envelopes for any parameter. F11 again turns the same lanes on their
-side: time runs down as in a tracker, or to the right.
+side: time runs down as in a tracker, or to the right. The keys below are those for time that runs down. When it runs to the
+right, the arrows turn with it: Ctrl+Shift+Left and Ctrl+Shift+Right make a clip shorter and longer.
 
 A click on the line of an envelope makes a point there, a point is moved by pulling it, and the right button on a point
 removes it. The line at the bottom says the value while the point is held.
