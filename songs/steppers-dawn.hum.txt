@@ -1,6 +1,6 @@
 # Steppers Dawn: steppers dub at 140 in D minor, 80 bars.
 #
-#   hum run songs/steppers-dawn.hum.txt --save SONGFOLDER
+#   hum run songs/steppers-dawn.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
 #
 # The kick on every beat, a two-bar bass line that two machines play from one pattern, an organ through a tape echo,
 # a siren made of a sine, cuts to the bass alone while the echo is held, and a guitar that comes in for the second
