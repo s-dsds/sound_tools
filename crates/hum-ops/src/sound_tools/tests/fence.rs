@@ -304,6 +304,23 @@ fn a_file_far_from_the_song_that_names_it_is_neither_read_nor_copied_for_an_assi
 }
 
 #[test]
+fn a_song_that_an_assistant_closes_is_put_aside_whole_but_a_file_far_from_it_is_named_and_not_copied() {
+    let folder = Folder::new();
+    let mut ws = far_away(&folder);
+    ws.edit("Title", |song| Ok(song.title = "Mine".into())).unwrap();
+    let told = asked(&mut ws, "song_open", json!({"discard": true}));
+    let kept = ws.rescued.take().unwrap();
+    assert!(told.contains(kept.to_str().unwrap()), "{told}");
+    let song = hum_song::load(&kept).unwrap().song;
+    assert_eq!((song.title.as_str(), song.samples[0].file.as_str()), ("Mine", folder.join("Diary.wav").to_str().unwrap()));
+    assert!(!kept.with_file_name("samples").join("Diary.wav").exists());
+    // The place is Hum's and the user's: an assistant does not open songs there.
+    denied(&mut ws, "song_open", json!({"path": kept}));
+    person(&mut ws, Deed::OpenSong(kept));
+    assert_eq!(ws.song().title, "Mine");
+}
+
+#[test]
 fn an_assistant_opens_no_song_that_would_have_other_files_read() {
     let folder = Folder::new();
     let mut ws = far_away(&folder);

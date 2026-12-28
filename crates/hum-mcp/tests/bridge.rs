@@ -56,7 +56,7 @@ fn a_client_can_connect_and_list_the_tools_while_hum_is_closed() {
     a.line.send(&json!({"jsonrpc": "2.0", "id": 1, "method": "ping"}));
     assert_eq!(a.next(), json!({"jsonrpc": "2.0", "id": 1, "result": {}}));
     a.line.send(&json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}));
-    assert_eq!(a.next()["result"]["tools"].as_array().unwrap().len(), 6);
+    assert_eq!(a.next()["result"]["tools"].as_array().unwrap().len(), 7);
     let meta = json!({"io.modelcontextprotocol/protocolVersion": MODERN, "io.modelcontextprotocol/clientCapabilities": {}});
     a.line.send(&json!({"jsonrpc": "2.0", "id": 3, "method": "server/discover", "params": {"_meta": meta}}));
     assert_eq!(a.next()["result"]["supportedVersions"], json!([MODERN]));

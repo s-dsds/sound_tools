@@ -2,6 +2,7 @@
 
 use super::args::{short, Args};
 use super::cut;
+use crate::deed::rescue::{forget_aside, put_aside};
 use crate::deed::song::{new, open, save, song_file};
 use crate::pool::fence;
 use crate::toolbox::{Effect, Reply, Tool};
@@ -14,8 +15,9 @@ pub(super) fn open_tool() -> Tool {
         name: "song_open",
         title: "Open a song",
         description: "Open a song file, or start an empty song when no path is given. The song that is open now is closed: if it has changes that \
-                      are not saved the call is refused, unless \"discard\" is true. Undo does not reach back beyond it. The answer names sound \
-                      files and plugins that the song misses. An assistant can open what lies in the folder of the song that the user opened \
+                      are not saved the call is refused, unless \"discard\" is true. Undo does not reach back beyond it. What the user \
+                      changed by hand and did not save is kept in a song file that the answer names. The answer also names sound files and \
+                      plugins that the song misses. An assistant can open what lies in the folder of the song that the user opened \
                       and in Hum's own folder for songs.\nExample: {\"path\": \"dub/song.hum\"}"
             .to_owned(),
         schema: json!({"type": "object", "additionalProperties": false, "properties": {
@@ -65,8 +67,30 @@ pub(super) fn open_run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, S
     }
     if ws.is_dirty() && args.flag("discard")? != Some(true) {
         let title = short(&ws.song().title);
-        return Err(format!("The open song \"{title}\" has changes that are not saved. Save it with song_save, or call again with \"discard\": true."));
+        let whose = if ws.has_unsaved_of_user() { " Some of them are the user's own: ask them first." } else { "" };
+        return Err(format!("The open song \"{title}\" has changes that are not saved. Save it with song_save, or call again with \"discard\": true.{whose}"));
     }
+    let kept = put_aside(ws).map_err(|why| {
+        format!("The open song has changes of the user's own that are not saved, and no copy of it could be made: {why} It is still open. Save it with song_save, or ask the user to.")
+    })?;
+    let opened = open_other(ws, &args, path);
+    match (opened, kept) {
+        (Ok(mut reply), Some(file)) => {
+            let shown = file.display();
+            reply.text += &format!("\nThe song that was open had changes of the user's own that were not saved. It is kept as it was in {shown}: tell them.");
+            ws.rescued = Some(file);
+            Ok(reply)
+        }
+        (Err(why), Some(file)) => {
+            forget_aside(&file);
+            Err(why)
+        }
+        (opened, None) => opened,
+    }
+}
+
+/// Opens the song, or an empty one without a path. After an error the old one is still open.
+fn open_other(ws: &mut Workspace, args: &Args, path: Option<PathBuf>) -> Result<Reply, String> {
     let Some(path) = path else {
         new(ws);
         return Ok(Reply::text("An empty song is open: a master at 125 beats per minute and nothing else."));

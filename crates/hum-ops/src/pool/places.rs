@@ -20,6 +20,9 @@ pub struct Places {
     pub home: Option<PathBuf>,
     /// The folder for files of `render`, when it is not the one called "renders" next to the song.
     pub renders: Option<PathBuf>,
+    /// Where a song is put aside that a tool closes with unsaved work of the user in it, in a folder of its own for
+    /// each. Without it such a song cannot be closed by a tool.
+    pub rescue: Option<PathBuf>,
     /// The call that is under way is an assistant's: see [`fence`](super::fence).
     pub(crate) fenced: bool,
     /// The song file that the person opened or saved last, whatever an assistant has opened since.

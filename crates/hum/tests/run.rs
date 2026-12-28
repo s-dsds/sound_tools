@@ -41,6 +41,24 @@ fn the_example_makes_a_song_that_is_heard_and_the_same_file_every_time() {
 }
 
 #[test]
+fn a_render_with_stems_goes_on_to_its_end_where_there_is_no_window() {
+    let home = Home::new();
+    let told = run(&home, &["--save", "made"], &format!("{SMALL}@render file=all stems=machines\n@expect all - Bass.wav\n"));
+    assert_eq!(told.code, 0, "{told:?}");
+    home.play(&["call", "render", r#"{"file": "again", "stems": "machines"}"#, "--song", "made"]).well();
+    let files = ["renders/again - Bass.wav", "renders/again.wav", "renders/all - Bass.wav", "renders/all.wav", "song.hum"];
+    assert_eq!(files_in(&home.path("made")), files);
+}
+
+#[test]
+fn a_script_throws_its_own_changes_away_with_discard_and_no_copy_is_made() {
+    let home = Home::new();
+    let told = run(&home, &["--save", "made"], "@song_set title=One\n@song_open discard=true\n@song_set title=Two\n").well();
+    assert!(told.contains("An empty song is open") && !told.contains("kept"), "{told}");
+    assert!(files_in(&home.path("data")).is_empty());
+}
+
+#[test]
 fn each_call_is_printed_with_the_answer_that_an_assistant_gets() {
     let home = Home::new();
     let told = run(&home, &[], "@song_set title=One\n@history\n");

@@ -56,7 +56,8 @@ pattern that cannot be read is not passed over: the song does not open, and Hum 
 If the window is ever lost while a song has changes that were not saved, the song is kept as it was under
 `~/.local/share/hum/rescued`; the file it came from stays as it is. The terminal says where, and the next start opens that
 copy, with a line that says what it is and where the song came from. If it cannot be kept there, the sounds that were
-recorded or made in this session stay where they are, and the terminal names the folder.
+recorded or made in this session stay where they are, and the terminal names the folder. A copy is kept in the same way when
+an assistant opens another song while yours has changes that you did not save.
 
 The file holds the sound of every plugin as it is at that moment. If a plugin cannot save its sound, the last line names the
 machine, and so does the answer to Ctrl+S. The song then has the sound that the plugin gave before, and the plugin
@@ -264,10 +265,11 @@ question about changes that were not saved comes after it. An assistant cannot o
 ## Assistants
 
 With "Assistants" switched on on the setup screen, an assistant such as Claude can work on the song that is open while
-you watch. Each thing it does is said in the last line and is one step of Ctrl+Z. Besides the tools for songs it has
-`look`, a picture of any screen. It can read and write files only in a few places: the song's sounds and renders, the
-folders you last used on the files screen, and Hum's own folder for songs. [hum-assistants.md](hum-assistants.md) says
-how to set it up, and tells exactly which files it may touch.
+you watch. Each thing it does is said in the last line, and each change of the song is one step of Ctrl+Z. If it opens
+another song, a copy is kept of what you did not save. Besides the tools for songs it has `look`, a picture of any screen.
+It can read and write files only in a few places: the song's sounds and renders, the folders you last used on the files
+screen, and Hum's own folder for songs. [hum-assistants.md](hum-assistants.md) says how to set it up, and tells exactly
+which files it may touch.
 
 ## Commands
 
@@ -281,7 +283,9 @@ no sound card, and never make a sound.
 3. Otherwise in the plugin folders of Hum's setup screen, in those of `CLAP_PATH`, and in `~/.clap` and `/usr/lib/clap`.
 
 A new plugin file is looked into by a process of its own, so one that crashes does no harm. What was found is
-remembered; only changed files are looked into again.
+remembered; only changed files are looked into again. Files that failed are remembered too, so that they do not cost
+their time at every start. `hum plugins`, and a second search in the same session (Ctrl+R on the setup screen), look into
+them again: do that after you have installed something that a plugin missed.
 
 ### How a command ends
 
@@ -373,4 +377,5 @@ What an assistant's program starts to reach the Hum that is running. You never s
 - **Long recordings are held in memory as a whole.** They can be of any length, but an hour in stereo at 48 kHz takes
   about 1.4 GB, and as much again for a moment while it is read. One recording ends by itself after some three hours at
   that rate, where a WAV file cannot be longer.
-- **No automatic saving.** A song with changes that were not saved is rescued only when the window is lost.
+- **No automatic saving.** A song with changes that were not saved is kept only when the window is lost, or
+  when an assistant opens another one.

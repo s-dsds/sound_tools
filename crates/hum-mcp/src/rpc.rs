@@ -16,6 +16,8 @@ pub struct Rpc {
     queue: VecDeque<(u64, Call)>,
     working: Vec<Working>,
     out: VecDeque<String>,
+    /// The user stopped the call that was carried out last.
+    gave_up: bool,
 }
 
 /// A call whose tool answered "later".
@@ -110,11 +112,32 @@ impl Rpc {
     pub(crate) fn work(&mut self, tools: &mut dyn Tools) -> bool {
         let Some((group, call)) = self.queue.pop_front() else { return false };
         let reply = guarded(|| tools.call(call.name(), &call.arguments())).unwrap_or_else(|failure| failure);
+        self.gave_up = reply.gave_up;
         match reply.later {
             Some(ticket) => self.working.push(Working { group, call, ticket }),
             None => self.close(group, Some(call.answer(&reply))),
         }
+        if self.gave_up {
+            self.turn_away();
+        }
         true
+    }
+
+    /// Whether the user stopped the last call. What was sent while it went on has not been read yet and waits as well:
+    /// whoever reads it has it [turned away](Rpc::turn_away). Says so once.
+    pub(crate) fn was_given_up(&mut self) -> bool {
+        std::mem::take(&mut self.gave_up)
+    }
+
+    /// Refuses every call that waits.
+    pub(crate) fn turn_away(&mut self) {
+        let reply = Reply::error(
+            "The user gave up the work of the call before this one, so this one was not begun. Nothing was done. Ask \
+             the user before you go on.",
+        );
+        while let Some((group, call)) = self.queue.pop_front() {
+            self.close(group, Some(call.answer(&reply)));
+        }
     }
 
     /// Asks after the calls that were put off.

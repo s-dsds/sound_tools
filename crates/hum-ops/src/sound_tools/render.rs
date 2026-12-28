@@ -223,11 +223,15 @@ fn file(ws: &mut Workspace, listen: &Listen, args: &Args, overwrite: bool, loope
     if let Some((path, _)) = wanted.iter().find(|(path, _)| path.exists() && !overwrite) {
         return Err(format!("\"{}\" is there already. Take another name, or call again with \"overwrite\": true.", path.display()));
     }
+    if let Some((path, _)) = wanted.iter().find(|(path, _)| path.is_dir()) {
+        return Err(format!("\"{}\" is a folder. Take another name.", path.display()));
+    }
 
     let folder = base.parent().unwrap_or(&renders);
     std::fs::create_dir_all(folder).map_err(|error| format!("Cannot make the folder \"{}\": {error}.", folder.display()))?;
     let mut lines = Vec::new();
     let mut about = String::new();
+    let mut set = Set::default();
     for (path, stem) in wanted {
         let mut sound = match &stem {
             None => listen.sound(ws)?,
@@ -248,7 +252,7 @@ fn file(ws: &mut Workspace, listen: &Listen, args: &Args, overwrite: bool, loope
             let all = sound.all();
             rate::reduce_bits(&mut sound, all, Channels::ALL, 16, rate::Dither::Triangular);
         }
-        pool::write_file(&path, &sound, format)?;
+        set.write(&path, &sound, format)?;
         match stem {
             None => {
                 about = numbers(listen, &sound);
@@ -260,7 +264,42 @@ fn file(ws: &mut Workspace, listen: &Listen, args: &Args, overwrite: bool, loope
             }
         }
     }
+    set.finish()?;
     Ok(cut(format!("{}\n\n{about}", lines.join("\n")), "look into the folder"))
+}
+
+/// Files that belong together. They get their names once all of them are written: a set that is given up or fails
+/// leaves nothing behind, and the files that it was to write over as they were.
+#[derive(Default)]
+struct Set(Vec<(PathBuf, PathBuf)>);
+
+impl Set {
+    fn write(&mut self, path: &Path, sound: &Sound, format: WavFormat) -> Result<(), String> {
+        let part = path.with_file_name(format!(".render-{}-{}.part", std::process::id(), self.0.len()));
+        self.0.push((part.clone(), path.to_owned()));
+        let shown = |path: &Path| path.display().to_string();
+        pool::write_file(&part, sound, format).map_err(|why| why.replace(&shown(&part), &shown(path)))
+    }
+
+    fn finish(mut self) -> Result<(), String> {
+        let mut done: Vec<String> = Vec::new();
+        while let Some((part, path)) = self.0.first() {
+            let (moved, path) = (std::fs::rename(part, path), path.display().to_string());
+            if let Err(error) = moved {
+                let done = if done.is_empty() { String::new() } else { format!(" These are written: {}.", done.join(", ")) };
+                return Err(format!("Cannot write \"{path}\": {error}.{done}"));
+            }
+            done.push(path);
+            self.0.remove(0);
+        }
+        Ok(())
+    }
+}
+
+impl Drop for Set {
+    fn drop(&mut self) {
+        self.0.iter().for_each(|(part, _)| _ = std::fs::remove_file(part));
+    }
 }
 
 /// The sound cables into the master that are on, with a name for each.

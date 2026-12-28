@@ -9,7 +9,7 @@
 
 mod record;
 pub(crate) mod render;
-mod rescue;
+pub(crate) mod rescue;
 pub(crate) mod sampler;
 pub(crate) mod slices;
 pub(crate) mod song;

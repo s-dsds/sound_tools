@@ -35,7 +35,7 @@ pub(crate) struct Opened {
     pub left_out: Vec<(String, PathBuf)>,
     /// Name of the machine, and of its plugin.
     pub missing_plugins: Vec<(String, String)>,
-    /// What it is, if it was kept when a window was lost.
+    /// What it is, if it is a copy that was kept of something unsaved.
     pub rescued: Option<String>,
 }
 
@@ -202,6 +202,56 @@ pub(crate) fn save(ws: &mut Workspace, path: Option<&Path>) -> Result<Saved, Str
     let wanted = wanted.ok_or("The song has no file yet: say where to save it.")?;
     let path = std::path::absolute(&wanted).map_err(|error| format!("Cannot save \"{}\": {error}.", wanted.display()))?;
     fence::check_save(ws, &path)?;
+    let written = write(ws, &path)?;
+    if !written.moved.is_empty() {
+        ws.edit("Sounds copied to the song", |song| written.settle(song))?;
+    }
+    if ws.path.as_ref() != Some(&path) {
+        ws.path = Some(path.clone());
+    }
+    if written.kept.is_some() {
+        ws.unknown_in = None;
+    }
+    pool::settled(ws);
+    ws.mark_saved();
+    remember(ws);
+    let Written { moved, missing, kept, outside, left_out, kept_back, .. } = written;
+    Ok(Saved { path, copied: moved.len(), missing, kept, outside, left_out, kept_back })
+}
+
+/// What came along with a song that was written.
+pub(super) struct Written {
+    /// The folder that the song's files were counted from.
+    base: PathBuf,
+    /// Sounds that were copied: from where, and to where.
+    moved: HashMap<PathBuf, PathBuf>,
+    /// Names of samples whose files are not there.
+    missing: Vec<String>,
+    /// See [`Saved::kept`].
+    kept: Option<PathBuf>,
+    /// Of samples whose files stay where they are: see [`Saved::outside`].
+    outside: Vec<String>,
+    /// See [`Saved::left_out`].
+    left_out: Vec<String>,
+    /// See [`Saved::kept_back`].
+    kept_back: Vec<String>,
+}
+
+impl Written {
+    /// The song's sounds are the copies from here on.
+    fn settle(&self, song: &mut Song) -> Result<(), String> {
+        for sample in &mut song.samples {
+            if let Some(new) = self.moved.get(&sample_path(&sample.file, &self.base)) {
+                Arc::make_mut(sample).file = pool::text_of(new)?;
+            }
+        }
+        sampler::repoint(song, |file| self.moved.get(file).cloned());
+        Ok(())
+    }
+}
+
+/// Writes the song to a file, with its sounds beside it. The open song and what is known of its file stay as they are.
+pub(super) fn write(ws: &mut Workspace, path: &Path) -> Result<Written, String> {
     let folder = path.parent().ok_or("A song needs a folder to be in.")?.to_owned();
     std::fs::create_dir_all(&folder).map_err(|error| format!("Cannot make the folder \"{}\": {error}.", folder.display()))?;
     ws.capture_quietly();
@@ -209,8 +259,7 @@ pub(crate) fn save(ws: &mut Workspace, path: Option<&Path>) -> Result<Saved, Str
     let kept_back = not_captured.iter().filter_map(|id| ws.song().machine(*id)).map(|machine| machine.name.clone()).collect();
 
     let mut song = Song::clone(ws.song());
-    let sounds = sounds_folder(&path);
-    let old_folder = ws.folder().map(Path::to_owned);
+    let sounds = sounds_folder(path);
     let old_sounds: Vec<PathBuf> = ws.path.iter().chain(&ws.places.home).map(|path| sounds_folder(path)).filter(|old| *old != sounds).collect();
     let cache = ws.places.cache.clone();
     // The song is opened again only with what lies in its own folders. A song that is kept in the cache is saved in need:
@@ -224,8 +273,8 @@ pub(crate) fn save(ws: &mut Workspace, path: Option<&Path>) -> Result<Saved, Str
         is_kept && !of_another_song && !of_no_song
     };
     // Samples may share a file, and samplers play the files of samples and sometimes others.
-    let base = old_folder.as_deref().unwrap_or(&folder);
-    let samples = song.samples.iter().map(|sample| (sample_path(&sample.file, base), sample.name.clone()));
+    let base = ws.folder().unwrap_or(&folder).to_owned();
+    let samples = song.samples.iter().map(|sample| (sample_path(&sample.file, &base), sample.name.clone()));
     let others = sampler::files(&song).into_iter().map(|file| (file.clone(), name_of(&file)));
     let (mut missing, mut outside, mut left_out): (Vec<String>, Vec<String>, Vec<(PathBuf, String)>) = Default::default();
     let mut moved: HashMap<PathBuf, PathBuf> = HashMap::new();
@@ -251,37 +300,17 @@ pub(crate) fn save(ws: &mut Workspace, path: Option<&Path>) -> Result<Saved, Str
         let copy = copy.map_err(|error| format!("Cannot copy \"{}\" to the song: {error}. Not saved.", file.display()))?;
         moved.insert(file, copy);
     }
-    let settle = |song: &mut Song| -> Result<(), String> {
-        for sample in &mut song.samples {
-            if let Some(new) = moved.get(&sample_path(&sample.file, base)) {
-                Arc::make_mut(sample).file = pool::text_of(new)?;
-            }
-        }
-        sampler::repoint(song, |file| moved.get(file).cloned());
-        Ok(())
-    };
-    settle(&mut song)?;
-    if !moved.is_empty() {
+    let left_out = left_out.into_iter().map(|(_, name)| name).collect();
+    let mut written = Written { base, moved, missing, kept: None, outside, left_out, kept_back };
+    written.settle(&mut song)?;
+    if !written.moved.is_empty() {
         // Before a song names them. What they were copied from may be deleted at any time after this.
         pool::settle_folder(&sounds);
     }
-    let kept = keep_unknown(ws, &path)?;
+    written.kept = keep_unknown(ws, path)?;
     elsewhere::as_named(&mut song);
-    hum_song::save(&song, &path).map_err(|error| sentence(&error.to_string()))?;
-    if !moved.is_empty() {
-        ws.edit("Sounds copied to the song", settle)?;
-    }
-    if ws.path.as_ref() != Some(&path) {
-        ws.path = Some(path.clone());
-    }
-    if kept.is_some() {
-        ws.unknown_in = None;
-    }
-    pool::settled(ws);
-    ws.mark_saved();
-    remember(ws);
-    let left_out = left_out.into_iter().map(|(_, name)| name).collect();
-    Ok(Saved { path, copied: moved.len(), missing, kept, outside, left_out, kept_back })
+    hum_song::save(&song, path).map_err(|error| sentence(&error.to_string()))?;
+    Ok(written)
 }
 
 /// Copies the file that is going to be written over, if it holds more than this Hum understood.

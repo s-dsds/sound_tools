@@ -66,6 +66,9 @@ pub struct Reply {
     pub structured: Option<Value>,
     /// Not done yet: ask [`Tools::later`] with this number. Set by [`Reply::later`]; the rest is not looked at.
     pub later: Option<u64>,
+    /// The user stopped this call while it was going on. Those of the same connection that still wait are refused, or
+    /// each of them would begin its own long work and have to be stopped in turn.
+    pub gave_up: bool,
 }
 
 impl Reply {

@@ -106,7 +106,11 @@ impl Tools for Guest<'_> {
         if ws.revision() != before {
             let title = self.toolbox.tool(name).map_or(name, |tool| tool.title);
             let undo = if ws.undo_label().is_some() { "  (Ctrl+Z takes it back)" } else { "" };
-            self.app.act(Action::Say(format!("Assistant: {title}{undo}")));
+            let kept = ws.rescued.take();
+            let told = kept.as_ref().map_or(String::new(), |song| format!(". What you had not saved is in {}", song.display()));
+            // The next start opens it. If the list cannot be written, the line still says where it is.
+            _ = kept.map(|song| self.app.comes_first(song));
+            self.app.act(Action::Say(format!("Assistant: {title}{undo}{told}")));
         }
         reply
     }
@@ -121,6 +125,8 @@ mod tests {
     use hum_link::Fake;
     use hum_view_misc::Settings;
     use serde_json::json;
+    use std::io::{BufRead, BufReader, Write};
+    use std::os::unix::net::UnixStream;
 
     fn app(assistants: bool) -> App {
         App::new(Box::new(Fake::new()), Settings { assistants, ..Settings::default() }, "/dev/null/none".into())
@@ -185,6 +191,60 @@ mod tests {
         let mut app = App::new(Box::new(Fake::new()), settings, "/dev/null/none".into());
         Door::new(Err("nowhere".into())).turn(&mut app);
         assert_eq!(app.workspace().places.samples, [folder]);
+    }
+
+    #[test]
+    fn after_a_call_that_was_given_up_those_that_wait_are_not_carried_out() {
+        let socket = socket("given-up");
+        let mut app = app(true);
+        let mut door = Door::new(Ok(socket.clone()));
+        // As a render does when Esc is pressed.
+        door.toolbox.add(hum_ops::Tool {
+            run: |ws, _| {
+                ws.gave_up = true;
+                Err("The render failed: stopped.".into())
+            },
+            ..door.toolbox.tool("render").unwrap().clone()
+        });
+        door.turn(&mut app);
+        let mut line = UnixStream::connect(&socket).unwrap();
+        let call = |id: u32, name: &str, arguments: Value| {
+            json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": {"name": name, "arguments": arguments}})
+        };
+        let title = |title: &str| json!({"title": title});
+        let greeting = json!({"hum": {"version": hum_mcp::VERSION}});
+        for message in [greeting, call(1, "render", json!({})), call(2, "render", json!({})), call(3, "song_set", title("Two"))] {
+            writeln!(line, "{message}").unwrap();
+        }
+        let mut answers = BufReader::new(line.try_clone().unwrap()).lines().map(|line| line.unwrap());
+        (0..5).for_each(|_| _ = door.turn(&mut app));
+        answers.next().unwrap();
+        assert!(answers.next().unwrap().contains("stopped. The user gave it up"));
+        assert!((0..2).all(|_| answers.next().unwrap().contains("was not begun")));
+        assert_eq!(app.workspace().song().title, "");
+        writeln!(line, "{}", call(4, "song_set", title("Later"))).unwrap();
+        (0..5).for_each(|_| _ = door.turn(&mut app));
+        assert_eq!(app.workspace().song().title, "Later");
+        clear(&socket);
+    }
+
+    #[test]
+    fn a_song_that_an_assistant_closed_with_work_of_the_user_in_it_is_offered_first_and_the_user_reads_of_it() {
+        let home = std::env::temp_dir().join(format!("hum-aside-{}", std::process::id()));
+        std::fs::create_dir(&home).unwrap();
+        let mut app = App::new(Box::new(Fake::new()), Settings::default(), home.join("settings"));
+        app.workspace().places.rescue = Some(home.join("rescued"));
+        app.workspace().edit("Title", |song| Ok(song.title = "An hour of work".into())).unwrap();
+        let door = Door::new(Err("nowhere".into()));
+        let mut guest = Guest { table: &door.table, toolbox: &door.toolbox, app: &mut app };
+        let told = guest.call("song_open", &json!({"discard": true}));
+        let settings = Settings::load(&home.join("settings"));
+        let song = settings.recent.first().unwrap();
+        assert!(song.starts_with(home.join("rescued")) && told.text.contains(song.to_str().unwrap()), "{}", told.text);
+        assert_eq!(hum_song::load(song).unwrap().song.title, "An hour of work");
+        let line = app.message().unwrap();
+        assert!(line.starts_with("Assistant: Open a song") && line.contains("not saved") && line.contains("rescued"), "{line}");
+        std::fs::remove_dir_all(home).unwrap();
     }
 
     #[test]
