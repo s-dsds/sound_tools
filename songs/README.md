@@ -100,7 +100,7 @@ hum run songs/steppers-dawn.hum.txt --save ~/hum-demos/steppers-dawn
   `song.hum`, the sound file in `renders/`, and in `samples/` the samples of a song that has them. A song already
   saved there is written over.
 - Keep `--save`. Without it the song is not saved, and paths in the script count from `songs/`, so what it renders
-  lands in this folder.
+  lands in a folder `renders` here.
 - `--renders FOLDER` writes what the script renders into another folder.
 - `--plugins FOLDER` looks for plugins in that folder only, for plugins that are not installed in a usual place.
 
