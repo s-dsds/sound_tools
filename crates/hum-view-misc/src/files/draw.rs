@@ -9,6 +9,10 @@ use hum_ui::Ctx;
 
 /// The most rows a waveform has.
 const WAVE: i32 = 16;
+/// So many columns the places, the files and a sound beside each other need.
+const THREE: i32 = 120;
+/// So many the choices for raw bytes need.
+const RAW: i32 = 39;
 
 impl Browser {
     pub fn draw(&mut self, ctx: &mut Ctx, screen: &mut Screen, area: Cells) {
@@ -31,8 +35,15 @@ impl Browser {
 
         let (body, hint) = rest.split_bottom(1);
         let import = self.purpose == Purpose::Import;
-        let (places, body) = body.split_left((area.cols / 5).clamp(14, 32));
-        let (files, side) = if import { body.split_left(body.cols * 3 / 5) } else { (body, Cells::default()) };
+        let (places, files, side) = if import && area.cols < THREE {
+            // The places take turns with the files.
+            let (left, side) = body.split_right(if self.raw_on { RAW } else { (area.cols * 2 / 5).max(28) });
+            if self.zone == Zone::Places { (left, Cells::default(), side) } else { (Cells::default(), left, side) }
+        } else {
+            let (places, body) = body.split_left((area.cols / 5).clamp(20, 32));
+            let (files, side) = if import { body.split_left(body.cols * 3 / 5) } else { (body, Cells::default()) };
+            (places, files, side)
+        };
         // One column between the parts shows the ground.
         self.draw_places(ctx, screen, Cells { cols: places.cols - 1, ..places });
         self.draw_files(ctx, screen, Cells { cols: files.cols - i32::from(import), ..files });
@@ -73,7 +84,7 @@ impl Browser {
 
     fn draw_places(&mut self, ctx: &Ctx, screen: &mut Screen, cells: Cells) {
         let active = self.zone == Zone::Places;
-        let inside = part(screen, ctx.theme, cells, "Places", "Alt+", active).inset_xy(1, 0);
+        let inside = if cells.is_empty() { Cells::default() } else { part(screen, ctx.theme, cells, "Places", "Alt+", active).inset_xy(1, 0) };
         self.places_place = screen.rect_of(inside);
         self.row_height = screen.font().height();
         self.place_list.draw(screen, ctx.theme, inside, active);
@@ -81,6 +92,10 @@ impl Browser {
 
     fn draw_files(&mut self, ctx: &Ctx, screen: &mut Screen, cells: Cells) {
         let theme = ctx.theme;
+        if cells.is_empty() {
+            return self.list.draw(screen, theme, cells, false);
+        }
+        self.show_details(if cells.cols >= 48 { 2 } else { i32::from(cells.cols >= 32) });
         let entries = self.folder.entries();
         let folders = entries.iter().filter(|entry| entry.folder).count();
         let info = match &self.folder.state {
