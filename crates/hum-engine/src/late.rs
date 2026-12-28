@@ -4,27 +4,78 @@
 //! So a cable that brings its sound to a machine earlier than the others there gets a [`Delay`]. And what the song has
 //! to say to a machine whose sound arrives late waits for that sound in [`Waiting`].
 
+use crate::wiring::Lateness;
 use hum_graph::{Graph, NodeDevice, NodeId};
+use hum_song::CableId;
 use plugin_host::{Block, Device, Event, Status};
 use std::collections::{BTreeMap, VecDeque};
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use std::sync::Arc;
 
 /// What a plugin says beyond this is not believed.
 pub(crate) const LATEST: u32 = 1 << 17;
+/// Every delay has room for so many frames, so that it need not be made anew whenever a plugin takes longer.
+const SPARE: u32 = 4096;
 /// Events that can wait for one node. An envelope sends one every 64 frames.
 const ROOM: usize = 1024;
 
-/// Stereo in, the same out, some frames later.
+/// Stereo in, the same out, some frames later. How many is told by the main thread, and may change at any time: then the
+/// sound goes over from one place in the ring to the other, and never stops.
 pub(crate) struct Delay {
     ring: Box<[[f32; 2]]>,
+    /// Where the next frame goes.
     at: usize,
     /// Frames of silence that went in since the last sound.
     quiet: usize,
+    /// So many frames of the ring are what went in, or the silence before all sound.
+    filled: usize,
+    wanted: Arc<AtomicU32>,
+    wait: usize,
+    /// The wait before this one, and how many frames of the way from there are left.
+    before: usize,
+    left: usize,
+    ramp: usize,
 }
 
 impl Delay {
-    pub fn new(frames: u32) -> Self {
-        let frames = frames.max(1) as usize;
-        Self { ring: vec![[0.0; 2]; frames].into(), at: 0, quiet: frames }
+    /// Has the wait that is wanted now from its first frame on. `room` is the longest that can be wanted.
+    pub fn new(wanted: Arc<AtomicU32>, room: u32, ramp: usize) -> Self {
+        let ring = vec![[0.0; 2]; room as usize + 1].into_boxed_slice();
+        let wait = (wanted.load(Relaxed) as usize).min(room as usize);
+        Self { at: 0, quiet: ring.len(), filled: ring.len(), wanted, wait, before: 0, left: 0, ramp: ramp.max(1), ring }
+    }
+
+    /// For a place where sound goes through already: that is let through as it comes until there is enough to go over to.
+    pub fn joining(wanted: Arc<AtomicU32>, room: u32, ramp: usize) -> Self {
+        Self { quiet: 0, filled: 0, wait: 0, ..Self::new(wanted, room, ramp) }
+    }
+
+    /// What came in so many frames before the last one.
+    fn back(&self, frames: usize) -> [f32; 2] {
+        let after = self.at.checked_sub(1 + frames);
+        self.ring[after.unwrap_or_else(|| self.at + self.ring.len() - 1 - frames)]
+    }
+
+    fn next(&mut self, now: [f32; 2], wanted: usize) -> [f32; 2] {
+        self.ring[self.at] = now;
+        self.at = if self.at + 1 == self.ring.len() { 0 } else { self.at + 1 };
+        self.filled = (self.filled + 1).min(self.ring.len());
+        self.quiet = if now == [0.0; 2] { (self.quiet + 1).min(self.ring.len()) } else { 0 };
+        if self.left == 0 && self.wait != wanted {
+            if self.quiet >= self.filled.max(self.ramp) || self.quiet > self.wait.max(wanted).max(self.ramp) {
+                // From silence to silence. A single frame of it is none: a wave may go through zero.
+                self.wait = wanted;
+            } else if self.filled > wanted {
+                (self.before, self.wait, self.left) = (self.wait, wanted, self.ramp);
+            }
+        }
+        let new = self.back(self.wait);
+        if self.left == 0 {
+            return new;
+        }
+        self.left -= 1;
+        let (old, part) = (self.back(self.before), self.left as f32 / self.ramp as f32);
+        [0, 1].map(|side| new[side] + (old[side] - new[side]) * part)
     }
 }
 
@@ -34,22 +85,50 @@ impl Device for Delay {
         let (Some([left, right, ..]), Some([out_left, out_right, ..])) = (inputs.first(), outputs.first_mut()) else {
             return Status::Sleep;
         };
+        let wanted = (self.wanted.load(Relaxed) as usize).min(self.ring.len() - 1);
         for frame in 0..*frames {
-            let now = [left[frame], right[frame]];
-            self.quiet = if now == [0.0; 2] { self.quiet.saturating_add(1) } else { 0 };
-            [out_left[frame], out_right[frame]] = std::mem::replace(&mut self.ring[self.at], now);
-            self.at = if self.at + 1 == self.ring.len() { 0 } else { self.at + 1 };
+            [out_left[frame], out_right[frame]] = self.next([left[frame], right[frame]], wanted);
         }
-        if self.quiet >= self.ring.len() { Status::Sleep } else { Status::Continue }
+        // Only when there is nothing in the ring any more: a longer wait would find it there.
+        if self.quiet >= self.ring.len() - 1 { Status::Sleep } else { Status::Continue }
     }
 
     fn reset(&mut self) {
         self.ring.fill([0.0; 2]);
-        self.quiet = self.ring.len();
+        (self.quiet, self.filled, self.left) = (self.ring.len(), self.ring.len(), 0);
+        self.wait = (self.wanted.load(Relaxed) as usize).min(self.ring.len() - 1);
     }
 }
 
 impl NodeDevice for Delay {}
+
+/// The main thread's end of the delays that there are.
+#[derive(Default)]
+pub(crate) struct Delays {
+    /// The wait that each has now, and the longest that it can have.
+    lines: BTreeMap<CableId, (Arc<AtomicU32>, u32)>,
+}
+
+impl Delays {
+    /// Has every cable with a line wait as long as it has to, and returns the delays that are new. `sounds` says of
+    /// which cables something was heard before.
+    pub fn follow(&mut self, late: &Lateness, ramp: usize, sounds: impl Fn(CableId) -> bool) -> Vec<(CableId, Delay)> {
+        self.lines.retain(|cable, _| late.lines.contains(cable));
+        let mut new = Vec::new();
+        for cable in &late.lines {
+            let wait = late.waits.get(cable).copied().unwrap_or(0);
+            if let Some((wanted, _)) = self.lines.get(cable).filter(|(_, room)| wait <= *room) {
+                wanted.store(wait, Relaxed);
+                continue;
+            }
+            let (wanted, room) = (Arc::new(AtomicU32::new(wait)), wait.saturating_mul(2).max(SPARE));
+            let make = if sounds(*cable) { Delay::joining } else { Delay::new };
+            new.push((*cable, make(wanted.clone(), room, ramp)));
+            self.lines.insert(*cable, (wanted, room));
+        }
+        new
+    }
+}
 
 /// Events on the audio thread for nodes that get their sound late. Made on the main thread whenever the wires change.
 #[derive(Default)]
@@ -151,7 +230,7 @@ mod tests {
 
     #[test]
     fn sound_comes_out_as_much_later_as_was_said_whatever_the_blocks_and_silence_is_told_from_it() {
-        let mut delay = Delay::new(5);
+        let mut delay = Delay::new(Arc::new(AtomicU32::new(5)), 5, 4);
         assert_eq!(play(&mut delay, &[0.0; 2]), (vec![0.0; 2], Status::Sleep));
         assert_eq!(play(&mut delay, &[1.0, 2.0, 0.0]), (vec![0.0; 3], Status::Continue));
         assert_eq!(play(&mut delay, &[0.0; 3]), (vec![0.0, 0.0, 1.0], Status::Continue));
@@ -159,6 +238,41 @@ mod tests {
         play(&mut delay, &[1.0; 4]);
         delay.reset();
         assert_eq!(play(&mut delay, &[0.0; 9]), (vec![0.0; 9], Status::Sleep));
+    }
+
+    /// Counts up, so that every place in the ring sounds different.
+    fn count(from: u32, frames: u32) -> Vec<f32> {
+        (from..from + frames).map(|n| n as f32).collect()
+    }
+
+    #[test]
+    fn a_wait_that_changes_while_sound_goes_through_is_gone_over_to_without_a_hole() {
+        let wanted = Arc::new(AtomicU32::new(3));
+        let mut delay = Delay::new(wanted.clone(), 20, 4);
+        assert_eq!(play(&mut delay, &count(1, 10)).0[3..], count(1, 7));
+        wanted.store(7, Relaxed);
+        // Four steps from three frames ago to seven, and then all of it.
+        assert_eq!(play(&mut delay, &count(11, 8)).0, [7.0, 7.0, 7.0, 7.0, 8.0, 9.0, 10.0, 11.0]);
+        wanted.store(0, Relaxed);
+        assert_eq!(play(&mut delay, &count(19, 6)).0[3..], count(22, 3));
+        // More than there is room for is not looked for outside.
+        wanted.store(99, Relaxed);
+        assert_eq!(play(&mut delay, &count(25, 40)).0[30..], count(35, 10));
+    }
+
+    #[test]
+    fn one_that_joins_in_lets_the_sound_through_until_it_can_hold_it_back() {
+        let wanted = Arc::new(AtomicU32::new(6));
+        let mut delay = Delay::joining(wanted.clone(), 20, 2);
+        let out = play(&mut delay, &count(1, 12)).0;
+        assert_eq!(out, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 4.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+        // If nothing sounded there is nothing to let through.
+        let mut delay = Delay::joining(wanted, 20, 2);
+        assert_eq!(play(&mut delay, &[0.0, 0.0, 1.0, 2.0]).0, [0.0; 4]);
+        assert_eq!(play(&mut delay, &[0.0; 6]).0, [0.0, 0.0, 0.0, 0.0, 1.0, 2.0]);
+        // A wave that only goes through zero is no silence.
+        let mut delay = Delay::joining(Arc::new(AtomicU32::new(6)), 20, 2);
+        assert_eq!(play(&mut delay, &[0.0, 1.0, 2.0, 3.0]).0, [0.0, 1.0, 2.0, 3.0]);
     }
 
     /// What waits, as due frame and parameter.
