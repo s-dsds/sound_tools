@@ -1,7 +1,9 @@
 //! The song file, `song.hum`: JSON that a person can read, with the patterns as lines of the notation.
 
 use crate::layout::lay_out;
-use crate::{Problem, SampleId, Song, FORMAT};
+use crate::room::Sizes;
+use crate::unknown::{self, Notes};
+use crate::{Problem, SampleId, Song, Unknown, FORMAT};
 use serde::Deserialize;
 use std::fmt;
 use std::io::{self, Write};
@@ -21,8 +23,10 @@ pub enum FileError {
     Io { what: String, error: io::Error },
     /// It has no `format`, or it is no JSON at all.
     NotASong(String),
-    /// It was written by a later Hum.
+    /// It was written by a later Hum, and cannot be understood.
     TooNew { format: u32 },
+    /// It asks for more cells than there is room for.
+    TooBig(String),
     /// Where reading stopped, both from 1.
     Broken { line: usize, column: usize, message: String },
 }
@@ -35,6 +39,7 @@ impl fmt::Display for FileError {
             Self::TooNew { format } => {
                 write!(f, "the song has format {format}, but this Hum reads only up to {FORMAT}; a newer one is needed")
             }
+            Self::TooBig(why) => write!(f, "the song is too big: {why}"),
             Self::Broken { line, column, message } => {
                 write!(f, "the song file is damaged at line {line}, column {column}: {message}")
             }
@@ -56,6 +61,8 @@ impl std::error::Error for FileError {
 pub struct Loaded {
     pub song: Song,
     pub repairs: Vec<Problem>,
+    /// What the file holds besides. The song is without it, and so is the next file that is saved.
+    pub unknown: Unknown,
 }
 
 /// The song as the text of its file. With `folder`, the song's own, samples inside of it are named from there.
@@ -78,7 +85,8 @@ pub fn to_text(song: &Song, folder: Option<&Path>) -> String {
 }
 
 /// Reads the text of a song file. What the text leaves out gets its usual value, and what is wrong is mended and
-/// reported. With `folder`, the names of samples become absolute.
+/// reported; so is what no part of a song asks for. A song of a later format is read if that can be done. With `folder`,
+/// the names of samples become absolute.
 pub fn from_text(text: &str, folder: Option<&Path>) -> Result<Loaded, FileError> {
     /// Read first: a song of a later format may be unreadable in every other way.
     #[derive(Deserialize)]
@@ -98,13 +106,17 @@ pub fn from_text(text: &str, folder: Option<&Path>) -> Result<Loaded, FileError>
         Err(error) => return Err(broken(error)),
     };
     let format = head.format.as_ref().and_then(serde_json::Value::as_u64);
-    match format.map(|format| u32::try_from(format).unwrap_or(u32::MAX)) {
+    let newer = match format.map(|format| u32::try_from(format).unwrap_or(u32::MAX)) {
         None => return Err(FileError::NotASong("it has no \"format\" number".to_owned())),
         Some(0) => return Err(FileError::NotASong("its \"format\" is 0; the first was 1".to_owned())),
-        Some(format) if format > FORMAT => return Err(FileError::TooNew { format }),
-        Some(_) => {}
-    }
-    let mut song: Song = serde_json::from_str(text).map_err(broken)?;
+        Some(format) => Some(format).filter(|format| *format > FORMAT),
+    };
+    let unreadable = |error| newer.map_or_else(|| broken(error), |format| FileError::TooNew { format });
+    serde_json::from_str::<Sizes>(text).map_err(unreadable)?.check().map_err(FileError::TooBig)?;
+    let mut notes = Notes::default();
+    let song = unknown::read(&mut serde_json::Deserializer::from_str(text), &mut notes);
+    let mut song: Song = song.map_err(unreadable)?;
+    let unknown = Unknown { format: newer, ..notes.unknown };
     song.format = FORMAT;
     let repairs = song.repair();
     if let Some(folder) = folder {
@@ -113,7 +125,7 @@ pub fn from_text(text: &str, folder: Option<&Path>) -> Result<Loaded, FileError>
             Arc::make_mut(sample).file = file.to_string_lossy().into_owned();
         }
     }
-    Ok(Loaded { song, repairs })
+    Ok(Loaded { song, repairs, unknown })
 }
 
 /// Saves a song. The new file takes the place of the old one only when it is whole, so that a full disk or a crash

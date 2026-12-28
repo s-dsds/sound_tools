@@ -24,7 +24,7 @@ mod sounds;
 pub(crate) mod stage;
 
 pub use files::{bring, free_file, sounds_folder};
-pub(crate) use files::plain_name;
+pub(crate) use files::{copy_whole, plain_name};
 pub(crate) use places::{end_session, settled};
 pub use places::Places;
 pub(crate) use sounds::{check_over, keep, replace, text_of, write_file, Progress};
