@@ -4,7 +4,7 @@ mod common;
 
 use common::*;
 use hum_engine::{Engine, Plugins};
-use hum_link::{Happened, Link};
+use hum_link::{Happened, Link, Play};
 use hum_song::{Builder, MachineId, ParamTarget, Song};
 use plugin_host::ChildScan;
 use std::path::PathBuf;
@@ -208,4 +208,74 @@ fn a_plugin_that_does_not_come_back_from_a_restart_is_missing_and_nothing_waits_
     engine.set_param(gain(gates[1]), 0.5);
     let blocks = (now(&mut engine) - before) / 512;
     assert!(blocks < 10, "{blocks} blocks for one value");
+}
+
+#[test]
+fn what_sounds_beside_a_plugin_goes_on_while_the_time_it_has_to_wait_changes() {
+    let mut engine = engine();
+    let mut b = Builder::new("Beside", 120.0);
+    let effect = add(&mut engine, &mut b, FIXTURE, "Effect");
+    let [through, beside] = ["Through", "Beside"].map(|name| add_gate(&mut engine, &mut b, name));
+    let cable = b.song.cables_out_of(through).next().unwrap().id;
+    b.song.disconnect(cable).unwrap();
+    b.song.connect_audio((through, HELD), (effect, 0)).unwrap();
+    let number = b.instrument(beside);
+    let mut song = b.build();
+    song.machine_mut(effect).unwrap().bypassed = true;
+    engine.set_song(&Arc::new(song.clone()));
+    // While nothing plays, changes are taken in where nobody hears it.
+    engine.play(Play::Song { from: 0.0 });
+    engine.note_on(number, 60, 1.0);
+    let level = pull(&mut engine, 2_000, &[512])[0][1_999];
+    assert!(level > 0.0);
+    let never_less = |engine: &mut Engine, frames: usize, what: &str| {
+        // From the very first frame on, which is where the hole would be.
+        let (mut left, mut right) = (vec![0.0; frames], vec![0.0; frames]);
+        assert!(engine.pull(&mut left, &mut right));
+        let least = left.iter().fold(f32::MAX, |least, sample| least.min(*sample));
+        assert!(least > 0.99 * level, "{what}: {least} instead of {level}");
+    };
+    // It has not waited so far, then it does.
+    song.machine_mut(effect).unwrap().bypassed = false;
+    engine.set_song(&Arc::new(song.clone()));
+    assert_eq!(engine.latency() as usize, 2 * LATE, "of the gate and of the effect");
+    never_less(&mut engine, 4_000, "late");
+    // It waits longer than before.
+    command(&mut engine, effect, RESTART);
+    // While the song plays the plugin goes and comes back between two blocks.
+    let mut blocks = 0;
+    while engine.latency() as usize != 3 * LATE {
+        never_less(&mut engine, 256, "restarting");
+        news(&mut engine);
+        blocks += 1;
+        assert!(blocks < 100, "it does not get later");
+    }
+    never_less(&mut engine, 4_000, "later");
+    song.machine_mut(effect).unwrap().bypassed = true;
+    engine.set_song(&Arc::new(song));
+    never_less(&mut engine, 4_000, "at once");
+}
+
+#[test]
+fn what_sounded_alone_is_not_silent_until_a_new_wait_is_full() {
+    let mut engine = engine();
+    let mut b = Builder::new("Alone", 120.0);
+    let alone = add_gate(&mut engine, &mut b, "Alone");
+    let number = b.instrument(alone);
+    engine.set_song(&Arc::new(b.song.clone()));
+    engine.play(Play::Song { from: 0.0 });
+    engine.note_on(number, 60, 1.0);
+    assert!(pull(&mut engine, 2_000, &[512])[0][1_999] > 0.0);
+    // Something that is later comes beside it. The graph is another one then, and turned down and up for that.
+    let effect = add(&mut engine, &mut b, FIXTURE, "Effect");
+    let through = add_gate(&mut engine, &mut b, "Through");
+    let cable = b.song.cables_out_of(through).next().unwrap().id;
+    b.song.disconnect(cable).unwrap();
+    b.song.connect_audio((through, HELD), (effect, 0)).unwrap();
+    engine.set_song(&Arc::new(b.song.clone()));
+    assert_eq!(engine.latency() as usize, 2 * LATE);
+    let (mut left, mut right) = (vec![0.0; 4_000], vec![0.0; 4_000]);
+    assert!(engine.pull(&mut left, &mut right));
+    let silent = left.iter().filter(|sample| **sample == 0.0).count();
+    assert!(silent < LATE / 2, "{silent} frames of silence");
 }
