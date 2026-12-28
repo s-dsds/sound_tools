@@ -113,8 +113,11 @@ impl SongView {
         form.line(Part::Tempo).note = "quarter notes a minute".into();
         form.line(Part::RowsPerBeat).note = format!("a row takes {:.1} ms", row * 1000.0);
         form.line(Part::TicksPerRow).note = format!("a tick takes {:.1} ms", row * 1000.0 / f64::from(song.tpl.max(1)));
-        form.line(Part::LoopStart).note = place(song, song.loop_start);
-        form.line(Part::LoopEnd).note = place(song, song.loop_end);
+        form.line(Part::RowsPerBeat).short = format!("{:.1} ms", row * 1000.0);
+        form.line(Part::TicksPerRow).short = format!("{:.1} ms", row * 1000.0 / f64::from(song.tpl.max(1)));
+        for (part, beat) in [(Part::LoopStart, song.loop_start), (Part::LoopEnd, song.loop_end)] {
+            form.line(part).note = place(song, beat);
+        }
         self.message.show(&song.message);
     }
 
@@ -262,14 +265,22 @@ fn place(song: &Song, beat: f64) -> String {
     format!("bar {}, beat {in_bar}", (beat / bar).floor() as i64 + 1)
 }
 
+/// The rows that the counts take, with one free below the list above them.
+const COUNTS: i32 = 7;
+
 /// How long the song is and how much of everything it has.
 fn draw_counts(song: &Song, screen: &mut Screen, theme: &Theme, cells: Cells) {
     let inside = part(screen, theme, cells, "Contents", "", false).inset_xy(1, 0);
     let beats = song.length();
     let bars = beats / f64::from(song.beats_per_bar.max(1));
+    let wide = if inside.cols < 44 { 12 } else { 16 };
     let length = if beats > 0.0 {
+        let time = look::length(song.seconds_between(0.0, beats));
         let bars = if (bars - bars.round()).abs() < 1e-6 { format!("{bars:.0}") } else { format!("{bars:.2}") };
-        format!("{bars} bars   {beats} beats   {}", look::length(song.seconds_between(0.0, beats)))
+        let all = format!("{bars} bars   {beats} beats   {time}");
+        if all.chars().count() as i32 <= inside.cols - wide { all } else { format!("{bars} bars   {time}") }
+    } else if inside.cols - wide < 23 {
+        "nothing yet".to_owned()
     } else {
         "nothing is arranged yet".to_owned()
     };
@@ -282,9 +293,10 @@ fn draw_counts(song: &Song, screen: &mut Screen, theme: &Theme, cells: Cells) {
         ("Samples", song.samples.len().to_string()),
     ];
     for (row, (label, value)) in (0..inside.rows).zip(&lines) {
-        let (left, right) = inside.line(row).split_left(16);
+        let (left, right) = inside.line(row).split_left(wide);
         look::label(screen, theme, left, label);
-        screen.print(right.col, right.row, &look::fit(value, right.cols), theme.text, theme.panel);
+        let value = if value.chars().count() as i32 <= right.cols { value.clone() } else { value.replace("   ", " ") };
+        screen.print(right.col, right.row, &look::fit(&value, right.cols), theme.text, theme.panel);
     }
 }
 
@@ -301,21 +313,26 @@ impl View for SongView {
         let (left, list) = body.split_left((area.cols / 2).min(80));
         let left = Cells { cols: left.cols - 1, ..left };
 
-        // The fields come first; where there is no room for everything, the counts go.
+        // The fields come first; where there is no room for the counts under them, they go under the instruments.
         let fields_rows = self.form.rows() + 2;
         let (fields, rest) = left.split_top(fields_rows);
-        let (message, counts) = rest.split_bottom(if rest.rows >= 14 { 7 } else { 0 });
+        let below = rest.rows >= 14;
+        let (message, counts) = rest.split_bottom(if below { COUNTS } else { 0 });
+        let (list, beside) = list.split_bottom(if !below && list.rows >= COUNTS + 5 { COUNTS } else { 0 });
         let active = self.zone == Zone::Fields;
         let file = ctx.ws.path.as_ref().map_or("not saved yet".into(), |path| path.display().to_string());
         let inside = part(screen, theme, fields, "Song", &look::fit_end(&file, fields.cols - 9), active).inset_xy(1, 0);
         self.form.draw(screen, theme, Cells { rows: inside.rows.min(self.form.rows()), ..inside }, active);
         let active = self.zone == Zone::Message;
-        let inside = part(screen, theme, message, "Message", "travels with the song", active).inset_xy(1, 0);
+        let inside = part(screen, theme, message, "Message", "goes with the song", active).inset_xy(1, 0);
         self.message.draw(screen, theme, Cells { rows: inside.rows - i32::from(!counts.is_empty()), ..inside }, active);
         if !counts.is_empty() {
             draw_counts(&song, screen, theme, counts);
         }
         self.roster.draw(ctx, screen, list, self.zone == Zone::Instruments);
+        if !beside.is_empty() {
+            draw_counts(&song, screen, theme, beside);
+        }
 
         let words: &[(&str, &str)] = match self.zone {
             Zone::Fields => &[("Up Down", "field"), ("Left Right", "change"), ("Tab", "next"), ("Esc", "all commands")],

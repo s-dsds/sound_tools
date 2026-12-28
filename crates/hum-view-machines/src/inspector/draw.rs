@@ -12,9 +12,15 @@ use hum_screen::{Align, Border, Cells, Color, Rect, Screen, Theme};
 use hum_song::{CableKind, MachineId, MachineKind, ParamTarget, Song};
 use hum_ui::{piano, Ctx};
 
-/// Columns for labels, and for values at the right.
-const LABEL: i32 = 22;
-const VALUE: i32 = 13;
+/// Columns for labels, and for values at the right, in a panel of so many. A narrow one still has a bar between them.
+fn label_cols(cols: i32) -> i32 {
+    // "Instrument" is the longest name that is not a parameter's.
+    if cols < 32 { 11 } else { (cols * 9 / 20).min(22) }
+}
+
+fn value_cols(cols: i32) -> i32 {
+    if cols < 44 { 10 } else { 13 }
+}
 
 /// How one line looks: a label, perhaps a bar, a value.
 struct Shown {
@@ -90,9 +96,11 @@ impl MachinesView {
             }),
         };
         let ink = if active { theme.accent } else { theme.text };
-        screen.print_in(head, Align::Left, &title, ink, theme.panel);
-        let hint = if active { "Tab: boxes" } else { "Tab: panel" };
-        screen.print_right(head.right() - 1, head.row, hint, theme.faint, theme.panel);
+        screen.print_in(Cells { cols: head.cols - 14, ..head }, Align::Left, &title, ink, theme.panel);
+        let hint = if active { "Tab: boxes ▶" } else { "Tab: panel ▶" };
+        screen.print_right(head.right(), head.row, &format!(" {hint} "), theme.faint, theme.panel);
+
+        self.panel.mark = head.split_right(3).1;
 
         let lines = self.panel_lines(ctx, selected);
         let now = self.panel.at(&lines);
@@ -109,6 +117,17 @@ impl MachinesView {
         self.draw_lines(ctx.ws.link(), screen, &theme, list, &song, selected, &lines, now.filter(|_| active));
         if let (Selected::Cable(id), Some(rest)) = (selected, rest) {
             self.draw_pictures(ctx, screen, rest, &song, id, active && now == Some(Field::Curve));
+        }
+    }
+
+    /// What is left of the panel when it is folded: a strip that opens it.
+    pub(crate) fn draw_folded(&mut self, theme: &Theme, screen: &mut Screen, area: Cells) {
+        self.panel.placed.clear();
+        screen.fill_rect(screen.rect_of(area), theme.panel);
+        screen.rule_v(area.col, area.row, area.rows, Border::Single, theme.grid, theme.panel);
+        screen.print(area.col + 1, area.row, "◀", theme.accent, theme.panel);
+        for (row, letter) in (area.row + 2..area.bottom()).zip("Panel".chars()) {
+            screen.print(area.col + 1, row, &letter.to_string(), theme.dim, theme.panel);
         }
     }
 
@@ -155,7 +174,8 @@ impl MachinesView {
                 }
                 Line::Fact(label, value) => {
                     screen.print(cells.col, cells.row, label, theme.dim, theme.panel);
-                    let value_cells = Cells { col: cells.col + LABEL, cols: cells.cols - LABEL, ..cells };
+                    let named = label_cols(cells.cols);
+                    let value_cells = Cells { col: cells.col + named, cols: cells.cols - named, ..cells };
                     screen.print_in(value_cells, Align::Left, value, theme.dim, theme.panel);
                 }
                 Line::Field(field) => {
@@ -172,17 +192,19 @@ impl MachinesView {
         let label = if focused { theme.accent } else { shown.ink };
         let value = if focused { theme.accent } else { shown.value_ink };
         let mut placed = Placed { field, cells, bar: None };
+        let (named, valued) = (label_cols(cells.cols), value_cols(cells.cols));
         match &shown.bar {
             Some(bar) => {
-                screen.print_in(Cells { cols: LABEL - 1, ..cells }, Align::Left, &shown.label, label, ground);
-                let bar_cells = Cells { col: cells.col + LABEL, cols: cells.cols - LABEL - VALUE, ..cells };
+                screen.print_in(Cells { cols: named - 1, ..cells }, Align::Left, &shown.label, label, ground);
+                let bar_cells = Cells { col: cells.col + named, cols: cells.cols - named - valued, ..cells };
                 draw_bar(screen, theme, bar_cells, bar, focused);
                 placed.bar = Some(bar_cells);
                 let ink = if bar.live.is_some() { theme.live } else { value };
-                screen.print_in(Cells { col: cells.right() - VALUE + 1, cols: VALUE - 1, ..cells }, Align::Right, &shown.value, ink, ground);
+                screen.print_in(Cells { col: cells.right() - valued + 1, cols: valued - 1, ..cells }, Align::Right, &shown.value, ink, ground);
             }
             None if matches!(field, Field::Do(_)) => {
-                screen.print_in(cells, Align::Left, &shown.label, label, ground);
+                let taken = shown.value.chars().count() as i32 + 1;
+                screen.print_in(Cells { cols: cells.cols - taken, ..cells }, Align::Left, &shown.label, label, ground);
                 screen.print_right(cells.right(), cells.row, &shown.value, theme.dim, ground);
             }
             None if matches!(field, Field::Cable(_)) => {
@@ -192,8 +214,8 @@ impl MachinesView {
                 screen.print_in(rest, Align::Right, &shown.value, value, ground);
             }
             None => {
-                screen.print_in(Cells { cols: LABEL - 1, ..cells }, Align::Left, &shown.label, label, ground);
-                screen.print_in(Cells { col: cells.col + LABEL, cols: cells.cols - LABEL, ..cells }, Align::Left, &shown.value, value, ground);
+                screen.print_in(Cells { cols: named - 1, ..cells }, Align::Left, &shown.label, label, ground);
+                screen.print_in(Cells { col: cells.col + named, cols: cells.cols - named, ..cells }, Align::Left, &shown.value, value, ground);
             }
         }
         self.panel.placed.push(placed);
@@ -209,7 +231,7 @@ impl MachinesView {
             (_, Field::Do(cmd)) => {
                 let what = match cmd {
                     commands::Cmd::Record if link.status().recording.is_some() => "Stop recording",
-                    commands::Cmd::Record => "Record what passes into a new sample",
+                    commands::Cmd::Record => "Record into a new sample",
                     cmd => commands::label(cmd),
                 };
                 Shown { ink: theme.text, ..row(what, key_of(cmd).to_owned()) }
@@ -240,7 +262,7 @@ impl MachinesView {
                 let input = knob_now(song, link, ParamTarget { machine: cable.from, param: *knob }).unwrap_or(0.0) as f32;
                 let out = transfer.at(input);
                 let target = text::param_parts(song, cable.to, *param).1;
-                let label = format!("  → {}", text::fitted(text::name(song, cable.to), &target, LABEL as usize - 5));
+                let label = format!("  → {}", text::fitted(text::name(song, cable.to), &target, label_cols(self.panel.cols).max(9) as usize - 5));
                 let bar = Bar { share: out, middle: false, thin: true, ink: theme.control, live: None };
                 let value = if cable.muted { "muted".into() } else { text::percent(out) };
                 Shown { bar: Some(bar), ..row(&label, value) }
@@ -253,7 +275,7 @@ impl MachinesView {
                 };
                 let end = |machine, param| {
                     let (front, name) = text::param_parts(song, machine, param);
-                    text::fitted(&front, &name, (self.panel.cols - LABEL).max(0) as usize)
+                    text::fitted(&front, &name, (self.panel.cols - label_cols(self.panel.cols)).max(0) as usize)
                 };
                 let ports = |machine| song.machine(machine).map(|m| &m.ports);
                 match (field, &cable.kind) {
@@ -309,7 +331,7 @@ impl MachinesView {
             Field::Sound => {
                 let sounds = self.panel.sounds.as_ref().map_or(&[][..], |(_, sounds)| sounds);
                 let name = self.panel.sound_of(id).and_then(|at| sounds.get(at)).map(|(_, name)| name.clone());
-                row("Sound", name.unwrap_or_else(|| format!("{} to choose from", sounds.len())))
+                row("Sound", name.unwrap_or_else(|| format!("choose from {}", sounds.len())))
             }
             Field::Mute => row("Muted", switch(machine.muted)),
             Field::Solo => row("Solo", switch(machine.solo)),
@@ -346,11 +368,15 @@ impl MachinesView {
                 }
             }
         }
-        let (col, row) = (event.x.div_euclid(8), event.y.div_euclid(16));
+        let (col, row) = self.cell(event.x, event.y);
         let over = self.panel.placed.iter().find(|p| p.cells.contains(col, row)).copied();
         let share = |bar: Cells| f64::from(event.x - bar.col * 8) / f64::from((bar.cols * 8).max(1));
         match event.kind {
             MouseKind::Down(MouseButton::Left) => {
+                if self.folded || self.panel.mark.contains(col, row) {
+                    self.fold();
+                    return true;
+                }
                 self.focus = Zone::Panel;
                 let Some(placed) = over else { return true };
                 self.panel.go(placed.field);

@@ -46,6 +46,10 @@ copy, with a line that says what it is and where the song came from. If it canno
 recorded or made in this session stay where they are, and the terminal names the folder. A copy is kept in the same way when
 an assistant opens another song while yours has changes that you did not save.
 
+The file holds the sound of every plugin as it is at that moment. If a plugin cannot save its sound, the last line names the
+machine, and so does the answer to Ctrl+S. The song then has the sound that the plugin gave before, and the plugin
+is asked again with the next save.
+
 ## The screens
 
 One screen is in front at a time. **F1 shows every key of that screen.** Esc or the right mouse button opens a menu with
@@ -136,6 +140,7 @@ side shows what is selected: the parameters of a machine, or for a cable its set
 | Tab | To the panel and back. There: Up, Down to a line, Left, Right to change it |
 | Ctrl+Shift+R | Record what passes the box or the cable; again: stop |
 | Delete, Ctrl+Delete | Delete; take an effect out and join its cables |
+| Alt+P | Hide the panel, so that the boxes have the whole window; again, or Tab: open it. The mouse does it at the ▶ in the panel's first line and at the strip that is left |
 | Alt+T | Put all boxes in order, from the sources at the left to the master at the right. They are kept so when machines or cables come and go, until you move a box by hand |
 
 While a machine is solo, only sound that passes through it gets to the master. What feeds it stays, and so do the effects

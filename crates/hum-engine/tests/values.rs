@@ -280,3 +280,39 @@ fn a_song_that_is_played_again_while_it_plays_begins_with_its_own_tempo_and_volu
     engine.pull(&mut [0.0; 64], &mut [0.0; 64]);
     assert_eq!(engine.status().tempo, 120.0);
 }
+
+#[test]
+fn a_value_set_by_hand_while_a_plugin_is_away_for_a_restart_reaches_it_when_it_is_back() {
+    // At this rate a machine is turned down before it is taken out in 40 frames, and the values for one that gets its
+    // sound late wait for longer than that.
+    let mut engine = hum_engine::Engine::new(plugins(), 8_000);
+    let mut b = Builder::new("Away", 120.0);
+    let gate = add_gate(&mut engine, &mut b, "Gate");
+    let effect = add(&mut engine, &mut b, FIXTURE, "Effect");
+    let cable = b.song.cables_out_of(gate).next().unwrap().id;
+    b.song.disconnect(cable).unwrap();
+    b.song.connect_audio((gate, HELD), (effect, 0)).unwrap();
+    let mut song = b.build();
+    engine.set_song(&Arc::new(song.clone()));
+    let restart = |machine| ParamTarget { machine, param: COMMAND };
+    engine.set_param(restart(gate), 3.0);
+    let mut playback = engine.hand_out().unwrap();
+    let mut play = |frames: usize| playback.process(&mut vec![0.0; frames], &mut vec![0.0; frames]);
+    engine.set_param(restart(effect), 3.0);
+    (0..4).for_each(|_| play(48));
+    let mut news = news(&mut engine);
+    assert_eq!(news, []);
+    // It is on its way out now, and the value comes to an empty place.
+    let voice = ParamTarget { machine: effect, param: VOICE };
+    engine.set_param(voice, 2.0);
+    (0..8).for_each(|_| play(48));
+    for _ in 0..8 {
+        engine.happened(&mut news);
+        play(48);
+    }
+    engine.happened(&mut news);
+    assert_eq!((engine.param_now(voice), news), (Some(2.0), vec![]));
+    engine.capture(&mut song);
+    assert_eq!(song.machine(effect).unwrap().param(VOICE).unwrap().value, 2.0);
+    engine.take_back(playback);
+}

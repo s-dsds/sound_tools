@@ -374,3 +374,18 @@ fn tab_walks_through_a_group_of_widgets_and_back() {
     focus.set_count(1);
     assert_eq!(focus.at(), 0);
 }
+
+#[test]
+fn the_name_and_the_detail_of_an_item_never_lie_over_each_other() {
+    use hum_screen::widgets::ListItem;
+    let mut s = screen(320, 64);
+    let mut row = |detail: &str, cols: i32| {
+        let mut l = List::new([ListItem::new("Default output", detail)]);
+        l.draw(&mut s, T, Cells::new(0, 0, cols, 1), false);
+        s.text_at(0, 0, cols).trim_end().to_owned()
+    };
+    assert_eq!(row("a sound server", 30).split_whitespace().collect::<Vec<_>>().join(" "), "Default output a sound server");
+    let narrow = row("a sound server", 26);
+    assert!(narrow.starts_with("Default output ") && narrow.ends_with('…'), "{narrow}");
+    assert_eq!(row("a sound server", 17), "Default output", "of two letters one could not read anything");
+}

@@ -174,35 +174,49 @@ impl MachinesView {
         let col = screen.print(cells.col + 1, cells.row, "Machines", title, theme.panel) + 2;
         let count = |n: usize, what: &str| format!("{n} {what}{}", if n == 1 { "" } else { "s" });
         let counts = format!("{}  {}", count(song.machines.len(), "machine"), count(song.cables.len(), "cable"));
-        let col = screen.print(col, cells.row, &counts, theme.dim, theme.panel) + 3;
+        // In a narrow window the news below need the room.
+        let news = self.connect.is_some() || ctx.ws.link().status().recording.is_some();
+        let fits = col + counts.chars().count() as i32 <= cells.right() - if news { 60 } else { 0 };
+        let col = if fits { screen.print(col, cells.row, &counts, theme.dim, theme.panel) + 3 } else { col };
+        let print = |screen: &mut Screen, words: &str, ink| {
+            screen.print_in(Cells { col, cols: cells.right() - col, ..cells }, Align::Left, words, ink, theme.panel);
+        };
         if let Some(connect) = self.connect {
             let from = text::name(song, connect.from);
             let words = match connect.to {
                 Some(to) => format!("Connect {from} to {}: Enter makes the cable, Esc gives up", text::name(song, to)),
                 None => format!("Connect {from} to ... : choose the other box with the arrows"),
             };
-            screen.print(col, cells.row, &words, theme.accent, theme.panel);
+            print(screen, &words, theme.accent);
         } else if let Some((_, frames)) = ctx.ws.link().status().recording {
             let seconds = frames as f64 / f64::from(ctx.ws.link().status().sample_rate.max(1));
-            screen.print(col, cells.row, &format!("● Recording {seconds:.1} s   {} stops", key_of(Cmd::Record)), theme.record, theme.panel);
+            print(screen, &format!("● Recording {seconds:.1} s   {} stops", key_of(Cmd::Record)), theme.record);
         }
     }
 
     pub(crate) fn draw_foot(&self, theme: &Theme, screen: &mut Screen, cells: Cells) {
         screen.fill_cells(cells, ' ', theme.dim, theme.panel);
+        let all = "Esc all commands".len() as i32;
         let mut col = cells.col + 1;
         for (color, name) in [(theme.audio, "sound"), (theme.note, "notes"), (theme.control, "control")] {
+            // In a narrow window the way to the commands comes first.
+            if cells.cols < 32 + all {
+                break;
+            }
             screen.print(col, cells.row, "■", color, theme.panel);
             col = screen.print(col + 2, cells.row, name, theme.dim, theme.panel) + 2;
         }
-        let keys = [("Ins", "add"), ("Alt+C", "connect"), ("PgDn", "next cable"), ("Tab", "panel"), ("Esc", "all commands")];
-        let width: i32 = keys.iter().map(|(key, what)| (key.chars().count() + what.chars().count()) as i32 + 4).sum();
-        let mut at = cells.right() - width + 2;
-        if at > col {
-            for (key, what) in keys {
-                at = screen.print(at, cells.row, key, theme.text, theme.panel) + 1;
-                at = screen.print(at, cells.row, what, theme.dim, theme.panel) + 3;
-            }
+        let mut keys =
+            vec![("Ins", "add"), ("Alt+C", "connect"), ("PgDn", "next cable"), ("Tab", "panel"), ("Alt+P", "hide it"), ("Esc", "all commands")];
+        let wide = |keys: &[(&str, &str)]| keys.iter().map(|(key, what)| (key.chars().count() + what.chars().count()) as i32 + 4).sum::<i32>() - 2;
+        // The last leads to all others: it is the last to go.
+        while !keys.is_empty() && cells.right() - wide(&keys) <= col {
+            keys.remove(keys.len().saturating_sub(2));
+        }
+        let mut at = cells.right() - wide(&keys);
+        for (key, what) in keys {
+            at = screen.print(at, cells.row, key, theme.text, theme.panel) + 1;
+            at = screen.print(at, cells.row, what, theme.dim, theme.panel) + 3;
         }
     }
 }
