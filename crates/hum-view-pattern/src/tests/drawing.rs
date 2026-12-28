@@ -164,6 +164,27 @@ fn the_meters_are_drawn_until_they_have_fallen() {
     assert!(!lively(&mut h));
 }
 
+#[test]
+fn a_machine_that_a_solo_cuts_off_shows_no_level() {
+    use hum_ui::View;
+    let mut h = stage("");
+    let machine = h.song().instrument(BASS).unwrap().machine;
+    let song = h.song();
+    let other = song.machines.iter().map(|m| m.id).find(|&id| id != machine && song.can_be_solo(id)).unwrap();
+    h.now = 5.0;
+    h.fake().levels.insert(hum_link::Point::Machine { machine, port: 0 }, (0.5, 0.1));
+    let lively = |h: &mut Stage| {
+        for _ in 0..60 {
+            h.draw();
+        }
+        h.with(|view, ctx| view.lively(ctx))
+    };
+    assert!(lively(&mut h));
+    h.ws.edit("Solo", |song| Ok(song.machine_mut(other).unwrap().solo = true)).unwrap();
+    assert!(h.song().silenced_by_solo().contains(&machine));
+    assert!(!lively(&mut h));
+}
+
 /// What this thread has had of the processor: waiting for other programs does not count.
 fn busy_ms() -> f64 {
     let times = std::fs::read_to_string("/proc/thread-self/schedstat").expect("the times of this thread");

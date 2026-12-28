@@ -1,6 +1,6 @@
 # LOW ORBIT: drum and bass of the hard kind, 172 beats a minute, F sharp minor.
 #
-#   hum run songs/low-orbit.hum.txt
+#   hum run songs/low-orbit.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
 #
 # A two-step beat of single hits over the break of a drummer, both through an old sampler; a detuned bass whose filter,
 # drive and width are played by columns in the patterns and by one knob; cold stabs, few of them; holes and edits.

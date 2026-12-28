@@ -1,6 +1,6 @@
 # Strobe Factory: the darker kind of early hardcore breakbeat rave, 148 BPM, E minor, 88 bars.
 #
-#   hum run songs/strobe-factory.hum.txt --save strobe-factory
+#   hum run songs/strobe-factory.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
 #
 # Every sample is made here: the break is two bars of our own drummer, rendered slow and pitched up three semitones;
 # the kick is a synth kick driven into clipping; the stab is a minor chord taken as a sample and clipped, so that one

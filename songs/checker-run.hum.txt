@@ -2,7 +2,7 @@
 # Bass guitar in eighths, a choppy guitar with up-strokes, organ stabs, and a horn section that answers
 # a singer who is not there. One melody goes through a note hub to the horns and to a second organ.
 #
-#   hum run songs/checker-run.hum.txt --save FOLDER
+#   hum run songs/checker-run.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
 #
 # 92 bars: count-in 1-8, the riff 9-16, verse 17-32, riff 33-40, drum and bass alone 41-48, the build with
 # the hat in sixteenths 49-56, second verse 57-72, riff 73-88 (the organ doubles it from 81), the stop 89-92.
