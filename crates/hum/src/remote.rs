@@ -67,7 +67,8 @@ impl Tools for Remote<'_> {
 
     fn call(&mut self, name: &str, arguments: &Value) -> Reply {
         self.ws.gave_up = false;
-        let mut answer = self.ws.by_tool(|ws| self.toolbox.call(ws, name, arguments));
+        // Whoever comes this way is an assistant, and works behind the fence: see `hum_ops::pool`.
+        let mut answer = self.ws.behind_fence(|ws| ws.by_tool(|ws| self.toolbox.call(ws, name, arguments)));
         let gave_up = std::mem::take(&mut self.ws.gave_up);
         if gave_up && answer.is_error {
             answer.reply.text += " The user gave it up: ask them before you try again.";

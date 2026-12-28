@@ -53,7 +53,7 @@ fn run(args: &Args) -> Result<(), Stop> {
 
     let engine = pieces::unready_engine(args, settings.sample_rate);
     let mut app = App::new(Box::new(engine), settings, settings_file);
-    let sounds = pieces::settle_places(app.workspace(), Path::new("."))?;
+    let sounds = pieces::settle_window(app.workspace(), data().map(|data| data.join("songs")));
     app.workspace().places.rescue = rescued();
     if !audio {
         app.set_without_audio();

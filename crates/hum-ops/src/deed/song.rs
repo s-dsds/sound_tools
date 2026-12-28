@@ -1,7 +1,7 @@
 //! New songs, and songs from and to their files.
 
 use super::{rescue, sampler};
-use crate::pool::{self, bring, sounds_folder};
+use crate::pool::{self, bring, fence, sounds_folder};
 use crate::Workspace;
 use hum_song::{missing_samples, sample_path, MachineKind, Problem, Song, FILE_NAME};
 use std::collections::HashMap;
@@ -11,6 +11,14 @@ use std::sync::Arc;
 pub(crate) fn new(ws: &mut Workspace) {
     ws.replace(Song::new(), None);
     pool::end_session(ws);
+    remember(ws);
+}
+
+/// Where the person has a song open is where assistants may save and open some as well.
+fn remember(ws: &mut Workspace) {
+    if !ws.places.fenced {
+        ws.places.own = ws.path.clone();
+    }
 }
 
 /// What there is to say about a song that was opened.
@@ -60,6 +68,7 @@ fn name_of(path: &Path) -> String {
 pub(crate) fn open(ws: &mut Workspace, path: &Path) -> Result<Opened, String> {
     let path = std::path::absolute(path).map_err(|error| format!("Cannot open \"{}\": {error}.", path.display()))?;
     let path = if path.is_dir() { path.join(FILE_NAME) } else { path };
+    fence::check_open(ws, &path)?;
     let loaded = hum_song::load(&path).map_err(|error| sentence(&error.to_string()))?;
     let mut song = loaded.song;
     let folder = path.parent().unwrap_or(Path::new(""));
@@ -70,6 +79,7 @@ pub(crate) fn open(ws: &mut Workspace, path: &Path) -> Result<Opened, String> {
         let here = sounds.join(file.file_name()?);
         (!file.exists() && (here.is_file() || ours.contains(&here))).then_some(here)
     });
+    fence::check_opened(ws, &song, &path)?;
     let name = |id| song.sample(id).map(|sample| sample.name.clone()).unwrap_or_default();
     let mut missing_sounds: Vec<(String, PathBuf)> = missing_samples(&song, folder).into_iter().map(|(id, path)| (name(id), path)).collect();
     for file in sampler::files(&song) {
@@ -95,6 +105,7 @@ pub(crate) fn open(ws: &mut Workspace, path: &Path) -> Result<Opened, String> {
     };
     ws.replace(song, Some(path));
     pool::end_session(ws);
+    remember(ws);
     Ok(opened)
 }
 
@@ -104,6 +115,8 @@ pub(crate) struct Saved {
     pub copied: usize,
     /// Names of samples whose files are not there.
     pub missing: Vec<String>,
+    /// Of samples whose files an assistant may not copy: the song goes on naming them where they are.
+    pub outside: Vec<String>,
 }
 
 impl Saved {
@@ -114,6 +127,9 @@ impl Saved {
         }
         if !self.missing.is_empty() {
             line += &format!("; the sound files of these samples are missing: {}", self.missing.join(", "));
+        }
+        if !self.outside.is_empty() {
+            line += &format!("; these samples were not copied, for assistants may not read their files: {}", self.outside.join(", "));
         }
         line + "."
     }
@@ -140,6 +156,7 @@ pub(crate) fn save(ws: &mut Workspace, path: Option<&Path>) -> Result<Saved, Str
     let wanted = path.map(song_file).or_else(|| ws.file().map(Path::to_owned));
     let wanted = wanted.ok_or("The song has no file yet: say where to save it.")?;
     let path = std::path::absolute(&wanted).map_err(|error| format!("Cannot save \"{}\": {error}.", wanted.display()))?;
+    fence::check_save(ws, &path)?;
     let written = write(ws, &path)?;
     if !written.moved.is_empty() {
         ws.edit("Sounds copied to the song", |song| written.settle(song))?;
@@ -149,7 +166,8 @@ pub(crate) fn save(ws: &mut Workspace, path: Option<&Path>) -> Result<Saved, Str
     }
     pool::settled(ws);
     ws.mark_saved();
-    Ok(Saved { path, copied: written.moved.len(), missing: written.missing })
+    remember(ws);
+    Ok(Saved { path, copied: written.moved.len(), missing: written.missing, outside: written.outside })
 }
 
 /// What came along with a song that was written.
@@ -160,6 +178,8 @@ pub(super) struct Written {
     moved: HashMap<PathBuf, PathBuf>,
     /// Names of samples whose files are not there.
     missing: Vec<String>,
+    /// Of samples whose files stay where they are: see [`Saved::outside`].
+    outside: Vec<String>,
 }
 
 impl Written {
@@ -194,10 +214,14 @@ pub(super) fn write(ws: &mut Workspace, path: &Path) -> Result<Written, String> 
     let base = ws.folder().unwrap_or(&folder).to_owned();
     let samples = song.samples.iter().map(|sample| (sample_path(&sample.file, &base), sample.name.clone()));
     let others = sampler::files(&song).into_iter().map(|file| (file.clone(), name_of(&file)));
-    let mut missing: Vec<String> = Vec::new();
+    let (mut missing, mut outside): (Vec<String>, Vec<String>) = Default::default();
     let mut moved: HashMap<PathBuf, PathBuf> = HashMap::new();
     for (file, name) in samples.chain(others) {
         if at_home(&file) || moved.contains_key(&file) {
+            continue;
+        }
+        if !fence::may_copy(ws, &file) {
+            outside.extend(Some(name).filter(|name| !outside.contains(name)));
             continue;
         }
         if !file.is_file() {
@@ -209,7 +233,7 @@ pub(super) fn write(ws: &mut Workspace, path: &Path) -> Result<Written, String> 
         let copy = copy.map_err(|error| format!("Cannot copy \"{}\" to the song: {error}. Not saved.", file.display()))?;
         moved.insert(file, copy);
     }
-    let written = Written { base, moved, missing };
+    let written = Written { base, moved, missing, outside };
     written.settle(&mut song)?;
     hum_song::save(&song, path).map_err(|error| sentence(&error.to_string()))?;
     Ok(written)

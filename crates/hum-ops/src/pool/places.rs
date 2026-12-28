@@ -10,8 +10,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 pub struct Places {
     /// Songs that were never saved keep their sounds in a folder under this one. Without it they can have none.
     pub cache: Option<PathBuf>,
-    /// Folders with sound files: `sample_find` searches them, and assistants may load files from them, from the
-    /// song's own folder and from nowhere else. The root folder in this list allows everything.
+    /// Folders with sound files: `sample_find` searches them, and `sample_load` takes files from them, and from the
+    /// open song. The root folder in this list allows everything.
     pub samples: Vec<PathBuf>,
     /// Where paths of songs and renders begin that are not absolute, while the open song has no folder yet.
     pub songs: Option<PathBuf>,
@@ -23,6 +23,10 @@ pub struct Places {
     /// Where a song is put aside that a tool closes with unsaved work of the user in it, in a folder of its own for
     /// each. Without it such a song cannot be closed by a tool.
     pub rescue: Option<PathBuf>,
+    /// The call that is under way is an assistant's: see [`fence`](super::fence).
+    pub(crate) fenced: bool,
+    /// The song file that the person opened or saved last, whatever an assistant has opened since.
+    pub(crate) own: Option<PathBuf>,
     /// The folder of the open song while it was never saved.
     pub(super) session: Option<PathBuf>,
 }

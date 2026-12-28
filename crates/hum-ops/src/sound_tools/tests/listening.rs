@@ -355,6 +355,43 @@ fn renders_stay_in_their_folders() {
 }
 
 #[test]
+fn a_render_never_replaces_the_sound_of_a_sample() {
+    let folder = Folder::new();
+    let mut ws = listening(&folder, song_with(&["Drums", "Bass"]));
+    folder.wav("sounds/Break.wav", &drums("x.o.", 125.0));
+    call(&mut ws, "sample_load", json!({"files": ["Break.wav"]}));
+    call(&mut ws, "song_save", json!({"path": "dub/song.hum"}));
+    let file = folder.join("dub/samples/Break.wav");
+    let before = fs::read(&file).unwrap();
+    std::os::unix::fs::symlink(&file, folder.join("dub/link.wav")).unwrap();
+    for name in [file.to_str().unwrap(), "../samples/../samples/Break.wav", folder.join("dub/link.wav").to_str().unwrap()] {
+        let why = refused(&mut ws, "render", json!({"what": "Drums", "file": name, "overwrite": true}));
+        assert!(why.contains("\"Break\"") || why.contains("Renders are written to"), "{why}");
+    }
+    let id = ws.song().samples[0].id;
+    let render = crate::Deed::Render { what: crate::RenderWhat::Song, point: Point::Master, to: crate::RenderTo::File(file.clone()), tail: 0.0 };
+    let export = crate::Deed::ExportSound { sample: id, frames: Some(0..100), path: file.clone() };
+    for deed in [render, export.clone()] {
+        let why = crate::perform(&mut ws, deed, &mut |_| true).unwrap_err();
+        assert!(why.contains("sample \"Break\""), "{why}");
+    }
+    // The sample was taken out of the song, and undo can bring it back.
+    call(&mut ws, "sample_edit", json!({"sample": "Break", "op": "remove"}));
+    assert!(refused(&mut ws, "render", json!({"file": file, "overwrite": true})).contains("\"Break\""));
+    // A stem of that name is a file like any other.
+    fs::create_dir_all(folder.join("dub/renders")).unwrap();
+    let stem = folder.wav("dub/renders/all - Bass.wav", &sine(50.0, -6.0, 0.1));
+    let bass = fs::read(&stem).unwrap();
+    call(&mut ws, "sample_load", json!({"files": [stem], "raw": false}));
+    ws.edit("Far", |song| Ok(std::sync::Arc::make_mut(&mut song.samples[0]).file = stem.to_str().unwrap().into())).unwrap();
+    refused(&mut ws, "render", json!({"file": "all", "stems": "machines", "overwrite": true}));
+    assert!(fs::read(&file).unwrap() == before && fs::read(&stem).unwrap() == bass);
+    assert!(!folder.join("dub/renders/all.wav").exists(), "nothing was written before all was looked at");
+    call(&mut ws, "render", json!({"file": "mix", "what": "Drums"}));
+    call(&mut ws, "render", json!({"file": "mix", "what": "Drums", "overwrite": true}));
+}
+
+#[test]
 fn a_chord_becomes_a_sample_that_knows_its_key() {
     let folder = Folder::new();
     let mut ws = listening(&folder, song_with(&["Drums", "Pad"]));

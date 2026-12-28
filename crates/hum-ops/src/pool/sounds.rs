@@ -1,6 +1,6 @@
 //! Sounds in and out of the pool, with the marks that a sample of the song and a WAV file both carry.
 
-use super::{bring, folder, free_file};
+use super::{bring, fence, folder, free_file};
 use crate::deed::sampler;
 use crate::Workspace;
 use hum_song::{sample_path, LoopMode, Sample, SampleId, Song};
@@ -10,6 +10,7 @@ use sample_kit::wav::{self, WavFormat};
 use sample_kit::{open as files, Loop, LoopKind, Marker, Marks};
 use sample_ops::Sound;
 use std::cell::{Cell, RefCell};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// Told 0 to 1; answering no gives up.
@@ -70,6 +71,7 @@ fn cannot_read(path: &Path, error: &LoadError) -> String {
 /// sample was before the last edit. Only a file that cannot be read is asked for there.
 pub fn open(ws: &mut Workspace, id: SampleId) -> Result<(Sample, Sound), String> {
     let sample = ws.song().sample(id).cloned().ok_or("That sample is not in the song any more.")?;
+    fence::check_sample(ws, &sample)?;
     let path = sample_path(&sample.file, ws.folder().unwrap_or(Path::new("")));
     let mut sound = match (read_file(&path), ws.link().sound(id)) {
         (Ok(sound), _) => sound,
@@ -94,6 +96,26 @@ pub fn write(ws: &mut Workspace, sound: &Sound, name: &str) -> Result<PathBuf, S
 pub(crate) fn write_file(path: &Path, sound: &Sound, format: WavFormat) -> Result<(), String> {
     let cannot = |error| format!("Cannot write \"{}\": {error}.", path.display());
     wav::write(path, &sound.channels, sound.sample_rate, format, &sound.marks, &|_| true).map_err(cannot)
+}
+
+/// Refuses to write over a sound of the song. Files of the pool never change: undo only points back at them, and the
+/// engine would go on playing the old sound until the song is opened again.
+pub(crate) fn check_over(ws: &Workspace, path: &Path) -> Result<(), String> {
+    let Ok(real) = path.canonicalize() else { return Ok(()) };
+    let is_it = |file: &Path| file.canonicalize().is_ok_and(|file| file == real);
+    let (folder, mut asked) = (ws.folder().unwrap_or(Path::new("")), HashSet::new());
+    for sample in ws.songs().flat_map(|song| &song.samples) {
+        if asked.insert(sample.file.as_str()) && is_it(&sample_path(&sample.file, folder)) {
+            return Err(format!("\"{}\" is the sound of sample \"{}\", which would be lost. Take another name.", path.display(), sample.name));
+        }
+    }
+    let sounds = ws.file().map(super::sounds_folder).into_iter().chain(ws.places.session.clone());
+    let is_ours = sampler::files(ws.song()).iter().any(|file| is_it(file))
+        || sounds.filter_map(|sounds| sounds.canonicalize().ok()).any(|sounds| real.starts_with(sounds));
+    match is_ours {
+        true => Err(format!("\"{}\" is one of the sounds of the song, which would be lost. Take another name.", path.display())),
+        false => Ok(()),
+    }
 }
 
 pub(crate) fn text_of(path: &Path) -> Result<String, String> {

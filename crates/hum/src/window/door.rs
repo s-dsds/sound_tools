@@ -20,15 +20,15 @@ pub struct Door {
     server: Option<Server>,
     /// It could not be opened, which was said; not to be tried again before this.
     refused: Option<Instant>,
-    /// The folders of the settings that assistants may load sounds from, as last told.
-    folders: Vec<PathBuf>,
+    /// The folders of the settings that assistants may load sounds from, as last told. None before the first time.
+    folders: Option<Vec<PathBuf>>,
 }
 
 impl Door {
     pub fn new(socket: Result<PathBuf, String>) -> Self {
         let toolbox = remote::toolbox();
         let table = remote::table(&toolbox);
-        Self { socket, toolbox, table, server: None, refused: None, folders: Vec::new() }
+        Self { socket, toolbox, table, server: None, refused: None, folders: None }
     }
 
     fn open(&mut self, app: &mut App) {
@@ -52,9 +52,10 @@ impl Door {
 
     /// Assistants may load sounds from the folders that the user has chosen files in, and from no others.
     fn tell_folders(&mut self, app: &mut App) {
-        if self.folders != app.settings().folders {
-            self.folders = app.settings().folders.clone();
-            app.workspace().places.samples = self.folders.clone();
+        if self.folders.as_ref() != Some(&app.settings().folders) {
+            let folders = app.settings().folders.clone();
+            app.workspace().places.samples = folders.clone();
+            self.folders = Some(folders);
         }
     }
 }
@@ -113,6 +114,9 @@ impl Tools for Guest<'_> {
         reply
     }
 }
+
+#[cfg(test)]
+mod fence;
 
 #[cfg(test)]
 mod tests {

@@ -3,7 +3,7 @@
 //! The plugin keeps the paths of its files in its state, so whatever changes the file of a sample (an edit, saving
 //! the song elsewhere) goes through here too, and the instruments follow.
 
-use crate::pool::marks_of;
+use crate::pool::{fence, marks_of};
 use crate::Workspace;
 use hum_link::Template;
 use hum_song::{sample_path, Blob, LoopMode, Machine, MachineId, MachineKind, Note, ParamTarget, Sample, Song};
@@ -76,6 +76,7 @@ pub(crate) fn prepare(ws: &mut Workspace, sample: &Sample) -> Result<Prepared, S
 
 /// A sample as a layer: root, loop and slices as the song has them.
 pub(crate) fn layer(ws: &Workspace, sample: &Sample) -> Result<Layer, String> {
+    fence::check_sample(ws, sample)?;
     let mut layer = Layer::file(sample_path(&sample.file, ws.folder().unwrap_or(Path::new(""))));
     layer.name = sample.name.clone();
     marks(&mut layer, sample)?;
