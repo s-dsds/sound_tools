@@ -49,15 +49,21 @@ pub fn bring(source: &Path, folder: &Path) -> io::Result<PathBuf> {
     copy_whole(source, &target).map(|()| target)
 }
 
-/// Copies a file, under another name until it is whole: a full disk must not leave half a sound under a good name.
+/// Copies a file, under another name until it is whole: a full disk must not leave half a sound under a good name. When
+/// this returns the copy is on the disk, for the original may be deleted next. See also [`settle_folder`].
 pub(crate) fn copy_whole(source: &Path, target: &Path) -> io::Result<()> {
     let mut part = target.as_os_str().to_owned();
     part.push(format!(".{}.part", std::process::id()));
-    let done = fs::copy(source, &part).and_then(|_| fs::rename(&part, target));
+    let done = fs::copy(source, &part).and_then(|_| File::open(&part)?.sync_all()).and_then(|()| fs::rename(&part, target));
     if done.is_err() {
         let _ = fs::remove_file(&part);
     }
     done
+}
+
+/// Has the disk know what files are in a folder. Where a file system cannot do that, it does it in its own time.
+pub(crate) fn settle_folder(folder: &Path) {
+    let _ = File::open(folder).and_then(|folder| folder.sync_all());
 }
 
 fn same_content(a: &Path, b: &Path) -> io::Result<bool> {

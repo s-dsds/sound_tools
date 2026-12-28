@@ -224,6 +224,10 @@ pub(crate) fn save(ws: &mut Workspace, path: Option<&Path>) -> Result<Saved, Str
         Ok(())
     };
     settle(&mut song)?;
+    if !moved.is_empty() {
+        // Before a song names them. What they were copied from may be deleted at any time after this.
+        pool::settle_folder(&sounds);
+    }
     let kept = keep_unknown(ws, &path)?;
     hum_song::save(&song, &path).map_err(|error| sentence(&error.to_string()))?;
     if !moved.is_empty() {
