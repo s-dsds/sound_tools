@@ -150,6 +150,7 @@ fn whether_a_song_opens_does_not_tell_if_a_file_outside_that_it_names_is_there()
     let folder = Folder::new();
     let mut ws = far_away(&folder);
     let song = ws.song().clone();
+    person(&mut ws, Deed::OpenSong(folder.join("dub")));
     let told = |ws: &mut Workspace| ws.behind_fence(|ws| Toolbox::new().call(ws, "song_open", &json!({"path": "one", "discard": true})).reply.text.replace(char::is_numeric, ""));
     // Without its own file of that name, with one, and with a link by that name to somewhere else.
     for own in [None, Some("sounds/Kick.wav"), Some("away.wav")] {
