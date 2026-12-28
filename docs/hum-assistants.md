@@ -82,7 +82,8 @@ followed before Hum looks at which side of it a file is.
   begins with a dot. The settings file (`~/.config/hum/settings`) lists them, a line `folder = ...` for each; take out
   the lines you do not want, while Hum is closed.
 
-Other files beside the song are closed to it, and so is the folder you started Hum in. With "raw" it can load any kind of
+Other files beside the song are closed to it, also when `samples` or `renders` is a link that leads to them: the two
+folders are the song's only if they really lie beside it. The same goes for the folder you started Hum in. With "raw" it can load any kind of
 file from these folders as sound, a text as well, and so learn what is in it. If you save a song in your home folder, that
 is one of the folders you used: better give your songs a folder of their own.
 
@@ -95,11 +96,13 @@ is one of the folders you used: better give your songs a folder of their own.
 
 It never writes over the file of another song, nor saves a song where a folder for its sounds or renders is there already
 that is not the song's. It opens songs from the same places as it saves them in, and only if all the sounds that a song
-names lie with it or in the folders you last used. When it is refused, it is told where it may go instead; the rest you
+names lie with it or in the folders you last used. If you opened a song through a link to a file in another folder, the
+assistant cannot save it there; you can, or it saves the song under another name. When it is refused, it is told where it may go instead; the rest you
 can do for it by hand.
 
 If you open a song that names a sound file somewhere else, Hum plays it for you as always. The assistant can then measure
-and render the song with that sound in it, but it cannot read, cut or copy the file.
+and render the song with that sound in it, but it cannot read, cut or copy the file. That holds until you save the song:
+then Hum copies the file into the song's folder, and there the assistant may read it like every other sound of the song.
 
 What it can see is not fenced: a picture of the files screen shows the names of the files that are listed there.
 
