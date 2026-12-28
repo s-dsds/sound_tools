@@ -481,3 +481,44 @@ fn a_cable_with_notes_says_by_how_much_it_transposes() {
     let mut h = on_machine(song, hub);
     assert!(h.shows(", +12"), "{}", h.text());
 }
+
+#[test]
+fn in_a_narrow_window_the_map_keeps_half_and_a_key_hides_the_panel() {
+    let Small { song, synth, .. } = small();
+    let mut h = Harness::new(MachinesView::new()).with_song(song);
+    h.session.machine = Some(synth);
+    h.screen.resize(512, 300);
+    h.draw();
+    let ground = h.theme.panel;
+    // The rule between the two stands in the middle.
+    let line = |h: &mut Harness<MachinesView>, col: i32| (100..200).all(|y| h.draw().get(col * 8 + 1, y) == Some(ground));
+    assert!(line(&mut h, 33) && !line(&mut h, 30));
+    let text = h.text();
+    assert!(text.contains("Tab: panel ▶") && text.contains("Esc all commands"), "{text}");
+    assert!(text.contains("Muted"), "{text}");
+    h.press_with(Mods::ALT, Key::Char('p'));
+    let text = h.text();
+    assert!(text.contains('◀') && !text.contains("Muted") && !line(&mut h, 33), "{text}");
+    // Tab goes to it, so it opens.
+    h.press(Key::Tab);
+    assert!(h.shows("Tab: boxes ▶") && h.shows("Muted"));
+    h.press_with(Mods::ALT, Key::Char('p'));
+    assert!(!h.shows("Muted"));
+    h.click(62, 5);
+    assert!(h.shows("Muted"));
+    let (x, y) = h.draw().find_px("▶ ").unwrap();
+    h.mouse(MouseEvent::down(x + 2, y + 2));
+    assert!(!h.shows("Muted"));
+}
+
+#[test]
+fn with_square_letters_a_click_hits_the_line_it_is_on() {
+    let Small { song, synth, .. } = small();
+    let mut h = Harness::new(MachinesView::new()).with_song(song);
+    h.session.machine = Some(synth);
+    h.screen.set_font(hum_screen::Font::Dense);
+    let (x, y) = h.draw().find_px("Muted").unwrap();
+    let before = h.song().machine(synth).unwrap().muted;
+    h.mouse(MouseEvent::down(x + 2, y + 2));
+    assert_eq!(h.song().machine(synth).unwrap().muted, !before);
+}

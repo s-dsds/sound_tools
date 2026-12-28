@@ -29,14 +29,15 @@ pub fn label(screen: &mut Screen, theme: &Theme, cells: Cells, text: &str) {
     screen.print_in(cells, Align::Left, text, theme.dim, Color::NONE);
 }
 
-/// The line under a screen: keys, and what each does now.
+/// The line under a screen: keys, and what each does now. The last one, which leads to all others, is the last to go.
 pub fn hints(screen: &mut Screen, theme: &Theme, cells: Cells, words: &[(&str, &str)]) {
+    let long = |words: &[(&str, &str)]| -> usize { words.iter().map(|(keys, what)| keys.chars().count() + what.chars().count() + 4).sum() };
+    let mut words = words.to_vec();
+    while !words.is_empty() && long(&words) as i32 - 3 >= cells.cols - 1 {
+        words.remove(words.len().saturating_sub(2));
+    }
     let mut col = cells.col + 1;
     for (keys, what) in words {
-        let cols = (keys.chars().count() + what.chars().count()) as i32 + 1;
-        if col + cols >= cells.right() {
-            return;
-        }
         col = screen.print(col, cells.row, keys, theme.dim, Color::NONE);
         col = screen.print(col + 1, cells.row, what, theme.faint, Color::NONE) + 3;
     }
@@ -87,6 +88,29 @@ pub fn wrap(text: &str, cols: usize) -> Vec<String> {
     lines
 }
 
+/// Parts of a screen under each other in so many rows, from the first one that leaves the part `active` in sight. What
+/// has no room gets no rows, and the last that has gets what is left.
+pub fn stack(cells: Cells, rows: &[i32], active: usize) -> Vec<Cells> {
+    let mut first = 0;
+    while first < active && rows[first..=active].iter().sum::<i32>() > cells.rows {
+        first += 1;
+    }
+    let mut rest = cells;
+    let mut parts = Vec::new();
+    for (i, wanted) in rows.iter().enumerate() {
+        let some = if i < first || rest.rows < *wanted.min(&3) { 0 } else { *wanted };
+        let (part, below) = rest.split_top(some);
+        // After a gap nothing more: what is seen are neighbours.
+        rest = if i >= first && some == 0 { Cells { rows: 0, ..below } } else { below };
+        parts.push(part);
+    }
+    let left = cells.bottom() - parts.iter().map(|part| part.bottom()).max().unwrap_or(cells.row);
+    if let Some(last) = parts.iter_mut().rev().find(|part| part.rows > 0) {
+        last.rows += left.max(0);
+    }
+    parts
+}
+
 /// "1 track", "2 tracks".
 pub fn count(number: usize, one: &str, many: &str) -> String {
     format!("{number} {}", if number == 1 { one } else { many })
@@ -116,6 +140,15 @@ mod tests {
         assert_eq!(fit_end("/home/songs/one", 9), "…ongs/one");
         assert_eq!((fit("abc", 3), fit_end("abc", 3)), ("abc".into(), "abc".into()));
         assert_eq!((fit("abc", 0), fit_end("abc", -4)), (String::new(), String::new()));
+    }
+
+    #[test]
+    fn a_stack_shows_neighbours_with_the_part_one_is_in() {
+        let shown = |active| stack(Cells::new(0, 1, 9, 10), &[5, 4, 3, 6], active).iter().map(|part| (part.row, part.rows)).collect::<Vec<_>>();
+        assert_eq!(shown(0), [(1, 5), (6, 5), (10, 0), (10, 0)]);
+        assert_eq!(shown(1), shown(0));
+        assert_eq!(shown(2)[1..], [(1, 4), (5, 3), (8, 3)]);
+        assert_eq!(shown(3)[2..], [(1, 3), (4, 7)]);
     }
 
     #[test]

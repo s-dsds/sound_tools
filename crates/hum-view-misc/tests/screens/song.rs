@@ -163,3 +163,17 @@ fn the_menu_has_the_songs_commands_and_the_lists() {
     assert!(h.song().loop_on);
     assert!(!h.shows("Loop the whole song"), "the menu has closed");
 }
+
+#[test]
+fn what_the_song_contains_is_told_in_every_window() {
+    let mut h = open(band());
+    for (width, height) in [(1600, 1000), (1024, 600), (640, 400), (512, 300)] {
+        h.screen.resize(width, height);
+        let text = h.text();
+        for part in ["Contents", "Length", "Machines", "Patterns", "Arrangement", "Samples", "Title", "Loop to beat", "Message", "Instruments", "all commands"] {
+            assert!(text.contains(part), "{part} at {width}\n{text}");
+        }
+        // Whole words or none.
+        assert!(!text.contains('…'), "{width}\n{text}");
+    }
+}

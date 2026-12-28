@@ -142,6 +142,7 @@ impl SetupView {
         };
         view.sound.line(Part::Rate).note = "Hz".into();
         view.look.line(Part::Scale).note = "window pixels to a pixel".into();
+        view.look.line(Part::Assistants).short = "remote control".into();
         view.look.line(Part::Assistants).note = "may work on the open song through the remote control".into();
         view
     }
