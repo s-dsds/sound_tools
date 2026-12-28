@@ -90,3 +90,57 @@ fn a_link_with_the_name_of_a_song_is_opened_only_if_it_leads_to_one() {
     assert!(!told[0].contains("secret") && told[0] == told[1] && told[1] == told[2], "{told:?}");
     asked(&mut ws, "song_open", json!({"path": "four"}));
 }
+
+#[test]
+fn a_song_that_names_a_sound_of_another_song_in_the_folder_for_songs_does_not_open_it() {
+    let folder = Folder::new();
+    let mut ws = guarded(&folder);
+    ws.places.cache = Some(folder.join("cache"));
+    for private in ["data/songs/other-samples", "cache/unsaved-1"] {
+        fs::create_dir_all(folder.join(private)).unwrap();
+        let take = folder.wav(&format!("{private}/Take.wav"), &sine(300.0, -6.0, 0.1)).to_str().unwrap().to_owned();
+        person(&mut ws, Deed::NewSong);
+        ws.edit("Names it", |song| Ok(_ = song.add_sample("Mine", &take, 4800, 48_000, 2)?)).unwrap();
+        // Also where the song itself lies in that folder.
+        for home in ["dub/song.hum", "data/songs/one.hum"] {
+            fs::create_dir_all(folder.join(home).parent().unwrap()).unwrap();
+            hum_song::save(ws.song(), &folder.join(home)).unwrap();
+            person(&mut ws, Deed::OpenSong(folder.join(home)));
+            for (tool, arguments) in [("sample_read", json!({"sample": "Mine"})), ("sample_edit", json!({"sample": "Mine", "op": "copy", "as": "Got"}))] {
+                let why = denied(&mut ws, tool, arguments);
+                assert!(why.contains("outside"), "{why}");
+            }
+            asked(&mut ws, "song_save", json!({}));
+            assert!(!pool::sounds_folder(&folder.join(home)).exists(), "nothing was brought along");
+        }
+    }
+}
+
+#[test]
+fn undo_leads_back_to_every_folder_that_the_song_had_for_its_sounds() {
+    let folder = Folder::new();
+    let mut ws = guarded(&folder);
+    ws.places.cache = Some(folder.join("cache"));
+    asked(&mut ws, "sample_load", json!({"files": ["Kick.wav"]}));
+    asked(&mut ws, "song_save", json!({"path": "one"}));
+    asked(&mut ws, "song_save", json!({"path": "far/two"}));
+    // By the person as well, and to where an assistant has no business.
+    person(&mut ws, Deed::SaveSong(Some(folder.join("away/three.hum"))));
+    person(&mut ws, Deed::SaveSong(Some(folder.join("dub/four.hum"))));
+    let mut folders = Vec::new();
+    loop {
+        asked(&mut ws, "sample_read", json!({"sample": "Kick"}));
+        folders.push(Path::new(&ws.song().samples[0].file).parent().unwrap().to_owned());
+        ws.undo();
+        if ws.song().samples.is_empty() {
+            break;
+        }
+    }
+    folders.dedup();
+    assert_eq!(folders.len(), 5, "{folders:?}");
+    // They were that song's. The next one has a history of its own.
+    let gone = folder.join("away/three-samples/Kick.wav").to_str().unwrap().to_owned();
+    person(&mut ws, Deed::NewSong);
+    ws.edit("Names it", |song| Ok(_ = song.add_sample("Mine", &gone, 100, 48_000, 2)?)).unwrap();
+    denied(&mut ws, "sample_read", json!({"sample": "Mine"}));
+}

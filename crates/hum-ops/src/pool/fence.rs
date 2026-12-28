@@ -131,12 +131,16 @@ pub(crate) fn check_name(ws: &Workspace, name: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Whether the open song may go on using this file. An undo and a song under a new name lead back to where its sounds
-/// were before: with the song that the person opened, with another one in Hum's folder, or with an unsaved one.
+/// The open song is about to have another file. An undo leads back to its sounds where they are now.
+pub(crate) fn leave_folders(ws: &mut Workspace) {
+    let now = song_folders(ws);
+    ws.places.before.extend(now);
+}
+
+/// Whether the open song may go on using this file. An undo leads back to where its sounds were under another name, or
+/// before it had one.
 fn may_keep(ws: &Workspace, path: &Path) -> bool {
-    let places = &ws.places;
-    let before = places.own.iter().flat_map(|own| own_folders(own)).chain(places.songs.clone()).chain(places.cache.clone());
-    may_read(ws, path) || before.into_iter().any(|folder| is_inside(path, &folder))
+    may_read(ws, path) || ws.places.before.iter().any(|folder| is_inside(path, folder))
 }
 
 /// Behind the fence: whether the file of a sample of the song may be read.

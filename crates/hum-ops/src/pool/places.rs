@@ -1,6 +1,7 @@
 //! The folders that the program tells the operations about. Nothing here looks up a user's folders by itself.
 
 use crate::Workspace;
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -24,6 +25,8 @@ pub struct Places {
     pub(crate) fenced: bool,
     /// The song file that the person opened or saved last, whatever an assistant has opened since.
     pub(crate) own: Option<PathBuf>,
+    /// The folders of the open song from before it had the file that it has now: its history knows them.
+    pub(super) before: BTreeSet<PathBuf>,
     /// The folder of the open song while it was never saved.
     pub(super) session: Option<PathBuf>,
 }
@@ -52,11 +55,11 @@ pub(super) fn session(ws: &mut Workspace) -> Result<PathBuf, String> {
 
 /// The song has a file now.
 pub(crate) fn settled(ws: &mut Workspace) {
-    ws.places.home = None;
-    end_session(ws);
+    (ws.places.home, ws.places.session) = (None, None);
 }
 
-/// Another song is open, or this one has a file now: the next unsaved one gets a folder of its own.
+/// Another song is open: the next unsaved one gets a folder of its own, and what this one had is not its.
 pub(crate) fn end_session(ws: &mut Workspace) {
     ws.places.session = None;
+    ws.places.before.clear();
 }

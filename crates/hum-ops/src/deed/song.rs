@@ -234,6 +234,7 @@ pub(crate) fn save(ws: &mut Workspace, path: Option<&Path>) -> Result<Saved, Str
         ws.edit("Sounds copied to the song", settle)?;
     }
     if ws.path.as_ref() != Some(&path) {
+        fence::leave_folders(ws);
         ws.path = Some(path.clone());
     }
     if kept.is_some() {
