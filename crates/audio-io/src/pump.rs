@@ -27,6 +27,10 @@ pub trait Card {
     fn now(&mut self) -> u64 {
         now_ns()
     }
+    /// How long it may take nothing after it was opened, before its first frames. A card that is made up may be awake.
+    fn waking_ns(&self) -> u64 {
+        WAKING_NS as u64
+    }
 }
 
 /// What the audio thread and the rest of the program both see.
@@ -45,14 +49,19 @@ const PATIENCE: u32 = 50;
 /// A device that takes nothing for so long, and for so many lengths of its buffer, counts as stuck.
 const STUCK_NS: f64 = 2.0 * SECOND;
 const STUCK_BUFFERS: f64 = 4.0;
+/// Until a device that was just opened takes its first frames, it has so long, if that is more: a wireless output or a
+/// sound server that starts on demand needs some seconds to wake. A full buffer says nothing yet, for it can be filled
+/// whether anybody takes from it or not; the first frames taken are those that make room for one block more.
+const WAKING_NS: f64 = 10.0 * SECOND;
 
 pub struct Pump<'a, C> {
     card: C,
     spec: Negotiated,
     shared: &'a Shared,
     clock: Smoother,
-    /// How long the device may take nothing.
+    /// How long the device may take nothing: now, and from its first frames on.
     patience_ns: u64,
+    awake_ns: u64,
     /// How long the callback may take before the buffer runs empty, and whether it has just taken longer.
     spare_ns: f64,
     slow: bool,
@@ -65,13 +74,15 @@ impl<'a, C: Card> Pump<'a, C> {
     pub fn new(card: C, spec: Negotiated, shared: &'a Shared) -> Self {
         let period_ns = f64::from(spec.period_frames) * SECOND / f64::from(spec.sample_rate);
         let buffer_ns = f64::from(spec.buffer_frames) * SECOND / f64::from(spec.sample_rate);
+        let awake_ns = (STUCK_BUFFERS * buffer_ns).max(STUCK_NS) as u64;
         let samples = spec.period_frames as usize * spec.channels as usize;
         Self {
+            patience_ns: awake_ns.max(card.waking_ns()),
+            awake_ns,
             card,
             spec,
             shared,
             clock: Smoother::new(period_ns, buffer_ns),
-            patience_ns: (STUCK_BUFFERS * buffer_ns).max(STUCK_NS) as u64,
             spare_ns: (buffer_ns - period_ns).max(period_ns),
             slow: false,
             position: 0,
@@ -97,6 +108,7 @@ impl<'a, C: Card> Pump<'a, C> {
                     taken += 1;
                     if taken > full {
                         (errors, taken) = (0, 0);
+                        self.patience_ns = self.awake_ns;
                     }
                 })
             };
@@ -213,6 +225,12 @@ mod tests {
         broken: bool,
         waits: usize,
         naps: usize,
+        /// For so long after the start it takes nothing out of its buffer.
+        asleep_ns: u64,
+        /// After so many frames it takes nothing any more.
+        last: usize,
+        /// What it asks for to wake. Nothing, for a card that is awake.
+        waking_ns: u64,
         /// Goes on while somebody waits: as long as the frames last that there is room for then, or else a tenth of a second.
         clock: u64,
     }
@@ -224,7 +242,7 @@ mod tests {
         fn default() -> Self {
             Fake {
                 room: BUFFER, chunk: 8, written: Vec::new(), errors: Vec::new(), bite: usize::MAX,
-                recoveries: 0, broken: false, waits: 0, naps: 0, clock: START_NS,
+                recoveries: 0, broken: false, waits: 0, naps: 0, asleep_ns: 0, last: usize::MAX, waking_ns: 0, clock: START_NS,
             }
         }
     }
@@ -237,9 +255,11 @@ mod tests {
         fn wait(&mut self) -> Result<bool, i32> {
             self.waits += 1;
             assert!(self.waits < 10_000, "waits for ever");
-            self.room = (self.room + self.chunk).min(BUFFER);
-            self.clock += if self.chunk > 0 { self.chunk as u64 * 1_000_000_000 / 48_000 } else { 100_000_000 };
-            Ok(self.chunk > 0)
+            let takes = self.clock - START_NS >= self.asleep_ns && self.written.len() / 2 < self.last;
+            let chunk = if takes { self.chunk } else { 0 };
+            self.room = (self.room + chunk).min(BUFFER);
+            self.clock += if chunk > 0 { chunk as u64 * 1_000_000_000 / 48_000 } else { 100_000_000 };
+            Ok(chunk > 0)
         }
 
         fn write(&mut self, frames: &[u8]) -> Result<usize, i32> {
@@ -271,6 +291,10 @@ mod tests {
 
         fn now(&mut self) -> u64 {
             self.clock
+        }
+
+        fn waking_ns(&self) -> u64 {
+            self.waking_ns
         }
     }
 
@@ -399,6 +423,41 @@ mod tests {
             let (result, _, _) = run(&mut card, 10);
             assert_eq!(result, Err(libc::ETIMEDOUT));
             let waited = card.clock - START_NS;
+            assert!((2_000_000_000..2_500_000_000).contains(&waited), "after {waited} ns");
+        }
+    }
+
+    #[test]
+    fn a_card_that_wakes_slowly_is_waited_for_and_then_plays_everything() {
+        // Its buffer takes blocks at once, awake or not; the other has no room before it wakes.
+        for room in [BUFFER, 0] {
+            let mut card = Fake { room, asleep_ns: 8_000_000_000, waking_ns: WAKING_NS as u64, ..Fake::default() };
+            let (result, shared, _) = run(&mut card, 20);
+            assert_eq!(result, Ok(()));
+            assert_eq!(card.written, counting(160));
+            assert_eq!(shared.meter.read().underruns, 0);
+        }
+    }
+
+    #[test]
+    fn a_card_that_never_wakes_is_given_up_after_ten_seconds() {
+        for room in [BUFFER, 0] {
+            let mut card = Fake { room, chunk: 0, waking_ns: WAKING_NS as u64, ..Fake::default() };
+            let (result, _, _) = run(&mut card, 100);
+            assert_eq!(result, Err(libc::ETIMEDOUT));
+            let waited = card.clock - START_NS;
+            assert!((10_000_000_000..10_500_000_000).contains(&waited), "after {waited} ns");
+        }
+    }
+
+    #[test]
+    fn a_card_that_has_been_awake_gets_no_more_time_than_before() {
+        // One block more than its buffer holds, so it has taken one; and long after.
+        for last in [BUFFER + 8, 800] {
+            let mut card = Fake { last, asleep_ns: 3_000_000_000, waking_ns: WAKING_NS as u64, ..Fake::default() };
+            let (result, _, _) = run(&mut card, 1_000);
+            assert_eq!(result, Err(libc::ETIMEDOUT));
+            let waited = card.clock - START_NS - card.asleep_ns;
             assert!((2_000_000_000..2_500_000_000).contains(&waited), "after {waited} ns");
         }
     }
