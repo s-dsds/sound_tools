@@ -1,7 +1,8 @@
 //! New songs, and songs from and to their files.
 
 use super::{rescue, sampler};
-use crate::pool::{self, bring, elsewhere, fence, renders_folder, sounds_folder};
+use crate::pool::fence::{self, shown};
+use crate::pool::{self, bring, elsewhere, renders_folder, sounds_folder};
 use crate::Workspace;
 use hum_song::{missing_samples, sample_path, was_aside, MachineKind, Problem, Song, Unknown, FILE_NAME};
 use std::collections::HashMap;
@@ -80,11 +81,6 @@ impl Opened {
 
 /// Files that are named in the line about a song that was opened.
 const NAMED: usize = 3;
-
-/// In one line, whatever a song calls its files.
-fn shown(path: &Path) -> String {
-    path.display().to_string().replace(char::is_control, "?")
-}
 
 fn name_of(path: &Path) -> String {
     path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()

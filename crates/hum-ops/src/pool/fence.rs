@@ -241,7 +241,7 @@ pub(crate) fn check_render(ws: &Workspace, renders: &Path, path: &Path) -> Resul
 }
 
 /// A path for a message: in one line, whatever is in it.
-fn shown(path: &Path) -> String {
+pub(crate) fn shown(path: &Path) -> String {
     path.display().to_string().replace(char::is_control, "?")
 }
 
