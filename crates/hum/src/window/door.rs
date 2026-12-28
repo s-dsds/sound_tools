@@ -20,7 +20,7 @@ pub struct Door {
     server: Option<Server>,
     /// It could not be opened, which was said; not to be tried again before this.
     refused: Option<Instant>,
-    /// The folders of the settings that assistants may load sounds from, as last told. None before the first time.
+    /// The folders of the settings that sounds may come from, as last told. None before the first time.
     folders: Option<Vec<PathBuf>>,
 }
 
@@ -50,7 +50,8 @@ impl Door {
         }
     }
 
-    /// Assistants may load sounds from the folders that the user has chosen files in, and from no others.
+    /// The folders that the user has chosen files in. Songs that are opened are followed to sounds there, and assistants may
+    /// load sounds from there; neither goes anywhere else.
     fn tell_folders(&mut self, app: &mut App) {
         if self.folders.as_ref() != Some(&app.settings().folders) {
             let folders = app.settings().folders.clone();
@@ -62,6 +63,7 @@ impl Door {
 
 impl Pump for Door {
     fn turn(&mut self, app: &mut App) -> bool {
+        self.tell_folders(app);
         if !app.settings().assistants {
             if self.server.take().is_some() {
                 app.act(Action::Say("The song is closed to assistants.".into()));
@@ -72,7 +74,6 @@ impl Pump for Door {
         if self.server.is_none() {
             self.open(app);
         }
-        self.tell_folders(app);
         let Some(server) = &mut self.server else { return false };
         server.poll(&mut Guest { table: &self.table, toolbox: &self.toolbox, app }) > 0
     }
@@ -175,6 +176,15 @@ mod tests {
         let steps = app.workspace().undo_steps();
         assert_eq!((steps.len(), steps[0].by), (1, hum_ops::Hand::Tool));
         assert!(app.message().unwrap().starts_with("Assistant: "), "{:?}", app.message());
+    }
+
+    #[test]
+    fn the_folders_that_are_used_are_known_without_assistants_too_for_the_songs_that_are_opened() {
+        let folder = PathBuf::from("/some/drums");
+        let settings = Settings { folders: vec![folder.clone()], assistants: false, ..Settings::default() };
+        let mut app = App::new(Box::new(Fake::new()), settings, "/dev/null/none".into());
+        Door::new(Err("nowhere".into())).turn(&mut app);
+        assert_eq!(app.workspace().places.samples, [folder]);
     }
 
     #[test]

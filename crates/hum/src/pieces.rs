@@ -178,9 +178,13 @@ fn free_folder(cache: &Path, name: &str) -> PathBuf {
     names.map(|name| cache.join(name)).find(|folder| !folder.exists()).expect("the numbers do not end")
 }
 
-/// Opens a song and tells on standard error what is missing in it.
+/// Opens a song and tells on standard error what is missing in it. It is followed to sounds in the folders of the settings, as
+/// in the window, and not in the one that the command was called in: that is mostly the user's home.
 pub fn open(ws: &mut Workspace, song: &Path) -> Result<(), Stop> {
-    let said = perform(ws, Deed::OpenSong(song.to_owned()), &mut |_| true)?;
+    let base = std::mem::replace(&mut ws.places.samples, Settings::load(&Settings::path()).folders);
+    let said = perform(ws, Deed::OpenSong(song.to_owned()), &mut |_| true);
+    ws.places.samples = base;
+    let said = said?;
     if said.contains(',') {
         complain(&format!("note: {said}"));
     }
