@@ -3,6 +3,7 @@
 //! The window can be embedded in a host-provided parent or stand on its own. On Linux it runs on
 //! its own thread, so an [`App`] must only share thread-safe state with the rest of the plugin.
 
+use crate::closing::{Ending, Window};
 use crate::geom::{Pos, Rect};
 use crate::input::{Input, Key};
 use crate::kept::Kept;
@@ -16,7 +17,7 @@ use baseview::gl::{GlConfig, GlContext, Profile};
 use baseview::host::Host;
 use baseview::{
     DropData, DropEffect, Event, EventStatus, HandlerError, MouseButton, MouseCursor, MouseEvent, ParentWindowHandle,
-    ScrollDelta, TimerHandle, Window, WindowContext, WindowHandler, WindowSettings, WindowSize, WindowWaker,
+    ScrollDelta, TimerHandle, WindowContext, WindowHandler, WindowSettings, WindowSize, WindowWaker,
 };
 use femtovg::renderer::OpenGl;
 use keyboard_types::{KeyState, Modifiers, NamedKey};
@@ -186,7 +187,7 @@ impl Default for WindowOptions {
     }
 }
 
-/// Opens a window running the app built by `make_app`. Dropping the returned handle closes it.
+/// Opens a window running the app built by `make_app`. Dropping the returned handle closes it and waits for its thread.
 pub fn open<A: App>(
     options: WindowOptions,
     host: Option<Host>,
@@ -212,9 +213,15 @@ pub fn open<A: App>(
     let snapshot = options.snapshot.clone();
     #[cfg(feature = "snapshot")]
     let script: std::collections::VecDeque<Act> = options.script.iter().cloned().collect();
-    Window::create_with_host(
+    let (alive, ending) = Ending::new();
+    let window = baseview::Window::create_with_host(
         settings,
         move |ctx: WindowContext| -> Result<Handler<A>, HandlerError> {
+            // Elsewhere the window has no thread of its own: this one goes on after it.
+            #[cfg(target_os = "linux")]
+            alive.stay();
+            #[cfg(not(target_os = "linux"))]
+            drop(alive);
             let gl = ctx.gl_context().ok_or_else(|| HandlerError::from(SetupError("no OpenGL context")))?;
             // SAFETY: the context belongs to this window and is only ever used on the thread
             // running this handler; it is released again at the end of every use.
@@ -269,7 +276,8 @@ pub fn open<A: App>(
             })
         },
         host,
-    )
+    )?;
+    Ok(Window::new(window, ending))
 }
 
 #[derive(Debug)]
