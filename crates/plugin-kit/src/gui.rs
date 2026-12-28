@@ -9,8 +9,8 @@ use clack_plugin::prelude::*;
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex};
 use ui_kit::baseview::host::{Host, HostCallbacks, HostMainThreadCaller};
-use ui_kit::baseview::{HandlerError, ParentWindowHandle, Window, WindowSize};
-use ui_kit::{App, Waker, WindowOptions};
+use ui_kit::baseview::{HandlerError, ParentWindowHandle, WindowSize};
+use ui_kit::{App, Waker, Window, WindowOptions};
 
 #[doc(hidden)]
 pub mod __private {

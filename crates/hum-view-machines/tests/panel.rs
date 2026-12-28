@@ -522,3 +522,14 @@ fn with_square_letters_a_click_hits_the_line_it_is_on() {
     h.mouse(MouseEvent::down(x + 2, y + 2));
     assert_eq!(h.song().machine(synth).unwrap().muted, !before);
 }
+
+#[test]
+fn a_list_uses_the_height_of_a_small_window() {
+    let Small { song, .. } = small();
+    let mut h = Harness::new(MachinesView::new()).with_song(song);
+    h.screen.resize(512, 300);
+    h.press_with(Mods::CTRL, Key::Char('f'));
+    let text = h.text();
+    let listed = |name: &str| text.lines().any(|line| line.contains('║') && line.contains(name));
+    assert!(["Master", "Synth", "Echo", "Macro", "Hub"].into_iter().all(listed), "{text}");
+}

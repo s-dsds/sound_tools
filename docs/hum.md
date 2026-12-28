@@ -87,6 +87,10 @@ does what it always does. Only where you are typing a name, a path or a value do
 | Ctrl+Z, Ctrl+Y | Take back the last change, bring it again |
 | Ctrl+Q | Leave Hum |
 
+In a small window, or with letters of double size, the setup screen shows its parts below each other: `▼ more` says that
+there are others, and Tab leads to them. When a sound is loaded, the places and the files take turns there; Left and Right
+go between them.
+
 ### Patterns (F2)
 
 Rows run down, tracks stand side by side. A track has note columns (note, instrument, volume, pan, delay, effects) and
@@ -158,7 +162,8 @@ side shows what is selected: the parameters of a machine, or for a cable its set
 While a machine is solo, only sound that passes through it gets to the master. What feeds it stays, and so do the effects
 behind it: an instrument is heard with its echo, a bus with all that goes into it, an echo without the dry sound beside
 it. With several solos, what passes through any of them is heard. The cables that carry nothing for that are dashed, and
-the names of the machines that are cut off are dim. A muted machine stays silent, solo or not. Machines for notes and
+the names of the machines that are cut off are dim; the list of instruments and the heads of the tracks show no level
+for them. A muted machine stays silent, solo or not. Machines for notes and
 macros go on as before. Solo is kept in the song and counts when the song is rendered; a render, a measurement or a
 sample of one machine takes no notice of it.
 
