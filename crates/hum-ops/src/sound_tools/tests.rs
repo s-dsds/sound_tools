@@ -429,6 +429,9 @@ fn a_song_is_saved_and_opened_by_name_and_nothing_is_lost_by_accident() {
     call(&mut ws, "song_save", json!({"path": "two.hum"}));
     call(&mut ws, "song_save", json!({"path": "dub one.hum", "overwrite": true}));
     assert!(refused(&mut ws, "song_open", json!({"path": "nothing"})).contains("nothing.hum"));
+    std::fs::write(folder.join("later.hum"), "{\"format\": 1, \"swing\": 3}").unwrap();
+    let text = call(&mut ws, "song_open", json!({"path": "later"}));
+    assert!(text.contains("\"swing\"") && text.contains("the first save"), "{text}");
     ws.places = Places::default();
     ws.path = None;
     assert!(refused(&mut ws, "song_open", json!({"path": "x", "discard": true})).contains("whole path"));

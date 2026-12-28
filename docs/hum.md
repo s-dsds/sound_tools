@@ -40,6 +40,11 @@ opens it again. After `--no-audio` no card is open until you open one.
 A song is one file, `NAME.hum`, and the folder `NAME-samples` beside it with the sounds it uses. A folder of its own with
 the file `song.hum` and the folder `samples` is as good. Without a name Hum opens the song you had last.
 
+A file may hold keys that this Hum does not know: a later one wrote them, or they were misspelled by hand. Such a song
+opens, and Hum says how many there are, which is the first, and whether the file has a later format. They are not in the
+song, so the first save over that file keeps it as it was beside the new one, as `NAME as it was.hum`. A line of a
+pattern that cannot be read is not passed over: the song does not open, and Hum says which line it is.
+
 If the window is ever lost while a song has changes that were not saved, the song is kept as it was under
 `~/.local/share/hum/rescued`; the file it came from stays as it is. The terminal says where, and the next start opens that
 copy, with a line that says what it is and where the song came from. If it cannot be kept there, the sounds that were

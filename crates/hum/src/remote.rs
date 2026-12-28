@@ -19,7 +19,8 @@ pub fn instructions() -> &'static str {
     "Hum is a modular tracker. The song that is open in it is a graph of machines (instruments and effects) wired \
      with cables, patterns of rows, and an arrangement of clips in beats. The tools read and change that song while \
      its owner watches; every call that changes it is one step of undo. Only song_open cannot be undone: it closes the \
-     song. A call that is refused says why and has changed nothing. Begin with the tool guide: it tells how Hum works and how notes are written."
+     song. A call that is refused says why and has changed nothing. Begin with the tool guide: it tells how Hum works \
+     and how notes are written."
 }
 
 /// The tools an assistant has: all that work on a song, and `look`.

@@ -8,7 +8,8 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
-/// Version of the song file. Raised when an older program could not read the file any more.
+/// Version of the song file. Raised when an older program could not read the file any more, or would lose work with it: a
+/// key that it does not know is told of, but not kept.
 pub const FORMAT: u32 = 1;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
