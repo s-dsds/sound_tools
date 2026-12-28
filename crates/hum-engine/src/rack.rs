@@ -5,7 +5,7 @@ mod plugins;
 use crate::cores;
 use crate::gain::Gain;
 use crate::hosted::{Activation, Hosted};
-use crate::late::{Delay, Waiting};
+use crate::late::{Delays, Waiting};
 use crate::orders::{orders, Dial, Order, Orders, Said};
 use crate::playback::Playback;
 use crate::plumbing::{Knobs, Relay};
@@ -48,6 +48,7 @@ pub(crate) struct Rack {
     serials: u64,
     faders: HashSet<CableId>,
     late: Lateness,
+    delays: Delays,
     /// As the audio thread has them.
     late_nodes: BTreeMap<NodeId, u32>,
     layout: Option<hum_graph::Layout>,
@@ -104,6 +105,7 @@ impl Rack {
             serials: 0,
             faders: HashSet::new(),
             late: Lateness::default(),
+            delays: Delays::default(),
             late_nodes: BTreeMap::new(),
             layout: None,
             plan,
@@ -218,9 +220,11 @@ impl Rack {
             let gain = wiring::gain(cable).unwrap_or(1.0);
             devices.push((wiring::fader(cable.id), Box::new(Gain::new(gain.into(), None))));
         }
-        for (cable, frames) in late.waits.iter().filter(|(cable, frames)| self.late.waits.get(cable) != Some(frames)) {
-            devices.push((wiring::delay(*cable), Box::new(Delay::new(*frames))));
-        }
+        // Before the first frame nothing sounds, and what waits then waits from its beginning.
+        let old = self.layout.as_ref().filter(|_| self.dial().frame.load(std::sync::atomic::Ordering::Relaxed) > 0);
+        let sounds = |cable| old.is_some_and(|old| old.audio.iter().any(|wire| wire.key == wiring::key(cable)));
+        let new = self.delays.follow(&late, (self.how.sample_rate * 0.005) as usize, sounds);
+        devices.extend(new.into_iter().map(|(cable, delay)| (wiring::delay(cable), Box::new(delay) as Box<dyn NodeDevice>)));
         let nodes = late.nodes(song, &faders);
         if nodes != self.late_nodes {
             self.orders.send(Order::Late(Box::new(Waiting::new(&nodes))));
