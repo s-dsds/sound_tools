@@ -60,7 +60,7 @@ fn what_is_refused_outside_is_told_in_the_words_it_was_asked_in_and_not_whether_
     ] {
         for tool in ["song_open", "song_save"] {
             let told = [&is, &no].map(|name| denied(&mut ws, tool, json!({"path": name})));
-            assert!(told[0].contains(&format!("not at \"{is}\"")) || !is.starts_with('/'), "{}", told[0]);
+            assert!(told[0].contains(&format!("not at \"{is}\"")), "{}", told[0]);
             assert_eq!(told[0].replace(&is, "X").replace(&whole("dub/to-file.hum"), "X"), told[1].replace(&no, "X").replace(&whole("dub/to-none.hum"), "X"));
         }
     }
@@ -87,7 +87,7 @@ fn a_link_with_the_name_of_a_song_is_opened_only_if_it_leads_to_one() {
         symlink(to, folder.join("dub").join(link).with_extension("hum")).unwrap();
     }
     let told = ["one", "two", "three"].map(|name| denied(&mut ws, "song_open", json!({"path": name})).replace(name, "X"));
-    assert!(!told[0].contains("secret") && told[0] == told[1] && told[1] == told[2], "{told:?}");
+    assert!(told[0].contains("leads to no song file") && told[0] == told[1] && told[1] == told[2], "{told:?}");
     asked(&mut ws, "song_open", json!({"path": "four"}));
 }
 
@@ -237,4 +237,20 @@ fn a_render_does_not_replace_a_sound_of_the_song_by_any_name() {
         let why = denied(&mut ws, "render", json!({"file": name, "overwrite": true}));
         assert!(why.contains("would be lost"), "{why}");
     }
+}
+
+#[test]
+fn a_render_is_not_written_through_a_link_that_has_the_name_of_an_unfinished_one() {
+    let folder = Folder::new();
+    let mut ws = with_bass(&folder);
+    fs::create_dir_all(folder.join("dub/renders")).unwrap();
+    fs::write(folder.join("mine"), "the person's").unwrap();
+    let process = std::process::id();
+    let links = [format!(".render-{process}-0.part"), format!(".render-{process}-1.part"), format!(".mix.wav.{process}-0.part")];
+    links.iter().for_each(|link| symlink(folder.join("mine"), folder.join("dub/renders").join(link)).unwrap());
+    asked(&mut ws, "render", json!({"file": "mix", "stems": "machines"}));
+    assert!(fs::read(folder.join("mine")).unwrap() == b"the person's");
+    let made = ["mix.wav", "mix - Bass.wav"].map(|name| folder.join("dub/renders").join(name));
+    assert!(made.iter().all(|file| file.is_file() && !file.is_symlink()));
+    assert_eq!(names_in(&folder.join("dub/renders")).len(), 5, "nothing unfinished is left");
 }

@@ -228,7 +228,7 @@ pub(crate) fn check_save(ws: &Workspace, path: &Path) -> Result<(), String> {
         // The person may have opened a link; it is saved to where it leads.
         if real(path).as_deref().and_then(Path::parent) != path.parent().and_then(real).as_deref() {
             let path = shown(path);
-            return Err(format!("\"{path}\" is a link to a song elsewhere, where an assistant does not save. The user can save it in Hum, or give it another name here."));
+            return Err(format!("\"{path}\" is a link to a song elsewhere, where an assistant does not save. The user can save it in Hum. Under another name you can."));
         }
         return check_sounds(ws, path);
     }

@@ -275,7 +275,7 @@ struct Set(Vec<(PathBuf, PathBuf)>);
 
 impl Set {
     fn write(&mut self, path: &Path, sound: &Sound, format: WavFormat) -> Result<(), String> {
-        let part = path.with_file_name(format!(".render-{}-{}.part", std::process::id(), self.0.len()));
+        let (part, _) = hum_song::unfinished(path).map_err(|error| format!("Cannot write \"{}\": {error}.", path.display()))?;
         self.0.push((part.clone(), path.to_owned()));
         let shown = |path: &Path| path.display().to_string();
         pool::write_file(&part, sound, format).map_err(|why| why.replace(&shown(&part), &shown(path)))

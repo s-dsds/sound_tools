@@ -120,8 +120,9 @@ fn fenced(ws: &Workspace, name: &str, all: Vec<PathBuf>) -> Result<PathBuf, Stri
             Err(_) => {}
         }
     }
-    let there = found.iter().position(|path| path.exists()).unwrap_or(0);
-    if found.is_empty() { Err(why) } else { Ok(found.swap_remove(there)) }
+    // Where nothing is, the first of the reasons is what there is to say.
+    let there = found.iter().position(|path| path.exists());
+    if there.is_none() && !why.is_empty() { Err(why) } else { Ok(found.swap_remove(there.unwrap_or(0))) }
 }
 
 fn opened(ws: &mut Workspace, path: PathBuf) -> Result<Reply, String> {
