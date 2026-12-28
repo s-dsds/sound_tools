@@ -2,7 +2,7 @@
 
 use super::folder::plainly;
 use hum_screen::{Rect, Screen, Theme};
-use sample_kit::loader::LoadError;
+use sample_kit::loader::{check_ordinary, LoadError};
 use sample_kit::open::open_audio;
 use sample_kit::raw::{self, RawFormat};
 use sample_kit::{Marks, Peaks, SampleData};
@@ -145,8 +145,14 @@ fn columns(sound: &Sound, width: i32) -> Vec<[f32; 2]> {
 }
 
 fn read(path: &Path, format: Option<RawFormat>, give_up: &AtomicBool) -> Result<Sound, String> {
+    let refused = |why: LoadError| match why {
+        LoadError::Io(why) => plainly(&why),
+        LoadError::Unsupported(_) => "not a sound file that can be read".into(),
+        why => why.to_string(),
+    };
     let (data, marks, cut) = match format {
         Some(format) => {
+            check_ordinary(path).map_err(refused)?;
             let file = std::fs::File::open(path).map_err(|why| plainly(&why))?;
             let size = file.metadata().map_or(0, |about| about.len());
             let mut bytes = Vec::new();
@@ -160,11 +166,7 @@ fn read(path: &Path, format: Option<RawFormat>, give_up: &AtomicBool) -> Result<
                 cut.fetch_or(enough, Ordering::Relaxed);
                 !enough && !give_up.load(Ordering::Relaxed)
             };
-            let opened = open_audio(path, &go_on).map_err(|why| match why {
-                LoadError::Io(why) => plainly(&why),
-                LoadError::Unsupported(_) => "not a sound file that can be read".into(),
-                why => why.to_string(),
-            })?;
+            let opened = open_audio(path, &go_on).map_err(refused)?;
             (opened.sample, opened.marks, cut.into_inner())
         }
     };
@@ -172,4 +174,31 @@ fn read(path: &Path, format: Option<RawFormat>, give_up: &AtomicBool) -> Result<
         return Err("there is no sound in it".into());
     }
     Ok(Sound { peaks: Peaks::build(&data), data: Arc::new(data), marks, cut })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pipe_is_refused_as_audio_and_as_raw_bytes_and_nothing_waits_for_it() {
+        let folder = std::env::temp_dir().join(format!("hum-preview-pipe-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let (pipe, file, link) = (folder.join("pipe.raw"), folder.join("file.raw"), folder.join("link.raw"));
+        assert!(std::process::Command::new("mkfifo").arg(&pipe).status().unwrap().success());
+        std::fs::write(&file, [1; 400]).unwrap();
+        std::os::unix::fs::symlink(&file, &link).unwrap();
+        // Beside this thread: whoever opens the pipe would wait for ever.
+        let (say, said) = mpsc::channel();
+        for format in [None, Some(RawFormat::default())] {
+            let (say, pipe) = (say.clone(), pipe.clone());
+            std::thread::spawn(move || say.send(read(&pipe, format, &AtomicBool::new(false)).err()));
+        }
+        for _ in 0..2 {
+            let why = said.recv_timeout(std::time::Duration::from_secs(10)).expect("nothing waits");
+            assert_eq!(why.as_deref(), Some("this is no ordinary file"));
+        }
+        assert!(read(&link, Some(RawFormat::default()), &AtomicBool::new(false)).is_ok(), "a link to a file is followed");
+        std::fs::remove_dir_all(folder).unwrap();
+    }
 }
