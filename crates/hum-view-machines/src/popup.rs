@@ -112,7 +112,7 @@ impl Choose {
         let all = screen.cells();
         let extra = if self.tabs.is_some() { 2 } else { 0 };
         let rows = (self.items.len() as i32).max(3) + 6 + extra;
-        let cells = all.centered(68, rows.min(all.rows - 8));
+        let cells = all.centered(68, rows.min(all.rows - (all.rows / 6).clamp(2, 8)));
         screen.fill_rect(screen.area(), Color::BLACK.alpha(120));
         screen.fill_cells(cells, ' ', theme.text, theme.panel);
         screen.frame(cells, Border::Double, Some(&self.title), theme.accent, theme.panel);
