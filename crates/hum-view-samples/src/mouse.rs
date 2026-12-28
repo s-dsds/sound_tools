@@ -7,7 +7,7 @@ use crate::record::tidy_slices;
 use crate::{Over, SamplesView};
 use hum_screen::input::{MouseButton, MouseEvent, MouseKind};
 use hum_screen::widgets::Reply;
-use hum_screen::Rect;
+use hum_screen::{Font, Rect};
 use hum_ui::Ctx;
 use sample_ops::Channels;
 
@@ -93,6 +93,9 @@ impl SamplesView {
             return false;
         }
         let inside = |rect: Rect| rect.contains(event.x, event.y);
+        if inside(layout.more().pixels(Font::Tall)) && self.page_mark().is_some() {
+            return self.turn_page(false);
+        }
         if inside(layout.overview) {
             self.in_pool = false;
             self.drag = Some(Drag::Overview);
@@ -239,6 +242,9 @@ impl SamplesView {
     fn wheel(&mut self, event: &MouseEvent, x: f64, y: f64) -> bool {
         if self.pool.mouse(event) != Reply::Ignored {
             return true;
+        }
+        if self.layout.info.pixels(Font::Tall).contains(event.x, event.y) && y != 0.0 {
+            return self.turn_page(y > 0.0);
         }
         let pictures = Rect { y: self.layout.overview.y, h: self.layout.wave.bottom() - self.layout.overview.y, ..self.layout.wave };
         if !pictures.contains(event.x, event.y) || self.frames == 0 {

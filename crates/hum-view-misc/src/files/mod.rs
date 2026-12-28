@@ -180,7 +180,7 @@ impl View for FilesView {
     }
 
     fn close_menu(&mut self) -> bool {
-        self.browser.popup.take().is_some()
+        self.browser.close_menu()
     }
 
     fn lively(&self, _ctx: &Ctx) -> bool {

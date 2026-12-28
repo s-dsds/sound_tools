@@ -154,6 +154,7 @@ pub(super) fn perform(
     let solo = only_solo(ws.song(), point).map_or(String::new(), |why| format!(" In it, {why}."));
     match to {
         RenderTo::File(path) => {
+            pool::check_over(ws, path)?;
             let rendered = render(ws, what, point, tail, Some((path.clone(), 24)), progress)?;
             let seconds = rendered.frames as f64 / f64::from(rendered.sample_rate.max(1));
             let peak = if rendered.peak > 0.0 { format!("{:.1} dB", 20.0 * rendered.peak.log10()) } else { "silence".to_owned() };

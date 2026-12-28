@@ -54,6 +54,9 @@ is asked again with the next save.
 One screen is in front at a time. **F1 shows every key of that screen.** Esc or the right mouse button opens a menu with
 most of them, except where Esc closes something first. The tables below are the ones to begin with.
 
+The keys of the next table work while a menu, a list or a question with buttons is open as well: it is closed, and the key
+does what it always does. Only where you are typing a name, a path or a value do they wait until you are done: Enter or Esc.
+
 | Key | Screen, or what it does |
 |---|---|
 | F1 | Help for this screen; again: the messages so far |
@@ -166,6 +169,7 @@ The song has a pool of sounds. This screen shows one of them and changes it. Eve
 | Alt+X, Alt+Shift+X | Repair the selection as a click; find clicks |
 | Ctrl+L, Ctrl+U, Alt+V | Loop the selection, find a good end, crossfade the loop |
 | Ctrl+H, Ctrl+Shift+H, Insert | Slice by hits, evenly, at the cursor; the mouse moves a slice by its line or its number |
+| Alt+S | In a small window: more of the numbers below the wave |
 | 1 to 9, 0 | Hear one of the first ten slices; with Shift the next ten |
 | Alt+1 | A new instrument that plays the sample: its slices on keys of their own, or the whole of it on all keys |
 | Alt+5 | One more layer of the instrument in hand, if that is a sampler |
@@ -179,6 +183,10 @@ become a machine of the song. For several in a row press Insert instead of Enter
 next, Backspace takes the last one out again, and the first line, "Go", runs them all as one step of Ctrl+Z. Left and
 Right choose what becomes of an echo or a room that rings on after the end: it is kept until it is silent, up to the time
 shown, or cut. Behind the last slice or a loop it is cut unless you choose otherwise, since the length matters there.
+
+The numbers below the wave need a wide window to stand side by side. In a narrower one they take two rows, and where there is
+no room for those either, the last line says "Alt+S more 1/4": the key, a click there or the wheel over the numbers goes on
+to the next ones.
 
 ### Arrangement (F11)
 
@@ -238,8 +246,9 @@ question about changes that were not saved comes after it. An assistant cannot o
 
 With "Assistants" switched on on the setup screen, an assistant such as Claude can work on the song that is open while
 you watch. Each thing it does is said in the last line and is one step of Ctrl+Z. Besides the tools for songs it has
-`look`, a picture of any screen. It can load sounds only from the song's folder and from the folders you last used on the
-files screen. [hum-assistants.md](hum-assistants.md) says how to set it up.
+`look`, a picture of any screen. It can read and write files only in a few places: the song's sounds and renders, the
+folders you last used on the files screen, and Hum's own folder for songs. [hum-assistants.md](hum-assistants.md) says
+how to set it up, and tells exactly which files it may touch.
 
 ## Commands
 

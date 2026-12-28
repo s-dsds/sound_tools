@@ -214,6 +214,15 @@ impl Workspace {
         })
     }
 
+    /// Runs a call of an assistant: until `work` is done, files are read and written only where assistants may, which
+    /// [`crate::pool`] tells. The program calls this at the door; no tool can.
+    pub fn behind_fence<T>(&mut self, work: impl FnOnce(&mut Self) -> T) -> T {
+        let before = std::mem::replace(&mut self.places.fenced, true);
+        let result = work(self);
+        self.places.fenced = before;
+        result
+    }
+
     /// For the renders of a tool: `work` is given the [`watch`](Self::watch).
     pub(crate) fn watched<T>(&mut self, work: impl FnOnce(&mut Self, &mut dyn FnMut(f32) -> bool) -> T) -> T {
         let mut watch = self.watch.take();
@@ -288,6 +297,12 @@ impl Workspace {
     /// The steps that can be brought again; the next one is the last.
     pub fn redo_steps(&self) -> &[Step] {
         &self.redo
+    }
+
+    /// The song as it is and as undo and redo would make it, the newest first.
+    pub(crate) fn songs(&self) -> impl Iterator<Item = &Song> {
+        let steps = self.undo.iter().rev().chain(self.redo.iter().rev()).map(|step| &*step.song);
+        std::iter::once(&*self.song).chain(steps)
     }
 
     /// Another song altogether (new, or read from a file): the history starts again.

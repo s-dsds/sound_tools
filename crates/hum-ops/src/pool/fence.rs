@@ -1,0 +1,229 @@
+//! The fence for assistants: which files a call through the window's door may read and write.
+//!
+//! The person at the window and on the command line may name any place. A call of an assistant runs in
+//! [`Workspace::behind_fence`], and then the folders below are all there is. Paths are judged by where they lead, with
+//! links followed, and before anything is said about whether they are there.
+
+use super::{renders_folder, sounds_folder};
+use crate::deed::sampler;
+use crate::Workspace;
+use hum_song::{sample_path, Sample, Song};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+/// Where a path leads, with links followed and '..' resolved. Of one that does not exist yet, the part that does
+/// decides. None for a link that leads nowhere, and for '..' behind something that is not there.
+pub(crate) fn real(path: &Path) -> Option<PathBuf> {
+    let (mut there, mut rest) = (path.to_owned(), Vec::new());
+    loop {
+        if let Ok(found) = there.canonicalize() {
+            return Some(rest.iter().rev().fold(found, |path, name| path.join(name)));
+        }
+        if fs::symlink_metadata(&there).is_ok() {
+            return None;
+        }
+        rest.push(there.file_name()?.to_owned());
+        there = there.parent()?.to_owned();
+    }
+}
+
+fn is_inside(path: &Path, folder: &Path) -> bool {
+    real(path).zip(real(folder)).is_some_and(|(path, folder)| path.starts_with(folder))
+}
+
+/// The folder, if it does not lead out of the one it is in.
+fn kept_in(folder: PathBuf, home: &Path) -> Option<PathBuf> {
+    is_inside(&folder, home).then_some(folder)
+}
+
+fn own_folders(song: &Path) -> Vec<PathBuf> {
+    let home = song.parent().unwrap_or(song);
+    [sounds_folder(song), renders_folder(home)].into_iter().filter_map(|folder| kept_in(folder, home)).collect()
+}
+
+/// The folders of the open song: of its sounds and of its renders.
+fn song_folders(ws: &Workspace) -> Vec<PathBuf> {
+    let places = &ws.places;
+    match ws.file() {
+        Some(file) => own_folders(file).into_iter().chain(places.renders.clone()).collect(),
+        None => {
+            let renders = places.songs.as_ref().and_then(|songs| kept_in(renders_folder(songs), songs));
+            places.session.iter().cloned().chain(renders).chain(places.renders.clone()).collect()
+        }
+    }
+}
+
+/// Where an assistant may read sound files.
+pub(crate) fn readable(ws: &Workspace) -> Vec<PathBuf> {
+    let mut folders = song_folders(ws);
+    folders.extend(ws.places.samples.iter().filter(|folder| !folders.contains(folder)).cloned().collect::<Vec<_>>());
+    folders
+}
+
+/// Whether a file lies in a sample folder. What is hidden there is not meant: people open and save things in their
+/// home folder, which then is one of these.
+fn in_samples(ws: &Workspace, path: &Path) -> bool {
+    let Some(path) = real(path) else { return false };
+    let is_shown = |inside: &Path| !inside.iter().any(|name| name.to_string_lossy().starts_with('.'));
+    ws.places.samples.iter().filter_map(|folder| real(folder)).any(|folder| path.strip_prefix(folder).is_ok_and(is_shown))
+}
+
+/// Whether an assistant may read this file: it lies in one of its folders.
+pub(crate) fn may_read(ws: &Workspace, path: &Path) -> bool {
+    song_folders(ws).iter().any(|folder| is_inside(path, folder)) || in_samples(ws, path)
+}
+
+/// Behind the fence: the sound file that is meant by a name, as it was named and as it is with links followed. A name
+/// that is not absolute counts from any of the folders.
+pub(crate) fn sound_file(ws: &Workspace, name: &str) -> Result<(PathBuf, PathBuf), String> {
+    check_name(ws, name)?;
+    let (folders, path) = (readable(ws), Path::new(name));
+    let home = ws.file().and_then(Path::parent).into_iter();
+    let mut all: Vec<PathBuf> = match path.is_absolute() {
+        true => vec![path.to_owned()],
+        false => home.chain(folders.iter().map(|folder| &**folder)).map(|folder| folder.join(path)).collect(),
+    };
+    all.retain(|path| may_read(ws, path));
+    let there = listed(&folders);
+    if all.is_empty() {
+        return Err(format!(
+            "\"{name}\" is outside the folders that sounds may come from ({there}). Ask the user to add its folder to the sample folders, or to \
+             load the file by hand."
+        ));
+    }
+    let found = all.into_iter().find_map(|path| real(&path).filter(|found| found.is_file()).map(|found| (path, found)));
+    found.ok_or_else(|| format!("There is no file \"{name}\" in the folders that sounds may come from ({there}). sample_find searches them."))
+}
+
+/// Behind the fence: refuses line breaks and other signs that nobody types. Such a name could pass for several lines
+/// where names are listed.
+pub(crate) fn check_name(ws: &Workspace, name: &str) -> Result<(), String> {
+    if ws.places.fenced && name.contains(char::is_control) {
+        let name = name.replace(char::is_control, "?");
+        return Err(format!("\"{name}\" is no name for a file: it has a line break or another control character in it."));
+    }
+    Ok(())
+}
+
+/// Whether the open song may go on using this file. An undo and a song under a new name lead back to where its sounds
+/// were before: with the song that the person opened, with another one in Hum's folder, or with an unsaved one.
+fn may_keep(ws: &Workspace, path: &Path) -> bool {
+    let places = &ws.places;
+    let before = places.own.iter().flat_map(|own| own_folders(own)).chain(places.songs.clone()).chain(places.cache.clone());
+    may_read(ws, path) || before.into_iter().any(|folder| is_inside(path, &folder))
+}
+
+/// Behind the fence: whether the file of a sample of the song may be read.
+pub(crate) fn check_sample(ws: &Workspace, sample: &Sample) -> Result<(), String> {
+    let path = sample_path(&sample.file, ws.folder().unwrap_or(Path::new("")));
+    if !ws.places.fenced || may_keep(ws, &path) {
+        return Ok(());
+    }
+    Err(format!(
+        "The file of sample \"{}\" lies outside the folders that assistants may read sounds from ({}). Ask the user to load it into the song.",
+        sample.name, listed(&readable(ws))
+    ))
+}
+
+/// Whether a file that the song uses may be copied to it.
+pub(crate) fn may_copy(ws: &Workspace, path: &Path) -> bool {
+    !ws.places.fenced || may_keep(ws, path)
+}
+
+/// Behind the fence: whether a song may be opened from there that uses these files. To open it is to read them.
+pub(crate) fn check_opened(ws: &Workspace, song: &Song, path: &Path) -> Result<(), String> {
+    if !ws.places.fenced {
+        return Ok(());
+    }
+    let (folder, own) = (path.parent().unwrap_or(Path::new("")), own_folders(path));
+    let samples = song.samples.iter().map(|sample| sample_path(&sample.file, folder));
+    let mut files = samples.chain(sampler::files(song));
+    let is_fine = |file: &PathBuf| in_samples(ws, file) || own.iter().any(|own| is_inside(file, own));
+    match files.find(|file| !is_fine(file)) {
+        None => Ok(()),
+        Some(file) => Err(format!(
+            "This song uses the file \"{}\", which lies outside its own folders and the sample folders. Only the user can open it, in Hum.",
+            file.display()
+        )),
+    }
+}
+
+/// Where an assistant may open and save songs: Hum's folder for songs, and the folder of the song that the person
+/// opened or saved.
+fn song_places(ws: &Workspace) -> Vec<PathBuf> {
+    let own = ws.places.own.as_deref().and_then(Path::parent).map(Path::to_owned);
+    ws.places.songs.iter().cloned().chain(own).collect()
+}
+
+fn check_song(ws: &Workspace, path: &Path, what: &str) -> Result<(), String> {
+    let folders = song_places(ws);
+    if folders.iter().any(|folder| is_inside(path, folder)) {
+        return Ok(());
+    }
+    let there = match folders.is_empty() {
+        true => "nowhere, for Hum has no folder for songs".to_owned(),
+        false => format!("only in {}", listed(&folders)),
+    };
+    Err(format!("An assistant can {what} songs {there}, not at \"{}\". The user can {what} it anywhere, in Hum.", shown(path)))
+}
+
+/// Behind the fence: whether a song may be opened from this file.
+pub(crate) fn check_open(ws: &Workspace, path: &Path) -> Result<(), String> {
+    if ws.places.fenced { check_song(ws, path, "open") } else { Ok(()) }
+}
+
+/// Behind the fence: whether the open song may be saved in this file.
+pub(crate) fn check_save(ws: &Workspace, path: &Path) -> Result<(), String> {
+    if !ws.places.fenced || ws.path.as_deref() == Some(path) {
+        return check_sounds(ws, path);
+    }
+    check_song(ws, path, "save")?;
+    if ws.path.as_deref().and_then(real).is_some_and(|open| Some(open) == real(path)) {
+        return check_sounds(ws, path);
+    }
+    if fs::symlink_metadata(path).is_ok() {
+        return Err(format!("\"{}\" is the file of another song, which an assistant never writes over. Choose another name.", shown(path)));
+    }
+    // Whatever lies in them would be the song's from now on, and open to the assistant.
+    let home = path.parent().unwrap_or(path);
+    let known = song_places(ws).iter().any(|folder| real(folder) == real(home));
+    let mut taken = vec![sounds_folder(path)];
+    taken.extend((!known).then(|| renders_folder(home)));
+    if let Some(folder) = taken.into_iter().find(|folder| fs::symlink_metadata(folder).is_ok()) {
+        return Err(format!("There is a folder \"{}\" already, which is not this song's. Choose another name or another folder.", shown(&folder)));
+    }
+    Ok(())
+}
+
+/// Behind the fence: whether the folder for sounds of that song is where it seems to be.
+pub(crate) fn check_sounds(ws: &Workspace, song: &Path) -> Result<(), String> {
+    let (sounds, home) = (sounds_folder(song), song.parent().unwrap_or(song));
+    if !ws.places.fenced || is_inside(&sounds, home) {
+        return Ok(());
+    }
+    Err(format!("The folder \"{}\" leads out of the song's folder, and an assistant writes only inside of it.", shown(&sounds)))
+}
+
+/// Behind the fence: whether a render may be written to, or read from, this file. Renders go into their folder only.
+pub(crate) fn check_render(ws: &Workspace, renders: &Path, path: &Path) -> Result<(), String> {
+    let known = || song_folders(ws).iter().any(|folder| is_inside(renders, folder));
+    if !ws.places.fenced || known() && is_inside(path, renders) {
+        return Ok(());
+    }
+    Err(format!(
+        "An assistant's renders are written to {} and nowhere else, not to \"{}\". A plain name like \"mix.wav\" is enough.",
+        renders.display(), shown(path)
+    ))
+}
+
+/// A path for a message: in one line, whatever is in it.
+fn shown(path: &Path) -> String {
+    path.display().to_string().replace(char::is_control, "?")
+}
+
+pub(crate) fn listed(folders: &[PathBuf]) -> String {
+    match folders {
+        [] => "none is set".to_owned(),
+        folders => folders.iter().map(|folder| folder.display().to_string()).collect::<Vec<_>>().join(", "),
+    }
+}

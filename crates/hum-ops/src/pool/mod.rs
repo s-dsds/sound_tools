@@ -11,7 +11,12 @@
 //!
 //! **A song carries its sounds.** Importing copies the file in. Saving copies whatever does not lie with the song
 //! yet: the session's sounds at the first save, everything when it is saved under another name.
+//!
+//! **Assistants stay behind a fence.** The person may name any place. A call that runs in `Workspace::behind_fence`
+//! reads only the open song's sounds and renders and the sample folders, and writes only there and in the folder for
+//! songs: `fence.rs` has the rule, and docs/hum-assistants.md tells it to people.
 
+pub(crate) mod fence;
 mod files;
 mod places;
 mod sounds;
@@ -22,16 +27,24 @@ pub use files::{bring, free_file, sounds_folder};
 pub(crate) use files::plain_name;
 pub(crate) use places::{end_session, settled};
 pub use places::Places;
-pub(crate) use sounds::{keep, replace, text_of, write_file, Progress};
+pub(crate) use sounds::{check_over, keep, replace, text_of, write_file, Progress};
 pub use sounds::{add_sample, free_sample_name, import, marks_of, open, read_file, record, store, write, Import};
 
 use crate::Workspace;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+/// Where renders go, next to the song files in a folder.
+pub(crate) fn renders_folder(home: &Path) -> PathBuf {
+    home.join("renders")
+}
 
 /// The folder for new sounds of the open song, made if it is not there.
 pub fn folder(ws: &mut Workspace) -> Result<PathBuf, String> {
     let folder = match ws.file() {
-        Some(path) => sounds_folder(path),
+        Some(path) => {
+            fence::check_sounds(ws, path)?;
+            sounds_folder(path)
+        }
         None => places::session(ws)?,
     };
     std::fs::create_dir_all(&folder).map_err(|error| format!("cannot make the folder \"{}\": {error}", folder.display()))?;

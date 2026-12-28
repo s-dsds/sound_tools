@@ -66,7 +66,8 @@ impl Tools for Remote<'_> {
     }
 
     fn call(&mut self, name: &str, arguments: &Value) -> Reply {
-        let answer = self.ws.by_tool(|ws| self.toolbox.call(ws, name, arguments));
+        // Whoever comes this way is an assistant, and works behind the fence: see `hum_ops::pool`.
+        let answer = self.ws.behind_fence(|ws| ws.by_tool(|ws| self.toolbox.call(ws, name, arguments)));
         Reply { text: answer.reply.text, is_error: answer.is_error, png: answer.reply.image, ..Reply::default() }
     }
 }
