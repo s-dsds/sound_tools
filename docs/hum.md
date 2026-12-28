@@ -40,6 +40,14 @@ opens it again. After `--no-audio` no card is open until you open one.
 A song is one file, `NAME.hum`, and the folder `NAME-samples` beside it with the sounds it uses. A folder of its own with
 the file `song.hum` and the folder `samples` is as good. Without a name Hum opens the song you had last.
 
+A song that is opened is followed to its sounds only in that folder, in `renders` beside it and in the folders you last used
+on the files screen, but there to nothing whose name begins with a dot. If the song file names a sound anywhere else, which
+one from somebody else may do, Hum does not read it: the last line names such files, the samples are silent, a save does
+not copy them, and the file goes on naming them. If you want one, load it yourself: Alt+R on the samples screen takes a file
+for the sample in view, as for one whose file is gone, and the Layers machines that played it follow; what only Layers plays
+is loaded in the window of Layers. The commands below keep to the same rule. Pads and Scratch read their own files, from
+wherever you took them. A song you saved in Hum has all other sounds with it.
+
 A file may hold keys that this Hum does not know: a later one wrote them, or they were misspelled by hand. Such a song
 opens, and Hum says how many there are, which is the first, and whether the file has a later format. They are not in the
 song, so the first save over that file keeps it as it was beside the new one, as `NAME as it was.hum`. A line of a
