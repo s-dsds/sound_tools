@@ -8,6 +8,7 @@
 //! Every frame the [`App`] describes the whole interface from scratch; widgets return what the
 //! user did to them. There is no retained widget tree to keep in sync with the plugin state.
 
+mod closing;
 pub mod geom;
 pub mod input;
 mod kept;
@@ -22,6 +23,7 @@ pub mod window;
 
 pub use baseview;
 pub use baseview::MouseCursor;
+pub use closing::Window;
 pub use geom::{Pos, Rect};
 pub use input::{Input, Key};
 pub use keyboard::Shortcut;
