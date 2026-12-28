@@ -3,7 +3,7 @@
 use super::{bring, fence, folder, free_file};
 use crate::deed::sampler;
 use crate::Workspace;
-use hum_song::{sample_path, LoopMode, Sample, SampleId, Song};
+use hum_song::{sample_path, was_aside, LoopMode, Sample, SampleId, Song};
 use sample_kit::loader::LoadError;
 use sample_kit::raw::{RawEncoding, RawFormat};
 use sample_kit::wav::{self, WavFormat};
@@ -73,6 +73,13 @@ pub fn open(ws: &mut Workspace, id: SampleId) -> Result<(Sample, Sound), String>
     let sample = ws.song().sample(id).cloned().ok_or("That sample is not in the song any more.")?;
     fence::check_sample(ws, &sample)?;
     let path = sample_path(&sample.file, ws.folder().unwrap_or(Path::new("")));
+    if let Some(file) = was_aside(&path) {
+        return Err(format!(
+            "The file of sample \"{}\" lies elsewhere, neither with the song nor in a folder that is used for sounds, and was not read: {}. Load it \
+             into the song by hand.",
+            sample.name, file.display()
+        ));
+    }
     let mut sound = match (read_file(&path), ws.link().sound(id)) {
         (Ok(sound), _) => sound,
         (Err(_), Some(known)) => Sound::new(known.channels().to_vec(), known.sample_rate()),

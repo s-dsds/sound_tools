@@ -22,6 +22,7 @@
 //! Nothing here plays or draws. Time is in beats (quarter notes) as `f64`, from the start of the song.
 
 mod arrange;
+mod aside;
 mod base64;
 mod build;
 mod cable;
@@ -52,6 +53,7 @@ mod tidy_rows;
 mod unknown;
 
 pub use arrange::{AudioClip, Clip, ClipContent, EnvTarget, Envelope, Lane, Marker, Point, Shape};
+pub use aside::{set_aside, was_aside};
 pub use build::Builder;
 pub use cable::{Cable, CableKind, NoteRule, Transfer};
 pub use check::{Problem, ProblemKind};

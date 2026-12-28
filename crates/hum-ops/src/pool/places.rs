@@ -11,7 +11,7 @@ pub struct Places {
     /// Songs that were never saved keep their sounds in a folder under this one. Without it they can have none.
     pub cache: Option<PathBuf>,
     /// Folders with sound files: `sample_find` searches them, and `sample_load` takes files from them, and from the
-    /// open song. The root folder in this list allows everything.
+    /// open song. The root folder in this list allows everything. Songs that are opened are followed to sounds there too.
     pub samples: Vec<PathBuf>,
     /// Where paths of songs and renders begin that are not absolute, while the open song has no folder yet.
     pub songs: Option<PathBuf>,
@@ -34,6 +34,9 @@ impl Places {
     }
 }
 
+/// How the names of session folders begin.
+pub(super) const SESSION: &str = "unsaved-";
+
 /// The session folder of a song without a file; a name for it is chosen when it is first needed.
 pub(super) fn session(ws: &mut Workspace) -> Result<PathBuf, String> {
     static COUNT: AtomicU32 = AtomicU32::new(0);
@@ -45,7 +48,7 @@ pub(super) fn session(ws: &mut Workspace) -> Result<PathBuf, String> {
     };
     let seconds = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_secs());
     let (process, count) = (std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed));
-    let session = cache.join(format!("unsaved-{seconds}-{process}-{count}"));
+    let session = cache.join(format!("{SESSION}{seconds}-{process}-{count}"));
     ws.places.session = Some(session.clone());
     Ok(session)
 }

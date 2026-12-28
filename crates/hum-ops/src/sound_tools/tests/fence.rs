@@ -127,11 +127,13 @@ fn folders_of_the_song_that_lead_out_of_it_are_closed() {
     assert_eq!(fs::read_dir(folder.join("private")).unwrap().count(), 1);
 }
 
-/// A song that a stranger made, or an old Hum: a sample of it and a sampler play a file far from the song.
+/// A sample and a sampler play a file far from the song, for the person said so, as a script or a plugin's window can.
+/// The file of the song says it too.
 fn far_away(folder: &Folder) -> Workspace {
     let mut ws = guarded(folder);
     call(&mut ws, "sample_load", json!({"files": ["Kick.wav"]}));
     call(&mut ws, "instrument_set", json!({"machine": "Kit", "kit": ["Kick"]}));
+    person(&mut ws, Deed::SaveSong(Some(folder.join("dub/song.hum"))));
     let file = folder.join("Diary.wav").to_str().unwrap().to_owned();
     ws.edit("Far", |song| {
         let old = song.samples[0].clone();
@@ -140,9 +142,8 @@ fn far_away(folder: &Folder) -> Workspace {
         Ok(assert_eq!(sampler::follow(song, Path::new(""), &old, &new), 1))
     })
     .unwrap();
-    fs::create_dir_all(folder.join("dub")).unwrap();
     hum_song::save(ws.song(), &folder.join("dub/song.hum")).unwrap();
-    person(&mut ws, Deed::OpenSong(folder.join("dub")));
+    fs::remove_dir_all(folder.join("dub/samples")).unwrap();
     ws
 }
 
@@ -164,7 +165,7 @@ fn a_file_far_from_the_song_that_names_it_is_neither_read_nor_copied_for_an_assi
     assert!(!folder.join("dub/two-samples").exists());
     let song = hum_song::load(&folder.join("dub/two.hum")).unwrap().song;
     assert_eq!(song.samples[0].file, folder.join("Diary.wav").to_str().unwrap(), "the song says what it said");
-    // For the person it is brought along, as ever.
+    // For the person, who named it, it is brought along.
     person(&mut ws, Deed::SaveSong(None));
     assert!(folder.join("dub/two-samples/Diary.wav").is_file());
 }
@@ -174,15 +175,16 @@ fn an_assistant_opens_no_song_that_would_have_other_files_read() {
     let folder = Folder::new();
     let mut ws = far_away(&folder);
     let mut song = (**ws.song()).clone();
-    let why = denied(&mut ws, "song_open", json!({"path": "song.hum"}));
+    let why = denied(&mut ws, "song_open", json!({"path": "song.hum", "discard": true}));
     assert!(why.contains("Diary.wav") && why.contains("Only the user can open it"), "{why}");
     // By the sampler alone as well, and also if the file is gone.
     song.samples.clear();
     hum_song::save(&song, &folder.join("dub/song.hum")).unwrap();
-    denied(&mut ws, "song_open", json!({"path": "song.hum"}));
+    let open = json!({"path": "song.hum", "discard": true});
+    denied(&mut ws, "song_open", open.clone());
     fs::remove_file(folder.join("Diary.wav")).unwrap();
-    denied(&mut ws, "song_open", json!({"path": "song.hum"}));
-    call(&mut ws, "song_open", json!({"path": "song.hum"}));
+    denied(&mut ws, "song_open", open.clone());
+    call(&mut ws, "song_open", open);
 }
 
 #[test]
