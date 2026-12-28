@@ -73,10 +73,7 @@ fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
     let places = &ws.places;
     let mut folders = places.samples.clone();
     if let Some(folder) = args.text("folder")?.filter(|folder| !folder.is_empty()) {
-        folders = vec![inside(&places.samples, folder)?];
-        if places.fenced && !fence::may_read(ws, &folders[0]) {
-            return Err("What is hidden in the sample folders is not searched for assistants.".to_owned());
-        }
+        folders = vec![inside(ws, folder)?];
     }
     if folders.is_empty() {
         lines.push("No sample folders are set, so there are no files to search; the user can add folders in the settings.".to_owned());
@@ -126,8 +123,10 @@ fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
 }
 
 /// A folder that lies in one of the sample folders, or is one.
-fn inside(places: &[PathBuf], folder: &str) -> Result<PathBuf, String> {
-    let candidates = places.iter().map(|place| place.join(folder)).filter_map(|path| path.canonicalize().ok()).filter(|path| path.is_dir());
+fn inside(ws: &Workspace, folder: &str) -> Result<PathBuf, String> {
+    let places = &ws.places.samples;
+    let candidates = places.iter().map(|place| place.join(folder)).filter(|path| fence::may_search(ws, path));
+    let candidates = candidates.filter_map(|path| path.canonicalize().ok()).filter(|path| path.is_dir());
     let allowed = |path: &PathBuf| places.iter().filter_map(|place| place.canonicalize().ok()).any(|place| path.starts_with(place));
     let mut candidates = candidates.filter(allowed);
     candidates.next().ok_or_else(|| {

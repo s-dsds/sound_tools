@@ -82,7 +82,9 @@ pub(crate) fn open(ws: &mut Workspace, path: &Path) -> Result<Opened, String> {
     let ours: Vec<PathBuf> = song.samples.iter().map(|sample| sample_path(&sample.file, folder)).collect();
     sampler::repoint(&mut song, |file| {
         let here = sounds.join(file.file_name()?);
-        (!file.exists() && (here.is_file() || ours.contains(&here))).then_some(here)
+        // Whether a file is there that an assistant may not read is not told, neither by opening nor by refusing.
+        let is_gone = fence::may_use(ws, &path, &here) && (!fence::may_use(ws, &path, file) || !file.exists());
+        (is_gone && (here.is_file() || ours.contains(&here))).then_some(here)
     });
     fence::check_opened(ws, &song, &path)?;
     let name = |id| song.sample(id).map(|sample| sample.name.clone()).unwrap_or_default();

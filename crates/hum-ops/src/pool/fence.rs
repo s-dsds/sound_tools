@@ -98,6 +98,11 @@ pub(crate) fn may_read(ws: &Workspace, path: &Path) -> bool {
     song_folders(ws).iter().any(|folder| is_inside(path, folder)) || in_samples(ws, path)
 }
 
+/// Whether the folder may be searched. Asked before it is looked for, so that a hidden one is as good as none.
+pub(crate) fn may_search(ws: &Workspace, folder: &Path) -> bool {
+    !ws.places.fenced || goes_known_ways(folder, &ws.places.samples) && may_read(ws, folder)
+}
+
 /// Behind the fence: the sound file that is meant by a name, as it was named and as it is with links followed. A name
 /// that is not absolute counts from any of the folders.
 pub(crate) fn sound_file(ws: &Workspace, name: &str) -> Result<(PathBuf, PathBuf), String> {
@@ -160,16 +165,20 @@ pub(crate) fn may_copy(ws: &Workspace, path: &Path) -> bool {
     !ws.places.fenced || may_keep(ws, path)
 }
 
+/// Whether a song that is opened from `song` may use this file. Without the fence it may use any.
+pub(crate) fn may_use(ws: &Workspace, song: &Path, file: &Path) -> bool {
+    !ws.places.fenced || in_samples(ws, file) || own_folders(song).iter().any(|own| is_inside(file, own))
+}
+
 /// Behind the fence: whether a song may be opened from there that uses these files. To open it is to read them.
 pub(crate) fn check_opened(ws: &Workspace, song: &Song, path: &Path) -> Result<(), String> {
     if !ws.places.fenced {
         return Ok(());
     }
-    let (folder, own) = (path.parent().unwrap_or(Path::new("")), own_folders(path));
+    let folder = path.parent().unwrap_or(Path::new(""));
     let samples = song.samples.iter().map(|sample| sample_path(&sample.file, folder));
     let mut files = samples.chain(sampler::files(song));
-    let is_fine = |file: &PathBuf| in_samples(ws, file) || own.iter().any(|own| is_inside(file, own));
-    match files.find(|file| !is_fine(file)) {
+    match files.find(|file| !may_use(ws, path, file)) {
         None => Ok(()),
         Some(file) => Err(format!(
             "This song uses the file \"{}\", which lies outside its own folders and the sample folders. Only the user can open it, in Hum.",

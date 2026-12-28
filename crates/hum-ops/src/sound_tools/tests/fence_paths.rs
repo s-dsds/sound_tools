@@ -144,3 +144,97 @@ fn undo_leads_back_to_every_folder_that_the_song_had_for_its_sounds() {
     ws.edit("Names it", |song| Ok(_ = song.add_sample("Mine", &gone, 100, 48_000, 2)?)).unwrap();
     denied(&mut ws, "sample_read", json!({"sample": "Mine"}));
 }
+
+#[test]
+fn whether_a_song_opens_does_not_tell_if_a_file_outside_that_it_names_is_there() {
+    let folder = Folder::new();
+    let mut ws = far_away(&folder);
+    let song = ws.song().clone();
+    let told = |ws: &mut Workspace| ws.behind_fence(|ws| Toolbox::new().call(ws, "song_open", &json!({"path": "one", "discard": true})).reply.text.replace(char::is_numeric, ""));
+    // Without its own file of that name, with one, and with a link by that name to somewhere else.
+    for own in [None, Some("sounds/Kick.wav"), Some("away.wav")] {
+        let _ = fs::remove_dir_all(folder.join("dub/one-samples"));
+        folder.wav("Diary.wav", &sine(500.0, -6.0, 0.3));
+        let mut song = hum_song::Song::clone(&song);
+        // The sampler names the file; the sample itself would be refused in any case.
+        song.samples.clear();
+        hum_song::save(&song, &folder.join("dub/one.hum")).unwrap();
+        if let Some(own) = own {
+            fs::create_dir_all(folder.join("dub/one-samples")).unwrap();
+            let there = folder.join("dub/one-samples/Diary.wav");
+            if own == "away.wav" { symlink(folder.join(own), there).unwrap() } else { _ = fs::copy(folder.join(own), there).unwrap() }
+        }
+        let first = told(&mut ws);
+        assert_eq!(first.starts_with("Opened"), own == Some("sounds/Kick.wav"), "{first}");
+        fs::remove_file(folder.join("Diary.wav")).unwrap();
+        assert_eq!(told(&mut ws), first);
+        folder.wav("away.wav", &sine(500.0, -6.0, 0.3));
+        assert_eq!(told(&mut ws), first);
+        fs::remove_file(folder.join("away.wav")).unwrap();
+    }
+}
+
+#[test]
+fn a_search_says_the_same_of_a_hidden_folder_and_of_none() {
+    let folder = Folder::new();
+    let mut ws = guarded(&folder);
+    for inside in ["sounds/.private", "sounds/kicks", ".hidden/used"] {
+        fs::create_dir_all(folder.join(inside)).unwrap();
+        folder.wav(&format!("{inside}/Deep.wav"), &sine(50.0, -6.0, 0.3));
+    }
+    symlink(".private", folder.join("sounds/way in")).unwrap();
+    for is in [".private", "way in", "kicks/../.private", ".private/../kicks"] {
+        let no = is.replace("private", "nothing").replace("way in", "no way");
+        let told = [is, &no].map(|name| denied(&mut ws, "sample_find", json!({"folder": name})).replace(name, "X"));
+        assert!(told[0] == told[1] && told[0].contains("There is no folder"), "{told:?}");
+    }
+    assert!(asked(&mut ws, "sample_find", json!({"folder": "kicks"})).contains("Deep.wav"));
+    // A folder that the person used is open, also where it is hidden itself.
+    ws.places.samples = vec![folder.join(".hidden/used")];
+    for name in [".", folder.join(".hidden/used").to_str().unwrap()] {
+        assert!(asked(&mut ws, "sample_find", json!({"folder": name})).contains("Deep.wav"));
+    }
+}
+
+/// What nothing had to be mended for, so that it stays like this.
+#[test]
+fn a_name_is_only_a_name() {
+    let folder = Folder::new();
+    let mut ws = with_bass(&folder);
+    asked(&mut ws, "sample_load", json!({"files": ["Kick.wav"]}));
+    // Of samples: they become names of files, and lead nowhere.
+    asked(&mut ws, "sample_edit", json!({"sample": "Kick", "op": "copy", "as": "../../escape/x"}));
+    asked(&mut ws, "render", json!({"to_sample": "/abs/../Stab"}));
+    assert_eq!(names_in(&folder.join("dub")), ["samples", "song.hum"]);
+    assert_eq!(names_in(&folder.join("dub/samples")).len(), 3);
+    // Of songs: nothing but a shell knows a home by a sign.
+    for name in ["~/x", "$HOME/x", "OTHER", "x."] {
+        asked(&mut ws, "song_save", json!({"path": name}));
+    }
+    for there in ["dub/~/x.hum", "dub/~/$HOME/x.hum", "dub/~/$HOME/OTHER.hum", "dub/~/$HOME/x..hum"] {
+        assert!(folder.join(there).is_file(), "{there}");
+    }
+    person(&mut ws, Deed::OpenSong(folder.join("dub")));
+    fs::write(folder.join("dub/other.hum"), "another song").unwrap();
+    symlink("../gone.hum", folder.join("dub/nowhere.hum")).unwrap();
+    for name in ["other", "other.hum", "nowhere", "nowhere.hum", "a\tb"] {
+        for overwrite in [false, true] {
+            denied(&mut ws, "song_save", json!({"path": name, "overwrite": overwrite}));
+        }
+    }
+    assert!(!folder.join("gone.hum").exists() && fs::read(folder.join("dub/other.hum")).unwrap() == b"another song");
+}
+
+#[test]
+fn a_render_does_not_replace_a_sound_of_the_song_by_any_name() {
+    let folder = Folder::new();
+    let mut ws = with_bass(&folder);
+    asked(&mut ws, "render", json!({"file": "loop"}));
+    let file = folder.join("dub/renders/loop.wav").to_str().unwrap().to_owned();
+    asked(&mut ws, "song_build", json!({"text": format!("sample Loop file=\"{file}\"")}));
+    symlink("loop.wav", folder.join("dub/renders/alias.wav")).unwrap();
+    for name in ["loop", "alias.wav", "./loop.wav", &file] {
+        let why = denied(&mut ws, "render", json!({"file": name, "overwrite": true}));
+        assert!(why.contains("would be lost"), "{why}");
+    }
+}
