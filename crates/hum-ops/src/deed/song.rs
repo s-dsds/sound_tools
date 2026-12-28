@@ -90,7 +90,7 @@ fn name_of(path: &Path) -> String {
 pub(crate) fn open(ws: &mut Workspace, path: &Path) -> Result<Opened, String> {
     let path = std::path::absolute(path).map_err(|error| format!("Cannot open \"{}\": {error}.", path.display()))?;
     let path = if path.is_dir() { path.join(FILE_NAME) } else { path };
-    fence::check_open(ws, &path)?;
+    fence::check_open(ws, &path, &fence::shown(&path))?;
     let loaded = hum_song::load(&path).map_err(|error| sentence(&error.to_string()))?;
     let mut song = loaded.song;
     let folder = path.parent().unwrap_or(Path::new(""));

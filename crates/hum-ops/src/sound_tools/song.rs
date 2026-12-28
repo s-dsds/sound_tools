@@ -113,7 +113,7 @@ fn fenced(ws: &Workspace, name: &str, all: Vec<PathBuf>) -> Result<PathBuf, Stri
     let named = all.iter().map(|path| fence::check_song(ws, path, name, "open").map(|()| song_file(path)));
     let mut why = String::new();
     let mut found = Vec::new();
-    for path in named.map(|path| path.and_then(|path| fence::check_open(ws, &path).map(|()| path))) {
+    for path in named.map(|path| path.and_then(|path| fence::check_open(ws, &path, name).map(|()| path))) {
         match path {
             Ok(path) => found.push(path),
             Err(error) if why.is_empty() => why = error,

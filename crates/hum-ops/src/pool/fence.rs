@@ -201,22 +201,26 @@ pub(crate) fn check_song(ws: &Workspace, path: &Path, name: &str, what: &str) ->
     if !ws.places.fenced || goes_known_ways(path, &folders) && folders.iter().any(|folder| is_inside(path, folder)) {
         return Ok(());
     }
+    Err(only_in(&folders, name, what))
+}
+
+fn only_in(folders: &[PathBuf], name: &str, what: &str) -> String {
     let there = match folders.is_empty() {
         true => "nowhere, for Hum has no folder for songs".to_owned(),
-        false => format!("only in {}", listed(&folders)),
+        false => format!("only in {}", listed(folders)),
     };
-    Err(format!("An assistant can {what} songs {there}, not at \"{}\". The user can {what} it anywhere, in Hum.", name.replace(char::is_control, "?")))
+    let name = name.replace(char::is_control, "?");
+    format!("An assistant can {what} songs {there}, not at \"{name}\" or where that leads. The user can {what} it anywhere, in Hum.")
 }
 
 /// Behind the fence: whether a song may be opened from this file.
-pub(crate) fn check_open(ws: &Workspace, path: &Path) -> Result<(), String> {
-    let is_song = || real(path).is_some_and(|real| real.extension() == Some("hum".as_ref()));
-    if !ws.places.fenced || check_song(ws, path, "", "open").is_ok() && is_song() {
-        return Ok(());
+pub(crate) fn check_open(ws: &Workspace, path: &Path, name: &str) -> Result<(), String> {
+    check_song(ws, path, name, "open")?;
+    // What is wrong with a file of another kind would tell what is in it. The answer is that for a link to nowhere.
+    match ws.places.fenced && real(path).is_none_or(|real| real.extension() != Some("hum".as_ref())) {
+        true => Err(only_in(&song_places(ws), name, "open")),
+        false => Ok(()),
     }
-    // One answer for all links that lead astray. What is wrong with a file of another kind would tell what is in it.
-    let there = listed(&song_places(ws));
-    Err(format!("\"{}\" leads to no song file in {there}, and an assistant opens no others. The user can open it in Hum.", shown(path)))
 }
 
 /// Behind the fence: whether the open song may be saved in this file.

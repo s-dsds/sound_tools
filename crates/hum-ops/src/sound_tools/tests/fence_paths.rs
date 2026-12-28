@@ -86,8 +86,10 @@ fn a_link_with_the_name_of_a_song_is_opened_only_if_it_leads_to_one() {
     for (to, link) in [("app.json", "one"), ("plain.txt", "two"), ("gone.json", "three"), ("song.hum", "four")] {
         symlink(to, folder.join("dub").join(link).with_extension("hum")).unwrap();
     }
-    let told = ["one", "two", "three"].map(|name| denied(&mut ws, "song_open", json!({"path": name})).replace(name, "X"));
-    assert!(told[0].contains("leads to no song file") && told[0] == told[1] && told[1] == told[2], "{told:?}");
+    for ending in ["", ".hum"] {
+        let told = ["one", "two", "three"].map(|name| denied(&mut ws, "song_open", json!({"path": format!("{name}{ending}")})).replace(name, "X"));
+        assert!(told[0].contains("where that leads") && told[0] == told[1] && told[1] == told[2], "{told:?}");
+    }
     asked(&mut ws, "song_open", json!({"path": "four"}));
 }
 
