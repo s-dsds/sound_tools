@@ -32,6 +32,19 @@ fn every_command_explains_itself_even_if_the_rest_of_the_line_is_wrong() {
 }
 
 #[test]
+fn the_examples_of_call_are_taken_by_the_program() {
+    let home = Home::new();
+    std::fs::create_dir_all(home.path("songs/dub")).unwrap();
+    hum_song::save(&hum_song::Song::new(), &home.path("songs/dub/song.hum")).unwrap();
+    for example in hum::COMMANDS.iter().find(|command| command.name == "call").unwrap().examples {
+        // What stands in single quotes is one word, as in a shell.
+        let parts = example.split('\'').enumerate();
+        let words = parts.flat_map(|(at, part)| if at % 2 == 1 { vec![part] } else { part.split_whitespace().collect() });
+        home.hum(&words.skip(1).collect::<Vec<_>>()).well();
+    }
+}
+
+#[test]
 fn the_version_is_that_of_the_build() {
     let version = Home::new().hum(&["--version"]);
     assert_eq!((version.code, version.out.as_str()), (0, concat!("hum ", env!("CARGO_PKG_VERSION"), "\n")));

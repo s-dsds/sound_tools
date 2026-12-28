@@ -22,7 +22,7 @@ Paths in the arguments that are not absolute count from the song's folder, or fr
         Opt::value("--png", "FILE", "write the picture here, if the answer has one"),
         PLUGINS,
     ],
-    examples: &["hum call song_read --song songs/dub", "hum call song_set '{\"tempo\": 140}' --song songs/dub --save"],
+    examples: &["hum call song_read --song songs/dub", "hum call song_set '{\"bpm\": 140}' --song songs/dub --save"],
     run,
 };
 
