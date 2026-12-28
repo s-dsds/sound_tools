@@ -21,7 +21,8 @@ hum --help                   # the other commands: run, call, tools, plugins, sh
 F1 shows the keys of the screen one is on. [docs/hum.md](docs/hum.md) is the manual, [songs/](songs/README.md) holds
 fourteen demo songs as scripts that build them, [docs/hum-assistants.md](docs/hum-assistants.md) says how to let an
 assistant work on a song, and [docs/design/hum.md](docs/design/hum.md) how Hum is built. The rest of this page is about
-the plugins, which work in any host.
+the plugins, which work in any host. Seven of them were made along with Hum and are named only in the table at the end:
+Layers, Grit, Raver, Bubble, Horns, Keys and Strip.
 
 ## Scratch
 
@@ -380,6 +381,9 @@ cargo run --release -p string-engine --example effect-render -- "Dub Station" sk
 | `crates/amp-kit` | Guitar and bass gear: 37 devices from wahs, fuzz, amps and cabinets to springs, tape echo and the filters of a dub desk. |
 | `crates/string-engine` | The sound of Upright, Offbeat, Wacka and Roots: the player (fingerings, chords, styles, grooves), voices, the rig of boxes and cables, factory presets in their takes. The rig alone is Dubwise. No plugin or UI code. |
 | `crates/string-shell` | The plugin around it: parameters, sound with undo, preset library, audio processor, and the editor with the five looks. |
+| `crates/layers-engine`, `grit-engine`, `raver-engine`, `bubble-engine`, `horns-engine`, `keys-engine`, `strip-engine` | The sound of the seven plugins that were made along with Hum. No plugin or UI code. |
+| `crates/sample-ops` | What a sample editor does to a sample: level, cutting, pitch, stretching, repairs, slices. |
+| `crates/audio-io` | Sound card output and MIDI input. |
 | `crates/plugin-kit` | CLAP plumbing shared by all plugins, on top of `clack`: parameters, host edits, host transport and song position, stereo in-place audio, editor window hosting, the tape view, the file browser. |
 | `crates/plugin-host` | The other side of CLAP, for a DAW: finding and scanning plugins, loading them, parameters, state, notes, song position, editors, and a processor for the audio thread. Knows nothing of tracks or clips. |
 | `crates/hum` | Hum's program: the command line, and what joins the other `hum-*` crates. The table of those is in [docs/design/hum.md](docs/design/hum.md). |
@@ -389,6 +393,7 @@ cargo run --release -p string-engine --example effect-render -- "Dub Station" sk
 | `plugins/glitch` | The Glitch plugin: parameters, saved pads, audio processor, editor. |
 | `plugins/pads` | The Pads plugin: parameters, kit document with undo, background sample loading, kit files, audio processor, editor. |
 | `plugins/growl` | The Growl plugin: parameters, sound with undo, preset library, background resampling and import, audio processor, editor. |
+| `plugins/layers`, `grit`, `raver`, `bubble`, `horns`, `keys`, `strip` | A sampler, the sound of old samplers as an effect, a rave synthesizer, an organ, a horn section, electric keyboards, and the channel of a mixing desk. |
 | `plugins/upright`, `offbeat`, `wacka`, `roots`, `dubwise` | The four string instruments and the effect: a name, an id and a look each; the rest is in `crates/string-shell`. |
 
 The audio thread never allocates, locks or frees: edits are compiled off-thread into a `Program`
