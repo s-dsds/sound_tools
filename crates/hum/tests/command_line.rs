@@ -45,6 +45,13 @@ fn the_examples_of_call_are_taken_by_the_program() {
 }
 
 #[test]
+fn the_first_script_that_the_help_of_run_shows_is_in_the_repository() {
+    let example = hum::COMMANDS.iter().find(|command| command.name == "run").unwrap().examples[0];
+    let script = example.split(' ').nth(2).unwrap();
+    assert!(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join(script).is_file(), "{script}");
+}
+
+#[test]
 fn the_version_is_that_of_the_build() {
     let version = Home::new().hum(&["--version"]);
     assert_eq!((version.code, version.out.as_str()), (0, concat!("hum ", env!("CARGO_PKG_VERSION"), "\n")));
