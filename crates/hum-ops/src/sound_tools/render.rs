@@ -204,6 +204,7 @@ fn file(ws: &mut Workspace, listen: &Listen, args: &Args, overwrite: bool, loope
         return Err("Stems are what goes into the master: leave \"at\" out.".to_owned());
     }
     let renders = renders(ws)?;
+    fence::check_renders(ws, &renders)?;
     let base = match args.text("file")?.filter(|file| !file.is_empty()) {
         Some(file) => target(ws, &renders, file)?,
         None => pool::free_file(&renders, &usual_name(listen), "wav"),
@@ -218,7 +219,7 @@ fn file(ws: &mut Workspace, listen: &Listen, args: &Args, overwrite: bool, loope
             (base.with_file_name(format!("{stem} - {}.wav", pool::plain_name(&name))), Some((cable, name)))
         }));
     }
-    wanted.iter().try_for_each(|(path, _)| pool::check_over(ws, path))?;
+    wanted.iter().try_for_each(|(path, _)| fence::check_render(ws, &renders, path).and_then(|()| pool::check_over(ws, path)))?;
     if let Some((path, _)) = wanted.iter().find(|(path, _)| path.exists() && !overwrite) {
         return Err(format!("\"{}\" is there already. Take another name, or call again with \"overwrite\": true.", path.display()));
     }
@@ -347,6 +348,9 @@ pub(super) fn target(ws: &Workspace, renders: &Path, name: &str) -> Result<PathB
         whole.push(".wav");
         path = path.with_file_name(whole);
     }
+    if !path.components().any(|part| part == Component::ParentDir) {
+        fence::check_render(ws, renders, &path)?;
+    }
     let roots: Vec<PathBuf> = ws.file().and_then(Path::parent).map(Path::to_owned).into_iter().chain(ws.places.songs.clone()).chain([renders.to_owned()]).collect();
     // Of a path that does not exist yet, the part that does decides, with links followed.
     let real = |path: &Path| path.ancestors().find_map(|path| path.canonicalize().ok());
@@ -355,6 +359,5 @@ pub(super) fn target(ws: &Workspace, renders: &Path, name: &str) -> Result<PathB
     if path.components().any(|part| part == Component::ParentDir) || !roots.iter().any(is_inside) {
         return Err(format!("Renders are written to {} or below the song's folder, not to \"{}\". A plain name like \"mix.wav\" is enough.", renders.display(), name.display()));
     }
-    fence::check_render(ws, renders, &path)?;
     Ok(path)
 }

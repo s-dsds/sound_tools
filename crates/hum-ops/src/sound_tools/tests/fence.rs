@@ -127,6 +127,139 @@ fn folders_of_the_song_that_lead_out_of_it_are_closed() {
     assert_eq!(fs::read_dir(folder.join("private")).unwrap().count(), 1);
 }
 
+/// A song with something to render, which the person saved at `dub/song.hum`.
+fn with_bass(folder: &Folder) -> Workspace {
+    let mut ws = guarded(folder);
+    let text = "song title=\"Tune\"\nmachine Bass type=\"Test Synth\"\npattern A rows=16\nline Bass step=4 C-3\nend\nlane Bass: A\ncable Bass -> Master";
+    call(&mut ws, "song_build", json!({"text": text}));
+    person(&mut ws, Deed::SaveSong(Some(folder.join("dub/song.hum"))));
+    ws
+}
+
+fn names_in(folder: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().file_name().into_string().unwrap()).collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn a_render_that_was_given_no_name_is_not_written_through_a_folder_that_leads_out() {
+    let folder = Folder::new();
+    let mut ws = with_bass(&folder);
+    let private = folder.join("private");
+    fs::create_dir_all(&private).unwrap();
+    symlink(&private, folder.join("dub/renders")).unwrap();
+    // An assistant can also open such a song by itself, from a folder inside.
+    fs::create_dir_all(folder.join("dub/more")).unwrap();
+    fs::copy(folder.join("dub/song.hum"), folder.join("dub/more/song.hum")).unwrap();
+    symlink(&private, folder.join("dub/more/renders")).unwrap();
+    for song in ["dub", "dub/more"] {
+        asked(&mut ws, "song_open", json!({"path": folder.join(song), "discard": true}));
+        let calls = [json!({}), json!({"stems": "machines"}), json!({"stems": "machines", "overwrite": true}), json!({"file": "Tune", "overwrite": true})];
+        let told = calls.clone().map(|arguments| denied(&mut ws, "render", arguments));
+        assert!(told.iter().all(|why| why.contains("is a link to another place")), "{told:?}");
+        assert!(names_in(&private).is_empty());
+        // What is there already is not told, neither by the words nor by a number in a name.
+        for name in ["Tune.wav", "Tune - Bass.wav"] {
+            fs::write(private.join(name), "the person's").unwrap();
+        }
+        assert_eq!(calls.map(|arguments| denied(&mut ws, "render", arguments)), told);
+        assert!(["Tune.wav", "Tune - Bass.wav"].iter().all(|name| fs::read(private.join(name)).unwrap() == b"the person's"));
+        assert_eq!(names_in(&private).len(), 2);
+        ["Tune.wav", "Tune - Bass.wav"].iter().for_each(|name| fs::remove_file(private.join(name)).unwrap());
+    }
+    // The person is not fenced.
+    call(&mut ws, "render", json!({"stems": "machines"}));
+    assert_eq!(names_in(&private), ["Tune - Bass.wav", "Tune.wav"]);
+}
+
+#[test]
+fn a_stem_is_not_written_through_a_link_among_the_renders() {
+    let folder = Folder::new();
+    let mut ws = with_bass(&folder);
+    fs::create_dir_all(folder.join("dub/renders")).unwrap();
+    fs::write(folder.join("mine.wav"), "the person's").unwrap();
+    for to in ["mine.wav", "gone.wav"] {
+        let link = folder.join("dub/renders/mix - Bass.wav");
+        symlink(folder.join(to), &link).unwrap();
+        for overwrite in [false, true] {
+            let why = denied(&mut ws, "render", json!({"file": "mix", "stems": "machines", "overwrite": overwrite}));
+            assert!(why.contains("nowhere else"), "{why}");
+        }
+        assert_eq!(names_in(&folder.join("dub/renders")), ["mix - Bass.wav"], "nothing is begun that cannot be ended");
+        fs::remove_file(link).unwrap();
+    }
+    assert!(fs::read(folder.join("mine.wav")).unwrap() == b"the person's" && !folder.join("gone.wav").exists());
+    asked(&mut ws, "render", json!({"stems": "machines"}));
+    asked(&mut ws, "render", json!({"file": "mix", "stems": "machines"}));
+    let all = ["Tune - Bass.wav", "Tune.wav", "mix - Bass.wav", "mix.wav"];
+    assert_eq!(names_in(&folder.join("dub/renders")), all);
+}
+
+/// Everything beside the song would be the song's own by such a link: other songs' sounds, and texts to be read raw.
+#[test]
+fn a_folder_of_the_song_that_is_a_link_to_another_place_beside_it_is_closed_too() {
+    for (to, there) in [(".", "dub"), ("other-samples", "dub/other-samples")] {
+        let folder = Folder::new();
+        let mut ws = with_bass(&folder);
+        fs::create_dir_all(folder.join("dub/other-samples")).unwrap();
+        folder.wav("dub/other-samples/Voice.wav", &sine(300.0, -6.0, 0.1));
+        folder.wav("dub/Voice.wav", &sine(300.0, -6.0, 0.1));
+        for inside in ["samples", "renders"] {
+            symlink(to, folder.join("dub").join(inside)).unwrap();
+            for name in [folder.join("dub").join(inside).join("Voice.wav"), Path::new(inside).join("Voice.wav")] {
+                denied(&mut ws, "sample_load", json!({"files": [name], "raw": true}));
+            }
+        }
+        let before = names_in(&folder.join(there));
+        for (tool, arguments) in [
+            ("render", json!({})),
+            ("render", json!({"file": "Voice", "overwrite": true})),
+            ("render", json!({"to_sample": "Stab"})),
+            ("measure", json!({"file": "Voice"})),
+            ("sample_load", json!({"files": ["Kick.wav"]})),
+            ("song_save", json!({})),
+        ] {
+            denied(&mut ws, tool, arguments);
+        }
+        assert_eq!(names_in(&folder.join(there)), before);
+        // Under another name the song has folders of its own for its sounds; those for renders are shared.
+        asked(&mut ws, "song_save", json!({"path": "two"}));
+        asked(&mut ws, "sample_load", json!({"files": ["Kick.wav"]}));
+        assert!(folder.join("dub/two-samples/Kick.wav").is_file());
+        // An edit is refused as well once its folder is replaced by a link.
+        fs::rename(folder.join("dub/two-samples"), folder.join("dub/was")).unwrap();
+        symlink("was", folder.join("dub/two-samples")).unwrap();
+        denied(&mut ws, "sample_edit", json!({"sample": "Kick", "op": "reverse"}));
+        assert_eq!(names_in(&folder.join("dub/was")), ["Kick.wav"]);
+    }
+}
+
+#[test]
+fn renders_do_not_go_among_the_sounds_of_the_song_by_a_link() {
+    let folder = Folder::new();
+    let mut ws = with_bass(&folder);
+    asked(&mut ws, "sample_load", json!({"files": ["Kick.wav"]}));
+    symlink("samples", folder.join("dub/renders")).unwrap();
+    for arguments in [json!({}), json!({"file": "x"}), json!({"stems": "machines"})] {
+        denied(&mut ws, "render", arguments);
+    }
+    assert_eq!(names_in(&folder.join("dub/samples")), ["Kick.wav"]);
+    asked(&mut ws, "render", json!({"to_sample": "Stab"}));
+}
+
+#[test]
+fn a_song_in_a_folder_that_is_itself_reached_through_a_link_has_its_folders() {
+    let folder = Folder::new();
+    let mut ws = with_bass(&folder);
+    symlink(folder.join("dub"), folder.join("disk")).unwrap();
+    person(&mut ws, Deed::OpenSong(folder.join("disk/song.hum")));
+    asked(&mut ws, "sample_load", json!({"files": ["Kick.wav"]}));
+    asked(&mut ws, "render", json!({}));
+    asked(&mut ws, "song_save", json!({}));
+    assert!(folder.join("dub/samples/Kick.wav").is_file() && folder.join("dub/renders/Tune.wav").is_file());
+}
+
 /// A song that a stranger made, or an old Hum: a sample of it and a sampler play a file far from the song.
 fn far_away(folder: &Folder) -> Workspace {
     let mut ws = guarded(folder);
