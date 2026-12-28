@@ -113,16 +113,16 @@ pattern, a range or the song, and recording from any cable. A level on every cab
 | `hum-graph` | Runs devices and cables on the audio thread; meters and taps | plugin-host (types) |
 | `hum-tape` | The Tape device: audio clips from the pool | plugin-host (types), sample-kit |
 | `hum-link` | What the rest of Hum sees of its engine: the trait `Link`, its plain types, and `Fake` for tests | hum-song, sample-kit |
-| `hum-engine` | The engine: implements `Link` by joining seq, graph, tape, plugins and the sound card; live and offline | all of the above |
+| `hum-engine` | The engine: implements `Link` by joining seq, graph, tape, plugins and the sound card; live and offline | all of the above but sample-ops, and hum-editors |
 | `hum-editors` | A top-level window for each plugin's own editor | plugin-host |
-| `hum-ops` | `Workspace` (the open song, undo, the engine), the deeds beyond an edit (files, sounds, renders), and the tools that the remote control and scripts call | hum-song, hum-link |
+| `hum-ops` | `Workspace` (the open song, undo, the engine), the deeds beyond an edit (files, sounds, renders), and the tools that the remote control and scripts call | hum-song, hum-link, sample-kit, sample-ops |
 | `hum-mcp` | The remote control's protocol and transport (MCP); knows nothing of songs | |
 | `hum-screen` | Pixel buffer, fonts, text cells, input types, widgets | |
 | `hum-ui` | The contract between a view and the program: `View`, `Ctx`, `Session`, `Action`; `Harness` for tests | hum-screen, hum-ops |
 | `hum-view-pattern`, `-machines`, `-arrange`, `-samples`, `-misc` | The views | hum-ui |
 | `hum-app` | The program around the views: global keys, actions, the window | hum-ui, the views |
 | `hum` | The program's main function and command line: window, render, scripts, remote control | everything |
-| `layers`, `grit`, `raver`, `bubble`, `horns`, `keys` | New plugins: sampler, old-sampler effect, rave synth, organ, horn section, electric keyboards | plugin-kit |
+| `layers`, `grit`, `raver`, `bubble`, `horns`, `keys`, `strip` | New plugins: sampler, old-sampler effect, rave synth, organ, horn section, electric keyboards, mixing desk channel. Each is a folder in `plugins/` and has its sound in `crates/NAME-engine` | plugin-kit |
 
 ### Who talks to whom
 
@@ -171,16 +171,16 @@ instrument that supports expressions. `mem` = with value 00 the command repeats 
 | `Hxy` `Uxy` | Vibrato, fine vibrato | speed x, depth y. mem |
 | `Jxy` | Arpeggio | per tick: +0, +x, +y semitones. mem |
 | `Kxy` `Lxy` | `H00`+`Dxy`, `G00`+`Dxy` | |
-| `Ixy` | Tremor | on for x ticks, off for y |
-| `Mxx` `Nxy` | Column volume (00–40), its slide | multiplies the note's volume |
+| `Ixy` | Tremor | on for x ticks, off for y. mem |
+| `Mxx` `Nxy` | Column volume (00–40), its slide | multiplies the note's volume. `N`: mem |
 | `Oxx` | Start offset | sets the instrument's `offset_param` to xx/100h before the note, and back to 0 before the next |
-| `Pxy` `Xxx` | Pan slide, set pan | `X80` is the middle |
-| `Qxy` | Retrigger | every y ticks; x changes the volume each time as on the classic trackers |
+| `Pxy` `Xxx` | Pan slide, set pan | `X80` is the middle. `P`: mem |
+| `Qxy` | Retrigger | every y ticks; x changes the volume each time as on the classic trackers. mem |
 | `Rxy` | Tremolo | speed x, depth y. mem |
 | `SCx` `SDx` | Cut after x ticks, start after x ticks | |
-| `Txx` | Tempo | 20h–FFh sets it; `T0x` down, `T1x` up per tick |
-| `Vxx` `Wxy` | Master volume (00–80), its slide | |
-| `Yxy` | Panbrello | speed x, depth y |
+| `Txx` | Tempo | 20h–FFh sets it; `T0x` down, `T1x` up per tick. mem |
+| `Vxx` `Wxy` | Master volume (00–80), its slide | `W`: mem |
+| `Yxy` | Panbrello | speed x, depth y. mem |
 | `Zxx` | Free | sets the instrument's `z_param` to xx/7Fh |
 
 Unknown commands do nothing. `Axx`, `Bxx`, `Cxx` (speed, jump, break) are not used: the arrangement does that.
