@@ -128,9 +128,13 @@ impl PatternView {
                 levels.push((machine, 0.0));
             }
         }
+        let silenced = song.silenced_by_solo();
         for (machine, level) in levels.iter_mut() {
             let (left, right) = ctx.ws.link().level(Point::Machine { machine: *machine, port: 0 });
-            *level = level.max(left).max(right);
+            // One that a solo cuts off runs on, but nothing of it is heard.
+            if !silenced.contains(machine) {
+                *level = level.max(left).max(right);
+            }
         }
         levels.retain(|(id, _)| song.machine(*id).is_some());
     }

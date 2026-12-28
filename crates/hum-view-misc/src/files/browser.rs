@@ -99,6 +99,7 @@ pub struct Browser {
     pub wave_place: Rect,
     pub places_place: Rect,
     pub row_height: i32,
+    details: i32,
 }
 
 impl Browser {
@@ -132,6 +133,7 @@ impl Browser {
             wave_place: Rect::default(),
             places_place: Rect::default(),
             row_height: 16,
+            details: 2,
         }
     }
 
@@ -247,7 +249,11 @@ impl Browser {
         let item = |row: &Row| match row {
             Row::Here => ListItem::new("./", "this folder"),
             Row::Up => ListItem::new("../", "up"),
-            Row::Entry(at) => ListItem::new(entries[*at].shown.clone(), entries[*at].detail.clone()),
+            Row::Entry(at) => ListItem::new(entries[*at].shown.clone(), match self.details {
+                0 => String::new(),
+                1 => entries[*at].brief(),
+                _ => entries[*at].detail.clone(),
+            }),
         };
         let items: Vec<ListItem> = rows.iter().map(item).collect();
         let place = rows.iter().position(|row| matches!(row, Row::Entry(at) if Some(&entries[*at].name) == on.as_ref()));
@@ -255,6 +261,13 @@ impl Browser {
         self.rows = rows;
         self.list.set_items(items);
         self.list.select(place.unwrap_or(first));
+    }
+
+    /// Behind the names: 2 for size and date, 1 for the size, 0 for nothing. In a narrow list the names have the room.
+    pub fn show_details(&mut self, details: i32) {
+        if std::mem::replace(&mut self.details, details) != details {
+            self.fill();
+        }
     }
 
     pub fn row(&self) -> Option<Row> {

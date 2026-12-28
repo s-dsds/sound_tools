@@ -113,3 +113,15 @@ fn a_sample_without_slices_becomes_an_instrument_or_a_layer_of_the_one_in_hand()
     assert!(matches!(actions[0], Action::Do(Deed::ToSampler(of)) if of == id));
     assert!(matches!(actions[1], Action::Do(Deed::ToLayer(of, 7)) if of == id));
 }
+
+#[test]
+fn a_tool_says_its_keys_in_a_narrow_window_too() {
+    let mut h = hits();
+    h.screen.resize(512, 300);
+    keys(&mut h, "Ctrl+H");
+    let text = h.text();
+    assert!(["slices", "%", "Enter", "Esc"].into_iter().all(|word| text.lines().any(|line| line.contains("slices") && line.contains(word))), "{text}");
+    h.screen.resize(1024, 600);
+    let text = h.text();
+    assert!(text.contains("Slice by hits: ") && text.contains("Left Right fewer or more   Enter takes them   Esc leaves"), "{text}");
+}

@@ -19,6 +19,12 @@ pub fn time(seconds: f64) -> String {
     format!("{minutes:.0}:{:04.1}", seconds - minutes * 60.0)
 }
 
+/// The first of these pairs that goes into so many columns, or the last.
+fn fitting<const N: usize>(cols: i32, forms: [(String, String); N]) -> (String, String) {
+    let fits = |(name, rest): &&(String, String)| (name.chars().count() + rest.chars().count()) as i32 + 3 <= cols;
+    forms.iter().find(fits).or(forms.last()).cloned().unwrap_or_default()
+}
+
 /// As many of these beside each other as go into so many columns, and none of them in part.
 fn whole(facts: impl IntoIterator<Item = String>, cols: i32) -> String {
     let mut line = String::new();
@@ -149,7 +155,12 @@ impl SamplesView {
             let percent = working.job.percent();
             let done = (percent as usize / 5).min(20);
             let bar = format!("{}{}", "█".repeat(done), "░".repeat(20 - done));
-            (format!("Working: {}", working.label), format!("{bar} {percent} %   Esc stops it"))
+            let label = format!("Working: {}", working.label);
+            fitting(inside.cols, [
+                (label.clone(), format!("{bar} {percent} %   Esc stops it")),
+                (label, format!("{percent} %   Esc stops it")),
+                ("Working".into(), format!("{percent} %   Esc stops it")),
+            ])
         } else {
             match &self.tool {
                 Some(tool @ Tool::Hits { sensitivity, .. }) => {
@@ -158,12 +169,23 @@ impl SamplesView {
                     let done = (sensitivity * 20.0).round() as usize;
                     let bar = format!("{}{}", "█".repeat(done), "░".repeat(20 - done.min(20)));
                     let keys = "Left Right fewer or more   Enter takes them   Esc leaves";
-                    (format!("Slice by hits: {slices} slices"), format!("{bar} {:.0} %   {keys}", sensitivity * 100.0))
+                    let (name, now) = (format!("Slice by hits: {slices} slices"), format!("{:.0} %", sensitivity * 100.0));
+                    fitting(inside.cols, [
+                        (name.clone(), format!("{bar} {now}   {keys}")),
+                        (name.clone(), format!("{now}   {keys}")),
+                        (name, format!("{now}   ← →   Enter takes them   Esc leaves")),
+                        (format!("{slices} slices"), format!("{now}   ← →   Enter   Esc")),
+                    ])
                 }
                 Some(Tool::Clicks { clicks, at, sensitivity, .. }) => {
                     let which = if clicks.is_empty() { "none".into() } else { format!("{} of {}", at + 1, clicks.len()) };
                     let keys = "Left Right the next   Enter repairs   Ctrl+Enter all   Up Down search finer or coarser   Esc leaves";
-                    (format!("Clicks: {which}"), format!("{:.0} %   {keys}", sensitivity * 100.0))
+                    let (name, now) = (format!("Clicks: {which}"), format!("{:.0} %", sensitivity * 100.0));
+                    fitting(inside.cols, [
+                        (name.clone(), format!("{now}   {keys}")),
+                        (name.clone(), format!("{now}   ← → next   Enter repairs   Ctrl+Enter all   ↑ ↓ search   Esc leaves")),
+                        (name, format!("{now}   ← →   Enter   Esc")),
+                    ])
                 }
                 None if self.sample.is_none() => ("Esc all commands".into(), String::new()),
                 None => {

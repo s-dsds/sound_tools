@@ -9,7 +9,13 @@ pub fn bar(screen: &mut Screen, theme: &Theme, cells: Cells, title: &str, info: 
     let color = if active { theme.accent } else { theme.text };
     let after = screen.print(cells.col + 1, cells.row, &fit(title, cells.cols - 2), color, theme.raised);
     let rest = cells.right() - 1 - (after + 2);
-    if rest > 0 {
+    // Of what has no room whole parts go; of a word or two that are left one could read nothing.
+    let mut info = info;
+    while info.chars().count() as i32 > rest {
+        let Some((front, _)) = info.rsplit_once("  ") else { break };
+        info = front.trim_end();
+    }
+    if rest >= info.chars().count().min(8) as i32 {
         screen.print(after + 2, cells.row, &fit(info, rest), theme.dim, theme.raised);
     }
 }
