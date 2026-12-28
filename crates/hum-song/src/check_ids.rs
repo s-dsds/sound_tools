@@ -6,6 +6,10 @@ use crate::{ClipId, EnvelopeId, ParamTarget, PatternId, SampleId, Song, TOP_KEY}
 use std::collections::HashSet;
 use std::sync::Arc;
 
+/// Places and lengths beyond this one, which are years of music at any tempo, are taken for damage. The longest clip that the
+/// tools make, a pattern a hundred thousand times over, is shorter.
+pub(crate) const MOST_BEATS: f64 = 1e10;
+
 /// Ids beyond this one are taken for damage: there would soon be none left to hand out.
 pub(crate) const MAX_ID: u32 = u32::MAX / 2;
 
@@ -252,6 +256,14 @@ fn mend_clip(song: &Song, clip: &mut Clip, lane: &str, report: &mut Report) -> b
     if !clip.length.is_finite() || clip.length <= 0.0 {
         report.add(ProblemKind::Clip, format!("{whose} is {} beats long", clip.length), "removed");
         return false;
+    }
+    if clip.length > MOST_BEATS {
+        report.add(ProblemKind::Clip, format!("{whose} is {} beats long", clip.length), format!("shortened to {MOST_BEATS}"));
+        clip.length = MOST_BEATS;
+    }
+    if clip.start.is_finite() && clip.start > MOST_BEATS {
+        report.add(ProblemKind::Clip, format!("{whose} starts at beat {}", clip.start), format!("moved to {MOST_BEATS}"));
+        clip.start = MOST_BEATS;
     }
     if !clip.start.is_finite() || clip.start < 0.0 {
         report.add(ProblemKind::Clip, format!("{whose} starts at beat {}", clip.start), "moved to 0");
