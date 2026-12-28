@@ -91,7 +91,7 @@ fn the_current_way_needs_no_beginning_and_marks_every_result() {
 fn a_tool_is_listed_with_its_schema_and_all_four_hints() {
     let list = fresh(modern(1, "tools/list", json!({})));
     let tools = list["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 6);
+    assert_eq!(tools.len(), 7);
     assert_eq!(tools[0], json!({"name": "echo", "title": "The echo tool", "description": "Does echo.",
         "inputSchema": {"type": "object"},
         "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}}));

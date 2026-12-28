@@ -76,9 +76,9 @@ pub fn unready_engine(args: &Args, rate: u32) -> Engine {
 }
 
 /// An engine that knows what is installed, and what is wrong with files that hold no plugin. No sound card is opened,
-/// ever.
-pub fn engine(args: &Args, rate: u32) -> Result<(Engine, Vec<String>), Stop> {
-    let mut engine = unready_engine(args, rate);
+/// ever. With `again`, files that failed in an earlier run are looked into again.
+pub fn engine(args: &Args, rate: u32, again: bool) -> Result<(Engine, Vec<String>), Stop> {
+    let mut engine = Engine::new(Plugins { again, ..plugins(args) }, rate);
     engine.rescan().map_err(|why| format!("could not look for plugins: {why}."))?;
     let mut news = Vec::new();
     engine.happened(&mut news);
@@ -96,7 +96,7 @@ pub struct Open {
 /// absolute count from `base`, as long as the song has no folder of its own.
 pub fn workspace(args: &Args, song: Option<&Path>, base: &Path, rate: u32) -> Result<Open, Stop> {
     // Files that hold no plugin are of interest to "hum plugins" alone.
-    let (engine, _) = engine(args, rate)?;
+    let (engine, _) = engine(args, rate, false)?;
     let mut ws = Workspace::new(Box::new(engine));
     let sounds = settle_places(&mut ws, base)?;
     if let Some(song) = song {

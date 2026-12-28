@@ -54,6 +54,7 @@ fn run(args: &Args) -> Result<(), Stop> {
     let engine = pieces::unready_engine(args, settings.sample_rate);
     let mut app = App::new(Box::new(engine), settings, settings_file);
     let sounds = pieces::settle_window(app.workspace(), data().map(|data| data.join("songs")));
+    app.workspace().places.rescue = rescued();
     if !audio {
         app.set_without_audio();
     }
@@ -123,10 +124,15 @@ fn keep(app: &mut App) -> Result<Option<String>, String> {
 /// Saves the song in a folder of its own, which it returns.
 fn rescue(ws: &mut Workspace) -> Result<PathBuf, String> {
     let seconds = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_secs());
-    let folder = data().ok_or("There is no home folder to keep it in.")?.join("rescued").join(seconds.to_string());
+    let folder = rescued().ok_or("There is no home folder to keep it in.")?.join(seconds.to_string());
     std::fs::create_dir_all(&folder).map_err(|error| format!("Cannot make the folder \"{}\": {error}.", folder.display()))?;
     perform(ws, Deed::SaveSong(Some(folder.clone())), &mut |_| true)?;
     Ok(folder)
+}
+
+/// Where songs are kept of which something would be lost.
+fn rescued() -> Option<PathBuf> {
+    Some(data()?.join("rescued"))
 }
 
 /// Hum's folder for what is the user's own.

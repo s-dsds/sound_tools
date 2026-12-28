@@ -50,7 +50,7 @@ fn run(args: &Args) -> Result<(), Stop> {
     let size = size.map_err(|why| Stop::Usage(format!("--size {why}")))?;
     let keys = keys(args)?;
 
-    let (engine, _) = pieces::engine(args, RATE)?;
+    let (engine, _) = pieces::engine(args, RATE, false)?;
     // The user's own settings name their folders and songs, which have no place in a picture.
     let settings = Settings { theme, ..Settings::default() };
     let mut app = App::new(Box::new(engine), settings, PathBuf::from("/dev/null/no-settings"));

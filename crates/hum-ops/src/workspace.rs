@@ -48,6 +48,11 @@ pub struct Workspace {
     /// Is told how far a tool is that renders, from 0 to 1, and gives it up by answering false. For a program with
     /// somebody before it: a tool may take a minute.
     pub watch: Option<Box<dyn FnMut(f32) -> bool>>,
+    /// It has answered so. Stays until somebody takes it away: whoever has more calls waiting asks for it.
+    pub gave_up: bool,
+    /// The file of the song that a tool put aside last (see [`Places::rescue`]), until the program takes it to tell
+    /// the user of it.
+    pub rescued: Option<PathBuf>,
     /// What the tools have heard of its machines.
     pub(crate) memory: Memory,
     /// The song as it is on disk, to know whether there is something to save.
@@ -79,6 +84,8 @@ impl Workspace {
             unknown_in: None,
             places: Places::default(),
             watch: None,
+            gave_up: false,
+            rescued: None,
             memory: Memory::default(),
             last_edit: None,
             revision: 1,
@@ -229,8 +236,14 @@ impl Workspace {
     /// For the renders of a tool: `work` is given the [`watch`](Self::watch).
     pub(crate) fn watched<T>(&mut self, work: impl FnOnce(&mut Self, &mut dyn FnMut(f32) -> bool) -> T) -> T {
         let mut watch = self.watch.take();
-        let result = work(self, &mut |share| watch.as_mut().is_none_or(|watch| watch(share)));
+        let mut gave_up = false;
+        let result = work(self, &mut |share| {
+            let go_on = watch.as_mut().is_none_or(|watch| watch(share));
+            gave_up |= !go_on;
+            go_on
+        });
         self.watch = watch;
+        self.gave_up |= gave_up;
         result
     }
 
@@ -324,6 +337,18 @@ impl Workspace {
     /// Something changed since the song was read or written.
     pub fn is_dirty(&self) -> bool {
         !Arc::ptr_eq(&self.song, &self.saved)
+    }
+
+    /// Somebody at the screen has a part in what changed since then. Not so when all of it was done through tools.
+    pub fn has_unsaved_of_user(&self) -> bool {
+        // From the saved song on, forwards, or back to it if it was undone. Without a trace of it all steps count.
+        let since = |steps: &[Step]| steps.iter().rposition(|step| Arc::ptr_eq(&step.song, &self.saved));
+        let steps = match (since(&self.undo), since(&self.redo)) {
+            (Some(at), _) => &self.undo[at..],
+            (None, Some(at)) => &self.redo[at..],
+            (None, None) => &self.undo[..],
+        };
+        self.is_dirty() && steps.iter().any(|step| step.by == Hand::User)
     }
 
     /// The song as it is now is what the file holds.

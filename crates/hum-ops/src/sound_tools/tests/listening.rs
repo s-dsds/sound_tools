@@ -67,7 +67,7 @@ fn plays(render: &Render, song: &Song, machine: MachineId) -> Vec<(f64, f64)> {
 }
 
 /// Sixteen bars: drums all through, the bass from bar 5 on, a pad in bars 9 to 12.
-fn song_with(names: &[&str]) -> Song {
+pub(super) fn song_with(names: &[&str]) -> Song {
     let mut b = Builder::new("First Light", 120.0);
     for (name, (from, bars)) in names.iter().zip([(0.0, 16.0), (4.0, 12.0), (8.0, 4.0), (0.0, 16.0)]) {
         let machine = b.synth(name, &[]);
@@ -80,7 +80,7 @@ fn song_with(names: &[&str]) -> Song {
     b.song
 }
 
-fn listening(folder: &Folder, song: Song) -> Workspace {
+pub(super) fn listening(folder: &Folder, song: Song) -> Workspace {
     let mut ws = workspace(folder);
     ws.replace(song, None);
     stage(&mut ws).player = Some(Box::new(player));

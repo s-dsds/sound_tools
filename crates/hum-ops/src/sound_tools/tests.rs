@@ -3,6 +3,9 @@
 mod evening;
 mod fence;
 mod fence_paths;
+mod given_up;
+mod leaving;
+mod lengths;
 mod listening;
 mod samplers;
 

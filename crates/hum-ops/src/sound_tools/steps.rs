@@ -186,9 +186,13 @@ pub(super) fn step(ws: &mut Workspace, sound: &mut Sound, op: &str, args: &Args)
         "pitch" => {
             let by = args.number_in("semitones", -48.0, 48.0)?.ok_or("\"semitones\" is missing: 3 is a minor third up.")?;
             if args.flag("keep_length")? == Some(true) {
+                // It is stretched first and then played faster.
+                fits_on_the_way(range.len(), range.len() as f64 * 2f64.powf(by / 12.0))?;
                 stretch::shift_pitch(sound, range, by, material(args)?, RUN).map_err(|e| e.to_string())?;
                 format!("pitch {by:+} semitones{part}, as long as before")
             } else {
+                let long = (range.len() as f64 / 2f64.powf(by / 12.0)) as usize;
+                fits_or_shrinks(sound, (sound.frames() - range.len()).saturating_add(long))?;
                 let long = rate::change_pitch(sound, range, by, Edges::Silence, RUN).map_err(|e| e.to_string())?;
                 format!("pitch {by:+} semitones{part}, now {}", words::time(long as f64 / clock.rate))
             }
@@ -277,7 +281,10 @@ pub(super) fn step(ws: &mut Workspace, sound: &mut Sound, op: &str, args: &Args)
         }
         "apply_machine" => {
             let (chain, tail) = (effects::chain(ws, args)?, effects::tail(args)?);
+            let engine_rate = f64::from(ws.link().status().sample_rate);
+            fits_on_the_way(range.len(), range.len() as f64 * engine_rate / clock.rate)?;
             let (wet, names) = ws.watched(|ws, watch| through(ws, sound, range, &chain, tail, watch))?;
+            fits_or_shrinks(sound, wet.frames())?;
             *sound = wet;
             format!("through {names}{part}")
         }
@@ -298,6 +305,20 @@ pub(super) fn root_words(root: f64) -> String {
 
 fn fits(frames: usize) -> Result<(), String> {
     if frames > LONGEST { Err("That would make a sound of more than twenty minutes.".to_owned()) } else { Ok(()) }
+}
+
+/// A sound that is too long already may still be worked on, as long as it does not grow.
+fn fits_or_shrinks(sound: &Sound, frames: usize) -> Result<(), String> {
+    if frames > sound.frames() { fits(frames) } else { Ok(()) }
+}
+
+/// For a step that works on a longer sound than it leaves. Up to twice the length is no danger to anybody who has the
+/// memory for the part itself.
+fn fits_on_the_way(part: usize, frames: f64) -> Result<(), String> {
+    if frames <= 2.0 * part as f64 || frames <= LONGEST as f64 {
+        return Ok(());
+    }
+    Err("That would make a sound of more than twenty minutes on the way. Do it with a shorter \"range\".".to_owned())
 }
 
 fn need_part(args: &Args, op: &str) -> Result<(), String> {

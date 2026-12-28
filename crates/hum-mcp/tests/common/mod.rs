@@ -19,6 +19,8 @@ pub struct Demo {
     pub cancelled: Vec<u64>,
     /// Everything put off waits until this is true.
     pub hold: bool,
+    /// Happens during the call of "stopped".
+    pub meanwhile: Vec<Box<dyn FnOnce()>>,
 }
 
 impl Demo {
@@ -30,8 +32,8 @@ impl Demo {
             input: json!({"type": "object"}),
             hints: Hints::READS,
         };
-        let list = ["echo", "fail", "slow", "picture", "crash", "data"].map(tool).to_vec();
-        Demo { list, log: vec![], slow: BTreeMap::new(), cancelled: vec![], hold: false }
+        let list = ["echo", "fail", "slow", "picture", "crash", "data", "stopped"].map(tool).to_vec();
+        Demo { list, log: vec![], slow: BTreeMap::new(), cancelled: vec![], hold: false, meanwhile: vec![] }
     }
 }
 
@@ -55,6 +57,11 @@ impl Tools for Demo {
                 Reply::later(ticket)
             }
             "picture" => Reply::text("a wave").with_png(vec![0x89, b'P', b'N', b'G']),
+            // As if it had taken a minute, until the user had enough of it.
+            "stopped" => {
+                std::mem::take(&mut self.meanwhile).into_iter().for_each(|work| work());
+                Reply { gave_up: true, ..Reply::error("Stopped.") }
+            }
             "data" => Reply::text("{\"peak\":-1.5}").with_structured(json!({"peak": -1.5})),
             _ => panic!("the crash tool crashes"),
         }
