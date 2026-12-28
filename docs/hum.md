@@ -243,8 +243,9 @@ question about changes that were not saved comes after it. An assistant cannot o
 
 With "Assistants" switched on on the setup screen, an assistant such as Claude can work on the song that is open while
 you watch. Each thing it does is said in the last line and is one step of Ctrl+Z. Besides the tools for songs it has
-`look`, a picture of any screen. It can load sounds only from the song's folder and from the folders you last used on the
-files screen. [hum-assistants.md](hum-assistants.md) says how to set it up.
+`look`, a picture of any screen. It can read and write files only in a few places: the song's sounds and renders, the
+folders you last used on the files screen, and Hum's own folder for songs. [hum-assistants.md](hum-assistants.md) says
+how to set it up, and tells exactly which files it may touch.
 
 ## Commands
 

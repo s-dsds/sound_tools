@@ -4,7 +4,7 @@ use super::args::Args;
 use super::read::one_line;
 use super::cut;
 use crate::measure::{note_name, words};
-use crate::pool::read_file;
+use crate::pool::{fence, read_file};
 use crate::toolbox::{Effect, Reply, Tool};
 use crate::Workspace;
 use sample_kit::slice::guess_bpm_of;
@@ -74,6 +74,9 @@ fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
     let mut folders = places.samples.clone();
     if let Some(folder) = args.text("folder")?.filter(|folder| !folder.is_empty()) {
         folders = vec![inside(&places.samples, folder)?];
+        if places.fenced && !fence::may_read(ws, &folders[0]) {
+            return Err("What is hidden in the sample folders is not searched for assistants.".to_owned());
+        }
     }
     if folders.is_empty() {
         lines.push("No sample folders are set, so there are no files to search; the user can add folders in the settings.".to_owned());
@@ -88,6 +91,10 @@ fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
         short.unwrap_or(path).display().to_string()
     };
     let mut found: Vec<PathBuf> = search.files.into_iter().filter(|path| matches(&base(path))).collect();
+    if ws.places.fenced {
+        // A link leads anywhere, and its length alone says something of what is there.
+        found.retain(|path| !path.is_symlink() || fence::may_read(ws, path));
+    }
     let mut opened = 0;
     let mut skipped = false;
     if kind != "any" {
@@ -146,7 +153,7 @@ impl Search {
             }
             match entry.file_type() {
                 Ok(kind) if kind.is_dir() && depth < DEEPEST => self.walk(&path, depth + 1),
-                Ok(kind) if !kind.is_dir() && is_audio(&path) => self.files.push(path),
+                Ok(kind) if !kind.is_dir() && is_audio(&path) && path.is_file() => self.files.push(path),
                 _ => {}
             }
         }

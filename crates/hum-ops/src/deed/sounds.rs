@@ -46,6 +46,7 @@ pub(crate) fn put(song: &mut Song, sample: Sample, replace: Option<SampleId>, pl
 }
 
 pub(super) fn export(ws: &mut Workspace, id: SampleId, frames: Option<Range<usize>>, path: &Path) -> Result<String, String> {
+    pool::check_over(ws, path)?;
     let (sample, sound) = pool::open(ws, id)?;
     let sound = match frames {
         Some(frames) => edit::copy(&sound, frames),

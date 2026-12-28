@@ -38,8 +38,19 @@ impl fmt::Display for LoadError {
 
 impl std::error::Error for LoadError {}
 
+/// An error unless there is an ordinary file, or a link to one: a device has no end, and a pipe lets one wait for ever.
+/// To be asked before a file is opened whose name comes from somewhere else.
+pub fn check_ordinary(path: &Path) -> Result<(), LoadError> {
+    let about = std::fs::metadata(path).map_err(LoadError::Io)?;
+    if about.is_file() {
+        return Ok(());
+    }
+    Err(LoadError::Io(std::io::Error::new(std::io::ErrorKind::InvalidInput, "this is no ordinary file")))
+}
+
 /// Decodes a whole file (WAV, AIFF, FLAC, MP3, Ogg Vorbis) into memory.
 pub fn load(path: &Path) -> Result<SampleData, LoadError> {
+    check_ordinary(path)?;
     let bytes = std::fs::read(path).map_err(LoadError::Io)?;
     decode(bytes, path.extension().and_then(|e| e.to_str()))
 }

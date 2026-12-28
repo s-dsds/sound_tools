@@ -188,4 +188,11 @@ mod tests {
         std::fs::remove_file(file).unwrap();
         assert_eq!((sound, length), (Ok(true), Some(frames)));
     }
+
+    #[test]
+    fn a_device_is_no_sound_and_a_missing_file_is_said_to_be_missing() {
+        let why = |path: &str| load(Path::new(path), &|| true).err().unwrap();
+        assert_eq!(why("/dev/null"), "/dev/null: cannot read file: this is no ordinary file");
+        assert!(why("/nowhere/a.wav").contains("No such file"), "{}", why("/nowhere/a.wav"));
+    }
 }

@@ -5,7 +5,7 @@ use super::read::one_line;
 use super::song::whole_path;
 use super::{cut, names, units};
 use crate::deed::sounds::put;
-use crate::pool;
+use crate::pool::{self, fence};
 use crate::toolbox::{Effect, Reply, Tool};
 use crate::Workspace;
 use hum_song::{LaneId, SampleId, Song};
@@ -21,8 +21,8 @@ pub(super) fn tool() -> Tool {
         title: "Load sound files",
         description: "Bring sound files (WAV, AIFF, FLAC, MP3, Ogg) into the song as samples. Each file is copied to the song; loops and slice \
                       markers in a WAV file come along. With \"raw\" any file at all is read as sound, byte for byte, as the old trackers could: \
-                      programs, pictures and texts make noise of their own kind. Only files in the sample folders and in the song's folder can be \
-                      read; sample_find shows them. One undo step for a call.\n\
+                      programs, pictures and texts make noise of their own kind. Only files in the sample folders and in the folders of the song's sounds \
+                      and renders can be read; sample_find shows them. One undo step for a call.\n\
                       Example: {\"files\": [{\"path\": \"breaks/one.wav\", \"name\": \"Break\"}]}"
             .to_owned(),
         schema: json!({"type": "object", "additionalProperties": false, "required": ["files"], "properties": {
@@ -127,6 +127,9 @@ fn wanted(ws: &Workspace, file: &Value) -> Result<Wanted, String> {
 /// Finds a file and makes sure that it lies in a folder from which sounds may be read. Raw bytes of any file could
 /// carry what is in it out of the computer, so this is asked before anything is read, and with links followed.
 fn allowed(ws: &Workspace, path: &str) -> Result<PathBuf, String> {
+    if ws.places.fenced {
+        return fence::sound_file(ws, path).map(|(_, found)| found);
+    }
     let places = &ws.places;
     let mut folders = places.samples.clone();
     folders.extend(ws.file().and_then(Path::parent).map(Path::to_owned));
