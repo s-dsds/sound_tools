@@ -129,3 +129,39 @@ fn the_ruler_shows_bars_markers_and_the_loop() {
     assert_eq!(bench.screen.get(layout.px_of(12.0), ruler.bottom() - 2), Some(bench.theme.live));
     assert_ne!(bench.screen.get(layout.px_of(17.0), ruler.bottom() - 2), Some(bench.theme.live));
 }
+
+/// Where the lines are at which the pattern of the only clip begins again, from the left edge of the lanes.
+fn repeats(length: f64, first_row: u32, from: f64) -> Vec<i32> {
+    let mut bench = across();
+    bench.ws.edit("One", |song| {
+        let mut long = clip(C1, BEAT, 0.0, length);
+        long.content = ClipContent::Pattern { pattern: BEAT, first_row };
+        song.lanes = vec![lane(DRUMS, "Drums", vec![long])];
+        // No notes between the lines, and none of the lines of the grid.
+        song.patterns[0] = pattern(BEAT, "Beat", 64, &[]);
+        Ok(())
+    })
+    .unwrap();
+    bench.view.from = from;
+    bench.draw();
+    let layout = layout(&bench);
+    let (body, row) = (layout.lanes_px(), layout.px(layout.slots[0].clips));
+    let line = |x: &i32| (row.y + 20..row.y + 40).all(|y| bench.screen.get(body.x + *x, y) == Some(bench.theme.grid));
+    (1..body.w).filter(line).collect()
+}
+
+#[test]
+fn a_clip_of_any_length_is_drawn_as_far_as_it_is_seen() {
+    let (done, wait) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let all = [(1e15, 0, 0.0), (1e300, 0, 0.0), (1e15, 16, 1000.0)];
+        let _ = done.send(all.map(|(length, first_row, from)| repeats(length, first_row, from)));
+    });
+    let [far, farther, later] = wait.recv_timeout(std::time::Duration::from_secs(20)).expect("the picture is not done");
+    // 64 rows at four in a beat and 16 pixels to the beat.
+    assert_eq!(far[..2], [256, 512], "{far:?}");
+    assert_eq!(far, farther);
+    // Four beats fewer the first time: at 12, 28 and so on, of which 1004 is the first in sight.
+    assert_eq!(later[..2], [4 * 16, 20 * 16], "{later:?}");
+    assert_eq!(repeats(40.0, 0, 8.0)[..2], [128, 384], "one that is not seen from its beginning");
+}
