@@ -89,8 +89,13 @@ pub(crate) fn readable(ws: &Workspace) -> Vec<PathBuf> {
 /// Whether a file lies in a sample folder. What is hidden there is not meant: people open and save things in their
 /// home folder, which then is one of these.
 pub(super) fn in_samples(ws: &Workspace, path: &Path) -> bool {
+    in_open(&ws.places.samples, path)
+}
+
+/// The same for any folders.
+pub(super) fn in_open(folders: &[PathBuf], path: &Path) -> bool {
     let Some(path) = real(path) else { return false };
-    ws.places.samples.iter().filter_map(|folder| real(folder)).any(|folder| path.strip_prefix(folder).is_ok_and(is_shown))
+    folders.iter().filter_map(|folder| real(folder)).any(|folder| path.strip_prefix(folder).is_ok_and(is_shown))
 }
 
 /// Whether an assistant may read this file: it lies in one of its folders.

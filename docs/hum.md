@@ -52,7 +52,7 @@ All other sounds are copied to the song when you save it, so a song you saved as
 earlier Hum left a sound where it was if it lay beside the song file: such a sound is read, and copied by the next save, only
 if the folder is one you used on the files screen; to open the song there is enough. And if the folder of the sounds, or
 `renders`, is a link to another place, say on another disk, Hum does not follow it, unless the place it leads to is a folder
-you used.
+you used. A save that puts sounds into such a folder says so.
 
 A file may hold keys that this Hum does not know: a later one wrote them, or they were misspelled by hand. Such a song
 opens, and Hum says how many there are, which is the first, and whether the file has a later format. They are not in the

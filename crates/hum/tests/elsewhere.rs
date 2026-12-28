@@ -73,3 +73,21 @@ fn a_script_that_names_a_sound_with_its_path_is_the_persons_own_word() {
     assert_eq!(files_in(&home.path("made")), ["samples/Voice.wav", "song.hum"]);
     home.hum(&["render", "made", "-o", "a.wav"]).well();
 }
+
+#[test]
+fn a_save_through_a_linked_sounds_folder_warns_by_the_folders_of_the_settings_and_not_by_that_of_the_script() {
+    let home = Home::new();
+    home.write("Voice.wav", tone());
+    home.write("song.hum.txt", "@sample_load files=[\"Voice.wav\"]\n");
+    for folder in ["disk", "made", "config/hum"] {
+        std::fs::create_dir_all(home.path(folder)).unwrap();
+    }
+    std::os::unix::fs::symlink(home.path("disk"), home.path("made/samples")).unwrap();
+    let save = || home.hum(&["run", "song.hum.txt", "--save", "made"]).well();
+    let told = save();
+    assert!(told.contains("made/samples\" is a link to ") && told.contains("on the files screen once"), "{told}");
+    assert!(home.hum(&["call", "song_read", "--song", "made"]).err.contains("1 sound file was not read"));
+    home.write("config/hum/settings", format!("folder = {}\n", home.path("disk").display()));
+    assert!(!save().contains("a link to"));
+    home.hum(&["call", "song_read", "--song", "made"]).well();
+}

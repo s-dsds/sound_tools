@@ -6,8 +6,9 @@
 //! files are set aside: they get names under which nothing can be read, and the file of the song goes on saying what it
 //! said.
 
-use super::fence::{in_samples, is_inside, own_folders, real};
+use super::fence::{in_open, is_inside, own_folders, real};
 use super::places::SESSION;
+use super::sounds_folder;
 use crate::deed::sampler;
 use crate::Workspace;
 use hum_song::{sample_path, set_aside, was_aside, Song};
@@ -17,12 +18,30 @@ use std::sync::Arc;
 /// Whether a song in this file is followed to that sound. What Hum saves lies in the song's own folders; only when a
 /// window was lost and the disk was full, a song may lie where its session kept its sounds.
 pub(crate) fn follows(ws: &Workspace, song: &Path, sound: &Path) -> bool {
+    is_followed(&ws.places.samples, song, sound)
+}
+
+/// The same for a person who uses these folders.
+fn is_followed(used: &[PathBuf], song: &Path, sound: &Path) -> bool {
     let home = song.parent().and_then(real);
     let in_session = || {
         let inside = home.as_ref().zip(real(sound)).and_then(|(home, sound)| sound.strip_prefix(home).ok().map(Path::to_owned));
         inside.is_some_and(|inside| inside.iter().next().is_some_and(|first| first.to_string_lossy().starts_with(SESSION)))
     };
-    own_folders(song).iter().any(|own| is_inside(sound, own)) || in_samples(ws, sound) || in_session()
+    own_folders(song).iter().any(|own| is_inside(sound, own)) || in_open(used, sound) || in_session()
+}
+
+/// The folder for sounds of the open song, saved in this file, and where it leads, if the song has sounds there and is
+/// not followed to them when it is opened the next time.
+pub(crate) fn led_away(ws: &Workspace, path: &Path) -> Option<(PathBuf, PathBuf)> {
+    let (sounds, song) = (sounds_folder(path), ws.song());
+    let used = ws.places.used.as_ref().unwrap_or(&ws.places.samples);
+    if is_followed(used, path, &sounds) {
+        return None;
+    }
+    let samples = song.samples.iter().map(|sample| sample_path(&sample.file, ws.folder().unwrap_or(Path::new(""))));
+    let has_some = samples.chain(sampler::files(song)).any(|file| file.starts_with(&sounds));
+    real(&sounds).filter(|_| has_some).map(|there| (sounds, there))
 }
 
 /// Gives the files other names for which `change` has one, in samples and samplers. `folder` is the song's.

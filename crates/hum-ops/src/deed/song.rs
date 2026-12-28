@@ -155,6 +155,8 @@ pub(crate) struct Saved {
     pub outside: Vec<String>,
     /// Of sounds that were not read when the song was opened, and are named as before.
     pub left_out: Vec<String>,
+    /// The folder of its sounds and where that leads, if the next opening will not follow it.
+    pub led_away: Option<(PathBuf, PathBuf)>,
 }
 
 impl Saved {
@@ -181,7 +183,16 @@ impl Saved {
             let what = if self.left_out.len() == 1 { "this sound lies elsewhere and was" } else { "these sounds lie elsewhere and were" };
             line += &format!("; {what} not copied: {}", self.left_out.join(", "));
         }
-        line + "."
+        line += ".";
+        if let Some((folder, there)) = &self.led_away {
+            line += &format!(
+                " The sounds folder \"{}\" is a link to \"{}\", and when the song is opened again Hum does not follow it there, so its sounds \
+                 will be silent: make it a real folder, or load a sound from the place it leads to on the files screen once, so that it is a \
+                 folder you use.",
+                shown(folder), shown(there)
+            );
+        }
+        line
     }
 }
 
@@ -221,8 +232,9 @@ pub(crate) fn save(ws: &mut Workspace, path: Option<&Path>) -> Result<Saved, Str
     pool::settled(ws);
     ws.mark_saved();
     remember(ws);
+    let led_away = elsewhere::led_away(ws, &path);
     let Written { moved, missing, kept, outside, left_out, kept_back, .. } = written;
-    Ok(Saved { path, copied: moved.len(), missing, kept, outside, left_out, kept_back })
+    Ok(Saved { path, copied: moved.len(), missing, kept, outside, left_out, kept_back, led_away })
 }
 
 /// What came along with a song that was written.

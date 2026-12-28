@@ -145,6 +145,38 @@ fn links_in_a_song_that_lead_elsewhere_are_not_followed() {
 }
 
 #[test]
+fn a_save_through_a_linked_sounds_folder_says_that_the_next_opening_does_not_follow_it() {
+    let folder = Folder::new();
+    let mut ws = workspace(&folder);
+    let kick = tone(&folder, "sounds/Kick.wav");
+    for name in ["real", "linked", "used"] {
+        fs::create_dir_all(folder.join(name)).unwrap();
+    }
+    for (name, place) in [("linked", "disk"), ("used", "sounds/disk")] {
+        fs::create_dir_all(folder.join(place)).unwrap();
+        symlink(folder.join(place), folder.join(name).join("samples")).unwrap();
+    }
+    let told = format!(
+        ". The sounds folder \"{}\" is a link to \"{}\", and when the song is opened again Hum does not follow it there, so its sounds will be \
+         silent: make it a real folder, or load a sound from the place it leads to on the files screen once, so that it is a folder you use.",
+        folder.join("linked/samples").display(), folder.join("disk").canonicalize().unwrap().display()
+    );
+    for (name, is_told) in [("real", false), ("linked", true), ("used", false)] {
+        person(&mut ws, Deed::NewSong);
+        person(&mut ws, Deed::ImportSound { path: kick.clone(), raw: None, replace: None, place: None });
+        let song = folder.join(name).join("song.hum");
+        let line = person(&mut ws, Deed::SaveSong(Some(song.clone())));
+        assert_eq!((line.ends_with(&told), line.contains("a link to")), (is_told, is_told), "{line}");
+        // From now on new sounds go there at once, and the save has nothing to copy.
+        person(&mut ws, Deed::ImportSound { path: tone(&folder, "Two.wav"), raw: None, replace: None, place: None });
+        let line = person(&mut ws, Deed::SaveSong(None));
+        assert_eq!((line.ends_with(&told), line.contains("copied")), (is_told, false), "{line}");
+        assert_eq!(open(&mut ws, song).contains("2 sound files were not read"), is_told, "what was said is what happens");
+        assert!(!person(&mut ws, Deed::SaveSong(None)).contains("a link to"), "no sound of the song is there any more");
+    }
+}
+
+#[test]
 fn a_song_whose_folder_was_copied_plays_the_sounds_of_the_copy() {
     let folder = Folder::new();
     let mut ws = workspace(&folder);

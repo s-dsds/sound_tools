@@ -154,7 +154,9 @@ impl Drop for Scratch {
 /// ended, so it lies in a folder of this process, that lives as long as the answer.
 pub fn settle_places(ws: &mut Workspace, base: &Path) -> Result<Scratch, Stop> {
     let base = whole(base)?;
-    Ok(settle(ws, vec![base.clone()], Some(base)))
+    let sounds = settle(ws, vec![base.clone()], Some(base));
+    ws.places.used = Some(Settings::load(&Settings::path()).folders);
+    Ok(sounds)
 }
 
 /// The same for the window, where the folder that Hum was started in means nothing: it is mostly the user's home, and
@@ -181,7 +183,8 @@ fn free_folder(cache: &Path, name: &str) -> PathBuf {
 /// Opens a song and tells on standard error what is missing in it. It is followed to sounds in the folders of the settings, as
 /// in the window, and not in the one that the command was called in: that is mostly the user's home.
 pub fn open(ws: &mut Workspace, song: &Path) -> Result<(), Stop> {
-    let base = std::mem::replace(&mut ws.places.samples, Settings::load(&Settings::path()).folders);
+    let used = ws.places.used.clone().unwrap_or_default();
+    let base = std::mem::replace(&mut ws.places.samples, used);
     let said = perform(ws, Deed::OpenSong(song.to_owned()), &mut |_| true);
     ws.places.samples = base;
     let said = said?;

@@ -14,6 +14,9 @@ pub struct Places {
     /// Folders with sound files: `sample_find` searches them, and `sample_load` takes files from them, and from the
     /// open song. The root folder in this list allows everything. Songs that are opened are followed to sounds there too.
     pub samples: Vec<PathBuf>,
+    /// The folders that the person uses, by which a song is opened the next time, if `samples` holds others: a command has
+    /// there the folder that it was called in.
+    pub used: Option<Vec<PathBuf>>,
     /// Where paths of songs and renders begin that are not absolute, while the open song has no folder yet.
     pub songs: Option<PathBuf>,
     /// The file that the open song is going to have: whoever runs a script says at its start where it is saved in the
