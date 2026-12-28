@@ -132,12 +132,14 @@ fn uses(song: &Song, id: SampleId, folder: Option<&std::path::Path>) -> String {
 }
 
 fn slice_lines(song: &Song, sample: &Sample, sound: &Sound) -> Vec<String> {
-    let starts = starts(sample);
+    // The song may be older than the file, or written by somebody who guessed: a mark may lie behind the end.
+    let long = sample.frames.min(sound.frames() as u64);
+    let starts: Vec<u64> = starts(sample).into_iter().map(|start| start.min(long)).collect();
     let beats = own_beats(sound.duration(), song.tempo(), bar(song));
     let mut lines = vec![format!("slices    {}; \"beat\" counts in the sample's own {} beats", starts.len(), round(beats))];
-    let ends = starts.iter().skip(1).copied().chain([sample.frames]);
+    let ends = starts.iter().skip(1).copied().chain([long]);
     for ((&start, end), number) in starts.iter().zip(ends).zip(1..).take(LISTED) {
-        let piece: Vec<Vec<f32>> = sound.channels.iter().map(|channel| channel[start as usize..(end as usize).min(channel.len())].to_vec()).collect();
+        let piece: Vec<Vec<f32>> = sound.channels.iter().map(|channel| channel[start as usize..end as usize].to_vec()).collect();
         let peak = piece.iter().flatten().fold(0.0f32, |peak, v| peak.max(v.abs()));
         let at = start as f64 / sample.frames.max(1) as f64 * beats;
         lines.push(format!(
@@ -171,7 +173,7 @@ fn character(piece: &[Vec<f32>], rate: f64) -> &'static str {
 fn slice_marks(sample: &Sample, columns: u64) -> String {
     let mut line = vec![' '; columns as usize];
     for (start, number) in starts(sample).into_iter().zip(1u32..) {
-        let column = (start * columns / sample.frames.max(1)) as usize;
+        let column = (start.min(sample.frames) * columns / sample.frames.max(1)) as usize;
         if let Some(mark) = line.get_mut(column) {
             *mark = char::from_digit(number % 10, 10).unwrap_or('|');
         }

@@ -494,3 +494,12 @@ fn random_arguments_are_answered_and_never_break_anything() {
         }
     }
 }
+
+#[test]
+fn a_sample_with_slices_behind_its_end_can_be_read() {
+    let folder = Folder::new();
+    let mut ws = with_break(&folder);
+    call(&mut ws, "song_build", json!({"text": format!("sample Break slices=100,99999999,{}", u64::MAX)}));
+    let text = call(&mut ws, "sample_read", json!({"sample": "Break", "picture": true}));
+    assert!(text.contains("slices    4;"), "{text}");
+}

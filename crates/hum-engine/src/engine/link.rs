@@ -15,7 +15,11 @@ impl Link for Engine {
 
     fn capture(&mut self, song: &mut Song) {
         self.settle();
-        self.rack.capture(song);
+        self.rack.capture(song, &mut self.world.news);
+    }
+
+    fn not_captured(&self) -> Vec<MachineId> {
+        self.rack.not_captured()
     }
 
     fn plugins(&self) -> Vec<PluginChoice> {

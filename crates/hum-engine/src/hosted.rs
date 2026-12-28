@@ -29,12 +29,18 @@ pub(crate) struct Hosted {
     state: Option<Blob>,
     /// Its state when it was made, for a song in which it has none.
     first: Option<Blob>,
-    /// Its state has to be asked for at the next capture: it says that it changed, or the song never had one.
+    /// Its state has to be asked for at the next capture: it says that it or a value changed, or the song never had one.
     dirty: bool,
+    /// It could not save its state when it was asked last, and is asked again.
+    pub keeps_back: bool,
     /// Values that came from here or from the plugin's own window, so that nothing is sent back to where it came from.
     known: HashMap<u32, f64>,
     /// Those of them that the audio thread may not have passed on yet: value, and the number of the order.
     under_way: HashMap<u32, (f64, u64)>,
+    /// Values that were sent while it was away for a restart, in that order: they may have come to an empty place.
+    missed: Vec<(u32, f64)>,
+    /// What it said while a state was loaded and has not been looked at yet.
+    put_off: Vec<Notice>,
 }
 
 /// Values this close are the same: plugins keep them in single precision, or as a share of their range.
@@ -62,8 +68,11 @@ impl Hosted {
             state: machine.state.clone().or_else(|| first.clone()),
             first,
             dirty: false,
+            keeps_back: false,
             known: HashMap::new(),
             under_way: HashMap::new(),
+            missed: Vec::new(),
+            put_off: Vec::new(),
         };
         // Before the first block these take effect at once.
         for (id, value) in hosted.differing(machine) {
@@ -71,6 +80,8 @@ impl Hosted {
             hosted.known.insert(id, value);
         }
         hosted.forget_news();
+        // All of it is read when it is activated.
+        hosted.put_off.clear();
         hosted.dirty = machine.state.is_none();
         let processor = hosted.plugin.activate(with.sample_rate, with.max_frames).map_err(|error| error.to_string())?;
         let device = hosted.device(processor, with.max_frames);
@@ -87,10 +98,14 @@ impl Hosted {
         (self.plugin.audio_inputs().len() as u16, self.plugin.audio_outputs().len() as u16)
     }
 
-    /// What the plugin says because of something that was done to it from here is no news.
+    /// What the plugin says of its values and its state because it was given them from here is no news. All else is, such
+    /// as that it wants to be restarted, and it is not going to say so twice.
     fn forget_news(&mut self) {
-        self.plugin.poll();
-        self.dirty = false;
+        let echo = |notice: &Notice| {
+            matches!(notice, Notice::Param { change: ParamChange::Value(_), .. } | Notice::ParamsRescanned { .. } | Notice::StateDirty)
+        };
+        self.put_off.extend(self.plugin.poll().into_iter().filter(|notice| !echo(notice)));
+        (self.dirty, self.keeps_back) = (false, false);
     }
 
     /// The values of the song that the plugin does not have. Only those it can be given.
@@ -132,8 +147,13 @@ impl Hosted {
     /// their way would arrive all the same, so the plugin's values for them are returned, to be sent after them.
     fn start_over(&mut self, obeyed: u64) -> Vec<(u32, f64)> {
         self.known.clear();
+        self.missed.clear();
         let late = std::mem::take(&mut self.under_way).into_iter().filter(|(_, (_, order))| *order > obeyed);
         late.filter_map(|(id, _)| Some((id, self.plugin.param_value(id)?))).collect()
+    }
+
+    fn is_read_only(&self, id: u32) -> bool {
+        self.plugin.param(id).is_some_and(|info| info.flags.read_only)
     }
 
     /// Whether a value that the song has now is news to the plugin.
@@ -146,10 +166,32 @@ impl Hosted {
     pub fn sent(&mut self, id: u32, value: f64, order: u64) {
         self.known.insert(id, value);
         self.under_way.insert(id, (value, order));
+        if self.restarting {
+            self.has_come(id);
+            self.missed.push((id, value));
+        }
+    }
+
+    fn has_come(&mut self, id: u32) {
+        self.missed.retain(|(missed, _)| *missed != id);
+    }
+
+    /// It is back from its restart. Returns the values that it missed. Only those from meanwhile: the one that made it want
+    /// a restart is not to do so again.
+    pub fn is_back(&mut self) -> Vec<(u32, f64)> {
+        self.restarting = false;
+        std::mem::take(&mut self.missed)
+    }
+
+    /// The value that a parameter is going to have, if the plugin does not have it yet.
+    fn coming(&self, id: u32, obeyed: u64) -> Option<f64> {
+        let under_way = self.under_way.get(&id).filter(|(_, order)| *order > obeyed).map(|(value, _)| *value);
+        under_way.or_else(|| self.missed.iter().find(|(missed, _)| *missed == id).map(|(_, value)| *value))
     }
 
     /// The song moves this parameter from the value on that was sent last.
     pub fn is_moved(&mut self, id: u32) {
+        self.has_come(id);
         self.under_way.remove(&id);
     }
 
@@ -157,9 +199,13 @@ impl Hosted {
     pub fn poll(&mut self, windows: &mut Windows, news: &mut Vec<Happened>) -> bool {
         let mut restart = false;
         let (mut state, mut shape) = (false, false);
-        for notice in self.plugin.poll() {
+        let mut notices = std::mem::take(&mut self.put_off);
+        notices.append(&mut self.plugin.poll());
+        for notice in notices {
             windows.hear(self.id, &mut self.plugin, &notice);
             match notice {
+                // A meter: the song has no use for where it stands.
+                Notice::Param { id, .. } if self.is_read_only(id) => {}
                 Notice::Param { id, change } => {
                     let target = ParamTarget { machine: self.id, param: id };
                     news.push(match change {
@@ -167,13 +213,17 @@ impl Hosted {
                         ParamChange::End => Happened::ParamHeld { target, held: false },
                         ParamChange::Value(plain) => {
                             self.known.insert(id, plain);
+                            self.has_come(id);
                             self.under_way.remove(&id);
+                            // More than the value may have changed, and not every plugin says so.
+                            self.dirty = true;
                             Happened::ParamMoved { target, plain }
                         }
                     });
                 }
                 Notice::ParamsRescanned { values, infos, all, .. } => {
                     if values {
+                        self.dirty = true;
                         self.known.clear();
                     }
                     shape |= infos || all;
@@ -197,20 +247,24 @@ impl Hosted {
     }
 
     /// The machine as the plugin has it now, or None if the song has it like that already. Parameters in `moved` are
-    /// moved by the song itself: their value of the moment is not kept, but the one they start from. `obeyed` is the
-    /// number of the last order that the audio thread has carried out.
+    /// moved by the song itself: their value of the moment is not kept, but the one they start from. Nor is that of a
+    /// meter. `obeyed` is the number of the last order that the audio thread has carried out.
     pub fn captured(&mut self, machine: &Machine, moved: &HashSet<ParamTarget>, obeyed: u64) -> Option<Machine> {
         self.under_way.retain(|_, (_, order)| *order > obeyed);
-        if std::mem::take(&mut self.dirty) {
-            self.state = self.plugin.save_state().ok().map(Blob::from_bytes).or(self.state.take());
+        if self.dirty && self.plugin.has_state() {
+            // After an error it stays due, and the state from before is better than none.
+            let saved = self.plugin.save_state();
+            (self.dirty, self.keeps_back) = (saved.is_err(), saved.is_err());
+            self.state = saved.ok().map(Blob::from_bytes).or(self.state.take());
         }
         let mut now = params(&self.plugin);
         for param in &mut now {
             let before = machine.param(param.id);
             let is_moved = moved.contains(&ParamTarget { machine: machine.id, param: param.id });
-            let value = self.under_way.get(&param.id).map_or(param.value, |(value, _)| *value);
+            let stays = is_moved || self.is_read_only(param.id);
+            let value = self.coming(param.id, obeyed).unwrap_or(param.value);
             param.value = match before {
-                Some(before) if is_moved || same(param.min, param.max, before.value, value) => before.value.clamp(param.min, param.max),
+                Some(before) if stays || same(param.min, param.max, before.value, value) => before.value.clamp(param.min, param.max),
                 _ => value,
             };
             if !is_moved {
@@ -228,7 +282,6 @@ impl Hosted {
 
     /// The value at this moment, with what is on its way there.
     pub fn value(&self, id: u32, obeyed: u64) -> Option<f64> {
-        let under_way = self.under_way.get(&id).filter(|(_, order)| *order > obeyed);
-        under_way.map(|(value, _)| *value).or_else(|| self.plugin.param_value(id))
+        self.coming(id, obeyed).or_else(|| self.plugin.param_value(id))
     }
 }

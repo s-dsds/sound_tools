@@ -13,6 +13,10 @@ pub const FIXTURE: &str = "test.fixture";
 const FILE: &str = "libplugin_fixture.so";
 pub const GAIN: u32 = 10;
 pub const VOICE: u32 = 20;
+/// Only to be read.
+pub const METER: u32 = 50;
+/// Its value makes the fixture do something, see `fixture_commands.rs` of plugin-host.
+pub const COMMAND: u32 = 99;
 /// Frames from what the fixture gets to what it makes of it.
 pub const LATE: usize = 32;
 /// The output of the fixture that is a tenth of the velocity while a note lasts.

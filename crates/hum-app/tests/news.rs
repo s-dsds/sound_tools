@@ -5,7 +5,7 @@ mod common;
 use common::{machine, Rig};
 use hum_link::Happened;
 use hum_screen::input::{Key, Mods};
-use hum_song::{MachineId, ParamTarget};
+use hum_song::{Blob, MachineId, ParamTarget};
 
 const LEVEL: ParamTarget = ParamTarget { machine: MachineId(5), param: 0 };
 const TONE: ParamTarget = ParamTarget { machine: MachineId(5), param: 1 };
@@ -89,12 +89,20 @@ fn a_move_that_changes_nothing_or_means_nothing_leaves_no_step() {
 fn a_sound_chosen_in_a_plugins_window_is_captured() {
     let mut rig = rig("capture");
     rig.engine();
+    rig.fake().states.insert(MachineId(5), Blob::from_bytes(vec![1]));
     hear(&mut rig, vec![Happened::StateChanged(MachineId(5))]);
     assert_eq!(rig.engine(), ["capture"]);
     assert_eq!(rig.app.workspace().undo_label(), Some("Sound of Bass"));
     rig.now += 1.0;
+    rig.fake().states.insert(MachineId(5), Blob::from_bytes(vec![2]));
     hear(&mut rig, vec![Happened::ShapeChanged(MachineId(5))]);
     assert_eq!(rig.app.workspace().undo_label(), Some("Parameters of Bass"));
+    // It says so again without a reason, as some do after an undo.
+    rig.app.workspace().undo();
+    rig.fake().states.insert(MachineId(5), Blob::from_bytes(vec![1]));
+    rig.now += 1.0;
+    hear(&mut rig, vec![Happened::StateChanged(MachineId(5))]);
+    assert_eq!(rig.app.workspace().redo_label(), Some("Parameters of Bass"));
 }
 
 #[test]

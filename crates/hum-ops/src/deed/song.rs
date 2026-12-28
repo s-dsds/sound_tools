@@ -124,6 +124,8 @@ pub(crate) struct Saved {
     pub missing: Vec<String>,
     /// Where the file is now that held more than was understood.
     pub kept: Option<PathBuf>,
+    /// Names of machines whose plugins could not save their sound.
+    pub kept_back: Vec<String>,
     /// Of samples whose files an assistant may not copy: the song goes on naming them where they are.
     pub outside: Vec<String>,
 }
@@ -139,6 +141,10 @@ impl Saved {
         }
         if !self.missing.is_empty() {
             line += &format!("; the sound files of these samples are missing: {}", self.missing.join(", "));
+        }
+        if !self.kept_back.is_empty() {
+            let names = self.kept_back.join(", ");
+            line += &format!("; the plugins of these machines could not save their sound, so the file has the one from before: {names}");
         }
         if !self.outside.is_empty() {
             line += &format!("; these samples were not copied, for assistants may not read their files: {}", self.outside.join(", "));
@@ -172,6 +178,8 @@ pub(crate) fn save(ws: &mut Workspace, path: Option<&Path>) -> Result<Saved, Str
     let folder = path.parent().ok_or("A song needs a folder to be in.")?.to_owned();
     std::fs::create_dir_all(&folder).map_err(|error| format!("Cannot make the folder \"{}\": {error}.", folder.display()))?;
     ws.capture_quietly();
+    let not_captured = ws.link().not_captured();
+    let kept_back = not_captured.iter().filter_map(|id| ws.song().machine(*id)).map(|machine| machine.name.clone()).collect();
 
     let mut song = Song::clone(ws.song());
     let sounds = sounds_folder(&path);
@@ -230,7 +238,7 @@ pub(crate) fn save(ws: &mut Workspace, path: Option<&Path>) -> Result<Saved, Str
     pool::settled(ws);
     ws.mark_saved();
     remember(ws);
-    Ok(Saved { path, copied: moved.len(), missing, kept, outside })
+    Ok(Saved { path, copied: moved.len(), missing, kept, outside, kept_back })
 }
 
 /// Copies the file that is going to be written over, if it holds more than this Hum understood.
