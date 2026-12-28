@@ -263,6 +263,10 @@ pub(super) fn write(ws: &mut Workspace, path: &Path) -> Result<Written, String> 
     }
     let mut written = Written { base, moved, missing, kept: None, outside, kept_back };
     written.settle(&mut song)?;
+    if !written.moved.is_empty() {
+        // Before a song names them. What they were copied from may be deleted at any time after this.
+        pool::settle_folder(&sounds);
+    }
     written.kept = keep_unknown(ws, path)?;
     hum_song::save(&song, path).map_err(|error| sentence(&error.to_string()))?;
     Ok(written)
