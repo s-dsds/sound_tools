@@ -89,7 +89,7 @@ fn find_window(conn: &RustConnection, parent: Window, title: &[u8], depth: u32) 
 /// where it is whenever that window comes up under it, or another one that was over it goes. That is right,
 /// but it is not what the test says of the pointer.
 struct Rig {
-    window: ui_kit::baseview::Window,
+    window: ui_kit::Window,
     conn: RustConnection,
     root: Window,
     id: Window,

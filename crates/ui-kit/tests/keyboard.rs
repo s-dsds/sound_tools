@@ -105,7 +105,7 @@ static DISPLAY: Mutex<Option<RustConnection>> = Mutex::new(None);
 
 /// A window of ours, and the host's window around it, if it has one.
 struct Rig {
-    window: Option<ui_kit::baseview::Window>,
+    window: Option<ui_kit::Window>,
     conn: RustConnection,
     root: Window,
     host: Window,

@@ -269,3 +269,20 @@ fn a_pattern_without_columns_has_no_block() {
     let id = song.add_pattern("", 4, &[TrackSpec::values("")]).unwrap();
     assert_eq!(song.pattern(id).unwrap().all(), None);
 }
+
+#[test]
+fn no_pattern_gets_so_big_that_its_file_could_not_be_opened_again() {
+    let mut song = Song::new();
+    let wide = |columns| [(0..columns).fold(TrackSpec::values("Wide"), |track, _| track.value(MachineId(0), MASTER_TEMPO))];
+    let id = song.add_pattern("Most", 65_536, &wide(256)).unwrap();
+    assert!(song.add_column(id, 0, 256, ColumnSpec::Notes).unwrap_err().to_string().contains("257 columns"));
+    assert_eq!(song.pattern(id).unwrap().tracks[0].columns.len(), 256, "it is as it was");
+    assert!(song.add_pattern("More", 65_536, &wide(257)).is_err());
+    // Four of them are all that a song holds.
+    let one = song.patterns[0].clone();
+    song.patterns.extend([one.clone(), one.clone(), one]);
+    assert!(song.copy_pattern(id).unwrap_err().to_string().contains("together"));
+    assert!(song.add_pattern("One more", 1, &wide(1)).is_err());
+    song.edit_pattern(id, |pattern| pattern.resize(64)).unwrap();
+    song.copy_pattern(id).unwrap();
+}

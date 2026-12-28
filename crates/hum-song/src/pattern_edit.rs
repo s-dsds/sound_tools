@@ -3,6 +3,7 @@
 //!
 //! Rows, tracks and columns count from 0 here.
 
+use crate::room;
 use crate::{Column, Edit, EditError, Fx, MachineId, Note, NoteCell, NoteColumn, ParamCell, ParamColumn, ParamTarget};
 use crate::{Pattern, Shown, Track, MAX_ROWS, TOP_KEY};
 use serde::{Deserialize, Serialize};
@@ -422,6 +423,7 @@ impl Pattern {
     /// Cells beyond the new end are gone; new rows are empty.
     pub fn resize(&mut self, rows: u32) -> Edit {
         check_rows(rows)?;
+        room::check_size(&self.name, rows, room::columns(self)).map_err(EditError::BadValue)?;
         self.tracks.iter_mut().flat_map(|track| &mut track.columns).for_each(|column| column.resize(rows as usize));
         self.rows = rows;
         Ok(())
