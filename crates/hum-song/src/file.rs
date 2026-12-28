@@ -145,7 +145,10 @@ pub fn save(song: &Song, path: &Path) -> Result<(), FileError> {
             file.set_permissions(old.permissions())?;
         }
         file.sync_all()?;
-        std::fs::rename(&temporary, &target)
+        std::fs::rename(&temporary, &target)?;
+        // So that the new name is on the disk too. Where a file system cannot do that, the song is saved all the same.
+        let _ = target.parent().map_or(Ok(()), |folder| std::fs::File::open(folder).and_then(|folder| folder.sync_all()));
+        Ok(())
     })();
     written.map_err(|error| {
         // Nothing to be done if this fails too; the first error is the one to tell.
