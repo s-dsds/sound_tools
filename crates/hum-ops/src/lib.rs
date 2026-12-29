@@ -8,6 +8,7 @@
 //! * [`script`]: tool calls in a text file.
 
 mod deed;
+pub mod hand;
 pub mod measure;
 pub mod pool;
 pub mod script;

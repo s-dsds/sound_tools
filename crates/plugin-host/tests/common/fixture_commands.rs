@@ -37,5 +37,7 @@ pub const SAVE_SOUND_NOW: u32 = 19;
 pub const METER: u32 = 20;
 /// Its state cannot be saved until this is said again. It says that there is something to save only the first time.
 pub const NO_SAVE: u32 = 21;
+/// From then on it takes the beat of the song plus one for what comes in, or zero while the song stands still.
+pub const SOUND_BEAT: u32 = 23;
 /// It will not be activated any more.
 pub const STAY_DOWN: u32 = 22;

@@ -1,5 +1,6 @@
 //! Every command of the view with its keys: one table for the keyboard, the menu and the help screen.
 
+use crate::feel::Kind;
 use crate::fields::Stop;
 use hum_screen::input::{KeyEvent, Shortcut};
 use hum_ui::HelpLine;
@@ -75,6 +76,7 @@ pub enum Command {
     Ramp,
     RampEffect,
     Scale,
+    ByHand(Kind),
     Stretch,
     Shrink,
     // Playing.
@@ -210,6 +212,9 @@ pub const TABLE: &[Line] = &[
     line("Block", "Ramp the field under the cursor", C::Ramp, &["Alt+K"]),
     line("Block", "Ramp the effect's value", C::RampEffect, &["Alt+X"]),
     line("Block", "Scale or fade the volumes…", C::Scale, &["Alt+J"]),
+    line("Block", "Feel: played by hand…", C::ByHand(Kind::Feel), &["Alt+W"]),
+    line("Block", "Spread the chords…", C::ByHand(Kind::Spread), &["Alt+Shift+W"]),
+    line("Block", "Phrase: volumes that swell…", C::ByHand(Kind::Phrase), &["Alt+Y"]),
     line("Block", "Double the length", C::Stretch, &["Alt+F"]),
     line("Block", "Halve the length", C::Shrink, &["Alt+G"]),
     line("Playing", "Play the pattern", C::PlayPattern, &["F6"]),

@@ -227,6 +227,17 @@ fn a_tone_pad_buzzes_and_a_brake_pad_stops_the_tape() {
 }
 
 #[test]
+fn the_tape_stop_pad_played_from_rest_slows_down_and_is_not_silent_at_once() {
+    let mut rig = Rig::new(noise);
+    rig.run(10_000);
+    rig.engine.pad_on(9);
+    let first = rig.run(4800);
+    assert!(peak(&channel(&first, 0)) > 0.2, "{}", peak(&channel(&first, 0)));
+    let speed = rig.t().tape.speed;
+    assert!((speed - (-0.1f32 / 0.35).exp()).abs() < 0.01, "{speed} after a tenth of a second");
+}
+
+#[test]
 fn the_newest_pad_of_a_kind_wins_and_the_next_newest_takes_over() {
     let mut rig = Rig::new(noise);
     rig.run(1000);

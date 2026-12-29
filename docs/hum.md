@@ -13,7 +13,8 @@ assistant work on the open song is in [hum-assistants.md](hum-assistants.md).
 scripts/install.sh
 ```
 
-builds everything in release mode and puts the program in `~/.local/bin/hum` and the plugins in `~/.clap`. Other folders:
+builds everything in release mode and puts the program in `~/.local/bin/hum` and the plugins, 27 of them, in `~/.clap`.
+What each is for is told in the [README](../README.md#the-plugins-made-along-with-hum). Other folders:
 `BIN_DIR=... CLAP_DIR=... scripts/install.sh`. Only one half: `scripts/install.sh hum`, `scripts/install.sh plugins`.
 
 ## Start
@@ -118,8 +119,8 @@ In a small window the names in the top line get shorter and then go. Where there
 and the instrument, the line over the rows of the pattern editor shows them, as far as they fit.
 
 The key in the middle is C-5 here, as in the old trackers. Plugins' own windows usually write it C4: a key has there an
-octave number that is one lower. The sampler's keyboard shows the number of the key
-under the pointer as well, 60 for this one.
+octave number that is one lower. Drummer, Percussion, Piano, Glass, Stomp and Sweep write their keys as Hum does. The
+sampler's keyboard shows the number of the key under the pointer as well, 60 for this one.
 
 A new song has no machine yet: F4 and Insert add one, F2 and Enter make the first pattern for it. While the song plays,
 Follow (Ctrl+F) shows the pattern that plays; a pattern you choose yourself stays, and the line under the rows says which
@@ -148,10 +149,21 @@ one plays meanwhile.
 
 #### Notes that are played
 
-Notes that are typed sit on the grid, and one is as hard as the next. Three operations of the tool `pattern_edit` write
-into a pattern what a player does to it: `feel` (when and how hard each sixteenth comes, early or late), `spread` (the notes
-of a chord one after the other) and `phrase` (volumes that swell and fall back). They are not in the menu of the pattern
-editor: an [assistant](#assistants) uses them, or you do with [`hum call`](#hum-tools-hum-call) or in a [script](#hum-run):
+Notes that are typed sit on the grid, and one is as hard as the next. Three commands write into a pattern what a player
+does to it, in the marked block, or in the whole pattern if nothing is marked:
+
+| Key | |
+|---|---|
+| Alt+W | Feel: when and how hard each sixteenth comes, early or late |
+| Alt+Shift+W | Spread the chords: their notes one after the other |
+| Alt+Y | Phrase: volumes that swell to the middle of the rows and fall back |
+
+Each opens the same box; Tab goes to the next of the three. Up and Down go from line to line, Left and Right change the value,
+digits type it, and Enter does it. The numbers stay for the next time. If more than one is wanted, spread the chords first,
+then give the feel, then the phrase, each once: a second time adds to the first.
+
+An [assistant](#assistants) has them as operations of the tool `pattern_edit`, and so have you with
+[`hum call`](#hum-tools-hum-call) or in a [script](#hum-run):
 
 ```
 @pattern_edit pattern=Verse op=spread amount=12 columns=["Keys"]
@@ -173,6 +185,11 @@ If that row is not free, the note stays where it is, and the answer says how man
 Every machine is a box; the master is where the song ends. There are three kinds of cables: sound, notes and control. A
 control cable lets a parameter of one machine move a parameter of another, along a curve that you draw. The panel at the
 side shows what is selected: the parameters of a machine, or for a cable its settings and a picture of what passes.
+
+For a sound cable and for the master, "Level" in the panel says how loud it is: `3 s`, the loudness of the last three seconds in
+LUFS; `all`, the loudness of everything since play began (or since you selected it, if that was later); `true peak`, the highest
+point of the wave since then in dB; `sides`, the share of the sound from 200 Hz to 8 kHz that differs left and right (0 % is mono).
+"all" is missing when the window was too busy to get every bit of the sound.
 
 | Key | |
 |---|---|
@@ -262,6 +279,30 @@ removes it. The line at the bottom says the value while the point is held.
 | L, Shift+L | Loop the block or the clip; loop on or off |
 | K, J | Set a marker; go to the next one |
 
+#### The tempo
+
+A song has the tempo that is set on the song screen (F12), until something changes it:
+
+- **An envelope of the master's Tempo** in the arrangement (V, then the master and Tempo). A line between two points is a ramp,
+  straight in beats a minute over the beats; the shape Hold stays until the next point and jumps there. In a script or
+  for an assistant:
+
+  ```
+  @automation_write target=Master.Tempo points="b1=150 hold b33=150 b41=190 hold"
+  ```
+
+  This plays at 150, climbs to 190 from bar 33 to bar 41, and stays there. For a jump leave the ramp out: `b1=150 hold b33=190 hold`.
+- **A column for the master's Tempo** in a pattern (Ctrl+Shift+P), with a value where it changes.
+- **The command T** in an effect column: T20 to TFF set the tempo in hex (TAC is 172), T0x and T1x make it slower and faster
+  by x with each tick.
+
+Notes, envelopes, echoes and effects that follow the beat go along. Recordings and long samples do not: they keep their speed. The
+position in minutes and the length of a render count with the envelope, not with commands and columns inside of patterns.
+
+A pattern that is played or rendered alone has the tempo that is set, since it has no place in the song. Rendered from its
+clip in the arrangement (Shift+R) it has the tempo that the envelope has where the clip begins, from its first row to its
+last. An assistant that measures a pattern by its name hears it at the tempo where it first plays.
+
 ## MIDI keyboards
 
 Hum listens to every MIDI device, also to one that is plugged in later. The setup screen (F12 twice) lists them; Enter or a
@@ -289,9 +330,43 @@ does not need the sound card and does not wait for the time to pass. While it go
 is, and Esc gives it up. The whole song is offered its title as the name of the file; when the file is done, the last
 line says where it is.
 
+The tool `render` can also write the parts of a mix: `stems=machines` gives a file for everything that goes into the
+master, `stems=buses` one for each cable into the first machine of the chain before the master, before its effects. Where
+several cables lead into the master, both give the same files.
+
 To record what one machine or cable gives, select it on the machine screen and press Ctrl+Shift+R; the same keys stop.
 Leaving Hum, a new song and opening another one end a recording as well: it is a sample of the song then, and the usual
 question about changes that were not saved comes after it. An assistant cannot open another song while you record.
+
+## Mixing by numbers
+
+The tool `measure` renders the song, a part of it, a pattern or one machine without playing it, and says in numbers what
+would be heard. An [assistant](#assistants) uses it, and so can you, with [`hum call`](#hum-tools-hum-call):
+
+```sh
+hum call measure '{"each": "section"}' --song songs/dub
+hum call measure '{"from": "bar 17", "to": "bar 25", "each": "machine"}' --song songs/dub
+hum call measure '{"from": "bar 17", "to": "bar 25", "without": ["Desk.Colour On"]}' --song songs/dub
+```
+
+- **Loudness** in LUFS and **true peak** in dB, for the whole and over time, and **PLR**, the true peak minus the loudness: how
+  far the peaks stand out.
+- **Tilt**: by how many dB per octave the mix falls from the bass to the highs, and the band that stands out most from
+  that line. **Sides**: the share of the sound that differs left and right.
+- `each=machine` renders every machine alone as well: how loud it is, which two are in each other's way, and which room comes
+  back so quietly that it is hardly heard.
+- `without` renders the same bars again with the parameters you name at 0 or Off, and says how much new sound, distortion or
+  noise, they add. The song is not changed. Here `Desk` is the name of a machine in your song. Chance in an instrument
+  counts as new sound too.
+
+The guide to mixing has a table of what these numbers should be for each style, how the machines are wired for a clean
+mix, and what to do when a number is off:
+
+```sh
+hum call guide '{"topic": "mixing"}'
+```
+
+Its aims were measured and reckoned, not listened to.
 
 ## Assistants
 
@@ -391,7 +466,9 @@ What an assistant's program starts to reach the Hum that is running. You never s
 
 ## What is not there yet
 
-- **Nobody has heard it.** Sound has only been played into the `null` device, and as silence into the default output.
+- **Playing live is hardly tried.** While Hum was built, sound was only played into the `null` device, and as silence into
+  the default output. The first fourteen demo songs have been heard since, as files. The newer plugins and songs, the
+  feels and the aims in the guide to mixing are made by measurement alone.
 - **Real-time priority** for the audio thread is asked for the plain way only, which works where your user has an
   `rtprio` limit (`/etc/security/limits.d`). Desktop systems also grant it through RealtimeKit; Hum does not ask there.
   Without either, sound may drop out when the computer is busy.

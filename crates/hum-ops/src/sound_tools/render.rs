@@ -9,13 +9,13 @@ use super::{cut, names};
 use crate::deed::render::{new_sample, point_name, render_song, sound_of};
 use crate::deed::sampler;
 use crate::deed::sounds::put;
-use crate::measure::parts::alone;
+use crate::measure::parts::{alone, cable_alone};
 use crate::measure::{words, Report};
 use crate::pool::{self, fence};
 use crate::toolbox::{Effect, Reply, Tool};
 use crate::{RenderWhat, Workspace};
 use hum_link::Point;
-use hum_song::{CableId, CableKind, Column, Note, SampleId, Song};
+use hum_song::{Cable, CableId, CableKind, Column, MachineId, Note, SampleId, Song};
 use sample_kit::wav::WavFormat;
 use sample_ops::slices::{at_grid, at_hits, find_hits, mark};
 use sample_ops::{edit, rate, Channels, Sound};
@@ -33,8 +33,8 @@ pub(super) fn tool() -> Tool {
     let mut add = |name: &str, value: Value| _ = all.insert(name.into(), value);
     add("file", json!({"type": "string", "description": "Name of the WAV file; without one it is called after what is rendered"}));
     add("format", json!({"type": "string", "enum": ["wav24", "wav32f", "wav16"], "default": "wav24"}));
-    add("stems", json!({"type": "string", "enum": ["none", "machines"], "default": "none",
-        "description": "machines: a file for everything that goes into the master, as loud as in the mix, for mixing elsewhere"}));
+    add("stems", json!({"type": "string", "enum": ["none", "machines", "buses"], "default": "none",
+        "description": "machines: a file for everything that goes into the master, as loud as in the mix. buses: the same for what goes into the first machine of the chain before the master (the Desk), before its effects"}));
     add("overwrite", json!({"type": "boolean", "default": false, "description": "Write over a file, or give an old sample the new sound"}));
     add("loop", json!({"type": "boolean", "default": false, "description": "Lay the tail over the start, so that it loops without a gap"}));
     add("to_sample", json!({"type": "string", "description": "Make a sample of the song with this name instead of a file"}));
@@ -93,6 +93,7 @@ fn numbers(listen: &Listen, sound: &Sound) -> String {
     lines.extend(listen.note.clone());
     if !report.is_silent() {
         lines.extend([report.loudness_line(), report.balance_line()]);
+        lines.extend(report.tilt_line());
     }
     let mut faults = report.faults();
     faults.extend(report.too_loud(&|seconds| listen.place(seconds)));
@@ -199,9 +200,9 @@ fn file(ws: &mut Workspace, listen: &Listen, args: &Args, overwrite: bool, loope
         Some("wav16") => WavFormat::Int16,
         _ => WavFormat::Int24,
     };
-    let stems = args.word("stems", &["none", "machines"])? == Some("machines");
-    if stems && listen.point != Point::Master {
-        return Err("Stems are what goes into the master: leave \"at\" out.".to_owned());
+    let stems = args.word("stems", &["none", "machines", "buses"])?.filter(|stems| *stems != "none");
+    if stems.is_some() && listen.point != Point::Master {
+        return Err("Stems are the parts of the whole mix: leave \"at\" out.".to_owned());
     }
     let renders = renders(ws)?;
     fence::check_renders(ws, &renders)?;
@@ -213,9 +214,12 @@ fn file(ws: &mut Workspace, listen: &Listen, args: &Args, overwrite: bool, loope
     let mut parts = hum_song::Song::clone(&listen.song);
     parts.solo_to_mutes();
     let mut wanted: Vec<(PathBuf, Option<(CableId, String)>)> = vec![(base.clone(), None)];
-    if stems {
+    let mut before_desk = false;
+    if let Some(which) = stems {
+        let meeting = if which == "buses" { meeting(&parts) } else { parts.master_id() };
+        before_desk = meeting != parts.master_id();
         let stem = base.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
-        wanted.extend(into_master(&parts).into_iter().map(|(cable, name)| {
+        wanted.extend(ways_into(&parts, meeting).into_iter().map(|(cable, name)| {
             (base.with_file_name(format!("{stem} - {}.wav", pool::plain_name(&name))), Some((cable, name)))
         }));
     }
@@ -237,7 +241,8 @@ fn file(ws: &mut Workspace, listen: &Listen, args: &Args, overwrite: bool, loope
             None => listen.sound(ws)?,
             Some((cable, _)) => {
                 let from = listen.song.cable(*cable).map(|cable| cable.from).ok_or("The cable is gone.")?;
-                let small = Arc::new(alone(&parts, from));
+                // Before the desk its cable has to stay, though the desk goes.
+                let small = Arc::new(if before_desk { cable_alone(&parts, *cable) } else { alone(&parts, from) });
                 let what = match listen.is_pattern() {
                     true => listen.what.clone(),
                     false => RenderWhat::Range { from: listen.from, to: listen.to },
@@ -302,9 +307,26 @@ impl Drop for Set {
     }
 }
 
-/// The sound cables into the master that are on, with a name for each.
-fn into_master(song: &Song) -> Vec<(CableId, String)> {
-    let cables = song.cables_into(song.master_id()).filter(|cable| !cable.muted && song.machine(cable.from).is_some_and(|from| !from.muted));
+/// Where the buses of a song meet: the master, or the machine that stands alone before it, or alone before that one.
+fn meeting(song: &Song) -> MachineId {
+    let mut here = song.master_id();
+    for _ in 0..song.machines.len() {
+        match &ways_into(song, here)[..] {
+            [(cable, _)] => {
+                let from = song.cable(*cable).map(|cable| cable.from).filter(|from| !ways_into(song, *from).is_empty());
+                let Some(from) = from else { break };
+                here = from;
+            }
+            _ => break,
+        }
+    }
+    here
+}
+
+/// The sound cables into the first input of a machine that are on, with a name for each. A key at its other inputs is not heard.
+fn ways_into(song: &Song, machine: MachineId) -> Vec<(CableId, String)> {
+    let heard = |cable: &&Cable| matches!(cable.kind, CableKind::Audio { to_port: 0, .. });
+    let cables = song.cables_into(machine).filter(heard).filter(|cable| !cable.muted && song.machine(cable.from).is_some_and(|from| !from.muted));
     let ports = cables.filter_map(|cable| match cable.kind {
         CableKind::Audio { from_port, .. } => Some((cable.id, Point::Machine { machine: cable.from, port: from_port })),
         _ => None,

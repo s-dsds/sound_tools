@@ -17,6 +17,8 @@ pub const TICK: usize = 32;
 const REVIEW: u8 = 8;
 /// Milliseconds a voice takes to go when it is cut.
 const CUT_MS: f32 = 6.0;
+/// Turns of its own wave that something heard takes to rise at least.
+const RISE: f64 = 1.0 / std::f64::consts::TAU;
 /// Milliseconds a vibrato takes to come in.
 const VIBRATO_MS: f32 = 450.0;
 /// Most an operator bends another, in radians.
@@ -389,7 +391,13 @@ impl Voice {
             o.top = p.level * bend * self.velocity.powf(p.velocity) * gain(scaled.min(24.0));
             // At 60 % the times halve in 1.4 octaves.
             let slower = (-octaves * p.rate * 1.2).exp2();
-            let s = p.shape;
+            let mut s = p.shape;
+            if !algorithm.bends(n) {
+                // What is heard rises for a sixth of its own turn at least: on a low sine a faster rise is a click.
+                let key = 440.0 * f64::from((f32::from(self.note.key) - 69.0) / 12.0).exp2();
+                let hz = if p.fixed { p.factor } else { p.factor * key };
+                s.attack = s.attack.max((1000.0 * RISE / hz.max(20.0)) as f32);
+            }
             o.shape = Some(Shape { decay1: s.decay1 * slower, decay2: s.decay2 * slower, release: s.release * slower, ..s });
         }
     }

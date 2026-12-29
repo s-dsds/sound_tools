@@ -6,6 +6,7 @@
 //!
 //! [`Clean`] bends with the same curves at eight times the rate, which leaves next to nothing of it.
 
+use crate::osc::SPAN;
 use dsp_kit::clip::Curve;
 use dsp_kit::fine_clip::FineClip;
 use dsp_kit::oversample::{ratio_for, Oversampler};
@@ -128,8 +129,10 @@ pub struct Clean {
 }
 
 impl Clean {
-    /// Samples of `rate` from input to output, rounded up.
-    pub const LATENCY: usize = Oversampler::LATENCY + 1;
+    /// Samples of `rate` from input to output: less than half a sample more than this,
+    pub const WHOLE: usize = Oversampler::LATENCY;
+    /// and rounded up.
+    pub const LATENCY: usize = Self::WHOLE + 1;
 
     /// `rate` is the one the samples come at.
     pub fn new(rate: f64) -> Self {
@@ -182,6 +185,70 @@ impl Clean {
     /// Starts from silence the next time it runs.
     pub fn reset(&mut self) {
         self.running = false;
+    }
+}
+
+/// From one quality to the other without a step: both run for a while, the new one unheard until it is in
+/// motion, and then they change places.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Change {
+    clean: bool,
+    /// Samples until it is over, and those of them in which the two change places.
+    left: usize,
+    fade: usize,
+}
+
+impl Change {
+    /// Seconds.
+    const FADE: f64 = 0.005;
+    /// Samples the new one gets to come into motion: twice the clean one's delay, for its filters ring as
+    /// long after a beginning as before it, and some more.
+    const WARM: usize = 3 * Clean::LATENCY;
+
+    /// Whether [`Clean`] is to run, at `rate`; `now` if nothing sounds yet.
+    pub fn aim(&mut self, clean: bool, rate: f64, now: bool) {
+        if now {
+            *self = Self { clean, left: 0, fade: (Self::FADE * rate) as usize };
+        } else if clean != self.clean {
+            // On the way already: back from where it is, for both are in motion.
+            self.left = if self.left > 0 { self.fade - self.left.min(self.fade) } else { self.fade + Self::WARM };
+            self.clean = clean;
+        }
+    }
+
+    /// Whether [`Clean`] has a part in what is heard.
+    pub fn is_clean(&self) -> bool {
+        self.clean || self.left > 0
+    }
+
+    /// One channel. All get the same number of samples before [`Change::advance`].
+    pub fn run(&self, c: &Setting, drive: &mut Drive, clean: &mut Clean, x: &mut [f32]) {
+        if self.left == 0 {
+            if self.clean {
+                clean.run(c, x);
+            } else {
+                clean.reset();
+                drive.run(c, x);
+            }
+            return;
+        }
+        for (n, x) in x.chunks_mut(SPAN).enumerate() {
+            let mut other = [0.0; SPAN];
+            let other = &mut other[..x.len()];
+            other.copy_from_slice(x);
+            drive.run(c, x);
+            clean.run(c, other);
+            for (i, (x, clean)) in x.iter_mut().zip(other).enumerate() {
+                let old = self.left.saturating_sub(n * SPAN + i).min(self.fade) as f32 / self.fade.max(1) as f32;
+                let old = old * old * (3.0 - 2.0 * old);
+                let part = if self.clean { 1.0 - old } else { old };
+                *x += part * (*clean - *x);
+            }
+        }
+    }
+
+    pub fn advance(&mut self, samples: usize) {
+        self.left = self.left.saturating_sub(samples);
     }
 }
 

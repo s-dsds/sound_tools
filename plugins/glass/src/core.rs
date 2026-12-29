@@ -13,7 +13,7 @@ mod mailbox;
 
 use crate::params;
 use plugin_kit::{Edits, Latest, Params};
-use glass_engine::{Patch, PatchError, Telemetry};
+use glass_engine::{Engine, Patch, PatchError, Telemetry};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -38,6 +38,8 @@ pub struct Core {
     /// What the engine last reported. For meters see [`Core::take_peaks`].
     pub telemetry: Latest<Telemetry>,
     peaks: [AtomicU32; 2],
+    /// Frames, as at the rate that was activated last.
+    latency: AtomicU32,
     history: Mutex<history::History>,
     commands: Mutex<Vec<Command>>,
     library: Mutex<Arc<Vec<Sound>>>,
@@ -82,6 +84,7 @@ impl Core {
             edits: Edits::default(),
             telemetry: Latest::default(),
             peaks: [AtomicU32::new(0), AtomicU32::new(0)],
+            latency: AtomicU32::new(Engine::new(48_000.0).latency() as u32),
             history: Mutex::new(history::History::new(&patch, Some(SoundId::Factory(first)))),
             commands: Mutex::new(Vec::with_capacity(MAILBOX_LIMIT + 8)),
             library: Mutex::default(),
@@ -100,6 +103,16 @@ impl Core {
     }
 
     // ---- what the audio thread reports --------------------------------------------------------
+
+    /// Main thread: an engine was made for the audio thread. True if its latency is not what it was before.
+    pub fn activated(&self, engine: &Engine) -> bool {
+        let late = engine.latency() as u32;
+        self.latency.swap(late, Ordering::Relaxed) != late
+    }
+
+    pub fn latency(&self) -> u32 {
+        self.latency.load(Ordering::Relaxed)
+    }
 
     /// Audio thread: a new report from the engine.
     pub fn store_telemetry(&self, t: &Telemetry) {

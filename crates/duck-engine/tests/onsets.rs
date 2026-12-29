@@ -4,6 +4,7 @@ mod common;
 use common::*;
 use duck_engine::params::*;
 use duck_engine::Settings;
+use std::f64::consts::TAU;
 
 /// One band, so that a constant shows the gain.
 fn one() -> Settings {
@@ -67,6 +68,86 @@ fn sixteen_kicks_at_200_are_sixteen_ducks_also_with_hats_between() {
             println!("hats {hats:?}, hold {hold}: {} ducks, apart {:?}..{:?}", starts.len(), apart.iter().min(), apart.iter().max());
             assert_eq!(starts.len(), 16);
             assert!(apart.iter().all(|d| d.abs_diff(beat) <= 14), "{apart:?}");
+        }
+    }
+}
+
+/// Three tones, how soft they are, and how often they ducked when only the low band was listened to.
+const CHORDS: [([f64; 3], [(f64, u64); 2]); 6] = [
+    ([41.2, 61.9, 82.7], [(1.0, 23), (2.0, 18)]),
+    ([55.0, 65.6, 82.0], [(1.0, 19), (2.0, 8)]),
+    ([43.65, 87.6, 131.4], [(1.0, 7), (2.0, 14)]),
+    ([65.4, 98.0, 131.1], [(1.0, 4), (2.0, 8)]),
+    ([73.4, 87.3, 110.0], [(1.0, 10), (2.0, 9)]),
+    ([98.0, 123.5, 147.0], [(1.0, 1), (2.0, 1)]),
+];
+
+/// Twelve kicks of the drum machine, each sounding until the next begins.
+fn roll(name: &str, bpm: f64, beats: f64) -> (Vec<f32>, Vec<usize>) {
+    use stomp_engine::render::RenderNote;
+    let presets = stomp_engine::presets::factory();
+    let patch = &presets.iter().find(|p| p.patch.name == name).unwrap().patch;
+    let at = |i: usize| 0.5 + i as f64 * beats;
+    let note = |i| RenderNote { beat: at(i), beats: 0.95 * beats, key: 33, velocity: 1.0 };
+    let notes: Vec<_> = (0..12).map(note).collect();
+    let [left, _] = stomp_engine::render::render(patch, SR, &notes, bpm, at(12) * 60.0 / bpm + 0.6);
+    (left, (0..12).map(|i| (at(i) * 60.0 / bpm * SR).round() as usize).collect())
+}
+
+fn ducks(key: &[f32], s: &Settings) -> u64 {
+    let mut duck = duck_engine::Duck::new(SR);
+    run_with(&mut duck, s, &same(vec![0.0; key.len()]), Some(key), None, SR, 512);
+    u64::from(duck.telemetry().ducks)
+}
+
+#[test]
+fn every_kick_of_a_roll_is_a_duck_though_the_tail_before_it_still_sounds() {
+    for bpm in [140.0, 155.0, 170.0, 185.0, 200.0] {
+        for (name, beats) in [("1/8", 0.5), ("1/16", 0.25), ("1/32", 0.125)] {
+            let (key, at) = roll("Clean Club Kick", bpm, beats);
+            let found = ducks(&key, &Settings::default());
+            println!("{name} at {bpm}: {found} ducks");
+            // Shorter than Wait: every second one.
+            let apart = (at[1] - at[0]) as f64 / SR * 1000.0;
+            assert_eq!(found, if apart > 40.0 { 12 } else { 6 }, "{name} at {bpm}, {apart:.1} ms apart");
+        }
+    }
+}
+
+#[test]
+fn hats_over_the_tail_of_a_kick_are_no_kicks() {
+    let mut key = vec![0.0; 72_000];
+    // A long clean tail, and hats all over it.
+    put(&mut key, 4000, &kick(0.0, 1.0, SR));
+    (0..9).for_each(|i| put(&mut key, 4000 + 5000 * i, &hat(-9.0, i as u64, SR)));
+    assert_eq!(ducks(&key, &Settings::default()), 1);
+}
+
+#[test]
+fn a_held_low_chord_ducks_no_more_often_for_the_ear_that_hears_clicks() {
+    // Overtones up to 4 kHz, each a so many times weaker one than the one before.
+    for (keys, soft, before) in CHORDS.iter().flat_map(|(keys, each)| each.map(|(soft, n)| (keys, soft, n))) {
+        let wave = |f: f64, t: f64| -> f64 {
+            let tones = (1..).map(f64::from).take_while(|n| f * n < 4000.0);
+            tones.map(|n| (TAU * f * n * t).sin() / n.powf(soft)).sum()
+        };
+        let chord = |t: f64| 0.2 * (t / 0.3).min(1.0) * keys.iter().map(|f| wave(*f, t)).sum::<f64>();
+        let key: Vec<f32> = (0..144_000).map(|i| chord(f64::from(i) / SR) as f32).collect();
+        let found = ducks(&key, &Settings::default());
+        println!("{keys:?} {soft}: {found}, before {before}");
+        assert!(found <= before, "{keys:?} {soft}: {found}, before {before}");
+    }
+}
+
+#[test]
+fn no_drum_of_any_kit_ducks_twice() {
+    for kit in drum_synth::kits() {
+        for (name, sound) in &kit.sounds {
+            let hit = drum_synth::Hit { velocity: 1.0, tune: 0.0, vary: 0.0, seed: 3 };
+            let (hit, _) = drum_synth::render(sound, hit, SR, 1.0);
+            let mut key = vec![0.0; 48_000];
+            put(&mut key, 3000, &hit[..hit.len().min(45_000)]);
+            assert!(ducks(&key, &Settings::default()) <= 1, "{} {name}", kit.name);
         }
     }
 }

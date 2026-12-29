@@ -9,6 +9,8 @@ mod percussion;
 mod finish;
 mod glass;
 mod kick;
+mod sweep;
+mod mix;
 mod lead;
 mod piano;
 mod sway;

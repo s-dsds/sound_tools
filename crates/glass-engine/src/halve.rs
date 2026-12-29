@@ -6,6 +6,8 @@ use std::f64::consts::PI;
 const SIDE: usize = 32;
 /// Samples of history: the whole length of the filter.
 pub const LEN: usize = 4 * SIDE - 1;
+/// Samples of the lower rate from input to output.
+pub const LATE: usize = SIDE - 1;
 /// Pairs of samples kept.
 const PAIRS: usize = 2 * SIDE;
 

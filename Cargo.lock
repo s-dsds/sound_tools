@@ -358,6 +358,7 @@ version = "0.1.0"
 dependencies = [
  "drum-synth",
  "dsp-kit",
+ "stomp-engine",
  "strip-engine",
 ]
 
@@ -755,7 +756,9 @@ dependencies = [
  "sample-ops",
  "serde_json",
  "stomp",
+ "strip",
  "sway",
+ "sweep",
 ]
 
 [[package]]
@@ -816,6 +819,7 @@ name = "hum-view-machines"
 version = "0.1.0"
 dependencies = [
  "hum-link",
+ "hum-ops",
  "hum-screen",
  "hum-song",
  "hum-ui",
@@ -838,6 +842,7 @@ name = "hum-view-pattern"
 version = "0.1.0"
 dependencies = [
  "hum-link",
+ "hum-ops",
  "hum-screen",
  "hum-song",
  "hum-ui",
@@ -1701,6 +1706,31 @@ name = "sway-engine"
 version = "0.1.0"
 dependencies = [
  "dsp-kit",
+]
+
+[[package]]
+name = "sweep"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-host",
+ "clack-plugin",
+ "clap-sys",
+ "dsp-kit",
+ "plugin-host",
+ "plugin-kit",
+ "serde_json",
+ "sweep-engine",
+ "ui-kit",
+ "x11rb",
+]
+
+[[package]]
+name = "sweep-engine"
+version = "0.1.0"
+dependencies = [
+ "dsp-kit",
+ "serde_json",
 ]
 
 [[package]]

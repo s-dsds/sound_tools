@@ -96,7 +96,9 @@ impl ArrangeView {
                 _ => return ctx.say("There is no clip here"),
             },
             Cmd::PatternToSample | Cmd::PatternToFile => match first.map(|(_, clip)| (&clip.content, clip)) {
-                Some((ClipContent::Pattern { pattern, .. }, clip)) => (RenderWhat::Pattern(*pattern), words::clip(&song, clip).1),
+                Some((ClipContent::Pattern { pattern, .. }, clip)) => {
+                    (RenderWhat::PatternAt { pattern: *pattern, beat: clip.start }, words::clip(&song, clip).1)
+                },
                 _ => return ctx.say("There is no pattern clip here"),
             },
             Cmd::RangeToSample | Cmd::RangeToFile => {

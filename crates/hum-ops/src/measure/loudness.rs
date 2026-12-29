@@ -8,7 +8,7 @@ pub const GATE: f64 = -70.0;
 pub const STEP: f64 = 0.1;
 
 /// The power of a sound every tenth of a second, weighted as BS.1770 says and summed over its channels.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Loudness {
     powers: Vec<f64>,
 }
@@ -36,11 +36,15 @@ impl Loudness {
                 let to = (((k + 1) as f64 * step).round() as usize).min(frames);
                 let sum: f64 = channel[from..to].iter().map(|v| filter.run(f64::from(*v)).powi(2)).sum();
                 *power += sum / (to - from).max(1) as f64;
-                filter.shelf.settle();
-                filter.cut.settle();
+                filter.settle();
             }
         }
         Self { powers }
+    }
+
+    /// The next step, for a sound that is still going on.
+    pub(super) fn push(&mut self, power: f64) {
+        self.powers.push(power);
     }
 
     pub fn seconds(&self) -> f64 {
@@ -71,6 +75,12 @@ impl Loudness {
     /// The loudest 3 s.
     pub fn short_term(&self) -> Option<f64> {
         self.loudest(30)
+    }
+
+    /// The last 3 s.
+    pub fn latest(&self) -> Option<f64> {
+        let last = &self.powers[self.powers.len().saturating_sub(30)..];
+        Some(lufs(mean(last))).filter(|loudness| *loudness > GATE)
     }
 
     fn loudest(&self, steps: usize) -> Option<f64> {
@@ -121,7 +131,7 @@ impl Loudness {
 /// The two filters of BS.1770 in a row: a high shelf for the head and a low cut. The standard gives them for 48 kHz
 /// only; the analogue filters behind them, which work at any rate, are from B. De Man, "Evaluation of
 /// implementations of the EBU R128 loudness measurement" (AES 145, 2018).
-struct Weighting {
+pub(super) struct Weighting {
     shelf: Biquad,
     cut: Biquad,
 }
@@ -133,7 +143,7 @@ struct Biquad {
 }
 
 impl Weighting {
-    fn new(rate: f64) -> Self {
+    pub fn new(rate: f64) -> Self {
         let k = |hz: f64| (PI * (hz / rate).min(0.49)).tan();
         let (hz, gain, q) = (1_681.974_450_955_533, 3.999_843_853_973_347, 0.707_175_236_955_419_6);
         let (high, w) = (10f64.powf(gain / 20.0), k(hz));
@@ -147,8 +157,13 @@ impl Weighting {
         Self { shelf, cut }
     }
 
-    fn run(&mut self, x: f64) -> f64 {
+    pub fn run(&mut self, x: f64) -> f64 {
         self.cut.run(self.shelf.run(x))
+    }
+
+    pub fn settle(&mut self) {
+        self.shelf.settle();
+        self.cut.settle();
     }
 }
 

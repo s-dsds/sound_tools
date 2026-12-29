@@ -6,6 +6,7 @@ use crate::gaps::Gaps;
 use crate::glide::{Fade, Glide};
 use crate::limiter::Limiter;
 use crate::loudness::Loudness;
+use crate::middle::Middle;
 use crate::mono::Mono;
 use crate::params::{Settings, IN_GAIN, ON, OUT_GAIN};
 use crate::watch::{Telemetry, Watch};
@@ -43,6 +44,7 @@ pub struct Finish {
     mono: Mono,
     drive: Level,
     clipper: Clipper,
+    middle: Middle,
     limiter: Limiter,
     output: Level,
     loud: [Loudness; 2],
@@ -76,6 +78,7 @@ impl Finish {
             mono: Mono::new(sample_rate),
             drive: level(),
             clipper,
+            middle: Middle::new(sample_rate),
             limiter,
             output: level(),
             loud: [Loudness::new(sample_rate), Loudness::new(sample_rate)],
@@ -175,6 +178,7 @@ impl Finish {
         self.mono.snap(s);
         self.drive.0.snap(s.drive());
         self.clipper.snap(s);
+        self.middle.snap(s.drive() > 0.0);
         self.limiter.snap(s);
         self.output.0.snap(s.get(OUT_GAIN));
     }
@@ -195,6 +199,7 @@ impl Finish {
             self.mono.tick(&s);
             self.drive.0.tick(s.drive());
             self.clipper.tick(&s);
+            self.middle.tick(s.drive() > 0.0);
             self.limiter.tick(&s);
             self.output.0.tick(s.get(OUT_GAIN));
         }
@@ -215,7 +220,9 @@ impl Finish {
             self.bands.run(x, at);
             self.mono.run(x, at);
             self.drive.run(x, at);
-            self.clipper.run(x, at);
+            let mut cut = [[0.0; 2]; GRID];
+            self.clipper.run(x, &mut cut, at);
+            self.middle.run(x, &cut);
             self.limiter.run(x, at);
             let (pushed, reduction) = self.limiter.meters();
             (self.pushed, self.reduction) = (self.pushed.max(pushed), self.reduction.max(reduction));

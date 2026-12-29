@@ -3,9 +3,9 @@
 #[path = "common/hosted.rs"]
 mod hosted;
 
-use hosted::{hosted, Playing};
+use hosted::{hosted, Playing, FRAMES};
 use plugin_host::{Error, Event, Notice, Plugin};
-use glass_engine::{factory_patches, Patch};
+use glass_engine::{factory_patches, Engine, Patch};
 use std::sync::Once;
 
 /// Without the user's own sounds.
@@ -81,4 +81,17 @@ fn a_loaded_sound_is_news_for_the_project_and_the_parameters_but_not_for_the_lis
     let count = plugin.sounds().len();
     assert_eq!(plugin.load_sound(count), Err(Error::UnknownSound(count)));
     assert_eq!((sound(&plugin), plugin.current_sound()), (loaded, Some(3)));
+}
+
+#[test]
+fn it_tells_the_host_how_late_it_is_at_every_rate() {
+    for rate in [44_100.0, 48_000.0, 96_000.0] {
+        let mut plugin = alone();
+        let _processor = plugin.activate(rate, FRAMES).unwrap();
+        assert_eq!(plugin.latency() as usize, Engine::new(rate).latency());
+        assert_eq!(plugin.latency() > 0, rate < 88_200.0);
+        // Before that it said what it would be at 48 kHz.
+        let news = plugin.poll().iter().any(|n| matches!(n, Notice::LatencyChanged(_)));
+        assert_eq!(news, rate > 88_200.0, "{rate}");
+    }
 }

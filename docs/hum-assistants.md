@@ -62,8 +62,10 @@ Keep Hum open and write, for example:
 
 The assistant reads the song as text (machines, cables, patterns, the arrangement) and can ask for a picture of any
 screen. What exactly it can do is the list of tools of your version of Hum: its program shows them (in Claude Code and
-Codex: `/mcp`), and `hum tools` in a terminal lists those that work on songs. It cannot hear: it goes by what you tell it
-and by what Hum measures. Which files it may read and write is told below.
+Codex: `/mcp`), and `hum tools` in a terminal lists those that work on songs, 28 of them. It cannot hear: it goes by what you tell it
+and by what Hum measures: loudness and peaks, how bright a mix is and which band stands out, how wide it is, which machines are
+in each other's way, and how much distortion a switch or a knob adds ("measure the chorus without the colour on the desk"). Which files it may read
+and write is told below.
 
 Your song stays yours: every change that the assistant makes to it is one step of undo, like your own. Undo does not
 reach back behind the opening of another song, though. So if you have changed something yourself and not saved it when the

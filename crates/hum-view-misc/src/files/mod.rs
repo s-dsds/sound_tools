@@ -91,7 +91,7 @@ impl FilesView {
             }
             FileRequest::RenderFile { what, .. } => {
                 let name = match what {
-                    RenderWhat::Pattern(id) => song.pattern(*id).map_or("pattern".into(), |pattern| pattern.name.clone()),
+                    RenderWhat::Pattern(id) | RenderWhat::PatternAt { pattern: id, .. } => song.pattern(*id).map_or("pattern".into(), |pattern| pattern.name.clone()),
                     _ if !song.title.trim().is_empty() => song.title.clone(),
                     // A song in a folder of its own is known by that: its file has the same name in all of them.
                     _ if own.as_ref().is_some_and(|own| own.file_name().is_some_and(|name| name == hum_song::FILE_NAME)) => {

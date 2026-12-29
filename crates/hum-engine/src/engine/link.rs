@@ -202,6 +202,10 @@ impl Link for Engine {
         out.truncate(start + got);
     }
 
+    fn scope_lost(&self, slot: usize) -> u64 {
+        self.watches.get(slot).and_then(Option::as_ref).map_or(0, |(_, tap)| tap.lost())
+    }
+
     fn notes_seen(&mut self, cable: CableId, out: &mut Vec<NoteSeen>) {
         let tap = match self.seen.iter().position(|(seen, _)| *seen == cable) {
             Some(at) => self.seen.remove(at).1,

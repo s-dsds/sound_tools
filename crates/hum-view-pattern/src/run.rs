@@ -46,6 +46,11 @@ impl PatternView {
             BlockStart | BlockEnd | MarkBar | MarkMore | MarkAll | Unmark => self.mark(ctx, command),
             Copy | Cut | PasteOver | PasteInsert | PasteMixed | ClearBlock | Transpose(_) | SetInstrument | SetVolume | Ramp
             | RampEffect | Scale | Stretch | Shrink => self.edit_block(ctx, command),
+            ByHand(kind) => {
+                if self.open(ctx).is_some() {
+                    self.open_feel(kind);
+                }
+            }
             PlayPattern | PlayFromCursor => {
                 let Some((_, pattern)) = self.open(ctx) else { return };
                 let from_row = if command == PlayPattern { 0 } else { self.cursor.row };

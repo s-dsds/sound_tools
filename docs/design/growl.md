@@ -221,6 +221,20 @@ How it came out, where the above leaves room:
   `program::table(&TableRef)` gives the playable table; user tables are compiled once and shared.
 - Levels: a source at Level x plays at 0.7·x² of full scale; "Both" sends 0.7 to each filter.
 
+### Added in round five, all off in the older presets
+
+- **Quality** ("Master Quality", Classic or Clean). Clean keeps drives, warps, driven filters and FM from folding: what is no
+  harmonic of the note stays 80 dB or more under it in the tests, for more than twice the work. It also takes the lows
+  out of the sides after the clip.
+- **Ready-made lanes** (`lanes.rs`): the parameter "Wobble Lane" plays one of 15 patterns in place of the patch's own, and
+  may be switched while notes sound.
+- **Squash**: Catch hears 3 ms ahead for the spike at the start of a note, and makes the plugin that much late; Release Tilt
+  keeps the top down.
+- **Bands**: each distortion can be told to work on the low middle, the middle or the highs only.
+- **Filters** Zap (all-passes that turn every pulse into a chirp) and Notch row. **Tables**: six more, in the group Clean.
+- **Presets**: 24 in the groups Neuro Clean, Growl Clean and Melodic Clean, behind the older ones. `tests/unchanged.rs` holds
+  the older ones as they were.
+
 ### Patch file
 
 JSON, `"format": "dsds.growl", "version": 1`; values by parameter key (missing = default, unknown
