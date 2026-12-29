@@ -37,15 +37,17 @@ const BASS: &str = "Bass";
 const DANCE: &str = "Dance";
 const ROOM: &str = "Music & Effects";
 const BEATS: &str = "On the Beat";
+const PLAYED: &str = "By Notes";
 
 const ON: f32 = 1.0;
 const OFF: f32 = 0.0;
 const BEAT: f32 = 1.0;
+const NOTES: f32 = 3.0;
 // Choices of Every.
 const EIGHTH: f32 = 2.0;
 const HALF: f32 = 4.0;
 
-static PRESETS: [Preset; 14] = [
+static PRESETS: [Preset; 17] = [
     preset(BASS, "Sub Out of the Way", "Kick to Key: the sub is gone while the kick begins, the rest gives a little.", &[]),
     preset(BASS, "Neuro Bass", "Kick to Key: the sub gone and quickly back, the middle 4 dB down.", &[
         (HIGH.depth, 4.0), (HIGH.back, 90.0),
@@ -86,6 +88,15 @@ static PRESETS: [Preset; 14] = [
     preset(BEATS, "Chopped Eighths", "A pulse of eighths out of anything that is held.", &[
         (TRIGGER, BEAT), (EVERY, EIGHTH), (LENGTHS, ON), (SPLIT_ON, OFF), (LOW.depth, 36.0), (LOW.stay_beats, 0.125), (LOW.back_beats, 0.2),
         (LOW.bend, 0.0),
+    ]),
+    preset(PLAYED, "Hard Kick by Notes", "The kick's notes to Duck: no sub beside the kick, all else 9 dB down, for 140 to 170.", &[
+        (TRIGGER, NOTES), (LOW.back, 110.0), (HIGH.depth, 9.0), (HIGH.back, 110.0), (SPLIT, 180.0),
+    ]),
+    preset(PLAYED, "Fast Hard Kick by Notes", "The kick's notes to Duck: the same for 170 to 220, back between eighths.", &[
+        (TRIGGER, NOTES), (LOW.back, 75.0), (HIGH.depth, 9.0), (HIGH.back, 75.0), (SPLIT, 180.0),
+    ]),
+    preset(PLAYED, "Soft Notes Duck Less", "The kick's notes to Duck: ghost notes give a little room, hard ones all of it.", &[
+        (TRIGGER, NOTES), (HIGH.depth, 6.0), (HIGH.back, 90.0), (BY_LEVEL, ON),
     ]),
 ];
 

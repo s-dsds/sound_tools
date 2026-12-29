@@ -121,10 +121,13 @@ higher, and at last played by the kick itself.
 
 **Second Bus Home.** No samples. A whole kit, a bass guitar, two guitars and an upright piano on the off-beat, an organ, a
 horn section with two soloists, a tambourine for the end, and one room they share. Every bar of drums is written out and
-no two are the same; then `pattern_edit` plays the band: "feel" puts the guitars before the beat and the horns behind it
-and lets the drummer lean into the fills, "spread" rolls the piano's chords, "phrase" lets a horn line swell and fall with
-a breath. The guitars' chop length is a column of values beside the notes, so that a light stroke is also a short one. The
-tempo is drawn, and rises by some three beats a minute from the verse to the last chorus.
+no two are the same; then `pattern_edit` plays the band: "feel" puts the guitars before the beat and the horns on it, which
+means writing them some 15 ms early, since a horn takes that long to speak, and lets the drummer lean into the fills;
+"spread" rolls the piano's chords, "phrase" lets a horn line swell and fall with a breath, no two alike. The guitars' chop
+length is a column of values beside the notes, so that a light stroke is also a short one, and the pianist lets each chord
+go at another moment. The organ is played by its swell and its rotary speaker, not by force. In the break the drummer goes
+to the ride and keeps two and four with the foot. The tempo is drawn: it rises by some three beats a minute from the verse
+to the last chorus, pushes a little in every fill, and holds the last chord back by a hair.
 
 **Corner Table.** No samples, and nothing is driven, not even the guitars' small amps. Every player has patterns of his own,
 each bar is written out, and no two bars of drums are the same. Then the same light swing and a feel are laid over all of

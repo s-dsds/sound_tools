@@ -83,7 +83,7 @@ fn every_preset_ducks_and_is_open_again_before_the_next_hit_it_is_made_for() {
     for p in presets() {
         let s = p.settings();
         // The bands one by one: a low and a high tone.
-        let gap = if p.name == "Fast Kick Pump" { 14_400 } else { 22_500 };
+        let gap = if p.name.starts_with("Fast") { 14_400 } else { 22_500 };
         let mut key = vec![0.0; frames];
         let hit: Vec<f32> = if s.get(LISTEN_LOW) > 100.0 {
             kick(-3.0, 0.05, SR).iter().enumerate().map(|(i, _)| (0.7 * (0.0245 * i as f64).sin() * (-(i as f64) / 2000.0).exp()) as f32).collect()
@@ -97,6 +97,10 @@ fn every_preset_ducks_and_is_open_again_before_the_next_hit_it_is_made_for() {
         let mut open = 0;
         for i in (0..frames).step_by(48) {
             duck.set(&s);
+            // Notes a little before the same hits, as near as these steps come.
+            if i % gap < 48 {
+                duck.note(0.8);
+            }
             let song = Song { beat: Some(i as f64 / 22_500.0), tempo: 128.0 };
             duck.process(&mut l[i..(i + 48).min(frames)], &mut r[i..(i + 48).min(frames)], Some([&key[i..(i + 48).min(frames)]; 2]), &song);
             let g = duck.telemetry().gains;
