@@ -52,9 +52,22 @@ pub const CEILING: usize = 46;
 pub const LIMIT_RELEASE: usize = 47;
 pub const OUT_ON: usize = 48;
 pub const OUT_GAIN: usize = 49;
+// Came later: the list grows only at its end, wherever a section stands in the chain.
+pub const SHAPE_ON: usize = 50;
+pub const SHAPE_ATTACK: usize = 51;
+pub const SHAPE_SUSTAIN: usize = 52;
+pub const SHAPE_FROM: usize = 53;
+pub const SHAPE_MIX: usize = 54;
+pub const TAMER_ON: usize = 55;
+pub const TAMER_FREQ: usize = 56;
+pub const TAMER_WIDTH: usize = 57;
+pub const TAMER_THRESHOLD: usize = 58;
+pub const TAMER_RANGE: usize = 59;
+pub const TAMER_ATTACK: usize = 60;
+pub const TAMER_RELEASE: usize = 61;
 
 /// How many there are.
-pub const COUNT: usize = 50;
+pub const COUNT: usize = 62;
 
 pub static SLOPES: [&str; 3] = ["Off", "12 dB", "24 dB"];
 pub static ORDERS: [&str; 2] = ["EQ first", "Comp first"];
@@ -102,6 +115,8 @@ const COLOUR: &str = "Colour";
 const STEREO: &str = "Stereo";
 const LIMIT: &str = "Limiter";
 const OUT: &str = "Output";
+const BLOWS: &str = "Shape";
+const TAMER: &str = "Tamer";
 
 /// In the order of the constants above.
 pub static PARAMS: [Param; COUNT] = [
@@ -155,6 +170,18 @@ pub static PARAMS: [Param; COUNT] = [
     param(83, LIMIT, "limit_release", "Limiter Release", (5.0, 1000.0, 80.0), MS, "Time to come back after a peak."),
     switch(90, OUT, "out_on", "Output On", true, "The output gain."),
     param(91, OUT, "out_gain", "Output Gain", (-60.0, 24.0, 0.0), DB, "Level after everything else; all the way down is silence."),
+    switch(100, BLOWS, "shape_on", "Shape On", false, "Makes the front of each hit and what follows it louder or softer, at any level."),
+    param(101, BLOWS, "shape_attack", "Shape Attack", (-12.0, 12.0, 0.0), DB, "The first 10 to 30 ms of each hit."),
+    param(102, BLOWS, "shape_sustain", "Shape Sustain", (-18.0, 12.0, 0.0), DB, "What rings on after a hit: down is shorter and drier, up is longer."),
+    param(103, BLOWS, "shape_from", "Shape From", (20.0, 5000.0, 20.0), HZ, "Only what is above is heard and shaped; at 20 Hz that is everything."),
+    param(104, BLOWS, "shape_mix", "Shape Mix", (0.0, 1.0, 1.0), Shape::Percent, "The shaped sound against the untouched one."),
+    switch(110, TAMER, "tamer_on", "Tamer On", false, "A bell that moves only when its own band gets loud: against harsh notes."),
+    param(111, TAMER, "tamer_freq", "Tamer Freq", (200.0, 12_000.0, 3200.0), HZ, "Middle of the band it listens to and moves."),
+    param(112, TAMER, "tamer_width", "Tamer Width", (0.2, 3.0, 1.0), OCTAVES, "Width of that band."),
+    param(113, TAMER, "tamer_threshold", "Tamer Threshold", (-60.0, 0.0, -30.0), DB, "The level within the band from which it moves."),
+    param(114, TAMER, "tamer_range", "Tamer Range", (-18.0, 12.0, -6.0), DB, "How far it goes at most; above 0 it lifts what is loud instead."),
+    param(115, TAMER, "tamer_attack", "Tamer Attack", (0.1, 50.0, 3.0), Shape::Log { decimals: 1, unit: "ms" }, "Time to go most of the way."),
+    param(116, TAMER, "tamer_release", "Tamer Release", (10.0, 500.0, 80.0), MS, "Time to come most of the way back."),
 ];
 
 /// The place of the parameter with this key.
@@ -222,6 +249,7 @@ mod tests {
         for (index, key) in [
             (IN_ON, "in_on"), (RESONANCE, "resonance"), (EQ_ON, "eq_on"), (HIGH_WIDTH, "high_width"), (COMP_ON, "comp_on"), (ORDER, "order"),
             (SOURCE, "source"), (COLOUR_MIX, "colour_mix"), (BALANCE, "balance"), (LIMIT_RELEASE, "limit_release"), (OUT_GAIN, "out_gain"),
+            (SHAPE_ON, "shape_on"), (SHAPE_MIX, "shape_mix"), (TAMER_ON, "tamer_on"), (TAMER_RELEASE, "tamer_release"),
         ] {
             assert_eq!(index_of(key), Some(index), "{key}");
         }

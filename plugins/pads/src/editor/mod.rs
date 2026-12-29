@@ -143,7 +143,7 @@ pub struct Editor {
     level: [f32; 2],
     reduction: f32,
     /// The master parameter values drawn last.
-    drawn: [u64; params::CONTROLS.len()],
+    drawn: [u64; params::SHOWN.len()],
     /// The last host note looked at.
     followed: u64,
     hint: String,
@@ -190,7 +190,7 @@ impl Editor {
             bank_glow: [0.0; BANKS],
             level: [0.0; 2],
             reduction: 0.0,
-            drawn: [0; params::CONTROLS.len()],
+            drawn: [0; params::SHOWN.len()],
             followed,
             hint: String::new(),
             overlay: Overlay::None,
@@ -343,8 +343,8 @@ impl Editor {
         }
     }
 
-    fn master_values(&self) -> [u64; params::CONTROLS.len()] {
-        params::CONTROLS.map(|i| self.core.params.get(i).to_bits())
+    fn master_values(&self) -> [u64; params::SHOWN.len()] {
+        params::SHOWN.map(|i| self.core.params.get(i).to_bits())
     }
 
     fn file(&self, path: &Path) -> Option<&FileInfo> {

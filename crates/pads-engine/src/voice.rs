@@ -15,6 +15,7 @@ use crate::tools::{db, pan_gains, Drive, Fall, Saturator};
 use drum_synth::{Hit, Model};
 use dsp_kit::filter::{one_pole_coef, OnePole, Svf, SvfCoefs};
 use crate::interp::Interp;
+use crate::macros::{turned, MACROS};
 use sample_kit::SampleData;
 use std::sync::Arc;
 
@@ -87,6 +88,7 @@ pub(crate) struct Start<'a> {
     pub wait: u32,
     pub stamp: u64,
     pub trim: Trim,
+    pub macros: &'a [f32; MACROS],
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -260,7 +262,7 @@ impl Voice {
                 let hit = Hit { velocity, tune, vary: s.variation.vary, seed: s.variation.seed };
                 // The pad decay scales the drum's own ring as well as the layer envelope, so it
                 // can lengthen it too. Fixed for the hit; the envelope follows edits.
-                self.synth.start(&sound.with_decay_scaled(self.pv[pp::DECAY] * s.trim.decay), hit);
+                self.synth.start(&turned(sound, s.macros).with_decay_scaled(self.pv[pp::DECAY] * s.trim.decay), hit);
                 self.kind = Kind::Synth(sound.model);
                 self.synth_pos = CHUNK;
                 self.synth_ending = false;

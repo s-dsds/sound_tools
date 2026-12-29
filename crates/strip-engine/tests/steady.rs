@@ -12,6 +12,7 @@ fn busy() -> Settings {
         (IN_GAIN, 3.0), (HP_SLOPE, 2.0), (LP_SLOPE, 1.0), (LP_FREQ, 9000.0), (LOW_GAIN, 4.0), (MID1_GAIN, -5.0), (HIGH_GAIN, 3.0),
         (COMP_ON, 1.0), (THRESHOLD, -30.0), (KEY_HP, 100.0), (AUTO_RELEASE, 1.0), (COLOUR_ON, 1.0), (DRIVE, 12.0), (WIDTH, 1.4),
         (MONO_ON, 1.0), (BALANCE, 0.1), (LIMIT_ON, 1.0), (LIMIT_DRIVE, 6.0), (OUT_GAIN, -1.0),
+        (SHAPE_ON, 1.0), (SHAPE_ATTACK, 4.0), (SHAPE_SUSTAIN, -4.0), (SHAPE_FROM, 150.0), (TAMER_ON, 1.0), (TAMER_THRESHOLD, -40.0),
     ]
     .into_iter()
     .fold(Settings::default(), |s, (i, v)| s.with(i, v))
@@ -26,6 +27,7 @@ fn the_size_of_the_blocks_does_not_matter() {
         .map(|i| {
             let s = busy().with(MID1_FREQ, 200.0 * (i + 1) as f32).with(SHAPE, (i % 3) as f32).with(SOURCE, (i / 2 % 2) as f32);
             s.with(ORDER, (i / 3 % 2) as f32).with(COLOUR_ON, f32::from(i != 5)).with(HP_SLOPE, (i % 3) as f32)
+                .with(SHAPE_ON, f32::from(i != 2)).with(SHAPE_FROM, 20.0 * (1 + i % 4) as f32).with(TAMER_ON, f32::from(i != 6))
         })
         .collect();
     let play = |sizes: &[usize]| {
