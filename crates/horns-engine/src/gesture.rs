@@ -4,6 +4,7 @@
 //! so the editor draws exactly what is played.
 
 use crate::bell::Mute;
+use crate::instrument::Make;
 use crate::params::{play, player, sect, section, Articulation, Values};
 use crate::voicing::Voicing;
 
@@ -58,6 +59,11 @@ pub struct Lead {
     pub tune: f32,
     pub air: f32,
     pub volume_db: f32,
+    pub make: Make,
+    pub seat: u32,
+    /// How far the section parts beyond its looseness, and how much a soloist adds.
+    pub part: f32,
+    pub phrasing: f32,
 }
 
 impl Style {
@@ -121,6 +127,10 @@ impl Lead {
             tune: v(sect::TUNE),
             air: v(sect::AIR),
             volume_db: v(sect::VOLUME),
+            make: Make { clean: v(sect::BREATH_TONE) >= 0.5, open: v(sect::REED) >= 0.5, size: v(sect::SIZE).max(0.0).round() as usize },
+            seat: v(sect::SEAT).max(0.0).round() as u32,
+            part: v(sect::SECTION_SPREAD),
+            phrasing: if v(sect::MODE) >= 0.5 { v(sect::PHRASING) } else { 0.0 },
         }
     }
 }

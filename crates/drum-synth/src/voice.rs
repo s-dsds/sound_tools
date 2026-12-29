@@ -60,6 +60,17 @@ impl Strike {
         Self { velocity, pitch: 1.0, vary: 0.0, vars: [0.0; 4], rng: Rng::new(1) }
     }
 
+    /// A hit on a drum that stays: it is always at the same pitch, and only the blow differs.
+    pub fn standing(sound: &Sound, hit: &Hit) -> Self {
+        let finite = |v: f32, lo: f32, hi: f32| if v.is_finite() { v.clamp(lo, hi) } else { 0.0 };
+        let vary = finite(hit.vary, 0.0, 1.0);
+        let seed = hash(hit.seed ^ (sound.model.index() as u32 + 1).wrapping_mul(0x9e37_79b9));
+        let mut draws = Rng::new(seed);
+        let vars = [0; 4].map(|_| draws.noise() * vary);
+        let pitch = (f64::from(sound.values[0] + finite(hit.tune, -48.0, 48.0)) / 12.0).exp2();
+        Self { velocity: finite(hit.velocity, 0.0, 1.0), pitch, vary, vars, rng: Rng::new(seed.wrapping_add(1)) }
+    }
+
     pub fn var(&self, v: Var) -> f32 {
         self.vars[v as usize]
     }

@@ -71,6 +71,10 @@ pub struct Blow {
 pub struct Lips {
     pub q: f64,
     pub pull: f64,
+    /// Lips that touch lose more. How deep they must be pressed for all of it; at 0 it is there at
+    /// once, and then the moment of touching falls on one sample or the next: the note never
+    /// quite repeats, and noise fills the room between its partials.
+    pub give: f64,
 }
 
 pub struct Brass {
@@ -132,6 +136,11 @@ impl Brass {
         (self.x, self.v) = (0.0, 0.0);
     }
 
+    /// The tongue lets the lips go with a push: `push` openings per swing of the lips.
+    pub fn push(&mut self, push: f64) {
+        self.v = push;
+    }
+
     /// One sample; what comes out of the bell. `steep` is how many samples a wave of pressure 1
     /// gets ahead of itself on its way out.
     #[inline]
@@ -161,7 +170,12 @@ impl Brass {
         // what sounds in the cup moves them.
         let w = blow.lips;
         // Lips that touch are pressed together: stiffer, and they do not spring apart.
-        let (pressed, damp) = if self.x < 0.0 { (2.0 * self.x, 4.0) } else { (0.0, 1.0) };
+        let (pressed, damp) = if self.x < 0.0 {
+            let depth = if lips.give > 0.0 { (-self.x / lips.give).min(1.0) } else { 1.0 };
+            (2.0 * self.x, 1.0 + 3.0 * depth * depth * (3.0 - 2.0 * depth))
+        } else {
+            (0.0, 1.0)
+        };
         let spring = self.x - 1.0 + pressed;
         self.v -= w * (w * (spring + lips.pull * self.pressure) + damp / lips.q * self.v);
         self.x += self.v;

@@ -62,7 +62,7 @@ impl DefaultPluginFactory for HornsPlugin {
         PluginDescriptor::new(PLUGIN_ID, PLUGIN_NAME)
             .with_vendor("dsds")
             .with_version(env!("CARGO_PKG_VERSION"))
-            .with_description("Horn section: trumpet, trombone and tenor saxophone, modelled, for ska, rocksteady, dub and funk.")
+            .with_description("Horn section: trumpet, trombone and tenor, alto or baritone saxophone, modelled, for ska, rocksteady, dub, funk and city pop.")
             .with_features([INSTRUMENT, SYNTHESIZER, STEREO])
     }
 

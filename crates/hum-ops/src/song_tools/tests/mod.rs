@@ -1,6 +1,7 @@
 //! The tools as somebody calls them who sees nothing but their answers.
 
 mod edits;
+mod feel;
 mod machines;
 mod patterns;
 mod sequence;
