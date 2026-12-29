@@ -134,6 +134,11 @@ impl Engine {
         self.rate
     }
 
+    /// Frames from a note to its first sound: the way back from twice the rate.
+    pub fn latency(&self) -> usize {
+        if self.over == 2 { halve::LATE } else { 0 }
+    }
+
     /// Everything as it was at the beginning, but for the parameters.
     pub fn reset(&mut self) {
         self.voices.iter_mut().for_each(Voice::stop);

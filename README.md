@@ -19,10 +19,37 @@ hum --help                   # the other commands: run, call, tools, plugins, sh
 ```
 
 F1 shows the keys of the screen one is on. [docs/hum.md](docs/hum.md) is the manual, [songs/](songs/README.md) holds
-fourteen demo songs as scripts that build them, [docs/hum-assistants.md](docs/hum-assistants.md) says how to let an
+nineteen demo songs as scripts that build them, [docs/hum-assistants.md](docs/hum-assistants.md) says how to let an
 assistant work on a song, and [docs/design/hum.md](docs/design/hum.md) how Hum is built. The rest of this page is about
-the plugins, which work in any host. Seven of them were made along with Hum and are named only in the table at the end:
-Layers, Grit, Raver, Bubble, Horns, Keys and Strip.
+the plugins, 27 of them, which work in any host. Seventeen were made along with Hum and stand in a table of their own,
+[further down](#the-plugins-made-along-with-hum).
+
+### Two ways to sound
+
+The first fourteen songs were heard by their owner, who found them "synthy, a bit too gritty/noisy": music they love to make,
+beside which they also want clean, modern and realistic sound. **Nothing of the old sound was taken away for that.** Every
+sound, kit and preset from before is still there under its name, and tests compare them with what they were; the
+scripts of the fourteen songs are untouched. What came in the round after it, the fifth, stands beside it: ten plugins,
+new sounds in nine older ones, and five songs, described under "Clean and played" in [songs/README.md](songs/README.md).
+
+The grit came from many small drives in a row: tape in the drum kits, saturation on the buses, more of it on the
+master. The clean chain does without:
+
+- **Instruments** come dry, without tape and hum: Drummer, Percussion, Piano, Glass, and the clean groups of sounds in the
+  older ones. If something drives, it is one instrument whose sound that is, such as a growl or a hard kick.
+- **Rooms are sends**: one or two machines of Space, fed by cables with their own gains.
+- **Duck** makes room for the kick in the bass, with the same curve at every hit.
+- **Finish** stands last and makes it loud with a clean clipper and a limiter. Buses and master have no saturation.
+- **Numbers to mix by** come from Hum's tool `measure`: loudness for each style, true peak, peak over loudness, tilt,
+  sides, and with `without` how much new sound a drive adds.
+
+The wiring, the levels and a table of aims for each style are in Hum's own guide to mixing:
+
+```sh
+hum call guide '{"topic": "mixing"}'
+```
+
+All of this was built and mixed by measurement. When this was written nobody had listened to it yet.
 
 ## Scratch
 
@@ -115,8 +142,8 @@ ring when Chaos fired them.
 
 An MPC-style drum instrument: 64 pads in four banks of sixteen, where each pad stacks up to eight
 layers. A layer is either a **synthesized drum** or a **sample** (a whole file or a slice of one).
-The ready-made kits have no samples at all: kick, snares, toms, hats, crash and ride are modelled from
-the physics of real drums and tuned against recordings of real ones.
+The ready-made kits have no samples at all: in the played ones kick, snares, toms, hats, crash and ride are
+modelled from the physics of real drums and tuned against recordings of real ones.
 
 ![The Pads editor](docs/pads-editor.png)
 
@@ -131,9 +158,10 @@ the physics of real drums and tuned against recordings of real ones.
   flams and lining layers up) and velocity to level and to tone. It also has a filter with an
   envelope, an attack/hold/decay envelope, drive, and for samples a pitch envelope, reverse and
   gate/release.
-- **Drums without samples**, of two kinds. *Played* ones are models of the drum and of what hits it:
+- **Drums without samples**, of three kinds. *Played* ones are models of the drum and of what hits it:
   kick, snare, tom, hi-hat, cymbal, stick and hand drum. *Synth* ones are a drum machine: Kick, Snare,
-  Tom, Hat, Cymbal, Clap and Perc. Each model has factory sounds to start from. Velocity changes the
+  Tom, Hat, Cymbal, Clap and Perc. *Club* ones are the finished drums of modern dance music: kick, snare,
+  hat, ride and clap, each with its density inside. Each model has factory sounds to start from. Velocity changes the
   timbre, not only the level. Humanize makes no two hits the same.
 - **Samples**: drop files from the file manager onto a pad (several files go one per pad) or onto
   the layer list (one layer each), or use the built-in browser, which previews what you highlight.
@@ -142,10 +170,16 @@ the physics of real drums and tuned against recordings of real ones.
 - **Slicing**: cut a loop at its transients (with a sensitivity) or on an even grid, and put the
   slices on consecutive pads. "Exclusive" makes the slices cut each other, like a chopped break.
 - **Main bus**: a drum room (of wood for played drums, or a smooth one), glue compression, Grit (the
-  kit printed hot to tape), a soft clipper, humanize and volume, all automatable. Level, pan, tune and decay of the 16 pads of bank A are automatable too.
-- **Kits**: "New kit" in the kit menu has six ready-made ones, each with its room and bus: Dry
+  kit printed hot to tape), a soft clipper, humanize and volume, all automatable. Level, pan, tune, decay and output of
+  the 16 pads of bank A are automatable too, and ten macros (Kick Punch, Snare Crack, Hat Tone, Drum Drive...) turn what
+  is inside the synthesized drums of that bank. A pad on an output of its own leaves the main one, with its room and
+  bus: in Hum it needs a cable of its own, or it is not heard.
+- **Kits**: "New kit" in the kit menu has 13 ready-made ones. Six have a room and a bus of their own: Dry
   Seventies, One Drop, Break Room, Walking Brushes, Two-Tone and Synthetic, the drum machine that
-  projects from before the others keep. Everything is saved with the project; kits can also be saved
+  projects from before the others keep. Three are for clubs, without room, tape or clip: Modern Bass, Half-Time and
+  Hard Dance. Four are older kits without the tape and the clip of their bus: Dry Seventies Clean, Break Room Clean,
+  Two-Tone Clean and One Drop Clean. They peak higher than the kits they come from: turn them down rather than
+  clip them. Everything is saved with the project; kits can also be saved
   and loaded as `.padskit` files. Edits can be undone (Ctrl+Z).
 
 Samples are referenced by path, not copied into the project.
@@ -153,23 +187,27 @@ Samples are referenced by path, not copied into the project.
 ## Growl
 
 A bass synth for drum'n'bass, classic dubstep and brostep: reeses, neuro basses, wobbles, talking
-growls and screeches, with a sub that stays solid underneath. 80 factory presets.
+growls and screeches, with a sub that stays solid underneath. 104 factory presets, 24 of them clean ones.
 
 ![The Growl editor](docs/growl-editor.png)
 
-- **Sources**: three wavetable oscillators (56 tables made from formulas, up to 9 unison copies, 13
+- **Sources**: three wavetable oscillators (62 tables made from formulas, up to 9 unison copies, 13
   ways to warp the wave, FM / ring / AM from one to the next), a sub and a noise. Drop an audio file
   or a wavetable file on an oscillator to import it.
 - **Wobble lane**: a pattern in which every step has its own wobble speed, length, shape and range.
-  The twelve keys from C6 (84) play the wobble speed live over a held note.
+  The twelve keys from C6 (84) play the wobble speed live over a held note. Wobble Lane puts one of 15 ready-made
+  patterns in its place, and can be automated, so that a song switches the wobble from bar to bar.
 - **Modulation**: three envelopes, four drawable LFOs, a step sequencer, chaos, eight macros and
   the usual note and wheel sources. Drag a coloured tab onto a knob to connect it, then drag the dot
   beside the knob to set the amount. 32 connections, effects included.
-- **Filters**: two per voice, side by side or in a row, 16 kinds: ladders, acid, comb, phaser,
-  vowel, scream...
+- **Filters**: two per voice, side by side or in a row, 18 kinds: ladders, acid, comb, phaser,
+  vowel, scream, zap, a row of notches...
 - **Effects**: two distortions, filter, three-band squash, hyper, phaser / flanger / barber pole,
   frequency shifter, EQ, delay and reverb, in any order; then width, a pump on the beat and a clip.
   Low Split keeps everything under about 90 Hz mono and out of the effects.
+- **Quality**, on the master: Classic is how it always was, Clean keeps drives, filters and warps from folding high
+  harmonics back down. The new presets in the groups Neuro Clean, Growl Clean and Melodic Clean have it on. It takes
+  more than twice the work.
 - **Resample** turns the current sound into a wavetable in oscillator 1, effects reset, ready to be
   mangled again.
 - **Presets**: your own are `.growl` files in `~/.local/share/dsds/growl/`. Edits can be undone.
@@ -238,6 +276,10 @@ per sound, up to 32 steps:
 The round button at the bottom holds a chord for you while you edit. **Presets** of your own are files in
 `~/.local/share/dsds/<name>/`. Edits can be undone.
 
+**Clean sounds**, 14 of them, each in both takes and without tape: seven in the group Clean of Roots, four in Clean Rhythm
+of Wacka, three in Ska Clean of Offbeat. The guitar chords come "as played", so hold the whole chord, or set Chord Keys to
+One finger.
+
 How they are built: [docs/design/strings.md](docs/design/strings.md),
 [docs/design/strings-2.md](docs/design/strings-2.md) and [docs/design/round-3.md](docs/design/round-3.md).
 
@@ -287,6 +329,10 @@ The bass guitar of deep roots and dub: old flatwounds, a palm on the bridge, all
 - **Styles** (C0 to B0): finger, thumb, mute, pick, ghost, stop, slide, fall, hammer, harmonic,
   octave and drop, which dives into the floor.
 - **Low end**: Weight fills in the octave below for big systems, while the lows stay in the middle.
+- **Right Hand**: Fingers, or Slap: a soft key is a dead note, a normal one the thumb, a very hard one (from 120 up) a
+  pop. The sounds Slap and Pop and Evening Slap are set to it. Their peaks stand far over their loudness: squeeze them
+  behind the instrument.
+- **Pick**: felt or plastic, for the style of that name.
 - **Version**: eight sounds with basslines for the other side of the record: long round notes, a hole where the one
   should be, a second bar that answers the first.
 
@@ -317,6 +363,39 @@ or a whole mix. An audio effect; no notes needed.
 instruments are among them, under the names they had. In OTAkit up to build 104 plugin effects only go on the master; what is
 missing for the rest is in [docs/otakit-plugin-effects.md](docs/otakit-plugin-effects.md).
 
+## The plugins made along with Hum
+
+They have no sections of their own on this page. In Hum, `hum call machine_types '{"type": "Space"}'` lists the sounds and
+all parameters of one with their ranges. The instruments but Layers keep your own sounds in
+`~/.local/share/dsds/<name>/`. All are calculated; only Layers plays samples.
+
+**Instruments**
+
+| Plugin, id | What it is and what it is for | Sounds |
+| --- | --- | --- |
+| **Layers** `com.dsds.layers` | A sampler with layers, slices, loops, envelopes, gain into a clipper and eight outputs. | 12 |
+| **Raver** `com.dsds.raver` | A synthesizer for rave, hardcore and gabber: stabs, hoovers, saws, basses, kicks, sirens. The group Hard & Wide has 14 clean leads, chords and screeches; Distortion Quality, Low Cut and Air can be set in the older sounds too. | 93 |
+| **Bubble** `com.dsds.bubble` | An organ for reggae, ska, dub and funk: drawbars, a transistor organ and a rotary speaker. | 44 |
+| **Horns** `com.dsds.horns` | Trumpet, trombone and saxophone (tenor, alto or baritone) as a section or alone. Breath Tone Clean and Saxophone Reed Open are the new player; the groups Clean Solo and Clean Section have 11 sounds with it. Two machines with the same notes need different Seats, or they are the same people twice. | 51 |
+| **Keys** `com.dsds.keys` | A tine piano, a reed piano and struck strings. Reed Drive makes the reed bark under a hard touch; Reed Bark, Clean Reed Stabs, Clean Tine Comp and Clean Damped Strings go without preamp, speaker and tremolo. | 42 |
+| **Drummer** `com.dsds.drummer` | An acoustic drum kit in a room: drums and cymbals that ring on when they are struck again, a foot on the hats, wires that buzz along, close, overhead and room microphones on outputs of their own. For songs that a band plays. It is quiet with high peaks, so a fast limiter belongs behind it, and it takes much work: one for a song. No brushes. | 5 |
+| **Percussion** `com.dsds.percussion` | Congas and bongos under two hands, timbales, cowbell, tambourine, shaker, claps, triangle and wood on 27 keys. Write a shaker forward and back in turn. Its Room is most of its work: at 0 it costs little, and Space can do that. | 4 |
+| **Piano** `com.dsds.piano` | An acoustic piano, from an upright to a small grand: felt hammers, strings, pedal, wood. Dry; how hard a key is struck is what makes it bright. | 5 |
+| **Glass** `com.dsds.glass` | A clean synthesizer of six sine operators that bend each other: electric pianos, bells, mallets, brass, pads, basses. No glide, and no chorus of its own: Sway goes behind it. | 14 |
+| **Stomp** `com.dsds.stomp` | Hard kicks for hardstyle, raw and frenchcore: punch, click, three drives and a clean sub, with a tail that also plays bass lines. One note at a time. | 16 |
+| **Sweep** `com.dsds.sweep` | Risers, falls and impacts. A riser's length is in beats and it ends on the beat, through any change of tempo: write its note where it begins. | 16 |
+
+**Effects**
+
+| Plugin, id | What it is and what it is for | Sounds |
+| --- | --- | --- |
+| **Grit** `com.dsds.grit` | The sound of old samplers and converters, with their pitch and stretch, for anything. | 30 |
+| **Strip** `com.dsds.strip` | The channel of a mixing desk: filters, equaliser, compressor with a key input, colour, width, limiter. New in it are Shape, for the fronts and tails of hits, and Tamer, a bell that moves only when its band is loud. The 12 sounds in the group Clean have no colour. | 54 |
+| **Space** `com.dsds.space` | Rooms, a chamber, plates, halls and the gated snare. The sounds named "(Send)" give only the room and belong on a send. The gate opens at every beginning it hears: send it the snare alone. | 18 |
+| **Duck** `com.dsds.duck` | Makes room for the kick in two bands, along a curve you draw, at every hit in its second input or on the beat of the song. It hears where a hit begins, so give the kick a machine or an output of its own: from a whole kit nearly every drum sets it off. | 14 |
+| **Sway** `com.dsds.sway` | Chorus, ensemble, phaser, flanger and rotor, without noise or drive. An insert, but for Chorus Only (Send). | 15 |
+| **Finish** `com.dsds.finish` | The end of the chain, for the master or a bus: three bands, mono bass, a clean clipper, a true-peak limiter and loudness meters. Past -8 LUFS each decibel costs much: go back to the mix. | 13 |
+
 ## Build and install
 
 Needs a Rust toolchain. On Linux the editors need X11 and OpenGL at run time (XWayland is fine).
@@ -343,6 +422,8 @@ cargo run -p pads --features dev --bin pads-dev -- --browser ~/Samples  # the br
 cargo run -p string-shell --features dev --bin string-dev -- --kind wacka --live      # upright, offbeat, wacka or roots
 cargo run -p string-shell --features dev --bin string-dev -- --kind roots --play "33@0=2 40@2*95" --at 0.5  # half a second into two notes
 cargo run -p string-shell --features dev --bin string-dev -- --kind dubwise --in mix --desk "throw 1..2, drop 4..6" --live
+# The plugins of round five have such a window too: space, duck, sway, finish, stomp, drummer, percussion, glass, piano, sweep:
+cargo run -p space --features dev --bin space-dev
 # Every factory move rendered on a file, to listen to the engine without a host:
 cargo run --release -p scratch-engine --features decode --example render -- in.flac out.wav 20 95
 # A scripted Repeater demo over a file:
@@ -367,12 +448,12 @@ cargo run --release -p string-engine --example effect-render -- "Dub Station" sk
 
 | Path | What it is |
 | --- | --- |
-| `crates/dsp-kit` | DSP building blocks with no dependencies: band-limited variable-speed reading, a tape recorder, a min/max scope for drawing, smoothing, delay, filters. |
+| `crates/dsp-kit` | DSP building blocks with no dependencies: band-limited variable-speed reading, a tape recorder, a min/max scope for drawing, smoothing, delay, filters, oversampling and clippers that fold next to nothing back. |
 | `crates/scratch-engine` | The scratch sound: record physics, moves, cues, file decoding. No plugin or UI code. |
 | `crates/repeater-engine` | The repeater sound: tape, slice reader, per-repeat progressions, key zones. No plugin or UI code. |
 | `crates/glitch-engine` | The glitch sound: pads of tape tricks (on the repeater engine) and a rack of processors, the factory pads, the seeded Chaos player. No plugin or UI code. |
 | `crates/sample-kit` | Decoded samples, waveform peaks, file decoding, and slicing (transients, grid, tempo guess). |
-| `crates/drum-synth` | Drums without samples: modal kick, snare, toms, hats, cymbals, clap and percussion, the factory sounds, and tools to measure and fit them against recordings. |
+| `crates/drum-synth` | Drums without samples: modal kick, snare, toms, hats, cymbals, clap and percussion, the club drums, the standing kit that Drummer plays, the factory sounds, and tools to measure and fit them against recordings. |
 | `crates/pads-engine` | The Pads sound: kit of 64 pads of synth and sample layers, voices, chokes, links, 16 buses, two rooms, glue, grit and clipper, and the ready-made kits. No plugin or UI code. |
 | `crates/wavetable` | Band-limited wavetables: factory tables, import from audio, the unison oscillator with warps and FM. |
 | `crates/bass-fx` | Filters and effects for heavy bass. |
@@ -381,7 +462,7 @@ cargo run --release -p string-engine --example effect-render -- "Dub Station" sk
 | `crates/amp-kit` | Guitar and bass gear: 37 devices from wahs, fuzz, amps and cabinets to springs, tape echo and the filters of a dub desk. |
 | `crates/string-engine` | The sound of Upright, Offbeat, Wacka and Roots: the player (fingerings, chords, styles, grooves), voices, the rig of boxes and cables, factory presets in their takes. The rig alone is Dubwise. No plugin or UI code. |
 | `crates/string-shell` | The plugin around it: parameters, sound with undo, preset library, audio processor, and the editor with the five looks. |
-| `crates/layers-engine`, `grit-engine`, `raver-engine`, `bubble-engine`, `horns-engine`, `keys-engine`, `strip-engine` | The sound of the seven plugins that were made along with Hum. No plugin or UI code. |
+| `crates/layers-engine`, `grit-engine`, `raver-engine`, `bubble-engine`, `horns-engine`, `keys-engine`, `strip-engine`, `drummer-engine`, `percussion-engine`, `piano-engine`, `glass-engine`, `stomp-engine`, `sweep-engine`, `space-engine`, `duck-engine`, `sway-engine`, `finish-engine` | The sound of the seventeen plugins that were made along with Hum. No plugin or UI code. |
 | `crates/sample-ops` | What a sample editor does to a sample: level, cutting, pitch, stretching, repairs, slices. |
 | `crates/audio-io` | Sound card output and MIDI input. |
 | `crates/plugin-kit` | CLAP plumbing shared by all plugins, on top of `clack`: parameters, host edits, host transport and song position, stereo in-place audio, editor window hosting, the tape view, the file browser. |
@@ -394,6 +475,7 @@ cargo run --release -p string-engine --example effect-render -- "Dub Station" sk
 | `plugins/pads` | The Pads plugin: parameters, kit document with undo, background sample loading, kit files, audio processor, editor. |
 | `plugins/growl` | The Growl plugin: parameters, sound with undo, preset library, background resampling and import, audio processor, editor. |
 | `plugins/layers`, `grit`, `raver`, `bubble`, `horns`, `keys`, `strip` | A sampler, the sound of old samplers as an effect, a rave synthesizer, an organ, a horn section, electric keyboards, and the channel of a mixing desk. |
+| `plugins/drummer`, `percussion`, `piano`, `glass`, `stomp`, `sweep`, `space`, `duck`, `sway`, `finish` | An acoustic drum kit, hand percussion, an acoustic piano, a synthesizer of six sines, hard kicks, risers and impacts; rooms and plates, a ducker, chorus and phaser, and the end of the chain. |
 | `plugins/upright`, `offbeat`, `wacka`, `roots`, `dubwise` | The four string instruments and the effect: a name, an id and a look each; the rest is in `crates/string-shell`. |
 
 The audio thread never allocates, locks or frees: edits are compiled off-thread into a `Program`

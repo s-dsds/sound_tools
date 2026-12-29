@@ -3,6 +3,7 @@
 use crate::clock::{Clock, NEVER};
 use crate::effects::{self, Memory, Wave};
 use crate::plan::{Plan, Voicing};
+use crate::score::{Heard, Place};
 use crate::{Event, EventKind, Expression, NoteAddress, Sink};
 use hum_song::{ClipId, Fx, LaneId, MachineId, Note, NoteCell, PatternId};
 
@@ -57,6 +58,8 @@ pub(crate) struct Voice {
     pub machine: MachineId,
     pub note: NoteAddress,
     pub origin: Origin,
+    /// The column it began in, as it is found in other patterns.
+    pub place: Place,
     /// The velocity it began with; expressions are relative to it.
     struck: f64,
     /// 0 to 1.
@@ -101,6 +104,13 @@ impl Out<'_> {
         self.send(voice.machine, EventKind::NoteOff { note: voice.note, velocity: 0.0 });
     }
 
+    pub fn end(&mut self, voice: &Voice, at_once: bool) {
+        match at_once {
+            true => self.send(voice.machine, EventKind::NoteChoke { note: voice.note }),
+            false => self.release(voice),
+        }
+    }
+
     fn fresh_id(&mut self) -> i32 {
         *self.last_id = if *self.last_id < LAST_NOTE_ID { *self.last_id + 1 } else { 1 };
         *self.last_id
@@ -112,6 +122,7 @@ pub(crate) struct Strip {
     pub run: Run,
     pub track: u32,
     pub column: u32,
+    pub place: Place,
     /// The tick to play next: its row, counted from the clip's start, its number in the row, its beat and frame.
     row: u32,
     pub tick: u8,
@@ -123,6 +134,8 @@ pub(crate) struct Strip {
     cell: NoteCell,
     pub fx: [Fx; 2],
     pub voice: Option<Voice>,
+    /// A note that began at this place in a clip before and now sounds on in this other track and column.
+    pub away: Option<(u32, u32)>,
     /// The instrument named last; 0 if none was.
     instrument: u8,
     memory: Memory,
@@ -142,11 +155,12 @@ pub(crate) struct Strip {
 
 impl Strip {
     /// Begins with the first cell after the beat `from`.
-    pub fn new(plan: &Plan, run: Run, track: u32, column: u32, from: f64, now: i64, clock: &Clock) -> Self {
+    pub fn new(plan: &Plan, run: Run, heard: Heard, from: f64, now: i64, clock: &Clock) -> Self {
         let mut strip = Self {
             run,
-            track,
-            column,
+            track: heard.track,
+            column: heard.column,
+            place: heard.place,
             row: ((from - run.start) * run.rows_per_beat).max(0.0) as u32,
             tick: 0,
             beat: 0.0,
@@ -155,6 +169,7 @@ impl Strip {
             cell: NoteCell::default(),
             fx: [Fx::default(); 2],
             voice: None,
+            away: None,
             instrument: 0,
             memory: Memory::default(),
             volume: 1.0,
@@ -224,6 +239,7 @@ impl Strip {
     /// Goes on for the same column in the plan before. The row that plays goes on with the cell it began with.
     pub fn follow(&mut self, old: &mut Strip, plan: &Plan, now: i64, clock: &Clock) {
         self.voice = old.voice.take();
+        self.away = old.away;
         self.remember(old);
         if self.run.same_rows(&old.run) {
             (self.row, self.tick, self.cell, self.fx) = (old.row, old.tick, old.cell, old.fx);
@@ -263,6 +279,16 @@ impl Strip {
         let voicing = self.voicing(plan)?;
         let sounding = i16::from(key) + i16::from(voicing.transpose);
         (0..=127).contains(&sounding).then_some((key, sounding, voicing))
+    }
+
+    /// This tick ends what sounded in the column. Asked between the two steps.
+    pub fn ends_note(&self) -> bool {
+        self.cell.note != Note::Empty && self.tick == effects::start_tick(&self.fx)
+    }
+
+    /// And at once.
+    pub fn cuts_note(&self) -> bool {
+        self.cell.note == Note::Cut
     }
 
     /// Second step of a tick: notes and expressions.
@@ -317,17 +343,15 @@ impl Strip {
         let level = self.cell.volume.map_or(1.0, level);
         let note = NoteAddress { port: 0, channel: 0, key: sounding, id: out.fresh_id() };
         let sent = [0.0, 1.0, 0.5];
-        self.voice = Some(Voice { machine, note, origin, struck: level, level, pitch: 0.0, goal: 0.0, pan: self.pan, sent });
+        let (place, pan) = (self.place, self.pan);
+        self.voice = Some(Voice { machine, note, origin, place, struck: level, level, pitch: 0.0, goal: 0.0, pan, sent });
         (self.vibrato, self.tremolo, self.panbrello, self.tremor) = Default::default();
         out.send(machine, EventKind::NoteOn { note, velocity: level });
     }
 
     fn end(&mut self, out: &mut Out, at_once: bool) {
         if let Some(voice) = self.voice.take() {
-            match at_once {
-                true => out.send(voice.machine, EventKind::NoteChoke { note: voice.note }),
-                false => out.release(&voice),
-            }
+            out.end(&voice, at_once);
         }
     }
 

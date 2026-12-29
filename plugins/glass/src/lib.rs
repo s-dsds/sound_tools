@@ -7,8 +7,8 @@
 //! * [`processor`]: the audio thread.
 //! * [`editor`]: the window.
 //!
-//! This file is the CLAP face of the plugin: descriptor, ports, parameters and state. The sound
-//! itself is made in `crates/glass-engine`.
+//! This file is the CLAP face of the plugin: descriptor, ports, latency, parameters and state. The
+//! sound itself is made in `crates/glass-engine`.
 
 pub mod core;
 pub mod editor;
@@ -22,6 +22,7 @@ use clack_extensions::audio_ports::{
     AudioPortFlags, AudioPortInfo, AudioPortInfoWriter, AudioPortType, PluginAudioPorts, PluginAudioPortsImpl,
 };
 use clack_extensions::gui::PluginGui;
+use clack_extensions::latency::{PluginLatency, PluginLatencyImpl};
 use clack_extensions::note_ports::{
     NoteDialect, NoteDialects, NotePortInfo, NotePortInfoWriter, PluginNotePorts, PluginNotePortsImpl,
 };
@@ -50,6 +51,7 @@ impl Plugin for GlassPlugin {
         builder
             .register::<PluginAudioPorts>()
             .register::<PluginNotePorts>()
+            .register::<PluginLatency>()
             .register::<PluginParams>()
             .register::<PluginState>()
             .register::<PluginGui>()
@@ -189,6 +191,12 @@ impl PluginNotePortsImpl for MainThread<'_> {
                 preferred_dialect: Some(NoteDialect::Clap),
             });
         }
+    }
+}
+
+impl PluginLatencyImpl for MainThread<'_> {
+    fn get(&self) -> u32 {
+        self.shared.core.latency()
     }
 }
 

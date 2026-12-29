@@ -12,6 +12,7 @@ strip-engine = { path = "../strip-engine" }
 
 [dev-dependencies]
 drum-synth = { path = "../drum-synth" }
+stomp-engine = { path = "../stomp-engine" }
 
 [[example]]
 name = "duck-lag"

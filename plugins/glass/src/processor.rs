@@ -7,6 +7,7 @@
 use crate::core::{Command, Core, MAILBOX_LIMIT};
 use crate::params;
 use crate::{MainThread, Shared};
+use clack_extensions::latency::HostLatency;
 use clack_extensions::params::PluginAudioProcessorParams;
 use clack_plugin::events::event_types::NoteExpressionType;
 use clack_plugin::events::spaces::CoreEventSpace;
@@ -178,13 +179,19 @@ pub struct Processor<'a> {
 impl<'a> PluginAudioProcessor<'a, Shared<'a>, MainThread<'a>> for Processor<'a> {
     fn activate(
         _host: HostAudioProcessorHandle<'a>,
-        _main_thread: &MainThread<'a>,
+        main_thread: &MainThread<'a>,
         shared: &'a Shared<'a>,
         config: PluginAudioConfiguration,
     ) -> Result<Self, PluginError> {
         let core: &Core = &shared.core;
         let spare = plugin_kit::audio::spare_channel(config.max_frames_count);
-        Ok(Self { core, player: Player::new(core, config.sample_rate), spare })
+        let player = Player::new(core, config.sample_rate);
+        if core.activated(&player.engine) {
+            if let Some(latency) = shared.host.get_extension::<HostLatency>() {
+                latency.changed(&main_thread.host);
+            }
+        }
+        Ok(Self { core, player, spare })
     }
 
     fn process(&mut self, _process: Process, mut audio: Audio, events: Events) -> Result<ProcessStatus, PluginError> {
