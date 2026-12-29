@@ -86,7 +86,9 @@ static PRESETS: [Preset; 15] = [
     preset(FLANGERS, "Metal Bass Flange", "Rings over a bass whose floor stays dry.", &[
         AS_FLANGER, (RATE, 0.12), (DEPTH, 0.5), (MIDDLE, 400.0), (FEEDBACK, 0.6), (LOW_KEEP, 180.0),
     ]),
-    preset(ROTORS, "Slow Rotor", "Horn and drum turning slowly, for organ and guitar.", &[AS_ROTOR, (DEPTH, 1.0), (WIDTH, 1.0), (LOW_KEEP, 40.0), ALL]),
+    preset(ROTORS, "Slow Rotor", "Horn and drum turning slowly, for organ and guitar.", &[
+        AS_ROTOR, (DEPTH, 1.0), (WIDTH, 1.0), (LOW_KEEP, 40.0), ALL,
+    ]),
     preset(ROTORS, "Fast Rotor", "The same at full speed: change Rotor Speed and it runs up.", &[
         AS_ROTOR, (ROTOR_SPEED, ON), (DEPTH, 1.0), (WIDTH, 1.0), (LOW_KEEP, 40.0), ALL,
     ]),

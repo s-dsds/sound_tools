@@ -72,7 +72,8 @@ impl Editor {
             ui.p.vline(at, plot.y, plot.bottom(), t.border.alpha(0.5));
             let align = if ms == 16 { Align::Right } else { Align::Left };
             let left = if ms == 16 { at - 40.0 } else { at };
-            ui.p.text_in(Rect::new(left, plot.bottom() + 2.0, 40.0, 12.0), &format!("{ms} ms"), Text::new(9.0, t.text_faint).align(align));
+            let under = Rect::new(left, plot.bottom() + 2.0, 40.0, 12.0);
+            ui.p.text_in(under, &format!("{ms} ms"), Text::new(9.0, t.text_faint).align(align));
         }
         let middle = plot.center().y;
         ui.p.hline(plot.x, plot.right(), middle, t.border);

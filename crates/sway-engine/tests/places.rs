@@ -24,7 +24,8 @@ fn both_sides_as_one_lose_no_more_than_six_decibels_at_any_note_and_moment() {
         let [l, r] = moment(s, at, N);
         l.iter().zip(&r).map(|(l, r)| 0.5 * size([l[0] + r[0], l[1] + r[1]])).collect()
     };
-    for (name, s) in [("chorus", open(CHORUS)), ("deep chorus", open(CHORUS).with(DEPTH, 1.0)), ("ensemble", open(ENSEMBLE).with(DEPTH, 1.0))] {
+    let deep = |kind: usize| open(kind).with(DEPTH, 1.0);
+    for (name, s) in [("chorus", open(CHORUS)), ("deep chorus", deep(CHORUS)), ("ensemble", deep(ENSEMBLE))] {
         let (mut least, mut quietest) = (0.0f64, 0.0f64);
         for at in moments(&s) {
             let m = both(&s, at);
@@ -47,7 +48,8 @@ fn noise_stays_as_loud_in_every_third_of_an_octave_when_both_sides_become_one() 
     let x = pink(n, -14.0, 5);
     let before = spectrum(&x, n);
     let just_wider = presets::find("Just Wider").unwrap().settings();
-    for (name, s) in [("Chorus", Settings::default()), ("Just Wider", just_wider), ("Ensemble", Settings::default().with(KIND, 1.0))] {
+    let ensemble = Settings::default().with(KIND, ENSEMBLE as f32);
+    for (name, s) in [("Chorus", Settings::default()), ("Just Wider", just_wider), ("Ensemble", ensemble)] {
         let y = mid_side(&run_at(SR, &s, [x.clone(), x.clone()]));
         let whole = db(rms(&y[0]) / rms(&x));
         let after = spectrum(&y[0], n);
@@ -76,7 +78,8 @@ fn a_sound_in_the_middle_becomes_wide_and_stays_so_through_the_whole_turn() {
         let parts: Vec<f64> =
             (2..60).map(|i| share(&[y[0][4800 * i..4800 * (i + 1)].to_vec(), y[1][4800 * i..4800 * (i + 1)].to_vec()])).collect();
         let (low, high) = parts.iter().fold((1.0f64, 0.0f64), |(l, h), p| (l.min(*p), h.max(*p)));
-        println!("{name}: {:.1} %, from {:.1} to {:.1}; louder by {:.2} dB", 100.0 * share(&y), 100.0 * low, 100.0 * high, db(rms(&y[0]) / rms(&x)));
+        let louder = db(rms(&y[0]) / rms(&x));
+        println!("{name}: sides {:.3}, from {low:.3} to {high:.3}; louder by {louder:.2} dB", share(&y));
         if kind <= ENSEMBLE {
             assert!((0.10..0.35).contains(&share(&y)) && low > 0.07 && high < 0.4, "{name}: {low} to {high}");
         } else {
@@ -114,7 +117,8 @@ fn the_notches_lie_where_the_formula_says_and_are_deep() {
 fn the_picture_shows_what_is_heard() {
     for s in [
         open(PHASER).with(FEEDBACK, 0.5).with(STAGES, 1.0), open(PHASER).with(FEEDBACK, -0.6), open(FLANGER).with(DEPTH, 0.2),
-        open(FLANGER).with(FEEDBACK, 0.6).with(DEPTH, 0.1), open(FLANGER).with(FEEDBACK, -0.5).with(THROUGH_ZERO, 1.0).with(DEPTH, 0.15),
+        open(FLANGER).with(FEEDBACK, 0.6).with(DEPTH, 0.1),
+        open(FLANGER).with(FEEDBACK, -0.5).with(THROUGH_ZERO, 1.0).with(DEPTH, 0.15),
     ] {
         let s = s.with(RATE, 0.05);
         let at = 2.0;
@@ -156,7 +160,7 @@ fn the_voices_keep_their_highs() {
             let of = |from: f64, to: f64| 10.0 * (band(&after, from, to, sr) / before(sr, from, to)).log10();
             let (mid, high, top) = (of(500.0, 5000.0), of(9000.0, 10_000.0), of(14_000.0, 16_000.0));
             println!("{} at {sr}: {:.2} dB at 10 kHz, {:.2} at 15", KINDS[kind], high - mid, top - mid);
-            assert!((high - mid).abs() < 1.0 && (top - mid).abs() < 1.0, "{} at {sr}: {:.2} {:.2}", KINDS[kind], high - mid, top - mid);
+            assert!((high - mid).abs() < 1.0 && (top - mid).abs() < 1.0, "{} at {sr}", KINDS[kind]);
         }
     }
 }

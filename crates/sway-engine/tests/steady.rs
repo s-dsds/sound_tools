@@ -11,11 +11,13 @@ fn the_size_of_the_blocks_does_not_matter() {
     let mut x = [pink(60_000, -14.0, 1), pink(60_000, -14.0, 2)];
     // Sounds with silence between, long enough to rest; the first not at the start of a grid.
     for x in &mut x {
-        x.iter_mut().enumerate().for_each(|(i, x)| *x *= if (5005..19_000).contains(&i) || (44_003..47_000).contains(&i) { 1.0 } else { 0.0 });
+        let plays = |i: usize| (5005..19_000).contains(&i) || (44_003..47_000).contains(&i);
+        x.iter_mut().enumerate().filter(|(i, _)| !plays(*i)).for_each(|(_, x)| *x = 0.0);
     }
     let rows: Vec<Settings> = (0..12u32)
         .map(|i| {
-            let s = Settings::default().with(KIND, (i % 5) as f32).with(RATE, 0.3 + i as f32 * 0.4).with(FEEDBACK, 0.2 * (i % 4) as f32);
+            let s = Settings::default().with(KIND, (i % 5) as f32).with(RATE, 0.3 + i as f32 * 0.4);
+            let s = s.with(FEEDBACK, 0.2 * (i % 4) as f32);
             let s = s.with(THROUGH_ZERO, f32::from(i > 6)).with(MIX, 0.25 * (i % 4) as f32).with(TONE, 3000.0 + 1500.0 * i as f32);
             s.with(ROTOR_SPEED, (i / 5 % 2) as f32).with(OUTPUT, -(i as f32)).with(STAGES, (i % 4) as f32)
         })
@@ -90,7 +92,8 @@ fn no_sound_changes_the_level_by_much() {
         let y = run_at(SR, &p.settings(), x.clone());
         let more = db(((rms(&y[0]).powi(2) + rms(&y[1]).powi(2)) / 2.0).sqrt() / rms(&x[0]));
         let [mid, side] = mid_side(&y).map(|y| rms(&y).powi(2));
-        println!("{}: {more:+.1} dB, sides {:.0} %, as one {:+.1} dB", p.name, 100.0 * side / (mid + side), 10.0 * (mid / rms(&x[0]).powi(2)).log10());
+        let (sides, one) = (side / (mid + side), 10.0 * (mid / rms(&x[0]).powi(2)).log10());
+        println!("{}: {more:+.1} dB, sides {sides:.2}, as one {one:+.1} dB", p.name);
         assert!(more.abs() < 2.0, "{}: {more:.1} dB", p.name);
     }
 }

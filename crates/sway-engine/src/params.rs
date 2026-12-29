@@ -67,7 +67,10 @@ const OUT: &str = "Output";
 
 /// In the order of the constants above.
 pub static PARAMS: [Param; COUNT] = [
-    choice(1, MOVE, "kind", "Kind", &KINDS, "Voices that wander beside the sound, notches that sweep through it, or two horns that turn."),
+    choice(
+        1, MOVE, "kind", "Kind", &KINDS,
+        "Voices that wander beside the sound, notches that sweep through it, or a horn and a drum that turn.",
+    ),
     param(
         2, MOVE, "rate", "Rate", (0.02, 10.0, 0.6), Shape::Log { decimals: 2, unit: "Hz" },
         "Turns in a second. The rotor has Rotor Speed instead.",
@@ -88,7 +91,10 @@ pub static PARAMS: [Param; COUNT] = [
         "Flanger: the moving sound overtakes the dry one, which waits 1.5 ms for it.",
     ),
     choice(9, KINDLY, "rotor_speed", "Rotor Speed", &SPEEDS, "Rotor: the horn takes a second to change its speed, the drum four."),
-    param(10, PLACE, "width", "Width", (0.0, 1.0, 0.8), Shape::Percent, "How different the two sides move. At 0 % they are the same."),
+    param(
+        10, PLACE, "width", "Width", (0.0, 1.0, 0.8), Shape::Percent,
+        "How different the two sides move. At 0 % they are the same.",
+    ),
     param(
         11, PLACE, "tone", "Tone", (1000.0, 20_000.0, 20_000.0), HZ,
         "Takes the top off what moves, never off the dry sound. All the way up it is not there.",

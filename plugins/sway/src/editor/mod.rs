@@ -410,7 +410,7 @@ impl App for Editor {
         for p in places(&a) {
             self.control(ui, &p);
         }
-        let idle = "Drag knobs, numbers and the picture. Shift is finer, a double click goes back. Grey: does nothing for this kind.";
+        let idle = "Drag knobs, numbers and the picture. Shift is finer, a double click goes back. Grey: not for this kind.";
         let hint = if self.hint.is_empty() { idle } else { &self.hint };
         ui.p.text_in(a.hint, hint, Text::new(t.font_small, t.text_faint));
     }
