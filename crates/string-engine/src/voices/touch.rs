@@ -71,14 +71,16 @@ pub fn slap(s: &Strike) -> string_model::Strike {
 
 /// The thumb of a hand that slaps: hard, there is bone in it.
 pub fn thump(s: &Strike) -> string_model::Strike {
-    string_model::Strike { place: s.place.into(), strength: s.strength.into(), hard: 0.75 + 0.25 * f64::from(s.hardness) }
+    // The model never throws it slower than some speed; a thumb that falls half as hard falls half as fast.
+    let strength = (1.29 * f64::from(s.strength) - 0.15).clamp(0.0, 1.0);
+    string_model::Strike { place: s.place.into(), strength, hard: 0.75 + 0.25 * f64::from(s.hardness) }
 }
 
 /// How fast the string hits the last frets under this stroke, for [`string_model::Rig::clack`]. `growl`: how close it
 /// lies to them. Thin strings weigh less.
 pub fn clack(s: &Strike, string: usize, growl: f64) -> f64 {
     let by = match s.tool {
-        Tool::Slap => 0.95,
+        Tool::Slap => 0.9,
         Tool::Pop => 3.1,
         _ => return 0.0,
     };

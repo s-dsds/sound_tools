@@ -41,7 +41,7 @@ macro_rules! offsets {
 /// How the player plays.
 pub mod play {
     use super::*;
-    offsets!(STYLE, LATCH, TOUCH, VELOCITY, LEGATO, SLIDE, VIBRATO, VIB_RATE, WHEEL, PRESS, BEND, HUMAN, NOISE, NECK, TUNE, RIGHT_KEYS, SOFT, HARD, HAND, PICK);
+    offsets!(STYLE, LATCH, TOUCH, VELOCITY, LEGATO, SLIDE, VIBRATO, VIB_RATE, WHEEL, PRESS, BEND, HUMAN, NOISE, NECK, TUNE, RIGHT_KEYS, SOFT, HARD, HAND, PICK, DEAD);
     pub const LEGATOS: [&str; 4] = ["Off", "Hammer", "Slide", "By interval"];
     /// What the mod wheel and key pressure do. The last one moves what the rig says: see `rig::Grip`.
     pub const TARGETS: [&str; 7] = ["Nothing", "Vibrato", "Wah", "Mute", "Tone", "Dig", "Rig"];
@@ -69,6 +69,7 @@ pub mod play {
         pct("hard", "Accents Over", 0.94, "Keys struck harder than this dig in, if the style can."),
         pick("hand", "Right Hand", &HANDS, 0, "Fingers pull the strings. Slap: the thumb is thrown on them at the end of the neck, hard keys and Stop pop them."),
         pick("pick", "Pick", &PICKS, 0, "What the style Pick is played with: soft felt, or hard plastic."),
+        pct("dead", "Dead Strokes", 0.0, "How much of their force ghosts and scratches keep when you touch softly. At 0 they follow the touch like every other note."),
     ];
 }
 

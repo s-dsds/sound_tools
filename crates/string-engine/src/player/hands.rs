@@ -296,7 +296,7 @@ impl Hands {
     /// How the right hand strikes a string that is stopped at `fret`.
     pub(super) fn strike(&self, cx: &Cx, g: &Gesture, tool: Tool, fret: f32, met: Met) -> Strike {
         let (m, s) = (&g.manner, cx.s);
-        let level = s.level(g.level);
+        let level = s.level_of(m, g.level);
         let up = if g.up { 1.0 } else { 0.0 };
         let miss = |what: u32| g.dice.miss(what + met.which) * s.human;
         Strike {
@@ -347,7 +347,7 @@ impl Hands {
         if g.up {
             strings.reverse();
         }
-        let across = across(cx.kind, cx.s, m, n, cx.s.level(g.level));
+        let across = across(cx.kind, cx.s, m, n, cx.s.level_of(m, g.level));
         // No two are the same.
         let across = f64::from(across * (1.0 + 0.3 * cx.s.human * g.dice.miss(TIME))) * cx.sample_rate;
         // Slides and the like are of the whole hand: as far as the lowest finger can go.
