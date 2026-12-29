@@ -38,6 +38,7 @@ pub const LFO_SHAPES: [&str; 7] = ["Sine", "Triangle", "Rise", "Fall", "Square",
 pub const LFO_MODES: [&str; 3] = ["Note", "Free", "Song"];
 pub const DRIVES: [&str; 4] = ["Off", "Hard clip", "Fold", "Tube"];
 pub const PLACES: [&str; 2] = ["Each note", "Together"];
+pub const QUALITIES: [&str; 2] = ["Classic", "Clean"];
 pub const ENSEMBLES: [&str; 4] = ["Off", "Slow", "Fast", "Ensemble"];
 
 const MS: Shape = Shape::Log { decimals: 0, unit: "ms" };
@@ -254,9 +255,16 @@ macro_rules! slot {
 const MATRIX: [[Param; slot::LEN]; SLOTS] =
     [slot!(1, 300), slot!(2, 304), slot!(3, 308), slot!(4, 312), slot!(5, 316), slot!(6, 320), slot!(7, 324), slot!(8, 328)];
 
-const BLOCKS: [&[Param]; 26] = [
+/// Came later, so they stand at the end: the others keep their places.
+const FINISH: [Param; 3] = [
+    param(265, "Distortion", choice("dist_quality", "Distortion Quality", &QUALITIES, 0.0, "As it always was, or clean: high notes bent hard without grit.")),
+    param(197, "Filter", spec("low_cut", "Low Cut", (20.0, 1000.0), 20.0, Shape::Log { decimals: 0, unit: "Hz" }, "Takes the bottom away after the distortion; all the way down it is off.")),
+    param(266, "Amp", percent("air", "Air", 0.0, "Lifts what is over 9 kHz, by up to 9 dB.")),
+];
+
+const BLOCKS: [&[Param]; 27] = [
     &OSC1, &OSC2, &OSC3, &SUB, &CROSS, &UNISON, &PITCH, &PATH, &CHORD, &FILTER, &ENV1, &ENV2, &ENV3, &AMP, &LFO1, &LFO2, &DRIVE,
-    &ENSEMBLE, &MATRIX[0], &MATRIX[1], &MATRIX[2], &MATRIX[3], &MATRIX[4], &MATRIX[5], &MATRIX[6], &MATRIX[7],
+    &ENSEMBLE, &MATRIX[0], &MATRIX[1], &MATRIX[2], &MATRIX[3], &MATRIX[4], &MATRIX[5], &MATRIX[6], &MATRIX[7], &FINISH,
 ];
 
 /// Index of the first parameter of a block.
@@ -332,6 +340,10 @@ pub const fn slot(n: usize) -> usize {
     start(18) + n * slot::LEN
 }
 
+pub const DIST_QUALITY: usize = start(26);
+pub const LOW_CUT: usize = DIST_QUALITY + 1;
+pub const AIR: usize = DIST_QUALITY + 2;
+
 const fn build() -> [Param; COUNT] {
     let mut out = [OSC1[0]; COUNT];
     let (mut n, mut b) = (0, 0);
@@ -391,6 +403,7 @@ mod tests {
             (PATH_FALL_TIME, "pitch_fall_time"), (CHORD_NOTES + 3, "chord_d"), (FILTER_VEL, "filter_vel"),
             (env(2) + env::RELEASE, "env3_release"), (VOLUME, "volume"), (lfo(1) + lfo::FADE, "lfo2_fade"),
             (DIST_PLACE, "dist_place"), (ENSEMBLE_MIX, "ensemble_mix"), (slot(7) + slot::VIA, "mod8_via"),
+            (DIST_QUALITY, "dist_quality"), (LOW_CUT, "low_cut"), (AIR, "air"),
         ] {
             assert_eq!(TABLE[index].spec.key, key);
         }

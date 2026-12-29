@@ -18,6 +18,7 @@ pub mod drive;
 pub mod engine;
 mod ensemble;
 pub mod filter;
+mod finish;
 mod half;
 pub mod matrix;
 pub mod osc;

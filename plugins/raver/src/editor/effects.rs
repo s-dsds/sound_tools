@@ -17,7 +17,7 @@ impl Editor {
         let kinds = inner.take_top(ROW);
         self.segments(ui, params::DIST, kinds, &["Off", "Clip", "Fold", "Tube"], color);
         inner.take_top(5.0);
-        let foot = inner.take_bottom(2.0 * ROW + 4.0);
+        let foot = inner.take_bottom(3.0 * ROW + 8.0);
         inner.take_bottom(5.0);
 
         ui.well(inner);
@@ -44,8 +44,12 @@ impl Editor {
         }
         let text = format!("{}   tone {}", self.words(params::DIST_DRIVE), self.words(params::DIST_TONE));
         ui.p.text_in(Rect::new(inner.x + 6.0, inner.bottom() - 14.0, inner.w - 12.0, 12.0), &text, Text::new(9.5, t.text_faint));
-        self.slider(ui, params::DIST_MIX, foot.row(0, 2, 4.0), "Mix", color);
-        self.segments(ui, params::DIST_PLACE, foot.row(1, 2, 4.0), &["Each note", "Together"], color);
+        let half = |row: usize, column: usize| foot.row(row, 3, 4.0).column(column, 2, 4.0);
+        self.slider(ui, params::DIST_MIX, half(0, 0), "Mix", color);
+        self.segments(ui, params::DIST_QUALITY, half(0, 1), &params::QUALITIES, color);
+        self.segments(ui, params::DIST_PLACE, foot.row(1, 3, 4.0), &["Each note", "Together"], color);
+        self.slider(ui, params::LOW_CUT, half(2, 0), "Low cut", look::FILTER);
+        self.slider(ui, params::AIR, half(2, 1), "Air", look::FILTER);
     }
 
     pub(super) fn ensemble_card(&mut self, ui: &mut Ui, rect: Rect) {

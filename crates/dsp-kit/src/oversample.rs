@@ -84,6 +84,13 @@ impl Line {
     fn last(&self) -> &[f64] {
         &self.twice[self.at..self.at + self.len]
     }
+
+    fn copy(&mut self, from: &Line) {
+        if self.len == from.len {
+            self.twice.copy_from_slice(&from.twice);
+            self.at = from.at;
+        }
+    }
 }
 
 /// From the high rate down to the low one.
@@ -142,9 +149,17 @@ impl Oversampler {
     pub const LATENCY: usize = 2 * HALF;
 
     pub fn new(ratio: usize) -> Self {
+        Self::rounding(ratio, 0.5)
+    }
+
+    /// The same, but on the way up it lets less through: half way down at `cutoff`, in cycles per
+    /// frame, whole to 0.08 under it and gone 0.08 over it. For sources that already run at a
+    /// multiple of the host's rate: what lies above hearing there, and what has folded up there,
+    /// would come down into the band in the curve.
+    pub fn rounding(ratio: usize, cutoff: f64) -> Self {
         let ratio = ratio.max(1);
         let span = 2 * HALF + 1;
-        let whole = low_pass(ratio * 2 * HALF + 1, 0.5 / ratio as f64);
+        let whole = low_pass(ratio * 2 * HALF + 1, cutoff.clamp(0.0, 0.5) / ratio as f64);
         let mut up = vec![0.0; ratio * span];
         for (i, tap) in whole.iter().enumerate() {
             up[(i % ratio) * span + span - 1 - i / ratio] = tap * ratio as f64;
@@ -168,6 +183,12 @@ impl Oversampler {
             }
         }
         out
+    }
+
+    /// Goes on from where `other`, of the same ratio, is now. Does not allocate.
+    pub fn follow(&mut self, other: &Self) {
+        self.line.copy(&other.line);
+        self.down.line.copy(&other.down.line);
     }
 
     pub fn reset(&mut self) {
@@ -235,6 +256,26 @@ mod tests {
                 assert!((y - want).abs() < 0.001, "{y}, not {want}");
             }
         }
+    }
+
+    #[test]
+    fn a_rounding_one_leaves_out_what_is_above_hearing() {
+        let level = |hz: f64| {
+            let mut over = Oversampler::rounding(4, 0.29);
+            let y: Vec<f64> = (0..4800).map(|i| over.run((TAU * hz * f64::from(i) / 96_000.0).sin(), |x| x)).collect();
+            10.0 * (2.0 * y[480..].iter().map(|y| y * y).sum::<f64>() / 4320.0).log10()
+        };
+        assert!(level(20_000.0).abs() < 0.05 && level(36_000.0) < -85.0, "{} {}", level(20_000.0), level(36_000.0));
+    }
+
+    #[test]
+    fn one_that_follows_another_goes_on_like_it() {
+        let (mut one, mut two) = (Oversampler::new(4), Oversampler::new(4));
+        let wave = |i: usize| (0.7 * i as f64).sin();
+        (0..77).for_each(|i| _ = one.run(wave(i), |x| x));
+        (0..30).for_each(|_| _ = two.run(0.3, |x| x));
+        two.follow(&one);
+        assert!((77..200).all(|i| one.run(wave(i), |x| x) == two.run(wave(i), |x| x)));
     }
 
     #[test]

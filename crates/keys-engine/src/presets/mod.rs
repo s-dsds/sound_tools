@@ -3,6 +3,7 @@
 //! Each is named by what it is for. `level` at the end is measured, not guessed: the test in
 //! `tests/presets.rs` holds all of them to one loudness and prints how far each is off.
 
+mod clean;
 mod phrases;
 mod reeds;
 mod strings;
@@ -20,7 +21,7 @@ struct Preset {
 
 static PRESETS: LazyLock<Vec<Preset>> = LazyLock::new(|| {
     let init = Preset { patch: Patch::init(), made_for: Use::Ballad };
-    std::iter::once(init).chain(tines::all()).chain(reeds::all()).chain(strings::all()).collect()
+    std::iter::once(init).chain(tines::all()).chain(reeds::all()).chain(strings::all()).chain(clean::all()).collect()
 });
 static PATCHES: LazyLock<Vec<Patch>> = LazyLock::new(|| PRESETS.iter().map(|p| p.patch.clone()).collect());
 

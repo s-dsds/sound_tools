@@ -62,6 +62,31 @@ pub(crate) fn size(hz: f64) -> f32 {
     scale(hz) as f32
 }
 
+/// How much further than usual a blow of `force` (0..=1) swings the reed at this drive: with all of it
+/// 2.6 times at full force, as it is at a quarter, and less under that.
+pub fn bark(drive: f64, force: f64) -> f64 {
+    if drive <= 0.0 { 1.0 } else { 2.6f64.powf(0.5 * drive * (4.0 * force.max(0.08)).log2()) }
+}
+
+/// What keeps the voltage of a reed that swings `swing` mm around `rest` as it is when it swings `more`
+/// times as far: how steep the capacitance gets on the way, against how steep it would have been.
+pub(crate) fn tamed(swing: f64, more: f64, rest: f64, gap: f64, size: f32) -> f64 {
+    const POINTS: usize = 24;
+    let steepest = |swing: f64| {
+        let at = |i: usize| facing((rest + swing * (std::f64::consts::TAU * i as f64 / POINTS as f64).sin()) as f32, gap as f32, size);
+        let (mut last, mut most) = (at(0), 0.0f32);
+        for i in 1..=POINTS {
+            let now = at(i);
+            most = most.max((now - last).abs());
+            last = now;
+        }
+        f64::from(most)
+    };
+    // A reed at rest asks for nothing over nothing.
+    let swing = swing.max(1e-3);
+    (steepest(swing) / steepest(more * swing).max(1e-9)).clamp(0.1, 10.0)
+}
+
 /// Louder close up, but not by all of it.
 pub(crate) fn even(gap: f64, hz: f64) -> f32 {
     let key = along(hz, if hz < 261.63 { -0.45 } else { 0.28 });

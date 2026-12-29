@@ -1,6 +1,6 @@
 //! The factory sounds, and the kit of the synthetic drums.
 
-use crate::{played, Model, Sound};
+use crate::{club, played, Model, Sound};
 
 /// What a sound changes of its model's defaults.
 pub(crate) type Settings = &'static [(&'static str, f32)];
@@ -61,7 +61,7 @@ const PEDAL_HAT: &[(&str, f32)] = &[("stick", 0.0), ("chick", 1.0), ("decay", 0.
 const OPEN_HAT: &[(&str, f32)] = &[("open", 0.9), ("sizzle", 0.6), ("edge", 0.6)];
 
 pub(crate) fn sounds() -> Vec<(&'static str, Sound)> {
-    SOUNDS.iter().chain(&played::factory::SOUNDS).map(|&(name, model, settings)| (name, make(model, settings))).collect()
+    SOUNDS.iter().chain(&played::factory::SOUNDS).chain(&club::factory::SOUNDS).map(|&(name, model, settings)| (name, make(model, settings))).collect()
 }
 
 /// The sixteen pads of the synthetic kit.
