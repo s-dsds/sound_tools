@@ -3,4 +3,6 @@
 
 mod chain;
 mod common;
+mod drummer;
 mod finish;
+mod kick;

@@ -1,0 +1,23 @@
+[package]
+name = "stomp-engine"
+description = "The Stomp hard kick without the plugin: punch, click, three drive stages, a clean sub. Renders offline."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+dsp-kit = { path = "../dsp-kit" }
+serde_json = { workspace = true }
+
+[[example]]
+name = "stomp-render"
+path = "examples/render.rs"
+
+[[example]]
+name = "stomp-levels"
+path = "examples/levels.rs"
+
+[[example]]
+name = "stomp-bench"
+path = "examples/bench.rs"
