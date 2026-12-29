@@ -1,0 +1,670 @@
+# PRESSURE HULL: neurofunk, 174 beats a minute, F minor. Clean and hard: the dirt sits inside the basses and nowhere else.
+#
+#   hum run songs/pressure-hull.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
+#
+# A little tune of six notes is dropped into a big dark room and left there. A machine wakes up under it. Then four basses
+# talk to each other in short phrases, over a two-step beat with ghost notes and a real drummer far behind it: one calls,
+# one answers, a third stabs in between, and before every snare all of them hold their breath. In the middle the tune is
+# played to its end over chords. In the second drop the basses learn those chords, and the tune comes back on top of them.
+
+# ---------------------------------------------------------------- 1. the machines
+
+@song_set title="Pressure Hull" bpm=174 lpb=4 volume=0dB markers="b1 Intro\nb17 Build\nb33 Drop One\nb49 Second Voice\nb65 Break\nb81 Climb\nb89 Drop Two\nb105 The Tune Returns\nb121 Out"
+
+# From the end to the front: Finish makes it loud, the Desk only adds up. Nothing on a bus or on the end colours.
+@machine_add
+End      type=Finish sound="Bass Music" Drive=7.5dB "High Width"=100% Ceiling=-1.3dB to="Master gain=0dB"
+Desk     type=Strip sound="As It Is" High-pass=12dB "High-pass Freq"=20Hz to="End gain=0dB"
+
+# Rooms: a short bright one for the snare, a plate for the tune, a dark hall for the chords, a deep one for the impacts.
+Crack    type=Space sound="Bright Short Room (Send)" "Low Cut"=400Hz to="Desk gain=0dB"
+Plate    type=Space sound="Vocal Plate (Send)" "Low Cut"=400Hz to="Desk gain=0dB"
+Hall     type=Space sound="Wide Dark Hall (Send)" "Low Cut"=250Hz to="Desk gain=0dB"
+Deep     type=Space sound="Deep Drop (Send)" "Low Cut"=250Hz to="Desk gain=0dB"
+Echo     type=Dubwise sound="Stereo Eighth" "Tape Echo: Time"=1/8. "Tape Echo: Repeats"=50% "Tape Echo: Wear"=0% "Big Knob: Big Knob"=400Hz to="Desk gain=0dB, Hall gain=-10dB"
+
+# Drums: kick and snare have a machine each, because both of them make room for themselves. Behind them a drummer.
+DrumBus  type=Finish sound="Drum Bus Tight" to="Desk gain=+1dB"
+Top      type=Strip "High Freq"=8kHz "High Gain"=-4.5dB to="DrumBus gain=0dB"
+Kick     type=Pads sound="Modern Bass" "Pad 1 Tune"=-2 "Pad 1 Decay"=85% to="DrumBus gain=+1.5dB"
+Snare    type=Pads sound="Modern Bass" to="Top gain=0dB, Crack gain=-12dB"
+Kit      type=Pads sound="Modern Bass" to="Top gain=+3dB"
+Player   type=Drummer sound="Tight Ska" to=none
+Thin     type=Strip High-pass=24dB "High-pass Freq"=400Hz to="DrumBus gain=-1dB"
+
+# Basses: the sub alone in its band, the six voices over it without a sub of their own and cut at 120 Hz.
+SnareGap type=Duck sound="Snare Makes Room" to="Desk gain=0dB"
+BassGap  type=Duck sound="Neuro Bass" to="SnareGap gain=0dB"
+Middle   type=Strip High-pass=24dB "High-pass Freq"=120Hz "High Freq"=8kHz "High Gain"=-1.5dB to="BassGap gain=0dB"
+Sub      type=Growl sound="Clean Sub" "Sub Harmonics"=20% to="BassGap gain=-5dB"
+Reese    type=Growl sound="Pressure Reese" "Sub On"=Off to="Middle gain=-1.5dB"
+Jaw      type=Growl sound="Split Jaw" "Sub On"=Off to="Middle gain=-3dB"
+Yoi      type=Growl sound="Clean Growl" "Sub On"=Off to="Middle gain=-1.5dB"
+Zap      type=Growl sound="Zap Reese" "Sub On"=Off to="Middle gain=-1.5dB"
+Drill    type=Growl sound="Hollow Drill" "Sub On"=Off to="Middle gain=-3dB"
+Stab     type=Growl sound="Steel Stab" "Sub On"=Off to="Middle gain=-3dB, Hall gain=-14dB"
+Air      type=Growl sound="Wide Air Reese" "Sub On"=Off to="Middle gain=-8dB"
+
+# Music: chords of breath and saws, a glass pluck, a lead that is hardly more than a sine, one that is seven saws.
+Room     type=Duck sound="Reese and Pads" to="Desk gain=0dB"
+Breath   type=Growl sound="Noise Air Pad" "Reverb On"=Off to="Room gain=-24dB, Hall gain=-23dB"
+Veil     type=Raver sound="Euphoric Pad" "Low Cut"=250Hz to="Room gain=-17dB, Hall gain=-17dB"
+Glass    type=Growl sound="Glass Pluck" "Reverb On"=Off to="Room gain=-17dB, Plate gain=-18dB, Echo gain=-20dB"
+Voice    type=Growl sound="Soft Sine Lead" "Reverb On"=Off to="Room gain=-14dB, Plate gain=-16dB, Echo gain=-20dB"
+Bright   type=Growl sound="Saw Pluck Clean" "Reverb On"=Off to="Room gain=-15.5dB, Plate gain=-19dB, Echo gain=-22dB"
+
+# The impact: the long kick of a kit and nothing else, for the deep room.
+Boom     type=Pads sound="Modern Bass" "Pad 6 Tune"=-2 "Pad 6 Decay"=220% to="Desk gain=-8dB, Deep gain=-8dB"
+
+# One word before the drop.
+Talker   type=Growl sound="Machine Talk" "Sub On"=Off to="Desk gain=-8dB"
+# The wind before a drop: white noise in one narrow band that climbs for eight bars.
+Wind     type=Growl sound="Init" "Osc 1 On"=Off "Sub On"=Off "Noise On"=On "Noise Level"=70% "Noise Route"="Filter 1" "Filter 1 On"=On "Filter 1 Kind"="Band 12" "Filter 1 Resonance"=25% "Master Quality"=Clean "Master Clip"=0% "Master Width"=100% to="Desk gain=-16dB, Hall gain=-20dB"
+@cable_set
+Player -> Thin
+Kick -> BassGap:2
+Kick -> Room:2
+Snare -> SnareGap:2
+
+# A crash with its hall, turned round: the breath in before a drop. It is the only sample, and it is made here.
+@render what=Kit notes=["C#4"] beats=1 to_sample=Swell tail=1
+@sample_edit sample=Swell steps=[{"op":"apply_machine","machine":"Deep","tail":3},{"op":"crop","range":[0,"4 beats"]},{"op":"fade_out","length":"1 beats"},{"op":"reverse"},{"op":"normalise","db":-4}]
+@machine_add
+Suck     type=Layers to="Desk gain=-14dB"
+@instrument_set machine=Suck layers=[{"sample":"Swell","root":"C-5","one_shot":true}]
+@machine_set machine=Suck params={"Filter":"Off","Sustain":"100%","Velocity":"100%"}
+
+# ---------------------------------------------------------------- 2. the drums
+#
+# Kit: 1 ghost snares, 2 closed hats, 3 shaker, 4 open hat, 5 ride, 6 crash, 7 toms. The off sixteenths come a little late.
+
+@pattern_write pattern="Roll" rows=64
+hits Kick    C-3  X.........X..... X.........X..6.. X.........X..... X..7......X...5.
+hits Snare   D-3  ....X.......X...
+hits Kit     C#3  .......3.2....3. ......2..3.2...3 ..2....3.2....3. ......3..2.3..34
+hits Kit:2   F#3  7.4.6.427.4.6.4. 7.4.6.4.7.426... 7.4.6.427.4.6.4. 7.426...7.4.6.45
+hits Kit:3   G#3  .3.2.3.2.3.2.4.2
+hits Kit:4   A#3  ................ ..............5. ................ ......5.........
+hits Player  C-3  7.........7..... 7.........7..5.. 7.........7..... 7..5......7.....
+hits Player:2 D-3  ....7..2.3..7..2 ....7.2..3.27..3 ....7..2.3..7.2. ....7.3..2.37.23
+hits Player:3 F#3  6.5.4.5.6.5.4.5.
+hits Player:4 F#3  .3.2.3.2.3.2.3.3
+@pattern_write pattern="Roll Ride" from="Roll"
+hits Kick    C-3  X.........X..... X..6......X..6.. X.........X...5. X..7......X.....
+hits Kit     C#3  ..2....3.2....3. ......3..3.2..2. .......3.2.3..3. ..3...2..3.2..34
+hits Kit:5   D#4  6.4.5.4.6.4.5.4. 6.4.5.4.6.4.5.43
+@pattern_write pattern="Roll Busy" from="Roll Ride"
+hits Kick    C-3  X.........X..5.. X..6......X.5... X.....6...X...5. X..7..5...X..7..
+hits Kit     C#3  ..2....3.2.2..3. .22...3..3.2..23 ..2.3..3.2.3..3. ..32..2..3.2.234
+hits Kit:2   F#3  7342634274326343 7342634273426354
+hits Kit:3   G#3  43.24.3243.24.42
+# The turn: the last bar breaks off into the snare and the toms, and its last half beat is empty.
+@pattern_write pattern="Roll Turn" from="Roll"
+hits Kick    C-3  at=30  X..7..X.........
+hits Snare   D-3  at=30  ....X...6.7.....
+hits Snare:2 E-3  at=30  ...........7X.5.
+hits Kit     C#3  at=30  ..2....34.23....
+hits Kit:2   F#3  at=30  7.4.6.426.4.....
+hits Kit:3   G#3  at=30  .3.2.3.2........
+hits Kit:7   H=B-3/70 L=A-3/7F at=30  .........H.H..L.
+hits Player:2 D-3 at=30  ....7..2.3......
+hits Player:3 F#3 at=30  6.5.4.5.........
+hits Player:4 F#3 at=30  .3.2.3..........
+@pattern_write pattern="Roll Ride Turn" from="Roll Ride"
+hits Kick    C-3  at=30  X..7......X..X..
+hits Snare   D-3  at=30 to=3C  ....X..5..6.
+hits Kit     C#3  at=30 to=3C  ..3....3.3.4
+row: Snare
+3C: D-3 .. 6C .. .. Q03
+3D: D-3 .. 70 .. .. Q03
+3E: D-3 .. 78 .. .. Q02
+3F: ...
+# Half a bar in which the whole machine jams (the basses do it with the snare).
+@pattern_write pattern="Roll Jam" from="Roll"
+hits Kick    C-3  at=30  X..7............
+hits Snare   D-3  at=30  ....X...........
+hits Kit     C#3  at=30  ..2.............
+hits Kit:2   F#3  at=30  7.4.6.42........
+hits Kit:3   G#3  at=30  .3.2.3.2........
+hits Player  C-3  at=30  7...............
+hits Player:2 D-3 at=30  ....7...........
+hits Player:3 F#3 at=30  6.5.4.5.........
+hits Player:4 F#3 at=30  .3.2.3..........
+row: Snare
+38: D-3 .. 50 .. .. Q03
+39: D-3 .. 58
+3A: D-3 .. 60 .. .. Q03
+3B: D-3 .. 68
+3C: D-3 .. 74
+3D: D-3 .. 70 .. .. Q02
+3E: D-3 .. 7F .. .. Q02
+# One bar of drums with nothing beside them.
+@pattern_write pattern="Drums Alone" rows=16
+hits Kick    C-3  X..X......X..X..
+hits Snare   D-3  ....X.......X...
+hits Snare:2 G-3  .......4.5....67
+hits Kit     C#3  ..3...3..2.3....
+hits Kit:2   F#3  7342634273426354
+hits Kit:5   D#4  7...6...7...6...
+hits Player  C-3  7..6......7..6..
+hits Player:2 D-3 ....7..3.3.27.33
+hits Player:3 F#3 6.5.6.5.6.5.6.5.
+hits Player:4 F#3 .4.3.4.3.4.3.4.4
+# The second drop: the kick turned round.
+@pattern_write pattern="Round" from="Roll"
+hits Kick    C-3  X.....X...X..... X..6..X......7.. X.....X...X..... X.X.......X..6..
+hits Kit     C#3  .22....3.2....3. ......2..3.2..23 ..2....3.2.3..3. .....2.3.2.3..34
+hits Kit:2   F#3  7.426.437.426... 7.4.6.427.436.43
+hits Kit:4   A#3  ..............5. ................
+hits Player  C-3  7.....7...7..... 7..5..7......7.. 7.....7...7..... 7.7.......7.....
+@pattern_write pattern="Round Ride" from="Round"
+hits Kick    C-3  X.....X...X..5.. X..6..X......X.. X.....X...X..... X.X...6...X..7..
+hits Kit     C#3  ..2.3..3.2.2..3. ..3...2..3.2..23 ..2....3.2.3..3. ....32.3.2.3..34
+hits Kit:5   D#4  6.4.5.4.6.4.5.4.
+@pattern_write pattern="Round Triplets" from="Round"
+hits Kick    C-3  at=30  X..7............
+hits Snare   D-3  at=30  ....X...........
+hits Snare   D-3  at=38 to=40 step=4/3 once 7 4 5 X 6 X
+hits Kit     C#3  at=38  ........
+hits Kit:2   F#3  at=38  ........
+hits Kit:3   G#3  at=38  ........
+hits Player  C-3  at=38  ........
+hits Player:2 D-3 at=38  ........
+hits Player:3 F#3 at=38  ........
+hits Player:4 F#3 at=38  ........
+# Its fourth bar falls to half the speed.
+@pattern_write pattern="Roll Half" from="Roll Busy"
+hits Kick    C-3  at=30  X...............
+hits Snare   D-3  at=30  ................
+hits Snare:2 E-3  at=30  ........X.......
+hits Kit     C#3  at=30  ............2.34
+hits Kit:2   F#3  at=30  6...4...6...4.45
+hits Kit:3   G#3  at=30  ................
+hits Kit:5   D#4  at=30  5...4...5...4...
+hits Player  C-3  at=30  7...............
+hits Player:2 D-3 at=30  ........7.....23
+hits Player:3 F#3 at=30  6...5...6...5...
+hits Player:4 F#3 at=30  ............3.33
+
+# Before the drops: soft beats, then the climb of the snare, whose last bar is all but empty.
+@pattern_write pattern="Hats" rows=64
+hits Kit:2   F#3  6.3.5.3.6.3.5.3. 6.3.5.3.6.3.5.32 6.3.5.3.6.3.5.3. 6.3.5.3.6.3.5...
+hits Kit:3   G#3  .2...2...2...3..
+hits Kit:4   A#3  ................ ................ ................ ..............4.
+@pattern_write pattern="Hats Ride" from="Hats"
+hits Kit:5   D#4  5...4...5...4...
+hits Kit     C#3  .......2......2. .......2.2....2. .......2......2. .......2.2..2.33
+@pattern_write pattern="Soft Beat" rows=64
+hits Kick    C-3  7............... 7.........6..... 7............... 7.........6..4..
+hits Kit     C#3  ....4..2....4..2 ....4..2.2..4... ....4..2....4..2 ....4..2.2..4.23
+hits Kit:2   F#3  6.4.5.4.6.4.5.4. 6.4.5.4.6.425.4.
+hits Kit:3   G#3  .3.2.3.2.3.2.3.2
+hits Player  C-3  6.........6.....
+hits Player:2 D-3 ....6..2.2..6..2 ....6.2..2.26..3
+hits Player:3 F#3 6.5.4.5.6.5.4.5.
+hits Player:4 F#3 .3.2.3.2.3.2.3.2
+@pattern_write pattern="Climbing" rows=128
+hits Kick    C-3  at=00 to=40 step=4 7
+hits Kick    C-3  at=40 to=60 step=2 6
+hits Snare:2 E-3  at=00 to=40 step=4 2 3 3 4 3 4 4 5
+hits Snare:2 E-3  at=40 to=60 step=2 4 3 4 4 5 4 5 5
+hits Snare:2 E-3  at=60 to=70 step=1 5455565566676778
+hits Kit:2   F#3  at=00 to=60  6.4.5.4.6.4.5.4.
+hits Kit:3   G#3  at=20 to=70  4232
+hits Kick    C-3  at=70 X...............
+hits Kit:6   C#4  at=70 once 6
+@pattern_write pattern="Climbing Still" from="Climbing"
+hits Kick    C-3  at=60 ................................
+hits Snare   D-3  at=70 once ....X
+@pattern_write pattern="Break Beat" rows=64
+hits Kit:2   F#3  5...3...4...3... 5...3...4...3.3.
+hits Kit:3   G#3  .2.2.2.2.2.2.3.2
+hits Player  C-3  6............... ......5.........
+hits Player:2 D-3 ........6......2 ........6.2....3
+hits Player:3 F#3 5.4.4.4.5.4.4.4.
+@pattern_write pattern="Out Beat" from="Roll"
+hits Kit     C#3  .......2......2. .......2.2....2.
+hits Kit:4   A#3  ................
+@pattern_write pattern="Out Thin" rows=64
+hits Kick    C-3  X.........7..... X.........6..... X.........5..... X...............
+hits Kit     C#3  ....4..2....4... ....4..2.2..4... ....3..2....3... ................
+hits Kit:2   F#3  6.4.5.4.6.4.5.4. 6.3.5.3.6.3.5.3. 5.3.4.3.5.3.4.3. 4...3...3.......
+hits Kit:3   G#3  .3.2.3.2.3.2.3.2 .2.2.2.2.2.2.2.2 .2...2...2...2.. ................
+
+@pattern_write pattern="Crash" rows=16
+hits Kit:6   C#4  once 7
+@pattern_write pattern="Bang" rows=16
+hits Kit:6   C#4  once X
+hits Boom    F-3  once X
+
+# The shuffle: kick and snare stand on the grid, everything small is late on its off sixteenths by a hair (10 ms). The
+# drummer behind is a person: three milliseconds late, and never twice the same.
+@pattern_edit pattern="Hats" op=swing amount=56 step=1 columns=["Kit"]
+@pattern_edit pattern="Hats Ride" op=swing amount=56 step=1 columns=["Kit"]
+@pattern_edit pattern="Soft Beat" op=swing amount=56 step=1 columns=["Kit","Player"]
+@pattern_edit pattern="Soft Beat" op=feel amount=Straight push=3 loose=1.5 drift=1.5 seed=5 columns=["Player"]
+@pattern_edit pattern="Roll" op=swing amount=56 step=1 columns=["Kit","Player"]
+@pattern_edit pattern="Roll" op=feel amount=Straight push=3 loose=1.5 drift=1.5 seed=6 columns=["Player"]
+@pattern_edit pattern="Roll Jam" op=swing amount=56 step=1 columns=["Kit","Player"]
+@pattern_edit pattern="Roll Jam" op=feel amount=Straight push=3 loose=1.5 drift=1.5 seed=7 columns=["Player"]
+@pattern_edit pattern="Roll Turn" op=swing amount=56 step=1 columns=["Kit","Player"]
+@pattern_edit pattern="Roll Turn" op=feel amount=Straight push=3 loose=1.5 drift=1.5 seed=8 columns=["Player"]
+@pattern_edit pattern="Roll Ride" op=swing amount=56 step=1 columns=["Kit","Player"]
+@pattern_edit pattern="Roll Ride" op=feel amount=Straight push=3 loose=1.5 drift=1.5 seed=9 columns=["Player"]
+@pattern_edit pattern="Drums Alone" op=swing amount=56 step=1 columns=["Kit","Player"]
+@pattern_edit pattern="Drums Alone" op=feel amount=Straight push=3 loose=1.5 drift=1.5 seed=10 columns=["Player"]
+@pattern_edit pattern="Roll Busy" op=swing amount=56 step=1 columns=["Kit","Player"]
+@pattern_edit pattern="Roll Busy" op=feel amount=Straight push=3 loose=1.5 drift=1.5 seed=11 columns=["Player"]
+@pattern_edit pattern="Roll Ride Turn" op=swing amount=56 step=1 columns=["Kit","Player"]
+@pattern_edit pattern="Roll Ride Turn" op=feel amount=Straight push=3 loose=1.5 drift=1.5 seed=12 columns=["Player"]
+@pattern_edit pattern="Break Beat" op=swing amount=56 step=1 columns=["Kit","Player"]
+@pattern_edit pattern="Break Beat" op=feel amount=Straight push=3 loose=1.5 drift=1.5 seed=13 columns=["Player"]
+@pattern_edit pattern="Round" op=swing amount=56 step=1 columns=["Kit","Player"]
+@pattern_edit pattern="Round" op=feel amount=Straight push=3 loose=1.5 drift=1.5 seed=14 columns=["Player"]
+@pattern_edit pattern="Round Ride" op=swing amount=56 step=1 columns=["Kit","Player"]
+@pattern_edit pattern="Round Ride" op=feel amount=Straight push=3 loose=1.5 drift=1.5 seed=15 columns=["Player"]
+@pattern_edit pattern="Round Triplets" op=swing amount=56 step=1 columns=["Kit","Player"]
+@pattern_edit pattern="Round Triplets" op=feel amount=Straight push=3 loose=1.5 drift=1.5 seed=16 columns=["Player"]
+@pattern_edit pattern="Roll Half" op=swing amount=56 step=1 columns=["Kit","Player"]
+@pattern_edit pattern="Roll Half" op=feel amount=Straight push=3 loose=1.5 drift=1.5 seed=17 columns=["Player"]
+@pattern_edit pattern="Out Beat" op=swing amount=56 step=1 columns=["Kit","Player"]
+@pattern_edit pattern="Out Beat" op=feel amount=Straight push=3 loose=1.5 drift=1.5 seed=18 columns=["Player"]
+@pattern_edit pattern="Out Thin" op=swing amount=56 step=1 columns=["Kit"]
+
+# ---------------------------------------------------------------- 3. the basses
+#
+# Reese calls. Jaw answers in the first half of a drop, Yoi in the second. Zap falls into the holes, Drill stutters, Stab
+# hits between the snares. Never two of them at once (Air is a layer over Reese). Every phrase stops a row before the
+# snare, so that the snare lands in a hole (but for a long word at the end of a part, and the runs that fall into the next). The sub has the same notes in one line. The lanes beside the notes say
+# how each word is spoken.
+
+@pattern_write pattern="Talk One" rows=64
+line Reese at=00 once  F-2/70*3 === . . F-2/70*5 === . . G#2/6C*2
+line Reese at=10 once  ===
+line Jaw   at=10 once  A#2/74*3 === . . G#2/64*2 G-2/6C*3 === . F-2/68*3 ===
+line Reese at=20 once  F-2/70*3 === . F-2/54 F-2/6C*2 G#2/70*3 ===
+line Stab  at=2D once  C-3/70*2 ===
+line Jaw   at=30 once  C#3/74*3 === . . C-3/70*5 ===
+line Drill at=3D once  F-2/64 F-2/6C F#2/74
+line Sub   at=00 once  F-2/70*3 === . . F-2/70*5 === . . G#2/70*2 | A#2/70*3 === . . G#2/70*2 G-2/70*3 === . F-2/70*3
+line Sub   at=20 once  F-2/70*3 === . F-2/60 F-2/70*2 G#2/70*3 === . C-3/70*2 === | C#3/70*3 === . . C-3/70*5 === . F-2/68 F-2/6C F#2/70
+line Reese."Wobble Lane" step=8  Quarters Triplets . . | Gallop "Two Halves" . .
+line Reese."Macro 2" step=8  10% 35% . . | 45%~ 15% . .
+line Jaw."Wobble Lane" at=0F once step=8  Eighths Call . . | Gallop "Long Yoi"
+line Jaw."Macro 2" at=0F once step=8  0%~ 50% . . | 60%~ 10%
+@pattern_write pattern="Talk Two" rows=64
+line Reese at=00 once  F-2/70*2 F-2/54 === . . C-3/70*3 A#2/6C*2 === . . G#2/68*2
+line Reese at=10 once  ===
+line Jaw   at=10 once  G-2/74*3 === . G#2/60 A#2/6C*2 C-3/74*3 === . . F-2/68*2
+line Jaw   at=20 once  ===
+line Reese at=20 once  F-2/70*3 === . . F-2/64*2 C#3/74*3 ===
+line Stab  at=2E once  C-3/74*2 ===
+line Jaw   at=30 once  C-3/74*3 ===
+line Zap   at=35 once  F-2/70*3 ===
+line Drill at=00 once  ===
+line Drill at=38 once  F-2/7F/Q03 F-2/74 F-2/7F/Q03 C-3/70 F-2/7F/Q02 F-3/7F/Q02 F-2/7F/Q02 ===
+line Sub   at=00 once  F-2/70*2 F-2/60 === . . C-3/70*3 A#2/70*2 === . . G#2/70*2 | G-2/70*3 === . G#2/68 A#2/70*2 C-3/70*3 === . . F-2/70*2
+line Sub   at=20 once  F-2/70*3 === . . F-2/70*2 C#3/70*3 === . . C-3/70*2 | C-3/70*3 === . F-2/70*3 F-2/70*7 ===
+line Reese."Wobble Lane" step=8  Off-beats Quarters . . | "Speeding up" "Two Halves" . .
+line Reese."Macro 2" step=8  30%~ 60% . . | 20%~ 50% . .
+line Jaw."Wobble Lane" at=0F once step=8  "Two Halves" Triplets . . | Answer
+line Jaw."Macro 2" at=0F once step=8  40%~ 0% . . | 70%
+# The same words, spoken another way.
+@pattern_write pattern="Talk One Again" from="Talk One"
+line Reese at=0E to=10 once  C-3/70*2
+line Sub   at=0E to=10 once  C-3/70*2
+line Zap   at=1D once  F-2/70 G#2/68*2 ===
+row: Jaw | Sub
+1D: --- | F-2 .. 70
+1E: ... | G#2 .. 70
+line Reese."Wobble Lane" step=8  "Two Halves" Dotted . . | Triplets Gallop . .
+line Reese."Macro 2" step=8  50%~ 0% . . | 10%~ 65% . .
+line Jaw."Wobble Lane" at=0F once step=8  Triplets "Two Halves" . . | "Speeding up" Dotted
+line Jaw."Macro 2" at=0F once step=8  70%~ 20% . . | 0%~ 60%
+@pattern_write pattern="Talk Turn" rows=64
+line Reese at=00 once  F-2/70*3 === . . F-2/70*5 === . . G#2/6C*2
+line Reese at=10 once  ===
+line Jaw   at=10 once  C#3/74*3 === . . C-3/68*2 A#2/70*3 === . G#2/68*3 ===
+line Reese at=20 once  F-2/70*3 ===
+line Zap   at=25 once  F-2/70*3 G#2/74*3 ===
+line Stab  at=2D once  C-3/74*2 ===
+line Jaw   at=30 once  C-3/74*3 ===
+line Drill at=00 once  ===
+line Drill at=35 once  C-3/74*3 ===
+line Drill at=39 step=4/3 once  G#2/74 G-2/6C F#2/74 F-2/7F ===
+line Sub   at=00 once  F-2/70*3 === . . F-2/70*5 === . . G#2/70*2 | C#3/70*3 === . . C-3/70*2 A#2/70*3 === . G#2/70*3
+line Sub   at=20 once  F-2/70*3 === . F-2/70*3 G#2/70*3 === . C-3/70*2 === | C-3/70*3 === . C-3/70*3 ===
+line Sub   at=39 step=4/3 once  G#2/70 G-2/70 F#2/70 F-2/70 ===
+line Reese."Wobble Lane" step=8  Triplets "Sixteenth burst" . . | Quarters . . .
+line Reese."Macro 2" step=8  20%~ 60% . . | 40% . . .
+line Jaw."Wobble Lane" at=0F once step=8  "Long Yoi" Gallop . . | Eighths
+line Jaw."Macro 2" at=0F once step=8  50%~ 10% . . | 40%
+
+# The second voice: Yoi has longer words with a bend in them.
+@pattern_write pattern="Say One" rows=64
+line Reese at=00 once  F-2/70*3 === . . F-2/64*2 F-2/70*3 === . . G#2/6C*2
+line Reese at=10 once  ===
+line Yoi   at=10 once  C-3/74*3 === . . G#2/70*5 === . A#2/6C*3 ===
+line Zap   at=20 once  F-2/70*3 === . . F-2/74*5 ===
+line Stab  at=2E once  D#3/74*2 ===
+line Yoi   at=30 once  A#2/74*3 === . G#2/60 G-2/74*5 === . . E-2/70*2
+line Sub   at=00 once  F-2/70*3 === . . F-2/68*2 F-2/70*3 === . . G#2/70*2 | C-3/70*3 === . . G#2/70*5 === . A#2/70*3
+line Sub   at=20 once  F-2/70*3 === . . F-2/70*5 === . . D#3/70*2 | A#2/70*3 === . G#2/68 G-2/70*5 === . . E-2/70*2
+line Reese."Wobble Lane" step=8  Quarters Eighths . . | . . . .
+line Reese."Macro 2" step=8  20%~ 55% . . | . . . .
+line Yoi."Wobble Lane" at=0F once step=8  "Two Halves" "Long Yoi" . . | Quarters "Two Halves"
+line Yoi."Macro 2" at=0F once step=8  0%~ 40% . . | 60%~ 20%
+line Zap."Wobble Lane" at=1F once step=8  Dotted Triplets
+line Zap."Macro 2" at=1F once step=8  0%~ 60%
+@pattern_write pattern="Say Two" rows=64
+line Yoi   at=00 once  ===
+line Reese at=00 once  F-2/70*3 === . . G#2/68*2 A#2/70*3 === . . C-3/70*2
+line Reese at=10 once  ===
+line Yoi   at=10 once  C#3/74*3 === . . C-3/70*5 === . A#2/64 G#2/64 G-2/68 ===
+line Zap   at=20 once  F-2/70*3 === . F-2/60 F-2/70 ===
+line Jaw   at=28 once  A#2/74*3 ===
+line Yoi   at=2D once  G-2/70*3 ===
+line Sub   at=00 once  F-2/70*3 === . . G#2/70*2 A#2/70*3 === . . C-3/70*2 | C#3/70*3 === . . C-3/70*5 === . A#2/70 G#2/70 G-2/70
+line Sub   at=20 once  F-2/70*3 === . F-2/68 F-2/70 === A#2/70*3 === . G-2/70*3 ===
+line Reese."Wobble Lane" step=8  "Two Halves" Triplets . . | . . . .
+line Reese."Macro 2" step=8  60%~ 10% . . | . . . .
+line Yoi."Wobble Lane" at=0F once step=8  Dotted "Long Yoi" . Eighths
+line Yoi."Macro 2" at=0F once step=8  50%~ 10% . 40%
+line Zap."Wobble Lane" at=1F once  Quarters
+line Jaw."Wobble Lane" at=27 once  "Two Halves"
+@pattern_write pattern="Say One Again" from="Say One"
+line Yoi   at=30 once  C#3/74*3 === . C-3/64 A#2/74*5 === . . G-2/70*2 ===
+line Yoi   at=00 once  ===
+line Sub   at=30 once  C#3/70*3 === . C-3/70 A#2/70*5 === . . G-2/70*2
+line Reese."Wobble Lane" step=8  Gallop Dotted . . | . . . .
+line Reese."Macro 2" step=8  40%~ 5% . . | . . . .
+line Yoi."Wobble Lane" at=0F once step=8  Triplets "Two Halves" . . | Dotted "Long Yoi"
+line Yoi."Macro 2" at=0F once step=8  60%~ 10% . . | 20%~ 55%
+line Zap."Wobble Lane" at=1F once step=8  Eighths "Speeding up"
+# The last words of the first drop: everything runs down to one long note.
+@pattern_write pattern="Say Turn" rows=64
+line Yoi   at=00 once  ===
+line Reese at=00 once  F-2/70*3 === . . F-2/70*5 === . . G#2/70*2
+line Reese at=10 once  ===
+line Yoi   at=10 once  C#3/74*3 === . . C-3/70*2 A#2/70*3 === . G#2/6C*3 ===
+line Jaw   at=20 once  C-3/74*3 === . A#2/68 G#2/70*2 G-2/74*3 ===
+line Drill at=2D once  F-2/70 F-2/74 G#2/78 ===
+line Yoi   at=30 once  F-2/74*11 ===
+line Sub   at=00 once  F-2/70*3 === . . F-2/70*5 === . . G#2/70*2 | C#3/70*3 === . . C-3/70*2 A#2/70*3 === . G#2/70*3
+line Sub   at=20 once  C-3/70*3 === . A#2/70 G#2/70*2 G-2/70*3 === . F-2/70 F-2/70 G#2/70 | F-2/70*11 ===
+line Reese."Wobble Lane" step=8  Triplets "Slowing down" . . | . . . .
+line Reese."Macro 2" step=8  30%~ 70% . . | . . . .
+line Yoi."Wobble Lane" at=0F once step=8  "Two Halves" Triplets . . | "Speeding up"
+line Yoi."Macro 2" at=0F once step=8  40%~ 0% . . | 0%~ 80%
+line Jaw."Wobble Lane" at=1F once step=8  Gallop Dotted
+
+# The second drop is in threes, and louder in the middle: Air lies over the Reese.
+@pattern_write pattern="Threes One" rows=64
+line Yoi   at=00 once  ===
+line Reese at=00 once  F-2/74*3 === . . F-2/74*5 === . F-2/70*3 ===
+line Air   at=00 once  F-2/70*3 === . . F-2/70*5 === . F-2/6C*3 ===
+line Zap   at=00 once  ===
+line Drill at=00 once  ===
+line Drill at=10 step=4/3 once  C-3/74 D#3/70 ===
+line Drill at=16 once  A#2/74*2 G#2/74*3 === . F-2/68 F-2/6C F#2/74 ===
+line Reese at=20 once  G#2/74*3 === . . G#2/6C*2 G-2/74*3 === . . F-2/70*2 ===
+line Air   at=20 once  G#2/70*3 === . . G#2/68*2 G-2/70*3 === . . F-2/6C*2 ===
+line Jaw   at=30 once  F-2/74*3 === . C#3/68 C-3/74*5 ===
+line Drill at=3C step=4/3 once  . C-3/70 A#2/74 ===
+line Sub   at=00 once  F-2/70*3 === . . F-2/70*5 === . F-2/70*3
+line Sub   at=10 step=4/3 once  C-3/70 D#3/70 ===
+line Sub   at=16 once  A#2/70*2 G#2/70*3 === . F-2/70 F-2/70 F#2/70
+line Sub   at=20 once  G#2/70*3 === . . G#2/70*2 G-2/70*3 === . . F-2/70*2 | F-2/70*3 === . C#3/70 C-3/70*5 ===
+line Sub   at=3C step=4/3 once  . C-3/70 A#2/70
+line Reese."Wobble Lane" step=8  Triplets Triplets . . | Quarters Triplets . .
+line Reese."Macro 2" step=8  20%~ 70% . . | 60%~ 20% . .
+line Air."Wobble Lane" step=8  Triplets "Speeding up" . . | Triplets Gallop . .
+line Jaw."Wobble Lane" at=2F once step=8  Triplets "Speeding up"
+line Jaw."Macro 2" at=2F once step=8  10%~ 70%
+line Drill."Wobble Lane" at=0F once step=8  Triplets Gallop
+@pattern_write pattern="Threes Two" from="Threes One"
+line Jaw   at=30 once  A#2/74*3 === . G#2/68 G-2/74*3 ===
+line Zap   at=3A once  G-2/70 === . E-2/74*3
+line Drill at=3C once  . . . .
+line Sub   at=30 once  A#2/70*3 === . G#2/70 G-2/70*3 === G-2/70 === . E-2/70*3
+line Reese."Wobble Lane" step=8  Gallop "Sixteenth burst" . . | "Two Halves" Dotted . .
+line Reese."Macro 2" step=8  70%~ 10% . . | 0%~ 60% . .
+line Jaw."Wobble Lane" at=2F once step=8  "Long Yoi" Gallop
+line Zap."Wobble Lane" at=39 once  "Two Halves"
+# Its last half bar falls down the stairs with the snare.
+@pattern_write pattern="Threes Stairs" from="Threes One"
+line Jaw   at=30 once  C-3/74*3 === . G#2/68*2 ===
+line Drill at=38 step=4/3 once  C-3/78 A#2/70 G#2/74 G-2/7A F#2/74 F-2/7F
+line Sub   at=30 once  C-3/70*3 === . G#2/70*2 ===
+line Sub   at=38 step=4/3 once  C-3/70 A#2/70 G#2/70 G-2/70 F#2/70 F-2/70
+line Reese."Wobble Lane" step=8  "Two Halves" Triplets . . | "Speeding up" Eighths . .
+line Reese."Macro 2" step=8  50%~ 20% . . | 30%~ 80% . .
+
+# The last eight bars twice: call and answer walk through the chords of the tune, F, C sharp, A sharp, C.
+@pattern_write pattern="All One" rows=64
+line Drill at=00 once  ===
+line Zap   at=00 once  ===
+line Yoi   at=00 once  ===
+line Reese at=00 once  F-2/74*3 === . . F-2/74*5 === . . G#2/70*2 ===
+line Air   at=00 once  F-2/70*3 === . . F-2/70*5 === . . G#2/6C*2 ===
+line Yoi   at=10 once  C-3/74*3 === . . G#2/70*2 G-2/74*3 === . F-2/70 ===
+line Stab  at=1E once  F-2/78*2 ===
+line Reese at=20 once  C#3/74*3 === . . C#3/70*2 G#2/74*3 ===
+line Air   at=20 once  C#3/70*3 === . . C#3/6C*2 G#2/70*3 ===
+line Stab  at=2D once  C#3/78*2 ===
+line Jaw   at=30 once  F-3/70*3 === . D#3/68 C#3/74*5 ===
+line Drill at=3D once  C-3/70 C#3/74 C-3/78
+line Sub   at=00 once  F-2/70*3 === . . F-2/70*5 === . . G#2/70*2 | C-3/70*3 === . . G#2/70*2 G-2/70*3 === . F-2/70 F-2/70*2
+line Sub   at=20 once  C#3/70*3 === . . C#3/70*2 G#2/70*3 === . C#3/70*2 === | F-2/70*3 === . G#2/70 C#3/70*5 === . C-3/70 C#3/70 C-3/70
+line Reese."Wobble Lane" step=8  Triplets Quarters . . | "Two Halves" Gallop . .
+line Reese."Macro 2" step=8  30%~ 70% . . | 60%~ 20% . .
+line Air."Wobble Lane" step=8  "Two Halves" Triplets . . | Dotted Quarters . .
+line Yoi."Wobble Lane" at=0F once step=8  "Long Yoi" Dotted
+line Yoi."Macro 2" at=0F once step=8  10%~ 60%
+line Jaw."Wobble Lane" at=2F once step=8  Quarters "Speeding up"
+line Jaw."Macro 2" at=2F once step=8  60%~ 0%
+@pattern_write pattern="All Two" rows=64
+line Drill at=00 once  ===
+line Reese at=00 once  A#2/74*3 === . . A#2/74*5 === . . G#2/70*2 ===
+line Air   at=00 once  A#2/70*3 === . . A#2/70*5 === . . G#2/6C*2 ===
+line Yoi   at=10 once  F-3/70*3 === . . C#3/70*2 A#2/74*3 ===
+line Drill at=1D once  A#2/70 A#2/74 B-2/78 ===
+line Zap   at=20 once  C-3/74*3 === . . C-3/70*2 G-2/74*3 ===
+line Stab  at=2D once  C-3/78*2 ===
+line Yoi   at=30 once  E-2/74*14 ===
+line Sub   at=00 once  A#2/70*3 === . . A#2/70*5 === . . G#2/70*2 | A#2/70*3 === . . C#3/70*2 A#2/70*3 === . A#2/70 A#2/70 B-2/70
+line Sub   at=20 once  C-3/70*3 === . . C-3/70*2 G-2/70*3 === . C-3/70*2 === | E-2/70*14 ===
+line Reese."Wobble Lane" step=8  Gallop "Two Halves" . . | . . . .
+line Reese."Macro 2" step=8  10%~ 60% . . | . . . .
+line Air."Wobble Lane" step=8  Triplets "Speeding up" . . | . . . .
+line Yoi."Wobble Lane" at=0F once step=8  Triplets Gallop . . | "Long Yoi" "Slowing down"
+line Yoi."Macro 2" at=0F once step=8  50%~ 0% . . | 0%~ 80%
+line Zap."Wobble Lane" at=1F once step=8  "Two Halves" Dotted
+@pattern_write pattern="All One Again" from="All One"
+line Yoi   at=10 once  C-3/74*3 === . . D#3/70*2 C-3/74*3 === . G#2/70 ===
+line Sub   at=10 to=20 once  C-3/70*3 === . . G#2/70*2 C-3/70*3 === . G#2/70 F-2/70*2
+line Reese."Wobble Lane" step=8  "Speeding up" "Sixteenth burst" . . | Triplets "Two Halves" . .
+line Reese."Macro 2" step=8  70%~ 20% . . | 20%~ 70% . .
+line Yoi."Wobble Lane" at=0F once step=8  Quarters Triplets
+line Jaw."Wobble Lane" at=2F once step=8  Gallop "Long Yoi"
+@pattern_write pattern="All Turn" from="All Two"
+line Yoi   at=30 once  E-3/74*3 === . C-3/70*2 ===
+line Drill at=38 step=4/3 once  C-3/78 D#3/74 C-3/78 A#2/74 G-2/78 E-2/7F
+line Sub   at=30 once  C-3/70*3 === . C-3/70*2 ===
+line Sub   at=38 step=4/3 once  C-3/70 D#3/70 C-3/70 A#2/70 G-2/70 E-2/70
+line Yoi."Wobble Lane" at=2F once step=8  Eighths Quarters
+
+# Under the intro and the climbs: the Reese far below its own voice, one note and what follows it.
+@pattern_write pattern="Deep Down" rows=64
+line Reese once  F-2/64*24 === . . . . . G#2/58*2 | F-2/64*20 G-2/5C*8 ===
+line Reese."Wobble Lane" step=16  "Long Yoi" "Two Halves" "Long Yoi" Quarters
+line Reese."Macro 2" step=16  0%~ 50%~ 20%~ 70%
+@pattern_write pattern="Waking" rows=64
+line Reese at=00 once  F-2/64*3 === . . F-2/60*5 === . . G#2/5C*2 === . . . . . . . . . F-2/54 F-2/58 ===
+line Reese at=20 once  F-2/64*3 === . . F-2/60*5 === . . C-3/5C*2 === . . . . . A#2/5C*2 G#2/60*3 === . F-2/60*2 ===
+line Reese."Wobble Lane" step=16  Quarters Triplets "Two Halves" Gallop
+line Reese."Macro 2" step=16  0%~ 50%~ 20%~ 70%
+# Four bars of one note that Voice Tune pulls up an octave.
+@pattern_write pattern="Winding" rows=128
+line Reese once  F-2/68*60 === . . . F-2/6C*4 x10 === . . . . . . . . . . . . . . . . . . . . . . .
+line Reese."Wobble Lane" step=16  "Two Halves" Quarters Quarters Eighths | Eighths Triplets "Sixteenth burst" Machine
+line Reese."Macro 2" step=32  0%~ 30%~ 50%~ 90%
+@pattern_write pattern="Word" rows=16
+line Talker at=06 once  F-3/7F*4 ^^^
+line Talker."Macro 2" step=4 once  0%~ 0%~ 90%
+@pattern_write pattern="Out Low" rows=64
+line Drill at=00 once  ===
+line Reese at=00 once  F-2/70*3 === . . F-2/6C*5 === . . G#2/64*2 === . . . . . . . . . . . . . F-2/60 F-2/64 ===
+line Reese at=20 once  F-2/70*3 === . . F-2/64*2 G#2/6C*3 ===
+line Sub   at=00 once  F-2/70*3 === . . F-2/70*5 === . . G#2/70*2 | F-2/70*6 === . F-2/68*3 === . F-2/68*2 ===
+line Sub   at=20 once  F-2/70*3 === . . F-2/70*2 G#2/70*3 === . C-3/70*2 === | F-2/70*10 ===
+line Reese."Wobble Lane" step=16  Quarters Triplets "Two Halves" .
+line Reese."Macro 2" step=16  0%~ 50%~ 20%~ 40%
+
+# ---------------------------------------------------------------- 4. the music
+#
+# The tune: F, G sharp, up to C and wait; A sharp, G sharp, G and wait. Eight bars, over F minor, C sharp major, A sharp
+# minor and C with its E, two bars each. The intro knows only its first two bars, the break plays it to the end.
+# Glass and Voice sound two octaves above the names written here, Bright one, so that all three meet.
+
+@pattern_write pattern="First Words" rows=64
+line Glass vol=64 once  F-4*3 G#4*3 C-5/70*10 | A#4*3 G#4*3 G-4/6C*10
+@pattern_write pattern="First Words Low" rows=64
+line Glass vol=60 once  F-4*3 G#4*3 C-5/6C*10 | A#4*3 G#4*3 G-4/68*10 | C#5*3 C-5*3 G#4/6C*10 | G-4*3 G#4*3 E-4/6C*10
+@pattern_write pattern="Two Notes" rows=32
+line Glass vol=54  F-4*3 G#4/60*3 F-4*2 . F-4/4C*2 G#4/58*3 C-5/5C*2
+@pattern_write pattern="Two Notes Up" rows=32
+line Glass vol=58  G-4*3 A#4/64*3 G-4*2 . G-4/50*2 A#4/5C*3 E-5/60*2
+
+@pattern_write pattern="Chords" rows=128
+line Breath step=32 vol=60  F-3+C-4+G#4+G-5 C#3+C-4+F-4+G#4 A#2+C#4+F-4+C-5 C-3+A#3+E-4+G-4
+@pattern_write pattern="Chords Open" rows=128
+line Breath step=32 vol=64  F-3+C-4+G#4+G-5 C#3+C-4+F-4+G#4 A#2+C#4+F-4+C-5 C-3+A#3+E-4+G-4
+line Veil step=32 vol=60  C-5+D#5+G#5 C-5+C#5+F-5 C#5+F-5+G#5 A#4+E-5+G-5
+@pattern_write pattern="Chords High" rows=128
+line Breath step=32 vol=68  F-3+C-4+G#4+G-5 C#3+C-4+F-4+D#5 A#2+C#4+G#4+C-5 C-3+A#3+E-4+C-5
+line Veil step=32 vol=66  C-5+G#5+C-6 C#5+F-5+C-6 C#5+G#5+A#5 C-5+E-5+A#5
+line Sub step=2 vol=30  F-2*15 === C#3*15 === A#2*15 === C-3*15 ===
+# The dominant, held: C with its E, waiting for F.
+@pattern_write pattern="Chords Waiting" rows=128
+line Breath once vol=60  C-3+A#3+E-4+G-4*64 C-3+A#3+E-4+C-5*48 ===
+line Veil once vol=58  A#4+E-5+G-5*32 C-5+E-5+A#5*32 E-5+G-5+C-6*48 ===
+
+@pattern_write pattern="Tune" rows=128
+line Voice at=00 once vol=64  F-4*3 G#4*3 C-5/70*10 | A#4*3 G#4*3 G-4/68*10 | F-4*3 G#4*3 C-5/6C*6 D#5/70*4 | C#5*6 C-5/68*8 === .
+line Voice at=40 once vol=64  A#4*3 C-5*3 C#5/70*10 | C-5*3 A#4*3 G#4/68*10 | G-4*3 G#4*3 A#4/6C*6 G#4*4 | G-4*8 E-4/60*6 === .
+@pattern_write pattern="Tune Again" rows=128
+line Voice at=00 once vol=6A  F-4*3 G#4*3 C-5/74*10 | A#4*3 G#4*3 G-4/6C*4 G#4*2 A#4*4 | C-5*3 C#5*3 D#5/74*6 F-5/78*4 | D#5*4 C#5*4 C-5/6C*6 === .
+line Voice at=40 once vol=6A  A#4*3 C-5*3 C#5/74*6 F-5*4 | D#5*3 C#5*3 C-5/6C*10 | A#4*3 C-5*3 G-4/74*6 C-5*4 | E-5/78*14 === .
+line Glass step=2 vol=48  . F-5 . C-5 . . G#5 . . F-5 . D#5 . . C-5 . | . F-5 . C#5 . . G#5 . . F-5 . C-5 . . G#4 .
+line Glass at=40 step=2 vol=48  . F-5 . C#5 . . A#5 . . G#5 . F-5 . . C#5 . | . E-5 . C-5 . . G-5 . . E-5 . G-5 . . A#5 .
+# On top of the last drop: the same tune on seven saws, short, with holes for the snare.
+@pattern_write pattern="Tune Hard" rows=128
+line Bright at=00 once vol=6C  F-5*3 G#5*3 C-6/7A*6 . . C-6/50*2 | A#5*3 G#5*3 G-5/74*6 . . G-5/4C*2 | F-5*3 G#5*3 C-6/74*6 D#6/7A*4 | C#6*6 C-6/70*6 . . . .
+line Bright at=40 once vol=6C  A#5*3 C-6*3 C#6/7A*6 . . C#6/50*2 | C-6*3 A#5*3 G#5/74*6 . . G#5/4C*2 | G-5*3 G#5*3 A#5/74*6 G#5*4 | G-5*8 E-5/74*6 === .
+line Bright:2 at=00 once vol=54  C-5*3 F-5*3 G#5*8 . . | F-5*3 F-5*3 D#5*8 . . | C#5*3 F-5*3 G#5*6 G#5*4 | F-5*6 F-5*8 . .
+line Bright:2 at=40 once vol=54  F-5*3 F-5*3 A#5*8 . . | F-5*3 F-5*3 F-5*8 . . | E-5*3 E-5*3 G-5*6 E-5*4 | E-5*8 C-5*6 === .
+line Breath step=32 vol=60  F-3+C-4+G#4+G-5 C#3+C-4+F-4+G#4 A#2+C#4+F-4+C-5 C-3+A#3+E-4+G-4
+line Veil step=32 vol=60  C-5+D#5+G#5 C-5+C#5+F-5 C#5+F-5+G#5 A#4+E-5+G-5
+@pattern_write pattern="Tune Hard Up" from="Tune Hard"
+line Bright at=60 once vol=70  G-5*3 A#5*3 C-6/7A*6 A#5*4 | C-6*4 D#6*4 E-6/7F*6 === .
+line Bright:2 at=60 once vol=58  E-5*3 G-5*3 G-5*6 G-5*4 | G-5*4 A#5*4 C-6*6 === .
+# A cold chord behind the first drop, held low, so that the room is never empty.
+@pattern_write pattern="Cold" rows=128
+line Breath step=64 vol=58  F-3+C-4+G#4+G-5 F-3+C#4+G#4+F-5
+
+# Things that rise and hit.
+@pattern_write pattern="Rise" rows=128
+line Wind once C-5*112 ===
+@pattern_write pattern="Rise Long" rows=128
+line Wind once C-5*124 ===
+@pattern_write pattern="Far Metal" rows=64
+line Stab once F-3/30*2 ===
+@pattern_write pattern="Swell In" rows=16
+line Suck once C-5/70
+@pattern_write pattern="End Note" rows=32
+line Sub once F-2/6C*12 ===
+line Breath once vol=64  F-3+C-4+G#4+C-5*20 ===
+line Glass once vol=60  F-4*3 G#4*3 C-5/6C*10
+row: Kick | Kit:6 | Boom
+00: C-3 .. 7F | C#4 .. 70 | F-3 .. 7F
+
+# ---------------------------------------------------------------- 5. the arrangement
+#
+#   1 intro, the tune's first words in the dark | 9 something turns over far below | 17 build | 25 climb | 32 one word and nothing
+#   33 drop, Reese and Jaw | 40 the jam | 49 Yoi answers | 56 a bar of drums | 65 break, the whole tune | 81 climb
+#   89 drop two, in threes | 105 the chords of the tune in the basses, the tune on top | 112 half time | 121 out
+
+@sequence_write mode=all
+lane Drums
+at b5 Hats, "Hats Ride" x2
+at b17 "Soft Beat" x2, Climbing
+at b33 Roll, "Roll Jam", Roll, "Roll Turn"
+at b49 "Roll Ride", "Roll Ride" len=12, "Drums Alone", "Roll Busy", "Roll Ride Turn"
+at b73 "Break Beat" x2, "Climbing Still"
+at b89 Round, "Round Ride", Round, "Round Triplets"
+at b105 "Roll Busy", "Roll Half", "Roll Busy", "Roll Ride Turn"
+at b121 "Out Beat", "Out Thin"
+lane Bass
+at b9 "Deep Down" x2, Waking x2, Winding
+at b33 "Talk One", "Talk Two", "Talk One Again", "Talk Turn"
+at b49 "Say One", "Say Two" len=12
+at b57 "Say One Again", "Say Turn"
+at b81 Winding, "Threes One", "Threes Two", "Threes One", "Threes Stairs"
+at b105 "All One", "All Two", "All One Again", "All Turn"
+at b121 "Out Low", "Out Low" len=8
+lane Tune: "First Words" x2, "First Words Low" x2
+at b17 "Two Notes" x3, "Two Notes Up" x4
+at b65 Tune, "Tune Again"
+at b105 "Tune Hard", "Tune Hard Up"
+at b121 "First Words"
+at b129 "End Note"
+lane Chords: Chords x3, "Chords Waiting", Cold x4, "Chords Open", "Chords High", "Chords Waiting", Cold x2
+at b121 Chords
+lane Things: "Far Metal" x4
+at b17 Crash
+at b25 Rise
+at b33 Bang
+at b41 Crash
+at b49 Crash
+at b57 Crash
+at b65 Bang
+at b81 "Rise Long"
+at b89 Bang
+at b97 Crash
+at b105 Bang
+at b113 Crash
+at b121 Bang
+lane Breaths
+at b16 "Swell In"
+at b31 "Swell In"
+at b32 Word
+at b48 "Swell In"
+at b88 "Swell In"
+at b104 "Swell In"
+
+# The Reese wakes up from below, and is wound up an octave before the second drop.
+@automation_write target=Reese."Filter 2 Cutoff" points="b1=160Hz hold b9=160Hz b17=420Hz b25=500Hz b32=3.6kHz hold b33=3.6kHz hold b81=350Hz b88=6kHz hold b89=3.6kHz hold b121=3.6kHz b129=250Hz"
+@automation_write target=Reese."Voice Tune" points="b1=0 hold b29=0 b32=5 hold b33=0 hold b85=0 b88+3=12 hold b89=0"
+@automation_write target=Wind."Filter 1 Cutoff" points="b1=400Hz hold b25=400Hz b32=9kHz hold b81=400Hz b88+3=11kHz"
+@automation_write target="Wind -> Desk" points="b1=-34dB hold b25=-34dB b32=-12dB hold b81=-34dB b88+3=-11dB"
+# More bite in the second drop, inside the basses.
+@automation_write target=Reese."Macro 3" points="b1=0% hold b57=10% hold b89=20% hold b105=30% hold b121=0%"
+@automation_write target=Jaw."Macro 3" points="b1=0% hold b41=10% hold b89=20%"
+@automation_write target=Yoi."Macro 3" points="b1=0% hold b57=15% hold b105=30%"
+# The room shuts for the empty beat before each drop.
+@automation_write target="Hall -> Desk" points="b1=0dB hold b32+2=-30dB hold b33=0dB hold b65=0dB hold b88+2=0dB b88+3=-30dB hold b89=0dB hold b121=0dB"
+@automation_write target="Room -> Desk" points="b1=-2dB hold b17=-4dB b32=-1dB hold b33=0dB hold b65=-2dB hold b73=-4dB hold b81=-2dB hold b89=0dB hold b121=-2dB"
+# The far metal of the intro is the Stab of the drops, heard through the wall.
+@automation_write target="Stab -> Middle" points="b1=-15dB hold b33=-3dB"
+@automation_write target="Stab -> Hall" points="b1=-21dB hold b33=-16dB"
+@automation_write target="Snare -> Crack" points="b1=-12dB hold b48+2=-4dB hold b49=-12dB hold b64=-4dB hold b65=-12dB"
+# The rides: a drop is only as big as what stands before it is small.
+@automation_write target="DrumBus -> Desk" points="b1=-6dB b17=-5dB b25=-5dB b32=-2dB hold b33=0dB hold b65=-2dB hold b81=-4dB b88=-2dB hold b89=0dB hold b121=-1dB b129=-4dB"
+@automation_write target="SnareGap -> Desk" points="b1=-9dB hold b17=-8dB b32=-4dB hold b33=0dB hold b65=-7dB hold b73=-11dB hold b81=-9dB b88=-3dB hold b89=0dB hold b105=-0.7dB hold b121=-1dB b129=-5dB"
+
+# ---------------------------------------------------------------- 6. the numbers, and the file
+
+@measure from="bar 105" to="bar 113"
+@expect clipped samples 0
+@render file=pressure-hull.wav overwrite=true tail=5
