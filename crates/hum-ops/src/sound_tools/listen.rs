@@ -197,7 +197,11 @@ impl Listen {
             return Some(format!("run-up    none: begun in silence at {start}, so {missing}"));
         }
         let (since, before) = (place(&self.song, began), time(self.song.seconds_between(began, self.from)));
-        let more = if began > 0.0 { "; what runs freely in an instrument (LFOs, chorus, chance) may stand elsewhere than in the whole song: run_up=whole has that right too" } else { ": as in a render of the whole song" };
+        let more = match began > 0.0 {
+            true => "; good to some tenths of a dB, for LFOs and chance in the instruments stand elsewhere than in the whole song. \
+                     run_up=whole has them right too",
+            false => ": as in a render of the whole song",
+        };
         Some(format!("run-up    played from {since} on, {before} before {start}, unheard, with held notes, echoes and rooms{more}"))
     }
 

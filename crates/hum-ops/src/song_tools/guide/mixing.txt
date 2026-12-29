@@ -101,10 +101,11 @@ measure says loudness, PLR, five bands, tilt with the band that stands out most,
 from part to part, each=machine for the mix (every machine is rendered: ask it for a few bars), without=[...] for what a drive
 adds. A long song: render it once (render file=mix.wav tail=6), then measure file=mix.wav each=section, or from= and to= of it:
 that takes a moment and is exact. A part of the song (from=, to=) is played from some 8 to 30 seconds before, unheard, so that
-held notes, echoes and rooms are in it: only what runs freely in an instrument (LFOs, chorus, chance) may stand elsewhere, which
-moves a held chord alone by half a decibel or so. run_up=whole plays from the song's start and has that right too; run_up=none
-begins in silence. In a song that ends on a chord, tail lets it ring. render stems=buses writes a file for each bus,
-stems=machines for all that goes into the master.
+held notes, echoes and rooms are in it: only what runs freely in an instrument (LFOs, chorus, the chance in played strings and
+drums) stands elsewhere, which moves a mix by up to some tenths of a decibel and a held chord alone by up to one. When that
+matters: run_up=whole plays from the song's start, or cut the part out of a render of all; run_up=none begins in silence. In a
+song that ends on a chord, tail lets it ring. render stems=buses writes a file for each bus, stems=machines for all that goes
+into the master.
 Warnings to take seriously: "a note is held 12 bars longer than its pattern" (nothing ended a pick-up: write === behind it),
 "Kit (Out 2) sounds and is not heard" (a pad was sent to an output of its own: cable_set "Kit:Out 2 -> Master").
 
