@@ -57,10 +57,10 @@ static PRESETS: [Preset; 14] = [
         (LOW.depth, 3.0), (LOW.back, 80.0), (HIGH.depth, 0.0), (FALL, 8.0),
     ]),
     preset(DANCE, "Hard Dance Pump", "Kick to Key: no sub beside the kick, all else 9 dB down and back before the next at 160.", &[
-        (LOW.back, 110.0), (LOW.stay, 60.0), (HIGH.depth, 9.0), (HIGH.stay, 10.0), (HIGH.back, 110.0), (SPLIT, 180.0),
+        (LOW.back, 110.0), (HIGH.depth, 9.0), (HIGH.back, 110.0), (SPLIT, 180.0),
     ]),
     preset(DANCE, "Fast Kick Pump", "Kick to Key: the same for kicks at 200 beats a minute.", &[
-        (LOW.back, 75.0), (LOW.stay, 40.0), (HIGH.depth, 9.0), (HIGH.back, 75.0), (SPLIT, 180.0), (WAIT, 60.0),
+        (LOW.back, 75.0), (HIGH.depth, 9.0), (HIGH.back, 75.0), (SPLIT, 180.0), (WAIT, 60.0),
     ]),
     preset(DANCE, "House Swell", "Kick to Key: everything goes down 24 dB and swells back late.", &[
         (SPLIT_ON, OFF), (LOW.depth, 24.0), (LOW.back, 260.0), (LOW.bend, 0.6),

@@ -311,6 +311,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "duck"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-plugin",
+ "dsp-kit",
+ "duck-engine",
+ "plugin-host",
+ "plugin-kit",
+ "serde",
+ "serde_json",
+ "ui-kit",
+]
+
+[[package]]
 name = "duck-engine"
 version = "0.1.0"
 dependencies = [
@@ -643,6 +658,7 @@ name = "hum-ops"
 version = "0.1.0"
 dependencies = [
  "dubwise",
+ "duck",
  "hum-engine",
  "hum-link",
  "hum-seq",
