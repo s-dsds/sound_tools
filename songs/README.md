@@ -95,12 +95,20 @@ the master, rooms on sends, and the instruments that were built for them.
 | File | Title | Style | Tempo and key | Length |
 |---|---|---|---|---|
 | `pressure-hull` | Pressure Hull | neurofunk | 174, F minor | 2:57 |
+| `corner-table` | Corner Table | funk, the seventies | 104, D minor | 2:37 |
 
 **Pressure Hull.** Six clean bass sounds, each a machine of its own, take turns in short phrases over one sub: one calls,
 one answers, and before nearly every snare all of them are silent for a moment. Columns beside the notes choose how each
 word wobbles. The kick opens a hole in the sub and the snare one in the middle, by where they begin and not by how loud
 they are. The tune of the intro is played to its end in the break; in the last drop the basses walk through its chords
 and it comes back on top. Its only sample is a crash with its hall, turned round, made in the script.
+
+**Corner Table.** No samples, nothing driven. Every player has patterns of his own, each bar is written out, and no two bars
+of drums are the same. Then the feel is laid over all of them with one seed for each section, so that the band drifts
+together: guitars and hands lean forward, bass and snare sit back. Two guitars share the sixteenths; where the one with the
+pedal plays a chord, the other only scratches. The horns call D, F, G, A and the bass and the kick call with them. It goes
+down to drums, hands and a slapped bass, climbs back into a tenor solo, and ends on the riff in unison, three times, and
+one short chord.
 
 ## Building one
 
