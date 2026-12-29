@@ -23,6 +23,7 @@ layers = { path = "../../plugins/layers" }
 pads = { path = "../../plugins/pads" }
 dubwise = { path = "../../plugins/dubwise" }
 raver = { path = "../../plugins/raver" }
+duck = { path = "../../plugins/duck" }
 drummer = { path = "../../plugins/drummer" }
 percussion = { path = "../../plugins/percussion" }
 finish = { path = "../../plugins/finish" }
@@ -44,6 +45,10 @@ crate-type = ["cdylib"]
 
 [[example]]
 name = "real-raver"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "real-duck"
 crate-type = ["cdylib"]
 
 [[example]]

@@ -6,8 +6,9 @@ use super::look::{self, INK, LIME};
 use super::Editor;
 use crate::core::RATE_KEY_NAMES;
 use bass_engine::curve::Compiled;
+use bass_engine::lanes;
 use bass_engine::params::{wobble, RATE_BEATS, RATE_LABELS, WOBBLE};
-use bass_engine::patch::{WobbleShape, WobbleStep};
+use bass_engine::patch::{Wobble, WobbleShape, WobbleStep};
 use std::sync::LazyLock;
 use ui_kit::{Align, Color, MouseCursor, Pos, Rect, Text, Ui};
 
@@ -42,7 +43,39 @@ impl Editor {
         rest.take_right(6.0);
         self.lane_steps(ui, rest);
         self.lane_side(ui, knobs);
-        self.step_grids(ui, grids);
+        if self.ready_made().is_some() {
+            self.ready_made_note(ui, grids);
+        } else {
+            self.step_grids(ui, grids);
+        }
+    }
+
+    /// The ready-made lane that plays instead of the patch's own, if one is chosen.
+    fn ready_made(&self) -> Option<&'static Wobble> {
+        lanes::lane(self.core.params.get(WOBBLE.at(0, wobble::LANE)) as usize)
+    }
+
+    /// The steps of the lane that plays.
+    fn lane_playing(&self) -> Vec<WobbleStep> {
+        self.ready_made().unwrap_or(&self.doc.wobble).0.clone()
+    }
+
+    /// In the place of the step's settings while a ready-made lane plays: the way to change it.
+    fn ready_made_note(&mut self, ui: &mut Ui, area: Rect) {
+        let mut rest = area;
+        rest.take_top(15.0);
+        let text = "A ready-made lane plays, not the one drawn for this sound. Songs can switch lanes while they play.";
+        ui.p.text_in(rest.take_top(18.0), text, Text::new(11.5, ui.theme.text_dim));
+        rest.take_top(6.0);
+        let button = rest.take_top(22.0).take_left(150.0);
+        if look::small_button(ui, Ui::id("lane-adopt"), button, "Copy it to draw on", None) {
+            if let Some(lane) = self.ready_made() {
+                self.lane.selected = 0;
+                self.change(|p| p.wobble = lane.clone());
+                self.core.param_set(WOBBLE.at(0, wobble::LANE), 0.0);
+            }
+        }
+        self.hover(ui, button, "Puts this lane in the place of the sound's own, where it can be changed.");
     }
 
     fn lane_tools(&mut self, ui: &mut Ui, area: Rect) {
@@ -56,15 +89,17 @@ impl Editor {
         if let Some(lane) = ui.menu_result(menu).and_then(lane_edit::pattern) {
             self.lane.selected = 0;
             self.change(|p| p.wobble = lane);
+            self.core.param_set(WOBBLE.at(0, wobble::LANE), 0.0);
         }
         self.hover(ui, patterns, "Ready-made patterns to start from.");
         row.take_left(8.0);
         let at = self.lane.selected;
+        let own = self.ready_made().is_none();
         let mut chosen = None;
         for (i, (tool, name, w, hint)) in TOOLS.into_iter().enumerate() {
             let rect = row.take_left(w);
             row.take_left(3.0);
-            let live = lane_edit::can(&self.doc.wobble, at, tool);
+            let live = own && lane_edit::can(&self.doc.wobble, at, tool);
             if live && look::small_button(ui, Ui::id_n(id, i), rect, name, None) {
                 chosen = Some(tool);
             } else if !live {
@@ -76,7 +111,7 @@ impl Editor {
         for (i, (tool, way)) in [(Tool::Earlier, -1.0), (Tool::Later, 1.0)].into_iter().enumerate() {
             let rect = row.take_left(22.0);
             row.take_left(3.0);
-            let live = lane_edit::can(&self.doc.wobble, at, tool);
+            let live = own && lane_edit::can(&self.doc.wobble, at, tool);
             if look::icon_button(ui, Ui::id_n(id, 20 + i), rect, live, |p, c, color| look::arrow(p, c, way, color)) {
                 chosen = Some(tool);
             }
@@ -91,6 +126,8 @@ impl Editor {
         self.choice(ui, first + wobble::SPEED, row.take_right(58.0));
         row.take_right(4.0);
         self.choice(ui, first + wobble::MODE, row.take_right(68.0));
+        row.take_right(4.0);
+        self.choice(ui, first + wobble::LANE, row.take_right(116.0));
     }
 
     /// Smooth, Depth and Shift, and the rate key held.
@@ -128,7 +165,7 @@ impl Editor {
             self.lane.follower.restart();
             return None;
         }
-        let steps = &self.doc.wobble.0;
+        let steps = self.lane_playing();
         let at = usize::from(self.tel.wobble_step).min(steps.len().checked_sub(1)?);
         let speed = SPEEDS[(self.core.params.get(WOBBLE.at(0, wobble::SPEED)) as usize).min(4)];
         let cycle = match self.tel.wobble_key {
@@ -144,7 +181,8 @@ impl Editor {
     fn lane_steps(&mut self, ui: &mut Ui, area: Rect) {
         let t = ui.theme;
         ui.p.rrect(area, t.radius, t.well);
-        let steps = self.doc.wobble.0.clone();
+        let steps = self.lane_playing();
+        let own = self.ready_made().is_none();
         self.lane.selected = self.lane.selected.min(steps.len().saturating_sub(1));
         let total = lane_edit::total_beats(&steps);
         let inner = area.inset_xy(2.0, 2.0);
@@ -167,7 +205,7 @@ impl Editor {
         let shift = self.rate_shift();
         for (i, (step, (from, to))) in steps.iter().zip(lane_edit::spans(&steps)).enumerate() {
             let cell = Rect::new(inner.x + inner.w * from, inner.y, inner.w * (to - from), inner.h);
-            let on = i == self.lane.selected;
+            let on = own && i == self.lane.selected;
             if on {
                 ui.p.rrect(cell.inset_xy(1.0, 0.0), 3.0, LIME.alpha(0.1));
             }
@@ -188,7 +226,9 @@ impl Editor {
                 ui.p.rrect_stroke(cell.inset_xy(1.0, 0.0), 3.0, 1.3, LIME);
             }
         }
-        self.lane_pointer(ui, inner, wave, &steps);
+        if own {
+            self.lane_pointer(ui, inner, wave, &steps);
+        }
         if let Some(beat) = self.lane_playhead() {
             let x = inner.x + inner.w * (beat / total) as f32;
             ui.p.rect(Rect::new(x - 3.0, inner.y, 7.0, inner.h), Color::WHITE.alpha(0.12));

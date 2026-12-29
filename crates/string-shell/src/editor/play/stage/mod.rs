@@ -10,6 +10,7 @@ mod mouse;
 mod pickups;
 mod strings;
 
+use super::styles::manner;
 use crate::editor::Ctx;
 pub use board::Board;
 pub use curtain::{knob, tab_at};
@@ -21,7 +22,6 @@ use hand::Hand;
 use motion::Motion;
 use mouse::Mouse;
 use pickups::{Microphone, Pickups};
-use string_engine::player::styles::manner;
 use string_engine::Kind;
 use ui_kit::{Align, Rect, Text, Ui};
 
@@ -39,7 +39,7 @@ impl Stage {
     }
 
     pub fn follow(&mut self, ctx: &Ctx) {
-        self.motion.follow(&ctx.tel, ctx.playing, manner(ctx.kind, ctx.tel.style), ctx.dt);
+        self.motion.follow(&ctx.tel, ctx.playing, manner(ctx, ctx.tel.style), ctx.dt);
         self.mouse.follow(ctx);
         // The lowest finger that is down.
         let fingers = ctx.tel.strings.iter().filter(|s| s.held && s.fret >= 0.6 && s.fret.is_finite());

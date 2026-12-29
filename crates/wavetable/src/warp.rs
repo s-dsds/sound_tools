@@ -113,12 +113,16 @@ pub(crate) struct Tap<'a> {
     pub x: f32,
     /// How fast it moves, in cycles per sample; negative while FM turns it around.
     pub v: f32,
+    /// The speed the harmonics are chosen for, if not `v`: 0, or for the clean quality one that
+    /// does not follow every turn of the modulator.
+    pub fast: f32,
 }
 
 impl Tap<'_> {
     #[inline(always)]
     fn read(&self, phase: f32, slope: f32) -> f32 {
-        self.table.read(self.at, phase, self.v * slope)
+        let speed = if self.fast > 0.0 { self.fast } else { self.v };
+        self.table.read(self.at, phase, speed * slope)
     }
 
     /// The correction for a jump `distance` cycles away, whose far side is `rise` above this one.
@@ -212,6 +216,19 @@ impl Tap<'_> {
                 y * (whole + b * burst) + restart
             }
         }
+    }
+
+    /// "Fold" as its average since the sample before, whose value before folding is `last`. Both
+    /// it and the wave it is mixed with come half a sample late.
+    #[inline(always)]
+    pub fn fold(&self, a: f32, b: f32, last: &mut f32) -> f32 {
+        let y = self.read(self.x, 1.0 + (a - 1.0) * 0.3);
+        let was = std::mem::replace(last, y);
+        let middle = 0.5 * (y + was);
+        // The average of a sine is the sine in the middle, made smaller by the distance.
+        let half = 0.5 * TAU * (y - was) * a * 0.25;
+        let smaller = if half.abs() < 0.03 { 1.0 - half * half * (1.0 / 6.0) } else { half.sin() / half };
+        middle + (sin_cycles(middle * a * 0.25) * smaller - middle) * b
     }
 
     /// The wave `fast` times faster, then silence for the rest of the cycle.

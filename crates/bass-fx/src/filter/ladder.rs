@@ -5,7 +5,8 @@
 //! no phases: they sing at the cutoff however hard they are driven.
 
 use super::{drive_gains, Tuned};
-use crate::tools::{out, round, soft2, warp, Geo, Lin, Pair};
+use crate::average::Push;
+use crate::tools::{out, round, warp, Geo, Lin, Pair};
 use crate::FilterKind;
 use dsp_kit::filter::DcBlocker;
 
@@ -67,6 +68,8 @@ impl Memo {
 pub(super) struct Ladder {
     s: [Pair; 4],
     memo: Memo,
+    /// Into it and out of it.
+    push: [Push; 2],
 }
 
 /// Ceilings of the feedback and of the middle of the ladder. The resonance can grow to about the
@@ -89,12 +92,17 @@ fn ladder_sound(s: &Tuned, sr: f64) -> Sound {
 
 impl Ladder {
     pub fn new(sr: f64) -> Self {
-        Self { s: [Pair::ZERO; 4], memo: Memo { sr, last: None } }
+        Self { s: [Pair::ZERO; 4], memo: Memo { sr, last: None }, push: Default::default() }
     }
 
     pub fn reset(&mut self) {
         self.s = [Pair::ZERO; 4];
         self.memo.last = None;
+        self.push = self.push.map(|p| p.cleared());
+    }
+
+    pub fn average(&mut self, on: bool) {
+        self.push = [Push::new(on); 2];
     }
 
     pub fn run(&mut self, settings: &Tuned, l: &mut [f32], r: &mut [f32]) {
@@ -105,7 +113,7 @@ impl Ladder {
             let k = p.k.next();
             let a = 1.0 / (1.0 + g);
             let big = g * a;
-            let x = soft2(Pair::new(*l, *r) * p.pre.next(), 1.0, 1.0);
+            let x = self.push[0].take(Pair::new(*l, *r) * p.pre.next(), 1.0, 1.0);
             // Each pole's output is a share of what enters plus what its state holds. Both are
             // worked out up front, so the poles need not wait for each other.
             let big2 = big * big;
@@ -144,6 +152,8 @@ pub(super) struct Acid {
     s: [Pair; 4],
     dc: [DcBlocker; 2],
     memo: Memo,
+    /// Into it and out of it.
+    push: [Push; 2],
 }
 
 /// How far off centre the feedback diodes sit, and what that does to their rest position and
@@ -160,13 +170,18 @@ fn acid_sound(s: &Tuned, sr: f64) -> Sound {
 
 impl Acid {
     pub fn new(sr: f64) -> Self {
-        Self { s: [Pair::ZERO; 4], dc: [DcBlocker::new(5.0, sr); 2], memo: Memo { sr, last: None } }
+        Self { s: [Pair::ZERO; 4], dc: [DcBlocker::new(5.0, sr); 2], memo: Memo { sr, last: None }, push: Default::default() }
     }
 
     pub fn reset(&mut self) {
         self.s = [Pair::ZERO; 4];
         self.dc.iter_mut().for_each(DcBlocker::reset);
         self.memo.last = None;
+        self.push = self.push.map(|p| p.cleared());
+    }
+
+    pub fn average(&mut self, on: bool) {
+        self.push = [Push::new(on); 2];
     }
 
     pub fn run(&mut self, settings: &Tuned, l: &mut [f32], r: &mut [f32]) {
@@ -178,7 +193,7 @@ impl Acid {
         for (i, (l, r)) in l.iter_mut().zip(r.iter_mut()).enumerate() {
             let g = p.g.next();
             let k = p.k.next();
-            let x = soft2(Pair::new(*l, *r) * p.pre.next(), 1.0, 1.0);
+            let x = self.push[0].take(Pair::new(*l, *r) * p.pre.next(), 1.0, 1.0);
             // Each pole leans on the next one, so they are solved together, from the last up.
             // Four divisions: every fourth sample is often enough for a cutoff to move.
             if i % 4 == 0 {
@@ -216,7 +231,7 @@ impl Acid {
             s3 = y3 * 2.0 - s3;
             s4 = y4 * 2.0 - s4;
 
-            let y = soft2(y4, 1.5, 1.0 / 1.5) * p.post.next();
+            let y = self.push[1].take(y4, 1.5, 1.0 / 1.5) * p.post.next();
             *l = self.dc[0].tick(out(y.0[0]));
             *r = self.dc[1].tick(out(y.0[1]));
         }
@@ -232,6 +247,8 @@ pub(super) struct Scream {
     s: [Pair; 2],
     dc: [DcBlocker; 2],
     memo: Memo,
+    /// Into it and out of it.
+    push: [Push; 2],
 }
 
 fn scream_sound(s: &Tuned, sr: f64) -> Sound {
@@ -252,13 +269,18 @@ fn tear(x: Pair) -> Pair {
 
 impl Scream {
     pub fn new(sr: f64) -> Self {
-        Self { s: [Pair::ZERO; 2], dc: [DcBlocker::new(5.0, sr); 2], memo: Memo { sr, last: None } }
+        Self { s: [Pair::ZERO; 2], dc: [DcBlocker::new(5.0, sr); 2], memo: Memo { sr, last: None }, push: Default::default() }
     }
 
     pub fn reset(&mut self) {
         self.s = [Pair::ZERO; 2];
         self.dc.iter_mut().for_each(DcBlocker::reset);
         self.memo.last = None;
+        self.push = self.push.map(|p| p.cleared());
+    }
+
+    pub fn average(&mut self, on: bool) {
+        self.push = [Push::new(on); 2];
     }
 
     pub fn run(&mut self, settings: &Tuned, l: &mut [f32], r: &mut [f32]) {
@@ -269,7 +291,7 @@ impl Scream {
             let k = p.k.next();
             let a = 1.0 / (1.0 + g);
             let big = g * a;
-            let x = soft2(Pair::new(*l, *r) * p.pre.next(), 1.0, 1.0);
+            let x = self.push[0].take(Pair::new(*l, *r) * p.pre.next(), 1.0, 1.0);
             // The band between the poles, solved for this very sample.
             let direct = big * (1.0 - big);
             let held = s1 * (a * (1.0 - big)) - s2 * a;
@@ -280,7 +302,7 @@ impl Scream {
             let y2 = (y1 * g + s2) * a;
             s2 = y2 * 2.0 - s2;
             let fat = p.keep.next();
-            let y = soft2(y2 * (1.0 + 0.6 * fat), 1.8, 1.0 / 1.8) * p.post.next();
+            let y = self.push[1].take(y2 * (1.0 + 0.6 * fat), 1.8, 1.0 / 1.8) * p.post.next();
             *l = self.dc[0].tick(out(y.0[0]));
             *r = self.dc[1].tick(out(y.0[1]));
         }

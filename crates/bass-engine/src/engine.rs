@@ -12,16 +12,17 @@
 //!
 //! Nothing here allocates, locks or frees after [`Engine::new`].
 
+use crate::keys::Keys;
 use crate::lfo::{Clock, Time};
 use crate::matrix::{Knobs, Signals, Stage};
-use crate::params::{self, chaos, macros, seq, voice as vp, wobble, Values, CHAOS, MACROS, SEQ, VOICE, WOBBLE};
+use crate::params::{self, chaos, macros, master, seq, squash, voice as vp, wobble, Values, CHAOS, MACROS, MASTER, SEQ, SQUASH, VOICE, WOBBLE};
 use crate::patch::{Patch, Source, MACROS as MACRO_COUNT, OSCS};
 use crate::program::Program;
 use crate::rack::{quiet, ramp, Rack, Side};
 use crate::telemetry::{Scope, Telemetry};
-use crate::voice::{hz, Buses, Context, Voice, SILENCE, STEP};
+use crate::voice::{hz, Buses, Context, Voice, OVER, SILENCE, STEP};
 use crate::wobble::{soft, ChaosPlayer, StepPlayer, WobblePlayer, RATE_KEY, RATE_KEYS};
-use bass_fx::Down2;
+use bass_fx::{Down, Down2};
 use std::sync::Arc;
 
 /// Notes of a chord.
@@ -34,38 +35,6 @@ const WHEEL_TIME: f64 = 0.004;
 const SLEEP: f64 = 0.03;
 /// Fade of `all_off`.
 const OFF: f64 = 0.004;
-
-/// Keys that are down, the latest last.
-#[derive(Clone, Copy)]
-struct Keys {
-    list: [(u8, f32); 128],
-    len: usize,
-}
-
-impl Keys {
-    const NONE: Self = Self { list: [(0, 0.0); 128], len: 0 };
-    fn down(&self) -> &[(u8, f32)] {
-        &self.list[..self.len]
-    }
-    fn holds(&self, key: u8) -> bool {
-        self.down().iter().any(|k| k.0 == key)
-    }
-    fn press(&mut self, key: u8, velocity: f32) {
-        self.lift(key);
-        // Each key is in the list once and there are 128 of them, so there is always room.
-        self.list[self.len] = (key, velocity);
-        self.len += 1;
-    }
-    fn lift(&mut self, key: u8) -> bool {
-        let Some(i) = self.down().iter().position(|k| k.0 == key) else { return false };
-        self.list.copy_within(i + 1..self.len, i);
-        self.len -= 1;
-        true
-    }
-    fn last(&self) -> Option<(u8, f32)> {
-        self.down().last().copied()
-    }
-}
 
 pub struct Engine {
     /// Plain, unmodulated parameter values; write them at any time.
@@ -97,6 +66,8 @@ pub struct Engine {
     /// Beats since the first note of the phrase, at the next step.
     phrase: f64,
     wobble: WobblePlayer,
+    /// A note came since the last step.
+    noted: bool,
     steps: StepPlayer,
     chaos: ChaosPlayer,
     /// Bend, wheel and pressure: where they are, where they go.
@@ -104,6 +75,12 @@ pub struct Engine {
     wheel_coef: f32,
     buses: Box<Buses>,
     down: [Down2; 2],
+    /// The same for the clean quality, which gives the voices more room and so works in steps
+    /// half as long.
+    clean_down: [Down; 2],
+    clean: bool,
+    /// Silent for a moment at 0 while the quality changes under a note.
+    turning: f32,
     rack: Rack,
     /// The step being handed out, and how much of it is gone.
     out: [Side; 2],
@@ -140,7 +117,7 @@ impl Engine {
             knobs: Knobs::new(step),
             globals: patch.values,
             shared: Signals::default(),
-            voices: (0..VOICES).map(|_| Voice::new(sr)).collect(),
+            voices: (0..VOICES).map(|_| Voice::new(sr, clean_over(sr) as f64 * sr)).collect(),
             newest: 0,
             count: 0,
             keys: Keys::NONE,
@@ -148,12 +125,16 @@ impl Engine {
             clock: Clock::new(sr),
             phrase: 0.0,
             wobble: WobblePlayer::default(),
+            noted: false,
             steps: StepPlayer::default(),
             chaos: ChaosPlayer::default(),
             wheels: [(0.0, 0.0); 3],
             wheel_coef: (1.0 - (-step / WHEEL_TIME).exp()) as f32,
             buses: Box::new(Buses { fx: SILENCE, clean: SILENCE }),
             down: [Down2::new(), Down2::new()],
+            clean_down: std::array::from_fn(|_| Down::new(clean_over(sr))),
+            clean: false,
+            turning: 1.0,
             rack: Rack::new(sr),
             out: [[0.0; STEP]; 2],
             used: STEP,
@@ -175,6 +156,15 @@ impl Engine {
     pub fn max_block(&self) -> usize {
         self.max_block
     }
+    /// Frames by which everything comes late: some while the squash is on and its Catch is up,
+    /// which listens ahead, else none. Follows [`Engine::values`].
+    pub fn latency(&self) -> usize {
+        if self.hears_ahead() { self.rack.latency() } else { 0 }
+    }
+    fn hears_ahead(&self) -> bool {
+        self.values[SQUASH.at(0, squash::ON)] >= 0.5 && self.values[SQUASH.at(0, squash::CATCH)] > 0.0
+    }
+
     /// The program set last.
     pub fn program(&self) -> &Arc<Program> {
         self.next.as_ref().unwrap_or(&self.program)
@@ -214,12 +204,13 @@ impl Engine {
             self.rate_keys.press(key, velocity);
             return;
         }
-        let first = self.keys.len == 0;
+        let first = self.keys.down().is_empty();
         if first {
             self.phrase = 0.0;
             self.clock.restart(self.next_step());
         }
         self.wake();
+        self.noted = true;
         self.keys.press(key, velocity);
         match self.mode() {
             Mode::Poly => {
@@ -458,6 +449,7 @@ impl Engine {
         self.quiet = 0;
         if self.asleep {
             self.asleep = false;
+            self.turn();
             // The players stood still: they start where the song is, with the keys held now.
             self.wobble.wake(self.rate_key());
             self.steps = StepPlayer::default();
@@ -469,12 +461,39 @@ impl Engine {
         }
     }
 
+    /// Whether the knob asks for the quality that is not on.
+    fn wants_turn(&self) -> bool {
+        (self.values[MASTER.at(0, master::QUALITY)] >= 0.5) != self.clean
+    }
+
+    /// Takes over the quality the knob asks for, while nothing is heard.
+    fn turn(&mut self) {
+        self.turning = 1.0;
+        if self.wants_turn() {
+            self.clean = !self.clean;
+            let rate = self.sample_rate * self.over() as f64;
+            self.voices.iter_mut().for_each(|v| v.turn(self.clean, rate));
+            self.rack.turn(self.clean);
+            self.forget_downs();
+        }
+    }
+
+    /// How many times the host's rate the voices work at.
+    fn over(&self) -> usize {
+        if self.clean { clean_over(self.sample_rate) } else { 2 }
+    }
+
+    fn forget_downs(&mut self) {
+        self.down.iter_mut().for_each(Down2::reset);
+        self.clean_down.iter_mut().for_each(Down::reset);
+    }
+
     fn sleep(&mut self) {
         self.asleep = true;
         (self.gate, self.closing) = (1.0, false);
         self.quiet = 0;
         self.rack.reset();
-        self.down.iter_mut().for_each(Down2::reset);
+        self.forget_downs();
         self.out = [[0.0; STEP]; 2];
         self.peak = [0.0; 2];
         self.scope.clear();
@@ -482,50 +501,49 @@ impl Engine {
 
     /// Makes the next [`STEP`] frames.
     fn step(&mut self) {
-        let end = self.frame + STEP as u64;
-        let beats = STEP as f64 * self.clock.bpm / (60.0 * self.sample_rate);
-        self.phrase += beats;
-        let time = Time { beat: self.clock.beat(end), phrase: self.phrase, beats, seconds: STEP as f64 / self.sample_rate, bpm: self.clock.bpm };
         let changed = self.take_program();
         self.knobs.step(&self.values);
-        self.move_shared(&time);
-
-        self.buses.fx = SILENCE;
-        self.buses.clean = SILENCE;
-        let cx = Context {
-            time,
-            program: &self.program,
-            before: &self.before,
-            changed,
-            waiting: self.next.is_some(),
-            knobs: &self.knobs,
-            shared: &self.shared,
-            sample_rate: self.sample_rate,
-        };
+        // The voices always play as many samples at a time; with more of them to a frame, twice.
+        let passes = self.over() * STEP / OVER;
+        let frames = STEP / passes;
+        let beats = frames as f64 * self.clock.bpm / (60.0 * self.sample_rate);
+        let mut clean = [[0.0; STEP]; 2];
         let mut sounding = false;
-        for (i, v) in self.voices.iter_mut().enumerate() {
-            if v.active {
-                v.render(&cx, &mut self.buses);
-                sounding = true;
-            } else if i == self.newest {
-                // Its modulators go on under the tails of the effects.
-                v.control(&cx, &time);
+        let mut beat = 0.0;
+        for pass in 0..passes {
+            beat = self.clock.beat(self.frame + (frames * (pass + 1)) as u64);
+            self.phrase += beats;
+            let seconds = frames as f64 / self.sample_rate;
+            let time = Time { beat, phrase: self.phrase, beats, seconds, bpm: self.clock.bpm };
+            self.move_shared(&time, pass == 0);
+            sounding |= self.play_voices(time, if pass == 0 { changed } else { [false; OSCS] });
+            let at = pass * frames..(pass + 1) * frames;
+            for (i, (from, into)) in [(&self.buses.fx, &mut self.out), (&self.buses.clean, &mut clean)].into_iter().enumerate() {
+                let [l, r] = into;
+                let (from, into) = ([&from[0][..], &from[1][..]], [&mut l[at.clone()], &mut r[at.clone()]]);
+                if self.clean { self.clean_down[i].process(from, into) } else { self.down[i].process(from, into) }
             }
         }
 
         let newest = &self.voices[self.newest];
         self.globals = self.knobs.values;
         self.program.matrix.apply(Stage::Global, self.knobs.ranges(), &self.knobs.positions, &newest.signals, &mut self.globals);
+        let late = self.hears_ahead();
+        self.rack.process(&self.globals, &self.program.order, late, self.clock.bpm, beat, &mut self.out, &mut clean);
 
-        let mut clean = [[0.0; STEP]; 2];
-        for (down, (from, into)) in self.down.iter_mut().zip([(&self.buses.fx, &mut self.out), (&self.buses.clean, &mut clean)]) {
-            let [l, r] = into;
-            down.process([&from[0], &from[1]], [l, r]);
+        let seconds = STEP as f64 / self.sample_rate;
+        if self.turning < 1.0 || self.wants_turn() {
+            let step = (seconds / OFF) as f32;
+            let to = if self.wants_turn() { (self.turning - step).max(0.0) } else { (self.turning + step).min(1.0) };
+            ramp(&mut self.out, soft(self.turning), soft(to));
+            self.turning = to;
+            if to == 0.0 {
+                self.turn();
+                self.turning = 0.0;
+            }
         }
-        self.rack.process(&self.globals, &self.program.order, time.bpm, time.beat, &mut self.out, &mut clean);
-
         if self.closing || self.gate < 1.0 {
-            let step = (time.seconds / OFF) as f32;
+            let step = (seconds / OFF) as f32;
             let to = if self.closing { (self.gate - step).max(0.0) } else { (self.gate + step).min(1.0) };
             ramp(&mut self.out, soft(self.gate), soft(to));
             self.gate = to;
@@ -533,7 +551,7 @@ impl Engine {
                 // Notes started in the meantime come up again, over effects that have forgotten.
                 self.closing = false;
                 self.rack.reset();
-                self.down.iter_mut().for_each(Down2::reset);
+                self.forget_downs();
             }
         }
         for side in &mut self.out {
@@ -546,7 +564,7 @@ impl Engine {
         for (peak, side) in self.peak.iter_mut().zip(&self.out) {
             *peak = side.iter().fold(*peak * self.peak_fall, |p, x| p.max(x.abs()));
         }
-        self.scope.write(hz(newest.note()), &self.out);
+        self.scope.write(hz(self.voices[self.newest].note()), &self.out);
 
         if sounding || !quiet(&self.out) || !self.rack.idle() {
             self.quiet = 0;
@@ -558,11 +576,42 @@ impl Engine {
         }
     }
 
-    /// The sources that belong to no voice.
-    fn move_shared(&mut self, time: &Time) {
+    /// Fills the buses with what the voices play up to `time`. Says whether any did.
+    fn play_voices(&mut self, time: Time, changed: [bool; OSCS]) -> bool {
+        self.buses.fx = SILENCE;
+        self.buses.clean = SILENCE;
+        let rate = self.sample_rate * self.over() as f64;
+        let cx = Context {
+            time,
+            program: &self.program,
+            before: &self.before,
+            changed,
+            waiting: self.next.is_some(),
+            knobs: &self.knobs,
+            shared: &self.shared,
+            sample_rate: self.sample_rate,
+            rate,
+        };
+        let mut sounding = false;
+        for (i, v) in self.voices.iter_mut().enumerate() {
+            if v.active {
+                v.render(&cx, &mut self.buses);
+                sounding = true;
+            } else if i == self.newest {
+                // Its modulators go on under the tails of the effects.
+                v.control(&cx, &time);
+            }
+        }
+        sounding
+    }
+
+    /// The sources that belong to no voice; `first` in a step of the engine, the wheels move, too.
+    fn move_shared(&mut self, time: &Time, first: bool) {
         for (s, w) in WHEELS.into_iter().zip(&mut self.wheels) {
             let d = w.1 - w.0;
-            w.0 = if d.abs() < 1e-4 { w.1 } else { w.0 + d * self.wheel_coef };
+            if first {
+                w.0 = if d.abs() < 1e-4 { w.1 } else { w.0 + d * self.wheel_coef };
+            }
             self.shared.set(s, w.0);
         }
         let (matrix, ranges, positions) = (&self.program.matrix, self.knobs.ranges(), &self.knobs.positions);
@@ -590,10 +639,15 @@ impl Engine {
         let value = self.steps.advance(time, &values[SEQ.at(0, 0)..SEQ.at(0, seq::COUNT)], &self.program);
         found(Source::Steps, value, &mut sources);
         matrix.apply(Stage::Wobble, ranges, positions, &sources, values);
-        let value = self.wobble.advance(time, &values[WOBBLE.at(0, 0)..WOBBLE.at(0, wobble::COUNT)], &self.program.lane, key);
+        let value = self.wobble.advance(time, &values[WOBBLE.at(0, 0)..WOBBLE.at(0, wobble::COUNT)], &self.program.lane, key, std::mem::take(&mut self.noted));
         found(Source::Wobble, value, &mut sources);
         self.shared.depths[Source::Wobble.index()] = self.wobble.depth;
     }
+}
+
+/// Room for the voices in the clean quality: four times the host's rate, or twice a high one.
+fn clean_over(sample_rate: f64) -> usize {
+    if sample_rate < 80_000.0 { 4 } else { 2 }
 }
 
 const WHEELS: [Source; 3] = [Source::PitchBend, Source::ModWheel, Source::Pressure];

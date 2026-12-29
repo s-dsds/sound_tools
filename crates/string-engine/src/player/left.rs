@@ -5,7 +5,7 @@ use super::fingering::{on_string, Wish};
 use super::gesture::{direction, legato, Gesture, Holder};
 use super::random::Dice;
 use super::settings::{KeyMode, Legato, Settings, USUAL};
-use super::styles::{self, Again, Ending, Grip, Into, Manner, Means, With};
+use super::styles::{Again, Ending, Grip, Into, Manner, Means, With};
 use super::voicing::{double_stop, voice, Ask, Shape};
 use super::{cx, Player, ROLLED, SETTLE, TOGETHER};
 use crate::kind::{Kind, MAX_STRINGS};
@@ -61,8 +61,8 @@ impl Player {
     /// The style for a key struck like this.
     pub(super) fn manner(&self, velocity: f32) -> (u8, Manner) {
         let style = self.style();
-        let style = if self.s.touch { styles::touched(self.kind, style, velocity, self.s.borders) } else { style };
-        (style, *styles::manner(self.kind, style))
+        let style = if self.s.touch { self.s.touched(self.kind, style, velocity) } else { style };
+        (style, *self.s.manner(self.kind, style))
     }
 
     /// `string`: the one it is to be on, if that matters and it has the key.

@@ -1,6 +1,7 @@
 //! All strings of an instrument on one bridge, and what is heard of them.
 
 use crate::bridge::{Bridge, Support};
+use crate::clank::Clank;
 use crate::half::Down;
 use crate::pair::Pair;
 use crate::pickup::{Electrics, PickupSettings};
@@ -38,6 +39,7 @@ pub struct Rig {
     heard_fall: f64,
     count: usize,
     sympathy: f64,
+    clank: Clank,
 }
 
 impl Rig {
@@ -66,6 +68,7 @@ impl Rig {
             heard_fall: (-1.0 / (0.0018 * rate)).exp(),
             count: 0,
             sympathy: 0.3,
+            clank: Clank::new(rate),
         };
         rig.set_pickup(&PickupSettings::default());
         rig
@@ -97,6 +100,19 @@ impl Rig {
     /// cost nothing; so do strings under a hand ([`StringVoice::damp`], [`StringVoice::touch`]).
     pub fn set_sympathy(&mut self, amount: f64) {
         self.sympathy = crate::clean(amount, 0.0, 1.0, 0.3);
+    }
+
+    /// How much of the string's blows on the frets gets into the pickup, 0..=1. 0, as it is made: nothing, and
+    /// what comes out is the same to the last bit as if there were no such thing. It takes effect at once.
+    pub fn set_clank(&mut self, amount: f64) {
+        self.clank.set(crate::clean(amount, 0.0, 1.0, 0.0));
+    }
+
+    /// A string is thrown on the last frets, by a thumb or because it was let go high over them: a blow and the few
+    /// bounces after it, in metres per second of string. Heard as far as [`Rig::set_clank`] lets it; the string
+    /// itself does not feel it.
+    pub fn clack(&mut self, speed: f64) {
+        self.clank.blow(crate::clean(speed, 0.0, 20.0, 0.0));
     }
 
     /// Renders the next frames, replacing what is in the buffers (as long as the shorter one).
@@ -173,6 +189,9 @@ impl Rig {
             }
         }
         self.dull += (wood * self.wood - self.dull) * 0.25;
+        if self.clank.on() {
+            pickup += self.clank.tick(wood);
+        }
         (self.electrics.tick(pickup), bridge)
     }
 
@@ -199,12 +218,13 @@ impl Rig {
         if self.dull.abs() < 1e-12 {
             self.dull = 0.0;
         }
+        self.clank.settle();
     }
 
     /// Nothing sounds and nothing will until something is done to a string.
     pub fn is_idle(&self) -> bool {
         let still = self.strings.iter().all(|s| !s.awake) && self.left[1] == Pair::ZERO;
-        still && self.electrics.quiet() && self.bridge.motion() < 1e-6
+        still && !self.clank.busy() && self.electrics.quiet() && self.bridge.motion() < 1e-6
     }
 
     /// Silence at once, and from here on as if it were new: see [`StringVoice::reset`].
@@ -217,6 +237,7 @@ impl Rig {
         self.electrics.clear();
         self.force.clear();
         self.dull = 0.0;
+        self.clank.clear();
         self.left = [Pair::ZERO; 2];
         self.left_heard = 0.0;
         self.count = 0;

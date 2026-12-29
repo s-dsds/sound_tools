@@ -272,6 +272,11 @@ pub fn pickup(kind: Kind, entry: usize) -> Option<Rect> {
     stage::name_of(&board(kind), entry)
 }
 
+/// One of the two right hands of the electric bass, 0 or 1.
+pub fn right_hand(i: usize) -> Rect {
+    cards::hand_switch(card(0)).column(i, 2, 0.0)
+}
+
 /// Release, for a style that rings as long as the key is down.
 pub fn release(release: f32) -> Rect {
     dot(cards::release_at(card(0), release))

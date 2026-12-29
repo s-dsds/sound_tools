@@ -3,6 +3,7 @@
 
 mod chain;
 mod common;
+mod duck;
 mod drummer;
 mod percussion;
 mod finish;

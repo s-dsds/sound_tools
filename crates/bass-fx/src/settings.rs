@@ -26,7 +26,7 @@ macro_rules! kinds {
 
 kinds! {
     /// `params::FILTERS`.
-    FilterKind { Ladder24, Ladder12, Acid, Low12, Low24, Band12, Band24, High12, High24, Notch, Peak, CombPlus, CombMinus, Phaser, Vowel, Scream }
+    FilterKind { Ladder24, Ladder12, Acid, Low12, Low24, Band12, Band24, High12, High24, Notch, Peak, CombPlus, CombMinus, Phaser, Vowel, Scream, Zap, NotchRow }
 }
 kinds! {
     /// `params::dist::KINDS`.
@@ -48,7 +48,7 @@ pub struct FilterSettings {
     pub reso: f32,
     /// 0..=1.
     pub drive: f32,
-    /// 0..=1. Vowel: A E I O U. Phaser: spacing. Comb: damping. Others: how much low end survives resonance.
+    /// 0..=1. Vowel: A E I O U. Phaser, notch row: spacing. Comb: damping. Zap: sections. Others: how much low end survives resonance.
     pub morph: f32,
     /// 0..=1.
     pub mix: f32,

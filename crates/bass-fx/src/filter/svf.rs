@@ -2,7 +2,8 @@
 //! resonance gives way when it gets loud, as in analog ones, so they ring without exploding.
 
 use super::{drive_gains, Tuned};
-use crate::tools::{db, out, soft2, warp, Geo, Lin, Pair};
+use crate::average::Push;
+use crate::tools::{db, out, warp, Geo, Lin, Pair};
 use crate::FilterKind;
 
 /// Output is `low`, `band`, `high` and `through` (the driven input) by these gains, plus `body`
@@ -85,6 +86,7 @@ pub(super) struct Clean {
     body: [Pair; 2],
     body_g: f64,
     last: Option<(Tuned, Sound)>,
+    push: Push,
 }
 
 /// One step of a state-variable filter whose damping grows with its own ringing.
@@ -102,13 +104,18 @@ fn step(x: Pair, s: &mut [Pair], g: f64, k: f64) -> [Pair; 3] {
 
 impl Clean {
     pub fn new(sr: f64) -> Self {
-        Self { sr, s: [Pair::ZERO; 4], body: [Pair::ZERO; 2], body_g: warp(BODY_HZ, sr), last: None }
+        Self { sr, s: [Pair::ZERO; 4], body: [Pair::ZERO; 2], body_g: warp(BODY_HZ, sr), last: None, push: Default::default() }
     }
 
     pub fn reset(&mut self) {
         self.s = [Pair::ZERO; 4];
         self.body = [Pair::ZERO; 2];
         self.last = None;
+        self.push = self.push.cleared();
+    }
+
+    pub fn average(&mut self, on: bool) {
+        self.push = Push::new(on);
     }
 
     pub fn run(&mut self, settings: &Tuned, l: &mut [f32], r: &mut [f32]) {
@@ -135,7 +142,7 @@ impl Clean {
             let g = g.next();
             let (ml, mb, mh) = (low.next(), band.next(), high.next());
             // Twice the headroom of the coloured filters: these are the clean ones.
-            let x = soft2(Pair::new(*l, *r) * pre.next(), 2.0, 0.5);
+            let x = self.push.take(Pair::new(*l, *r) * pre.next(), 2.0, 0.5);
             let v = step(x, s1, g, k1.next());
             let mut y = v[0] * ml + v[1] * mb + v[2] * mh + x * through.next();
             let k2 = k2.next();
