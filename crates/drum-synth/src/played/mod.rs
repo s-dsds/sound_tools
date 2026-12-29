@@ -5,6 +5,7 @@
 //! * [`drum`]: the blow, two heads, the hoop, tension that follows the swing, and [`wires`], which are
 //!   thrown off the lower head and hit it when they come back.
 //! * [`mics`]: a close microphone and a pair above the kit.
+//! * [`stand`]: the same drums when they stay: struck again while they ring, with a foot that moves.
 //! * One file per model says what its controls mean in metres, kilograms and newtons.
 //!
 //! Everything is in SI units until the microphones, so that the balance between the thump of the low
@@ -13,6 +14,7 @@
 mod bank;
 mod bronze;
 mod brush;
+mod carry;
 mod contact;
 mod cymbal;
 mod drum;
@@ -26,6 +28,7 @@ mod mics;
 mod skin_table;
 mod snare;
 pub(crate) mod specs;
+pub mod stand;
 mod stick;
 mod stretch;
 mod tom;
@@ -41,6 +44,16 @@ pub(crate) struct Rig {
     bank: bank::Bank,
     wires: wires::Wires,
     mics: mics::Mics,
+    /// Set if the drum stays from blow to blow.
+    stay: Option<Stay>,
+}
+
+/// What a drum that stays is told apart by: from this is drawn what is the drum's and not the blow's.
+#[derive(Clone, Copy)]
+pub(crate) struct Stay {
+    pub which: u32,
+    /// dB more of what is above some 8 kHz (cymbals).
+    pub air: f32,
 }
 
 impl Rig {
@@ -53,6 +66,7 @@ impl Rig {
             bank: bank::Bank::new(sample_rate),
             wires: wires::Wires::new(sample_rate),
             mics: mics::Mics::new(sample_rate),
+            stay: None,
         }
     }
 }

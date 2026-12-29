@@ -17,7 +17,7 @@ const TOPICS: [(&str, &str); 7] = [
 ];
 
 /// The styles with a part of their own in the text of all, which begins with "== dub".
-pub const STYLES: [&str; 7] = ["jungle", "rave", "gabber", "ska", "dub", "funk", "dnb"];
+pub const STYLES: [&str; 8] = ["jungle", "rave", "gabber", "ska", "dub", "funk", "city pop", "dnb"];
 
 pub fn tool() -> Tool {
     let topics: Vec<&str> = TOPICS.iter().map(|topic| topic.0).chain(STYLES).collect();
@@ -27,7 +27,7 @@ pub fn tool() -> Tool {
         description: "How to work with Hum. Call this first, once: without arguments it explains the song, the tools and how names, values and times are \
                       written. Then topic=pattern before writing notes, topic=song_text before song_build. Other topics: effects (commands in \
                       patterns), mixing, samples (making breaks, stabs and kicks out of machines), and \
-                      styles: drums, bass, sounds and form of jungle, rave, gabber, ska, dub, funk and dnb, all in one or each as a topic of its own."
+                      styles: drums, bass, sounds and form of jungle, rave, gabber, ska, dub, funk, city pop and dnb, all in one or each as a topic of its own."
             .into(),
         schema: reads(json!({"topic": {"type": "string", "enum": topics, "default": "start"}}), &[]),
         effect: Effect::Reads,

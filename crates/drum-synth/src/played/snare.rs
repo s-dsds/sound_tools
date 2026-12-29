@@ -82,6 +82,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         shell: &shell,
         air: None,
         brush: with > 0,
+        stands: rig.stay.is_some(),
     };
     let play = Playing {
         hitter,

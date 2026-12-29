@@ -37,6 +37,10 @@ pub struct Contact {
     age: f32,
     away: f32,
     over: bool,
+    /// How much of its speed what presses it on takes: see [`FOOT`].
+    limp: f32,
+    /// The force of the last frame.
+    last: f32,
 }
 
 /// Newtons per metre per second that a foot takes for every newton with which it presses.
@@ -64,7 +68,29 @@ impl Contact {
     /// `drum_gives`: see [`super::bank::Bank::give`].
     pub fn new(what: Hitter, drum_gives: f32, dt: f32) -> Self {
         let give = drum_gives + dt * dt / what.mass;
-        Self { what, z: 0.0, v: what.speed, squeeze: 0.0, dt, give, left: what.hold, age: 0.0, away: 0.0, over: false }
+        Self { what, z: 0.0, v: what.speed, squeeze: 0.0, dt, give, left: what.hold, age: 0.0, away: 0.0, over: false, limp: FOOT, last: 0.0 }
+    }
+
+    /// The same on a drum that rings already: its surface is at `at` now, and there they meet.
+    pub fn meet(mut self, at: f32) -> Self {
+        self.z = at;
+        self
+    }
+
+    /// The same pressed on for `hold` seconds with some newtons by loose fingers, under which it jumps: a buzz.
+    pub fn buzzing(mut self, newtons: f32, hold: f32) -> Self {
+        (self.what.press, self.what.hold, self.left, self.limp) = (newtons, hold, hold, 0.0);
+        self
+    }
+
+    /// What it pushes with if somebody presses it on, newtons.
+    pub fn pressing(&self) -> f32 {
+        if self.left > 0.0 { self.last } else { 0.0 }
+    }
+
+    /// Whoever presses it lets go now.
+    pub fn let_go(&mut self) {
+        self.left = 0.0;
     }
 
     pub fn over(&self) -> bool {
@@ -83,7 +109,7 @@ impl Contact {
         let press = if self.left > 0.0 { w.press * (1.4 * self.left / w.hold).min(1.0).powi(2) } else { 0.0 };
         self.left -= self.dt;
         // The foot that presses is heavy and soft: it does not let the thing jump about.
-        let limp = FOOT * press * (self.age * 125.0).min(1.0);
+        let limp = self.limp * press * (self.age * 125.0).min(1.0);
         self.v = (self.v + press * self.dt / w.mass) / (1.0 + limp * self.dt / w.mass);
         let free = self.z + self.v * self.dt - drum;
         let half = 0.5 * (self.squeeze + free);
@@ -102,6 +128,7 @@ impl Contact {
         self.v -= force * self.dt / w.mass;
         self.z += self.v * self.dt;
         self.age += self.dt;
+        self.last = force;
         if self.away > GONE && self.v <= 0.0 && self.left <= 0.0 || self.away > 0.1 {
             self.over = true;
         }
