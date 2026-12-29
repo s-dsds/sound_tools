@@ -21,6 +21,9 @@ pub type Side = [f32; STEP];
 pub struct Rack {
     dist: [Dist; 2],
     filter: Filter,
+    /// The filter in the clean quality.
+    over_filter: OverFilter,
+    clean: bool,
     squash: Squash,
     hyper: Hyper,
     phaser: Phaser,
@@ -33,6 +36,11 @@ pub struct Rack {
     /// split adds up as it did before.
     clean_split: Split,
     output: Output,
+    /// What does not go through the squash waits for it, while that hears ahead.
+    waiting: [Wait; 2],
+    /// How far they have gone over to being late.
+    late: f32,
+    seconds: f64,
     /// How far each effect is faded in.
     on: [f32; Fx::COUNT],
     /// How far the input of each is faded in. One with a delay line that got a sound in full from
@@ -57,6 +65,8 @@ impl Rack {
         Self {
             dist: [Dist::new(sr), Dist::new(sr)],
             filter: Filter::new(sr),
+            over_filter: OverFilter::new(sr),
+            clean: false,
             squash: Squash::new(sr),
             hyper: Hyper::new(sr),
             phaser: Phaser::new(sr),
@@ -67,6 +77,9 @@ impl Rack {
             split: Split::new(sr),
             clean_split: Split::new(sr),
             output: Output::new(sr),
+            waiting: std::array::from_fn(|_| Wait::new(Squash::new(sr).latency())),
+            late: 0.0,
+            seconds: 1.0 / sr,
             on: [0.0; Fx::COUNT],
             fed: [1.0; Fx::COUNT],
             resting: [false; Fx::COUNT],
@@ -88,14 +101,31 @@ impl Rack {
         self.split.reset();
         self.clean_split.reset();
         self.output.reset();
+        self.waiting.iter_mut().for_each(Wait::reset);
         self.fresh = true;
+    }
+
+    /// The other quality of what bends the sound; it starts from nothing.
+    pub fn turn(&mut self, clean: bool) {
+        self.clean = clean;
+        self.dist.iter_mut().for_each(|d| d.set_clean(clean));
+        self.output.set_clean(clean);
+        self.reset_unit(Fx::Filter);
+    }
+
+    /// Frames everything comes later when the squash hears ahead.
+    pub fn latency(&self) -> usize {
+        self.squash.latency()
     }
 
     fn reset_unit(&mut self, fx: Fx) {
         match fx {
             Fx::Dist1 => self.dist[0].reset(),
             Fx::Dist2 => self.dist[1].reset(),
-            Fx::Filter => self.filter.reset(),
+            Fx::Filter => {
+                self.filter.reset();
+                self.over_filter.reset();
+            }
             Fx::Squash => self.squash.reset(),
             Fx::Hyper => self.hyper.reset(),
             Fx::Phaser => self.phaser.reset(),
@@ -115,7 +145,7 @@ impl Rack {
         match fx {
             Fx::Dist1 => self.dist[0].idle(),
             Fx::Dist2 => self.dist[1].idle(),
-            Fx::Filter => self.filter.idle(),
+            Fx::Filter => if self.clean { self.over_filter.idle() } else { self.filter.idle() },
             Fx::Squash => self.squash.idle(),
             Fx::Hyper => self.hyper.idle(),
             Fx::Phaser => self.phaser.idle(),
@@ -131,13 +161,26 @@ impl Rack {
     }
 
     /// One step: `fx` is the sound for the effects, `clean` what goes past them. The result is
-    /// left in `fx`. `beat` is the song position at the end of the step.
-    pub fn process(&mut self, v: &Values, order: &[Fx; Fx::COUNT], bpm: f64, beat: f64, fx: &mut [Side; 2], clean: &mut [Side; 2]) {
+    /// left in `fx`. `beat` is the song position at the end of the step; `late` whether the squash
+    /// is to hear ahead.
+    #[allow(clippy::too_many_arguments)]
+    pub fn process(&mut self, v: &Values, order: &[Fx; Fx::COUNT], late: bool, bpm: f64, beat: f64, fx: &mut [Side; 2], clean: &mut [Side; 2]) {
         let m = |o| v[params::MASTER.at(0, o)];
         let fresh = std::mem::take(&mut self.fresh);
         let mut low = [0.0; STEP];
         let share = f32::from(m(master::SUB_ONLY) < 0.5);
         self.keep_low(fresh, m(master::SPLIT) >= 0.5, share, m(master::SPLIT_FREQ), fx, clean, &mut low);
+
+        let goal = f32::from(late);
+        let before = if fresh { goal } else { self.late };
+        self.late = before + (goal - before).clamp(-self.fade_step, self.fade_step);
+        if before > 0.0 || self.late > 0.0 {
+            let mut lows = [low, low];
+            for (wait, bus) in self.waiting.iter_mut().zip([&mut *clean, &mut lows]) {
+                wait.process(bus, before, self.late);
+            }
+            low = lows[0];
+        }
 
         // A new order fades over: out, swapped, in.
         let gain_before = if fresh { 1.0 } else { self.order_gain };
@@ -153,7 +196,7 @@ impl Rack {
             self.order_gain = (self.order_gain + self.fade_step).min(1.0);
         }
         for unit in self.order {
-            self.run(unit, fresh, v, bpm, fx);
+            self.run(unit, fresh, v, late, bpm, fx);
         }
         if gain_before < 1.0 || self.order_gain < 1.0 {
             ramp(fx, gain_before, self.order_gain);
@@ -165,6 +208,8 @@ impl Rack {
             }
         }
 
+        // The pump belongs to the beat as it will be heard.
+        let beat = if late { beat - self.latency() as f64 * self.seconds * bpm / 60.0 } else { beat };
         let pump = pump_gain(m(master::PUMP), RATE_BEATS[m(master::PUMP_RATE) as usize], f64::from(m(master::PUMP_TIME)), bpm, beat);
         let before = if fresh { pump } else { self.pump };
         self.pump = pump;
@@ -172,6 +217,7 @@ impl Rack {
             ramp(fx, before, pump);
         }
         self.output.set(&OutputSettings { volume: m(master::VOLUME), width: m(master::WIDTH), clip: m(master::CLIP) });
+        self.output.set_middle(m(master::SPLIT_FREQ), self.splitting);
         let [l, r] = fx;
         self.output.process(l, r);
     }
@@ -210,7 +256,7 @@ impl Rack {
         }
     }
 
-    fn run(&mut self, unit: Fx, fresh: bool, v: &Values, bpm: f64, bus: &mut [Side; 2]) {
+    fn run(&mut self, unit: Fx, fresh: bool, v: &Values, late: bool, bpm: f64, bus: &mut [Side; 2]) {
         let (block, copy) = unit.block();
         let first = block.at(copy, 0);
         let p = &v[first..first + block.len()];
@@ -246,6 +292,13 @@ impl Rack {
         }
         let input = *bus;
         let [l, r] = bus;
+        if unit == Fx::Squash {
+            // Whether it hears ahead is the knob's to say, not a modulator's.
+            self.squash.set_catch(if late { p[squash::CATCH].max(1e-3) } else { 0.0 });
+            self.squash.set_tilt(p[squash::TILT]);
+        } else if matches!(unit, Fx::Dist1 | Fx::Dist2) {
+            self.dist[copy].set_band(DistBand::from_index(p[dist::BAND] as usize));
+        }
         macro_rules! play {
             ($unit:expr, $settings:expr) => {{
                 $unit.set(&$settings);
@@ -264,9 +317,8 @@ impl Rack {
                     lowcut: p[dist::LOWCUT],
                 }
             ),
-            Fx::Filter => play!(
-                self.filter,
-                FilterSettings {
+            Fx::Filter => {
+                let settings = FilterSettings {
                     kind: FilterKind::from_index(p[fxfilter::KIND] as usize),
                     cutoff: p[fxfilter::CUTOFF],
                     reso: p[fxfilter::RESO],
@@ -274,8 +326,9 @@ impl Rack {
                     morph: p[fxfilter::MORPH],
                     mix: p[fxfilter::MIX],
                     level: 0.0,
-                }
-            ),
+                };
+                if self.clean { play!(self.over_filter, settings) } else { play!(self.filter, settings) }
+            }
             Fx::Squash => play!(
                 self.squash,
                 SquashSettings {
@@ -344,6 +397,33 @@ impl Rack {
         }
         if before < 1.0 || now < 1.0 || fed < 1.0 {
             add_difference(bus, &input, &dry, soft(before), soft(now));
+        }
+    }
+}
+
+/// Holds a sound back by a fixed number of frames, or lets it through.
+struct Wait {
+    line: Vec<[f32; 2]>,
+    at: usize,
+}
+
+impl Wait {
+    fn new(frames: usize) -> Self {
+        Self { line: vec![[0.0; 2]; frames.max(1)], at: 0 }
+    }
+    fn reset(&mut self) {
+        self.line.fill([0.0; 2]);
+    }
+    /// `from` to `to` is how much of it is late, 0..=1.
+    fn process(&mut self, bus: &mut [Side; 2], from: f32, to: f32) {
+        let [l, r] = bus;
+        let step = (to - from) / STEP as f32;
+        for (i, (l, r)) in l.iter_mut().zip(r).enumerate() {
+            let held = std::mem::replace(&mut self.line[self.at], [*l, *r]);
+            self.at = if self.at + 1 == self.line.len() { 0 } else { self.at + 1 };
+            let share = from + step * (i + 1) as f32;
+            *l += (held[0] - *l) * share;
+            *r += (held[1] - *r) * share;
         }
     }
 }

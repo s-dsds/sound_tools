@@ -1,0 +1,56 @@
+9b932fb170419654 saw_square Saw to Square
+477a221a16afb427 pwm Pulse Width
+df2e901bd2dac62b sine_saw Sine to Saw
+8cda2bbdb999abcc sine_square Sine to Square
+8bb1f4f46192afbf saw_octaves Saw Octaves
+d1eb4135ab6f2812 saw_fifths Saw Fifths
+6cd079f38f7514f2 sync_saw Sync Saw
+f5ebca0912fbabd9 acid_sweep Acid Sweep
+63a160b96ccefce4 hoover Hoover
+5fec44c40fdd6a58 yoi Yoi
+0c037bb11d328e77 yah Yah
+2bb2c54a00fbfb0f wow Wow
+f8db0c7fd1d0055f yeow Yeow
+6b6b45a79643b489 rrr Rrr
+ec109d72dfed2d1a robot_talk Robot Talk
+b0b7a25b260c0ef2 gargle Gargle
+9de1b9df3ae54e35 monster Monster
+2b69e2d54820826b neuro_throat Neuro Throat
+263ae9bceeb7b9b3 fm_growl FM Growl
+280c6e6cd5cbbfc0 jaw Jaw
+73ae1d52026e12e0 snarl Snarl
+5ed54ac4d8491a27 bark Bark
+18927400fe250976 vowels A E I O U
+9c858e2956b39b0a ah_oh Ah Oh
+348b9a31e81386e1 ee_oo Ee Oo
+e92dae957e5b6523 choir Choir
+e99462070f24404f overtones Throat Singer
+b100129e32d59b20 small_mouth Small Mouth
+6c091f8b86110593 nasal Nasal
+f158b84576d7e35e reese Reese
+714e9e7a13bc6406 reese_dark Dark Reese
+7e4c82ecee19a3c5 reese_hollow Hollow Reese
+c577221df1109d6d reese_octave Octave Reese
+207d3d398a6b96d4 reese_phaser Neuro Reese
+b14f662fd268ee3b reese_grit Gritty Reese
+28ab1aa91abee18e metal_fm Metal FM
+833960721bb90214 bell_fm Bell FM
+81e9c1e178e9ed25 clang Clang
+b68ea1860a46a8e7 gong Gong
+51ea8fb099048b6f tin Tin
+ba5e9ade34374b4c scrape Scrape
+56383488c9961a04 ring_mod Ring Modulator
+ee9b375b571642ed bits Bit Depth
+2af0056218037a5a patterns Bit Patterns
+cbb05e76f39087bb crush Sample Steps
+db092eefa2d13a9e sine_fold Folded Sine
+7c6fdee7a053cf57 cz_resonance Phase Resonance
+ee51af839d7d5299 cz_saw Phase Saw
+85e19fe4a5d27bea climb Harmonic Climb
+12176f3d62d1339b screech Screech
+34457c8f346a5451 tear Tear
+aafda9cd5b52a79c laser Laser
+1e35bdc92f1c3712 chainsaw Chainsaw
+6bd64d0235f60635 siren Two Whistles
+94c7ddf051f2d2ab razor Razor
+1662707cd1038b2a scream Scream

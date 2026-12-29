@@ -3,6 +3,10 @@
 
 mod chain;
 mod common;
+mod duck;
+mod drummer;
 mod finish;
 mod glass;
 mod kick;
+mod lead;
+mod sway;

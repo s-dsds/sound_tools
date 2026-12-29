@@ -60,6 +60,12 @@ pub fn model_color(model: Model) -> Color {
         Model::PlayedCymbal => 0xa2d650,
         Model::Stick => 0xe89a58,
         Model::HandDrum => 0xd98a5a,
+        // The club ones a little colder.
+        Model::ClubKick => 0xff7f5c,
+        Model::ClubSnare => 0xf7d264,
+        Model::ClubHat => 0x3fd0e0,
+        Model::ClubRide => 0x86dc86,
+        Model::ClubClap => 0xf57cc0,
     })
 }
 

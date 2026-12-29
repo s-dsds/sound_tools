@@ -5,6 +5,7 @@
 //! pedal opens where the chord is. Volumes are measured: a chord at a velocity of 0.8 is near
 //! -18 LUFS in all of them (`examples/preset-check`).
 
+mod clean;
 mod funk;
 mod grooves;
 mod leads;
@@ -12,5 +13,5 @@ mod leads;
 use crate::patch::Patch;
 
 pub fn all(take: usize) -> Vec<Patch> {
-    [grooves::all(take), funk::all(take), leads::all(take)].concat()
+    [grooves::all(take), funk::all(take), leads::all(take), clean::all(take)].concat()
 }

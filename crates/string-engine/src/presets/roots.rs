@@ -5,6 +5,7 @@
 //! to 90 bpm, the drop on the third beat. Patterns name degrees, so they fit any chord that is held,
 //! and most of a pattern is the holes in it.
 
+mod clean;
 mod driven;
 mod dub;
 mod grooves;
@@ -16,7 +17,7 @@ use crate::patch::Patch;
 
 /// The player's own first, then by what they are for.
 pub fn all(take: usize) -> Vec<Patch> {
-    [grooves::all(take), plain::all(take), dub::all(take), driven::all(take), version::all(take)].concat()
+    [grooves::all(take), plain::all(take), dub::all(take), driven::all(take), version::all(take), clean::all(take)].concat()
 }
 
 fn roots(take: usize, name: &str, category: &str, volumes: [f32; 2]) -> Patch {

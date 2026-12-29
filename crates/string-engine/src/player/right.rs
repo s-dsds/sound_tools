@@ -58,7 +58,7 @@ impl Player {
             }
             return;
         }
-        let Some(r) = styles::right(self.kind, i) else {
+        let Some(r) = self.s.right_key(self.kind, i) else {
             // This one only stops the strings. The next key of the left hand strikes as ever.
             self.repeat = None;
             let cx = cx!(self);
@@ -87,7 +87,7 @@ impl Player {
         if self.grasp.holds == Holds::Nothing {
             // Fingers lie on the strings and press none.
             let ghost = styles::ghost(self.kind);
-            let g = self.live(ghost, *styles::manner(self.kind, ghost), velocity, Holder::Right(key));
+            let g = self.live(ghost, *self.s.manner(self.kind, ghost), velocity, Holder::Right(key));
             let (s, fret) = self.hand.last.unwrap_or((1, 0));
             self.strike_at(g, s, fret, key);
             return;

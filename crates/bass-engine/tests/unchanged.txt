@@ -1,0 +1,120 @@
+4268f8c59d075b8d Init/Init
+72cde4b74c15a199 Sub & Roller/Clean Sub
+93f4e723f736867d Sub & Roller/Velvet Sub
+994034ee56675c53 Sub & Roller/Pocket Roller
+40122bd2128b2c59 Sub & Roller/Deep Roller
+49b43a23bcb3b085 Sub & Roller/Rubber Roller
+b938423cc1e4f14b Sub & Roller/Liquid Round
+10c9f3674a8e1ddd Sub & Roller/Stepper
+abd397f98af9c905 Sub & Roller/Jungle Drop
+51aecca72ff8c3c9 Sub & Roller/Long Boom
+71a5ed662fa91ce7 Sub & Roller/Dub Weight
+12e0051230c0bf21 Sub & Roller/Tidal Sub
+56c145cdac57fffd Reese/Reese
+4665e1f68a8e4851 Reese/Tech Step
+07137bcadd0577a1 Reese/Dark Water
+4ff82d44371853dc Reese/Wide Static
+2da72e9fc6ad815b Reese/Notch Runner
+1496167c26661309 Reese/Endless Stairs
+f0101973bf87064f Reese/Grid Lock
+a51efa495c864195 Reese/Break Tear
+784803668429667d Reese/Harbour Grit
+94262e5d2371490a Neuro/Neuro
+13af1861527e4499 Neuro/Mouth Drill
+3cc5e37887eb0eed Neuro/Phase Eater
+39195dd9fabf3609 Neuro/Talking Wire
+139765b78d2931f2 Neuro/Tear Sheet
+7bbf1b1e74069748 Neuro/Throat Cutter
+24a5271ecfda0894 Neuro/Hydraulic
+273fc5c742cc945c Neuro/Black Ice
+1ab67c4eae6e21ff Neuro/Night Shift
+8c0da416373bc611 Jump-Up/Foghorn
+5eec5684c8d6287b Jump-Up/Jump Wobbler
+628a3402ddc49324 Jump-Up/Rude Wobble
+3d4cbe727d586479 Jump-Up/Hoover Bass
+b167400d3d226cfd Jump-Up/Donk
+0685bdb02b479a68 Classic Dubstep/Classic Wobble
+2c6e9904a70d2b95 Classic Dubstep/Half Step
+b06a2c90926fe693 Classic Dubstep/Triplet Walk
+e589462c7babc964 Classic Dubstep/Wub
+eefd594af5cf7a7d Classic Dubstep/Hollow Box
+b4ee28d02b516527 Classic Dubstep/Dungeon
+be8b2e585f13dbe4 Classic Dubstep/Tin Temple
+a0a4989c768ce0c4 Classic Dubstep/Low Ceremony
+083913d6c57aa756 Classic Dubstep/Night Bus
+e867884deee5735e Classic Dubstep/Slow Lurch
+9b66591e93c3483f Classic Dubstep/Flutter Step
+b9bf45da7bab80bc Classic Dubstep/Oil Drum
+7220bc279e134445 Classic Dubstep/Yoy
+bef7f780df50c4eb Brostep/Yoi
+2b0caf8b31f8ec02 Brostep/Big Yah
+4aeb9e2a3a0c5444 Brostep/Robot Argument
+9a3cffd45a4e22a0 Brostep/Drain Monster
+9104ed5dd58211b3 Brostep/Metal Jaw
+9d21e94abb24103c Brostep/Inhale
+1a403316529f5f82 Brostep/Vowel Cannon
+d615d8644ef0380d Brostep/Revving
+95f05cb02e4bd27c Brostep/Screech
+fc8c3ea3bfef1aa6 Brostep/Tear Out
+174d16bf5342755f Brostep/Machine Gun
+cf56c3de4eddd824 Brostep/Girder
+055b750fa5f4c950 Brostep/Lumberjack
+6fbaecf5ceccd7b5 Brostep/Dial Up
+655f734161b0664b Brostep/Dive Bomb
+c189c44a95674111 Brostep/Laser Spitter
+87e12d06781969f8 Lead & Stab/Hoover
+1b40639ef0d447d0 Lead & Stab/Rave Stab
+12534600f1000554 Lead & Stab/Warehouse Chord
+5eb3c5d03af4398c Lead & Stab/Acid Line
+430bf6d06c7b68bb Lead & Stab/Siren Call
+f5b3487a3a3b7d95 Lead & Stab/Paint Stripper
+ac11cfd65d3df88d Lead & Stab/Razor Lead
+32cc0ddcc3bc9859 Lead & Stab/Arcade
+09c04f279874218a Lead & Stab/Reso Pluck
+32e398a37f028e85 FX/Lift Off
+99550c164d1c597e FX/Black Hole
+6ab354ed159c146d FX/Drop Hammer
+07df1ff0a5a36fad FX/Laser Fill
+24945ea6f5769c05 FX/Red Alert
+01fe39be16fd417d FX/Abyss Drone
+3674054659f75a59 FX/Broken Modem
+aec43c3b1232341c FX/Scrapyard
+2f7249c2fe11ea74 Warp/Off
+9b6147d614af4935 Warp/Sync
+3a717dd2f352ef6e Warp/Soft sync
+fc4c620c4035648e Warp/Bend +
+be4d8e9b54fc47e3 Warp/Bend -
+1ef2ac759eed2b1e Warp/Bend +/-
+e141dd069f11cd7d Warp/PWM
+3cc2aed2494ef377 Warp/Asym
+8a8f726458b907c1 Warp/Mirror
+f98cda8fa8175a80 Warp/Squeeze
+1b0efa22760c3f89 Warp/Fold
+85f3d3a72f4dbd49 Warp/Quantize
+5d272aa06cfe24fc Warp/Feedback
+87fcb518dfac8cd0 Warp/Formant
+251e65cdb04f40e8 Filter/Ladder 24
+588f49d7241a6900 Filter/Ladder 12
+8af15ff78c10a5eb Filter/Acid
+860719656f9d613a Filter/Clean low 12
+545e60c25632fbf8 Filter/Clean low 24
+be44eb51239e5cbe Filter/Band 12
+d875e4bbd32d8ca1 Filter/Band 24
+506d88a7fa34f728 Filter/High 12
+a0f1a9f927f5be88 Filter/High 24
+fc6929d76564a62f Filter/Notch
+78affafe13630efd Filter/Peak
+8612d14b4242efff Filter/Comb +
+95e2507d13f6c4f0 Filter/Comb -
+a7fc291dd00136ea Filter/Phaser
+ca2dd4505598a856 Filter/Vowel
+901bba6a993d40ca Filter/Scream
+6e80dd734cc517b2 Dist/Tube
+7e1cf677d44b7c86 Dist/Soft clip
+8702ca90ca55262d Dist/Hard clip
+c5d8ae73a721e952 Dist/Diode
+df9c13d4eee03ddb Dist/Foldback
+fe1d927cc368a2b5 Dist/Sine fold
+f3d55a28b889ddda Dist/Rectify
+c294799946fef5a9 Dist/Bitcrush
+e13c017a1401023f Dist/Downsample

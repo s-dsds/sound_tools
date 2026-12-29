@@ -1,17 +1,20 @@
-//! The filters. One [`Filter`] can be any of sixteen kinds; only the chosen one does any work.
+//! The filters. One [`Filter`] can be any of eighteen kinds; only the chosen one does any work.
 
 mod comb;
 mod ladder;
 mod phase;
+mod rows;
 mod svf;
 mod vowel;
 
 pub(crate) use phase::AllpassChain;
 
+use crate::climb::Climb;
 use crate::tools::{clamp, db, guard, out, peak_of, pieces, unit, Lin, Pair, Tail};
 use crate::{FilterKind, FilterSettings, MAX_BLOCK};
 use comb::Comb;
 use ladder::{Acid, Ladder, Scream};
+use rows::{NotchRow, Zap};
 use svf::Clean;
 use vowel::Vowel;
 
@@ -45,6 +48,8 @@ struct Cores {
     comb: Comb,
     phaser: AllpassChain<8>,
     vowel: Vowel,
+    zap: Zap,
+    row: NotchRow,
 }
 
 impl Cores {
@@ -57,8 +62,23 @@ impl Cores {
             CombPlus | CombMinus => self.comb.run(s, l, r),
             Phaser => self.phaser.run_filter(s, l, r),
             Vowel => self.vowel.run(s, l, r),
+            Zap => self.zap.run(s, l, r),
+            NotchRow => self.row.run(s, l, r),
             Low12 | Low24 | Band12 | Band24 | High12 | High24 | Notch | Peak => self.clean[steep(s.kind)].run(s, l, r),
         }
+    }
+
+    /// Whether the curves they are driven into are averaged between samples.
+    fn average(&mut self, on: bool) {
+        self.ladder.average(on);
+        self.acid.average(on);
+        self.scream.average(on);
+        self.clean.iter_mut().for_each(|c| c.average(on));
+        self.comb.average(on);
+        self.phaser.average(on);
+        self.vowel.average(on);
+        self.zap.average(on);
+        self.row.average(on);
     }
 
     fn reset(&mut self, kind: FilterKind) {
@@ -70,6 +90,8 @@ impl Cores {
             CombPlus | CombMinus => self.comb.reset(),
             Phaser => self.phaser.reset(),
             Vowel => self.vowel.reset(),
+            Zap => self.zap.reset(),
+            NotchRow => self.row.reset(),
             Low12 | Low24 | Band12 | Band24 | High12 | High24 | Notch | Peak => self.clean[steep(kind)].reset(),
         }
     }
@@ -91,6 +113,8 @@ fn family(kind: FilterKind) -> u8 {
         Scream => 3,
         Phaser => 4,
         Vowel => 5,
+        Zap => 8,
+        NotchRow => 9,
         _ => 6 + steep(kind) as u8,
     }
 }
@@ -98,7 +122,7 @@ fn family(kind: FilterKind) -> u8 {
 /// How long one kind takes to fade into another, in seconds.
 const KIND_FADE: f64 = 0.004;
 
-/// One of sixteen stereo filters.
+/// One of eighteen stereo filters.
 pub struct Filter {
     cores: Cores,
     target: FilterSettings,
@@ -113,6 +137,9 @@ pub struct Filter {
     tail: Tail,
     let_go: usize,
     hold: usize,
+    /// The clean quality, and the dry sample before.
+    averaged: bool,
+    last: Pair,
 }
 
 impl Filter {
@@ -128,6 +155,8 @@ impl Filter {
                 comb: Comb::new(sr),
                 phaser: AllpassChain::new(sr),
                 vowel: Vowel::new(sr),
+                zap: Zap::new(sr),
+                row: NotchRow::new(sr),
             },
             target: FilterSettings::default(),
             now: None,
@@ -139,7 +168,16 @@ impl Filter {
             let_go: (0.25 * sr) as usize,
             // The longest comb holds 50 ms.
             hold: (0.06 * sr) as usize,
+            averaged: false,
+            last: Pair::ZERO,
         }
+    }
+
+    /// The clean quality: what it is driven into hardly folds back. Meant for four times the
+    /// host's rate; to be chosen while nothing sounds.
+    pub fn set_clean(&mut self, clean: bool) {
+        self.averaged = clean;
+        self.cores.average(clean);
     }
 
     pub fn set(&mut self, settings: &FilterSettings) {
@@ -189,6 +227,8 @@ impl Filter {
         if self.input.over(self.let_go) {
             tuned.reso = match tuned.kind {
                 FilterKind::Scream => tuned.reso.min(0.5),
+                // These cannot sing.
+                FilterKind::Zap | FilterKind::NotchRow => tuned.reso,
                 _ => tuned.reso.min(0.85),
             };
         }
@@ -218,11 +258,16 @@ impl Filter {
         self.tail.feed(input.max(peak_of(l, r)), n);
 
         if (old_mix, old_level, mix, level) == (1.0, 1.0, 1.0, 1.0) {
+            self.last = Pair::new(dry_l[n - 1], dry_r[n - 1]);
             return;
         }
         let (mut m, mut g) = (Lin::new(old_mix, mix, n), Lin::new(old_level, level, n));
         for i in 0..n {
-            let dry = Pair::new(dry_l[i], dry_r[i]);
+            let mut dry = Pair::new(dry_l[i], dry_r[i]);
+            if self.averaged {
+                // As late as what was averaged.
+                dry = (dry + std::mem::replace(&mut self.last, dry)) * 0.5;
+            }
             let y = (dry + (Pair::new(l[i], r[i]) - dry) * m.next()) * g.next();
             l[i] = out(y.0[0]);
             r[i] = out(y.0[1]);
@@ -230,16 +275,72 @@ impl Filter {
     }
 
     pub fn reset(&mut self) {
-        for kind in [FilterKind::Ladder24, FilterKind::Acid, FilterKind::Scream, FilterKind::Low12, FilterKind::Low24, FilterKind::CombPlus, FilterKind::Phaser, FilterKind::Vowel] {
+        for kind in [FilterKind::Ladder24, FilterKind::Acid, FilterKind::Scream, FilterKind::Low12, FilterKind::Low24, FilterKind::CombPlus, FilterKind::Phaser, FilterKind::Vowel, FilterKind::Zap, FilterKind::NotchRow] {
             self.cores.reset(kind);
         }
         self.now = None;
+        self.last = Pair::ZERO;
         self.leaving = None;
         self.input = Tail::busy();
         self.tail = Tail::new();
     }
 
     pub fn idle(&self) -> bool {
-        self.tail.over(self.hold)
+        // The low end of a Zap comes out after its highs have long gone.
+        let late = if self.playing == FilterKind::Zap { 2 * self.cores.zap.late } else { 0 };
+        self.tail.over(self.hold + late)
+    }
+}
+
+/// A filter that works at a multiple of the rate it is called at, in the clean quality.
+pub struct OverFilter {
+    climb: Climb,
+    filter: Filter,
+}
+
+impl OverFilter {
+    pub fn new(sample_rate: f64) -> Self {
+        let sr = sample_rate.max(8000.0);
+        let climb = Climb::for_rate(sr, 4);
+        let mut filter = Filter::new(sr * climb.factor() as f64);
+        filter.set_clean(true);
+        Self { climb, filter }
+    }
+
+    pub fn set(&mut self, settings: &FilterSettings) {
+        self.filter.set(settings);
+    }
+
+    pub fn process(&mut self, l: &mut [f32], r: &mut [f32]) {
+        let over = self.climb.factor();
+        for (l, r) in l.chunks_mut(MAX_BLOCK / over).zip(r.chunks_mut(MAX_BLOCK / over)) {
+            let mut steps = [Pair::ZERO; MAX_BLOCK];
+            let (mut high_l, mut high_r) = ([0.0f32; MAX_BLOCK], [0.0f32; MAX_BLOCK]);
+            for (i, (l, r)) in l.iter().zip(r.iter()).enumerate() {
+                self.climb.up(Pair::new(guard(*l), guard(*r)), &mut steps[i * over..][..over]);
+            }
+            let n = l.len() * over;
+            for ((s, l), r) in steps[..n].iter().zip(&mut high_l).zip(&mut high_r) {
+                (*l, *r) = (out(s.0[0]), out(s.0[1]));
+            }
+            self.filter.process(&mut high_l[..n], &mut high_r[..n]);
+            for (i, (l, r)) in l.iter_mut().zip(r.iter_mut()).enumerate() {
+                for (k, s) in steps[..over].iter_mut().enumerate() {
+                    *s = Pair::new(high_l[i * over + k], high_r[i * over + k]);
+                }
+                let y = self.climb.down(&steps[..over]);
+                (*l, *r) = (out(y.0[0]), out(y.0[1]));
+            }
+        }
+        self.climb.flush();
+    }
+
+    pub fn reset(&mut self) {
+        self.climb.reset();
+        self.filter.reset();
+    }
+
+    pub fn idle(&self) -> bool {
+        self.filter.idle()
     }
 }

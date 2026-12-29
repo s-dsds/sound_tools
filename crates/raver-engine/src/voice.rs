@@ -4,7 +4,7 @@
 //! and goes there in straight lines. So a note sounds the same whatever the host's blocks are, and
 //! two kicks are the same kick.
 
-use crate::drive::{self, Drive};
+use crate::drive::{self, Clean, Drive};
 use crate::filter::{self, Filter};
 use crate::matrix::{self, source, target};
 use crate::osc::{self, Bus, Cross, Line, Member, Wave, SPAN};
@@ -119,6 +119,8 @@ pub struct Voice {
     left: usize,
     ahead: usize,
     ending: bool,
+    /// Ticks since the envelope was over: the clean distortion comes out late.
+    after: usize,
     wide: bool,
     copies: usize,
     detune: f64,
@@ -137,6 +139,10 @@ pub struct Voice {
     noise_dark: [f32; 2],
     filters: [Filter; 2],
     drives: [Drive; 2],
+    cleans: [Clean; 2],
+    /// Whether the clean ones are at work, and whether the first of them stands for both sides.
+    clean: bool,
+    single: bool,
     drive: drive::Setting,
     /// What the filter and the distortion were last set to: kind, cutoff, resonance and drive, and
     /// kind, drive, tone and mix.
@@ -147,7 +153,8 @@ pub struct Voice {
 }
 
 impl Voice {
-    pub fn new() -> Self {
+    /// `rate` is the one it runs at.
+    pub fn new(rate: f64) -> Self {
         Self {
             state: State::Idle,
             note: Note::default(),
@@ -169,6 +176,7 @@ impl Voice {
             left: 0,
             ahead: 0,
             ending: false,
+            after: 0,
             wide: false,
             copies: 0,
             detune: -1.0,
@@ -186,6 +194,9 @@ impl Voice {
             noise_dark: [0.0; 2],
             filters: Default::default(),
             drives: Default::default(),
+            cleans: [Clean::new(rate), Clean::new(rate)],
+            clean: false,
+            single: true,
             drive: drive::Setting::default(),
             filter_for: None,
             drive_for: None,
@@ -207,13 +218,15 @@ impl Voice {
         self.envs = Default::default();
         self.turns = [0.0; params::LFOS];
         (self.ms, self.up_ms, self.path_at_up, self.cut) = (0.0, 0.0, 0.0, 1.0);
-        (self.left, self.ahead, self.ending, self.wide) = (0, 0, false, false);
+        (self.left, self.ahead, self.ending, self.after, self.wide) = (0, 0, false, 0, false);
         (self.copies, self.detune, self.spread) = (0, -1.0, -1.0);
         self.busses = Default::default();
         self.sub_bus = Bus::default();
         self.noise_dark = [0.0; 2];
         self.filters = Default::default();
         self.drives = Default::default();
+        self.cleans.iter_mut().for_each(Clean::reset);
+        self.single = true;
         let restart = on(common.values, params::RESTART);
         for (o, members) in self.members.iter_mut().enumerate() {
             let width = f64::from(common.values[params::osc(o) + at_osc::WIDTH]);
@@ -354,6 +367,10 @@ impl Voice {
             self.drive_for = Some(asked);
             self.drive = drive::Setting::new(asked.0, asked.1, asked.2, asked.3, common.rate * common.over as f64);
         }
+        self.clean = kind != drive::Kind::Off && params::index(v, params::DIST_QUALITY) == 1;
+        if !self.clean {
+            self.cleans.iter_mut().for_each(Clean::reset);
+        }
     }
 
     fn pitches(&mut self, common: &Common, pitch: f32, sums: &matrix::Sums, steps: usize) {
@@ -450,7 +467,10 @@ impl Voice {
         let mut done = 0;
         while done < frames && self.state != State::Idle {
             if self.left == 0 {
-                if self.ending {
+                let late = if self.clean && self.state != State::Dying { Clean::LATENCY.div_ceil(TICK * common.over) } else { 0 };
+                if self.ending && self.after < late {
+                    self.after += 1;
+                } else if self.ending {
                     self.state = State::Idle;
                     return;
                 }
@@ -506,12 +526,22 @@ impl Voice {
             }
         }
 
+        if channels == 2 && self.single {
+            // The sides part here: the right one goes on from where the one for both is.
+            let [left, right] = &mut self.cleans;
+            right.follow(left);
+            self.single = false;
+        }
         let kind = self.filter_kind(v);
         for c in 0..channels {
             self.filters[c].run(kind, self.lines.filter, &self.lines.filter_step, &mut mix[c][..n]);
             let mut amp = self.lines.amp;
             mix[c][..n].iter_mut().for_each(|x| *x *= amp.next() as f32);
-            self.drives[c].run(&self.drive, &mut mix[c][..n]);
+            if self.clean {
+                self.cleans[c].run(&self.drive, &mut mix[c][..n]);
+            } else {
+                self.drives[c].run(&self.drive, &mut mix[c][..n]);
+            }
         }
         if channels == 1 {
             // Whenever the sides part, the right one goes on from here.

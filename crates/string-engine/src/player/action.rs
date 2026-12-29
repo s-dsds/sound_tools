@@ -24,6 +24,10 @@ pub enum Tool {
     Felt,
     /// The flat hand thrown on the strings: they hit the fingerboard, nothing is plucked.
     Palm,
+    /// The bone of the thumb thrown on the string over the last frets: it hits them, springs back and rings.
+    Slap,
+    /// A finger hooked under the string that lets go of it high over the frets.
+    Pop,
 }
 
 /// The right hand strikes one string.

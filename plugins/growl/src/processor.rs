@@ -8,6 +8,7 @@ use crate::core::{Command, Core, DEFAULT_BPM, MAILBOX_LIMIT, RATE_KEY, RATE_KEY_
 use crate::params;
 use crate::{MainThread, Shared};
 use bass_engine::Engine;
+use clack_extensions::latency::HostLatency;
 use clack_extensions::params::PluginAudioProcessorParams;
 use clack_plugin::events::event_types::NoteExpressionType;
 use clack_plugin::events::spaces::CoreEventSpace;
@@ -16,6 +17,7 @@ use clack_plugin::prelude::*;
 use clack_plugin::process::audio::SampleType;
 use plugin_kit::transport::HostTransport;
 use plugin_kit::DenormalGuard;
+use std::sync::atomic::Ordering;
 
 /// Most frames the engine renders at once; longer host blocks are rendered in parts.
 pub const MAX_BLOCK: usize = 1024;
@@ -376,9 +378,21 @@ pub struct Processor<'a> {
     player: Player,
     /// Right channel when the host gives a mono output.
     spare: Vec<f32>,
+    /// What the host was told, and whether it was asked to start over because that is not true
+    /// any more: only then may a plugin have another latency.
+    latency: usize,
+    asked: bool,
 }
 
 impl Processor<'_> {
+    fn check_latency(&mut self) {
+        let wrong = self.player.engine.latency() != self.latency;
+        if wrong && !self.asked {
+            self.host.request_restart();
+        }
+        self.asked = wrong;
+    }
+
     /// Applies a host event, and has the host come back for the key names if they changed.
     fn event(&mut self, event: &UnknownEvent, at: usize) {
         if self.player.event(self.core, event, at) == Some(params::RATE_KEYS) {
@@ -390,15 +404,24 @@ impl Processor<'_> {
 impl<'a> PluginAudioProcessor<'a, Shared<'a>, MainThread<'a>> for Processor<'a> {
     fn activate(
         _host: HostAudioProcessorHandle<'a>,
-        _main_thread: &MainThread<'a>,
+        main_thread: &MainThread<'a>,
         shared: &'a Shared<'a>,
         config: PluginAudioConfiguration,
     ) -> Result<Self, PluginError> {
         let core: &Core = &shared.core;
+        let player = Player::new(core, config.sample_rate, config.max_frames_count as usize);
+        let latency = player.engine.latency();
+        if core.latency.swap(latency as u32, Ordering::Relaxed) != latency as u32 {
+            if let Some(host) = shared.host.get_extension::<HostLatency>() {
+                host.changed(&main_thread.host);
+            }
+        }
         Ok(Self {
             host: shared.host,
             core,
-            player: Player::new(core, config.sample_rate, config.max_frames_count as usize),
+            player,
+            latency,
+            asked: false,
             spare: plugin_kit::audio::spare_channel(config.max_frames_count),
         })
     }
@@ -406,6 +429,7 @@ impl<'a> PluginAudioProcessor<'a, Shared<'a>, MainThread<'a>> for Processor<'a> 
     fn process(&mut self, process: Process, mut audio: Audio, events: Events) -> Result<ProcessStatus, PluginError> {
         let _guard = DenormalGuard::new();
         self.player.receive(self.core);
+        self.check_latency();
         match process.transport {
             Some(transport) => self.player.transport.read(transport, 0),
             None => self.player.transport.forget(),

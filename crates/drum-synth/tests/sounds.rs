@@ -114,14 +114,16 @@ fn the_factory_sounds_start_each_model_with_its_default_and_have_unique_names() 
     assert_eq!(models, Model::ALL.to_vec());
 }
 
-/// Every kit, the synthetic one included, has the same drums on the same pads.
+/// Every kit of played drums, and the synthetic one, has the same drums on the same pads.
 #[test]
 fn every_kit_follows_the_general_midi_layout() {
     use Model::*;
     let names = factory_kit().map(|(n, _)| n);
-    let synthetic = kits().last().unwrap();
-    assert_eq!(synthetic.name, "Synthetic");
-    for kit in kits() {
+    // The club kits have drums of their own: tests/club.rs.
+    let (older, club) = kits().split_at(6);
+    assert_eq!(older.last().unwrap().name, "Synthetic");
+    assert_eq!(club.iter().map(|k| k.name).collect::<Vec<_>>(), ["Modern Bass", "Half-Time", "Hard Dance"]);
+    for kit in older {
         let old = kit.name == "Synthetic";
         let want = if old {
             [Kick, Perc, Snare, Clap, Snare, Tom, Hat, Tom, Hat, Tom, Hat, Tom, Tom, Cymbal, Tom, Cymbal]
@@ -192,6 +194,9 @@ fn without_vary_a_hit_repeats_exactly_and_with_it_hits_differ_by_a_little() {
         let a = play(&s, Hit { seed: 1, ..Hit::default() }, 2.0);
         let b = play(&s, Hit { seed: 2, ..Hit::default() }, 2.0);
         assert!(a == b, "{model:?} differs without vary");
+        if model.is_exact() {
+            continue;
+        }
         let c = play(&s, Hit { seed: 1, vary: 0.4, ..Hit::default() }, 2.0);
         let d = play(&s, Hit { seed: 2, vary: 0.4, ..Hit::default() }, 2.0);
         let e = play(&s, Hit { seed: 1, vary: 0.4, ..Hit::default() }, 2.0);
@@ -288,7 +293,7 @@ fn the_snare_has_a_tonal_body_and_wires_that_outlast_the_crack() {
 
 #[test]
 fn toms_ring_low_and_long_from_the_floor_up() {
-    let kit = kits().last().unwrap().sounds;
+    let kit = kits().iter().find(|k| k.name == "Synthetic").unwrap().sounds;
     let mut last = 0.0;
     for k in [5, 7, 9, 11, 12, 14] {
         let (name, s) = kit[k];

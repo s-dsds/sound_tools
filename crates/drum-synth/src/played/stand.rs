@@ -69,11 +69,38 @@ fn drum(which: u32) -> Stay {
     Stay { which: 0x5a1e ^ which.wrapping_mul(0x9e37_79b9), air: 0.0 }
 }
 
+/// Hz above which a drum gets brighter with force.
+const BRIGHT: f64 = 2500.0;
+
+/// More or less of what is high, moving there within some milliseconds.
+struct Shelf {
+    low: [OnePoleLow; 3],
+    gain: f32,
+    to: f32,
+    ease: f32,
+}
+
+impl Shelf {
+    fn new(rate: f64) -> Self {
+        Self { low: [OnePoleLow::new(BRIGHT, rate); 3], gain: 0.0, to: 0.0, ease: 1.0 - (-1.0 / (0.002 * rate)).exp() as f32 }
+    }
+
+    fn run(&mut self, n: usize, heard: &mut Heard) {
+        for i in 0..n {
+            self.gain += (self.to - self.gain) * self.ease;
+            for (low, x) in self.low.iter_mut().zip([&mut heard.near[i], &mut heard.left[i], &mut heard.right[i]]) {
+                *x += self.gain * (*x - low.tick(*x));
+            }
+        }
+    }
+}
+
 /// A kick, a snare or a tom.
 pub struct StandDrum {
     twin: Twin,
     drum: Option<Drum>,
     thin: Thin,
+    shelf: Shelf,
     which: u32,
     awake: bool,
     /// Control blocks without a push from outside, and how many of them send it to sleep.
@@ -88,6 +115,7 @@ impl StandDrum {
             twin: Twin::new(sample_rate),
             drum: None,
             thin: Thin::new(22.0, sample_rate),
+            shelf: Shelf::new(sample_rate),
             which,
             awake: false,
             quiet: 0,
@@ -116,6 +144,12 @@ impl StandDrum {
             }
         });
         (self.drum, self.awake, self.quiet) = (Some(new), true, 0);
+    }
+
+    /// dB more of what is above some 2.5 kHz, for all it says from now on. Force drives a drum further up than its
+    /// modes, which are the same however hard it is hit, can follow.
+    pub fn bright(&mut self, db: f32) {
+        self.shelf.to = 10f32.powf(db / 20.0) - 1.0;
     }
 
     /// The stick of the last stroke stays pressed on for `seconds` with so many newtons, and jumps.
@@ -148,6 +182,7 @@ impl StandDrum {
         if self.awake {
             self.awake = drum.control(self.twin.now()) > SILENCE || self.quiet < self.patience;
             self.thin.flush();
+            self.shelf.low.iter_mut().for_each(OnePoleLow::flush);
         }
     }
 
@@ -158,6 +193,7 @@ impl StandDrum {
         drum.sound(self.twin.now(), n, Some(push), heard);
         self.twin.leave(n, heard);
         self.thin.run(n, heard);
+        self.shelf.run(n, heard);
         true
     }
 
@@ -241,7 +277,7 @@ impl Pair {
 }
 
 /// Gains of what the foot does, beside a stick: a clap, and a splash.
-const CLAP: f32 = 0.5;
+const CLAP: f32 = 0.8;
 const SPLASHED: f32 = 0.5;
 
 /// The hats, their stand and the foot on it. A foot that claps them moves a pound of bronze, but slowly: it is

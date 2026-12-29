@@ -23,8 +23,11 @@ layers = { path = "../../plugins/layers" }
 pads = { path = "../../plugins/pads" }
 dubwise = { path = "../../plugins/dubwise" }
 raver = { path = "../../plugins/raver" }
+duck = { path = "../../plugins/duck" }
+drummer = { path = "../../plugins/drummer" }
 finish = { path = "../../plugins/finish" }
 stomp = { path = "../../plugins/stomp" }
+sway = { path = "../../plugins/sway" }
 glass = { path = "../../plugins/glass" }
 
 # Plugins of ours as plugin files, for the tests in tests/real. Cargo builds the examples along with the tests, so
@@ -46,11 +49,23 @@ name = "real-raver"
 crate-type = ["cdylib"]
 
 [[example]]
+name = "real-duck"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "real-drummer"
+crate-type = ["cdylib"]
+
+[[example]]
 name = "real-finish"
 crate-type = ["cdylib"]
 
 [[example]]
 name = "real-stomp"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "real-sway"
 crate-type = ["cdylib"]
 
 [[example]]

@@ -142,6 +142,21 @@ fn a_click_chooses_a_pickup() {
 }
 
 #[test]
+fn a_click_chooses_the_right_hand_of_the_bass() {
+    if !seen() { return }
+    let _alone = one_window();
+    let core = new(Kind::Roots, &[]);
+    let hand = PLAY.at(play::HAND);
+    for i in [1, 0] {
+        act(&core, click(spots::right_hand(i).center()).to_vec(), nothing);
+        assert_eq!(core.params.get(hand), i as f64);
+        assert_eq!(undos(&core), 1);
+        core.params.set(hand, i as f64);
+    }
+    core.shutdown();
+}
+
+#[test]
 fn every_handle_in_the_pictures_moves_its_parameter() {
     if !seen() { return }
     let _alone = one_window();

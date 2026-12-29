@@ -14,6 +14,7 @@ mod digital;
 mod growl;
 mod harsh;
 mod metal;
+mod modern;
 mod reese;
 mod sound;
 mod vocal;
@@ -41,10 +42,10 @@ const fn recipe(category: &'static str, key: &'static str, name: &'static str, f
 }
 
 fn recipes() -> impl Iterator<Item = &'static Recipe> {
-    [analog::ALL, growl::ALL, vocal::ALL, reese::ALL, metal::ALL, digital::ALL, harsh::ALL].into_iter().flatten()
+    [analog::ALL, growl::ALL, vocal::ALL, reese::ALL, metal::ALL, digital::ALL, harsh::ALL, modern::ALL].into_iter().flatten()
 }
 
-/// Every table, grouped by category.
+/// Every table, grouped by category. New ones come last: the order is that of the lists people know.
 pub fn factory_tables() -> &'static [FactoryTable] {
     static LIST: LazyLock<Vec<FactoryTable>> = LazyLock::new(|| recipes().map(|r| r.table).collect());
     &LIST
@@ -74,7 +75,7 @@ mod tests {
         let keys: std::collections::BTreeSet<_> = list.iter().map(|t| t.key).collect();
         let names: std::collections::BTreeSet<_> = list.iter().map(|t| t.name).collect();
         assert_eq!((keys.len(), names.len()), (list.len(), list.len()));
-        for category in ["Analog", "Growl", "Vocal", "Reese", "Metal", "Digital", "Harsh"] {
+        for category in ["Analog", "Growl", "Vocal", "Reese", "Metal", "Digital", "Harsh", "Clean"] {
             assert!(list.iter().filter(|t| t.category == category).count() >= 5, "{category}");
         }
         assert!(factory("no such table").is_none());
