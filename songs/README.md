@@ -87,6 +87,37 @@ one opens the bass, the other sends the break away. Bar 32 is nothing but echo.
 hub gives one bass line to a sub and to a layer an octave up, and the kick keys the bass down. One knob moves five
 things. The break has a filter of its own, so it can go far away while the hats stay near.
 
+## Clean and played (round five)
+
+Written after the first fourteen had been heard and found a little gritty: no old-sampler effect, no colour on a bus or
+on the master (the loud ones are pushed into a clean clipper and limiter at the very end), rooms on sends, and the
+instruments that were built for them.
+
+| File | Title | Style | Tempo and key | Length |
+|---|---|---|---|---|
+| `pressure-hull` | Pressure Hull | neurofunk | 174, F minor | 2:59 |
+| `demolition-permit` | Demolition Permit | dubstep, brostep, hardstyle, frenchcore | 145, 160, 200, G minor, ends in A minor | 3:03 |
+| `second-bus-home` | Second Bus Home | ska, a band in a room | 146, G minor and B flat major | 2:38 |
+
+**Pressure Hull.** Six clean bass sounds, each a machine of its own, take turns in short phrases over one sub: one calls,
+one answers, and before nearly every snare all of them are silent for a moment. Columns beside the notes choose how each
+word wobbles. The kick opens a hole in the sub and the snare one in the middle, by where they begin and not by how loud
+they are. The tune of the intro is played to its end in the break; in the last drop the basses walk through its chords
+and it comes back on top. Its only sample is a crash with its hall, turned round, made in the script.
+
+**Demolition Permit.** No samples. The tempo is drawn like any other parameter: a line from 145 to 160 while the hard
+kick's drives are switched on one by one, a shorter one to 200, and a jump to 100 for the last joke. Nine growls take
+turns in two drops; a column beside each says how it wobbles. Every kick, whichever machine plays it, opens
+the holes in the bass and in the music by one key cable. One small tune goes through all of it: on a glass pluck, as an
+anthem, twice as fast, a tone higher, and at last played by the kick itself.
+
+**Second Bus Home.** No samples. A whole kit, a bass guitar, two guitars and an upright piano on the off-beat, an organ, a
+horn section with two soloists, a tambourine for the end, and one room they share. Every bar of drums is written out and
+no two are the same; then `pattern_edit` plays the band: "feel" puts the guitars before the beat and the horns behind it
+and lets the drummer lean into the fills, "spread" rolls the piano's chords, "phrase" lets a horn line swell and fall with
+a breath. The guitars' chop length is a column of values beside the notes, so that a light stroke is also a short one. The
+tempo is drawn, and rises by some three beats a minute from the verse to the last chorus.
+
 ## Building one
 
 You need `hum` and the plugins of this repository. `scripts/install.sh` puts the program in `~/.local/bin` and the

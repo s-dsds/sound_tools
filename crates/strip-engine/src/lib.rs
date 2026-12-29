@@ -1,7 +1,8 @@
 //! What a mixing desk has on every channel and on its main bus, as one stereo effect.
 //!
 //! In this order, each with its own switch: input (gain, polarity, a high- and a low-pass filter), a
-//! four-band equaliser, a compressor that may listen to a second input (the key), colour (soft
+//! four-band equaliser with a bell behind it that moves only when its band gets loud (the tamer), a
+//! compressor that may listen to a second input (the key), a shaper of fronts and tails, colour (soft
 //! saturation, oversampled), stereo (width, a middle-only bass, balance), a look-ahead limiter that
 //! holds the peaks between the samples too, and an output gain. The equaliser and the compressor can
 //! change places.
@@ -19,6 +20,7 @@
 
 pub mod colour;
 pub mod comp;
+pub mod dynbell;
 pub mod eq;
 pub mod filter;
 mod glide;
@@ -28,6 +30,7 @@ pub mod loudness;
 mod oversample;
 pub mod params;
 pub mod presets;
+mod shape;
 mod sinc;
 pub mod spectrum;
 mod stereo;

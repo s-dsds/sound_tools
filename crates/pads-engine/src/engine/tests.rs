@@ -1281,7 +1281,8 @@ fn random_kits_notes_controls_and_block_sizes_stay_finite_and_bounded() {
                     c.clip = wild(&mut r, 0.0, 1.0);
                     c.humanize = wild(&mut r, 0.0, 1.0);
                     let t = &mut c.trims[r.below(BANK_PADS)];
-                    *t = PadTrim { level: wild(&mut r, 0.0, 4.0), pan: wild(&mut r, -1.0, 1.0), tune: wild(&mut r, -24.0, 24.0), decay: wild(&mut r, 0.1, 4.0) };
+                    *t = PadTrim { level: wild(&mut r, 0.0, 4.0), pan: wild(&mut r, -1.0, 1.0), tune: wild(&mut r, -24.0, 24.0), decay: wild(&mut r, 0.1, 4.0), output: r.below(20) as u8 };
+                    c.macros[r.below(MACROS)] = wild(&mut r, -1.0, 1.0);
                 }
                 6 => {
                     if r.below(4) == 0 {
@@ -1481,4 +1482,36 @@ fn grit_does_nothing_at_zero_and_what_the_tape_holds_back_is_heard() {
     }
     let peak = |x: &[[f32; 2]]| x.iter().flatten().fold(0.0f32, |m, v| m.max(v.abs()));
     assert!(peak(&some) < 1.3 * peak(&none));
+}
+
+// ---- outputs and macros of the host -------------------------------------------------------
+
+#[test]
+fn a_trim_sends_a_pad_to_an_output_whatever_the_kit_says_and_zero_leaves_it() {
+    let file = mono(vec![0.5; 9600]);
+    let heard = |kit_says: f32, output: u8| {
+        let mut e = engine(one_pad(Pad::new().with_layer(sample_layer(&file)).with("output", kit_says)));
+        e.controls.trims[0].output = output;
+        e.note_on(0, 1.0);
+        e.process(BLOCK);
+        (0..OUTPUTS).filter(|b| e.bus(*b).0.iter().any(|x| *x != 0.0)).collect::<Vec<_>>()
+    };
+    assert_eq!((heard(1.0, 0), heard(1.0, 2), heard(3.0, 0), heard(3.0, 1), heard(1.0, 16)), (vec![0], vec![1], vec![2], vec![0], vec![15]));
+}
+
+#[test]
+fn a_macro_turns_the_drums_it_is_named_for_from_the_next_hit_on() {
+    let play = |pad: usize, which: usize, amount: f32| {
+        let mut e = Engine::new(SR, BLOCK);
+        drop(e.set_kit(Arc::new(crate::kit_named("Modern Bass").unwrap().kit)));
+        e.controls.macros[which] = amount;
+        e.note_on(pad, 1.0);
+        left(&render(&mut e, 9600))
+    };
+    let name = |n: &str| crate::MACRO_NAMES.iter().position(|m| *m == n).unwrap();
+    for (pad, own, other) in [(0, "Kick Click", "Snare Crack"), (2, "Snare Hold", "Kick Punch"), (6, "Hat Tone", "Cymbal Tone"), (0, "Drum Drive", "Hat Tone")] {
+        let still = play(pad, name(own), 0.0);
+        assert!(play(pad, name(own), 0.8) != still && play(pad, name(own), -0.8) != still, "{own}");
+        assert!(play(pad, name(other), 0.8) == still, "{other} on pad {pad}");
+    }
 }
