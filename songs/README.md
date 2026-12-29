@@ -110,8 +110,10 @@ and it comes back on top. Its only sample is a crash with its hall, turned round
 **Demolition Permit.** No samples. The tempo is drawn like any other parameter: a line from 145 to 160 while the hard
 kick's drives are switched on one by one, a shorter one to 200, and a jump to 100 for the last joke. Nine growls take
 turns in two drops; a column beside each says how it wobbles. Every kick, whichever machine plays it, opens
-the holes in the bass and in the music by one key cable. One small tune goes through all of it: on a glass pluck, as an
-anthem, twice as fast, a tone higher, and at last played by the kick itself.
+the holes in the bass and in the music by one key cable, and in the hard part nothing else plays under its tail. The risers,
+the siren over the ramp to 200 and the falls are one plugin that ends its notes on the bar, whatever the tempo does. One
+small tune goes through all of it: on a glass pluck, as an anthem, twice as fast, answered once by a second one, a tone
+higher, and at last played by the kick itself.
 
 **Second Bus Home.** No samples. A whole kit, a bass guitar, two guitars and an upright piano on the off-beat, an organ, a
 horn section with two soloists, a tambourine for the end, and one room they share. Every bar of drums is written out and

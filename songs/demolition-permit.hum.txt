@@ -6,7 +6,8 @@
 # everything that falls down. First a half-time drop with round wobbles, then a drop where every half bar is another machine.
 # Then the kick starts walking on every beat while the tempo climbs from 145 to 160, and its three drives are switched on
 # one after the other: when the last one is on, it is a hardstyle kick, and the little tune is an anthem. A short fuse takes
-# the tempo to 200, the anthem goes twice as fast, then up a tone because it can, and at last the kick itself plays it.
+# the tempo to 200, the anthem goes twice as fast, is answered once by another tune with a chord on every bar, comes back with
+# a descant, goes up a tone because it can, and at last the kick itself plays it.
 #
 # What only a modular tracker does here:
 #   - the tempo is drawn like any other parameter, and everything that wobbles, ducks or echoes goes along with it;
@@ -24,36 +25,38 @@
 End type=Finish sound="Hard Dance" "High Lift"=0dB "Mid Lift"=1dB Ceiling=-1.3dB to=Master
 Brake type=Glitch to=End
 Desk type=Strip to=Brake
-Kicks type=Strip High-pass="24 dB" "High-pass Freq"=20Hz "Low Freq"=105Hz "Low Gain"=4dB "Low Width"=1.2oct "High Mid Freq"=1400Hz "High Mid Gain"=-2dB "High Freq"=6000Hz "High Gain"=-6dB to="Desk gain=-4.5dB"
+Kicks type=Strip "Low Freq"=100Hz "Low Gain"=2.5dB "Low Width"=1.2oct to="Desk gain=-2dB"
 BassRoom type=Duck sound="Neuro Bass" to="Desk gain=0dB"
 SnareRoom type=Duck sound="Snare Makes Room" to=BassRoom
-Jaw type=Strip High-pass="24 dB" "High-pass Freq"=95Hz "High Freq"=6000Hz "High Gain"=-3.5dB to="SnareRoom gain=-5dB"
+Jaw type=Strip High-pass="24 dB" "High-pass Freq"=95Hz "High Freq"=4000Hz "High Gain"=-5dB to="SnareRoom gain=-5dB"
 MusicRoom type=Duck sound="Hard Dance Pump" to="Desk gain=0dB"
-Haze type=Strip High-pass="24 dB" "High-pass Freq"=170Hz Low-pass="24 dB" "Low-pass Freq"=20000Hz to=MusicRoom
+Haze type=Strip High-pass="24 dB" "High-pass Freq"=170Hz "Low Mid Freq"=630Hz "Low Mid Gain"=-3.5dB "Low Mid Width"=1.2oct Low-pass="24 dB" "Low-pass Freq"=20000Hz to=MusicRoom
 Short type=Space sound="Bright Short Room (Send)" "Low Cut"=250Hz to="Desk gain=0dB"
 Plate type=Space sound="Pre-delayed Sixteenth (Send)" to=MusicRoom
 Hall type=Space sound="Deep Drop (Send)" to="Desk gain=0dB"
 
-# ---- Kicks: one plain, the rest hard. All of them go through Kicks, which only takes away what is under 20 Hz --------------
+# ---- Kicks: one plain, the rest hard. Kicks adds them up and fills in 100 Hz ---------------------------------------------------------------
+# Each hard kick is set inside its own machine: the blow at full height, a sub that leaves the tail room, an octave on the clean sub,
+# and a vowel that begins low (450 to 520 Hz), so that the tail has something in every octave from 100 Hz to 3 kHz.
 
 @machine_add
 Boot type=Pads sound="Half-Time" to="Desk gain=-3dB"
 Plain type=Stomp sound="Clean Club Kick" to="Kicks gain=-3dB"
-Hammer type=Stomp sound="Hardstyle Anthem" to=Kicks
-Bite type=Stomp sound="Raw Bite" Length=325ms to="Kicks gain=-2dB"
-Chopper type=Stomp sound="Raw Chopped" Length=300ms to="Kicks gain=-2dB"
-Bounce type=Stomp sound="Frenchcore Bounce" to=Kicks
-Climber type=Stomp sound="Frenchcore Riser" to=Kicks
+Hammer type=Stomp sound="Hardstyle Anthem" "Sub Harmonics"=80% "Punch Level"=100% "Punch Drive"=17dB "Stage 2 Bell Gain"=8dB "Sub Level"=45% "High Shelf"=0dB Width=15% to=Kicks
+Bite type=Stomp sound="Raw Bite" Length=325ms "Sub Harmonics"=80% "Punch Level"=100% "Tail Level"=95% "Sub Level"=45% "High Shelf"=0dB "Scream Gain"=7dB "Scream From"=450Hz "Stage 2 Bell Freq"=600Hz "Stage 2 Bell Gain"=8dB "Stage 3 Bell Freq"=900Hz "Stage 3 Low Cut"=200Hz Width=15% to="Kicks gain=2dB"
+Chopper type=Stomp sound="Raw Chopped" Length=300ms "Sub Harmonics"=80% "High Shelf"=0dB to="Kicks gain=0dB"
+Bounce type=Stomp sound="Frenchcore Bounce" "Sub Harmonics"=80% "Punch Level"=100% "Tail Level"=95% "Sub Level"=45% "High Shelf"=0dB "Scream Gain"=6dB "Scream From"=500Hz "Stage 2 Bell Freq"=450Hz "Stage 2 Bell Gain"=8dB "Stage 3 Bell Freq"=900Hz "Stage 3 Low Cut"=200Hz Width=15% to="Kicks gain=1dB"
+Climber type=Stomp sound="Frenchcore Riser" "Sub Harmonics"=80% "Punch Level"=100% "Tail Level"=95% "Sub Level"=45% "High Shelf"=0dB to="Kicks gain=1dB"
 Wrecker type=Stomp sound="Hardstyle Long" to=Kicks
 Reverse type=Stomp sound="Reverse Bass" Swell=70ms to="Kicks gain=-5dB"
-Digger type=Stomp sound="Kick Lead" to="Desk gain=-10dB"
+Digger type=Stomp sound="Kick Lead" "Sub Level"=80% "Tail Low Cut"=60Hz "Scream From"=700Hz "Scream To"=1200Hz "High Shelf"=0dB to="Desk gain=-8dB"
 
 # ---- Drums ------------------------------------------------------------------------------------------------------------------
 
 @machine_add
-Crack type=Pads sound="Half-Time" to="Desk gain=-3dB, Short gain=-12dB"
+Crack type=Pads sound="Half-Time" "Snare Noise"=-30% to="Desk gain=-3dB, Short gain=-9dB"
 Kit type=Pads sound="Half-Time" to="Desk gain=0dB"
-Site type=Pads sound="Hard Dance" to="Desk gain=-1.5dB, Short gain=-12dB"
+Site type=Pads sound="Hard Dance" to="Desk gain=-3dB, Short gain=-9dB"
 
 # ---- The sub, and nine machines that talk -------------------------------------------------------------------------------------
 
@@ -79,10 +82,9 @@ Soft type=Growl sound="Soft Sine Lead" to="Haze gain=-7dB, Plate gain=-10dB"
 Pluck type=Raver sound="Festival Pluck" to="Haze gain=1dB, Plate gain=-8dB"
 Lead type=Raver sound="Anthem Lead" Air=20% to="Haze gain=0dB, Plate gain=-14dB"
 High type=Raver sound="Anthem Lead Dry" Air=20% to="Haze gain=-5dB, Plate gain=-14dB"
-Wide type=Raver sound="Euphoric Chord" Air=20% to="Haze gain=-4dB"
-Scream type=Raver sound="Hard Screech" to="Haze gain=-1dB, Plate gain=-18dB"
+Wide type=Raver sound="Euphoric Chord" Air=20% to="Haze gain=-5dB"
+Scream type=Raver sound="Hard Screech" to="Haze gain=0dB, Plate gain=-18dB"
 Quick type=Raver sound="Frenchcore Lead" Air=10% "Amp Attack"=4ms to="Haze gain=0dB, Plate gain=-16dB"
-Between type=Raver sound="Offbeat Saw Bass" "Low Cut"=140Hz to="Haze gain=2dB"
 Siren type=Raver sound="Siren Clean" to="Haze gain=-4dB, Plate gain=-12dB"
 
 @cable_set
@@ -93,23 +95,25 @@ Kicks -> MusicRoom:2
 Crack -> SnareRoom:2
 Wrecker -> Hall gain=-1dB
 
-# ---- The warning beep, the noise that rises and the blow: made of the sampler's own waves -----------------------------------------
+# ---- The warning beep, made of the sampler's own waves, and what rises, falls and lands ----------------------------------------
+# A riser is written where it begins and is silent exactly where it ends, also while the tempo climbs.
 
 @machine_add
 Beeper type=Layers to="Desk gain=-14dB, Plate gain=-20dB"
-Rise type=Layers to="Desk gain=-1dB"
-Fuse type=Layers to="Desk gain=-1dB"
-Boom type=Layers to="Desk gain=-3dB, Hall gain=-2dB"
+Rush type=Sweep sound="Rush Riser" to="Desk gain=-8dB"
+Upward type=Sweep sound="Saw Riser" "Noise High Cut To"=9kHz to="Desk gain=-6dB"
+Breeze type=Sweep sound="Noise Riser" Length="16 beats" "Noise High Cut To"=9kHz to="Desk gain=-6dB"
+Burn type=Sweep sound="Siren Riser" Length="16 beats" to="Desk gain=-4dB"
+Suck type=Sweep sound="Suck In" to="Desk gain=-8dB"
+Lift type=Sweep sound="Short Lift" to="Desk gain=-10dB"
+Alarm type=Sweep sound="Alarm" to="Desk gain=-14dB"
+Wash type=Sweep sound="Crash Wash" to="Desk gain=-10dB"
+Down type=Sweep sound="Downlifter" to="Desk gain=-5dB"
+Boom type=Sweep sound="Deep Impact" to="Desk gain=-5dB, Hall gain=-6dB"
 
 @instrument_set machine=Beeper layers=[{"wave":"sine","level":-3},{"wave":"triangle","level":-10,"tune":12}] envelopes={"volume":{"points":[[0,0],[0.004,1],[0.2,1],[0.215,0]]}} new_note=cut scope=all
-@instrument_set machine=Rise layers=[{"wave":"noise","level":-6,"pan":-1},{"wave":"noise","level":-6,"pan":1,"tune":0.37}] envelopes={"volume":{"unit":"beats","points":[[0,0],[14,0.25],[26,0.8],[28,1],[28.02,0]]},"filter":{"unit":"beats","points":[[0,0],[28,4]]}} new_note=cut scope=all
-@instrument_set machine=Fuse layers=[{"wave":"noise","level":-6,"pan":-1},{"wave":"noise","level":-6,"pan":1,"tune":0.37}] envelopes={"volume":{"unit":"beats","points":[[0,0],[8,0.4],[15,1],[15.02,0]]},"filter":{"unit":"beats","points":[[0,0],[15,4]]}} new_note=cut scope=all
-@instrument_set machine=Boom layers=[{"wave":"sine","level":-8,"tracking":0,"tune":-36,"envelopes":{"pitch":{"points":[[0,14],[0.08,6],[0.6,0],[2,-5]]},"volume":{"points":[[0,1],[0.3,0.7],[1.6,0]]}}},{"wave":"noise","level":-2,"pan":-0.9,"filter":{"kind":"low24","cutoff":300,"resonance":0},"envelopes":{"filter":{"points":[[0,5],[0.2,3],[1.8,0]]},"volume":{"points":[[0,1],[0.15,0.4],[2,0]]}}},{"wave":"noise","level":-2,"pan":0.9,"tune":0.37,"filter":{"kind":"low24","cutoff":300,"resonance":0},"envelopes":{"filter":{"points":[[0,5],[0.2,3],[1.8,0]]},"volume":{"points":[[0,1],[0.15,0.4],[2,0]]}}}] new_note=cut scope=all
 @machine_set
 Beeper Filter=Off Sustain=100% Decay=20000ms Release=10ms
-Rise Filter="Band 12" Cutoff=600Hz Resonance=25% Sustain=100% Decay=20000ms Velocity=0%
-Fuse Filter="Band 12" Cutoff=600Hz Resonance=25% Sustain=100% Decay=20000ms Velocity=0%
-Boom Filter=Off Sustain=100% Decay=20000ms Release=2000ms
 
 # ==== PATTERNS ====================================================================================================================
 # The tune, eight bars: G A# D | falls back | G A# D# | falls back | climbs to F | leans | down to F | and up again.
@@ -166,8 +170,21 @@ hits Site:2 X=E-3/70/Q83 Y=E-3/7F/Q83 at=6C to=70  XXYY
 hits Kit:2  F#3 step=2 at=20 to=60 2.4.2.45
 hits Kit:3  C#4 at=00 to=01 7
 
-@pattern_write pattern="Rising" rows=128
-line Rise step=16 once C-5/7F
+# The first riser ends a bar before the drop and leaves the hook alone; the blow that runs backwards takes the last beat.
+@pattern_write pattern="Rising" rows=144
+line Rush step=16 once G-4
+row: Suck
+8C: C-5
+
+@pattern_write pattern="Rising Again" rows=128
+line Upward step=16 once D-4
+
+# A breath of noise into the second half of each part.
+@pattern_write pattern="Breath" rows=4
+line Lift step=4 C-5
+
+@pattern_write pattern="Way Out" rows=32
+line Alarm step=32 A-4
 
 @pattern_write pattern="Beeps" rows=16
 line Beeper step=4 once D-6/7F D-6/7F D-6/7F ===
@@ -184,7 +201,7 @@ hits Kit:2  O=A#3/50 at=0E to=70  O...............|................
 hits Kit:3  C=C#4/6A at=00 to=01 C
 hits Kit:3  C=C#4/50 at=40 to=41 C
 hits Kit:4  t=B-3/60 u=A-3/70 at=78 to=7C t.u.
-line Boom step=16 once G-3/7F
+line Wash step=16 once C-5
 
 @pattern_write pattern="Dub Drums Two" rows=128 from="Dub Drums"
 hits Boot   K=C-3/7F k=C-3/60 at=70 to=80  K.....k.........
@@ -192,7 +209,7 @@ hits Crack  S=D-3/7F at=78 to=79 S
 hits Crack  s=E-3/48 r=E-3/60 S=E-3/7F at=7C to=80 srSS
 hits Crack:2 g=C#3/30 to=70  ...g..........g.|......g...g.....
 hits Kit:4  R=G#3/50 r=G#3/30 to=78  rrRr
-row: Boom
+row: Wash
 00: ---
 
 @pattern_write pattern="Dub One" rows=128
@@ -255,7 +272,9 @@ row: Chords | Chords:2 | Chords:3
 70: F#4 .. 68 | A-4 .. 68 | D-5 .. 68
 78: === | === | ===
 line Soft step=2 at=40 to=42 once ===
-line Fuse step=16 at=40 to=50 once C-5/7F
+line Breeze step=16 at=38 to=48 once C-5
+line Boom step=16 once G-3
+line Down step=16 once G-4
 line Robot step=1 at=78 to=80 once G-2/7F*3 === . . . .
 hits Boot C-3 at=40 to=78 X...X...X...X...|X...X...X...X...|X.X.X.X.X.X.X.X.|X.X.X.X.
 hits Site   K=D#3/70 at=40 to=70  ....K.......K...
@@ -278,7 +297,7 @@ hits Kit:2  O=A#3/5C o=A#3/48 to=78  ..............O.|......o.......O.
 hits Kit:3  C=C#4/74 at=00 to=01 C
 hits Kit:3  C=C#4/60 at=40 to=41 C
 hits Kit:4  t=B-3/68 u=A-3/74 at=78 to=7C ttuu
-line Boom step=16 once G-3/7F
+line Wash step=16 once C-5
 
 @pattern_write pattern="Bro One" rows=128
 line Tear   step=1 to=08 once  G-2*7 ===
@@ -315,7 +334,7 @@ hits Crack  S=D-3/7F s=E-3/60 at=30 to=40  ....S...S...S.sS
 hits Crack:2 E=E-3/40 to=40  ....E.......E...
 hits Kit    H=F#3/6A h=F#3/48 to=40  H.hhH.hhH.hhH.hh
 hits Kit:4  R=D#4/64 r=D#4/48 to=40  R...r...R...r...
-row: Boom
+row: Wash
 00: ---
 
 @pattern_write pattern="Bro Two" rows=128
@@ -373,6 +392,23 @@ line Tear step=1 at=40 to=70  . . A#2/70 === . . . . . . A#2/70 === . . . . | . 
 line Under step=1 to=20  . . G-2/70*2 === . G-2/70*2 === . G-2/70*2 === . A#2/70*2
 row: Under
 20: ===
+row: Reverse
+22: G-2 .. 70
+23: === .. .. .. 90
+26: G-2 .. 70
+27: === .. .. .. 90
+2A: G-2 .. 70
+2B: === .. .. .. 90
+2E: G-2 .. 70
+2F: === .. .. .. 90
+32: G-2 .. 70
+33: === .. .. .. 90
+36: G-2 .. 70
+37: === .. .. .. 90
+3A: G-2 .. 70
+3B: === .. .. .. 90
+3E: G-2 .. 70
+3F: === .. .. .. 90
 hits Site   K=D#3/74 to=70  ....K.......K...
 hits Site:2 a=E-3/40 b=E-3/50 at=40 to=60  a...b...a...b...|a.b.a.b.a.b.a.b.
 hits Site:2 a=E-3/4C b=E-3/5C c=E-3/6A at=60 to=70  abab|abcb|cbcb|cccc
@@ -396,66 +432,13 @@ hits Hammer G=G-2/7F at=3C to=40 step=4/3 GGG
 hits Hammer B=A#2/7F F=F-2/7F f=F-2/68 at=40 to=78  B...B...B...B...|B...B...B...B.B.|F...F...F...F...|F...F...
 hits Hammer F=F-2/7F A=A-2/7F B=A#2/7F at=78 to=7C step=4/3 FAB
 hits Hammer a=A-2/60 b=A-2/6C c=A#2/76 d=A#2/7F at=7C to=80 abcd
-row: Reverse
-02: G-2 .. 70
-03: === .. .. .. 90
-06: G-2 .. 70
-07: === .. .. .. 90
-0A: G-2 .. 70
-0B: === .. .. .. 90
-0E: G-2 .. 70
-0F: === .. .. .. 90
-12: G-2 .. 70
-13: === .. .. .. 90
-16: G-2 .. 70
-17: === .. .. .. 90
-1A: G-2 .. 70
-1B: === .. .. .. 90
-22: G-2 .. 70
-23: === .. .. .. 90
-26: G-2 .. 70
-27: === .. .. .. 90
-2A: G-2 .. 70
-2B: === .. .. .. 90
-2E: G-2 .. 70
-2F: === .. .. .. 90
-32: G-2 .. 70
-33: === .. .. .. 90
-36: G-2 .. 70
-37: === .. .. .. 90
-42: A#2 .. 70
-43: === .. .. .. 90
-46: A#2 .. 70
-47: === .. .. .. 90
-4A: A#2 .. 70
-4B: === .. .. .. 90
-4E: A#2 .. 70
-4F: === .. .. .. 90
-52: A#2 .. 70
-53: === .. .. .. 90
-56: A#2 .. 70
-57: === .. .. .. 90
-5A: A#2 .. 70
-5B: === .. .. .. 90
-62: F-2 .. 70
-63: === .. .. .. 90
-66: F-2 .. 70
-67: === .. .. .. 90
-6A: F-2 .. 70
-6B: === .. .. .. 90
-6E: F-2 .. 70
-6F: === .. .. .. 90
-72: F-2 .. 70
-73: === .. .. .. 90
-76: F-2 .. 70
-77: === .. .. .. 90
 hits Site   K=D#3/7F k=D#3/60 to=70  ....K.......K...|....K.......K.k.
 hits Site   K=D#3/7F at=70 to=80  ....K...K.K.KKKK
-hits Site:3 O=A#3/7F o=A#3/60 to=78  ..O...o...O...o.
+hits Site:3 O=A#3/5C o=A#3/48 to=78  ..O...o...O...o.
 hits Site:4 h=F#3/44 g=F#3/30 to=78  g..hg.ghg..hg.gh
 hits Kit:3  C=C#4/7F at=00 to=01 C
 hits Kit:3  C=C#4/64 at=40 to=41 C
-line Boom step=16 once G-3/60
+line Wash step=16 once C-5
 
 @pattern_write pattern="Tune B with Screeches" rows=128
 line Lead step=2 to=40  G-5/74*3 A#5/70*3 D-6/7F*2 | C-6/72*2 === . . . . . | G-5/76*3 A#5/72*3 D#6/7F*2 | === . . . . . . .
@@ -486,8 +469,8 @@ line Yoi."Wobble Lane" step=8 at=38 to=40 Quarters
 hits Site   K=D#3/7F k=D#3/60 to=30  ....K.......K...|....K.......K.k.
 hits Site   K=D#3/7F k=D#3/60 at=40 to=70  ....K.......K...|....K.......K.k.
 hits Site   K=D#3/7F at=70 to=80  ....K...K.K.KKKK
-hits Site:3 O=A#3/7F o=A#3/60 to=30  ..O...o...O...o.
-hits Site:3 O=A#3/7F o=A#3/60 at=40 to=78  ..O...o...O...o.
+hits Site:3 O=A#3/5C o=A#3/48 to=30  ..O...o...O...o.
+hits Site:3 O=A#3/5C o=A#3/48 at=40 to=78  ..O...o...O...o.
 hits Site:4 h=F#3/44 g=F#3/30 to=30  g..hg.ghg..hg.gh
 hits Site:4 h=F#3/44 g=F#3/30 at=40 to=78  g..hg.ghg..hg.gh
 hits Kit:3  C=C#4/7F at=00 to=01 C
@@ -502,8 +485,8 @@ line Lead step=1 at=20 to=38  G-5/74 A#5/6C D-6/74 G-6/7C D-6/6C A#5/6C G-5/70 A
 row: Lead | Lead:2 | Wide | Scream
 00: | === | === | ===
 38: === | | |
-line Siren step=56 once G-5/7F ===
-line Fuse step=16 once C-5/7F
+line Burn step=16 once D-4
+line Breeze step=16 once C-5/60
 hits Site:2 a=E-3/44 b=E-3/54 to=10  a...b...a...b...
 hits Site:2 a=E-3/4C b=E-3/5C at=10 to=20  a.b.a.b.a.b.a.b.
 hits Site:2 a=E-3/54 b=E-3/64 c=E-3/70 at=20 to=30  abab|abab|cbcb|cccc
@@ -519,44 +502,45 @@ line Beeper step=4 at=30 to=3C once D-6/7F D-6/7F ===
 @pattern_write pattern="Quick Tune A" rows=128
 line Quick step=2 to=40  G-5/7F G-5/58 G-5/64 A#5/7F A#5/58 A#5/64 D-6/7F D-6/60 | C-6/7F C-6/5C A#5/74 A-5/70 A#5/7F D-5/58 A#5/64 D-5/50 | G-5/7F G-5/58 G-5/64 A#5/7F A#5/58 A#5/64 D#6/7F D#6/60 | D-6/7F D-6/5C C-6/74 A#5/70 C-6/7F G-5/58 C-6/64 G-5/50
 line Quick step=2 at=40  D-6/7F D-6/58 D-6/64 D-6/70 F-6/7F F-6/60 D-6/78 D-6/58 | C-6/7F C-6/58 C-6/64 A#5/7F A#5/58 A#5/64 D-6/7F D-6/60 | C-6/7F C-6/58 C-6/64 A-5/7F A-5/58 A-5/64 F-5/7F F-5/60 | A-5/78 A-5/58 A#5/7A A#5/5A C-6/7C C-6/5C D-6/7F D-6/60
-line Between step=1 to=40   . . G-3/70 === | . . G-3/70 === | . . G-3/70 === | . . A#3/70 ===
-line Between step=1 at=40 to=60  . . A#3/70 === | . . A#3/70 === | . . A#3/70 === | . . F-3/70 ===
-line Between step=1 at=60  . . F-3/70 === | . . F-3/70 === | . . F-3/70 === | . . A-3/70 ===
 
 @pattern_write pattern="Quick Kicks One" rows=128
 hits Bounce G=G-2/7F B=A#2/7F F=F-2/7F to=78  G...G...G...G...|G...G...G...G...|G...G...G...G...|G...G...G...G.G.|B...B...B...B...|B...B...B...B...|F...F...F...F...|F...F...
 hits Bounce F=F-2/7F A=A-2/7F at=78 to=80 step=4/3 FFFAAA
 hits Site   K=D#3/7F to=78  ....K.......K...
 hits Site   K=D#3/70 L=D#3/7F at=78 to=80  K.K.KKLL
-hits Site:3 O=A#3/7F o=A#3/68 to=78  ..O...o...O...o.
+hits Site:3 O=A#3/5C o=A#3/4C to=78  ..O...o...O...o.
 hits Kit:3  C=C#4/7F at=00 to=01 C
-line Boom step=16 once G-3/60
+line Wash step=16 once C-5
 
-@pattern_write pattern="Quick Tune B" rows=128 from="Quick Tune A"
-line Quick step=2 at=30 to=60  D-6/7F D-6/5C D#6/78 D-6/70 C-6/7F G-5/58 C-6/64 G-5/50 | D-6/7F D-6/58 D-6/64 D-6/70 F-6/7F F-6/60 G-6/7F G-6/60 | F-6/7F F-6/58 F-6/64 D-6/7F D-6/58 D-6/64 A#5/7F A#5/60
-line Quick step=2 at=60  C-6/7F C-6/58 C-6/64 A-5/7F A-5/58 A-5/64 C-6/7F C-6/60 | D-6/7F D-6/60 C-6/7A C-6/5A A-5/7A A-5/5A F#5/7F F#5/60
-line Between step=1 at=70  . . A-3/70 === | . . A-3/70 === | . . A-3/70 === | . . D-4/70 ===
-line Lead step=2 to=40  G-5/60*3 A#5/60*3 D-6/68*2 | C-6/60*2 A#5/58 A-5/54 A#5/60*4 | G-5/60*3 A#5/60*3 D#6/68*2 | D-6/60*2 D#6/58 D-6/54 C-6/60*4
-line Lead step=2 at=40  D-6/64*3 D-6/54 F-6/6C*2 G-6/70*2 | F-6/68*3 D-6/64*3 A#5/60*2 | C-6/64*3 A-5/60*3 C-6/64*2 | D-6/68*2 C-6/64*2 A-5/60*2 F#5/64*2
-line Wide step=2 vol=68 to=40  === G-4+A#4+D-5 === G-4+A#4+D-5 === G-4+A#4+D-5 === G-4+A#4+D-5 | === G-4+A#4+D-5 === G-4+A#4+D-5 === G-4+A#4+D-5 === G-4+A#4+D-5 | === G-4+A#4+D#5 === G-4+A#4+D#5 === G-4+A#4+D#5 === G-4+A#4+D#5 | === G-4+A#4+D#5 === G-4+A#4+D#5 === G-4+A#4+D#5 === G-4+A#4+D#5
-line Wide step=2 vol=6C at=40  === F-4+A#4+D-5 === F-4+A#4+D-5 === F-4+A#4+D-5 === F-4+A#4+D-5 | === F-4+A#4+D-5 === F-4+A#4+D-5 === F-4+A#4+D-5 === F-4+A#4+D-5 | === F-4+A-4+C-5 === F-4+A-4+C-5 === F-4+A-4+C-5 === F-4+A-4+C-5 | === F#4+A-4+D-5 === F#4+A-4+D-5 === F#4+A-4+D-5 === F#4+A-4+D-5
+# The answer to the tune, heard only once: a chord on every bar, from the top down, and at last up the chord of D.
+@pattern_write pattern="Quick Answer" rows=128
+line Quick step=2 to=40  G-5/7F G-5/58 G-5/64 G-5/5C F-5/7F F-5/58 D#5/7F D#5/58 | F-5/7F F-5/58 F-5/64 F-5/5C C-5/7F C-5/58 C-5/64 C-5/5C | D-5/7F D-5/58 D-5/64 D-5/5C D#5/7F D#5/58 D-5/7F D-5/58 | A#4/7F A#4/58 C-5/7F C-5/58 D-5/7F D-5/58 D-5/64 D-5/5C
+line Quick step=2 at=40  G-5/7F G-5/58 G-5/64 G-5/5C F-5/7F F-5/58 D#5/7F D#5/58 | F-5/7F F-5/58 G-5/7F G-5/58 A-5/7F A-5/58 A-5/64 A-5/5C | F#5/7F F#5/58 F#5/64 F#5/5C D-5/7F D-5/58 F#5/7F F#5/58 | A-4/7F A-4/58 D-5/7F D-5/58 F#5/7F F#5/58 A-5/7F A-5/58
+line Lead step=2 to=40  G-6/7C*4 F-6/74*2 D#6/74*2 | F-6/7C*4 C-6/7C*4 | D-6/7C*4 D#6/74*2 D-6/74*2 | A#5/74*2 C-6/74*2 D-6/7C*4
+line Lead step=2 at=40  G-6/7C*4 F-6/74*2 D#6/74*2 | F-6/74*2 G-6/74*2 A-6/7C*4 | F#6/7C*4 D-6/74*2 F#6/74*2 | A-5/74*2 D-6/74*2 F#6/74*2 A-6/74*2
+line Wide step=2 vol=6A to=40  === G-4+A#4+D#5 === G-4+A#4+D#5 === G-4+A#4+D#5 === G-4+A#4+D#5 | === F-4+A-4+C-5 === F-4+A-4+C-5 === F-4+A-4+C-5 === F-4+A-4+C-5 | === G-4+A#4+D-5 === G-4+A#4+D-5 === G-4+A#4+D-5 === G-4+A#4+D-5 | === F-4+A#4+D-5 === F-4+A#4+D-5 === F-4+A#4+D-5 === F-4+A#4+D-5
+line Wide step=2 vol=6A at=40  === G-4+A#4+D#5 === G-4+A#4+D#5 === G-4+A#4+D#5 === G-4+A#4+D#5 | === F-4+A-4+C-5 === F-4+A-4+C-5 === F-4+A-4+C-5 === F-4+A-4+C-5 | === F#4+A-4+D-5 === F#4+A-4+D-5 === F#4+A-4+D-5 === F#4+A-4+D-5 | === F#4+A-4+D-5 === F#4+A-4+D-5 === F#4+A-4+D-5 === F#4+A-4+D-5
 
 @pattern_write pattern="Quick Kicks Two" rows=128
-hits Bounce G=G-2/7F B=A#2/7F to=30  G...G...G...B...|G...G...G...G.G.|G...G...G...B...
-hits Bounce G=G-2/7F at=30 to=38  G...G...
-hits Bounce G=G-2/7F A=A-2/7F B=A#2/7F at=38 to=40 step=4/3 GGGAAB
-hits Bounce B=A#2/7F F=F-2/7F A=A-2/7F at=40 to=70  B...B...B...F...|B...B...B...B.B.|F...F...F...A...
-hits Bounce A=A-2/7F at=70 to=78  A...A...
+hits Bounce G=G-2/7F F=F-2/7F B=A#2/7F to=38  G...G...G...G...|F...F...F...F.F.|G...G...G...G...|B...B...
+hits Bounce B=A#2/7F A=A-2/7F at=38 to=40 step=4/3 BBBBAA
+hits Bounce G=G-2/7F F=F-2/7F A=A-2/7F at=40 to=78  G...G...G...G...|F...F...F...F.F.|A...A...A...A...|A...A...
 hits Bounce a=A-2/68 A=A-2/7F at=78 to=80  aAaAAAAA
 hits Site   K=D#3/7F k=D#3/60 to=70  ....K.......K...|....K.......K..k
 hits Site   K=D#3/7F at=70 to=80  ....K...K.K.KKKK
-hits Site:3 O=A#3/7F o=A#3/68 to=78  ..O...o...O...o.
+hits Site:3 O=A#3/5C o=A#3/4C to=78  ..O...o...O...o.
 hits Kit:3  C=C#4/7F at=00 to=01 C
 hits Kit:3  C=C#4/70 at=40 to=41 C
-hits Kit:4  R=D#4/70 r=D#4/50 to=78  R.r.
+hits Kit:4  R=D#4/5C r=D#4/44 to=78  R.r.
 
-# The third time the descant goes over it, the kicks climb at the end of each phrase, and the drums are all there.
-@pattern_write pattern="Quick Tune C" rows=128 from="Quick Tune B"
+# The tune comes back with the descant over it, the kicks climb at the end of each phrase, and the drums are all there.
+@pattern_write pattern="Quick Tune C" rows=128 from="Quick Tune A"
+line Quick step=2 at=30 to=60  D-6/7F D-6/5C D#6/78 D-6/70 C-6/7F G-5/58 C-6/64 G-5/50 | D-6/7F D-6/58 D-6/64 D-6/70 F-6/7F F-6/60 G-6/7F G-6/60 | F-6/7F F-6/58 F-6/64 D-6/7F D-6/58 D-6/64 A#5/7F A#5/60
+line Quick step=2 at=60  C-6/7F C-6/58 C-6/64 A-5/7F A-5/58 A-5/64 C-6/7F C-6/60 | D-6/7F D-6/60 C-6/7A C-6/5A A-5/7A A-5/5A F#5/7F F#5/60
+line Lead step=2 to=40  G-5/60*3 A#5/60*3 D-6/68*2 | C-6/60*2 A#5/58 A-5/54 A#5/60*4 | G-5/60*3 A#5/60*3 D#6/68*2 | D-6/60*2 D#6/58 D-6/54 C-6/60*4
+line Lead step=2 at=40  D-6/64*3 D-6/54 F-6/6C*2 G-6/70*2 | F-6/68*3 D-6/64*3 A#5/60*2 | C-6/64*3 A-5/60*3 C-6/64*2 | D-6/68*2 C-6/64*2 A-5/60*2 F#5/64*2
+line Wide step=2 vol=5C to=40  === G-4+A#4+D-5 === G-4+A#4+D-5 === G-4+A#4+D-5 === G-4+A#4+D-5 | === G-4+A#4+D-5 === G-4+A#4+D-5 === G-4+A#4+D-5 === G-4+A#4+D-5 | === G-4+A#4+D#5 === G-4+A#4+D#5 === G-4+A#4+D#5 === G-4+A#4+D#5 | === G-4+A#4+D#5 === G-4+A#4+D#5 === G-4+A#4+D#5 === G-4+A#4+D#5
+line Wide step=2 vol=60 at=40  === F-4+A#4+D-5 === F-4+A#4+D-5 === F-4+A#4+D-5 === F-4+A#4+D-5 | === F-4+A#4+D-5 === F-4+A#4+D-5 === F-4+A#4+D-5 === F-4+A#4+D-5 | === F-4+A-4+C-5 === F-4+A-4+C-5 === F-4+A-4+C-5 === F-4+A-4+C-5 | === F#4+A-4+D-5 === F#4+A-4+D-5 === F#4+A-4+D-5 === F#4+A-4+D-5
 line High step=2 to=40  A#5/74*3 D-6/70*3 G-6/7C*2 | D#6/72*2 D-6/64 C-6/60 D-6/72*4 | A#5/74*3 D#6/72*3 G-6/7E*2 | F-6/76*2 G-6/6A F-6/66 D#6/74*4
 line High step=2 at=40  F-6/7A*3 F-6/66 A#6/7F*2 A#6/7F*2 | A#6/7C*3 F-6/76*3 D-6/72*2 | F-6/78*3 C-6/72*3 F-6/78*2 | F#6/7C*2 D-6/76*2 C-6/72*2 A-5/76*2
 
@@ -573,12 +557,12 @@ hits Bounce A=A-2/7F at=74 to=78 step=4/3 AAA
 hits Bounce a=A-2/60 b=A-2/68 c=A-2/70 d=A-2/78 A=A-2/7F at=78 to=80 abcdAAAA
 hits Site   K=D#3/7F k=D#3/60 to=70  ....K.......K...|....K..k....K..k
 hits Site   K=D#3/7F at=70 to=80  ....K...K.K.KKKK
-hits Site:3 O=A#3/7F o=A#3/6C to=78  ..O...o...O...o.
+hits Site:3 O=A#3/60 o=A#3/50 to=78  ..O...o...O...o.
 hits Site:4 h=F#3/48 g=F#3/34 to=78  h.gh
 hits Kit:3  C=C#4/7F at=00 to=01 C
 hits Kit:3  C=C#4/74 at=40 to=41 C
-hits Kit:4  R=D#4/74 r=D#4/54 to=78  R.r.
-line Boom step=16 once G-3/70
+hits Kit:4  R=D#4/60 r=D#4/48 to=78  R.r.
+line Wash step=16 once C-5
 
 # Up a tone: the same first half with everything, and then the kick plays the rest of the tune by itself.
 @pattern_write pattern="Quick Tune Up" rows=64 from="Quick Tune C"
@@ -595,23 +579,23 @@ hits Chopper A=A-2/7F at=30 to=31 A
 hits Chopper A=A-2/7F at=38 to=39 A
 hits Site   K=D#3/7F k=D#3/60 to=30  ....K..k....K..k
 hits Site   K=D#3/7F at=30 to=40  ....K...K.K.KKKK
-hits Site:3 O=A#3/7F to=40  ..O.
+hits Site:3 O=A#3/60 to=40  ..O.
 hits Site:4 h=F#3/48 g=F#3/34 to=40  h.gh
 hits Kit:3  C=C#4/7F at=00 to=01 C
-hits Kit:4  R=D#4/74 r=D#4/54 to=40  R.r.
-line Boom step=16 once G-3/70
+hits Kit:4  R=D#4/60 r=D#4/48 to=40  R.r.
+line Wash step=16 once C-5
 
 @pattern_write pattern="The Kick Sings" rows=64
-line Digger step=2 to=20  E-5/7F*3 E-5/70 G-5/7F*2 A-5/7F*2 | G-5/7F*3 E-5/7F*3 C-5/7F*2
-line Digger step=2 at=20 to=40  D-5/7F*3 B-4/7F*3 D-5/7F*2 | E-5/7F*2 D-5/7F*2 B-4/7F*2 G#4/7F*2
+line Digger step=2 to=20  E-4/7F*3 E-4/70 G-4/7F*2 A-4/7F*2 | G-4/7F*3 E-4/7F*3 C-4/7F*2
+line Digger step=2 at=20 to=40  D-4/7F*3 B-3/7F*3 D-4/7F*2 | E-4/7F*2 D-4/7F*2 B-3/7F*2 G#3/7F*2
 hits Site   K=D#3/7F at=00 to=20  K..K..K.........|K..K..K...K.K.K.
 hits Site:2 a=E-3/50 b=E-3/64 at=20 to=30  a.b.a.b.abababab
 hits Site:2 X=E-3/54/Q83 Y=E-3/68/Q83 at=30 to=40  XXXXXXXXYYYYYYYY
 hits Bounce G=G-2/7F B=B-2/7F at=20 to=30  G...G...G.G.G.G.
 hits Bounce B=B-2/7F at=30 to=38 step=4/3 BBBBBB
 hits Bounce a=B-2/50 b=B-2/5C c=B-2/68 B=B-2/7F at=38 to=40 aabbccBB
-row: Lead | High | Wide | Quick | Between
-00: === | === | === | === | ===
+row: Lead | High | Wide | Quick
+00: === | === | === | ===
 line Lead step=2 at=20  D-6/7F*3 B-5/7F*3 D-6/7F*2 | E-6/7F*2 D-6/7F*2 B-5/7F*2 G#5/7F*2
 line High step=2 at=20  G-6/7F*3 D-6/7F*3 G-6/7F*2 | G#6/7F*2 E-6/7F*2 D-6/7F*2 B-5/7F*2
 line Siren step=32 at=20 once A-5/7F
@@ -620,8 +604,8 @@ hits Kit:3  C=C#4/7F at=00 to=01 C
 # ---- The end: it falls, dust, the little tune, three beeps, and one more ------------------------------------------------------------------------------------
 
 @pattern_write pattern="It Falls" rows=32
-row: Wrecker | Lead | High | Siren | Digger | Boom | Kit:3 | Crack
-00: A-2 .. 7F | === | === | === | === | A-3 .. 7F | C#4 .. 7F | D-3 .. 7F
+row: Wrecker | Lead | High | Siren | Digger | Down | Kit:3 | Crack
+00: A-2 .. 7F | === | === | === | === | A-4 | C#4 .. 7F | D-3 .. 7F
 1C: === | | | | | | |
 
 @pattern_write pattern="One More" rows=48
@@ -648,15 +632,20 @@ end
 lane Music: "Tune on Glass", "Build Music"
 lane Music 2
 at b33 "Break Music"
-at b65 "Tune A", "Tune B with Screeches", "Fuse Burns", "Quick Tune A", "Quick Tune B", "Quick Tune C", "Quick Tune Up", "The Kick Sings", "It Falls", "One More"
+at b65 "Tune A", "Tune B with Screeches", "Fuse Burns", "Quick Tune A", "Quick Answer", "Quick Tune C", "Quick Tune Up", "The Kick Sings", "It Falls", "One More"
 end
 lane Chords: "Chords Long"
 lane Extras: "Intro Extra"
 at b17 "Chop Answers" x2
 end
 lane Noise
-at b9 Rising
-at b57 Rising
+at b8 Rising
+at b24+3 Breath
+at b48+3 Breath
+at b57 "Rising Again"
+at b72+3 Breath
+at b92+3 Breath
+at b107 "Way Out"
 end
 lane Beeps
 at b8 Beeps
@@ -675,30 +664,34 @@ Haze."High-pass Freq" 0%=300Hz 60%=170Hz 100%=170Hz
 @automation_write target=Hammer."Stage 2" points="b1=On hold b59=Off hold b60+3.9=On hold"
 @automation_write target=Hammer."Stage 3" points="b1=On hold b59=Off hold b62+3.9=On hold"
 @automation_write target=Hammer."Tail Level" points="b1=60% hold b59=60% b63=100% hold"
-@automation_write target=Hammer.Length points="b1=300ms hold b64=130ms hold b65=190ms hold b72+3=80ms hold b81=330ms hold b83=150ms hold b84=90ms hold b85=330ms hold"
-@automation_write target=Bite."Scream To" points="b73=900Hz b81=3000Hz"
+@automation_write target=Hammer.Length points="b1=300ms hold b59=190ms hold b61=300ms hold b64=130ms hold b65=325ms hold b72+3=80ms hold b81=330ms hold b83=150ms hold b84=90ms hold b85=330ms hold"
+@automation_write target=Bite."Scream To" points="b73=900Hz b81=1700Hz"
 @automation_write target=Bite.Length points="b73=325ms hold b80+3=85ms hold"
-@automation_write target=Bounce."Scream To" points="b85=1800Hz b101=3200Hz b117=4500Hz"
+@automation_write target=Bounce."Scream To" points="b85=1300Hz b101=2000Hz b117=2600Hz"
 @automation_write target=Bounce.Length points="b85=260ms hold b92+2=95ms hold b93=260ms hold b96+2=95ms hold b97=260ms hold b100+2=72ms hold b101=260ms hold b104+2=95ms hold b105=260ms hold b108=95ms hold b108+2=72ms hold b109=260ms hold b115+2=130ms hold b116=95ms hold b116+2=72ms hold"
 @machine_set
 Wrecker Bend=-24st "Bend Start"=350ms "Bend Time"=1000ms
 
+# The kick that sings has a sub of its own only until the plain kicks come back under it.
+@automation_write target=Digger."Sub Level" points="b1=80% hold b115=0% hold"
+
 # The holes that the kick makes: shallow at 145, deep at 160, short at 200.
-@automation_write target=MusicRoom."High Depth" points="b1=4dB hold b57=5dB b65=9dB hold b85=8dB hold"
+@automation_write target=MusicRoom."High Depth" points="b1=4dB hold b57=5dB b65=12dB hold"
 @automation_write target=MusicRoom."High Back" points="b1=120ms hold b65=110ms hold b85=75ms hold"
 @automation_write target=MusicRoom."Low Back" points="b1=110ms hold b85=75ms hold"
 @machine_set
-MusicRoom Wait=50ms "High Stay"=20ms
+MusicRoom Wait=50ms "High Stay"=40ms
 BassRoom Wait=60ms Threshold=-48dB "Listen Low"=1000Hz "Listen High"=8000Hz
 
 # How hard the end of the chain is pushed: little in the quiet parts.
-@automation_write target=End.Drive points="b1=0dB hold b9=0dB b16=2dB hold b17=5.5dB hold b33=0dB hold b37=0dB b40=1dB hold b41=7.5dB hold b57=1dB b64=3dB hold b65=5dB hold b81=1dB b84=2.5dB hold b85=5.7dB hold b93=5dB hold b101=4.6dB hold b115=2.5dB hold b117=4dB hold b119=0dB hold b121=4dB hold"
+@automation_write target=End.Drive points="b1=0dB hold b9=0dB b16=2dB hold b17=5.5dB hold b33=0dB hold b37=0dB b40=1dB hold b41=6.3dB hold b57=1dB b64=2.5dB hold b65=4.2dB hold b73=4.6dB hold b81=1dB b84=2.5dB hold b85=4.5dB hold b93=4.4dB hold b101=4.5dB hold b115=2.5dB hold b117=4dB hold b119=0dB hold b121=4dB hold"
 
 # The sub only hums where no kick needs it to be heard.
 @automation_write target="Under -> BassRoom" points="b1=-26dB hold b5=-26dB b9=-16dB hold b17=-3dB hold b33=-15dB hold b41=-3dB hold"
 
 # The break steps back, so that what follows it is a drop.
-@automation_write target="Haze -> MusicRoom" points="b1=0dB hold b33=-2dB hold b37=-2dB b41=0dB hold"
+# In the hard part the music leaves the front to the kick.
+@automation_write target="Haze -> MusicRoom" points="b1=0dB hold b33=-2dB hold b37=-2dB b41=0dB hold b65=-0.5dB hold b81=0dB hold b85=1.5dB hold b93=-1.5dB hold b113=0dB hold"
 
 # The beep has to be heard through whatever is falling down at the time.
 @automation_write target="Beeper -> Desk" points="b1=-12dB hold b64=-8dB hold b84=-8dB hold b119=-13dB hold"
