@@ -280,6 +280,9 @@ impl Engine {
         }
         let count = &mut self.strokes[s.act.piece()];
         *count = (count.0.wrapping_add(1), s.velocity);
+        // The room hears the stroke from its first frame on.
+        (self.loud, self.quiet) = (true, 0);
+        self.room_on |= self.wet.at(FRAMES) > 0.0;
     }
 
     // ---- sound --------------------------------------------------------------------------------
