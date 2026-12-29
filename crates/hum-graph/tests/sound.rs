@@ -393,3 +393,30 @@ fn names_that_do_not_exist_do_nothing() {
     assert!(rig.graph.events_from(node).is_empty());
     assert_eq!(rig.play(300)[0], [1.0; 300]);
 }
+
+#[test]
+fn a_node_that_is_told_for_itself_where_the_song_is_wakes_when_that_moves_and_not_with_the_others() {
+    let songs = Arc::new(Mutex::new(Vec::new()));
+    let seen = songs.clone();
+    let device = act(move |block| {
+        block.silence();
+        seen.lock().unwrap().push((block.transport.position_beats, block.events.len()));
+        Status::Sleep
+    });
+    let mut rig = Rig::of(&layout(&[1], &[]), vec![(1, device)]);
+    let (mut left, mut right) = (vec![0.0; 240], vec![0.0; 240]);
+    let mut play = |general: f64, own: f64| {
+        let at = |beat| Transport::at(beat, 60.0, (4, 4)).playing();
+        rig.send(1, Event::new(0, EventKind::Transport(at(own))));
+        rig.graph.process(240, &at(general), &mut left, &mut right);
+    };
+    let step = 240.0 / RATE;
+    (0..40).for_each(|n| play(10.0 + f64::from(n) * step, f64::from(n) * step));
+    let before = songs.lock().unwrap().len();
+    assert!(before < 40, "it sleeps while nothing happens");
+    assert!(songs.lock().unwrap().iter().all(|(beat, events)| *beat < 1.0 && *events == 0));
+    play(70.0, 40.0 * step);
+    assert_eq!(songs.lock().unwrap().len(), before);
+    play(70.0 + step, 60.0);
+    assert_eq!(songs.lock().unwrap()[before..], [(60.0, 0)]);
+}

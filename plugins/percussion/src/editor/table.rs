@@ -2,7 +2,7 @@
 
 use super::look::{self, INK};
 use super::Editor;
-use dsp_kit::spec::note_name;
+use dsp_kit::spec::tracker_name as note_name;
 use percussion_engine::keys::{group_of, FIRST, KEYS};
 use percussion_engine::params::{self, TABLE};
 use ui_kit::{Align, Color, MouseCursor, Pos, Rect, Text, Ui};

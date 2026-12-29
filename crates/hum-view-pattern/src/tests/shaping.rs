@@ -264,3 +264,53 @@ fn the_pattern_beside_is_named_in_the_header_where_there_is_room() {
     let (name, note) = (screen.find("Beside Drums").unwrap(), screen.find("F-7 01").unwrap());
     assert!(name.1 < note.1 && (name.0 - note.0).abs() < 8, "{name:?} is not above {note:?}");
 }
+
+#[test]
+fn a_feel_is_given_to_the_whole_pattern_or_the_marked_block_as_one_step() {
+    let mut h = stage("00: C-4\n04: C-4\n08: C-4\n0C: C-4");
+    let before = text(&h);
+    keys(&mut h, "Alt+W");
+    assert!(h.shows("In the whole pattern") && h.shows("Shuffle Light") && h.shows("Loose"));
+    h.press(Key::Enter);
+    let after = text(&h);
+    assert_ne!(after, before);
+    assert!(h.said().last().unwrap().starts_with("Gave 4 notes the feel Pocket, from "), "{:?}", h.said());
+    assert!(h.ws.undo().is_some());
+    assert_eq!(text(&h), before, "one step");
+    // The first row alone, all of it 20 ms later and nothing else: "Straight", and four numbers typed or turned down.
+    h.session.step = 0;
+    keys(&mut h, "Alt+B Alt+W");
+    assert!(h.shows("In the marked block"));
+    h.press(Key::Left);
+    for value in ["20", "0", "0", "100", "0"] {
+        h.press(Key::Down);
+        h.type_text(value);
+    }
+    h.press(Key::Enter);
+    let Column::Notes(notes) = &pattern(&h).tracks[0].columns[0] else { unreachable!() };
+    assert!(notes.cells[0].delay > 0 && notes.shown.delay, "{}", text(&h));
+    assert_eq!([4, 8, 12].map(|row: usize| notes.cells[row].delay), [0; 3]);
+    // The next time the numbers are still there, and Escape changes nothing.
+    keys(&mut h, "Alt+W");
+    assert!(h.shows("20 ms"));
+    h.press(Key::Esc);
+    assert_eq!(h.ws.undo().as_deref(), Some("Feel"));
+    assert_eq!(text(&h), before);
+}
+
+#[test]
+fn a_phrase_swells_and_a_box_goes_to_the_next_kind_with_tab() {
+    let mut h = stage("00: C-4 .. 40\n08: C-4 .. 40\n0F: C-4 .. 40");
+    keys(&mut h, "Alt+Shift+W");
+    assert!(h.shows("Lowest first"));
+    h.press(Key::Tab);
+    assert!(h.shows("Middle"));
+    h.type_text("50");
+    h.press(Key::Down);
+    h.type_text("150");
+    h.press(Key::Enter);
+    let Column::Notes(notes) = &pattern(&h).tracks[0].columns[0] else { unreachable!() };
+    assert_eq!([0, 15].map(|row: usize| notes.cells[row].volume), [Some(0x20); 2]);
+    assert!(notes.cells[8].volume > Some(0x58));
+    assert_eq!(h.ws.undo().as_deref(), Some("Phrase"));
+}

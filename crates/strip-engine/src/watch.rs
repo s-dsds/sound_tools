@@ -14,6 +14,9 @@ pub struct Telemetry {
     pub comp_level: f32,
     pub comp_reduction: f32,
     pub limit_reduction: f32,
+    /// What the shaper and the tamer do now, dB up or down.
+    pub shape_gain: f32,
+    pub tamer_gain: f32,
 }
 
 impl Default for Telemetry {
@@ -26,6 +29,8 @@ impl Default for Telemetry {
             comp_level: -120.0,
             comp_reduction: 0.0,
             limit_reduction: 0.0,
+            shape_gain: 0.0,
+            tamer_gain: 0.0,
         }
     }
 }

@@ -7,8 +7,8 @@
 //! * [`processor`]: the audio thread.
 //! * [`editor`]: the window.
 //!
-//! This file is the CLAP face of the plugin: descriptor, ports, parameters and state. The sound
-//! itself is made in `crates/raver-engine`.
+//! This file is the CLAP face of the plugin: descriptor, ports, latency, parameters and state. The
+//! sound itself is made in `crates/raver-engine`.
 
 pub mod core;
 pub mod editor;
@@ -22,6 +22,7 @@ use clack_extensions::audio_ports::{
     AudioPortFlags, AudioPortInfo, AudioPortInfoWriter, AudioPortType, PluginAudioPorts, PluginAudioPortsImpl,
 };
 use clack_extensions::gui::PluginGui;
+use clack_extensions::latency::{PluginLatency, PluginLatencyImpl};
 use clack_extensions::note_ports::{
     NoteDialect, NoteDialects, NotePortInfo, NotePortInfoWriter, PluginNotePorts, PluginNotePortsImpl,
 };
@@ -34,6 +35,7 @@ use plugin_kit::gui::Gui;
 use plugin_kit::sounds::{PluginSounds, Shelf, SoundsAsPresets};
 use std::ffi::CStr;
 use std::io::{Read, Write};
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 pub const PLUGIN_ID: &str = "com.dsds.raver";
@@ -50,6 +52,7 @@ impl Plugin for RaverPlugin {
         builder
             .register::<PluginAudioPorts>()
             .register::<PluginNotePorts>()
+            .register::<PluginLatency>()
             .register::<PluginParams>()
             .register::<PluginState>()
             .register::<PluginGui>()
@@ -220,6 +223,12 @@ impl PluginMainThreadParams for MainThread<'_> {
             core.params.apply_event(event);
         }
         core.edits.drain_into(&core.params, output, 0);
+    }
+}
+
+impl PluginLatencyImpl for MainThread<'_> {
+    fn get(&self) -> u32 {
+        self.shared.core.latency.load(Ordering::Relaxed)
     }
 }
 

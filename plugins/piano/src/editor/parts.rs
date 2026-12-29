@@ -59,7 +59,7 @@ impl Editor {
         let words = rest.take_top(16.0);
         ui.p.text_in(words, "Last touch", Text::new(10.0, ui.theme.text_faint));
         let touch = if self.tel.strikes > 0 { self.tel.touch.clamp(0.0, 1.0) } else { 0.0 };
-        let said = if self.tel.strikes > 0 { format!("{} at {:02X}", dsp_kit::spec::note_name(self.tel.key), (touch * 127.0).round() as u8) } else { String::new() };
+        let said = if self.tel.strikes > 0 { format!("{} at {:02X}", dsp_kit::spec::tracker_name(self.tel.key), (touch * 127.0).round() as u8) } else { String::new() };
         ui.p.text_in(words, &said, Text::new(10.0, ui.theme.text_dim).align(Align::Right));
         let bar = rest.take_top(8.0);
         ui.p.rrect(bar, 3.0, ui.theme.well);

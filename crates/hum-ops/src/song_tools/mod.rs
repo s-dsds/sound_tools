@@ -19,6 +19,8 @@ mod read;
 mod sequence;
 mod warn;
 
+pub(crate) use feel::by_hand;
+
 use crate::toolbox::Tool;
 
 pub fn tools() -> Vec<Tool> {

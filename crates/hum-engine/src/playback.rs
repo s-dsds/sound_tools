@@ -3,6 +3,7 @@
 use crate::late::Waiting;
 use crate::midi::{Midi, Now};
 use crate::orders::{Inbox, Order, Said, Worn, NO_PATTERN};
+use crate::songs::Songs;
 use crate::voices::Voices;
 use crate::wiring::{fader, node};
 use hum_graph::{Graph, NodeDevice, NodeId};
@@ -26,6 +27,7 @@ pub struct Playback {
     inbox: Inbox,
     /// What the song has to say to machines that get their sound late.
     waiting: Waiting,
+    songs: Songs,
     voices: Voices,
     midi: Midi,
     /// To be answered with the next frame.
@@ -61,7 +63,8 @@ impl Sink for Machines<'_> {
 
 impl Playback {
     pub(crate) fn new(player: Player, graph: Graph, inbox: Inbox, alone: Arc<AtomicBool>, sample_rate: f64, max_frames: usize) -> Self {
-        Self { player, graph, inbox, waiting: Waiting::default(), voices: Voices::default(), midi: Midi::new(), mark: None, alone, sample_rate, max_frames }
+        let (waiting, songs) = (Waiting::default(), Songs::new(sample_rate));
+        Self { player, graph, inbox, waiting, songs, voices: Voices::default(), midi: Midi::new(), mark: None, alone, sample_rate, max_frames }
     }
 
     pub fn sample_rate(&self) -> f64 {
@@ -177,7 +180,8 @@ impl Playback {
             let beat = song.playing.then_some(song.position_beats);
             self.inbox.say(Said::Mark { number, frame: self.graph.now(), beat, tempo: song.tempo });
         }
-        self.waiting.hand_over(&mut self.graph, segment.frames);
+        self.songs.note(self.graph.now(), &segment.transport);
+        self.waiting.hand_over(&mut self.graph, segment.frames, &self.songs);
         self.alone.store(self.player.audition().is_some(), Relaxed);
         self.graph.process(segment.frames, &segment.transport, left, right);
         segment.frames

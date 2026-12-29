@@ -20,6 +20,8 @@ pub struct Fake {
     pub levels: HashMap<Point, (f32, f32)>,
     /// What `scope` appends, for any slot.
     pub wave: Vec<[f32; 2]>,
+    /// What `scope_lost` says, for any slot.
+    pub lost: u64,
     pub sounds: HashMap<SampleId, Arc<SampleData>>,
     /// Handed out by `happened`, then emptied.
     pub news: Vec<Happened>,
@@ -226,6 +228,10 @@ impl Link for Fake {
         if self.watched.get(slot).is_some_and(Option::is_some) {
             out.extend_from_slice(&self.wave);
         }
+    }
+
+    fn scope_lost(&self, _slot: usize) -> u64 {
+        self.lost
     }
 
     fn notes_seen(&mut self, _cable: CableId, _out: &mut Vec<NoteSeen>) {}

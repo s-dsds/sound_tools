@@ -14,6 +14,7 @@ mod clipboard;
 mod commands;
 mod cursor;
 mod draw;
+mod feel;
 mod fields;
 mod graph;
 mod heads;
@@ -69,6 +70,8 @@ pub struct PatternView {
     hand: Hand,
     keys: Bindings,
     popup: Option<Popup>,
+    /// What was chosen last in the box for notes played by hand.
+    feel: feel::Chosen,
     /// The list of patterns was left to ask for a file: the pattern that was marked in it.
     list_again: Option<PatternId>,
     /// What text fields copy and paste.

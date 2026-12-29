@@ -32,7 +32,7 @@ fn every_render_command_asks_for_its_part_of_the_song() {
         let clip = RenderWhat::Clip { lane: DRUMS, clip: C2 };
         assert_eq!(run(&mut bench, Cmd::ClipToSample), Some((clip.clone(), Some("Fill".into()), 0.0)));
         assert_eq!(run(&mut bench, Cmd::ClipToFile), Some((clip, None, 0.0)));
-        let alone = RenderWhat::Pattern(FILL);
+        let alone = RenderWhat::PatternAt { pattern: FILL, beat: 16.0 };
         assert_eq!(run(&mut bench, Cmd::PatternToSample), Some((alone.clone(), Some("Fill".into()), 0.0)));
         assert_eq!(run(&mut bench, Cmd::PatternToFile), Some((alone, None, 0.0)));
         assert_eq!(run(&mut bench, Cmd::SongToSample), Some((RenderWhat::Song, Some("Song".into()), 4.0)));
@@ -52,7 +52,7 @@ fn the_keys_for_rendering_go_into_samples() {
     bench.press_with(Mods::CTRL, Key::Char('r'));
     assert_eq!(asked(&mut bench).unwrap().0, RenderWhat::Clip { lane: DRUMS, clip: C1 });
     bench.press_with(Mods::SHIFT, Key::Char('R'));
-    assert_eq!(asked(&mut bench).unwrap().0, RenderWhat::Pattern(BEAT));
+    assert_eq!(asked(&mut bench).unwrap().0, RenderWhat::PatternAt { pattern: BEAT, beat: 0.0 });
 }
 
 #[test]

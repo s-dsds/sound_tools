@@ -2,6 +2,7 @@
 
 use crate::config::{gain, Cut};
 use crate::filter::{AllPass, Coefs, Filter, Kind};
+use crate::middle::Seen;
 use crate::params::{self, Values, TABLE};
 use dsp_kit::clip::{Clip, Curve};
 use dsp_kit::oversample::Down;
@@ -61,6 +62,7 @@ pub(crate) struct Bus {
     turns: [f64; 6],
     shelves: [Filter; 2],
     ceiling: Clip,
+    seen: Seen,
     lows: [Filter; 3],
     all: [AllPass; 6],
     mid: Down,
@@ -85,6 +87,7 @@ impl Bus {
             turns: TURNS.map(|hz| AllPass::coef(hz, high)),
             shelves: Default::default(),
             ceiling: Clip::default(),
+            seen: Seen::default(),
             lows: Default::default(),
             all: Default::default(),
             mid: Down::new(ratio),
@@ -134,6 +137,11 @@ impl Bus {
         self.left = self.ring;
     }
 
+    /// What the ceiling made of the last frame.
+    pub fn seen(&self) -> Seen {
+        self.seen
+    }
+
     /// One frame: all sound and the tail alone at the high rate, both sides of the output back.
     #[inline]
     pub fn frame(&mut self, main: &mut [f64], tail: &mut [f64]) -> [f32; 2] {
@@ -141,9 +149,14 @@ impl Bus {
         if self.shelf_db.now != self.shelf_at {
             self.shelve();
         }
+        let (mut sum, mut squares) = (0.0, 0.0);
         for x in main.iter_mut() {
-            *x = CEILING * self.ceiling.tick(Curve::Soft, PUSH * self.shelves[0].tick(&self.shelf, *x));
+            let y = self.ceiling.tick(Curve::Soft, PUSH * self.shelves[0].tick(&self.shelf, *x));
+            (sum, squares) = (sum + y, squares + y * y);
+            *x = CEILING * y;
         }
+        let part = 1.0 / main.len() as f64;
+        self.seen = Seen { mean: CEILING * part * sum, slope: CEILING * PUSH * (1.0 - part * squares) };
         let width = self.width.next(self.ease);
         let less = 1.0 / (1.0 + ROOM * width);
         let mid = (less * self.mid.run(main)).clamp(-LIMIT, LIMIT);

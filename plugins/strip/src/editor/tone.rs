@@ -1,7 +1,8 @@
-//! What passes, and the curve over it: the two filters at the edges and the four bands.
+//! What passes, and the curve over it: the two filters at the edges, the four bands and the tamer.
 
 use super::{place, Editor, Place, Way, ROW, TONE};
 use dsp_kit::spec::Shape;
+use strip_engine::dynbell::bell;
 use strip_engine::eq::{band_curve, BANDS};
 use strip_engine::input::edge_curves;
 use strip_engine::params::*;
@@ -14,18 +15,21 @@ const RANGE: f32 = 18.0;
 const FLOOR: f32 = -78.0;
 const NAMES: [&str; 4] = ["L", "1", "2", "H"];
 const COLOURS: [Color; 4] = [Color::hex(0xff8f6b), Color::hex(0xffc857), Color::hex(0x8fd694), Color::hex(0x6ec6ff)];
+const TAMER: Color = Color::hex(0xff7ac0);
 /// The filters' slope and frequency.
 const EDGES: [(usize, usize); 2] = [(HP_SLOPE, HP_FREQ), (LP_SLOPE, LP_FREQ)];
 
 pub fn plot(area: Rect) -> Rect {
     let mut r = area;
-    r.take_bottom(ROW + 8.0);
+    r.take_bottom(2.0 * ROW + 12.0);
     r
 }
 
 pub fn places(area: Rect, band: usize) -> Vec<Place> {
-    let mut row = area;
-    let mut row = row.take_bottom(ROW);
+    let mut rows = area;
+    let tamer = rows.take_bottom(ROW);
+    rows.take_bottom(4.0);
+    let mut row = rows.take_bottom(ROW);
     let first = BANDS[band].1;
     let color = COLOURS[band];
     let mut out = Vec::new();
@@ -43,6 +47,16 @@ pub fn places(area: Rect, band: usize) -> Vec<Place> {
     add(116.0, 4.0, first, Way::Number, "Freq", color);
     add(112.0, 4.0, first + 1, Way::Number, "Gain", color);
     add(area.w - 832.0, 0.0, first + 2, Way::Number, "Width", color);
+    let mut row = tamer;
+    out.push(place(TAMER_ON, Way::Switch, row.take_left(62.0), "Tamer", TAMER));
+    row.take_left(4.0);
+    let numbers = [
+        (TAMER_FREQ, "Freq"), (TAMER_WIDTH, "Width"), (TAMER_THRESHOLD, "Threshold"), (TAMER_RANGE, "Range"), (TAMER_ATTACK, "Attack"),
+        (TAMER_RELEASE, "Release"),
+    ];
+    for (i, (index, label)) in numbers.into_iter().enumerate() {
+        out.push(place(index, Way::Number, row.column(i, numbers.len(), 4.0), label, TAMER));
+    }
     // The filters' frequencies are pulled at the curve; their numbers stand at the picture's corners.
     let mut top = plot(area).inset_xy(10.0, 8.0);
     let mut top = top.take_top(20.0);
@@ -66,6 +80,10 @@ fn y_of(plot: Rect, db: f32) -> f32 {
 pub fn band_at(plot: Rect, s: &Settings, band: usize) -> Pos {
     let first = BANDS[band].1;
     Pos::new(x_of(plot, s.get(first)), y_of(plot, s.get(first + 1) as f32))
+}
+
+pub fn tamer_at(plot: Rect, s: &Settings) -> Pos {
+    Pos::new(x_of(plot, s.get(TAMER_FREQ)), y_of(plot, s.get(TAMER_RANGE) as f32))
 }
 
 pub fn edge_at(plot: Rect, s: &Settings, edge: usize) -> Pos {
@@ -124,7 +142,11 @@ impl Editor {
             p.polyline(&points, 2.0, if lit { TONE } else { t.text_faint });
         });
 
+        if s.on(TAMER_ON) {
+            self.taming(ui, plot, rate);
+        }
         self.points(ui, plot);
+        self.tamer_grip(ui, plot);
         self.hover(ui, Rect::new(plot.x, plot.bottom() - 16.0, plot.w, 16.0), "What comes out, tilted so that a balanced mix lies level.");
     }
 
@@ -152,6 +174,47 @@ impl Editor {
         fill.push(Pos::new(plot.right(), plot.bottom()));
         let accent = ui.theme.accent2;
         ui.p.polygon_gradient(&fill, (plot.y, plot.bottom()), accent.alpha(0.5), accent.alpha(0.08));
+    }
+
+    /// The tamer's bell as far as it may go, and as it is now.
+    fn taming(&mut self, ui: &mut Ui, plot: Rect, rate: f64) {
+        let most = bell(&self.settings);
+        let line = |gain: f64| -> Vec<Pos> {
+            let curve = strip_engine::filter::Curve { gain, ..most };
+            let at = |i: usize| plot.x + plot.w * i as f32 / 240.0;
+            (0..=240).map(|i| Pos::new(at(i), y_of(plot, curve.db_at(freq_at(plot, at(i)).min(0.495 * rate), rate) as f32))).collect()
+        };
+        let now = line(f64::from(self.telemetry.tamer_gain));
+        ui.p.polyline(&line(most.gain), 1.0, TAMER.alpha(0.5));
+        ui.p.polygon(&now, TAMER.alpha(0.35));
+        ui.p.polyline(&now, 1.5, TAMER);
+    }
+
+    fn tamer_grip(&mut self, ui: &mut Ui, plot: Rect) {
+        let on = self.settings.on(TAMER_ON);
+        let at = tamer_at(plot, &self.settings);
+        let grip = Rect::new(at.x - 11.0, at.y - 11.0, 22.0, 22.0);
+        let spec = |i: usize| &PARAMS[i].spec;
+        // As wide and as high as the parameters' ranges are in the picture.
+        let wide = x_of(plot, f64::from(spec(TAMER_FREQ).max)) - x_of(plot, f64::from(spec(TAMER_FREQ).min));
+        let high = plot.h * (spec(TAMER_RANGE).max - spec(TAMER_RANGE).min) / (2.0 * RANGE);
+        let it = self.drag(ui, Ui::id("tamer"), grip, Some((TAMER_FREQ, wide)), Some((TAMER_RANGE, high)));
+        self.wheel(ui, it.hovered && !it.held, TAMER_WIDTH);
+        if it.held && !on && it.from_press.x.abs() + it.from_press.y.abs() > 3.0 {
+            self.core.param_set(TAMER_ON, 1.0);
+        }
+        let lit = it.hovered || it.held;
+        if lit {
+            self.hint.push_str("   Wheel: width.");
+            ui.set_cursor(MouseCursor::Move);
+        }
+        let color = if on { TAMER } else { ui.theme.text_faint };
+        // A diamond: it moves by itself, unlike the round ones.
+        let d = if lit { 11.0 } else { 9.0 };
+        let corners = [Pos::new(at.x, at.y - d), Pos::new(at.x + d, at.y), Pos::new(at.x, at.y + d), Pos::new(at.x - d, at.y)];
+        ui.p.polygon(&corners, color.alpha(if on || lit { 1.0 } else { 0.6 }));
+        let style = Text::new(9.0, Color::hex(0x14161b)).bold().align(Align::Center);
+        ui.p.text_in(Rect::new(at.x - 8.0, at.y - 8.0, 16.0, 16.0), "T", style);
     }
 
     fn points(&mut self, ui: &mut Ui, plot: Rect) {

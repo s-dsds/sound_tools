@@ -36,8 +36,10 @@ pub enum RenderWhat {
     Song,
     /// Beats of the arrangement.
     Range { from: f64, to: f64 },
-    /// One pattern alone, once through.
+    /// One pattern alone, once through, at the tempo that is set at the master.
     Pattern(PatternId),
+    /// The same at the tempo that the song has at a beat: where a clip of the pattern begins.
+    PatternAt { pattern: PatternId, beat: f64 },
     /// What plays during one clip, on all lanes.
     Clip { lane: LaneId, clip: ClipId },
 }
