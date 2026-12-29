@@ -68,6 +68,8 @@ pub struct Voice {
     thud_dull: f32,
     thudded: [f32; 2],
     noise: Noise,
+    /// How hard it was struck, 0..=1.
+    force: f64,
     quiet: usize,
     pub peak: f32,
 }
@@ -108,6 +110,7 @@ impl Voice {
             thud_dull: 0.05,
             thudded: [0.0; 2],
             noise: Noise::new(1),
+            force: 0.0,
             quiet: 0,
             peak: 0.0,
         }
@@ -151,6 +154,7 @@ impl Voice {
         let dynamics = at(v, KEYS.at(keys::DYNAMICS));
         let force = 0.7 + (f64::from(velocity) - 0.7) * dynamics;
         let force = (force * (1.0 + (0.02 + 0.05 * age) * chance(seed, HAMMER))).clamp(0.02, 1.0);
+        self.force = force;
         let noise = at(v, KEYS.at(keys::NOISE));
         let f = hz(f64::from(key) + 0.03 * age * chance(k, TUNING));
         self.own = 10f64.powf(0.12 * age * chance(k, LEVEL)) as f32;
@@ -198,7 +202,7 @@ impl Voice {
 
     /// How far the tip swings, mm.
     pub fn swing(&self) -> f32 {
-        if self.kind == Kind::Strings { self.peak } else { self.struck.swing() as f32 }
+        if self.kind == Kind::Strings { self.peak } else { self.struck.seen() as f32 }
     }
 
     /// Adds the next `n` frames to the bus of its instrument.
@@ -229,7 +233,8 @@ impl Voice {
             // Half way up the felt only brushes.
             let lift = 1.0 - (1.0 - lift).powi(3);
             let place = self.place(v);
-            self.struck.render(out, place, pitch, ring, release, lift, noise);
+            let bark = if self.kind == Kind::Reed { reed::bark(at(v, REED.at(rp::DRIVE)), self.force) } else { 1.0 };
+            self.struck.render(out, place, pitch, ring, release, lift, noise, bark);
         }
         let mut thud = self.thud;
         let dull = (self.thud_dull / cx.rate as f32).min(0.5);

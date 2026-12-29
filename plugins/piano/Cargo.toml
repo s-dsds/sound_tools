@@ -1,0 +1,35 @@
+[package]
+name = "piano"
+description = "Acoustic piano plugin, from an upright to a small grand: felt hammers, coupled strings, soundboard and pedal, all modelled."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[features]
+default = []
+# Standalone editor window for development and screenshots.
+dev = ["ui-kit/snapshot"]
+
+[[bin]]
+name = "piano-dev"
+required-features = ["dev"]
+
+[dependencies]
+ui-kit = { path = "../../crates/ui-kit" }
+piano-engine = { path = "../../crates/piano-engine" }
+dsp-kit = { path = "../../crates/dsp-kit" }
+plugin-kit = { path = "../../crates/plugin-kit", features = ["gui"] }
+clack-plugin = { workspace = true }
+clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "note-ports", "gui"] }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+# A host that lists and loads sounds.
+plugin-host = { path = "../../crates/plugin-host" }
+clack-host = { version = "0.2.0", default-features = false, features = ["clack-plugin"] }
+clack-extensions = { workspace = true, features = ["clack-host"] }
+x11rb = "0.13.2"
