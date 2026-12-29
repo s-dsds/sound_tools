@@ -104,6 +104,8 @@ pub struct Engine {
     keys: [(u8, f32); 128],
     down: usize,
     count: u64,
+    /// Steps since the beginning, silent ones too.
+    clock: u64,
     /// Wheel (-1..=1), modulation, channel pressure, expression pedal.
     wheel: f32,
     modulation: f32,
@@ -168,6 +170,7 @@ impl Engine {
             keys: [(0, 0.0); 128],
             down: 0,
             count: 0,
+            clock: 0,
             wheel: 0.0,
             modulation: 0.0,
             pressure: 0.0,
@@ -231,6 +234,7 @@ impl Engine {
         let (lead, values) = (self.now, self.values);
         for (i, seat) in self.seats.iter_mut().enumerate().filter(|(_, s)| s.held) {
             seat.held = false;
+            seat.player.clock = self.clock;
             seat.player.cue(Cue::Stop, &Style::read(&values, i / SEATS), &lead);
         }
     }
@@ -294,7 +298,7 @@ impl Engine {
             seat.player.reset((i % SEATS) as u32);
             (seat.held, seat.cut, seat.fade, seat.gains, seat.stamp) = (false, false, 1.0, None, 0);
         }
-        (self.due, self.down, self.count) = (0, 0, 0);
+        (self.due, self.down, self.count, self.clock) = (0, 0, 0, 0);
         self.touch = [(Touch::default(), 0.0); 128];
         (self.wheel, self.modulation, self.pressure, self.pedal) = (0.0, 0.0, 0.0, 1.0);
         self.used = STEP;
@@ -309,6 +313,7 @@ impl Engine {
         let mut done = 0;
         while done < frames {
             if self.used == STEP {
+                self.clock += 1;
                 if !self.asleep {
                     self.step();
                 }
@@ -364,7 +369,7 @@ impl Engine {
     fn deal(&mut self) {
         let mut i = 0;
         let goal = Lead::read(&self.values);
-        (self.now.voicing, self.now.solo) = (goal.voicing, goal.solo);
+        (self.now.voicing, self.now.solo, self.now.make, self.now.seat) = (goal.voicing, goal.solo, goal.make, goal.seat);
         while i < self.due {
             match self.waiting[i] {
                 Event::Off { key } => self.stop(key),
@@ -404,8 +409,9 @@ impl Engine {
         let busy = |who: usize| self.seats[seat_number(who, 0)..seat_number(who, SEATS)].iter().filter(|s| s.held).count();
         let values = &self.values;
         let playing = [TRUMPET, SAX, TROMBONE].into_iter().filter(|who| Style::read(values, *who).on);
+        let make = self.now.make;
         let reach = |who: usize| {
-            let what = instrument::of(who);
+            let what = instrument::made(who, make);
             let sounding = i32::from(key) + 12 * Style::read(values, who).octave;
             !(i32::from(what.low)..=i32::from(what.high)).contains(&sounding)
         };
@@ -416,7 +422,7 @@ impl Engine {
 
     /// The key a player sounds for a key of the host.
     fn sounding(&self, who: usize, key: u8) -> u8 {
-        let what = instrument::of(who);
+        let what = instrument::made(who, self.now.make);
         let style = Style::read(&self.values, who);
         let key = i32::from(key) + self.now.voicing.offsets()[who] + 12 * style.octave;
         fold(key, i32::from(what.low), i32::from(what.high)) as u8
@@ -453,6 +459,7 @@ impl Engine {
         }
         (seat.key, seat.held, seat.sounds, seat.stamp) = (key, true, sounds, self.count);
         (seat.cut, seat.fade) = (false, 1.0);
+        seat.player.clock = self.clock;
         seat.player.cue(Cue::Start { key: sounds, velocity, how }, &style, &self.now);
     }
 
@@ -475,6 +482,7 @@ impl Engine {
         self.count += 1;
         let seat = &mut self.seats[i];
         (seat.key, seat.sounds, seat.stamp) = (key, sounds, self.count);
+        seat.player.clock = self.clock;
         seat.player.cue(Cue::Slur { key: sounds, velocity }, &style, &self.now);
     }
 
@@ -492,6 +500,7 @@ impl Engine {
                     let style = Style::read(&self.values, i / SEATS);
                     let seat = &mut self.seats[i];
                     seat.held = false;
+                    seat.player.clock = self.clock;
                     seat.player.cue(Cue::Stop, &style, &self.now);
                 }
             }

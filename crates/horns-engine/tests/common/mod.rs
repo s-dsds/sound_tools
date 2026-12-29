@@ -62,3 +62,26 @@ pub fn run(e: &mut Engine, seconds: f64) -> [Vec<f32>; 2] {
 pub fn playing(patch: &Patch) -> Engine {
     engine(patch, SR)
 }
+
+/// The instruments of the clean player: name, player, size of the saxophone, lowest and highest key.
+pub const CLEAN: [(&str, usize, &str, u8, u8); 5] = [
+    ("trumpet", 0, "Tenor", 52, 82),
+    ("trombone", 1, "Tenor", 40, 74),
+    ("tenor", 2, "Tenor", 44, 76),
+    ("alto", 2, "Alto", 49, 81),
+    ("baritone", 2, "Baritone", 36, 69),
+];
+
+/// One of them alone, still and without breath.
+pub fn clean(n: usize) -> Patch {
+    let (_, who, size, ..) = CLEAN[n];
+    alone(who).pick("breath_tone", "Clean").pick("sax_reed", "Open").pick("sax_size", size)
+}
+
+/// When a note is there: the middle of the first stretch, a period or 4 ms long, that is half as
+/// strong as the held note, in seconds.
+pub fn there(x: &[f32], key: u8, held: f64) -> f64 {
+    let size = ((1.0 / hz(f64::from(key))).max(0.004) * SR) as usize;
+    let at = (0..x.len() - size).step_by(48).find(|at| rms(&x[*at..at + size]) > 0.5 * held).unwrap();
+    (at + size / 2) as f64 / SR
+}
