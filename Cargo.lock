@@ -294,6 +294,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "drummer"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-host",
+ "clack-plugin",
+ "clap-sys",
+ "drummer-engine",
+ "dsp-kit",
+ "plugin-host",
+ "plugin-kit",
+ "serde_json",
+ "ui-kit",
+ "x11rb",
+]
+
+[[package]]
+name = "drummer-engine"
+version = "0.1.0"
+dependencies = [
+ "amp-kit",
+ "drum-synth",
+ "dsp-kit",
+ "serde_json",
+]
+
+[[package]]
 name = "dsp-kit"
 version = "0.1.0"
 
@@ -633,6 +660,7 @@ dependencies = [
 name = "hum-ops"
 version = "0.1.0"
 dependencies = [
+ "drummer",
  "dubwise",
  "hum-engine",
  "hum-link",
