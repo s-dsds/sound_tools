@@ -55,6 +55,27 @@ fn an_existing_pattern_can_get_another_length_and_other_rows_in_a_beat() {
 }
 
 #[test]
+fn a_line_says_what_it_emptied_behind_its_marks_and_how_to_keep_it() {
+    let mut bench = Bench::small();
+    let whole = "line Bass step=1  D-3 F-3 A-3 C-4";
+    let (answer, _) = bench.change("pattern_write", json!({"pattern": "Long", "rows": 32, "text": whole}));
+    assert!(!answer.contains("Emptied"), "a new pattern had nothing: {answer}");
+    let once = |to: &str| json!({"pattern": "Copy", "from": "Long", "text": format!("line Bass step=1 at=04 {to} once  E-3 E-3")});
+    let (answer, song) = bench.change("pattern_write", once(""));
+    assert_eq!(song.patterns.last().unwrap().note_count(), 6, "documented: up to the pattern's end");
+    assert!(answer.contains(" Emptied 26 cells: Bass 06-1F. A line says all of its column from at= on"), "{answer}");
+    let (answer, song) = bench.change("pattern_write", once("to=06"));
+    assert!(!answer.contains("Emptied"), "{answer}");
+    assert_eq!(song.patterns.last().unwrap().note_count(), 32);
+    // Rows of a grid touch nothing else.
+    let (answer, song) = bench.change("pattern_write", json!({"pattern": "Copy", "text": "row: Bass\n0E: D-3"}));
+    assert!(!answer.contains("Emptied") && song.patterns.last().unwrap().note_count() == 32, "{answer}");
+    // A line from the top is a new line, and says only what went.
+    let (answer, _) = bench.change("pattern_write", json!({"pattern": "Copy", "text": "line Bass step=4  D-3"}));
+    assert!(answer.contains(" Emptied 24 cells: Bass 01-1F.") && !answer.contains("A line says"), "{answer}");
+}
+
+#[test]
 fn replacing_empties_the_named_columns_only() {
     let mut bench = Bench::small();
     let (_, song) = bench.change("pattern_write", json!({"pattern": "Beat", "mode": "replace", "text": "row: Drums\n02: C-3"}));

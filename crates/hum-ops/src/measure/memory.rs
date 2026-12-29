@@ -2,7 +2,7 @@
 //! takes a render.
 
 use super::Report;
-use hum_link::Point;
+use hum_link::{Point, RunUp};
 use hum_song::{ClipContent, ParamTarget, PatternId, SampleId, Song, MASTER_TEMPO};
 use std::sync::Arc;
 
@@ -17,6 +17,7 @@ pub struct Question {
     from: f64,
     to: f64,
     tail: f64,
+    run_up: RunUp,
 }
 
 #[derive(Default)]
@@ -59,7 +60,12 @@ impl Question {
             }
         }
         song.next_id = 0;
-        Self { song, point, pattern, from, to, tail }
+        Self { song, point, pattern, from, to, tail, run_up: RunUp::None }
+    }
+
+    /// How the song gets to the start decides what sounds there.
+    pub fn after(self, run_up: RunUp) -> Self {
+        Self { run_up, ..self }
     }
 }
 

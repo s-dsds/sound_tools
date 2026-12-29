@@ -8,8 +8,8 @@ use crate::rack::{How, Rack, MAX_FRAMES};
 use crate::wiring;
 use crate::world::World;
 use hum_graph::{Tap, TapPoint};
-use hum_link::{Happened, Point, Render, Rendered};
-use hum_song::{CableKind, Clip, ClipContent, ClipId, Lane, LaneId, Song};
+use hum_link::{Happened, Point, Render, Rendered, RunUp};
+use hum_song::{CableKind, Clip, ClipContent, ClipId, Lane, LaneId, MachineId, Song};
 use hum_tape::Reading;
 use sample_kit::marks::Marks;
 use sample_kit::sample::SampleData;
@@ -17,11 +17,17 @@ use sample_kit::wav::{self, WavFormat};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+/// A peak from which on an output counts as one that sounds: -60 dB.
+const SOUNDS: f32 = 1e-3;
 const GIVEN_UP: &str = "the rendering was given up";
 /// As long as the loader takes in a file; more would not fit in memory beside everything else.
 const LONGEST: f64 = 4.0 * 3600.0;
 /// The longest that a plugin may take to load what it plays.
 const LOADING: Duration = Duration::from_secs(20);
+/// Seconds that a render plays before a start in the middle of a song, so that rooms, echoes and compressors are where they
+/// would be; more if a note is held there that began earlier, but not more than the second.
+const RUN_UP: f64 = 8.0;
+const LONGEST_RUN_UP: f64 = 30.0;
 /// Between two calls of `progress`.
 const REPORT_EVERY: Duration = Duration::from_millis(30);
 /// Blocks between two rounds of what the main thread has to do.
@@ -81,6 +87,7 @@ pub(crate) fn render(what: &Render, world: &mut World, progress: &mut dyn FnMut(
         world.news.push(Happened::Message("a plugin was still busy loading when the rendering began".to_owned()));
     }
     let sound = play(what, &mut rack, &mut playback, world, &mut progress);
+    let leads_nowhere = leads_nowhere(&what.song, &mut rack);
     rack.dismantle(playback, world);
     world.windows = windows;
     let heard = std::mem::replace(&mut world.news, news);
@@ -93,7 +100,7 @@ pub(crate) fn render(what: &Render, world: &mut World, progress: &mut dyn FnMut(
             world.news.push(happened);
         }
     }
-    let (left, right) = sound?;
+    let (began, left, right) = sound?;
     let peak = left.iter().chain(&right).fold(0.0f32, |peak, sample| peak.max(sample.abs()));
     let mut meter = Meter::new(rate);
     meter.feed(&left, &right);
@@ -108,7 +115,19 @@ pub(crate) fn render(what: &Render, world: &mut World, progress: &mut dyn FnMut(
     }
     progress.say(1.0)?;
     let sound = what.keep.then(|| Arc::new(SampleData::new(channels, rate)));
-    Ok(Rendered { sound, file: what.file.clone(), frames, sample_rate: what.sample_rate, peak, loudness: meter.integrated() })
+    Ok(Rendered { began, leads_nowhere, sound, file: what.file.clone(), frames, sample_rate: what.sample_rate, peak, loudness: meter.integrated() })
+}
+
+/// The outputs that sounded since they were last asked, and have no cable though another one of their machine has.
+fn leads_nowhere(song: &Song, rack: &mut Rack) -> Vec<(MachineId, u16, f32)> {
+    let mut found = Vec::new();
+    for (machine, port) in song.outputs_without_cable() {
+        let peak = rack.remote().output_peak(wiring::node(machine), port).map_or(0.0, |[left, right]| left.max(right));
+        if peak > SOUNDS {
+            found.push((machine, port, peak));
+        }
+    }
+    found
 }
 
 /// Whether the song has this point.
@@ -159,7 +178,7 @@ fn song_to_play(what: &Render) -> Result<Song, String> {
 
 fn play(
     what: &Render, rack: &mut Rack, playback: &mut Playback, world: &mut World, progress: &mut Progress,
-) -> Result<(Vec<f32>, Vec<f32>), String> {
+) -> Result<(f64, Vec<f32>, Vec<f32>), String> {
     // Plugins may want this and that before they are ready, such as a restart, which takes a few steps.
     for _ in 0..8 {
         playback.process(&mut [], &mut []);
@@ -176,12 +195,35 @@ fn play(
     }
     // What is heard first is as late as the plugins on the way are. The file begins where the song does.
     let late = rack.latency(what.point) as usize;
-    rack.play_song(what.from);
+    let began = match what.run_up {
+        RunUp::Short if what.from > 0.0 => rack.arrival(what.from).run_up(RUN_UP, LONGEST_RUN_UP).min(what.from),
+        RunUp::From(beat) if beat < what.from => beat.max(0.0),
+        _ => what.from,
+    };
+    match what.run_up {
+        RunUp::None => rack.play_song(began),
+        _ => rack.play_song_as_from_its_start(began),
+    };
     let most = (LONGEST * playback.sample_rate()) as usize;
     let share_of_song = {
-        let song = (what.to - what.from) * 60.0 / rack.tempo().max(1.0);
+        let song = (what.to - began) * 60.0 / rack.tempo().max(1.0);
         song / (song + what.tail)
     };
+    // The way to the start is played like the rest and not kept. What the plugins on the way hold back of it is taken
+    // off at the end, as it is where the song starts.
+    for blocks in (1..).take_while(|_| began < what.from) {
+        let made = tape.take(|left, right| playback.process_until(what.from, left, right));
+        tape.forget();
+        if made < MAX_FRAMES {
+            break;
+        }
+        if blocks % TEND_EVERY == 0 {
+            rack.tend(world);
+        }
+        progress.at(share_of_song * (playback.transport().position_beats - began) / (what.to - began))?;
+    }
+    // What sounded on the way does not count.
+    leads_nowhere(&what.song, rack);
     for blocks in 1.. {
         let made = tape.take(|left, right| playback.process_until(what.to, left, right));
         if made < MAX_FRAMES {
@@ -194,7 +236,7 @@ fn play(
             rack.tend(world);
         }
         let beat = playback.transport().position_beats;
-        progress.at(share_of_song * (beat - what.from) / (what.to - what.from))?;
+        progress.at(share_of_song * (beat - began) / (what.to - began))?;
     }
     rack.order(Order::Stop);
     let tail = (what.tail * playback.sample_rate()).round() as usize + late;
@@ -217,10 +259,15 @@ fn play(
     for side in [&mut tape.left, &mut tape.right] {
         side.drain(..late.min(side.len()));
     }
-    Ok((tape.left, tape.right))
+    Ok((began, tape.left, tape.right))
 }
 
 impl Tape {
+    fn forget(&mut self) {
+        self.left.clear();
+        self.right.clear();
+    }
+
     /// Makes room for a block, has it filled and keeps as much as was made.
     fn take(&mut self, make: impl FnOnce(&mut [f32], &mut [f32]) -> usize) -> usize {
         let start = self.left.len();

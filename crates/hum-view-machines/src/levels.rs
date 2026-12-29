@@ -8,6 +8,8 @@ use std::collections::HashMap;
 const BOTTOM: f32 = -54.0;
 /// How fast a bar falls, in dB a second.
 const FALL: f32 = 30.0;
+/// From here on an output counts as one that sounds: -60 dB, as in a render.
+const SOUNDS: f32 = 1e-3;
 /// How long a cable stays bright after a note, in seconds.
 const GLOW: f32 = 0.35;
 
@@ -18,6 +20,9 @@ pub struct Levels {
     cables: HashMap<CableId, f32>,
     /// The key that passed a note cable last.
     keys: HashMap<CableId, u8>,
+    /// Outputs that sounded though no cable leads from them, while one leads from another output of the machine. They stay
+    /// until they have one: the hit that was lost is over when somebody looks.
+    lost: Vec<(MachineId, u16)>,
     /// The notes that passed the cable that is looked at.
     pub notes: Vec<NoteSeen>,
     seen: Vec<NoteSeen>,
@@ -35,6 +40,11 @@ impl Levels {
 
     pub fn key(&self, id: CableId) -> Option<u8> {
         self.keys.get(&id).copied()
+    }
+
+    /// The first output of a machine whose sound goes nowhere.
+    pub fn lost(&self, id: MachineId) -> Option<u16> {
+        self.lost.iter().filter(|(machine, _)| *machine == id).map(|(_, port)| *port).min()
     }
 
     /// Asks the engine for everything once. `watched` is the note cable whose notes are kept.
@@ -81,13 +91,24 @@ impl Levels {
                 }
             }
         }
+        let open = song.outputs_without_cable();
+        self.lost.retain(|output| open.contains(output));
         for machine in &song.machines {
             let level = if machine.kind == MachineKind::Master {
                 let volume = machine.params.iter().find(|p| p.id == MASTER_VOLUME).map_or(1.0, |p| p.value as f32);
                 left.max(right).sqrt() * volume
             } else {
                 let ports = 0..machine.ports.audio_out.len().min(usize::from(u16::MAX)) as u16;
-                ports.map(|port| link.level(Point::Machine { machine: machine.id, port })).fold(0.0, |all, (l, r)| l.max(r).max(all))
+                let mut loudest = 0.0f32;
+                for port in ports {
+                    let (l, r) = link.level(Point::Machine { machine: machine.id, port });
+                    let output = (machine.id, port);
+                    if l.max(r) > SOUNDS && open.contains(&output) && !self.lost.contains(&output) {
+                        self.lost.push(output);
+                    }
+                    loudest = loudest.max(l).max(r);
+                }
+                loudest
             };
             fall(self.machines.entry(machine.id).or_default(), scale(level), FALL / -BOTTOM);
         }
@@ -133,6 +154,34 @@ mod tests {
         levels.listen(&song, &mut fake, None, 2.5);
         levels.listen(&song, &mut fake, None, 3.5);
         assert_eq!(levels.cable(cable), 0.0);
+    }
+
+    #[test]
+    fn an_output_that_sounds_without_a_cable_is_kept_until_it_has_one() {
+        let mut b = hum_song::Builder::new("Kit", 120.0);
+        let kit = b.synth("Kit", &[]);
+        let master = b.song.master_id();
+        let mut song = b.song.clone();
+        song.machine_mut(kit).unwrap().ports.audio_out = ["Main", "Out 2", "Out 3"].map(String::from).to_vec();
+        let (mut fake, mut levels) = (Fake::new(), Levels::default());
+        let at = |port| Point::Machine { machine: kit, port };
+        fake.levels.insert(at(0), (0.5, 0.5));
+        levels.listen(&song, &mut fake, None, 0.0);
+        assert_eq!(levels.lost(kit), None);
+        fake.levels.insert(at(2), (0.0, 0.1));
+        levels.listen(&song, &mut fake, None, 1.0);
+        fake.levels.clear();
+        levels.listen(&song, &mut fake, None, 9.0);
+        assert_eq!(levels.lost(kit), Some(2));
+        song.connect_audio((kit, 2), (master, 0)).unwrap();
+        levels.listen(&song, &mut fake, None, 10.0);
+        assert_eq!(levels.lost(kit), None);
+        // A machine that leads nowhere at all is no slip of the hand, and looks like it.
+        let cables: Vec<_> = song.cables.iter().map(|cable| cable.id).collect();
+        cables.into_iter().for_each(|cable| _ = song.disconnect(cable));
+        fake.levels.insert(at(2), (0.0, 0.1));
+        levels.listen(&song, &mut fake, None, 11.0);
+        assert_eq!(levels.lost(kit), None);
     }
 
     #[test]

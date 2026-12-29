@@ -131,8 +131,8 @@ fn a_recording_holds_what_passed_the_point_from_the_beat_on_that_is_told() {
     let read = sample_kit::loader::load(&file).unwrap();
     assert_eq!((read.sample_rate(), read.frames()), (f64::from(RATE), 30_000 - late));
     assert_same(&[read.channels()[0].clone(), read.channels()[1].clone()], &[left[late..].to_vec(), right[late..].to_vec()]);
-    // The sixth row, in the file: three rows after the one it begins with.
-    assert_eq!(onsets(&read.channels()[0]), [3 * 6_000]);
+    // The first note is still held where the file begins. The sixth row is three rows after that.
+    assert_eq!(onsets(&read.channels()[0]), [0, 3 * 6_000]);
     // By hand, while the song stands still.
     engine.stop();
     let level = ParamTarget { machine: gate, param: GAIN };

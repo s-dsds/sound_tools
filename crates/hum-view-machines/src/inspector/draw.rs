@@ -82,7 +82,15 @@ impl MachinesView {
                 sounds = self.panel.sounds.as_ref().map_or(0, |(_, sounds)| sounds.len());
             }
         }
-        lines(ctx.song(), selected, sounds, editor)
+        let mut lines = lines(ctx.song(), selected, sounds, editor);
+        if let Selected::Machine(id) = selected {
+            let name = |port: u16| Some(ctx.song().machine(id)?.ports.audio_out.get(usize::from(port))?.clone());
+            if let Some(output) = self.levels.lost(id).and_then(name) {
+                let at = lines.iter().position(|line| matches!(line, Line::Fact("Ports", _))).map_or(0, |at| at + 1);
+                lines.insert(at, Line::Fact("Lost", format!("{output} sounds without a cable")));
+            }
+        }
+        lines
     }
 
     pub(crate) fn draw_panel(&mut self, ctx: &mut Ctx, screen: &mut Screen, area: Cells, selected: Selected) {

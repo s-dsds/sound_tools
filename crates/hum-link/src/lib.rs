@@ -10,7 +10,7 @@ mod fake;
 mod types;
 
 pub use fake::Fake;
-pub use types::{Happened, NoteSeen, Output, Play, PluginChoice, Point, Recorded, Render, Rendered, Source, Status, Template};
+pub use types::{Happened, NoteSeen, Output, Play, PluginChoice, Point, Recorded, Render, Rendered, RunUp, Source, Status, Template};
 
 use hum_song::{CableId, MachineId, ParamTarget, SampleId, Song};
 use sample_kit::sample::{Peaks, SampleData};

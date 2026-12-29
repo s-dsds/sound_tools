@@ -204,6 +204,16 @@ impl Playback {
                     self.inbox.give_back(Worn::Late(waiting));
                 }
                 Order::PlaySong { from } => self.player.play_song_from(from),
+                Order::Arrive { mut arrival, seeking } => {
+                    // A song that stands still, or waits behind a pattern, is only moved.
+                    let plays = self.player.is_playing() && self.player.audition().is_none();
+                    match seeking && !plays {
+                        true => self.player.seek(arrival.beat()),
+                        false if self.player.arrive(&mut arrival, &mut machines) => {}
+                        false => self.player.play_song_from(arrival.beat()),
+                    }
+                    self.inbox.give_back(Worn::Arrival(arrival));
+                }
                 Order::PlayPattern { pattern, from_row, looped } => _ = self.player.play_pattern(pattern, from_row, looped),
                 Order::Stop => self.player.stop(&mut machines),
                 Order::Seek(beat) => self.player.seek(beat),

@@ -2,6 +2,7 @@
 
 use super::args::{change, changes, Args, Done};
 use super::read::length_in_words;
+use crate::measure::held_too_long;
 use crate::text::find::{self, lane_name, machine_name};
 use crate::text::names::{list, short, unquote, without_comment, words};
 use crate::text::pattern::{lines, Line};
@@ -109,7 +110,8 @@ fn run_write(ws: &mut Workspace, value: &Value) -> Result<Reply, String> {
         return Err("at goes with mode=insert, and insert needs it: at=b17. In other modes write the time in the text: at b17 Beat x4.".into());
     }
     change(ws, &args, "Write the sequence", |ws| {
-        ws.edit_linked("Sequence", |song, mut link| {
+        let mut written = Vec::new();
+        let mut done = ws.edit_linked("Sequence", |song, mut link| {
             let mut lanes = read_lanes(&text)?;
             let at = at.as_deref().map(|at| read_time(song, at)).transpose()?;
             for name in &remove {
@@ -146,8 +148,14 @@ fn run_write(ws: &mut Workspace, value: &Value) -> Result<Reply, String> {
             let wrote = if names.is_empty() { String::new() } else { format!("Wrote {}.", list(&names)) };
             let what = format!("{wrote}{gone} The song is now {} long.", length_in_words(song));
             let state = song.lanes.iter().filter(|lane| ids.contains(&lane.id)).map(|lane| show_lane(song, &mut link, lane, LanePart::Clips));
-            Ok(Done { what: what.trim_start().to_owned(), warnings, state: state.collect::<Vec<_>>().join("\n") })
-        })
+            let state = state.collect::<Vec<_>>().join("\n");
+            written = ids;
+            Ok(Done { what: what.trim_start().to_owned(), warnings, state })
+        })?;
+        let song = ws.song().clone();
+        let ours: Vec<_> = song.lanes.iter().filter(|lane| written.contains(&lane.id)).flat_map(|lane| &lane.clips).map(|clip| clip.id).collect();
+        done.warnings.extend(held_too_long(ws, &song, (0.0, f64::INFINITY), |one| ours.contains(&one.clip)));
+        Ok(done)
     })
 }
 

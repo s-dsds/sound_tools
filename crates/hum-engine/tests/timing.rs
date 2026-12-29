@@ -4,7 +4,7 @@ mod common;
 
 use common::*;
 use hum_engine::Engine;
-use hum_link::{Link, Play, Render};
+use hum_link::{Link, Play, Render, RunUp};
 use hum_song::{Builder, EnvTarget, MachineKind, NoteRule, ParamTarget, Point, Shape, TrackSpec, MASTER_TEMPO};
 use std::sync::Arc;
 
@@ -124,9 +124,11 @@ fn a_loop_goes_round_without_a_gap() {
     engine.play(Play::Song { from: 1.0 });
     let [left, _] = pull(&mut engine, 48_000 * 6, &[512, 100, 7]);
     // Rows 7 and 15 of 16, with the first four gone; each round takes twelve rows. The one at row 15 sounds on
-    // until the loop starts again, where its note ends.
+    // until the loop starts again, where its note ends. Counted as from the start of the song: beat 1 is a part of a frame
+    // before the first one that is heard.
+    let start = frame_of(1.0, 97.3, 48_000.0);
     let expected: Vec<usize> = (0..)
-        .flat_map(|round| [3, 11].map(|row| frame_of(f64::from(12 * round + row) / 4.0, 97.3, 48_000.0)))
+        .flat_map(|round| [7, 15].map(|row| frame_of(f64::from(12 * round + row) / 4.0, 97.3, 48_000.0) - start))
         .take_while(|frame| *frame < left.len())
         .collect();
     assert!(expected.len() > 5);
@@ -290,4 +292,69 @@ fn a_late_machine_goes_round_a_loop_with_the_sound() {
     engine.play(Play::Song { from: 0.0 });
     let [left, _] = pull(&mut engine, 150_000, &[480, 1000]);
     assert_beats(&left, |frame| (frame % 36_000) as f64 / 24_000.0);
+}
+
+/// A note of two beats and one of five, at 60 beats a minute, in sixteen patterns of a bar.
+fn long_song(engine: &mut Engine) -> Arc<hum_song::Song> {
+    let mut b = Builder::new("Long", 60.0);
+    let gate = add_gate(engine, &mut b, "Gate");
+    let number = b.instrument(gate);
+    let short = b.pattern("Short", 16, &[TrackSpec::notes("Gate", number, 1)], "00: C-4 .. 7F \n 08: ===");
+    let long = b.pattern("Long", 32, &[TrackSpec::notes("Gate", number, 1)], "00: C-4 .. 40 \n 14: === \n 18: D-4 .. 7F");
+    for (pattern, bar) in [(short, 0), (long, 1), (short, 3), (long, 4), (short, 6)] {
+        b.play(pattern, f64::from(bar) * 4.0);
+    }
+    Arc::new(b.build())
+}
+
+#[test]
+fn a_render_from_the_middle_with_a_run_up_is_a_piece_of_the_whole_one_and_a_note_that_is_held_there_sounds() {
+    let mut engine = engine();
+    let song = long_song(&mut engine);
+    let whole = hear(&mut engine, &everything(&song));
+    for from in [1.0, 5.0, 6.5, 9.0, 17.25, 21.0] {
+        for run_up in [RunUp::Short, RunUp::From(0.0), RunUp::From(from - 0.5)] {
+            let part = Render { from, run_up, to: 24.0, ..everything(&song) };
+            let rendered = render(&mut engine, &part);
+            let sound = rendered.sound.unwrap();
+            let expected = &whole[0][(from * 48_000.0) as usize..24 * 48_000];
+            assert_eq!(sound.channels()[0].len(), expected.len());
+            assert!(sound.channels()[0] == expected, "from {from} with {run_up:?}, begun at {}", rendered.began);
+        }
+    }
+    // Eight seconds, at the start of a bar.
+    let began = |engine: &mut Engine, from| render(engine, &Render { from, run_up: RunUp::Short, to: 24.0, ..everything(&song) }).began;
+    assert_eq!([5.0, 13.0, 22.0].map(|from| began(&mut engine, from)), [0.0, 4.0, 12.0]);
+    let [cold, _] = hear(&mut engine, &Render { from: 5.0, ..everything(&song) });
+    assert_eq!(onsets(&cold)[0], 48_000 * 5, "without one the held note is missing");
+}
+
+#[test]
+fn late_plugins_and_a_tempo_that_changes_do_not_move_what_comes_after_a_run_up() {
+    let mut engine = engine();
+    let song = beat_song(&mut engine, 3);
+    for (from, frame) in [(1.0, 24_000), (3.0, 48_000 + 19_200)] {
+        for run_up in [RunUp::Short, RunUp::From(0.0), RunUp::From(from - 0.7)] {
+            let [part, _] = hear(&mut engine, &Render { from, run_up, to: 3.5, ..everything(&song) });
+            assert_beats(&part, |at| beat_at(at + frame));
+        }
+    }
+}
+
+#[test]
+fn a_song_that_is_played_from_the_middle_has_the_notes_that_are_held_there() {
+    let mut engine = engine();
+    let song = long_song(&mut engine);
+    engine.set_song(&song);
+    let whole = hear(&mut engine, &everything(&song));
+    let same = |engine: &mut Engine, from: f64| {
+        let [left, _] = pull(engine, 48_000 * 4, &[512, 100]);
+        assert!(left == whole[0][(from * 48_000.0) as usize..][..48_000 * 4], "from {from}");
+    };
+    engine.play(Play::Song { from: 6.5 });
+    same(&mut engine, 6.5);
+    // And when it plays and is moved.
+    engine.seek(17.0);
+    same(&mut engine, 17.0);
+    assert_eq!(news(&mut engine), []);
 }

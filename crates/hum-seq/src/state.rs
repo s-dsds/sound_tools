@@ -60,7 +60,8 @@ impl Due {
     pub const ALL: Self = Self { strips: i64::MIN, lines: i64::MIN, envelopes: i64::MIN, ends: i64::MIN };
 }
 
-/// All lists have the room they will ever have from the start.
+/// All lists have the room they will ever have from the start. A copy has not: it is for a look ahead.
+#[derive(Clone)]
 pub(crate) struct State {
     pub clock: Clock,
     /// The frame that is played, or is next. Counted from the player's making; it stands still while stopped.
@@ -95,12 +96,12 @@ pub(crate) struct State {
     /// Notes to release at the next frame.
     pub leaving: Vec<Voice>,
     /// Offset parameters that are not at 0.
-    offsets: Vec<ParamTarget>,
+    pub offsets: Vec<ParamTarget>,
     moved: Vec<(usize, f64, u8)>,
     /// What a song starts with; the running tempo is the clock's.
     pub first_tempo: f64,
     pub first_volume: f64,
-    volume: f64,
+    pub volume: f64,
     /// To be sent at the next frame.
     pub owed_tempo: Option<f64>,
     pub owed_volume: Option<f64>,
