@@ -24,6 +24,7 @@ pads = { path = "../../plugins/pads" }
 dubwise = { path = "../../plugins/dubwise" }
 raver = { path = "../../plugins/raver" }
 drummer = { path = "../../plugins/drummer" }
+percussion = { path = "../../plugins/percussion" }
 finish = { path = "../../plugins/finish" }
 stomp = { path = "../../plugins/stomp" }
 
@@ -55,4 +56,8 @@ crate-type = ["cdylib"]
 
 [[example]]
 name = "real-stomp"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "real-percussion"
 crate-type = ["cdylib"]

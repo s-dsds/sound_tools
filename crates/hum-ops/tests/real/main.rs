@@ -4,5 +4,6 @@
 mod chain;
 mod common;
 mod drummer;
+mod percussion;
 mod finish;
 mod kick;
