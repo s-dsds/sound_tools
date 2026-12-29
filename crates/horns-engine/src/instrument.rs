@@ -1,4 +1,4 @@
-//! The three instruments: what they are built of and how a breath reaches them.
+//! The instruments: what they are built of and how a breath reaches them.
 //!
 //! The figures of the tubes were found by search around the measured ones, for models that speak
 //! at once and hold every note of their range at every pressure. All brass notes sound on the
@@ -19,6 +19,12 @@ impl Span {
     #[inline]
     pub fn at(self, breath: f64) -> f64 {
         self.0 * (self.1 / self.0).powf(breath)
+    }
+
+    /// The same where there may be nothing at all.
+    #[inline]
+    pub fn or_none(self, breath: f64) -> f64 {
+        if self.0 > 0.0 { self.at(breath) } else { 0.0 }
     }
 }
 
@@ -44,6 +50,11 @@ pub enum Body {
         open: Span,
         reed_hz: Span,
         walls_hz: Span,
+        /// Semitones its notes lie above a tenor's.
+        shift: f64,
+        /// How much earlier a wave of pressure 1 leaves the horn, in seconds: more in a loud note,
+        /// whose real pressure is higher than the model's. 0 in the first one.
+        steep: Span,
     },
 }
 
@@ -68,11 +79,51 @@ pub struct Instrument {
     pub stairs: f64,
     /// Its tuning table.
     pub tuning: &'static [tuning::Row],
+    /// Mean level of its notes in dB at breaths 0, 1/4, 1/2, 3/4 and 1, as the model gives it.
+    pub speaks_db: [f32; tuning::BREATHS],
+    /// Where the noise of its breath lies.
+    pub breath_hz: f64,
+    /// What becomes of the tone behind the model; None: nothing.
+    pub voice: Option<Voice>,
 }
 
-const TRUMPET_LIPS: Lips = Lips { q: 11.9, pull: 9.24 };
+/// What of the tone is made behind the model: a shelf that rises with the breath, two bands where
+/// every note is stronger, and an end to the top.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Voice {
+    /// A wave front in air is never quite steep: friction and the way to the listener take the
+    /// top. From here on 12 dB per octave go.
+    pub top_hz: f64,
+    /// Turning point, and how much there is above it in dB, from soft to loud.
+    pub shelf_hz: f64,
+    pub shelf_db: (f32, f32),
+    /// Middle, sharpness and height in dB.
+    pub formants: [(f64, f64, f32); 2],
+}
 
-static INSTRUMENTS: [Instrument; PLAYERS] = {
+const PLAIN: Voice = Voice { top_hz: 6000.0, shelf_hz: 1000.0, shelf_db: (0.0, 0.0), formants: [(1000.0, 1.0, 0.0); 2] };
+
+/// How the instruments are built, as the section's parameters say.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Make {
+    /// Lips that touch gently, and noise that is breath.
+    pub clean: bool,
+    /// The open saxophone, and which one of [`SIZES`].
+    pub open: bool,
+    pub size: usize,
+}
+
+/// Tenor, alto, baritone.
+pub const SIZES: usize = 3;
+
+/// About the same for every saxophone.
+const SAX_SPEAKS: [f32; tuning::BREATHS] = [-19.1, -17.3, -15.8, -14.7, -14.2];
+
+const TRUMPET_LIPS: Lips = Lips { q: 11.9, pull: 9.24, give: 0.0 };
+/// The same without the noise of touching.
+const CLEAN_LIPS: Lips = Lips { give: 0.6, ..TRUMPET_LIPS };
+
+const INSTRUMENTS: [Instrument; PLAYERS] = {
     let trumpet = Instrument {
         low: 52,
         high: 82,
@@ -90,6 +141,9 @@ static INSTRUMENTS: [Instrument; PLAYERS] = {
         size: 1.0,
         stairs: 0.7,
         tuning: &tuning::TRUMPET,
+        speaks_db: [-33.5, -25.6, -20.1, -14.8, -10.0],
+        breath_hz: 2600.0,
+        voice: None,
     };
     let trombone = Instrument {
         low: 40,
@@ -108,6 +162,9 @@ static INSTRUMENTS: [Instrument; PLAYERS] = {
         size: 0.55,
         stairs: 0.0,
         tuning: &tuning::TROMBONE,
+        speaks_db: [-26.7, -21.8, -17.4, -13.4, -9.7],
+        breath_hz: 1600.0,
+        voice: None,
     };
     let sax = Instrument {
         low: 44,
@@ -119,6 +176,8 @@ static INSTRUMENTS: [Instrument; PLAYERS] = {
             open: Span(0.9, 1.4),
             reed_hz: Span(1500.0, 2600.0),
             walls_hz: Span(1000.0, 2200.0),
+            shift: 0.0,
+            steep: Span(0.0, 0.0),
         },
         mouth: Span(0.44, 0.64),
         gentle: Span(1.0, 1.0),
@@ -127,6 +186,9 @@ static INSTRUMENTS: [Instrument; PLAYERS] = {
         size: 0.7,
         stairs: 0.8,
         tuning: &tuning::SAX,
+        speaks_db: SAX_SPEAKS,
+        breath_hz: 2200.0,
+        voice: None,
     };
     let mut all = [trumpet; PLAYERS];
     all[TROMBONE] = trombone;
@@ -135,9 +197,72 @@ static INSTRUMENTS: [Instrument; PLAYERS] = {
     all
 };
 
-/// The instrument of player `who`.
+/// Brass whose lips touch gently.
+const fn clean(mut what: Instrument, top_hz: f64, tuning: &'static [tuning::Row], speaks_db: [f32; tuning::BREATHS]) -> Instrument {
+    if let Body::Brass { tube, lip, open, steep, .. } = what.body {
+        what.body = Body::Brass { tube, lips: CLEAN_LIPS, lip, open, steep };
+    }
+    what.tuning = tuning;
+    what.speaks_db = speaks_db;
+    what.voice = Some(Voice { top_hz, ..PLAIN });
+    what
+}
+
+/// A saxophone that opens up: `scale` is how much higher than a tenor's everything in it lies.
+const fn open_sax(low: u8, high: u8, scale: f64, shift: f64, tuning: &'static [tuning::Row]) -> Instrument {
+    Instrument {
+        low,
+        high,
+        body: Body::Reed {
+            cone: Cone { holes_hz: 950.0 * scale, keep: 0.96, tip_hz: 3000.0 * scale },
+            tip_hz: 400.0 * scale,
+            most: if scale < 1.0 { 0.3 } else { 0.28 },
+            open: Span(0.9, 1.4),
+            reed_hz: Span(1550.0 * scale, 3200.0 * scale),
+            walls_hz: Span(1000.0 * scale, 2200.0 * scale),
+            shift,
+            steep: Span(0.1e-3 / scale, 0.6e-3 / scale),
+        },
+        // The voice makes the loud notes louder by itself.
+        reach_db: 12.0,
+        level_db: -5.6,
+        size: 0.7 * scale as f32,
+        tuning,
+        breath_hz: if scale > 1.0 { 3000.0 } else { 2200.0 * scale },
+        voice: Some(Voice {
+            top_hz: if scale > 1.0 { 6800.0 } else { 6000.0 },
+            shelf_hz: 1300.0 * scale,
+            shelf_db: (-4.0, 8.0),
+            formants: [(1250.0 * scale, 1.2, 4.0), (2900.0 * scale, 1.5, 3.0)],
+        }),
+        ..INSTRUMENTS[SAX]
+    }
+}
+
+static BEFORE: [Instrument; PLAYERS] = INSTRUMENTS;
+static CLEAN: [Instrument; 2] = [
+    clean(INSTRUMENTS[TRUMPET], 6000.0, &tuning::TRUMPET_CLEAN, [-33.5, -25.6, -20.1, -14.8, -10.0]),
+    clean(INSTRUMENTS[TROMBONE], 4800.0, &tuning::TROMBONE_CLEAN, [-26.7, -21.8, -17.4, -13.4, -9.7]),
+];
+static OPEN: [Instrument; SIZES] = [
+    open_sax(44, 76, 1.0, 0.0, &tuning::TENOR_OPEN),
+    open_sax(49, 81, 1.4, 5.8, &tuning::ALTO_OPEN),
+    open_sax(36, 69, 0.7, -6.2, &tuning::BARITONE_OPEN),
+];
+
+/// The instrument of player `who` as it was first built.
 pub fn of(who: usize) -> &'static Instrument {
-    &INSTRUMENTS[who]
+    &BEFORE[who]
+}
+
+/// The instrument of player `who`, built as `make` says.
+pub fn made(who: usize, make: Make) -> &'static Instrument {
+    match who {
+        SAX if make.open => &OPEN[make.size.min(SIZES - 1)],
+        SAX => of(SAX),
+        _ if make.clean => &CLEAN[who],
+        _ => of(who),
+    }
 }
 
 /// Share of the horn the missing tip of the cone takes at `hz`.

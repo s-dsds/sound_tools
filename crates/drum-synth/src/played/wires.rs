@@ -35,11 +35,13 @@ pub struct Wires {
     used: usize,
     last: Lanes,
     dt: f32,
+    /// What they were laid on with.
+    made: (f32, f32, f32),
 }
 
 impl Wires {
     pub fn new(sample_rate: f64) -> Self {
-        Self { rows: [Row::default(); ROWS], used: 0, last: [0.0; LANES], dt: (1.0 / sample_rate) as f32 }
+        Self { rows: [Row::default(); ROWS], used: 0, last: [0.0; LANES], dt: (1.0 / sample_rate) as f32, made: (0.0, 0.0, 0.0) }
     }
 
     /// Lays them on the head. `amount` is how many strands, `strainer` how firmly they are pulled,
@@ -47,6 +49,7 @@ impl Wires {
     pub fn start(&mut self, amount: f32, strainer: f32, pitch: f32, rng: &mut Rng) {
         self.used = if amount < 0.02 { 0 } else { ROWS };
         self.last = [0.0; LANES];
+        self.made = (amount, strainer, pitch);
         // All strands together weigh some 7 g; fewer strands, less weight.
         let mass = 0.0079 * amount / (ROWS * LANES) as f32;
         // Metres per second squared with which a strand is pulled back.
@@ -74,6 +77,19 @@ impl Wires {
 
     pub fn on(&self) -> bool {
         self.used > 0
+    }
+
+    /// Whether these are the same wires, pulled up as firmly.
+    pub fn same(&self, other: &Self) -> bool {
+        self.made == other.made
+    }
+
+    /// Lays them on a head that is somewhere else than at rest.
+    pub fn follow(&mut self, head: &Lanes) {
+        self.last = *head;
+        for row in &mut self.rows[..self.used] {
+            row.y = row.y + V(*head);
+        }
     }
 
     /// One frame. `head` is where the lower head is at the eight places (down is positive); what

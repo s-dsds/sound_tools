@@ -53,7 +53,7 @@ impl Editor {
             self.core.release_pointer();
         }
         let ink = Color::hex(0x14161b);
-        let what = instrument::of(self.chosen);
+        let what = instrument::made(self.chosen, self.lead().make);
         for black in [false, true] {
             for key in (FIRST..=LAST).filter(|k| is_black(*k) == black) {
                 let mut rect = key_rect(keys, key);

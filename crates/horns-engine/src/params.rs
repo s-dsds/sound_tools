@@ -75,12 +75,16 @@ impl Articulation {
 pub mod sect {
     use super::*;
     offsets!(
-        ARTICULATION, VOICING, MODE, BREATH, HAND, LOOSENESS, SPREAD, STAB, SWELL_TIME, SWELL_DIP, SLUR, SLIDE, VIBRATO, BEND, TUNE, AIR, VOLUME
+        ARTICULATION, VOICING, MODE, BREATH, HAND, LOOSENESS, SPREAD, STAB, SWELL_TIME, SWELL_DIP, SLUR, SLIDE, VIBRATO, BEND, TUNE, AIR, VOLUME,
+        BREATH_TONE, REED, SIZE, SEAT, SECTION_SPREAD, PHRASING
     );
     /// What the three play for one key; see `crate::voicing`.
     pub const VOICINGS: [&str; 10] =
         ["Unison", "Octaves", "Fifths", "Major", "Minor", "Seventh", "Minor Seventh", "Ninth", "Sixth", "Divide"];
     pub const MODES: [&str; 2] = ["Chords", "Solo"];
+    pub const BREATH_TONES: [&str; 2] = ["As before", "Clean"];
+    pub const REEDS: [&str; 2] = ["As before", "Open"];
+    pub const SIZES: [&str; 3] = ["Tenor", "Alto", "Baritone"];
     pub const SPECS: [Spec; COUNT] = [
         pick("articulation", "Articulation", &Articulation::NAMES, 0, "How the next notes are played. Set it before a note, as often as you like."),
         pick("voicing", "Voicing", &VOICINGS, 0, "What the players make of one key. The key is the top note, for Seventh to Sixth the root. Divide deals a chord out, one key each."),
@@ -99,6 +103,12 @@ pub mod sect {
         lin("tune", "Tune", (-100.0, 100.0, 0.0), "ct", "Cents up or down."),
         pct("air", "Air", 0.35, "Breath and key noise."),
         Spec { key: "volume", name: "Volume", min: -60.0, max: 12.0, default: -9.0, shape: Shape::Linear { decimals: 1, unit: "dB" }, hint: "Loudness. All the way down is silence." },
+        pick("breath_tone", "Breath Tone", &BREATH_TONES, 0, "Clean: breath that follows the tone instead of hiss, and lips and players without jitter. As before: as in the first sounds. Counts from the next note."),
+        pick("sax_reed", "Saxophone Reed", &REEDS, 0, "Open: a saxophone that gets brighter the harder it is blown. As before: the covered one of the first sounds. Counts from the next note."),
+        pick("sax_size", "Saxophone Size", &SIZES, 0, "Which saxophone. Only with the reed Open. Counts from the next note."),
+        steps("seat", "Seat", 0.0, 7.0, 0.0, "Who plays. Give a second section another seat, and it is other people."),
+        pct("section_spread", "Section Spread", 0.0, "How far the players of a section part: tuning, starts, vibrato and falls, on top of Looseness."),
+        pct("phrasing", "Phrasing", 0.0, "In Solo: what a soloist does untold. Long notes swell, vibrato grows, some notes are scooped, short ones tongued by turns."),
     ];
 }
 
@@ -246,6 +256,8 @@ mod tests {
         let row = |i: usize| (table()[i].id, table()[i].key.as_str());
         assert_eq!(row(section(sect::ARTICULATION)), (1000, "articulation"));
         assert_eq!(row(section(sect::VOLUME)), (1016, "volume"));
+        assert_eq!(row(section(sect::BREATH_TONE)), (1017, "breath_tone"));
+        assert_eq!(row(section(sect::PHRASING)), (1022, "phrasing"));
         assert_eq!(row(player(TRUMPET, play::ON)), (2000, "trumpet_on"));
         assert_eq!(row(player(TROMBONE, play::MUTE)), (3004, "trombone_mute"));
         assert_eq!(row(player(SAX, play::GROWL_RATE)), (4023, "sax_growl_rate"));

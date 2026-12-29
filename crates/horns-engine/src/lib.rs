@@ -11,11 +11,14 @@
 //! * [`gesture`]: how a note is played; [`player`]: one player with an instrument.
 //! * [`measure`]: pitch, partials and level of a recording, to calibrate and test.
 //! * [`voicing`]: who plays what; [`bell`]: mutes and tone.
+//! * [`air`]: breath one hears; [`habit`]: what a player does untold.
 
+pub mod air;
 pub mod bell;
 pub mod brass;
 pub mod engine;
 pub mod gesture;
+pub mod habit;
 mod halve;
 pub mod horn;
 pub mod instrument;
