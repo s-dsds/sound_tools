@@ -25,9 +25,12 @@ dubwise = { path = "../../plugins/dubwise" }
 raver = { path = "../../plugins/raver" }
 duck = { path = "../../plugins/duck" }
 drummer = { path = "../../plugins/drummer" }
+percussion = { path = "../../plugins/percussion" }
+piano = { path = "../../plugins/piano" }
 finish = { path = "../../plugins/finish" }
 stomp = { path = "../../plugins/stomp" }
 sway = { path = "../../plugins/sway" }
+glass = { path = "../../plugins/glass" }
 
 # Plugins of ours as plugin files, for the tests in tests/real. Cargo builds the examples along with the tests, so
 # these are never older than the code. Their names differ from those of hum-engine, which land in the same folder.
@@ -56,6 +59,10 @@ name = "real-drummer"
 crate-type = ["cdylib"]
 
 [[example]]
+name = "real-piano"
+crate-type = ["cdylib"]
+
+[[example]]
 name = "real-finish"
 crate-type = ["cdylib"]
 
@@ -64,5 +71,13 @@ name = "real-stomp"
 crate-type = ["cdylib"]
 
 [[example]]
+name = "real-percussion"
+crate-type = ["cdylib"]
+
+[[example]]
 name = "real-sway"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "real-glass"
 crate-type = ["cdylib"]

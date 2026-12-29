@@ -89,18 +89,26 @@ things. The break has a filter of its own, so it can go far away while the hats 
 
 ## Clean and played (round five)
 
-These were written after the first fourteen, for a cleaner, wider and more modern sound, with the newer instruments.
-Nobody had listened to them either when this was written.
+Written after the first fourteen had been heard and found a little gritty: no old-sampler effect, no drive on a bus or on
+the master, rooms on sends, and the instruments that were built for them.
 
 | File | Title | Style | Tempo and key | Length |
 |---|---|---|---|---|
+| `pressure-hull` | Pressure Hull | neurofunk | 174, F minor | 2:57 |
 | `demolition-permit` | Demolition Permit | dubstep, brostep, hardstyle, frenchcore | 145, 160, 200, G minor, ends in A minor | 3:03 |
 
+**Pressure Hull.** Six clean bass sounds, each a machine of its own, take turns in short phrases over one sub: one calls,
+one answers, and before nearly every snare all of them are silent for a moment. Columns beside the notes choose how each
+word wobbles. The kick opens a hole in the sub and the snare one in the middle, by where they begin and not by how loud
+they are. The tune of the intro is played to its end in the break; in the last drop the basses walk through its chords
+and it comes back on top. Its only sample is a crash with its hall, turned round, made in the script.
+
 **Demolition Permit.** No samples. The tempo is drawn like any other parameter: a line from 145 to 160 while the hard
-kick's drives are switched on one by one, a shorter one to 200, and a jump to 100 for the last joke. Nine growls share two
-drops and never speak at once; a column beside each says how it wobbles. Every kick, whichever machine plays it, opens
+kick's drives are switched on one by one, a shorter one to 200, and a jump to 100 for the last joke. Nine growls take
+turns in two drops; a column beside each says how it wobbles. Every kick, whichever machine plays it, opens
 the holes in the bass and in the music by one key cable. One small tune goes through all of it: on a glass pluck, as an
-anthem, twice as fast, a tone higher, and at last played by the kick alone.
+anthem, twice as fast, a tone higher, and at last played by the kick alone. Unlike the others here it is driven
+at the end of the chain, for loudness.
 
 ## Building one
 
