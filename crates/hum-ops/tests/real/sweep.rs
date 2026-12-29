@@ -27,8 +27,8 @@ fn heard(ws: &mut Workspace, at: &str) -> Vec<f32> {
 
 #[test]
 fn a_riser_ends_where_the_kick_of_the_drop_begins_through_tempo_ramps() {
-    // Steady; the ramps of a song that goes from 145 to 160 and from there to 200; and one within the riser.
-    for tempo in ["b1=145", "b1=145 b5=160", "b1=160 b5=200", "b1=145 hold b3=145 b4=200 hold"] {
+    // Steady; the ramps of a song that goes from 145 to 160 and from there to 200; one within the riser; and a jump in it.
+    for tempo in ["b1=145", "b1=145 b5=160", "b1=160 b5=200", "b1=145 hold b3=145 b4=200 hold", "b1=145 hold b3=200 hold"] {
         let folder = Folder::new();
         let mut ws = song(&folder, tempo);
         let (rise, kit) = (heard(&mut ws, "Rise"), heard(&mut ws, "Kit"));
