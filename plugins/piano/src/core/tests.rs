@@ -23,7 +23,7 @@ impl Drop for Folder {
 #[test]
 fn a_drag_is_one_step_and_undo_leaves_automation_alone() {
     let core = Core::with_folder(None);
-    let (cutoff, width) = (core.params.get(DETUNE), core.params.get(WIDTH));
+    let (detune, width) = (core.params.get(DETUNE), core.params.get(WIDTH));
     core.param_edit(DETUNE, Edit::Begin);
     for v in [5.0, 6.0, 7.0] {
         core.param_edit(DETUNE, Edit::Value(v));
@@ -33,7 +33,7 @@ fn a_drag_is_one_step_and_undo_leaves_automation_alone() {
     // The host moves another one.
     core.params.set(WIDTH, 0.77);
     assert!(core.is_modified() && core.undo() && !core.can_undo());
-    assert_eq!((core.params.get(DETUNE), core.params.get(WIDTH)), (cutoff, 0.77));
+    assert_eq!((core.params.get(DETUNE), core.params.get(WIDTH)), (detune, 0.77));
     assert!(core.redo());
     assert_eq!(core.params.get(DETUNE), 7.0);
     assert_ne!(width, 0.77);

@@ -63,7 +63,7 @@ impl Editor {
         self.scope(ui, scope);
         row.take_right(10.0);
         let count = usize::from(self.tel.voices) * usize::from(self.playing);
-        let text = format!("{count} keys, {} partials", if self.playing { self.tel.partials } else { 0 });
+        let text = format!("{count} keys");
         look::text_in(&mut ui.p, row, &text, Text::new(10.5, t.text_faint).align(Align::Right));
     }
 
