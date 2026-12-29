@@ -97,7 +97,7 @@ colour on a bus or the master.
 | `second-bus-home` | Second Bus Home | ska, a band in a room | 146, G minor and B flat major | 2:38 |
 
 **Second Bus Home.** No samples. A whole kit (Drummer), a bass guitar, two guitars and an upright piano on the off-beat, an
-organ, five horns and a room they share. Every bar of drums is written out and no two are the same; then `pattern_edit`
+organ, a horn section with two soloists, and a room they share. Every bar of drums is written out and no two are the same; then `pattern_edit`
 plays the band: "feel" puts the guitars before the beat and the horns behind it and lets the drummer lean into the fills,
 "spread" rolls the piano's chords, "phrase" lets a horn line swell and fall with a breath. The guitars' chop length is a
 column of values beside the notes, so that a light stroke is also a short one. The tempo is drawn, and rises by a beat or

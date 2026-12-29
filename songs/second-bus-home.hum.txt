@@ -17,15 +17,15 @@
 @song_set title="Second Bus Home" bpm=146 volume=0dB
 
 # Four buses into one desk. The compressors hold two or three decibels; there is no colour, no clip in a kit, no tape.
-# Finish is the last machine: a clean limiter and a clip far above it.
+# Finish is the last machine: a clean limiter that holds at most three or four decibels of the loudest strokes.
 @machine_add
-End type=Finish sound="Clean and Open" Drive=2dB "Clip On"=On "Clip Above"=4dB Ceiling=-1dB to=Master
+End type=Finish sound="Clean and Open" Drive=2dB Ceiling=-1dB to=Master
 Desk type=Strip sound="As It Is" "Limiter On"=Off "Colour On"=Off to="End gain=0dB"
 Room type=Space sound="Band Room (Send)" to="Desk gain=0dB"
 Chamber type=Space sound="Brass Chamber (Send)" Pre-delay=18ms to="Desk gain=0dB"
 Drums type=Finish sound="Drum Bus Thick" "Limit On"=On Drive=8dB Release=25ms "High Lift"=1dB "High Gain"=-0.5dB to="Desk gain=-2dB, Room gain=-15dB"
 Rhythm type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=130Hz "High Mid Freq"=2600Hz "High Mid Gain"=-2.5dB to="Desk gain=0dB, Room gain=-12dB"
-Brass type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=90Hz "Compressor On"=On Threshold=-18dB Ratio=2 Attack=20ms Release=160ms Knee=8dB Make-up=4dB "High Mid Freq"=1500Hz "High Mid Width"=1.6oct "High Mid Gain"=-1.5dB to="Desk gain=0dB, Room gain=-10dB, Chamber gain=-12dB"
+Brass type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=90Hz "Compressor On"=On Threshold=-18dB Ratio=2 Attack=20ms Release=160ms Knee=8dB Make-up=4dB "High Mid Freq"=1500Hz "High Mid Width"=1.6oct "High Mid Gain"=-1.5dB to="Desk gain=0dB, Room gain=-11.5dB, Chamber gain=-12dB"
 Bottom type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=35Hz "Compressor On"=On Threshold=-20dB Ratio=2.5 Attack=18ms Release=140ms Knee=8dB Make-up=3dB to="Desk gain=0.5dB"
 Kit type=Drummer sound="Tight Ska" "Mic Over"=-1dB "Mic Room"=-8dB "Hats Level"=-4dB "Cymbals Level"=-3dB "Cymbals Air"=7dB to="Drums gain=0dB"
 Bass type=Roots sound="Ska Runner (Round)" to="Bottom gain=0dB"
@@ -35,8 +35,8 @@ Piano type=Piano sound="Dance Hall Upright" to="Rhythm gain=-8dB pan=0.3"
 Organ type=Bubble sound="Upstroke Wheels" "Preamp Drive"=Off 16'=4 8'=8 4'=5 "2 2/3'"=3 "Rotary Speed"=Fast "High Cut"=7000Hz Velocity=35% to="Rhythm gain=-7dB pan=-0.25"
 Sect type=Horns sound="Riff Unison" to="Brass gain=-1dB"
 Low type=Horns sound="Low Pair" to="Brass gain=-4dB"
-Bone type=Horns sound="Plain Trombone" to="Brass gain=1dB pan=-0.12"
-Tenor type=Horns sound="Shouting Tenor" to="Brass gain=0dB pan=0.12"
+Bone type=Horns sound="Plain Trombone" Seat=2 to="Brass gain=1dB pan=-0.12"
+Tenor type=Horns sound="Shouting Tenor" Seat=5 to="Brass gain=0dB pan=0.12"
 
 # ---- in (bars 1-4): two clicks, a fill, three shouts and a hole for the trumpet's pick-up.
 @pattern_write pattern="In" rows=64
