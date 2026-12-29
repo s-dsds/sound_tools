@@ -18,6 +18,7 @@ png = "0.18"
 
 [dev-dependencies]
 hum-engine = { path = "../hum-engine" }
+hum-seq = { path = "../hum-seq" }
 layers = { path = "../../plugins/layers" }
 pads = { path = "../../plugins/pads" }
 dubwise = { path = "../../plugins/dubwise" }

@@ -56,6 +56,7 @@ impl Near {
 }
 
 /// A drum, and where it is struck.
+#[derive(Clone, Copy)]
 pub struct Build<'a> {
     /// Radius and depth in metres.
     pub radius: f32,
@@ -85,6 +86,16 @@ pub struct Build<'a> {
     /// Whether the second input is not the hoop but eight places on the upper head, where the ends of
     /// a brush lie.
     pub brush: bool,
+    /// Whether the drum stands where it is and only the stick moves: then what is not the stick (the
+    /// microphones, the wires) stays where it was from one blow to the next.
+    pub stands: bool,
+}
+
+impl Build<'_> {
+    /// Which way round everything but the stick is turned against the drum's own shapes.
+    fn turned(&self) -> f32 {
+        if self.stands { 0.0 } else { self.angle }
+    }
 }
 
 /// Where the modes are in the bank.
@@ -152,14 +163,14 @@ impl Maker<'_> {
 
         // The pair hangs a metre above, to both sides of where the drummer sits.
         let sign = [1.0, 1.0, -1.0, -1.0][s.m % 4];
-        let pair = |x: f32, way: f32| strength * 0.5 * out * sends(t, s, x * ka) * sign * (s.m as f32 * (way - b.angle)).cos();
+        let pair = |x: f32, way: f32| strength * 0.5 * out * sends(t, s, x * ka) * sign * (s.m as f32 * (way - b.turned())).cos();
 
         // The close one gets the slow wave that clings to the head, less of the short ones, and what
         // leaves the drum nearby.
         let n = &b.near;
         let kappa = s.j / a;
-        let cling = AIR * w * unit * t.j(s.m, s.j * n.out) * (s.m as f32 * (n.way - b.angle)).cos() * (-kappa * n.up).exp() / kappa;
-        let leave = strength * 2.0 * sends(t, s, 0.8 * ka) * sign * (s.m as f32 * (n.way - b.angle)).cos();
+        let cling = AIR * w * unit * t.j(s.m, s.j * n.out) * (s.m as f32 * (n.way - b.turned())).cos() * (-kappa * n.up).exp() / kappa;
+        let leave = strength * 2.0 * sends(t, s, 0.8 * ka) * sign * (s.m as f32 * (n.way - b.turned())).cos();
         let spot = AIR * w * b.spot * b.spot * 0.5 / 0.1 * at / many.sqrt();
         let near = (n.top * up + n.bottom * low) * (cling + leave) + n.spot * spot;
 
@@ -192,7 +203,7 @@ pub fn build(bank: &mut Bank, b: &Build, under: &mut [Lanes; SHARED * 2], rng: &
     *under = [[0.0; LANES]; SHARED * 2];
     let along = |s: &Shape, place: f32| {
         let way = if place < 0.0 { PI } else { 0.0 };
-        t.j(s.m, s.j * place.abs()) * (s.m as f32 * (way + 0.35 - b.angle)).cos() / (make.area * s.norm).sqrt()
+        t.j(s.m, s.j * place.abs()) * (s.m as f32 * (way + 0.35 - b.turned())).cos() / (make.area * s.norm).sqrt()
     };
     for s in &t.shapes[..SHARED] {
         let (m1, k1) = (make.heavy(&b.top, s.j), make.stiff(&b.top, s.j));
