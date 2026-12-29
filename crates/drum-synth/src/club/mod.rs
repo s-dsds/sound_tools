@@ -3,7 +3,7 @@
 //! No model of a thing that is hit, and no drum machine either: each layer of such a sample is made on
 //! its own. A sine that falls onto its note, a body, a crack, noise that *stays* for a while before it
 //! falls (that is what tells a modern snare from an old one), a click, and at the end the bend that makes
-//! them one dense thing. Everything is clean: the only distortion is that bend, at up to eight times the
+//! them one dense thing. Everything is clean: the only distortion is that bend, at up to four times the
 //! rate, and noise is noise on purpose. Under 150 Hz the
 //! sides are more than 50 dB down, and a kick has none.
 //!
@@ -25,10 +25,10 @@ pub(crate) mod specs;
 use crate::dsp::{lerp, Rng, SILENCE};
 use crate::voice::Strike;
 use crate::{Model, SOUND_PARAMS};
-use shape::{Finish, AHEAD};
+use shape::{Bend, Finish, AHEAD};
 
 /// Control blocks that still sound after a model has nothing more to say: what is on its way through the
-/// two finishes, and a moment for the filters.
+/// finish, and a moment for the filters.
 const LINGER: u32 = 6;
 
 /// The large parts, made once per voice.
@@ -36,13 +36,15 @@ pub(crate) struct Desk {
     sample_rate: f64,
     /// For what has a note in it.
     body: Finish,
-    /// For left and right.
+    /// For left and right of metal.
     sum: [Finish; 2],
+    /// For what is noise, or has been bent before.
+    noise: Bend,
 }
 
 impl Desk {
     pub fn new(sample_rate: f64) -> Self {
-        Self { sample_rate, body: Finish::new(sample_rate, 1), sum: [4, 4].map(|share| Finish::new(sample_rate, share)) }
+        Self { sample_rate, body: Finish::new(sample_rate, 2), sum: [4, 4].map(|share| Finish::new(sample_rate, share)), noise: Bend::new(0.0) }
     }
 
     fn both(&mut self, [l, r]: [f32; 2]) -> [f32; 2] {
@@ -88,7 +90,7 @@ impl Club {
     /// Frames from what a model says to what is heard.
     fn ahead(&self) -> usize {
         match self.kind {
-            Kind::Snare(_) => 2 * AHEAD,
+            Kind::Clap(_) => 0,
             _ => AHEAD,
         }
     }
@@ -108,10 +110,10 @@ impl Club {
     pub fn control(&mut self, desk: &mut Desk) -> f32 {
         let (most, lift) = match &mut self.kind {
             Kind::Kick(e) => (e.most(), desk.body.gain()),
-            Kind::Snare(e) => (e.most(), desk.body.gain() * desk.sum[0].gain()),
+            Kind::Snare(e) => (e.most(), desk.body.gain() * desk.noise.gain()),
             Kind::Hat(e) => (e.most(), desk.sum[0].gain()),
             Kind::Ride(e) => (e.most(), desk.sum[0].gain()),
-            Kind::Clap(e) => (e.most(), desk.sum[0].gain()),
+            Kind::Clap(e) => (e.most(), desk.noise.gain()),
         };
         if most * lift * self.gain >= SILENCE {
             return 1.0;

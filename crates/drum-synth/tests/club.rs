@@ -108,7 +108,8 @@ fn hats_and_rides_have_nothing_under_them_and_no_line_sticks_out() {
         check_absent(name, 0.0, 1500.0, -35.0);
         check_absent(name, 3000.0, 5000.0, -8.0);
     }
-    for name in ["Club closed hat", "Club open hat", "Club ride", "Club crash"] {
+    // A ride may ring a little; a hat is a hiss.
+    for (name, line) in [("Club closed hat", -14.0), ("Club open hat", -14.0), ("Club ride", -11.0), ("Club crash", -11.0)] {
         // The mean of some hits: in one, noise so short has peaks of its own.
         let mut p = powers(&vec![0.0; 48_000], 1.0);
         for seed in 1..=12 {
@@ -121,7 +122,7 @@ fn hats_and_rides_have_nothing_under_them_and_no_line_sticks_out() {
         let all: f64 = p.iter().map(|p| p.1).sum();
         let most = p.windows(wide).step_by(8).map(|w| w.iter().map(|p| p.1).sum::<f64>()).fold(0.0, f64::max);
         println!("{name}: the strongest 40 Hz at {:.1} dB", ratio(most, all));
-        assert!(ratio(most, all) < -14.0, "{name}: {:.1} dB", ratio(most, all));
+        assert!(ratio(most, all) < line, "{name}: {:.1} dB", ratio(most, all));
     }
 }
 

@@ -37,9 +37,10 @@ pub(super) fn start(desk: &mut Desk, v: &[f32; SOUND_PARAMS], strike: &Strike, l
     let tau = ms(v[DECAY]);
     let [cut, steeper] = steep_cut(f64::from(v[LOW_CUT]), sr);
     let bright = 12.0 * (v[TONE] - 0.5) - 5.0 * (1.0 - firm(strike, 0.0));
+    // High ones die first, as in any metal, and are a little stronger, or the lowest would be a bell.
+    let ring = |hz: f64| (tau * (6000.0 / hz).powf(0.25), (hz / (6300.0 * pitch)).powf(0.5));
     Ride {
-        // High ones die first, as in any metal.
-        metal: Partials::new(0x71de, 40, [2800.0, 14_000.0], pitch, |hz| tau * (6000.0 / hz).powf(0.25), &mut rng, sr),
+        metal: Partials::new(0x71de, 40, [2800.0, 14_000.0], pitch, ring, &mut rng, sr),
         metal_level: 0.6 * v[METAL],
         ping: STICK.map(|hz| (0.0, hz * pitch / sr)),
         ping_env: Env::new(0.0, 0.0, 0.012, sr),

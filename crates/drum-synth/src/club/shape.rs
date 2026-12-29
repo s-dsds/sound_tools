@@ -3,7 +3,7 @@
 //! has been through a studio, without what folds back.
 
 use crate::dsp::{db, noise_scale, tau_factor, Rng, TOP_HZ};
-use dsp_kit::clip::{Clip, Curve, Table};
+use dsp_kit::clip::{Curve, Table};
 use dsp_kit::filter::{Svf, SvfCoefs};
 use dsp_kit::oversample::{ratio_for, Oversampler};
 use std::f64::consts::{PI, TAU};
@@ -15,7 +15,7 @@ pub(super) const AHEAD: usize = Oversampler::LATENCY;
 /// Below this an envelope is over: far under what the voice stops at, however hard it is driven after.
 const GONE: f32 = 1e-6;
 
-/// tanh, by table: the curve is asked for some twenty times a frame.
+/// tanh, by table: the curve is asked for many times a frame.
 fn curve() -> &'static Table {
     static CURVE: OnceLock<Table> = OnceLock::new();
     CURVE.get_or_init(|| Table::new(16.0, |x| Curve::Soft.bend(x)))
@@ -164,9 +164,9 @@ impl Partials {
         Self { re: [0.0; MOST], im: [0.0; MOST], cos: [0.0; MOST], sin: [0.0; MOST], side: [0.0; MOST], len: 0 };
 
     /// `len` partials with a power of 1 together. Where they lie comes from `which` alone, so that it is
-    /// the same metal at every hit; where they begin from `rng`. `tau` says how long one at so many Hz
-    /// rings.
-    pub fn new(which: u32, len: usize, [low, high]: [f64; 2], pitch: f64, tau: impl Fn(f64) -> f64, rng: &mut Rng, sample_rate: f64) -> Self {
+    /// the same metal at every hit; where they begin from `rng`. `ring` says how long one at so many Hz
+    /// rings, and how loud it is.
+    pub fn new(which: u32, len: usize, [low, high]: [f64; 2], pitch: f64, ring: impl Fn(f64) -> (f64, f64), rng: &mut Rng, sample_rate: f64) -> Self {
         let mut p = Self::NONE;
         let mut metal = Rng::new(which);
         let mut hz = [0.0f64; MOST];
@@ -189,10 +189,10 @@ impl Partials {
                 continue;
             }
             let i = p.len;
-            let r = f64::from(tau_factor(tau(turn), sample_rate));
+            let (tau, loud) = ring(turn);
+            let r = f64::from(tau_factor(tau, sample_rate));
             let (sin, cos) = (TAU * turn / sample_rate).sin_cos();
-            // Higher ones a little stronger, or the lowest would be a bell.
-            let level = f64::from(level) * (2.0 / len as f64).sqrt() * (hz[k] / (low * high).sqrt()).powf(1.2);
+            let level = f64::from(level) * loud * (2.0 / len as f64).sqrt();
             (p.re[i], p.im[i]) = ((level * begin.cos()) as f32, (level * begin.sin()) as f32);
             (p.cos[i], p.sin[i], p.side[i]) = ((r * cos) as f32, (r * sin) as f32, side);
             p.len += 1;
@@ -254,46 +254,73 @@ fn drive_for(finish: f32) -> f64 {
     d
 }
 
-/// The bend at the end: quiet parts up by so many dB, the peak where it was. At many times the rate
-/// and averaged; what comes out is [`AHEAD`] frames late.
-pub(super) struct Finish {
-    over: Oversampler,
-    clip: Clip,
+/// The bend at the end: quiet parts up by so many dB, the peak where it was.
+#[derive(Clone, Copy)]
+pub(super) struct Bend {
     /// 0 lets everything through as it is.
     drive: f64,
     level: f64,
 }
 
-impl Finish {
-    /// `share` 1 for a drum with a note in it, more where only noise is bent: it takes that much less
-    /// room above the band.
-    pub fn new(sample_rate: f64, share: usize) -> Self {
-        curve();
-        Self { over: Oversampler::new((ratio_for(sample_rate) / share).max(1)), clip: Clip::default(), drive: 0.0, level: 1.0 }
+impl Bend {
+    pub fn new(finish: f32) -> Self {
+        let drive = drive_for(finish);
+        Self { drive, level: if drive > 0.0 { 1.0 / drive.tanh() } else { 1.0 } }
     }
 
-    pub fn start(&mut self, finish: f32) {
-        self.over.reset();
-        self.clip.reset();
-        self.drive = drive_for(finish);
-        self.level = if self.drive > 0.0 { 1.0 / self.drive.tanh() } else { 1.0 };
-    }
-
+    /// At the plain rate, for noise and low notes bent a little: their overtones are gone long before they
+    /// could fold back, and noise that folds is noise.
     #[inline]
-    pub fn run(&mut self, x: f32) -> f32 {
-        let Self { over, clip, drive, level } = self;
-        let y = if *drive > 0.0 {
-            let table = curve();
-            *level * over.run(*drive * f64::from(x), |x| clip.tick_table(table, x))
-        } else {
-            over.run(f64::from(x), |x| clip.tick_both(Curve::Hard, x).1)
-        };
-        y as f32
+    pub fn plain(&self, x: f32) -> f32 {
+        if self.drive > 0.0 { (self.level * curve().bend(self.drive * f64::from(x))) as f32 } else { x }
     }
 
     /// What it makes of something very quiet.
     pub fn gain(&self) -> f32 {
         if self.drive > 0.0 { (self.drive * self.level) as f32 } else { 1.0 }
+    }
+}
+
+/// The same at many times the rate and averaged: the clean clipper of [`dsp_kit::clip`], which remembers
+/// the area it has just worked out. What comes out is [`AHEAD`] frames late.
+pub(super) struct Finish {
+    over: Oversampler,
+    bend: Bend,
+    last: f64,
+    area: f64,
+}
+
+impl Finish {
+    /// `share` is what part of the usual room above the band it gets.
+    pub fn new(sample_rate: f64, share: usize) -> Self {
+        let over = Oversampler::new((ratio_for(sample_rate) / share).max(1));
+        Self { over, bend: Bend::new(0.0), last: 0.0, area: curve().area(0.0) }
+    }
+
+    pub fn start(&mut self, finish: f32) {
+        self.over.reset();
+        self.bend = Bend::new(finish);
+        (self.last, self.area) = (0.0, curve().area(0.0));
+    }
+
+    #[inline]
+    pub fn run(&mut self, x: f32) -> f32 {
+        let Self { over, bend, last, area } = self;
+        if bend.drive == 0.0 {
+            return over.run(f64::from(x), |x| 0.5 * (x + std::mem::replace(last, x))) as f32;
+        }
+        let table = curve();
+        let y = over.run(bend.drive * f64::from(x), |x| {
+            let (was, from) = (std::mem::replace(last, x), std::mem::replace(area, table.area(x)));
+            let step = x - was;
+            // The areas of two near points differ by nothing but rounding.
+            if step.abs() < 1e-6 { table.bend(0.5 * (x + was)) } else { (*area - from) / step }
+        });
+        (bend.level * y) as f32
+    }
+
+    pub fn gain(&self) -> f32 {
+        self.bend.gain()
     }
 }
 
@@ -372,7 +399,7 @@ mod tests {
     #[test]
     fn no_two_partials_are_near_each_other_or_an_octave_apart() {
         for (which, len, range) in [(1, 24, [5500.0, 13_000.0]), (2, 40, [2800.0, 14_000.0])] {
-            let p = Partials::new(which, len, range, 1.0, |_| 1.0, &mut Rng::new(1), 48_000.0);
+            let p = Partials::new(which, len, range, 1.0, |_| (1.0, 1.0), &mut Rng::new(1), 48_000.0);
             let hz: Vec<f64> = (0..p.len).map(|i| f64::from(p.sin[i]).atan2(f64::from(p.cos[i])) / TAU * 48_000.0).collect();
             assert_eq!(hz.len(), len);
             for (i, hz_i) in hz.iter().enumerate() {

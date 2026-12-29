@@ -1,6 +1,6 @@
 //! A tuned body, a crack, a layer of noise that stays for a while on both sides, and a little air.
 
-use super::shape::{through, Cut, Env, Noise, Push, Sides, Tone};
+use super::shape::{through, Bend, Cut, Env, Noise, Push, Sides, Tone};
 use super::{firm, ms, specs::snare::*, Desk, Life};
 use crate::dsp::{db, Rng};
 use crate::voice::Strike;
@@ -43,10 +43,8 @@ pub(super) struct Snare {
 pub(super) fn start(desk: &mut Desk, v: &[f32; SOUND_PARAMS], strike: &Strike, life: &Life) -> Snare {
     let sr = desk.sample_rate;
     desk.body.start(v[FINISH]);
-    for sum in &mut desk.sum {
-        // Less for the whole than for the body: noise that is bent is only more noise.
-        sum.start(0.4 * v[FINISH]);
-    }
+    // Less for the whole than for the body: noise that is bent is only more noise.
+    desk.noise = Bend::new(0.4 * v[FINISH]);
     let mut rng = life.rng;
     let crack = v[CRACK] * firm(strike, 0.2);
     let noise = 0.75 * v[NOISE] * firm(strike, 0.6);
@@ -103,7 +101,7 @@ impl Snare {
         let x = desk.body.run(x);
         if self.wait > 0 {
             self.wait -= 1;
-            return desk.both([x, x]);
+            return [x, x];
         }
 
         let level = self.noise_env.next();
@@ -113,8 +111,7 @@ impl Snare {
         let [am, as_] = self.air.next();
         let [am, as_] = through(&mut self.air_band, [am * self.air_level[0], as_ * self.air_level[1]]);
         let (m, s) = (x + m * level + am * air, s * level + as_ * air);
-        let [l, r] = desk.both([m + s, m - s]);
-        self.sides.narrow(l, r)
+        self.sides.narrow(desk.noise.plain(m + s), desk.noise.plain(m - s))
     }
 
     pub fn most(&mut self) -> f32 {

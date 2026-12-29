@@ -47,8 +47,8 @@ pub(crate) const TIGHT_HAT: Settings = &[("decay", 9.0), ("hold", 2.0), ("low_cu
 pub(crate) const OPEN_HAT: Settings = &[("decay", 110.0), ("hold", 12.0)];
 pub(crate) const SHAKER: Settings =
     &[("metal", 0.0), ("soften", 3.0), ("hold", 2.0), ("decay", 14.0), ("low_cut", 5000.0), ("second", 22.0)];
-pub(crate) const LONG_RIDE: Settings = &[("decay", 420.0), ("air", 0.4), ("ping", 0.25)];
-pub(crate) const CRASH: Settings = &[("decay", 900.0), ("soften", 3.0), ("metal", 0.3), ("ping", 0.0), ("air", 0.9), ("low_cut", 2600.0), ("width", 0.6)];
+pub(crate) const LONG_RIDE: Settings = &[("decay", 420.0), ("air", 0.6), ("ping", 0.25)];
+pub(crate) const CRASH: Settings = &[("decay", 840.0), ("soften", 3.0), ("metal", 0.3), ("ping", 0.0), ("air", 0.9), ("low_cut", 3000.0), ("width", 0.6)];
 pub(crate) const SPLASH: Settings = &[("tune", 4.0), ("decay", 260.0), ("soften", 1.5), ("metal", 0.35), ("ping", 0.0), ("air", 0.8), ("low_cut", 3500.0), ("width", 0.6)];
 pub(crate) const WIDE_CLAP: Settings = &[("width", 0.75), ("decay", 110.0), ("spread", 12.0)];
 pub(crate) const FRONT_CLAP: Settings = &[("width", 0.25), ("finish", 7.0), ("low_cut", 1100.0), ("tone", 0.6)];
@@ -92,7 +92,7 @@ const HALF_TIME: [Part; 16] = [
     ("Open hat", ClubHat, &[("decay", 150.0), ("hold", 16.0)]),
     ("High tom", ClubKick, &[("tune", 16.0), ("decay", 480.0), ("punch", 9.0), ("punch_time", 90.0), ("knock", 7.0), ("click", 0.6), ("body", 0.0), ("finish", 5.0)]),
     ("Snap", ClubClap, SNAP),
-    ("Crash", ClubRide, &[("decay", 1000.0), ("soften", 4.0), ("metal", 0.3), ("ping", 0.0), ("air", 0.9), ("low_cut", 2600.0), ("width", 0.6)]),
+    ("Crash", ClubRide, &[("decay", 1000.0), ("soften", 4.0), ("metal", 0.3), ("ping", 0.0), ("air", 0.9), ("low_cut", 3000.0), ("width", 0.6)]),
     ("Splash", ClubRide, SPLASH),
     ("Ride", ClubRide, LONG_RIDE),
 ];

@@ -1,6 +1,6 @@
 //! A few bursts of noise close together, not quite at the same moments left and right.
 
-use super::shape::{steep_cut, through, Cut, Env, Noise, Sides, Tone};
+use super::shape::{steep_cut, through, Bend, Cut, Env, Noise, Sides, Tone};
 use super::{firm, ms, specs::clap::*, Desk, Life};
 use crate::voice::Strike;
 use crate::SOUND_PARAMS;
@@ -25,9 +25,7 @@ pub(super) struct Clap {
 
 pub(super) fn start(desk: &mut Desk, v: &[f32; SOUND_PARAMS], strike: &Strike, life: &Life) -> Clap {
     let sr = desk.sample_rate;
-    for sum in &mut desk.sum {
-        sum.start(v[FINISH]);
-    }
+    desk.noise = Bend::new(v[FINISH]);
     let mut rng = life.rng;
     let hands = (v[HANDS] as usize).clamp(1, MOST);
     let mut times = [[0; MOST]; 2];
@@ -71,7 +69,7 @@ impl Clap {
             *out *= self.env[c].next();
         }
         self.frame += 1;
-        let [l, r] = desk.both(out);
+        let [l, r] = out.map(|x| desk.noise.plain(x));
         self.sides.narrow(l, r)
     }
 

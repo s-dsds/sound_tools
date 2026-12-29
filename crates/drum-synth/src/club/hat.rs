@@ -33,7 +33,7 @@ pub(super) fn start(desk: &mut Desk, v: &[f32; SOUND_PARAMS], strike: &Strike, l
     let bright = 12.0 * (v[TONE] - 0.5) - 5.0 * (1.0 - firm(strike, 0.0));
     Hat {
         noise: Noise::new(&mut rng, sr),
-        metal: Partials::new(0x4a7, 24, [5500.0, 13_000.0], strike.pitch * life.pitch, |_| 60.0, &mut rng, sr),
+        metal: Partials::new(0x4a7, 24, [5500.0, 13_000.0], strike.pitch * life.pitch, |_| (60.0, 1.0), &mut rng, sr),
         parts: [(1.0 - metal * metal).max(0.0).sqrt(), metal],
         grains: [grain; 2],
         second: (v[SECOND] > 0.0).then(|| (ms(v[SECOND]) * sr) as u32),
