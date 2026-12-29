@@ -53,7 +53,7 @@ fn hands_and_a_shaker_are_found_play_their_patterns_and_come_back_with_the_song(
         call(&mut ws, "render", json!({"what": name, "to_sample": name}));
         let heard = sound(&mut ws, name);
         let row = heard.frames() / 16;
-        let each: Vec<f32> = (0..16).map(|i| power(&heard.channels[0][i * row..(i + 1) * row])).collect();
+        let each: Vec<f64> = (0..16).map(|i| power(&heard.channels[0][i * row..(i + 1) * row])).collect();
         assert!(each.iter().all(|p| *p > 1e-8), "{name}: every sixteenth is heard, {each:?}");
     }
     let before = sound(&mut ws, "Congas");
