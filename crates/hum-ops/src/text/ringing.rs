@@ -103,7 +103,7 @@ pub fn warn(song: &Song, id: PatternId, melodies: &[Melody]) -> Vec<String> {
         if let Some((names, columns)) = left_open(song, before.map(|other| &**other), pattern, *at, &open) {
             known.extend(columns.iter().map(|&place| (place, None)));
             let columns = list(&column_names(song, id, &columns));
-            told.push(format!("{begins}. Where this pattern comes behind {names}, whose last chord is not ended, that sounds on in {columns}. {cure}"));
+            told.push(format!("{begins}. Where this pattern comes behind {names}, whose last chord is not ended, it sounds on in {columns}. {cure}"));
         }
     }
     told.truncate(MOST);
