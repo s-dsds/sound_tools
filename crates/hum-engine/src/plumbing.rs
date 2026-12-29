@@ -24,18 +24,19 @@ impl Device for Knobs {
 
 impl NodeDevice for Knobs {}
 
+/// Whether it goes over a cable for notes.
+pub(crate) fn is_played(kind: &EventKind) -> bool {
+    use EventKind::{Midi, NoteChoke, NoteExpression, NoteOff, NoteOn};
+    matches!(kind, NoteOn { .. } | NoteOff { .. } | NoteChoke { .. } | NoteExpression { .. } | Midi { .. })
+}
+
 /// Sends out the notes, expressions and MIDI messages it gets, as they are: the rules are on the cables that leave it.
 pub(crate) struct Relay;
 
 impl Device for Relay {
     fn process(&mut self, block: &mut Block) -> Status {
         for event in block.events {
-            if let EventKind::NoteOn { .. }
-            | EventKind::NoteOff { .. }
-            | EventKind::NoteChoke { .. }
-            | EventKind::NoteExpression { .. }
-            | EventKind::Midi { .. } = event.kind
-            {
+            if is_played(&event.kind) {
                 block.events_out.push(*event);
             }
         }

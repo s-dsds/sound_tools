@@ -3,7 +3,9 @@
 //!
 //! So a cable that brings its sound to a machine earlier than the others there gets a [`Delay`]. And what the song has
 //! to say to a machine whose sound arrives late waits for that sound in [`Waiting`]: notes, values, and where the song is.
+//! Notes that reach such a machine over a cable wait in a [`NoteDelay`] there.
 
+use crate::plumbing::is_played;
 use crate::songs::Songs;
 use crate::wiring::Lateness;
 use hum_graph::{Graph, NodeDevice, NodeId};
@@ -103,6 +105,48 @@ impl Device for Delay {
 
 impl NodeDevice for Delay {}
 
+/// Passes notes on some frames later, in their order.
+pub(crate) struct NoteDelay {
+    wanted: Arc<AtomicU32>,
+    /// With the frame at which each is due.
+    events: VecDeque<(u64, Event)>,
+}
+
+impl NoteDelay {
+    pub fn new(wanted: Arc<AtomicU32>) -> Self {
+        Self { wanted, events: VecDeque::with_capacity(ROOM) }
+    }
+}
+
+impl Device for NoteDelay {
+    fn process(&mut self, block: &mut Block) -> Status {
+        let (now, wait) = (block.steady_time, u64::from(self.wanted.load(Relaxed)));
+        for event in block.events.iter().filter(|event| is_played(&event.kind)) {
+            if self.events.len() == ROOM {
+                // As in [`Waiting::send`].
+                if let Some((_, event)) = self.events.pop_front() {
+                    block.events_out.push(Event { frame: 0, ..event });
+                }
+            }
+            // A wait that has become shorter does not let the end of a note overtake its beginning.
+            let before = self.events.back().map_or(0, |(due, _)| *due);
+            self.events.push_back(((now + u64::from(event.frame) + wait).max(before), *event));
+        }
+        while let Some((due, event)) = self.events.front().filter(|(due, _)| *due < now + block.frames as u64) {
+            block.events_out.push(Event { frame: due.saturating_sub(now) as u32, ..*event });
+            self.events.pop_front();
+        }
+        block.silence();
+        if self.events.is_empty() { Status::Sleep } else { Status::Continue }
+    }
+
+    fn reset(&mut self) {
+        self.events.clear();
+    }
+}
+
+impl NodeDevice for NoteDelay {}
+
 /// The main thread's end of the delays that there are.
 #[derive(Default)]
 pub(crate) struct Delays {
@@ -113,18 +157,21 @@ pub(crate) struct Delays {
 impl Delays {
     /// Has every cable with a line wait as long as it has to, and returns the delays that are new. `sounds` says of
     /// which cables something was heard before.
-    pub fn follow(&mut self, late: &Lateness, ramp: usize, sounds: impl Fn(CableId) -> bool) -> Vec<(CableId, Delay)> {
-        self.lines.retain(|cable, _| late.lines.contains(cable));
-        let mut new = Vec::new();
-        for cable in &late.lines {
+    pub fn follow(&mut self, late: &Lateness, ramp: usize, sounds: impl Fn(CableId) -> bool) -> Vec<(CableId, Box<dyn NodeDevice>)> {
+        self.lines.retain(|cable, _| late.lines.contains(cable) || late.note_lines.contains(cable));
+        let mut new: Vec<(CableId, Box<dyn NodeDevice>)> = Vec::new();
+        for cable in late.lines.iter().chain(&late.note_lines) {
             let wait = late.waits.get(cable).copied().unwrap_or(0);
             if let Some((wanted, _)) = self.lines.get(cable).filter(|(_, room)| wait <= *room) {
                 wanted.store(wait, Relaxed);
                 continue;
             }
             let (wanted, room) = (Arc::new(AtomicU32::new(wait)), wait.saturating_mul(2).max(SPARE));
-            let make = if sounds(*cable) { Delay::joining } else { Delay::new };
-            new.push((*cable, make(wanted.clone(), room, ramp)));
+            new.push((*cable, match late.note_lines.contains(cable) {
+                true => Box::new(NoteDelay::new(wanted.clone())),
+                false if sounds(*cable) => Box::new(Delay::joining(wanted.clone(), room, ramp)),
+                false => Box::new(Delay::new(wanted.clone(), room, ramp)),
+            }));
             self.lines.insert(*cable, (wanted, room));
         }
         new
@@ -281,6 +328,33 @@ mod tests {
         // A wave that only goes through zero is no silence.
         let mut delay = Delay::joining(Arc::new(AtomicU32::new(6)), 20, 2);
         assert_eq!(play(&mut delay, &[0.0, 1.0, 2.0, 3.0]).0, [0.0, 1.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    fn notes_come_out_as_much_later_whatever_the_blocks_and_never_overtake_each_other() {
+        let wanted = Arc::new(AtomicU32::new(50));
+        let mut delay = NoteDelay::new(wanted.clone());
+        let mut now = 0;
+        let mut play = |frames: usize, events: &[(u32, bool)]| {
+            let note = plugin_host::NoteAddress { port: 0, channel: 0, key: 60, id: -1 };
+            let kind = |on| if on { EventKind::NoteOn { note, velocity: 1.0 } } else { EventKind::NoteOff { note, velocity: 0.0 } };
+            let events: Vec<Event> = events.iter().map(|(frame, on)| Event::new(*frame, kind(*on))).collect();
+            let mut out = EventList::with_capacity(8);
+            let status = delay.process(&mut Block {
+                frames, steady_time: now, transport: &Transport::default(), inputs: &[], outputs: &mut [], events: &events, events_out: &mut out,
+            });
+            now += frames as u64;
+            let out: Vec<_> = out.iter().map(|e| (now - frames as u64 + u64::from(e.frame), matches!(e.kind, EventKind::NoteOn { .. }))).collect();
+            (out, status)
+        };
+        assert_eq!(play(40, &[(3, true), (30, false)]), (vec![], Status::Continue));
+        assert_eq!(play(40, &[]), (vec![(53, true)], Status::Continue));
+        assert_eq!(play(40, &[(0, true)]), (vec![(80, false)], Status::Continue));
+        // Due at 130; one that waits for less now comes with it, not before it.
+        wanted.store(0, Relaxed);
+        assert_eq!(play(1, &[(0, false)]), (vec![], Status::Continue));
+        assert_eq!(play(40, &[]), (vec![(130, true), (130, false)], Status::Sleep));
+        assert_eq!(play(10, &[(4, true)]), (vec![(165, true)], Status::Sleep));
     }
 
     /// What waits, as due frame and parameter.
