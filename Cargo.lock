@@ -367,6 +367,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "finish"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-plugin",
+ "dsp-kit",
+ "finish-engine",
+ "plugin-host",
+ "plugin-kit",
+ "serde",
+ "serde_json",
+ "strip-engine",
+ "ui-kit",
+]
+
+[[package]]
+name = "finish-engine"
+version = "0.1.0"
+dependencies = [
+ "bass-engine",
+ "drum-synth",
+ "dsp-kit",
+ "strip-engine",
+]
+
+[[package]]
 name = "flate2"
 version = "1.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -658,6 +684,7 @@ name = "hum-ops"
 version = "0.1.0"
 dependencies = [
  "dubwise",
+ "finish",
  "hum-engine",
  "hum-link",
  "hum-seq",
@@ -671,6 +698,7 @@ dependencies = [
  "sample-kit",
  "sample-ops",
  "serde_json",
+ "stomp",
 ]
 
 [[package]]
@@ -1448,6 +1476,31 @@ name = "space-engine"
 version = "0.1.0"
 dependencies = [
  "dsp-kit",
+]
+
+[[package]]
+name = "stomp"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-host",
+ "clack-plugin",
+ "clap-sys",
+ "dsp-kit",
+ "plugin-host",
+ "plugin-kit",
+ "serde_json",
+ "stomp-engine",
+ "ui-kit",
+ "x11rb",
+]
+
+[[package]]
+name = "stomp-engine"
+version = "0.1.0"
+dependencies = [
+ "dsp-kit",
+ "serde_json",
 ]
 
 [[package]]
