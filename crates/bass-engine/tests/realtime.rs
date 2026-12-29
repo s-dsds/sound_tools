@@ -2,9 +2,11 @@
 //! Every allocation in this test binary is counted, so there is only one test in it.
 
 mod common;
+use bass_engine::params::index_of;
 use bass_engine::render::engine;
 use bass_engine::{factory_patches, Program, Source};
 use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
@@ -13,19 +15,30 @@ struct Counting;
 
 static CALLS: AtomicUsize = AtomicUsize::new(0);
 
+thread_local! {
+    /// Only the thread that plays counts: after 60 s the test harness prints on its own, which allocates.
+    static PLAYS: Cell<bool> = const { Cell::new(false) };
+}
+
+fn count() {
+    if PLAYS.get() {
+        CALLS.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
 unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        CALLS.fetch_add(1, Ordering::SeqCst);
+        count();
         unsafe { System.alloc(layout) }
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        CALLS.fetch_add(1, Ordering::SeqCst);
+        count();
         unsafe { System.dealloc(ptr, layout) }
     }
 
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-        CALLS.fetch_add(1, Ordering::SeqCst);
+        count();
         unsafe { System.realloc(ptr, layout, new_size) }
     }
 }
@@ -35,13 +48,19 @@ static GLOBAL: Counting = Counting;
 
 #[test]
 fn playing_never_allocates_or_frees_and_silence_is_free() {
+    PLAYS.set(true);
+    let before = CALLS.load(Ordering::SeqCst);
+    drop(std::hint::black_box(vec![1u8; 16]));
+    assert_eq!(CALLS.load(Ordering::SeqCst) - before, 2, "the counter counts");
     let mut everything = factory_patches()[0]
         .clone()
         .on(&["osc2", "osc3", "noise", "filter1", "filter2", "dist1", "dist2", "squash", "hyper", "phaser", "fxfilter", "shifter", "eq", "delay", "reverb"])
         .with("voice_mode", 2.0)
         .route(Source::Lfo1, "filter1_cutoff", 0.5);
     everything.fx_order.reverse();
-    let patches: Vec<_> = factory_patches().iter().cloned().chain([everything]).collect();
+    let clean = everything.clone().with("master_quality", 1.0).with("squash_catch", 1.0).with("dist1_band", 2.0);
+    let patches: Vec<_> = factory_patches().iter().cloned().chain([everything, clean]).collect();
+    let [quality, lane, catch] = ["master_quality", "wobble_lane", "squash_catch"].map(|key| index_of(key).unwrap());
     let mut e = engine(&patches[0], 48_000.0);
     let (mut l, mut r) = ([0.0f32; 300], [0.0f32; 300]);
     for p in &patches {
@@ -61,6 +80,10 @@ fn playing_never_allocates_or_frees_and_silence_is_free() {
                 25 => e.choke(29),
                 30 if i > 100 => e.all_off(),
                 35 => e.all_notes_off(),
+                // Knobs that change more than a number.
+                37 => e.values[quality] = 1.0 - e.values[quality],
+                38 => e.values[lane] = (i % 16) as f32,
+                39 => e.values[catch] = 1.0 - e.values[catch],
                 _ => {}
             }
             e.process(&mut l, &mut r);

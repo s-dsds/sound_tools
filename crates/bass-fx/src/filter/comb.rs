@@ -2,6 +2,7 @@
 //! the odd ones only, hollow like a pipe.
 
 use super::{drive_gains, Tuned};
+use crate::average::Push;
 use crate::line::Line;
 use crate::tools::{out, soft2, Geo, Lin, Pair};
 use crate::FilterKind;
@@ -35,18 +36,24 @@ pub(super) struct Comb {
     line: Line,
     damped: Pair,
     last: Option<(Tuned, Sound)>,
+    push: Push,
 }
 
 impl Comb {
     pub fn new(sr: f64) -> Self {
         // Down to 20 Hz.
-        Self { sr, line: Line::new((sr / 20.0) as usize + 4), damped: Pair::ZERO, last: None }
+        Self { sr, line: Line::new((sr / 20.0) as usize + 4), damped: Pair::ZERO, last: None, push: Default::default() }
     }
 
     pub fn reset(&mut self) {
         self.line.clear();
         self.damped = Pair::ZERO;
         self.last = None;
+        self.push = self.push.cleared();
+    }
+
+    pub fn average(&mut self, on: bool) {
+        self.push = Push::new(on);
     }
 
     pub fn run(&mut self, settings: &Tuned, l: &mut [f32], r: &mut [f32]) {
@@ -61,7 +68,7 @@ impl Comb {
         let (mut pre, mut post) = (Lin::new(from.pre, to.pre, n), Lin::new(from.post, to.post, n));
         const CEILING: f64 = 1.3;
         for (l, r) in l.iter_mut().zip(r.iter_mut()) {
-            let x = soft2(Pair::new(*l, *r) * pre.next(), 1.0, 1.0);
+            let x = self.push.take(Pair::new(*l, *r) * pre.next(), 1.0, 1.0);
             let c = damp.next();
             let back = self.line.read(length.next());
             self.damped += (back - self.damped) * c;

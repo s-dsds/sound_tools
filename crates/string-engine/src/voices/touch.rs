@@ -7,6 +7,8 @@ use string_model::{Pluck, Tip};
 /// Angle of the hardest snap, in radians: enough to slap back, and still partly across the board,
 /// which is where the bridge listens.
 const STEEPEST: f64 = 1.3;
+/// That of a pop: all but straight up.
+const POPPED: f64 = 1.4;
 /// Below this hardness a pick is hardly held.
 const LOOSELY: f64 = 0.4;
 
@@ -17,13 +19,13 @@ pub fn tip(kind: Kind, tool: Tool, hardness: f32) -> Tip {
         Tool::Thumb => Tip::THUMB.blend(Tip::SIDE, (1.6 * h).min(1.0)),
         // On a double bass the whole side of the finger, on the others its tip.
         Tool::Finger if kind == Kind::Upright => Tip::hardness(0.22 + 0.55 * h),
-        Tool::Finger => Tip::hardness(0.36 + 0.42 * h),
+        Tool::Finger | Tool::Pop => Tip::hardness(0.36 + 0.42 * h),
         // A thin pick gives way before the string does; a thick one lets go at once. Held loosely it
         // only strokes the string.
         Tool::Pick if h < LOOSELY => Tip::SIDE.blend(Tip::NAIL, h / LOOSELY),
         Tool::Pick => Tip::NAIL.blend(Tip::PICK, (h - LOOSELY) / (1.0 - LOOSELY)),
         Tool::Felt => Tip::FELT.blend(Tip::NAIL, 0.5 * h),
-        Tool::Palm => Tip::THUMB,
+        Tool::Palm | Tool::Slap => Tip::THUMB,
     }
 }
 
@@ -56,7 +58,7 @@ pub fn pluck(kind: Kind, s: &Strike, ring_on: f64, dead: bool) -> Pluck {
         place: s.place.into(),
         strength: s.strength.into(),
         // Little by little: only a finger that hooks under the string pulls it off the board.
-        angle: STEEPEST * f64::from(s.snap.clamp(0.0, 1.0)).powf(1.2),
+        angle: if s.tool == Tool::Pop { POPPED } else { STEEPEST * f64::from(s.snap.clamp(0.0, 1.0)).powf(1.2) },
         tip,
         ring_on,
     }
@@ -65,6 +67,22 @@ pub fn pluck(kind: Kind, s: &Strike, ring_on: f64, dead: bool) -> Pluck {
 /// The flat hand on the strings.
 pub fn slap(s: &Strike) -> string_model::Strike {
     string_model::Strike { place: s.place.into(), strength: s.strength.into(), hard: 0.2 + 0.5 * f64::from(s.hardness) }
+}
+
+/// The thumb of a hand that slaps: hard, there is bone in it.
+pub fn thump(s: &Strike) -> string_model::Strike {
+    string_model::Strike { place: s.place.into(), strength: s.strength.into(), hard: 0.75 + 0.25 * f64::from(s.hardness) }
+}
+
+/// How fast the string hits the last frets under this stroke, for [`string_model::Rig::clack`]. `growl`: how close it
+/// lies to them. Thin strings weigh less.
+pub fn clack(s: &Strike, string: usize, growl: f64) -> f64 {
+    let by = match s.tool {
+        Tool::Slap => 0.95,
+        Tool::Pop => 3.1,
+        _ => return 0.0,
+    };
+    by * f64::from(s.strength) * (0.6 + growl) * if s.tool == Tool::Slap { [1.0, 1.0, 0.85, 0.7][string.min(3)] } else { 1.0 }
 }
 
 #[cfg(test)]

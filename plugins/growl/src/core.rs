@@ -63,6 +63,8 @@ pub struct Core {
     pub telemetry: Latest<Telemetry>,
     /// Tempo in use, and whether it is the host's.
     pub transport: LiveTransport,
+    /// Frames the sound comes late, as the host was told.
+    pub latency: AtomicU32,
     /// Output peaks gathered since the editor last asked (f32 bits).
     peaks: [AtomicU32; 2],
     history: Mutex<History>,
@@ -129,6 +131,7 @@ impl Core {
             edits: Edits::default(),
             telemetry: Latest::default(),
             transport: LiveTransport::new(DEFAULT_BPM),
+            latency: AtomicU32::new(0),
             peaks: [AtomicU32::new(0), AtomicU32::new(0)],
             history: Mutex::new(History::new(patch, preset)),
             mail: Mutex::new(publish::Mail::new(Arc::clone(&program))),

@@ -53,6 +53,9 @@ pub struct Settings {
     pub human: f32,
     pub noise: f32,
     pub neck: i8,
+    /// The second right hand of the electric bass, and what it holds for the style Pick.
+    pub slap: bool,
+    pub plastic: bool,
     pub right: RightMode,
     pub several: bool,
     /// The chord one key stands for, in `chords::ALL`.
@@ -121,6 +124,8 @@ impl Settings {
             human: get(&PLAY, play::HUMAN),
             noise: get(&PLAY, play::NOISE),
             neck: get(&PLAY, play::NECK) as i8,
+            slap: kind == Kind::Roots && on(&PLAY, play::HAND),
+            plastic: kind == Kind::Roots && on(&PLAY, play::PICK),
             right: match get(&PLAY, play::RIGHT_KEYS) as u8 {
                 0 => RightMode::Off,
                 1 => RightMode::Strokes,
