@@ -18,6 +18,7 @@
 
 pub mod compare;
 mod grid;
+mod held;
 mod live;
 mod loudness;
 mod memory;
@@ -30,6 +31,7 @@ mod tilt;
 pub mod words;
 
 pub use compare::Added;
+pub(crate) use held::held_too_long;
 pub use grid::{Grid, OCTAVES};
 pub use live::Live;
 pub use loudness::Loudness;

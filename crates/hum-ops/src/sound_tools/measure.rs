@@ -6,13 +6,14 @@ use super::{cut, from_file, names, without};
 use crate::deed::render::{only_solo, render_song, sound_of};
 use crate::measure::parts::{alone, cable_alone, muted_before, reaches, sections, sources_of, voices, Section, Voice};
 use crate::measure::repeats::{bars, count, longest};
-use crate::measure::{words, Question, Report, BANDS, OCTAVES};
+use crate::measure::{held_too_long, words, Question, Report, BANDS, OCTAVES};
 use crate::toolbox::{Effect, Reply, Tool};
 use crate::Workspace;
 use hum_link::Point;
 use hum_song::MachineId;
 use sample_ops::{edit, Sound};
 use serde_json::{json, Value};
+use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -98,6 +99,10 @@ fn answer(
     let mut lines = overview(listen, &report);
     lines.extend(compared);
     let mut warnings = warnings(listen, &report);
+    warnings.extend(listen.lost_words());
+    if !listen.is_pattern() && !report.is_silent() {
+        warnings.extend(held_too_long(ws, &listen.song, (listen.from, listen.to), |_| true));
+    }
     if !listen.is_pattern() {
         lines.extend(by_section(listen, &report, &sound, each == "section", &mut warnings));
     }
@@ -118,7 +123,7 @@ fn answer(
 
 fn overview(listen: &Listen, report: &Report) -> Vec<String> {
     let mut lines = vec![listen.title()];
-    lines.extend(listen.note.clone());
+    lines.extend(listen.note.clone().into_iter().chain(listen.way_there()));
     if report.is_silent() {
         return lines;
     }
@@ -309,7 +314,7 @@ fn by_machine(
             true => listen.what.clone(),
             false => crate::RenderWhat::Range { from: listen.from, to: listen.to },
         };
-        let question = Question::new(&small, point, pattern, (listen.from, listen.to, listen.tail));
+        let question = Question::new(&small, point, pattern, (listen.from, listen.to, listen.tail)).after(listen.run_up);
         let report = match ws.memory.recall(&question) {
             Some(report) => report,
             // One is always done, or a song that takes long as a whole would never get to its machines.
@@ -319,7 +324,7 @@ fn by_machine(
             }
             None => {
                 let small = Arc::new(small);
-                let sound = ws.watched(|ws, watch| render_song(ws, small, &what, point, listen.tail, None, watch));
+                let sound = ws.watched(|ws, watch| render_song(ws, small, &what, point, listen.tail, None, listen.run_up, watch));
                 let sound = sound_of(sound?)?;
                 let report = Arc::new(Report::of(&sound));
                 ws.memory.keep(question, report.clone());
@@ -379,7 +384,7 @@ fn machine_warnings(listen: &Listen, mix: &Report, heard: &[Heard]) -> Vec<Strin
                 found.push(format!("{name}: its cable is shut here"));
                 continue;
             }
-            let why = why_silent(&Listen { point: Point::Machine { machine: one.voice.machine, port: one.voice.port }, song: song.clone(), what: listen.what.clone(), note: None, keys: None, ..*listen });
+            let why = why_silent(&Listen { point: Point::Machine { machine: one.voice.machine, port: one.voice.port }, song: song.clone(), what: listen.what.clone(), note: None, keys: None, began: Cell::default(), lost: RefCell::default(), ..*listen });
             found.push(format!("{name}: {}", why.trim_start_matches("nothing is heard at all: ")));
             continue;
         }

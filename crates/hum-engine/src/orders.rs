@@ -5,7 +5,7 @@ use crate::midi::Routes;
 use crate::ring::{ring, Reader, Writer};
 use crate::voices::Voice;
 use audio_io::{MidiReceiver, SourceId};
-use hum_seq::Plan;
+use hum_seq::{Arrival, Plan};
 use hum_song::{MachineId, ParamTarget, PatternId};
 use plugin_host::{EventKind, NoteAddress};
 use std::collections::VecDeque;
@@ -21,6 +21,9 @@ pub(crate) enum Order {
     /// Other machines get their sound late, or by another amount. The one before it goes back.
     Late(Box<Waiting>),
     PlaySong { from: f64 },
+    /// The song from the middle, as it was played up to there on the main thread. Goes back. With `seeking` it does
+    /// what [`Seek`](Self::Seek) does.
+    Arrive { arrival: Box<Arrival>, seeking: bool },
     PlayPattern { pattern: PatternId, from_row: u32, looped: bool },
     Stop,
     Seek(f64),
@@ -49,6 +52,7 @@ pub(crate) enum Order {
 /// What an order took the place of. It is freed on the main thread.
 pub(crate) enum Worn {
     Plan(#[allow(dead_code, reason = "only sent to be dropped there")] Arc<Plan>),
+    Arrival(#[allow(dead_code, reason = "as above")] Box<Arrival>),
     Late(#[allow(dead_code, reason = "as above")] Box<Waiting>),
     Voice(#[allow(dead_code, reason = "as above")] Box<Voice>),
     Routes(#[allow(dead_code, reason = "as above")] Box<Routes>),

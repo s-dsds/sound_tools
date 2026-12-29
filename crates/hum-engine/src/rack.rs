@@ -15,7 +15,7 @@ use crate::wiring::{self, Lateness, Level};
 use crate::world::World;
 use hum_graph::{graph_with, Message, NodeDevice, NodeId, Remote};
 use hum_link::Happened;
-use hum_seq::{Plan, Player};
+use hum_seq::{Arrival, Plan, Player};
 use hum_song::{Blob, CableId, Machine, MachineId, MachineKind, ParamTarget, PluginRef, Song, MASTER_TEMPO};
 use hum_tape::Reading;
 use plugin_host::{EventKind, Plugin};
@@ -383,14 +383,47 @@ impl Rack {
         self.orders.hear()
     }
 
+    /// From a silence.
     pub fn play_song(&mut self, from: f64) -> u64 {
         self.put_all_back();
         self.orders.send(Order::PlaySong { from })
     }
 
+    /// With the notes that are held there, and everything as the song leaves it.
+    pub fn play_song_as_from_its_start(&mut self, from: f64) -> u64 {
+        if from <= 0.0 {
+            return self.play_song(from);
+        }
+        self.put_all_back();
+        // Nobody hears it begin, so whatever is held may begin again.
+        let one_shots = if self.how.reading == Reading::Waiting { HashSet::new() } else { self.one_shots() };
+        let arrival = self.arrival(from).without(|machine| one_shots.contains(&machine));
+        self.orders.send(Order::Arrive { arrival: Box::new(arrival), seeking: false })
+    }
+
+    /// The song as it is at a beat after it was played from its start.
+    pub fn arrival(&self, beat: f64) -> Arrival {
+        Arrival::at(&self.plan, self.how.sample_rate, beat)
+    }
+
+    /// Machines whose notes go by themselves: a drum that was struck, or a sample from its top, would come at the wrong
+    /// time in the middle of a song.
+    fn one_shots(&self) -> HashSet<MachineId> {
+        let is_one = |feature: &String| ["drum", "drum-machine", "sampler"].contains(&feature.as_str());
+        let machines = self.seats.iter().filter(|(_, seat)| matches!(seat, Seat::Plugin(hosted) if hosted.features().iter().any(is_one)));
+        machines.map(|(machine, _)| *machine).collect()
+    }
+
     pub fn seek(&mut self, beat: f64) -> u64 {
         self.put_all_back();
-        self.orders.send(Order::Seek(beat))
+        let dial = self.dial();
+        // What an order on its way will do to that, the other side finds out by itself.
+        if !dial.playing.load(std::sync::atomic::Ordering::Relaxed) || !(beat > 0.0) {
+            return self.orders.send(Order::Seek(beat));
+        }
+        let one_shots = self.one_shots();
+        let arrival = self.arrival(beat).without(|machine| one_shots.contains(&machine));
+        self.orders.send(Order::Arrive { arrival: Box::new(arrival), seeking: true })
     }
 
     /// Plays one pattern by itself. The song's envelopes rest, so the cables they draw go back to their own gain.

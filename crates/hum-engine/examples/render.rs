@@ -95,6 +95,7 @@ fn run() -> Result<(), String> {
     let what = Render {
         pattern: pattern.map(|pattern| pattern.id),
         from: o.from,
+        run_up: hum_link::RunUp::Short,
         to,
         tail: o.tail,
         point: point(&song, &o.at)?,

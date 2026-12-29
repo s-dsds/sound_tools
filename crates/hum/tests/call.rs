@@ -86,3 +86,25 @@ fn a_sound_outside_the_folders_is_refused_in_words_for_the_person_and_names_each
         assert!(told.err.contains("Copy the file into one of them, or load it in Hum's window.") && !told.err.contains("Ask the user"), "{told:?}");
     }
 }
+
+#[test]
+fn a_call_and_a_script_write_renders_to_the_same_places_and_the_person_names_another_with_an_option() {
+    let home = Home::new();
+    song::small(&home);
+    let elsewhere = home.path("mixes/a.wav");
+    let words = serde_json::json!({"what": "B", "file": elsewhere}).to_string();
+    let script = home.write("one.txt", format!("@render what=B file={}\n", elsewhere.display()));
+    let script = script.to_str().unwrap();
+    // The folder that the command was called in, and that of the script, are not the song's.
+    for command in [["call", "render", words.as_str()].to_vec(), ["run", script].to_vec()] {
+        let with = |more: &[&str]| home.play(&[&command[..], &["--song", "small"], more].concat());
+        let told = with(&[]);
+        assert!(told.code == 1 && told.err.contains("Renders are written to ") && told.err.contains("--renders FOLDER"), "{told:?}");
+        assert!(!elsewhere.exists());
+        with(&["--renders", "mixes"]).well();
+        std::fs::remove_file(&elsewhere).unwrap();
+    }
+    // A plain name goes where it always went.
+    home.play(&["call", "render", r#"{"what": "B", "file": "b.wav"}"#, "--song", "small"]).well();
+    assert!(home.path("small/renders/b.wav").is_file());
+}

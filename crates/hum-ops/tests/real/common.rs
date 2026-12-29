@@ -53,7 +53,7 @@ fn plugins() -> Plugins {
     let folder = folder.expect("no plugins: `cargo test --test …` does not build them, `cargo build --examples` does");
     let files = [
         "layers", "pads", "dubwise", "raver", "duck", "drummer", "percussion", "piano", "finish", "stomp", "strip", "sway",
-        "glass", "sweep",
+        "glass", "sweep", "space",
     ];
     let files = files.map(|name| folder.join(format!("libreal_{name}.so")));
     Plugins { folders: Vec::new(), files: files.into(), ..Plugins::default() }

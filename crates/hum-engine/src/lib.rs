@@ -2,11 +2,11 @@
 //!
 //! ```no_run
 //! use hum_engine::{Engine, Plugins};
-//! use hum_link::{Link, Point, Render};
+//! use hum_link::{Link, Point, Render, RunUp};
 //! # let song = std::sync::Arc::new(hum_song::Song::new());
 //! let mut engine = Engine::new(Plugins::default(), 48_000);
 //! let what = Render {
-//!     song, pattern: None, from: 0.0, to: 16.0, tail: 2.0, point: Point::Master,
+//!     song, pattern: None, from: 0.0, run_up: RunUp::None, to: 16.0, tail: 2.0, point: Point::Master,
 //!     sample_rate: 48_000, file: Some("song.wav".into()), bits: 24, keep: false,
 //! };
 //! let rendered = engine.render(&what, &mut |share| { println!("{share}"); true })?;

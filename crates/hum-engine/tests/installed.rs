@@ -1,4 +1,4 @@
-//! With the plugins that are installed on this computer. Run by hand:
+//! With plugins that are installed on this computer: ten of them, by name; there are more by now. Run by hand:
 //! `cargo test --release -p hum-engine --test installed -- --ignored --nocapture`
 
 mod common;
@@ -13,7 +13,7 @@ const INSTRUMENTS: [&str; 6] = ["growl", "roots", "upright", "offbeat", "wacka",
 const EFFECTS: [&str; 4] = ["dubwise", "repeater", "glitch", "scratch"];
 
 #[test]
-#[ignore = "needs the ten plugins to be installed"]
+#[ignore = "needs the ten plugins named above to be installed"]
 fn all_ten_plugins_play_in_one_song() {
     let mut engine = Engine::new(Plugins::default(), RATE);
     println!("{} plugins, {:?}", engine.rescan().unwrap(), news(&mut engine));

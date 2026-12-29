@@ -59,6 +59,8 @@ fn run(args: &Args) -> Result<(), Stop> {
     call.extend([("format".into(), json!(format)), ("file".into(), json!(file)), ("overwrite".into(), json!(true))]);
 
     let mut open = pieces::workspace(args, Some(&song), &folder, rate)?;
+    // -o is the person's own word for where the file goes.
+    open.renders_to(&folder)?;
     let song = open.ws.song();
     let is_pattern = |name: &str| song.patterns.iter().any(|pattern| pattern.name.eq_ignore_ascii_case(name.trim()));
     match args.value("--pattern").map(|name| name.to_string_lossy()) {

@@ -11,7 +11,8 @@ pub const COMMAND: Command = Command {
     about: "calls one tool on a song and prints its answer",
     more: "\
 The answer is the one an assistant would get. Without --save the song on disk stays as it is, whatever the tool did.
-Paths in the arguments that are not absolute count from the song's folder, or from the current one without a song.",
+Paths in the arguments that are not absolute count from the song's folder, or from the current one without a song.
+Renders go into the song's folder, as in \"hum run\", or into the folder that --renders names.",
     words: &[
         Word { name: "TOOL", needed: true, about: "its name; \"hum tools\" lists them" },
         Word { name: "JSON", needed: false, about: "its arguments, an object like {\"name\": \"Bass\"}; without it, none" },
@@ -20,6 +21,7 @@ Paths in the arguments that are not absolute count from the song's folder, or fr
         SONG,
         Opt::switch("--save", "write the song back to where it came from if the tool changed it"),
         Opt::value("--png", "FILE", "write the picture here, if the answer has one"),
+        Opt::value("--renders", "DIR", "write what the tool renders into this folder, and look for renders there"),
         PLUGINS,
     ],
     examples: &["hum call song_read --song songs/dub", "hum call song_set '{\"bpm\": 140}' --song songs/dub --save"],
@@ -35,6 +37,9 @@ fn run(args: &Args) -> Result<(), Stop> {
     }
     let toolbox = Toolbox::new();
     let mut open = pieces::workspace(args, args.path(SONG.name).as_deref(), Path::new("."), RATE)?;
+    if let Some(folder) = args.path("--renders") {
+        open.renders_to(&folder)?;
+    }
     let ws = &mut open.ws;
     let answer = toolbox.call(ws, &name, &arguments);
     pieces::tell_news(ws);

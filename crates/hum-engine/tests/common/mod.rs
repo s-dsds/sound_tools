@@ -87,6 +87,7 @@ pub fn everything(song: &Arc<Song>) -> Render {
         song: song.clone(),
         pattern: None,
         from: 0.0,
+        run_up: hum_link::RunUp::None,
         to: song.length(),
         tail: 0.0,
         point: Point::Master,

@@ -89,6 +89,7 @@ pub struct Stage {
     pub player: Option<Player>,
     pub rendered: Vec<Render>,
     pub recorded: Option<(Sound, Option<f64>)>,
+    pub leads_nowhere: Vec<(MachineId, u16, f32)>,
     recording: Option<PathBuf>,
 }
 
@@ -152,8 +153,9 @@ impl Link for Stage {
         }
         let peak = sound.channels.iter().flatten().fold(0.0f32, |peak, v| peak.max(v.abs()));
         let (frames, sample_rate) = (sound.frames() as u64, what.sample_rate);
+        let began = if what.run_up == hum_link::RunUp::None { what.from } else { (what.from - 16.0).max(0.0) };
         let sound = what.keep.then(|| Arc::new(sound.into_sample().0));
-        Ok(Rendered { sound, file: what.file.clone(), frames, sample_rate, peak, loudness: -20.0 })
+        Ok(Rendered { began, leads_nowhere: self.leads_nowhere.clone(), sound, file: what.file.clone(), frames, sample_rate, peak, loudness: -20.0 })
     }
     fn record_start(&mut self, point: Point, file: &Path) -> Result<()> {
         self.recording = Some(file.to_owned());

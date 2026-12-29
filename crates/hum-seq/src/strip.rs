@@ -61,7 +61,7 @@ pub(crate) struct Voice {
     /// The column it began in, as it is found in other patterns.
     pub place: Place,
     /// The velocity it began with; expressions are relative to it.
-    struck: f64,
+    pub struck: f64,
     /// 0 to 1.
     level: f64,
     /// Semitones away from its key.
@@ -70,7 +70,7 @@ pub(crate) struct Voice {
     goal: f64,
     pan: f64,
     /// Tuning, volume and pan as last sent.
-    sent: [f64; 3],
+    pub sent: [f64; 3],
 }
 
 /// What the row's commands add to the sound for one tick.
@@ -111,7 +111,7 @@ impl Out<'_> {
         }
     }
 
-    fn fresh_id(&mut self) -> i32 {
+    pub fn fresh_id(&mut self) -> i32 {
         *self.last_id = if *self.last_id < LAST_NOTE_ID { *self.last_id + 1 } else { 1 };
         *self.last_id
     }

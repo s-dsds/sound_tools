@@ -12,5 +12,6 @@ mod kick;
 mod sweep;
 mod mix;
 mod lead;
+mod middle;
 mod piano;
 mod sway;

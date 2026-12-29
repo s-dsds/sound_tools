@@ -8,6 +8,7 @@ mod given_up;
 mod leaving;
 mod lengths;
 mod listening;
+mod middle;
 mod samplers;
 
 use crate::pool::stage::{drums, frames_of, sine, stage, workspace, Folder, RATE};

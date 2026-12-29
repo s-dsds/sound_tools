@@ -93,7 +93,7 @@ impl Link for Engine {
         let place = self.place();
         let song = self.rack.song().cloned();
         let soon = match what {
-            Play::Song { from } => (self.rack.play_song(from), Place { playing: true, beat: from.max(0.0), pattern: None }),
+            Play::Song { from } => (self.rack.play_song_as_from_its_start(from), Place { playing: true, beat: from.max(0.0), pattern: None }),
             Play::Pattern { pattern, from_row, looped } => {
                 let Some((song, found)) = song.as_ref().and_then(|song| Some((song, song.pattern(pattern)?))) else { return };
                 let row = f64::from(from_row % found.rows.max(1));

@@ -2,7 +2,7 @@
 
 use crate::pool::{self, Progress};
 use crate::{RenderTo, RenderWhat, Workspace};
-use hum_link::{Point, Render, Rendered};
+use hum_link::{Point, Render, Rendered, RunUp};
 use hum_song::{CableKind, MachineId, ParamTarget, PatternId, Sample, SampleId, Song, MASTER_TEMPO};
 use sample_ops::Sound;
 use std::path::PathBuf;
@@ -90,10 +90,11 @@ pub(crate) fn render(
 ) -> Result<Rendered, String> {
     ws.capture_quietly();
     let song = heard(ws.song(), point)?;
-    render_song(ws, song, what, point, tail, file, progress)
+    render_song(ws, song, what, point, tail, file, RunUp::Short, progress)
 }
 
 /// Renders a song that need not be the open one. With a file, sound is not kept in memory.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn render_song(
     ws: &mut Workspace,
     song: Arc<Song>,
@@ -101,6 +102,7 @@ pub(crate) fn render_song(
     point: Point,
     tail: f64,
     file: Option<(PathBuf, u8)>,
+    run_up: RunUp,
     progress: Progress,
 ) -> Result<Rendered, String> {
     let (pattern, from, to) = span(&song, what)?;
@@ -109,7 +111,7 @@ pub(crate) fn render_song(
     let tail = if tail.is_finite() { tail.clamp(0.0, MAX_TAIL) } else { 0.0 };
     let (file, bits) = file.map_or((None, 32), |(path, bits)| (Some(path), bits));
     let keep = file.is_none();
-    let render = Render { song, pattern, from, to, tail, point, sample_rate, file, bits, keep };
+    let render = Render { song, pattern, from, run_up, to, tail, point, sample_rate, file, bits, keep };
     ws.link().render(&render, progress).map_err(|why| format!("The render failed: {why}."))
 }
 

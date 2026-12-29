@@ -189,6 +189,11 @@ impl Hosted {
         under_way.or_else(|| self.missed.iter().find(|(missed, _)| *missed == id).map(|(_, value)| *value))
     }
 
+    /// What the plugin says it is: "drum", "sampler".
+    pub fn features(&self) -> &[String] {
+        &self.plugin.info().features
+    }
+
     /// The song moves this parameter from the value on that was sent last.
     pub fn is_moved(&mut self, id: u32) {
         self.has_come(id);
