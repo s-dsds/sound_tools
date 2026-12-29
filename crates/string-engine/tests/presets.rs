@@ -22,6 +22,11 @@ const LESS_PICKUP: f64 = 1.5;
 /// round's take, where it was all that stood between a pickup and the ceiling.
 const CLIP_UPRIGHT: f32 = 0.3;
 const DIRTY: [&str; 6] = ["Dusty Loop", "Half-Time Crawl", "Night Bus Roller", "Splinter", "Dusty Crate", "Valve Upright"];
+/// Where the clean sounds are instead: nothing holds their peaks, so a hard stroke says how loud they can be.
+const LOUD_CLEAN: [(&str, f64); 8] = [
+    ("Slap and Pop", -23.0), ("Evening Slap", -20.0), ("Sixteenth Mutes", -19.0), ("Single Note Funk", -25.5), ("Clean Talk", -26.5),
+    ("Sixteenth Clean", -24.5), ("Clean Rhythm", -23.0), ("Ska Clean", -26.2),
+];
 /// Bass guitar that is meant to be felt more than heard.
 const SUBS: [&str; 4] = ["Steppers March", "Half-Speed Pressure", "Heavyweight", "Pressure Only"];
 /// How much of any other is between 250 and 1000 Hz, against all of it: what one follows on a small radio.
@@ -41,6 +46,11 @@ const SLOW: f64 = 60.0;
 /// In all takes, without the first of each, which is the instrument as it is.
 fn presets() -> Vec<&'static Patch> {
     Kind::INSTRUMENTS.into_iter().flat_map(factory_takes).flat_map(|take| &take[1..]).collect()
+}
+
+/// Where a sound should be.
+fn loud(p: &Patch) -> f64 {
+    LOUD_CLEAN.iter().find(|(name, _)| *name == p.name || *name == p.category).map_or(LOUD, |c| c.1)
 }
 
 fn take(p: &Patch) -> &'static str {
@@ -128,7 +138,7 @@ fn presets_are_evenly_loud() {
         let good = match p.kind {
             Kind::Upright if p.get("play_style") == p.clone().pick("play_style", "Knock").get("play_style") => LOUD_KNOCK - less..=-17.0,
             Kind::Upright => LOUD_UPRIGHT.start() - less..=*LOUD_UPRIGHT.end(),
-            _ => LOUD - OFF..=LOUD + OFF,
+            _ => loud(p) - OFF..=loud(p) + OFF,
         };
         (!good.contains(&t.note)).then(|| format!("a note is at {:.1} LUFS, not within {good:?}", t.note))
     });
@@ -190,7 +200,7 @@ fn every_preset_has_patterns_and_all_of_them_are_heard() {
         gap.then(|| "an empty slot between two patterns".into())
     });
     check(|p, t| {
-        let quiet: Vec<_> = t.slots.iter().filter(|s| s.1 < LOUD - 9.0).collect();
+        let quiet: Vec<_> = t.slots.iter().filter(|s| s.1 < loud(p) - 9.0).collect();
         let named = |(i, v): &&(usize, f64)| format!("{:?} is at {v:.1} LUFS", p.grooves[*i].name());
         (!quiet.is_empty()).then(|| quiet.iter().map(named).collect::<Vec<_>>().join(", "))
     });

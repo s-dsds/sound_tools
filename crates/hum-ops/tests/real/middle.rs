@@ -114,3 +114,20 @@ fn an_output_that_sounds_and_has_no_cable_is_named() {
     ws.edit("Cable", |song| Ok(song.connect_audio((kit, 1), (master, 0))?)).unwrap();
     assert!(!call(&mut ws, "measure", json!({})).contains("no cable leads"));
 }
+
+/// The direct outs of Drummer repeat what its first output has: whoever leaves some without a cable has lost nothing.
+#[test]
+fn a_microphone_of_the_drummer_without_a_cable_is_no_loss() {
+    let folder = Folder::new();
+    let mut ws = workspace(&folder);
+    let (_, number) = machine(&mut ws, "com.dsds.drummer", "Kit");
+    let hits = pattern(&mut ws, "Hits", 16, &[TrackSpec::notes("Kit", number, 1)], "00: C-3 \n 04: D-3 \n 08: C-3 \n 0C: D-3");
+    ws.edit("Song", |song| {
+        let lane = song.add_lane("Kit");
+        Ok(song.add_clip(lane, 0.0, 4.0, hum_song::ClipContent::Pattern { pattern: hits, first_row: 0 })?)
+    })
+    .unwrap();
+    call(&mut ws, "machine_set", json!({"machine": "Kit", "params": {"Direct outs": "On"}}));
+    let text = call(&mut ws, "measure", json!({}));
+    assert!(text.contains("loudness") && !text.contains("no cable leads"), "{text}");
+}

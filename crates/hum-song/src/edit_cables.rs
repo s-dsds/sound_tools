@@ -2,7 +2,7 @@
 
 use crate::error::finite;
 use crate::{Cable, CableId, CableKind, Edit, EditError, EnvTarget, Machine, MachineId, NoteRule, ParamTarget, PortSide};
-use crate::{Song, Transfer};
+use crate::{MachineKind, Song, Transfer};
 
 /// One end of a sound or note cable: a machine and the number of its port.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -97,6 +97,9 @@ fn check_port(machine: &Machine, side: PortSide, port: u16) -> Edit {
     }
     Err(EditError::NoPort { machine: machine.name.clone(), side, port, there: there.to_vec() })
 }
+
+/// Plugins whose further outputs only repeat what is in the first one: the microphones of Drummer. Nothing is lost there.
+const REPEATING: [&str; 1] = ["com.dsds.drummer"];
 
 impl Song {
     /// Sound at unity gain. A machine alone stands for its first port: `connect_audio(synth, master)`.
@@ -232,7 +235,8 @@ impl Song {
     /// by mistake.
     pub fn outputs_without_cable(&self) -> Vec<(MachineId, u16)> {
         let mut found = Vec::new();
-        for machine in self.machines.iter().filter(|machine| machine.ports.audio_out.len() > 1) {
+        let repeats = |kind: &MachineKind| matches!(kind, MachineKind::Plugin(plugin) if REPEATING.contains(&plugin.id.as_str()));
+        for machine in self.machines.iter().filter(|machine| machine.ports.audio_out.len() > 1 && !repeats(&machine.kind)) {
             let ports = self.cables_out_of(machine.id).filter_map(|cable| match cable.kind {
                 CableKind::Audio { from_port, .. } => Some(from_port),
                 _ => None,

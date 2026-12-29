@@ -157,13 +157,21 @@ impl Cymbal {
         if self.blow.is_none() && self.stretch.as_ref().is_some_and(|s| !s.matters()) {
             self.stretch = None;
         }
+        let keep = if self.held > 0.0 { (-self.held * self.dt).exp() } else { 1.0 };
         if self.blow.is_none() && self.stretch.is_none() && self.rivets.is_none() {
-            rig.bank.shed(&mut self.all);
+            rig.shed(&mut self.all, keep);
         }
-        rig.bank.wander_held(self.all.clone(), if self.held > 0.0 { (-self.held * self.dt).exp() } else { 1.0 });
+        if rig.stay.is_some() {
+            rig.bank.wander_own(self.all.clone(), keep);
+        } else {
+            rig.bank.wander_held(self.all.clone(), keep);
+        }
         let mut level = rig.bank.moving();
         if self.blow.is_some() {
             level = level.max(1e-2);
+        }
+        if rig.stay.is_some() {
+            return if rig.heard(level) || self.blow.is_some() { level } else { 0.0 };
         }
         let sounding = level > SILENCE;
         if rig.mics.rings_on(sounding) {

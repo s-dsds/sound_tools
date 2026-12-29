@@ -22,7 +22,7 @@ fn slapped(take: usize, name: &str, volumes: [f32; 2]) -> Patch {
         .pick("strings_kind", "Steel")
         .pick("pickup_select", "Neck + Bridge")
         .all(&[("strings_bright", 0.95), ("strings_sustain", 0.6), ("strings_action", 0.4), ("hand_place", 0.35), ("hand_dig", 0.45)])
-        .all(&[("hand_length", 130.0), ("hand_release", 55.0), ("play_velocity", 0.35)])
+        .all(&[("hand_length", 130.0), ("hand_release", 55.0), ("play_velocity", 0.8)])
 }
 
 pub fn all(take: usize) -> Vec<Patch> {
@@ -30,7 +30,7 @@ pub fn all(take: usize) -> Vec<Patch> {
     let slapped = |name: &str, volumes: [f32; 2]| slapped(take, name, volumes);
     vec![
         // The thumb on one and three, pops on the way up between them.
-        slapped("Slap and Pop", [-4.7, -4.6])
+        slapped("Slap and Pop", [-7.0, -6.8])
             .with("pickup_tone", 1.0)
             .with("strings_action", 0.42)
             .unit("comp", &[("amount", 0.15), ("speed", 0.75)])
@@ -88,7 +88,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             )
             .plays(2, "Holes", Grid::Sixteenth, "finger*92=1.6 . . . | . . . finger:low_seventh*80=0.8 | finger*88=0.8 . finger*78=0.8 . | . . finger:octave*82=0.8 ."),
         // The palm down and every sixteenth there: more drum than note.
-        clean("Sixteenth Mutes", [-1.2, -0.6])
+        clean("Sixteenth Mutes", [-2.2, -1.9])
             .pick("strings_kind", "Nickel")
             .pick("pickup_select", "Split")
             .all(&[("strings_bright", 0.7), ("hand_mute", 0.35), ("hand_place", 0.6), ("hand_hard", 0.6), ("pickup_tone", 0.9)])
@@ -104,7 +104,7 @@ pub fn all(take: usize) -> Vec<Patch> {
             .plays(1, "Gallop", Grid::Sixteenth, "finger*90=0.8 . finger*74=0.8 finger*78=0.8 | finger*86=0.8 . finger*74=0.8 finger*78=0.8")
             .plays(2, "Eighths", Grid::Eighth, "finger*88=0.7 finger*78=0.7 finger*84=0.7 finger*78=0.7 | finger*88=0.7 finger*78=0.7 finger:fifth*82=0.7 finger:low_seventh*80=0.7"),
         // Round wire on the bridge pickup, every note as long as it is written, slides between the far ones.
-        clean("City Fingers", [-2.7, -2.7])
+        clean("City Fingers", [-3.8, -3.7])
             .pick("strings_kind", "Steel")
             .pick("pickup_select", "Bridge")
             .pick("play_legato", "By interval")

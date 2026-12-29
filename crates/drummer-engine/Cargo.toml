@@ -15,3 +15,7 @@ serde_json = { workspace = true }
 [[example]]
 name = "drummer-levels"
 path = "examples/levels.rs"
+
+[[example]]
+name = "drummer-modes"
+path = "examples/modes.rs"

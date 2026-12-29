@@ -56,6 +56,8 @@ pub struct Settings {
     /// The second right hand of the electric bass, and what it holds for the style Pick.
     pub slap: bool,
     pub plastic: bool,
+    /// How much of their force dead strokes keep under a soft touch.
+    pub dead: f32,
     pub right: RightMode,
     pub several: bool,
     /// The chord one key stands for, in `chords::ALL`.
@@ -126,6 +128,7 @@ impl Settings {
             neck: get(&PLAY, play::NECK) as i8,
             slap: kind == Kind::Roots && on(&PLAY, play::HAND),
             plastic: kind == Kind::Roots && on(&PLAY, play::PICK),
+            dead: get(&PLAY, play::DEAD),
             right: match get(&PLAY, play::RIGHT_KEYS) as u8 {
                 0 => RightMode::Off,
                 1 => RightMode::Strokes,
@@ -212,6 +215,12 @@ impl Settings {
         (USUAL + (velocity - USUAL) * self.velocity).clamp(0.0, 1.0)
     }
 
+    /// The same for a stroke in this manner: dead ones may keep their force.
+    pub fn level_of(&self, m: &super::styles::Manner, velocity: f32) -> f32 {
+        let level = self.level(velocity);
+        if m.ghost { level + self.dead * (KEPT - level).max(0.0) } else { level }
+    }
+
     /// How stiff the tool is.
     pub fn hardness(&self, tool: Tool, add: f32, level: f32) -> f32 {
         // Flesh stays flesh: the knob moves it less than it moves a pick.
@@ -222,6 +231,8 @@ impl Settings {
 
 /// The velocity most notes have; there touch changes nothing.
 pub const USUAL: f32 = 0.78;
+/// The force that dead strokes can keep: that of a firm note.
+const KEPT: f32 = 0.88;
 /// Decibels between the softest and the hardest pull. A softer one is darker too, so more is heard.
 const TOUCH: f32 = 30.0;
 

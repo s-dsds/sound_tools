@@ -551,7 +551,7 @@ impl Player {
             }
             return;
         }
-        let level = cx.s.level(g.level);
+        let level = cx.s.level_of(&g.manner, g.level);
         if g.manner.into == styles::Into::Scratch {
             self.foot.stroke(&cx, &mut self.hands, wheel, g.at.max(cx.now), false, level, g.manner.with);
         }

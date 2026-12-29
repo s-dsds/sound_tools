@@ -139,3 +139,18 @@ pub fn groove() -> Vec<(f64, Do)> {
     }
     out
 }
+
+/// The same with a ride, toms and crashes on top.
+pub fn busy() -> Vec<(f64, Do)> {
+    let mut out = groove();
+    for i in 0..16 {
+        let t = f64::from(i) * 0.2885;
+        out.push((t, Do::Hit(Act::Ride, 0.7)));
+        out.push((t + 0.144, Do::Hit(Act::Tom(i as u8 % 4), 0.7)));
+        if i % 8 == 0 {
+            out.push((t, Do::Hit(Act::Crash(i as u8 / 8), 0.9)));
+        }
+    }
+    out.sort_by(|a, b| a.0.total_cmp(&b.0));
+    out
+}

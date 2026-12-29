@@ -55,7 +55,7 @@ pub fn touch(kind: Kind, values: &Values, velocity: f32) -> TouchView {
     let pull = |style: u8, velocity: f32| {
         let m = s.manner(kind, style);
         let dead = if matches!(m.grip, Grip::Dead(_)) { DEAD[kind as usize] } else { 0.0 };
-        let strength = (s.strength(s.dig, s.level(velocity)) * m.strength).clamp(0.02, 1.0);
+        let strength = (s.strength(s.dig, s.level_of(m, velocity)) * m.strength).clamp(0.02, 1.0);
         HEARD * 20.0 * strength.log10() + dead
     };
     let velocity = if velocity.is_finite() { velocity.clamp(0.0, 1.0) } else { USUAL };
@@ -77,7 +77,7 @@ pub fn strum(kind: Kind, values: &Values, velocity: f32) -> [Option<f32>; MAX_ST
         };
         let (first, last) = s.strings;
         let n = last - first;
-        let whole = across(kind, &s, m, n, s.level(velocity));
+        let whole = across(kind, &s, m, n, s.level_of(m, velocity));
         for i in 0..n {
             let u = i as f64 / (n - 1).max(1) as f64;
             out[if up { last - 1 - i } else { first + i }] = Some(whole * on_the_way(u) as f32);

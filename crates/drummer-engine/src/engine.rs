@@ -9,7 +9,7 @@ use crate::hands::{Hand, Stroke, Waiting};
 use crate::keys::{act_of, Act};
 use crate::mics::{Mics, MICS, OVERHEADS, ROOM};
 use crate::params::{self as p, on, Values, COUNT, TABLE};
-use crate::pieces::{self, Kit, CRASHES, HATS, KICK, PIECES, SNARE, TOMS};
+use crate::pieces::{self, Kit, CRASHES, HATS, KICK, PIECES, RIDE, SNARE, SPLASH, TOMS};
 use crate::telemetry::Telemetry;
 use drum_synth::stand::{Heard, Pedal, Push, StandCymbal, StandDrum, StandHat, StandStick, FRAMES};
 use drum_synth::Hit;
@@ -389,7 +389,7 @@ impl Engine {
             }
             Act::Snare | Act::Flam => self.snare.strike(&kit.snare_at(v, None, s.aside), &hit),
             // Hoop and head share the stick.
-            Act::RimShot => self.snare.strike(&kit.snare_at(v, Some(0.5), s.aside), &Hit { velocity: 0.75 * v, ..hit }),
+            Act::RimShot => self.snare.strike(&kit.snare_at(v, Some(kit.rim_shot()), s.aside), &Hit { velocity: 0.75 * v, ..hit }),
             Act::Buzz => {
                 self.snare.strike(&kit.snare_at(0.6 * v, Some(0.0), s.aside), &Hit { velocity: 0.6 * v, ..hit });
                 self.snare.buzz(PRESS * (0.4 + 0.6 * v), PRESSED);
@@ -441,13 +441,31 @@ impl Engine {
             && self.crashes.iter().chain([&self.ride, &self.splash]).all(StandCymbal::idle)
     }
 
+    /// To compare with: every mode is worked out for as long as its piece is heard, not only while the mode is.
+    pub fn keep_awake(&mut self, on: bool) {
+        self.kick.keep_awake(on);
+        self.snare.keep_awake(on);
+        self.toms.iter_mut().for_each(|t| t.keep_awake(on));
+        self.hats.keep_awake(on);
+        self.cymbals().for_each(|c| c.keep_awake(on));
+    }
+
     /// Modes that are being worked out just now: what the kit costs.
     pub fn modes(&self) -> usize {
-        self.kick.modes()
-            + self.snare.modes()
-            + self.toms.iter().map(StandDrum::modes).sum::<usize>()
-            + self.hats.modes()
-            + self.crashes.iter().chain([&self.ride, &self.splash]).map(StandCymbal::modes).sum::<usize>()
+        self.modes_of().iter().sum()
+    }
+
+    /// The same piece by piece.
+    pub fn modes_of(&self) -> [usize; PIECES] {
+        std::array::from_fn(|i| match i {
+            KICK => self.kick.modes(),
+            SNARE => self.snare.modes(),
+            HATS => self.hats.modes(),
+            RIDE => self.ride.modes(),
+            SPLASH => self.splash.modes(),
+            i if i >= CRASHES => self.crashes[i - CRASHES].modes(),
+            i => self.toms[i - TOMS].modes(),
+        })
     }
 
     pub fn telemetry(&mut self) -> Telemetry {

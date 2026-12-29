@@ -174,8 +174,53 @@ fn a_clean_guitar_chord_has_notes_under_its_edge_and_nothing_after_it() {
         let under = sum(&o[3..6]) - sum(&o[..3]);
         let air = o[6] - o.iter().copied().fold(f64::MIN, f64::max);
         let after = db(rms(part(&x, 5.0, 6.0)));
-        if name != "Single Note Funk" && !(3.0..=10.0).contains(&under) || air < -35.0 || after > -90.0 {
+        // One is played on one string, and the pedal of the other lies between the two.
+        let own = ["Single Note Funk", "Clean Talk"].contains(&name.as_str());
+        if !own && !(3.0..=10.0).contains(&under) || !own && air < -35.0 || after > -90.0 {
             wrong.push(format!("{name} {take}: notes {under:.1} dB under the edge, 8 kHz {air:.1} dB, after it {after:.1} dB"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn a_clean_sound_is_neither_clipped_nor_driven_and_its_hardest_stroke_has_room() {
+    let mut wrong = vec![];
+    for (kind, take, name) in all_clean() {
+        let p = sound(kind, take, &name);
+        let zero = |key: &str| p.get(key).unwrap() == 0.0;
+        assert!(zero("master_clip") && zero("tape_on") && zero("master_weight"), "{name}");
+        assert!((zero("amp_on") || zero("amp_drive")) && (zero("desk_on") || zero("desk_drive")), "{name} is driven");
+        let chords: &[&[u8]] = if kind == Kind::Roots { &[&[28], &[33], &[40], &[43]] } else { &[&[57, 60, 64], &[56, 62, 66, 71], &[62], &[50, 57, 62, 66]] };
+        for (keys, seed) in chords.iter().flat_map(|k| [(k, 1.0), (k, 2.0)]) {
+            let hard = |volume: f32| one(&p.clone().with("groove_seed", seed).with("master_volume", volume), keys, 1.0, 0.3, 0.7);
+            let volume = p.get("master_volume").unwrap();
+            let (x, low) = (hard(volume), hard(volume - 18.0));
+            if db(peak(&x)) > -3.0 {
+                wrong.push(format!("{name} {take} {keys:?}: {:.1} dBFS", db(peak(&x))));
+            }
+            // The same shape 18 dB lower, so that nothing up there bends it.
+            let off = x.iter().zip(&low).fold(0.0f32, |m, (a, b)| m.max((a - b * 10f32.powf(0.9)).abs()));
+            assert!(off < 1e-3 * peak(&x) as f32, "{name} {keys:?}: bent by {off}");
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn a_clean_sound_goes_from_a_brush_to_a_hard_stroke_in_level_and_in_edge() {
+    let mut wrong = vec![];
+    for (kind, take, name) in all_clean() {
+        let p = sound(kind, take, &name).with("play_human", 0.0);
+        // Under the first of these a key is a ghost or a scratch.
+        let all = [0.24, 0.4, 0.6, 0.8, 1.0].map(|v| one(&p, usual(&p), v, 0.3, 1.0));
+        let level = all.each_ref().map(|x| db(rms(part(x, AT, AT + 0.1))));
+        let (range, edges) = (level[4] - level[0], edge(&all[4]) - edge(&all[0]));
+        // A thumb that slaps brings a string to the frets however softly it falls.
+        let least = if name.contains("Slap") { 6.0 } else { 13.0 };
+        println!("{name:18} {take}: {range:.1} dB, {edges:.1} dB more edge; {level:.1?}");
+        if range < least || edges < 3.0 || level.windows(2).any(|w| w[1] < w[0] - 0.3) {
+            wrong.push(format!("{name} {take}: {level:.1?}, {edges:.1} dB more edge"));
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
@@ -263,6 +308,103 @@ fn print_the_clean_sounds() {
             print!(" {:.1?} after {:.1}", octaves(&x, AT, AT + 0.05), db(rms(part(&x, 1.2, 1.4))));
         }
         println!();
+    }
+}
+
+/// How much edge the first 100 ms have: 2 to 8 kHz against what is under 1 kHz, in dB.
+fn edge(x: &[f32]) -> f64 {
+    power(x, AT, AT + 0.1, 2000.0, 8000.0) - power(x, AT, AT + 0.1, 60.0, 1000.0)
+}
+/// What one plays on it: the usual chord, and one string where a sound is for one string.
+fn usual(p: &Patch) -> &'static [u8] {
+    if p.name == "Single Note Funk" { &[62] } else { keys(p.kind) }
+}
+
+#[test]
+#[ignore = "prints how the clean sounds answer to the touch; TOUCH=key:value,... changes them first, ONLY=part of a name"]
+fn print_the_touch() {
+    let given = |k: &str| std::env::var(k).unwrap_or_default();
+    let (touch, only) = (given("TOUCH"), given("ONLY"));
+    let set: Vec<(&str, f32)> = touch.split(',').filter_map(|kv| kv.split_once(':')).map(|(k, v)| (k, v.parse().unwrap())).collect();
+    for (kind, take, name) in all_clean().into_iter().filter(|s| s.2.contains(&only)) {
+        let p = set.iter().fold(sound(kind, take, &name), |p, (k, v)| p.with(k, *v));
+        let own = render(&p, SR, &notes(usual(&p), 0.1, 1.2, 0.8), 60.0, 1.4);
+        print!("{name:18} {take} vol {:5.1} {:6.1} LUFS |", p.get("master_volume").unwrap(), loudness(&own));
+        for v in [0.24, 0.4, 0.6, 0.8, 0.93, 1.0] {
+            let x = one(&p.clone().with("play_human", 0.0), usual(&p), v, 0.3, 1.0);
+            let first = part(&x, AT, AT + 0.1);
+            print!(" {:5.1} pk {:5.1} {:5.1} {:4.0}Hz|", db(rms(first)), db(peak(&x)), edge(&x), centroid(&x, SR, frame(AT), 4096));
+        }
+        let tops = [1, 2, 3, 4, 5, 6].map(|seed| db(peak(&one(&p.clone().with("groove_seed", seed as f32), usual(&p), 1.0, 0.3, 0.6))));
+        println!(" hardest {:.1}", tops.iter().copied().fold(-99.0, f64::max));
+    }
+}
+
+/// How far a dead stroke lies under a chord, both as they are usually played, in the first 100 ms: in the whole of it,
+/// and at its peak. `soft`: the key that is touched so softly that it becomes one, or else the style.
+fn scratch_under(p: &Patch, soft: Option<f32>) -> (f64, f64) {
+    let p = p.clone().with("play_human", 0.0);
+    let keys: &[u8] = if p.kind == Kind::Wacka { &[57, 60, 64, 67] } else { keys(p.kind) };
+    // The chord is what a sound with single notes is measured against, too.
+    let chord = one(&style(&p.clone().with("chord_keys", 0.0), "stab"), keys, V70, 0.3, 0.8);
+    let dead = match soft {
+        Some(v) => one(&p.clone().with("chord_keys", 0.0), keys, v, 0.3, 0.8),
+        None => one(&style(&p.clone().with("chord_keys", 0.0), "scratch"), keys, V70, 0.3, 0.8),
+    };
+    let level = |x: &[f32]| db(rms(part(x, AT, AT + 0.1)));
+    (level(&chord) - level(&dead), db(peak(&chord)) - db(peak(&dead)))
+}
+
+#[test]
+fn a_scratch_lies_a_little_under_the_chord_however_softly_its_key_is_touched() {
+    let mut wrong = vec![];
+    for (_, take, name) in all_clean().into_iter().filter(|s| s.0 == Kind::Wacka) {
+        let p = sound(Kind::Wacka, take, &name);
+        // A soft touch is a scratch where the hand plays chords; a line has none.
+        let touches: &[Option<f32>] = if name == "Single Note Funk" { &[None] } else { &[None, Some(0.21), Some(0.126)] };
+        for &soft in touches {
+            let (level, peak) = scratch_under(&p, soft);
+            // The middle of the two: a scratch is over sooner than what is measured, and its peak is all it has.
+            let under = 0.5 * (level + peak);
+            println!("{name} {take} {soft:?}: {under:.1} dB under the chord ({level:.1}, at the peak {peak:.1})");
+            // A pedal that closes under a soft touch takes some of the scratch with it.
+            let most = if name == "Clean Talk" { 16.0 } else { 12.0 };
+            if !(3.0..=most).contains(&under) {
+                wrong.push(format!("{name} {take} {soft:?}: {under:.1} ({level:.1}, {peak:.1})"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+#[ignore = "prints how high the patterns of the clean sounds reach; TOUCH and ONLY as above"]
+fn print_the_patterns() {
+    let given = |k: &str| std::env::var(k).unwrap_or_default();
+    let (touch, only) = (given("TOUCH"), given("ONLY"));
+    let set: Vec<(&str, f32)> = touch.split(',').filter_map(|kv| kv.split_once(':')).map(|(k, v)| (k, v.parse().unwrap())).collect();
+    for (kind, take, name) in all_clean().into_iter().filter(|s| s.0.is_guitar() && s.2.contains(&only)) {
+        let p = set.iter().fold(sound(kind, take, &name), |p, (k, v)| p.with(k, *v)).with("groove_on", 1.0);
+        print!("{name:18} {take}:");
+        for slot in 0..3 {
+            for bpm in [110.0, 360.0] {
+                let x = render(&p.clone().with("groove_slot", slot as f32), SR, &notes(keys(kind), 0.0, 8.0, 0.8), bpm, 480.0 / bpm);
+                let tops: Vec<f64> = x.iter().map(|x| db(peak(x))).collect();
+                print!(" {slot} at {bpm}: {:.1}", tops[0].max(tops[1]));
+            }
+        }
+        println!();
+    }
+}
+
+#[test]
+#[ignore = "prints how far the dead strokes lie under the chords"]
+fn print_the_scratches() {
+    let touch = std::env::var("TOUCH").unwrap_or_default();
+    let set: Vec<(&str, f32)> = touch.split(',').filter_map(|kv| kv.split_once(':')).map(|(k, v)| (k, v.parse().unwrap())).collect();
+    for (_, take, name) in all_clean().into_iter().filter(|s| s.0 == Kind::Wacka) {
+        let p = set.iter().fold(sound(Kind::Wacka, take, &name), |p, (k, v)| p.with(k, *v));
+        println!("{name:18} {take}: style {:.1?}, touched at 1B {:.1?}, at 10 {:.1?}", scratch_under(&p, None), scratch_under(&p, Some(0.21)), scratch_under(&p, Some(0.126)));
     }
 }
 
