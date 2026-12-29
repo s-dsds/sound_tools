@@ -9,6 +9,9 @@ Grit comes from many small drives in a row that nobody chose. So: dirt has one p
 - Bass and highs never go through one drive together. A bass that needs overtones: drive a copy above 150 Hz and add it.
 What is left of it is measured: measure without=["Desk.Colour On","Drums.Grit"] renders the same bars with those at 0 or Off
 and says how much new sound they add. Buses and master under -25 dB for a band, under -14 for loud bass music.
+A filter, a split into bands, a delay and a wider image are not new sound. A gain that moves faster than a third of a second is,
+so a limiter reads what it holds; and so are chance, and an echo or a room of more than a tenth of a second. For a stage on a
+bus say at= that bus: measure at="Drums" without=["Drums.Clip On"].
 
 THE WIRING
   instruments -> buses Drums, Bass, Music, Lead -> Desk -> End -> Master
@@ -61,6 +64,12 @@ True peak -1.0 dB everywhere; for the loud ones Ceiling=-1.3dB, since other file
 peak minus the loudness. Past -8 LUFS each dB of Drive costs much and gives little: if the limiter takes more than 4 dB, or
 the clip works more than 5 % of the time (its window says so), go back to the mix. These are aims that were measured and
 reckoned, not listened to.
+What adds new sound in Finish, measured in one band song and one loud one: the clipper most, -37 dB and less at -11.3 LUFS, but
+-20 at -7.5; then the limiter, -26 to -30. The bands of Clean and Level, Bass Music and Hard Dance add little: -35 dB and less
+with nothing behind them, and under -65 with Amount at 0. They do not make it louder: at the same Drive 0 to 0.4 LU quieter. Use
+them to hold a band that swells. Ask without=["End.Amount"] what they do: "End.Bands On" also turns the phase, the clipper behind
+then cuts other peaks, and that reads -20 on a loud mix though the whole is no dirtier. A loud style needs Clip On: with the limiter
+alone the loud song stopped at -9.2 LUFS with Drive at 18 dB.
 
 WHEN A NUMBER IS OFF
   too bright (tilt over -0.9)     lower hats, cymbals and what is loud at the band that stands out. No shelf on the master
@@ -112,8 +121,7 @@ Warnings to take seriously: "a note is held 12 bars longer than its pattern" (no
 "Kit (Out 2) sounds and is not heard" (a pad was sent to an output of its own: cable_set "Kit:Out 2 -> Master").
 
 NOT DULL
-- Velocities: no two hits in a row the same. Hats x X x o; ghost snares at 20 to 40. pattern_edit op=humanize moves them a
-little,
+- Velocities: no two hits in a row the same. Hats x X x o; ghost snares at 20 to 40. pattern_edit op=humanize moves them a little,
   op=feel gives them the accents and the timing of a player (guide topic=pattern, part 5).
 - Time: op=swing for shuffles; single notes late with the delay column.
 - Something changes every 8 bars: a fill, a machine that comes or goes, an opened filter, a second bass line.

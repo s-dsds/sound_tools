@@ -452,7 +452,8 @@ hum call measure '{"from": "bar 17", "to": "bar 25", "without": ["Desk.Colour On
   back so quietly that it is hardly heard.
 - `without` renders the same bars again with the parameters you name at 0 or Off, and says how much new sound, distortion or
   noise, they add. The song is not changed. Here `Desk` is the name of a machine in your song. Chance in an instrument
-  counts as new sound too, and so do a limiter that moves quickly and an effect that turns the phase, such as a split into bands.
+  counts as new sound too, and so do a limiter that moves quickly and an echo or a room of more than a tenth of a second. A
+  filter, a split into bands, a delay and a wider image do not. For a stage on a bus, listen `at` that bus.
 - With `from`, a [run-up](#a-start-in-the-middle) that is not heard is played first; the line `run-up` says from where.
 - **Warnings** come last, in words: a sound that is clipped or nearly mono, [a note that is held long after its
   pattern](#arrangement-f11), an output that sounds and has no cable.
@@ -466,9 +467,10 @@ hum call guide '{"topic": "mixing"}'
 
 Its aims were measured and reckoned, not listened to.
 
-One thing was learned after its table was made. `without=["End.Bands On"]` reads -13 to -17 dB for the three bands of Finish on
-a whole mix, over the aim of -25, and still -14 to -15 when they do nothing: the split into bands turns the phase, and that counts as new sound.
-Ask `without=["End.Amount"]` instead; it leaves the split in both and says what the bands do. The five demo songs have no bands
+The three bands of Finish add little: -35 dB of new sound and less with nothing behind them, in two songs and three sounds.
+Earlier versions of `measure` read -13 to -17 dB, because they took the turned phase of the split for new sound. On a loud mix
+`without=["End.Bands On"]` still reads about -20: the clipper behind the bands then cuts other peaks. `without=["End.Amount"]`
+leaves the split in both, and says what the bands do. The five demo songs have no bands
 on the master. They end in the sound Only the Limiter with `"Clip On"=On`, in Clean and Open, or in Hard Dance with `"Bands
 On"=Off`. [More about the bands](../README.md#the-bands-of-finish).
 

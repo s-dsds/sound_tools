@@ -26,8 +26,8 @@ Cells     NOTE INSTRUMENT VOLUME PAN DELAY EFFECT EFFECT, in this order; the end
               A note lasts until the next one in its column. At the end of a clip it goes on into the clip that follows at
               once on the same lane. There the first note or === in the column of its machine ends it, or, if that comes
               earlier, the first one in the column with the same number, whatever machine that plays: end long notes with
-              === where they are to end. A note whose machine has no column there ends with its clip if nothing stands in
-              the column with its number either. When nothing follows, all notes are released.
+              === where they are to end. A note ends with its clip if the pattern that follows has no note column with the
+              same track and number, even if its machine has another column there. When nothing follows, all are released.
   INSTRUMENT  two hex digits. Leave it out (..): the track knows its machine.
   VOLUME      00 to 7F, how hard the note is played; without one it is 7F. v50 can stand anywhere behind the note,
               so "C-3 v50" is the same as "C-3 .. 50".
@@ -80,6 +80,7 @@ line COLUMN [settings] WORDS. A word for every step, again until the pattern end
   D-3 x4      four times, a step each (D-3*2 x4: four times two steps)
   D-3/60/G20  volume, effects    D-4+F-4+A-4   a chord, in this column and those to its right
   ===         note off           ^^^     cut           ===+   note off in this column and in all to its right
+              (=== takes no volume, effect or delay here: what stands behind it, as in ===/80, is left out with a warning)
   vol=60      for notes without a volume       gate=1   releases every note after 1 row (short, dry)       ins=02
 For a column of values the words are values, with ~ to glide.
 A line stands on one line of text and begins again at its end: bars below each other are line Bass at=00 to=10 ..., then

@@ -425,11 +425,19 @@ Clean and Level, Bass Music, Hard Dance and all the sounds for buses use the thr
 Only the Limiter do not. The shortest way from a mix to a loud one is Only the Limiter with Clip On, and nothing else at work;
 the demo songs end in that, or in another sound with Bands On at Off.
 
-Be careful with one number. On the masters of three demo songs `measure without=["End.Bands On"]` in Hum read -13 to -17 dB of
-new sound, where the aim is under -25, and the songs dropped the bands for it. But most of that is not dirt: to split the sound
-in three turns its phase, and `measure` takes much of this for new sound. With Amount at 0 %, where the bands do nothing but
-split, it reads the same: -14 and -15 dB in two mixes. What the bands do beyond the split is `without=["End.Amount"]`: -28 dB in
-one of these songs, -41 dB and less in a small test mix.
+The bands are clean, though earlier versions of this page said to be careful: `measure` in Hum read -13 to -17 dB of new sound for
+them, where the aim is under -25. That was a fault of the measure, which took the turned phase of the split for new sound. Now,
+in a band song and a loud one, with the clipper and the limiter off:
+
+| | New sound, in all |
+| --- | --- |
+| The split alone, Amount at 0 % | -68 and -73 dB |
+| Bands at work, in Clean and Level, Bass Music and Hard Dance | -35 to -49 dB |
+
+They do not make a mix louder: at the same Drive it is 0 to 0.4 LU quieter with them. So a song that leaves them off loses
+no loudness, and is no cleaner for it either. They are for a band that swells. With the clipper and the limiter behind them
+`without=["End.Bands On"]` reads more, -20 dB on the loud song, since these then meet other peaks; `without=["End.Amount"]` says
+what the bands do, -30 to -33 there. The clipper adds the most: -20 dB at -7.5 LUFS, -37 and less at -11.3.
 
 A clip that cuts one side of the wave more than the other moves it off its middle, and Drive makes more of what was off before.
 So behind the clipper Finish takes out what is slower than 3 Hz: all of it with Drive over 0, else only what the clipper added.
