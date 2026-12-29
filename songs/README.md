@@ -126,12 +126,14 @@ and lets the drummer lean into the fills, "spread" rolls the piano's chords, "ph
 a breath. The guitars' chop length is a column of values beside the notes, so that a light stroke is also a short one. The
 tempo is drawn, and rises by some three beats a minute from the verse to the last chorus.
 
-**Corner Table.** No samples, and no drive but a little in the guitars' small amps. Every player has patterns of his own, each bar is written out, and no two bars
-of drums are the same. Then the feel is laid over all of them with one seed for each section, so that the band drifts
-together: guitars and hands lean forward, bass and snare sit back. Two guitars share the sixteenths; where the one with the
-pedal plays a chord, the other only scratches. The horns call D, F, G, A and the bass and the kick call with them. It goes
-down to drums, hands and a slapped bass, climbs back into a tenor solo, and ends on the riff in unison, three times, and
-one short chord.
+**Corner Table.** No samples, and nothing is driven, not even the guitars' small amps. Every player has patterns of his own,
+each bar is written out, and no two bars of drums are the same. Then the same light swing and a feel are laid over all of
+them, with one seed for each section, so that the band drifts together: guitars and hands lean forward, bass and snare sit
+back. The bass has the one and is silent, or only a dead string, before most backbeats, so that the snare falls into a hole.
+The horns' riff is a rhythm first, two sixteenths, one, two sixteenths (D F, D, G A), then it slides back down over A flat;
+the chords that turn round have the same rhythm, and at the end the whole band plays it three times. Two guitars share the
+sixteenths: the left one is mostly dead strokes, the right one has a pedal that opens with the force of the stroke, and is
+moved by a drawn foot in the bridge. The tips of kick and snare go into a clean clipper, which costs less than a limiter.
 
 **Rooftop After Rain.** No samples and no singer: a trumpet, a tine piano and an alto saxophone take turns with the tune over
 ninth chords whose voices move by small steps. The chords are pushed before the bar and held over it, bar 30 borrows two

@@ -1,11 +1,12 @@
 # Corner Table: 70s funk, 104 BPM, D minor. A band around one table in a dry room; everything is played,
-# and nothing is driven but the small amps of the guitars, and those barely.
+# and nothing is driven, not even the small amps of the guitars.
 #
 #   hum run songs/corner-table.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
 #
 # The drummer starts, the hands sit down with him, the bass says one bar and answers it. Two guitars share the sixteenths:
 # the left one scratches and chops, the right one plays single notes and later puts its foot on a pedal. The keyboard
-# talks in the holes. The horns have the tune: D, F, G, A, and a fall.
+# talks in the holes. The bass has the one and is gone before the backbeat, so that the snare falls into a hole.
+# The horns have the tune: D F, D, G A and a fall; then it slides back down, A, A flat, G, F, D.
 #
 # 68 bars: in 1-4, bass 5-8, verse 9-16, hook 17-24, second verse 25-32 (all stop in 32), bridge 33-40,
 # down to drums, hands and a slapped bass 41-48 and back up, tenor 49-56, hook for everybody 57-64, out 65-68.
@@ -14,32 +15,33 @@
 # pattern_edit plays them: "feel" gives each player a place against the beat (guitars and hands early, bass and
 # snare late, all of them drifting together, and everybody some 8 ms after the line, so that an early note has
 # somewhere to go), "spread" rolls the piano's chords, "phrase" lets the horn lines and the solo swell over a
-# breath.
+# breath. Before that every pattern gets the same light swing, 53 of 100, so that hats and scratched guitar lean alike.
 
 @song_set title="Corner Table" bpm=104 volume=0dB
 
-# Four buses into one desk, one small dry room for all of them, a chamber for the horns. The drum bus holds the tips
-# of kick and snare and lets the skins ring; the compressors of bass and horns hold one to four decibels. No colour,
-# no tape, no clip on any bus; Finish at the end only holds the last peaks.
+# Four buses into one desk, one small dry room for all of them, a chamber for the horns. A clean clipper takes the
+# tips of kick and snare, for a thousandth of a second each, a limiter holds the thumb of the bass; nothing is compressed.
+# No colour and no tape on any bus; Finish at the end takes only the last peaks.
 @machine_add
-End type=Finish sound="Clean and Open" Drive=3dB Ceiling=-1dB to=Master
+End type=Finish sound="Clean and Open" "Clip On"=On "Clip Above"=1dB Drive=1.5dB Ceiling=-1dB to=Master
 Desk type=Strip sound="As It Is" "Limiter On"=Off "Colour On"=Off to="End gain=0dB"
 Room type=Space sound="Band Room (Send)" to="Desk gain=0dB"
 Chamber type=Space sound="Brass Chamber (Send)" Pre-delay=18ms to="Desk gain=0dB"
-Drums type=Finish sound="Drum Bus Tight" "Limit On"=On Drive=5dB Ceiling=-3dB Release=60ms "High Gain"=-1dB to="Desk gain=2dB, Room gain=-15dB"
-Bottom type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=35Hz "Low Freq"=90Hz "Low Gain"=3.5dB "Low Mid Freq"=240Hz "Low Mid Width"=0.8oct "Low Mid Gain"=-2.5dB "Compressor On"=On Threshold=-13dB Ratio=3 Attack=15ms Release=130ms Knee=8dB Make-up=1dB to="Desk gain=0dB"
-Rhythm type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=130Hz "High Mid Freq"=3600Hz "High Mid Width"=1.4oct "High Mid Gain"=-2dB to="Desk gain=2.5dB, Room gain=-10dB"
-Brass type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=90Hz "High Mid Freq"=1600Hz "High Mid Width"=1.4oct "High Mid Gain"=-3dB "Compressor On"=On Threshold=-12dB Ratio=2 Attack=20ms Release=160ms Knee=8dB Make-up=1dB to="Desk gain=0.5dB, Room gain=-9dB, Chamber gain=-13dB"
-Kit type=Drummer sound="Dry Funk" "Kick Level"=2dB "Kick Slap"=32% "Hats Level"=1.5dB "Cymbals Level"=1dB to="Drums gain=0dB"
+Drums type=Finish sound="Only the Limiter" "Clip On"=On "Clip Above"=0dB Drive=4dB Ceiling=-4dB Release=60ms to="Desk gain=2dB, Room gain=-15dB"
+Hold type=Finish sound="Only the Limiter" Drive=2dB Ceiling=-6dB Release=80ms to="Desk gain=0dB"
+Bottom type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=35Hz "Low Freq"=90Hz "Low Gain"=3.5dB "Low Mid Freq"=240Hz "Low Mid Width"=0.8oct "Low Mid Gain"=-2.5dB to="Hold gain=0dB"
+Rhythm type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=130Hz "High Mid Freq"=3600Hz "High Mid Width"=1.4oct "High Mid Gain"=-3dB to="Desk gain=2.5dB, Room gain=-10dB"
+Brass type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=90Hz "High Mid Freq"=1600Hz "High Mid Width"=1.4oct "High Mid Gain"=-3dB "High Gain"=-2dB to="Desk gain=-0.5dB, Room gain=-9dB, Chamber gain=-8dB"
+Kit type=Drummer sound="Dry Funk" "Kick Level"=2dB "Kick Slap"=32% "Hats Level"=0dB "Cymbals Level"=0dB to="Drums gain=0dB"
 Hands type=Percussion sound="Funk Congas" Room=0% "Skins Tone"=62% "Shaker Level"=0dB "Skins Pan"=0.35 "Shaker Pan"=-0.45 "Tambourine Pan"=0.5 "Bells Pan"=-0.3 to="Desk gain=-3dB, Room gain=-17dB"
 Bass type=Roots sound="Funk Fingers (Round)" "Console: Mid At"=1000Hz "Console: Mid"=7dB to="Bottom gain=0dB"
-Thumb type=Roots sound="Slap and Pop (Round)" "Console: Mid"=2dB "Console: High"=1dB to="Bottom gain=-0.5dB"
-Chops type=Wacka sound="Sixteenth Clean (Bright)" Clip=0% Velocity=32% to="Rhythm gain=3dB pan=-0.8"
-Lines type=Wacka sound="Single Note Funk (Worn)" Clip=0% to="Rhythm gain=8dB pan=0.8"
-Pedal type=Wacka sound="Talk Back (Worn)" Clip=0% Velocity=45% "Pickup Hum"=0% "Tape Machine: On"=Off "Black Panel: Drive"=12% "2x12 Open: Age"=0% "Strings Brightness"=70% Noises=20% Foot=Pedal "Chop Length"=120ms to="Rhythm gain=-2dB pan=0.75"
-Damped type=Keys sound="Clean Damped Strings" to="Rhythm gain=0dB pan=0.4"
+Thumb type=Roots sound="Slap and Pop (Round)" "Console: Mid"=2dB "Console: High"=1dB to="Bottom gain=3dB"
+Chops type=Wacka sound="Sixteenth Clean (Bright)" "Black Panel: Treble"=52% to="Rhythm gain=0dB pan=-0.75"
+Lines type=Wacka sound="Single Note Funk (Worn)" to="Rhythm gain=3.5dB pan=0.75"
+Pedal type=Wacka sound="Clean Talk (Worn)" "Chop Length"=140ms to="Rhythm gain=6.5dB pan=0.65"
+Damped type=Keys sound="Clean Damped Strings" to="Rhythm gain=-0.5dB pan=0.35"
 Tine type=Keys sound="Clean Tine Comp" to="Phase"
-Phase type=Sway sound="Slow Phase Piano" "Rate Sync"="2 Bars" to="Rhythm gain=-5dB pan=-0.3"
+Phase type=Sway sound="Slow Phase Piano" "Rate Sync"="2 Bars" to="Rhythm gain=-4dB pan=-0.3"
 Section type=Horns sound="Hits and Falls Clean" Voicing=Octaves to="Brass gain=0dB"
 Low type=Horns sound="Low Pair" "Trombone Tongue"=100% "Saxophone Tongue"=100% to="Brass gain=-3dB"
 Tenor type=Horns sound="Shouting Tenor" to="Brass gain=-1dB pan=0.1"
@@ -51,11 +53,13 @@ hits Kit:2 D-3 at=00 to=40 X=D-3/75 r=D-3/62 p=D-3/56 o=D-3/4A a=D-3/14 b=D-3/1A
 hits Kit:3 F#3 at=00 to=40 f=F#3/48 g=F#3/54 h=F#3/5E i=F#3/68 O=A#3/58  i.f.h.f.h.g.i.f. ..f.i.f.g.f.h.O. i.f.h.g.i.f.h.f. h.g.i.f.h.f.....
 hits Kit:4 F#3 at=00 to=40 b=F#3/28 c=F#3/30 d=F#3/38 O=A#3/58  .c.b.b.d.b.b.c.O .c.b.c.b.b.c.b.. .c.b.b.c.c.b.c.b .c.b.c.b.b......
 hits Kit:6 F-3 at=00 to=40 L=G-3/6C F=F-3/70  ................ ................ ................ ..............LF
+@pattern_edit pattern="Drums In" op=swing amount=53
 @pattern_edit pattern="Drums In" op=feel amount=Pocket seed=11 push=8 loose=2 accent=25 columns=["Kit:1", "Kit:3", "Kit:4", "Kit:6"]
 @pattern_edit pattern="Drums In" op=feel amount=Pocket seed=11 push=14 loose=2.5 accent=0 columns=["Kit:2"]
 @pattern_write pattern="Hands In" rows=64
 hits Hands C#3 at=00 to=40 H=C#3/46 h=C#3/3A i=D#3/28 S=F-3/68 O=E-3/70 o=E-3/5A U=D-3/70 u=D-3/5A Q=F#3/6A q=F#3/56  ................ ................ HiSihiOoHiSUhuOo HiSihiOohiSihiQq
 hits Hands:2 E-4 at=00 to=40 A=E-4/6A B=E-4/4C C=E-4/3C a=F-4/50 b=F-4/32 c=F-4/3C  ................ ................ AcBcAbCcAcBcAbBc AcCbAcBcBcAcAaBa
+@pattern_edit pattern="Hands In" op=swing amount=53
 @pattern_edit pattern="Hands In" op=feel amount=Pocket seed=11 push=6 loose=3 accent=20 columns=["Hands:1"]
 @pattern_edit pattern="Hands In" op=feel amount=Pocket seed=11 push=8 loose=2.5 accent=0 columns=["Hands:2"]
 
@@ -66,18 +70,21 @@ hits Kit:2 D-3 at=00 to=40 X=D-3/75 o=D-3/4A m=D-3/32 a=D-3/14 b=D-3/1A  ....X..
 hits Kit:3 F#3 at=00 to=40 f=F#3/48 g=F#3/54 h=F#3/5E i=F#3/68 O=A#3/58  ..f.h.f.i.f.h.g. i.f.g.f.i.f.h.O. h.f.i.f.h.f.g.f. i.g.h.f.i.f.h...
 hits Kit:4 F#3 at=00 to=40 b=F#3/28 c=F#3/30 d=F#3/38  ...b.b.c.b.b.c.b .c.b.c.b.b.c.b.. .c.b.c.b.b.c.b.d .c.b.b.b.c.b....
 hits Kit:5 C#4 at=00 to=40 C=C#4/6C  C............... ................ ................ ................
+@pattern_edit pattern="Drums Opening" op=swing amount=53
 @pattern_edit pattern="Drums Opening" op=feel amount=Pocket seed=12 push=8 loose=2 accent=25 columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5"]
 @pattern_edit pattern="Drums Opening" op=feel amount=Pocket seed=12 push=14 loose=2.5 accent=0 columns=["Kit:2"]
 @pattern_write pattern="Hands Opening" rows=64
 hits Hands C#3 at=00 to=40 H=C#3/46 h=C#3/3A i=D#3/28 I=D#3/34 S=F-3/68 s=F-3/54 O=E-3/70 o=E-3/5A U=D-3/70 u=D-3/5A Q=F#3/6A q=F#3/56  HiSihiOoHisUhiOo HiSihIOoHiSihsOu HiSihiOoHiSUhUOi HiShsiOoHiSihiqQ
 hits Hands:2 E-4 at=00 to=40 A=E-4/6A B=E-4/4C C=E-4/3C a=F-4/50 b=F-4/32 c=F-4/3C  AcBcAbCcAcBcAbCc AcCcAcBbAcBcBcAc AbBcAcCcAcBbAcBc AcBcAbBcBcAcAaBa
+@pattern_edit pattern="Hands Opening" op=swing amount=53
 @pattern_edit pattern="Hands Opening" op=feel amount=Pocket seed=12 push=6 loose=3 accent=20 columns=["Hands:1"]
 @pattern_edit pattern="Hands Opening" op=feel amount=Pocket seed=12 push=8 loose=2.5 accent=0 columns=["Hands:2"]
 @pattern_write pattern="Bass Opening" rows=64
-line Bass at=00 once  D-3/74 . . === | . . . D-3/18 | . . C-4/60 D-4/6C | === . . .
-line Bass at=10 once  . . . . | . . A-3/62 C-4/66 | === . A-3/5E === | . . C-3/5C C#3/62
-line Bass at=20 once  D-3/72 . . === | . . . D-3/18 | . . C-4/62 D-4/6E | === . . .
-line Bass at=30 once  D-3/18 . F-4/6C . | === . D-4/64 C-4/60 | === . A-3/62 G-3/5E | === . F-3/60 E-3/5C
+line Bass at=00 once  D-3/74 . === . | . D-3/18 D-4/6E === | C-4/62 === . . | . . . .
+line Bass at=10 once  . . . . | . A-3/60 C-4/68 === | G#3/5E G-3/64 === . | . . C-3/5C C#3/62
+line Bass at=20 once  D-3/72 . === D-3/18 | . . D-4/6E === | C-4/62 D-4/6A === . | . . . .
+line Bass at=30 once  . . . . | . A-3/60 . C-4/68 | G#3/5E G-3/64 === D-3/18 | . . E-3/60 C#3/5E
+@pattern_edit pattern="Bass Opening" op=swing amount=53
 @pattern_edit pattern="Bass Opening" op=feel amount=Pocket seed=12 push=12 accent=20 columns=["Bass"]
 @pattern_write pattern="Guitar Opening" rows=64
 line Chops at=00 once  . . F-4+C-5+E-5/5A . | F-4+C-5+E-5/61 . F-4+C-5+E-5/58 F-4+C-5+E-5/46 | . . F-4+C-5+E-5/56 . | F-4+C-5+E-5/5D . F-4+C-5+E-5/54 F-4+C-5+E-5/49
@@ -85,6 +92,7 @@ line Chops at=10 once  F-4+C-5+E-5/61 . F-4+C-5+E-5/58 . | F-4+C-5+E-5/5F . F-4+
 line Chops at=20 once  . . F-4+C-5+E-5/56 . | F-4+C-5+E-5/5D . F-4+C-5+E-5/54 F-4+C-5+E-5/49 | . F-4+C-5+E-5/42 . . | F-4+C-5+E-5/60 . F-4+C-5+E-5/57 F-4+C-5+E-5/4C
 line Chops at=30 once  F-4+C-5+E-5/5D . F-4+C-5+E-5/54 . | F-4+C-5+E-5/62 . F-4+C-5+E-5/59 . | . . F-4+C-5+E-5/57 . | F-4+C-5+E-5/5E F-4+C-5+E-5/45 F-4+C-5+E-5/55 F-4+C-5+E-5/4A
 line Chops.Style step=64 Scratch
+@pattern_edit pattern="Guitar Opening" op=swing amount=53
 @pattern_edit pattern="Guitar Opening" op=feel amount=Pocket seed=12 push=4 loose=2 accent=0 columns=["Chops"]
 
 # ---- Bars 9 to 16: first verse, D minor ninth and G thirteenth, a bar each. The left guitar has chords between its
@@ -100,6 +108,7 @@ hits Kit:4 F#3 at=00 to=40 b=F#3/28 c=F#3/30 d=F#3/38 O=A#3/58  ...b.c.b.b.c.b.b
 hits Kit:4 F#3 at=40 to=80 b=F#3/28 c=F#3/30 d=F#3/38 O=A#3/58  .c.b.b.c.b.b.c.b .b.b.c.b.c.b.b.O .c.b.b.b.c.b.b.d .c.b.c.b........
 hits Kit:5 C#4 at=00 to=40 c=C#4/50  c............... ................ ................ ................
 hits Kit:6 F-3 at=40 to=80 L=G-3/6C F=F-3/70  ................ ................ ................ .............LF.
+@pattern_edit pattern="Drums Verse 1" op=swing amount=53
 @pattern_edit pattern="Drums Verse 1" op=feel amount=Pocket seed=13 push=8 loose=2 accent=25 columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5", "Kit:6"]
 @pattern_edit pattern="Drums Verse 1" op=feel amount=Pocket seed=13 push=14 loose=2.5 accent=0 columns=["Kit:2"]
 @pattern_write pattern="Hands Verse 1" rows=128
@@ -107,34 +116,38 @@ hits Hands C#3 at=00 to=40 H=C#3/46 h=C#3/3A i=D#3/28 I=D#3/34 S=F-3/68 s=F-3/54
 hits Hands C#3 at=40 to=80 H=C#3/46 h=C#3/3A i=D#3/28 I=D#3/34 S=F-3/68 s=F-3/54 O=E-3/70 o=E-3/5A U=D-3/70 u=D-3/5A Q=F#3/6A q=F#3/56 c=G-3/60  HiSihiOoHiSUhuOi hiSihIOoHiSiHsOo HiSihiooHiSUhUoO HiSiciOoHcSiQqOU
 hits Hands:2 E-4 at=00 to=40 A=E-4/6A B=E-4/4C C=E-4/3C b=F-4/32 c=F-4/3C  AcBcAbCcAcBcAcCb AcBbAcCcAcBcAcBc AcBcAcBcAbCcAcBb AbCcAcBcAcBbAcBc
 hits Hands:2 E-4 at=40 to=80 A=E-4/6A B=E-4/4C C=E-4/3C a=F-4/50 b=F-4/32 c=F-4/3C  AcBcAbBcAcCcAcBc AcCcAcBcAbBcAcBb AcBcAcCcAcBbAbBc AcBbAcBcBcAaBaAa
+@pattern_edit pattern="Hands Verse 1" op=swing amount=53
 @pattern_edit pattern="Hands Verse 1" op=feel amount=Pocket seed=13 push=6 loose=3 accent=20 columns=["Hands:1"]
 @pattern_edit pattern="Hands Verse 1" op=feel amount=Pocket seed=13 push=8 loose=2.5 accent=0 columns=["Hands:2"]
 @pattern_write pattern="Bass Verse 1" rows=128
-line Bass at=00 once  D-3/72 . === . | . D-3/18 D-4/6E === | . C-4/60 === A-3/64 | === . C-3/5C D-3/18
-line Bass at=10 once  G-2/70 . . === | . . G-3/68 === | . F-3/5E === D-3/60 | === . B-2/5C C-3/60
-line Bass at=20 once  D-3/72 . === D-3/18 | . . D-4/6C === | C-4/62 D-4/68 === . | . . A-3/5E G#3/5C
-line Bass at=30 once  G-3/6C . === . | . G-2/18 G-2/66 . | === B-2/5C === D-3/62 | === . E-3/5A C-3/5E
-line Bass at=40 once  D-3/74 . === . | . . D-4/70 === | . A-3/5E C-4/62 === | . D-3/18 F-3/5C F#3/5E
-line Bass at=50 once  G-3/6E . . === | . G-2/18 F-3/64 === | D-3/60 . . B-2/5E | === . A#2/58 C-3/60
-line Bass at=60 once  D-3/72 . === D-3/18 | . . D-4/6C C-4/60 | === A-3/62 . === | . . A-3/5A G#3/5E
-line Bass at=70 once  G-3/70 . === . | . . F-3/62 === | D-3/66 . B-2/60 === | G-2/6A . A-2/60 C-3/64
+line Bass at=00 once  D-3/72 . === . | . D-3/18 D-4/6E === | C-4/60 === . . | . . F-3/5C F#3/60
+line Bass at=10 once  G-2/70 . === . | . G-2/18 . F-3/64 | D-3/60 === . . | . . C-3/5C C#3/60
+line Bass at=20 once  D-3/72 . === D-3/18 | . . D-4/6E === | C-4/60 A-3/62 === . | . . F-3/5C F#3/60
+line Bass at=30 once  G-3/6C . === . | . G-2/18 G-2/66 === | B-2/5C D-3/62 === . | . E-3/5A . C#3/5E
+line Bass at=40 once  D-3/74 . === . | . D-3/18 D-4/70 === | C-4/60 === . D-3/18 | . . F-3/5C F#3/60
+line Bass at=50 once  G-3/6E . === . | . G-2/18 F-3/64 === | D-3/60 B-2/5E === . | . . A#2/58 C-3/60
+line Bass at=60 once  D-3/72 . === . | . . D-4/6C F-4/70 | === . . D-3/18 | . . A-3/5E G#3/5C
+line Bass at=70 once  G-3/70 . === . | . G-2/18 . F-3/62 | D-3/66 B-2/60 === . | G-2/6A . A-2/60 C-3/64
+@pattern_edit pattern="Bass Verse 1" op=swing amount=53
 @pattern_edit pattern="Bass Verse 1" op=feel amount=Pocket seed=13 push=12 accent=20 columns=["Bass"]
 @pattern_write pattern="Guitar Verse 1" rows=128
-line Chops at=00 once  . . F-4+C-5+E-5/1A F-4+C-5+E-5/6D | F-4+C-5+E-5/18 . F-4+C-5+E-5/16 F-4+C-5+E-5/4D | . F-4+C-5+E-5/19 F-4+C-5+E-5/6E . | F-4+C-5+E-5/10 . F-4+C-5+E-5/1A F-4+C-5+E-5/13
-line Chops at=10 once  F-4+C-5+E-5/17 . F-4+C-5+E-5/15 F-4+B-4+E-5/6A | . . F-4+C-5+E-5/11 . | F-4+C-5+E-5/1B F-4+B-4+E-5/4F . F-4+B-4+E-5/6C | F-4+C-5+E-5/17 . F-4+C-5+E-5/15 .
-line Chops at=20 once  . . F-4+C-5+E-5/10 F-4+C-5+E-5/6D | F-4+C-5+E-5/1A . F-4+C-5+E-5/18 F-4+C-5+E-5/11 | . F-4+C-5+E-5/1B F-4+C-5+E-5/6E . | F-4+C-5+E-5/12 . F-4+C-5+E-5/10 F-4+C-5+E-5/4B
-line Chops at=30 once  F-4+C-5+E-5/19 . . F-4+B-4+E-5/6A | F-4+C-5+E-5/15 . F-4+C-5+E-5/13 F-4+B-4+E-5/4A | . . F-4+B-4+E-5/6B . | F-4+C-5+E-5/19 F-4+C-5+E-5/12 F-4+B-4+E-5/6F .
-line Chops at=40 once  . . F-4+C-5+E-5/12 F-4+C-5+E-5/6D | F-4+C-5+E-5/10 . F-4+C-5+E-5/1A F-4+C-5+E-5/4F | . F-4+C-5+E-5/11 F-4+C-5+E-5/6E F-4+C-5+E-5/1B | . . F-4+C-5+E-5/12 F-4+C-5+E-5/17
-line Chops at=50 once  F-4+C-5+E-5/1B . F-4+C-5+E-5/19 F-4+B-4+E-5/6A | . . F-4+C-5+E-5/15 . | . F-4+B-4+E-5/51 . F-4+B-4+E-5/6C | F-4+C-5+E-5/1B . F-4+C-5+E-5/19 F-4+B-4+E-5/51
-line Chops at=60 once  . . F-4+C-5+E-5/14 F-4+C-5+E-5/6D | F-4+C-5+E-5/12 . F-4+C-5+E-5/10 F-4+C-5+E-5/15 | . F-4+C-5+E-5/13 F-4+C-5+E-5/6E . | F-4+C-5+E-5/16 F-4+C-5+E-5/1B F-4+C-5+E-5/4A F-4+C-5+E-5/19
-line Chops at=70 once  F-4+C-5+E-5/11 . . F-4+B-4+E-5/6A | F-4+C-5+E-5/19 . F-4+C-5+E-5/17 . | F-4+B-4+E-5/6F . F-4+C-5+E-5/13 F-4+C-5+E-5/18 | F-4+B-4+E-5/6D . F-4+C-5+E-5/1B .
+line Chops at=00 once  . . F-4+C-5+E-5/1A F-4+C-5+E-5/73 | F-4+C-5+E-5/18 . F-4+C-5+E-5/16 F-4+C-5+E-5/5B | . F-4+C-5+E-5/19 F-4+C-5+E-5/73 . | F-4+C-5+E-5/10 . F-4+C-5+E-5/1A F-4+C-5+E-5/13
+line Chops at=10 once  F-4+C-5+E-5/17 . F-4+C-5+E-5/15 F-4+B-4+E-5/76 | . . F-4+C-5+E-5/11 . | F-4+C-5+E-5/1B F-4+B-4+E-5/5D . F-4+B-4+E-5/70 | F-4+C-5+E-5/17 . F-4+C-5+E-5/15 .
+line Chops at=20 once  . . F-4+C-5+E-5/10 F-4+C-5+E-5/72 | F-4+C-5+E-5/1A . F-4+C-5+E-5/18 F-4+C-5+E-5/11 | . F-4+C-5+E-5/1B F-4+C-5+E-5/72 . | F-4+C-5+E-5/12 . F-4+C-5+E-5/10 F-4+C-5+E-5/59
+line Chops at=30 once  F-4+C-5+E-5/19 . . F-4+B-4+E-5/75 | F-4+C-5+E-5/15 . F-4+C-5+E-5/13 F-4+B-4+E-5/58 | . . F-4+B-4+E-5/75 . | F-4+C-5+E-5/19 F-4+C-5+E-5/12 F-4+B-4+E-5/72 .
+line Chops at=40 once  . . F-4+C-5+E-5/12 F-4+C-5+E-5/71 | F-4+C-5+E-5/10 . F-4+C-5+E-5/1A F-4+C-5+E-5/5D | . F-4+C-5+E-5/11 F-4+C-5+E-5/71 F-4+C-5+E-5/1B | . . F-4+C-5+E-5/12 F-4+C-5+E-5/17
+line Chops at=50 once  F-4+C-5+E-5/1B . F-4+C-5+E-5/19 F-4+B-4+E-5/74 | . . F-4+C-5+E-5/15 . | . F-4+B-4+E-5/5F . F-4+B-4+E-5/75 | F-4+C-5+E-5/1B . F-4+C-5+E-5/19 F-4+B-4+E-5/5F
+line Chops at=60 once  . . F-4+C-5+E-5/14 F-4+C-5+E-5/70 | F-4+C-5+E-5/12 . F-4+C-5+E-5/10 F-4+C-5+E-5/15 | . F-4+C-5+E-5/13 F-4+C-5+E-5/70 . | F-4+C-5+E-5/16 F-4+C-5+E-5/1B F-4+C-5+E-5/58 F-4+C-5+E-5/19
+line Chops at=70 once  F-4+C-5+E-5/11 . . F-4+B-4+E-5/73 | F-4+C-5+E-5/19 . F-4+C-5+E-5/17 . | F-4+B-4+E-5/71 . F-4+C-5+E-5/13 F-4+C-5+E-5/18 | F-4+B-4+E-5/75 . F-4+C-5+E-5/1B ===
 line Chops.Style step=128 Stab
+@pattern_edit pattern="Guitar Verse 1" op=swing amount=53
 @pattern_edit pattern="Guitar Verse 1" op=feel amount=Pocket seed=13 push=4 loose=2 accent=0 columns=["Chops"]
 @pattern_write pattern="Lines Verse 1" rows=128
 line Lines at=40 once  . . . . | . D-5/64 === . | C-5/5E === . . | . D-5/62 F-5/6A ===
 line Lines at=50 once  . . . . | . D-5/62 === . | B-4/5E === . . | . D-5/60 B-4/5C ===
 line Lines at=60 once  . . . . | . D-5/64 === . | C-5/5E === D-5/60 === | . F-5/64 G-5/6A ===
 line Lines at=70 once  . F-5/66 === D-5/60 | === . B-4/62 === | . D-5/64 === B-4/5C | === . . .
+@pattern_edit pattern="Lines Verse 1" op=swing amount=53
 @pattern_edit pattern="Lines Verse 1" op=feel amount=Pocket seed=13 push=6 accent=20 columns=["Lines"]
 @pattern_write pattern="Damped Verse 1" rows=128
 line Damped at=00 once  . D-4/3C === . | . F-4/5C G-4/62 === | A-4/68 === . F-4/40 | === D-4/3C C-5/68 A-4/58
@@ -145,13 +158,15 @@ line Damped at=40 once  === A-4/60 === F-4/50 | === . G-4/60 === | . A-4+D-5/6C 
 line Damped at=50 once  === B-4/5E === G-4/50 | === . F-4/5C === | . B-4+E-5/68 === . | . . . D-4/48
 line Damped at=60 once  === A-4/60 === F-4/4C | === . G-4/60 A-4/66 | === . C-5/68 === | . . . A-4/54
 line Damped at=70 once  === . B-4/5E === | . D-4/40 === F-4/5C | === . G-4/60 === | . B-4/60 === D-5/6C
+@pattern_edit pattern="Damped Verse 1" op=swing amount=53
 @pattern_edit pattern="Damped Verse 1" op=feel amount=Pocket seed=13 push=9 accent=20 columns=["Damped"]
 
-# ---- Bars 17 to 24: the hook. The horns call in octaves, D F G A, the bass and the kick with them; the keyboard and the
-#      second guitar answer. Bars 20 and 24 turn round over B flat thirteenth and A seven sharp nine.
+# ---- Bars 17 to 24: the hook. The bass has the one and gets out of the way; the horns say D F, D, G A, and slide down again in the
+#      next bar, A, A flat, G, F, D. Two sixteenths, one, two sixteenths: that rhythm is the riff, and the chords of bars 20 and
+#      24, B flat thirteenth and A seven sharp nine, have it too.
 @pattern_write pattern="Drums Hook 1" rows=128
-hits Kit C-3 at=00 to=40 X=C-3/74 x=C-3/66  X..x..x.X....x.. X......x..X..x.. X..x..x.X....... X..x..x...X..x..
-hits Kit C-3 at=40 to=80 X=C-3/74 x=C-3/66 k=C-3/54  X..x..x.X..k.... X.....x...X..x.. X..x..x.X....x.. X..x..x...X.....
+hits Kit C-3 at=00 to=40 X=C-3/74 x=C-3/66 k=C-3/54  X.....x...Xx.x.. X......x..X..... X.....x...Xx...k X.....x...Xx....
+hits Kit C-3 at=40 to=80 X=C-3/74 x=C-3/66 k=C-3/54  X..k..x...Xx.x.. X......x..X..k.. X.....x..kXx.... X.....x...X.....
 hits Kit:2 D-3 at=00 to=40 X=D-3/75 a=D-3/14 b=D-3/1A  ....X....b..X..a .b..X..a.b..X.b. ....X..a.b..X..a ....X..b.a..X.bb
 hits Kit:2 D-3 at=40 to=80 X=D-3/75 r=D-3/62 p=D-3/56 o=D-3/4A a=D-3/14 b=D-3/1A  ....X....a..X..b .a..X..a.b..X..a ....X..b.a.bX..a ....X..a...opr..
 hits Kit:3 F#3 at=00 to=40 g=F#3/54 h=F#3/5E i=F#3/68 O=A#3/58  ..g.i.g.h.g.i.g. h.g.i.g.h.g.h.O. i.g.h.g.i.g.h.g. h.g.i.g.h.g.i.O.
@@ -161,6 +176,7 @@ hits Kit:4 F#3 at=40 to=80 b=F#3/28  ...........b.... ...b............ .......b.
 hits Kit:5 C#4 at=00 to=40 C=C#4/6C  C............... ................ ................ ................
 hits Kit:5 C#4 at=40 to=80 A=A-4/68  A............... ................ ................ ................
 hits Kit:6 F-3 at=40 to=80 L=G-3/6C F=F-3/70  ................ ................ ................ ..............LF
+@pattern_edit pattern="Drums Hook 1" op=swing amount=53
 @pattern_edit pattern="Drums Hook 1" op=feel amount=Pocket seed=14 push=8 loose=2 accent=25 columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5", "Kit:6"]
 @pattern_edit pattern="Drums Hook 1" op=feel amount=Pocket seed=14 push=14 loose=2.5 accent=0 columns=["Kit:2"]
 @pattern_write pattern="Hands Hook 1" rows=128
@@ -170,28 +186,31 @@ hits Hands:2 E-4 at=00 to=40 A=E-4/6A B=E-4/4C b=F-4/32 c=F-4/3C  AcAcAbBcAcAcAb
 hits Hands:2 E-4 at=40 to=80 A=E-4/6A B=E-4/4C a=F-4/50 b=F-4/32 c=F-4/3C  AcAcAbBcAcAcAcBc AcAbAcBcAbAcAcBb AcAcAcBcAcAbAcBc AcAcAbBcAaBaAaAa
 hits Hands:3 C-4 at=00 to=40 X=C-4/68 x=C-4/50  ............x... ....x.......X... ............x... ....x.......x...
 hits Hands:3 C-4 at=40 to=80 X=C-4/68 x=C-4/50  ....x.......X... ....x.......x... ....X.......x... ....x...........
+@pattern_edit pattern="Hands Hook 1" op=swing amount=53
 @pattern_edit pattern="Hands Hook 1" op=feel amount=Pocket seed=14 push=6 loose=3 accent=20 columns=["Hands:1"]
 @pattern_edit pattern="Hands Hook 1" op=feel amount=Pocket seed=14 push=8 loose=2.5 accent=0 columns=["Hands:2"]
 @pattern_edit pattern="Hands Hook 1" op=feel amount=Pocket seed=14 push=11 loose=3 accent=0 columns=["Hands:3"]
 @pattern_write pattern="Bass Hook 1" rows=128
-line Bass at=00 once  D-3/74 . === F-3/66 | === . G-3/6A === | A-3/70 . === . | . . C-4/60 C#4/62
-line Bass at=10 once  D-4/6C . === G-2/6A | === . G-3/68 === | . F-3/60 === D-3/62 | === . B-2/5C C-3/60
-line Bass at=20 once  D-3/74 . === F-3/66 | === . G-3/6A === | C-4/72 . === . | . . A-3/5E B-3/60
-line Bass at=30 once  A#3/6E . === . | . A#2/18 A#2/68 === | . . A-2/72 . | === . C#3/5E E-3/62
-line Bass at=40 once  D-3/74 . === F-3/66 | === . G-3/6A === | A-3/70 . === . | . D-3/18 A-3/5E G#3/5C
-line Bass at=50 once  G-3/6C . . === | . G-2/18 G-2/68 === | B-2/60 === . D-3/64 | === . F-3/5E E-3/5A
-line Bass at=60 once  D-3/74 . === F-3/66 | === . G-3/6A === | A-3/6E C-4/70 === . | . . C-3/5C B-2/5E
-line Bass at=70 once  A#2/70 . . A#2/62 | === . A-2/70 . | === . . . | A-2/64 B-2/60 C-3/64 C#3/68
+line Bass at=00 once  D-3/74 . === . | . . . F-3/62 | D-3/66 === . . | . . C-3/5C C#3/60
+line Bass at=10 once  G-2/70 . G-2/5E === | . D-3/60 === . | . . . . | . B-2/62 C-3/60 C#3/64
+line Bass at=20 once  D-3/74 . === D-3/18 | . . . F-3/62 | D-3/66 === . . | . . A-3/5E B-3/60
+line Bass at=30 once  A#2/70 . === . | . A#2/18 . A#2/66 | A-2/72 . === . | . . C#3/5E E-3/62
+line Bass at=40 once  D-3/74 . === . | . D-3/18 . F-3/62 | A-3/68 === . . | . . A-3/5E G#3/60
+line Bass at=50 once  G-3/6E . === . | . G-2/66 === . | . . . . | . B-2/62 C-3/5E C#3/64
+line Bass at=60 once  D-3/74 . === D-3/18 | . . . F-3/62 | D-3/66 === . . | . . C-3/5C B-2/5E
+line Bass at=70 once  A#2/72 . === . | . A#2/18 . A#2/62 | A-2/74 . === . | A-2/64 B-2/60 C-3/64 C#3/68
+@pattern_edit pattern="Bass Hook 1" op=swing amount=53
 @pattern_edit pattern="Bass Hook 1" op=feel amount=Pocket seed=14 push=12 accent=20 columns=["Bass"]
 @pattern_write pattern="Guitar Hook 1" rows=128
-line Chops at=00 once  . . F-4+C-5+E-5/1A . | F-4+C-5+E-5/6E . F-4+C-5+E-5/16 F-4+C-5+E-5/1B | . . F-4+C-5+E-5/12 . | F-4+C-5+E-5/6A . F-4+C-5+E-5/1A F-4+C-5+E-5/4A
-line Chops at=10 once  F-4+C-5+E-5/17 . F-4+C-5+E-5/15 F-4+B-4+E-5/4F | F-4+B-4+E-5/6B . F-4+C-5+E-5/11 . | F-4+C-5+E-5/1B F-4+B-4+E-5/4F F-4+C-5+E-5/19 . | F-4+B-4+E-5/6D . F-4+C-5+E-5/15 .
-line Chops at=20 once  . . F-4+C-5+E-5/10 . | F-4+C-5+E-5/6E . F-4+C-5+E-5/18 F-4+C-5+E-5/11 | . F-4+C-5+E-5/1B . . | F-4+C-5+E-5/6A . F-4+C-5+E-5/10 F-4+C-5+E-5/15
-line Chops at=30 once  F-4+C-5+E-5/19 . F-4+C-5+E-5/17 G-4+A#4+D-5/6A | F-4+C-5+E-5/15 . F-4+C-5+E-5/13 G-4+A#4+D-5/6E | F-4+C-5+E-5/11 . G-4+C#5+F-5/6B . | F-4+C-5+E-5/19 . F-4+C-5+E-5/17 F-4+C-5+E-5/10
-line Chops at=40 once  . . F-4+C-5+E-5/12 . | F-4+C-5+E-5/6E . F-4+C-5+E-5/1A F-4+C-5+E-5/13 | . . F-4+C-5+E-5/16 . | F-4+C-5+E-5/6A . F-4+C-5+E-5/12 F-4+C-5+E-5/4C
-line Chops at=50 once  F-4+C-5+E-5/1B . . F-4+B-4+E-5/51 | F-4+B-4+E-5/6B . F-4+C-5+E-5/15 . | . F-4+B-4+E-5/51 F-4+C-5+E-5/11 . | F-4+B-4+E-5/6D . F-4+C-5+E-5/19 .
-line Chops at=60 once  . . F-4+C-5+E-5/14 . | F-4+C-5+E-5/6E . F-4+C-5+E-5/10 F-4+C-5+E-5/15 | . F-4+C-5+E-5/13 . F-4+C-5+E-5/11 | F-4+C-5+E-5/6A . F-4+C-5+E-5/14 F-4+C-5+E-5/19
-line Chops at=70 once  F-4+C-5+E-5/11 . F-4+C-5+E-5/1B G-4+A#4+D-5/6A | F-4+C-5+E-5/19 . G-4+A#4+D-5/6D . | F-4+C-5+E-5/15 . F-4+C-5+E-5/13 . | . . . .
+line Chops at=00 once  . . F-4+C-5+E-5/1A . | F-4+C-5+E-5/74 . F-4+C-5+E-5/16 F-4+C-5+E-5/1B | . . F-4+C-5+E-5/12 . | F-4+C-5+E-5/75 . F-4+C-5+E-5/1A F-4+C-5+E-5/58
+line Chops at=10 once  F-4+C-5+E-5/17 . F-4+C-5+E-5/15 F-4+B-4+E-5/5D | F-4+B-4+E-5/70 . F-4+C-5+E-5/11 . | F-4+C-5+E-5/1B F-4+B-4+E-5/5D F-4+C-5+E-5/19 . | F-4+B-4+E-5/71 . F-4+C-5+E-5/15 .
+line Chops at=20 once  . . F-4+C-5+E-5/10 . | F-4+C-5+E-5/73 . F-4+C-5+E-5/18 F-4+C-5+E-5/11 | . F-4+C-5+E-5/1B . . | F-4+C-5+E-5/74 . F-4+C-5+E-5/10 F-4+C-5+E-5/15
+line Chops at=30 once  F-4+C-5+E-5/19 . F-4+C-5+E-5/17 G-4+A#4+D-5/75 | F-4+C-5+E-5/15 . F-4+C-5+E-5/13 G-4+A#4+D-5/72 | F-4+C-5+E-5/11 . G-4+C#5+F-5/75 . | F-4+C-5+E-5/19 . F-4+C-5+E-5/17 F-4+C-5+E-5/10
+line Chops at=40 once  . . F-4+C-5+E-5/12 . | F-4+C-5+E-5/72 . F-4+C-5+E-5/1A F-4+C-5+E-5/13 | . . F-4+C-5+E-5/16 . | F-4+C-5+E-5/73 . F-4+C-5+E-5/12 F-4+C-5+E-5/5A
+line Chops at=50 once  F-4+C-5+E-5/1B . . F-4+B-4+E-5/5F | F-4+B-4+E-5/75 . F-4+C-5+E-5/15 . | . F-4+B-4+E-5/5F F-4+C-5+E-5/11 . | F-4+B-4+E-5/76 . F-4+C-5+E-5/19 .
+line Chops at=60 once  . . F-4+C-5+E-5/14 . | F-4+C-5+E-5/71 . F-4+C-5+E-5/10 F-4+C-5+E-5/15 | . F-4+C-5+E-5/13 . F-4+C-5+E-5/11 | F-4+C-5+E-5/72 . F-4+C-5+E-5/14 F-4+C-5+E-5/19
+line Chops at=70 once  F-4+C-5+E-5/11 . F-4+C-5+E-5/1B G-4+A#4+D-5/73 | F-4+C-5+E-5/19 . G-4+A#4+D-5/76 . | F-4+C-5+E-5/15 . F-4+C-5+E-5/13 === | . . . .
+@pattern_edit pattern="Guitar Hook 1" op=swing amount=53
 @pattern_edit pattern="Guitar Hook 1" op=feel amount=Pocket seed=14 push=4 loose=2 accent=0 columns=["Chops"]
 @pattern_write pattern="Lines Hook 1" rows=128
 line Lines at=00 once  . . . . | . . . . | . . . . | . D-5/62 F-5/68 ===
@@ -199,56 +218,65 @@ line Lines at=20 once  . . . . | . . . . | . . . . | . F-5/64 D-5/60 ===
 line Lines at=40 once  . . . . | . . . . | . . . . | . D-5/62 F-5/68 ===
 line Lines at=60 once  . . . . | . . . . | . . . . | . G-5/68 F-5/62 D-5/5E
 line Lines at=70 once  === . . . | . . . . | . . . . | . . . .
+@pattern_edit pattern="Lines Hook 1" op=swing amount=53
 @pattern_edit pattern="Lines Hook 1" op=feel amount=Pocket seed=14 push=6 accent=20 columns=["Lines"]
 @pattern_write pattern="Damped Hook 1" rows=128
+line Damped at=00 once  === . . . | . . . . | . . . . | . . . .
 line Damped at=10 once  . D-4/40 === G-4/5C | === A-4/60 === . | . . . . | . . . B-4/54
 line Damped at=20 once  === . . . | . . . . | . . . . | . C-5/64 A-4/5C ===
 line Damped at=30 once  . . . . | . G#4/5E === . | . . . . | . . C#4+G-4/66 A-4/50
 line Damped at=40 once  === . . . | . . . . | . . . . | . . . .
 line Damped at=50 once  . D-4/40 === G-4/5C | === B-4/62 === . | . . . . | . . . .
+@pattern_edit pattern="Damped Hook 1" op=swing amount=53
 @pattern_edit pattern="Damped Hook 1" op=feel amount=Pocket seed=14 push=9 accent=20 columns=["Damped"]
 @pattern_write pattern="Horns Hook 1" rows=128
-line Section at=00 once  D-5/6A . === F-5/64 | === . G-5/6C === | A-5/76 . . . | . === . .
-line Section at=10 once  . . . . | . . . A-5/5E | C-6/70 === A-5/5E G-5/66 | === F-5/60 D-5/68 ===
-line Section at=20 once  D-5/6A . === F-5/64 | === . G-5/6C === | C-6/7A . . . | . === . .
-line Section at=30 once  . . A#4+D-5+G-5/66 . | . . A#4+D-5+G-5/6E . | . . G-4+C#5+F-5/76 . | . . === .
-line Section at=40 once  D-5/6A . === F-5/64 | === . G-5/6C === | A-5/76 . . . | === . . .
-line Section at=50 once  . . . . | . . . A-5/5E | C-6/6E === D-6/74 . | === C-6/64 A-5/6A ===
-line Section at=60 once  . . F-5/60 G-5/66 | A-5/6A === C-6/6E === | D-6/7A . . . | . . === .
-line Section at=70 once  A#4+D-5+G-5/6C . . A#4+D-5+G-5/68 | . . G-4+C#5+F-5/78 . | . . . . | . . . .
-line Section.Articulation at=00 once  Accent . . . | . . . . | Fall . . . | . . . .
-line Section.Articulation at=10 once  . . . . | . . . Accent | . . . . | . . Fall .
-line Section.Articulation at=20 once  Accent . . . | . . . . | Fall . . . | . . . .
-line Section.Articulation at=30 once  . . Stab . | . . . . | . . Fall . | . . . .
-line Section.Articulation at=40 once  Accent . . . | . . . . | Doit . . . | . . . .
-line Section.Articulation at=50 once  . . . . | . . . Accent | . . . . | . . Fall .
-line Section.Articulation at=60 once  . . Accent . | . . . . | Fall . . . | . . . .
-line Section.Articulation at=70 once  Stab . . . | . . . . | . . . . | . . . .
-line Section.Voicing at=00 once  Octaves . . . | . . . . | . . . . | . . . .
+line Section at=00 once  . . D-5/68 F-5/6E | . . D-5/62 . | . . G-5/6C A-5/78 | . . === .
+line Section at=10 once  . . . . | . . A-5/70 G#5/62 | G-5/6C === F-5/64 D-5/70 | . . . .
+line Section at=20 once  . . D-5/68 F-5/6E | . . D-5/62 . | . . G-5/6C A-5/7A | . . === .
+line Section at=30 once  . . A#4+D-5+G-5/66 A#4+D-5+G-5/6E | . . A#4+D-5+G-5/62 . | . . G-4+C#5+F-5/6C G-4+C#5+F-5/78 | . . === .
+line Section at=40 once  . . D-5/68 F-5/6E | . . D-5/62 . | . . G-5/6C A-5/7A | . . === .
+line Section at=50 once  . . . . | . . A-5/70 C-6/72 | D-6/78 === C-6/66 A-5/6E | . . . .
+line Section at=60 once  . . D-5/68 F-5/6E | . . D-5/62 . | . . G-5/70 C-6/7C | . . === .
+line Section at=70 once  . . A#4+D-5+G-5/68 A#4+D-5+G-5/70 | . . A#4+D-5+G-5/66 . | . . G-4+C#5+F-5/7A === | . . . .
+line Section.Articulation at=00 once  . . Stab . | . . . . | . . . Fall | . . . .
+line Section.Articulation at=10 once  . . . . | . . Accent . | . . Stab . | . . . .
+line Section.Articulation at=20 once  . . . . | . . . . | . . . Doit | . . . .
+line Section.Articulation at=30 once  . . Stab . | . . . . | . . . Fall | . . . .
+line Section.Articulation at=40 once  . . Stab . | . . . . | . . . Fall | . . . .
+line Section.Articulation at=50 once  . . . . | . . Accent . | . . Stab . | . . . .
+line Section.Articulation at=60 once  . . . . | . . . . | . . . Fall | . . . .
+line Section.Articulation at=70 once  . . Stab . | . . . . | . . . . | . . . .
+line Section.Voicing at=00 once  . . Octaves . | . . . . | . . . . | . . . .
 line Section.Voicing at=30 once  . . Divide . | . . . . | . . . . | . . . .
-line Section.Voicing at=40 once  Octaves . . . | . . . . | . . . . | . . . .
-line Section.Voicing at=70 once  Divide . . . | . . . . | . . . . | . . . .
-line Low at=00 once  D-4/6A . === F-4/64 | === . G-4/6C === | A-4/70 . . === | . . . .
-line Low at=20 once  D-4/6A . === F-4/64 | === . G-4/6C === | C-5/72 . . === | . . . .
-line Low at=30 once  . . A#3/64 . | . . A#3/6A . | . . A-3/72 . | . === . .
-line Low at=40 once  D-4/6A . === F-4/64 | === . G-4/6C === | A-4/70 . . === | . . . .
-line Low at=60 once  . . F-4/5C G-4/62 | A-4/66 === C-5/6A === | D-5/74 . . . | . === . .
-line Low at=70 once  A#3/68 . . A#3/64 | . . A-3/72 . | . . . . | . . . .
-line Low.Articulation at=00 once  Accent . . . | . . . . | . . . . | . . . .
-line Low.Articulation at=30 once  . . . . | . . . . | . . Fall . | . . . .
-line Low.Articulation at=40 once  Accent . . . | . . . . | . . . . | . . . .
-line Low.Articulation at=60 once  . . . . | . . . . | Fall . . . | . . . .
-line Low.Articulation at=70 once  Stab . . . | . . . . | . . . . | . . . .
+line Section.Voicing at=40 once  . . Octaves . | . . . . | . . . . | . . . .
+line Section.Voicing at=70 once  . . Divide . | . . . . | . . . . | . . . .
+line Low at=00 once  . . D-4/64 F-4/68 | . . D-4/60 . | . . G-4/68 A-4/70 | . . === .
+line Low at=20 once  . . D-4/64 F-4/68 | . . D-4/60 . | . . G-4/68 A-4/72 | . . === .
+line Low at=30 once  . . A#3/62 A#3/68 | . . A#3/60 . | . . A-3/68 A-3/72 | . . === .
+line Low at=40 once  . . D-4/64 F-4/68 | . . D-4/60 . | . . G-4/68 A-4/72 | . . === .
+line Low at=60 once  . . D-4/64 F-4/68 | . . D-4/60 . | . . G-4/68 C-5/74 | . . === .
+line Low at=70 once  . . A#3/64 A#3/6A | . . A#3/62 . | . . A-3/74 === | . . . .
+line Low.Articulation at=00 once  . . Stab . | . . . . | . . . Fall | . . . .
+line Low.Articulation at=20 once  . . Stab . | . . . . | . . . Doit | . . . .
+line Low.Articulation at=30 once  . . Stab . | . . . . | . . . Fall | . . . .
+line Low.Articulation at=40 once  . . Stab . | . . . . | . . . Fall | . . . .
+line Low.Articulation at=60 once  . . Stab . | . . . . | . . . Fall | . . . .
+line Low.Articulation at=70 once  . . Stab . | . . . . | . . . . | . . . .
+@pattern_edit pattern="Horns Hook 1" op=swing amount=53
 @pattern_edit pattern="Horns Hook 1" op=feel amount=Pocket seed=14 push=1 loose=2.5 accent=0 columns=["Section"]
-@pattern_edit pattern="Horns Hook 1" op=phrase amount=88-106% rows=00-0D columns=["Section"]
-@pattern_edit pattern="Horns Hook 1" op=phrase amount=88-106% rows=17-2D columns=["Section"]
-@pattern_edit pattern="Horns Hook 1" op=phrase amount=88-106% rows=32-4C columns=["Section"]
-@pattern_edit pattern="Horns Hook 1" op=phrase amount=88-106% rows=57-76 columns=["Section"]
+@pattern_edit pattern="Horns Hook 1" op=phrase amount=88-106% rows=02-0E columns=["Section"]
+@pattern_edit pattern="Horns Hook 1" op=phrase amount=88-106% rows=16-2E columns=["Section"]
+@pattern_edit pattern="Horns Hook 1" op=phrase amount=88-106% rows=32-3E columns=["Section"]
+@pattern_edit pattern="Horns Hook 1" op=phrase amount=88-106% rows=42-4E columns=["Section"]
+@pattern_edit pattern="Horns Hook 1" op=phrase amount=88-106% rows=56-6E columns=["Section"]
+@pattern_edit pattern="Horns Hook 1" op=phrase amount=88-106% rows=72-7B columns=["Section"]
 @pattern_edit pattern="Horns Hook 1" op=feel amount=Pocket seed=14 push=-2 loose=2.5 accent=0 columns=["Low"]
-@pattern_edit pattern="Horns Hook 1" op=phrase amount=88-106% rows=00-0B columns=["Low"]
-@pattern_edit pattern="Horns Hook 1" op=phrase amount=88-106% rows=20-2B columns=["Low"]
-@pattern_edit pattern="Horns Hook 1" op=phrase amount=88-106% rows=32-4B columns=["Low"]
-@pattern_edit pattern="Horns Hook 1" op=phrase amount=88-106% rows=62-76 columns=["Low"]
+@pattern_edit pattern="Horns Hook 1" op=phrase amount=88-106% rows=02-0E columns=["Low"]
+@pattern_edit pattern="Horns Hook 1" op=phrase amount=88-106% rows=22-2E columns=["Low"]
+@pattern_edit pattern="Horns Hook 1" op=phrase amount=88-106% rows=32-3E columns=["Low"]
+@pattern_edit pattern="Horns Hook 1" op=phrase amount=88-106% rows=42-4E columns=["Low"]
+@pattern_edit pattern="Horns Hook 1" op=phrase amount=88-106% rows=62-6E columns=["Low"]
+@pattern_edit pattern="Horns Hook 1" op=phrase amount=88-106% rows=72-7B columns=["Low"]
 
 # ---- Bars 25 to 32: second verse. The tine piano takes the keyboard stool, slowly turning in a phaser; the guitar on the
 #      right puts its foot on the pedal; the drummer whispers twice as much. Bar 32: everybody stops on the "and" of three.
@@ -262,6 +290,7 @@ hits Kit:3 F#3 at=40 to=80 f=F#3/48 g=F#3/54 h=F#3/5E i=F#3/68 O=A#3/58  ..f.h.f
 hits Kit:4 F#3 at=00 to=40 b=F#3/28 c=F#3/30 d=F#3/38 O=A#3/58  ...b.c.b.c.b.c.b .c.b.b.b.b.c.b.. .b.b.c.b.b.b.c.b .c.b.b.d.c.b.b.O
 hits Kit:4 F#3 at=40 to=80 b=F#3/28 c=F#3/30  .c.b.b.b.c.b.c.b .c.b.c.b.b.c.b.. .b.b.c.b.c.b.c.b .c.b.c.b........
 hits Kit:5 C#4 at=00 to=40 c=C#4/50  c............... ................ ................ ................
+@pattern_edit pattern="Drums Verse 2" op=swing amount=53
 @pattern_edit pattern="Drums Verse 2" op=feel amount=Pocket seed=15 push=8 loose=2 accent=25 columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5"]
 @pattern_edit pattern="Drums Verse 2" op=feel amount=Pocket seed=15 push=14 loose=2.5 accent=0 columns=["Kit:2"]
 @pattern_write pattern="Hands Verse 2" rows=128
@@ -269,41 +298,41 @@ hits Hands C#3 at=00 to=40 H=C#3/46 h=C#3/3A i=D#3/28 I=D#3/34 S=F-3/68 s=F-3/54
 hits Hands C#3 at=40 to=80 H=C#3/46 h=C#3/3A i=D#3/28 S=F-3/68 s=F-3/54 O=E-3/70 o=E-3/5A U=D-3/70 u=D-3/5A  hiSihiOoHiSUhUOo HiSihiOuHiSihiOo HiShSiOoHisUhuoO HiSihiOoHiS.....
 hits Hands:2 E-4 at=00 to=40 A=E-4/6A B=E-4/4C C=E-4/3C b=F-4/32 c=F-4/3C  AcBcAcCcAbBcAcBc AbBcAcBcAcCcAcBb AcCcAbBcAcBcAcBc AcBbAcBcAcBcAbCc
 hits Hands:2 E-4 at=40 to=80 A=E-4/6A B=E-4/4C C=E-4/3C b=F-4/32 c=F-4/3C  AcBcAcBbAcCcAcBc AbCcAcBcAcBcAcBb AcBcAbBcAcBbAcBc AcBcAcBbA.A.....
+@pattern_edit pattern="Hands Verse 2" op=swing amount=53
 @pattern_edit pattern="Hands Verse 2" op=feel amount=Pocket seed=15 push=6 loose=3 accent=20 columns=["Hands:1"]
 @pattern_edit pattern="Hands Verse 2" op=feel amount=Pocket seed=15 push=8 loose=2.5 accent=0 columns=["Hands:2"]
 @pattern_write pattern="Bass Verse 2" rows=128
-line Bass at=00 once  D-3/74 . === D-3/18 | . C-4/5C D-4/6E === | . . A-3/62 === | . . F-3/5C E-3/5A
-line Bass at=10 once  G-3/6A . === . | . . G-2/68 . | === F-3/60 === B-2/60 | === . C-3/5C C#3/60
-line Bass at=20 once  D-3/72 . . === | . D-3/18 F-4/70 D-4/62 | === C-4/5E === A-3/62 | === . A-3/58 G#3/5C
-line Bass at=30 once  G-3/6E . === G-2/18 | . . G-2/66 === | D-3/62 . F-3/60 === | . . G-3/5E C-3/5C
-line Bass at=40 once  D-3/74 . === . | . . D-4/70 === | C-4/60 A-3/5E === . | . D-3/18 C-4/62 B-3/5C
-line Bass at=50 once  G-3/6C . === B-3/60 | === . G-3/66 === | . D-3/5E === E-3/60 | === . F-3/5E C-3/58
-line Bass at=60 once  D-3/72 . === D-3/18 | . . A-3/62 C-4/66 | === D-4/6C === . | . . G-3/5E G#3/60
-line Bass at=70 once  G-3/6C . === B-2/60 | === . E-3/62 F-3/66 | === . A-2/76 === | . . . .
+line Bass at=00 once  D-3/74 . === D-3/18 | . D-3/18 D-4/6E C-4/5E | === A-3/62 === . | . . F-3/5C F#3/60
+line Bass at=10 once  G-3/6A . === G-2/18 | . G-2/66 . F-3/62 | D-3/60 === . G-2/18 | . . C-3/5C C#3/60
+line Bass at=20 once  D-3/72 . === D-3/18 | . F-4/70 D-4/62 === | C-4/5E A-3/62 === . | . . A-3/58 G#3/5C
+line Bass at=30 once  G-3/6E . === G-2/18 | . G-2/66 === . | D-3/62 === . . | F-3/60 . === C#3/60
+line Bass at=40 once  D-3/74 . === . | . D-3/18 D-4/70 C-4/62 | A-3/60 === . D-3/18 | . . F-3/5C F#3/60
+line Bass at=50 once  G-3/6C . === B-2/18 | . G-2/66 . B-2/60 | D-3/62 === . . | E-3/5E . F-3/5E C#3/5C
+line Bass at=60 once  D-3/72 . === D-3/18 | . D-4/6C F-4/70 === | D-4/62 C-4/60 === D-3/18 | . . A-3/5C G#3/60
+line Bass at=70 once  G-3/6C . === B-2/18 | . E-3/60 F-3/64 === | . . A-2/76 === | . . . .
+@pattern_edit pattern="Bass Verse 2" op=swing amount=53
 @pattern_edit pattern="Bass Verse 2" op=feel amount=Pocket seed=15 push=12 accent=20 columns=["Bass"]
 @pattern_write pattern="Guitar Verse 2" rows=128
-line Chops at=00 once  . . F-4+C-5+E-5/1A . | F-4+C-5+E-5/18 . F-4+C-5+E-5/16 F-4+C-5+E-5/4D | . . F-4+C-5+E-5/12 . | F-4+C-5+E-5/10 . F-4+C-5+E-5/1A F-4+C-5+E-5/13
-line Chops at=10 once  F-4+C-5+E-5/17 . F-4+C-5+E-5/15 F-4+C-5+E-5/1A | . . F-4+C-5+E-5/11 . | F-4+C-5+E-5/1B . . F-4+C-5+E-5/12 | F-4+C-5+E-5/17 . F-4+C-5+E-5/15 .
-line Chops at=20 once  . . F-4+C-5+E-5/10 . | F-4+C-5+E-5/1A . F-4+C-5+E-5/18 F-4+C-5+E-5/11 | . F-4+C-5+E-5/1B . . | F-4+C-5+E-5/12 . F-4+C-5+E-5/10 F-4+C-5+E-5/15
-line Chops at=30 once  F-4+C-5+E-5/19 . . F-4+C-5+E-5/10 | F-4+C-5+E-5/15 . F-4+C-5+E-5/13 . | . . F-4+C-5+E-5/1B . | F-4+C-5+E-5/19 . F-4+C-5+E-5/17 F-4+C-5+E-5/10
-line Chops at=40 once  . . F-4+C-5+E-5/12 . | F-4+C-5+E-5/10 . F-4+C-5+E-5/1A F-4+C-5+E-5/4F | . . F-4+C-5+E-5/16 . | F-4+C-5+E-5/14 . F-4+C-5+E-5/12 F-4+C-5+E-5/17
-line Chops at=50 once  F-4+C-5+E-5/1B . F-4+C-5+E-5/19 F-4+C-5+E-5/12 | . . F-4+C-5+E-5/15 . | F-4+C-5+E-5/13 . . F-4+B-4+E-5/4E | F-4+C-5+E-5/1B . F-4+C-5+E-5/19 .
-line Chops at=60 once  . . F-4+C-5+E-5/14 . | F-4+C-5+E-5/12 . F-4+C-5+E-5/10 F-4+C-5+E-5/15 | . F-4+C-5+E-5/13 . . | F-4+C-5+E-5/16 . F-4+C-5+E-5/14 F-4+C-5+E-5/19
-line Chops at=70 once  F-4+C-5+E-5/11 . . F-4+C-5+E-5/14 | F-4+C-5+E-5/19 . F-4+C-5+E-5/17 . | . F-4+C-5+E-5/1A F-4+C-5+E-5/13 . | . . . .
+line Chops at=00 once  F-4+C-5+E-5/10 . F-4+C-5+E-5/1A . | F-4+C-5+E-5/18 . F-4+C-5+E-5/16 . | F-4+C-5+E-5/14 . F-4+C-5+E-5/12 F-4+C-5+E-5/17 | F-4+C-5+E-5/10 . F-4+C-5+E-5/1A .
+line Chops at=10 once  F-4+C-5+E-5/17 . F-4+C-5+E-5/15 . | F-4+C-5+E-5/13 F-4+B-4+E-5/71 . F-4+C-5+E-5/16 | . . F-4+C-5+E-5/19 F-4+C-5+E-5/12 | . F-4+B-4+E-5/72 . F-4+C-5+E-5/1A
+line Chops at=20 once  F-4+C-5+E-5/12 . F-4+C-5+E-5/10 . | F-4+C-5+E-5/1A . F-4+C-5+E-5/18 . | F-4+C-5+E-5/16 . F-4+C-5+E-5/14 . | F-4+C-5+E-5/12 F-4+C-5+E-5/17 F-4+C-5+E-5/10 .
+line Chops at=30 once  F-4+C-5+E-5/19 . F-4+C-5+E-5/17 . | F-4+C-5+E-5/15 F-4+B-4+E-5/70 . F-4+C-5+E-5/18 | . F-4+C-5+E-5/16 F-4+C-5+E-5/1B . | F-4+C-5+E-5/19 . . F-4+C-5+E-5/10
+line Chops at=40 once  F-4+C-5+E-5/14 . F-4+C-5+E-5/12 . | F-4+C-5+E-5/10 F-4+C-5+E-5/15 F-4+C-5+E-5/1A . | F-4+C-5+E-5/18 . F-4+C-5+E-5/16 . | F-4+C-5+E-5/14 . F-4+C-5+E-5/12 .
+line Chops at=50 once  . F-4+C-5+E-5/14 . . | F-4+C-5+E-5/17 . . F-4+C-5+E-5/1A | . F-4+B-4+E-5/73 F-4+C-5+E-5/11 . | F-4+C-5+E-5/1B . F-4+B-4+E-5/71 F-4+C-5+E-5/12
+line Chops at=60 once  F-4+C-5+E-5/16 . F-4+C-5+E-5/14 . | F-4+C-5+E-5/12 . F-4+C-5+E-5/10 . | F-4+C-5+E-5/1A . F-4+C-5+E-5/18 F-4+C-5+E-5/11 | F-4+C-5+E-5/16 . F-4+C-5+E-5/14 .
+line Chops at=70 once  F-4+C-5+E-5/11 . F-4+C-5+E-5/1B . | F-4+C-5+E-5/19 . F-4+C-5+E-5/17 . | F-4+C-5+E-5/15 . F-4+C-5+E-5/13 === | . . . .
+@pattern_edit pattern="Guitar Verse 2" op=swing amount=53
 @pattern_edit pattern="Guitar Verse 2" op=feel amount=Pocket seed=15 push=4 loose=2 accent=0 columns=["Chops"]
 @pattern_write pattern="Pedal Verse 2" rows=128
-line Pedal at=00 once  . . A-4+C-5+F-5/1A A-4+C-5+F-5/6D | A-4+C-5+F-5/18 . A-4+C-5+F-5/16 A-4+C-5+F-5/1B | . A-4+C-5+F-5/19 A-4+C-5+F-5/6E . | A-4+C-5+F-5/10 . A-4+C-5+F-5/50 A-4+C-5+F-5/6D
-line Pedal at=10 once  . . A-4+C-5+F-5/15 B-4+D-5+F-5/6A | A-4+C-5+F-5/13 . A-4+C-5+F-5/11 B-4+D-5+F-5/52 | . A-4+C-5+F-5/14 . B-4+D-5+F-5/6C | A-4+C-5+F-5/17 . A-4+C-5+F-5/15 A-4+C-5+F-5/1A
-line Pedal at=20 once  . . A-4+C-5+F-5/10 A-4+C-5+F-5/6D | A-4+C-5+F-5/1A . A-4+C-5+F-5/18 A-4+C-5+F-5/6B | . . A-4+C-5+F-5/14 . | A-4+C-5+F-5/12 A-4+C-5+F-5/17 A-4+C-5+F-5/6C A-4+C-5+F-5/15
-line Pedal at=30 once  . . A-4+C-5+F-5/17 B-4+D-5+F-5/6A | . . A-4+C-5+F-5/13 B-4+D-5+F-5/4A | A-4+C-5+F-5/11 . B-4+D-5+F-5/6B . | A-4+C-5+F-5/19 . B-4+D-5+F-5/4D B-4+D-5+F-5/6A
-line Pedal at=40 once  . . A-4+C-5+F-5/12 A-4+C-5+F-5/6D | A-4+C-5+F-5/10 . A-4+C-5+F-5/1A A-4+C-5+F-5/13 | . A-4+C-5+F-5/11 A-4+C-5+F-5/6E . | A-4+C-5+F-5/14 A-4+C-5+F-5/19 A-4+C-5+F-5/52 A-4+C-5+F-5/6D
-line Pedal at=50 once  . . A-4+C-5+F-5/19 B-4+D-5+F-5/6A | A-4+C-5+F-5/17 . A-4+C-5+F-5/15 B-4+D-5+F-5/4B | . A-4+C-5+F-5/18 B-4+D-5+F-5/6B . | . . A-4+C-5+F-5/19 A-4+C-5+F-5/12
-line Pedal at=60 once  A-4+C-5+F-5/16 . A-4+C-5+F-5/14 A-4+C-5+F-5/6D | A-4+C-5+F-5/12 . A-4+C-5+F-5/10 A-4+C-5+F-5/6B | . . A-4+C-5+F-5/18 A-4+C-5+F-5/4A | A-4+C-5+F-5/16 . A-4+C-5+F-5/6C A-4+C-5+F-5/19
-line Pedal at=70 once  . . A-4+C-5+F-5/1B B-4+D-5+F-5/6A | A-4+C-5+F-5/19 . A-4+C-5+F-5/17 B-4+D-5+F-5/4C | . A-4+C-5+F-5/1A B-4+D-5+F-5/6B . | . . . .
-curve Pedal."Wah: Position" 00=25% 02=25% 03=85% 04=35% 05=85% 07=25% 08=25% 0A=25% 0B=85% 0C=35% 0E=25% 0F=95% 10=25% 12=25% 13=85% 14=35% 15=95% 17=25% 18=55% 19=25% 1B=25% 1C=85% 1D=35% 1F=25% 20=25% 22=25% 23=85% 24=35% 25=85% 27=25% 28=95% 29=35% 2B=25% 2D=45% 2E=95% 2F=35% 30=25% 32=25% 33=85% 34=45% 37=55% 38=25% 39=85% 3A=25% 3C=25% 3E=35% 3F=95% 40=25% 42=25% 43=85% 44=35% 45=85% 47=25% 48=25% 4A=25% 4B=85% 4C=35% 4D=25% 4E=45% 4F=95% 50=25% 52=25% 53=85% 54=35% 55=95% 57=25% 58=55% 59=25% 5B=85% 5C=35% 5E=25% 5F=25% 60=25% 62=25% 63=85% 64=35% 65=85% 67=25% 68=95% 69=25% 6B=45% 6D=25% 6E=95% 6F=35% 70=25% 72=25% 73=85% 74=35% 75=95% 77=25% 78=65% 79=25% 7B=95% 7C=55%
-line Pedal.Style step=128 Stab
-line Pedal."Chop Length" step=128 120ms
-line Pedal."Chord Strum Time" step=128 7ms
+line Pedal at=00 once  . . A-4+C-5+F-5/1A A-4+C-5+F-5/73 | A-4+C-5+F-5/18 . A-4+C-5+F-5/16 A-4+C-5+F-5/1B | A-4+C-5+F-5/5E A-4+C-5+F-5/72 . . | A-4+C-5+F-5/10 . A-4+C-5+F-5/5E A-4+C-5+F-5/71
+line Pedal at=10 once  . . A-4+C-5+F-5/15 B-4+D-5+F-5/76 | . A-4+C-5+F-5/18 A-4+C-5+F-5/11 . | B-4+D-5+F-5/5A B-4+D-5+F-5/75 . A-4+C-5+F-5/12 | . A-4+C-5+F-5/10 . A-4+C-5+F-5/1A
+line Pedal at=20 once  . . A-4+C-5+F-5/10 A-4+C-5+F-5/72 | A-4+C-5+F-5/1A . A-4+C-5+F-5/18 A-4+C-5+F-5/11 | A-4+C-5+F-5/5F A-4+C-5+F-5/71 . A-4+C-5+F-5/19 | A-4+C-5+F-5/12 . A-4+C-5+F-5/5F A-4+C-5+F-5/70
+line Pedal at=30 once  . . A-4+C-5+F-5/17 B-4+D-5+F-5/75 | . A-4+C-5+F-5/1A A-4+C-5+F-5/13 . | . . . . | A-4+C-5+F-5/19 . A-4+C-5+F-5/17 .
+line Pedal at=40 once  . . A-4+C-5+F-5/12 A-4+C-5+F-5/71 | A-4+C-5+F-5/10 . A-4+C-5+F-5/1A A-4+C-5+F-5/13 | A-4+C-5+F-5/60 A-4+C-5+F-5/70 A-4+C-5+F-5/16 . | A-4+C-5+F-5/14 . A-4+C-5+F-5/60 A-4+C-5+F-5/76
+line Pedal at=50 once  A-4+C-5+F-5/1B . A-4+C-5+F-5/19 B-4+D-5+F-5/74 | . A-4+C-5+F-5/10 A-4+C-5+F-5/15 B-4+D-5+F-5/59 | B-4+D-5+F-5/72 . . A-4+C-5+F-5/16 | . A-4+C-5+F-5/14 A-4+C-5+F-5/19 .
+line Pedal at=60 once  . . A-4+C-5+F-5/14 A-4+C-5+F-5/70 | A-4+C-5+F-5/12 . A-4+C-5+F-5/10 A-4+C-5+F-5/15 | A-4+C-5+F-5/58 A-4+C-5+F-5/76 . A-4+C-5+F-5/11 | A-4+C-5+F-5/5B A-4+C-5+F-5/1B A-4+C-5+F-5/58 A-4+C-5+F-5/75
+line Pedal at=70 once  . . A-4+C-5+F-5/1B B-4+D-5+F-5/73 | A-4+C-5+F-5/19 . A-4+C-5+F-5/17 B-4+D-5+F-5/5A | . A-4+C-5+F-5/1A B-4+D-5+F-5/73 === | . . . .
+@pattern_edit pattern="Pedal Verse 2" op=swing amount=53
 @pattern_edit pattern="Pedal Verse 2" op=feel amount=Pocket seed=15 push=6 loose=2 accent=0 columns=["Pedal"]
 @pattern_write pattern="Tine Verse 2" rows=128
 line Tine at=00 once  . . . . | . . F-4+A-4+C-5+E-5/62 . | . . === . | . . . .
@@ -314,17 +343,18 @@ line Tine at=40 once  . . . . | . F-4+A-4+C-5+E-5/5C . . | . . === . | C-6/62 A-
 line Tine at=50 once  === . F-4+A-4+B-4+E-5/5A . | . === . . | . . F-4+A-4+B-4+D-5/60 . | . . === .
 line Tine at=60 once  . . . F-4+A-4+C-5+E-5/60 | . . === . | . . F-4+A-4+C-5+G-5/66 . | . . === .
 line Tine at=70 once  . . F-4+A-4+B-4+E-5/5C . | === . . . | . . A-4+C#5+F-5+G-5/70 === | . . . .
+@pattern_edit pattern="Tine Verse 2" op=swing amount=53
 @pattern_edit pattern="Tine Verse 2" op=spread amount=14 direction=up seed=15 columns=["Tine"]
 @pattern_edit pattern="Tine Verse 2" op=feel amount=Pocket seed=15 push=9 loose=1 accent=0 columns=["Tine"]
 @pattern_write pattern="Horns Verse 2" rows=128
-line Section at=30 once  . . . . | . . . . | . . B-4+D-5+G-5/5E . | . . B-4+D-5+G-5/68 .
-line Section at=70 once  . . . . | . . . . | . . G-4+C#5+F-5/78 . | . . . .
+line Section at=30 once  . . . . | . . . . | . . B-4+D-5+G-5/5E . | . . B-4+D-5+G-5/68 ===
+line Section at=70 once  . . . . | . . . . | . . G-4+C#5+F-5/78 === | . . . .
 line Section.Articulation at=30 once  . . . . | . . . . | . . Stab . | . . . .
 line Section.Voicing at=30 once  . . . . | . . . . | . . Divide . | . . . .
-line Low at=70 once  . . . . | . . . . | . . A-3/74 . | . . . .
+line Low at=70 once  . . . . | . . . . | . . A-3/74 === | . . . .
 line Low.Articulation at=70 once  . . . . | . . . . | . . Stab . | . . . .
+@pattern_edit pattern="Horns Verse 2" op=swing amount=53
 @pattern_edit pattern="Horns Verse 2" op=feel amount=Pocket seed=15 push=1 loose=2.5 accent=0 columns=["Section"]
-@pattern_edit pattern="Horns Verse 2" op=phrase amount=88-106% rows=3A-7A columns=["Section"]
 @pattern_edit pattern="Horns Verse 2" op=feel amount=Pocket seed=15 push=-2 loose=2.5 accent=0 columns=["Low"]
 
 # ---- Bars 33 to 40: the bridge. B flat major ninth, A seven sharp nine, D minor, D ninth, then G minor, C thirteenth and
@@ -334,10 +364,11 @@ hits Kit C-3 at=00 to=40 X=C-3/74 x=C-3/66 k=C-3/54  X.........x..... X......k..
 hits Kit C-3 at=40 to=80 X=C-3/74 x=C-3/66  X..x......X..... X......x..X..x.. X..x......X..x.. X..x..X.........
 hits Kit:2 D-3 at=00 to=40 a=D-3/14 b=D-3/1A c=D-3/22 K=C#3/62  ....K..a..a.K... ....K..a.a..K..a ....K..a..a.K... ....K..a.a..K.bc
 hits Kit:2 D-3 at=40 to=80 X=D-3/75 r=D-3/62 p=D-3/56 o=D-3/4A m=D-3/32 a=D-3/14 b=D-3/1A  ....X..a.b..X..a .a..X..b.a..X.ab ....X..a.b.aX.bb ...X..X.....mopr
-hits Kit:3 F#3 at=00 to=40 P=F#3/58  ....P.......P... ....P.......P... ....P.......P... ....P.......P...
-hits Kit:3 F#3 at=40 to=80 P=F#3/58  ....P.......P... ....P.......P... ....P.......P... ................
+hits Kit:3 F#3 at=00 to=40 P=G#3/5C  ....P.......P... ....P.......P... ....P.......P... ....P.......P...
+hits Kit:3 F#3 at=40 to=80 P=G#3/5C  ....P.......P... ....P.......P... ....P.......P... ................
 hits Kit:5 C#4 at=00 to=40 c=C#4/50 r=D#4/5A t=D#4/34  c...r.t.r...r.t. r...r.t.r.t.r... r...r.t.r...r.t. r.t.r...r.t.r.tr
 hits Kit:5 C#4 at=40 to=80 C=C#4/6C r=D#4/5A R=D#4/70 t=D#4/34 B=F-4/5C  C...r.t.r.t.r.t. r.t.r.t.B.t.r.t. r.t.B.t.r.t.B.tt R..R..C.........
+@pattern_edit pattern="Drums Bridge" op=swing amount=53
 @pattern_edit pattern="Drums Bridge" op=feel amount=Pocket seed=16 push=8 loose=2 accent=25 columns=["Kit:1", "Kit:3", "Kit:5"]
 @pattern_edit pattern="Drums Bridge" op=feel amount=Pocket seed=16 push=14 loose=2.5 accent=0 columns=["Kit:2"]
 @pattern_write pattern="Hands Bridge" rows=128
@@ -345,31 +376,35 @@ hits Hands C#3 at=00 to=40 H=C#3/46 h=C#3/3A i=D#3/28 S=F-3/68 O=E-3/70 o=E-3/5A
 hits Hands C#3 at=40 to=80 H=C#3/46 h=C#3/3A i=D#3/28 S=F-3/68 O=E-3/70 o=E-3/5A U=D-3/70 u=D-3/5A Q=F#3/6A q=F#3/56  HiS.hiO.HiS.hiOo HiSihiO.HiSihiOU HiSihiOuhiSUhiOo S..S..S.......Qq
 hits Hands:2 E-4 at=00 to=40 A=E-4/6A B=E-4/4C C=E-4/3C c=F-4/3C  A.B.A.C.A.B.A.C. A.B.A.B.A.C.A.B. A.C.A.B.A.B.A.C. A.B.A.C.A.B.AcBc
 hits Hands:2 E-4 at=40 to=80 A=E-4/6A B=E-4/4C b=F-4/32 c=F-4/3C  AcB.AcB.AcB.AcBc AcBcAcB.AcBcAcBb AcBcAbBcAcBcAcBc A..A..A.........
+@pattern_edit pattern="Hands Bridge" op=swing amount=53
 @pattern_edit pattern="Hands Bridge" op=feel amount=Pocket seed=16 push=6 loose=3 accent=20 columns=["Hands:1"]
 @pattern_edit pattern="Hands Bridge" op=feel amount=Pocket seed=16 push=8 loose=2.5 accent=0 columns=["Hands:2"]
 @pattern_write pattern="Bass Bridge" rows=128
-line Bass at=00 once  A#2/6C . . . | . . === . | D-3/62 . . F-3/66 | . . A-3/62 G-3/5C
-line Bass at=10 once  A-2/6C . . . | . . === . | C#3/62 . . E-3/66 | . . G-3/62 E-3/5C
-line Bass at=20 once  D-3/6E . . . | . . === . | F-3/62 . . A-3/68 | . . C-4/64 A-3/5C
-line Bass at=30 once  D-3/6C . . . | . === F#3/60 . | A-3/64 . . C-4/68 | . . A-3/60 F#3/5C
-line Bass at=40 once  G-2/70 . . . | . . D-3/62 . | F-3/66 . . G-3/68 | . . A#3/66 A-3/60
-line Bass at=50 once  C-3/70 . . . | . . G-3/64 . | A#3/68 . . C-4/6C | . . B-3/62 A-3/5E
-line Bass at=60 once  A#2/72 . . A#2/60 | . . F-3/66 . | A-3/6A . . D-4/6E | . . C-4/66 A#3/62
+line Bass at=00 once  A#2/6C . . . | . . === . | D-3/62 F-3/66 === . | . . A-3/62 G-3/5C
+line Bass at=10 once  A-2/6C . . . | . . === . | C#3/62 E-3/66 === . | . . E-3/5E C#3/60
+line Bass at=20 once  D-3/6E . . . | . . === . | F-3/62 A-3/68 === . | . . C-4/64 A-3/5C
+line Bass at=30 once  D-3/6C . . . | . === . . | A-3/62 C-4/68 === . | . . A-3/5E F#3/60
+line Bass at=40 once  G-2/70 . . . | . . === . | D-3/62 F-3/66 === . | . . A-2/60 B-2/62
+line Bass at=50 once  C-3/70 . . . | . . === . | G-3/66 A#3/68 === . | . . C-4/66 B-3/60
+line Bass at=60 once  A#2/72 . . . | . . === . | D-3/66 F-3/6A === . | . . A-3/66 A#3/60
 line Bass at=70 once  A-3/74 === . A-3/70 | === . A-2/76 . | . . === . | . . . .
+@pattern_edit pattern="Bass Bridge" op=swing amount=53
 @pattern_edit pattern="Bass Bridge" op=feel amount=Pocket seed=16 push=12 accent=20 columns=["Bass"]
 @pattern_write pattern="Pedal Bridge" rows=128
-line Pedal at=00 once  A-4+D-5+F-5/6A . . . | . . . . | . . . . | A-4+D-5+F-5/4A . . .
-line Pedal at=10 once  G-4+C#5+F-5/6D . . . | . . . . | G-4+C#5+F-5/4C . . . | . . . .
-line Pedal at=20 once  A-4+C-5+F-5/6A . . . | . . . . | . . . . | A-4+C-5+F-5/4B . . .
-line Pedal at=30 once  A-4+C-5+F#5/6D . . . | . . . . | A-4+C-5+F#5/4D . . . | A-4+C-5+F#5/6D . . .
-line Pedal at=40 once  A#4+D-5+G-5/6A . . . | . . . . | . . . . | A#4+D-5+G-5/4C . . .
-line Pedal at=50 once  A#4+E-5+A-5/6D . . . | . . . . | A#4+E-5+A-5/4E . . . | A#4+E-5+A-5/6D . . .
-line Pedal at=60 once  A-4+D-5+F-5/6A . . . | A-4+D-5+F-5/50 . . . | A-4+D-5+F-5/6C . . . | A-4+D-5+F-5/4D . . .
-line Pedal at=70 once  G-4+C#5+F-5/6D . . G-4+C#5+F-5/6A | . . G-4+C#5+F-5/6D . | . . . . | . . . .
+line Pedal at=00 once  A-4+D-5+F-5/70 . . . | . . . . | . . . . | A-4+D-5+F-5/58 . . .
+line Pedal at=10 once  G-4+C#5+F-5/73 . . . | . . . . | G-4+C#5+F-5/5A . . . | . . . .
+line Pedal at=20 once  A-4+C-5+F-5/76 . . . | . . . . | . . . . | A-4+C-5+F-5/59 . . .
+line Pedal at=30 once  A-4+C-5+F#5/72 . . . | . . . . | A-4+C-5+F#5/5B . . . | A-4+C-5+F#5/70 . . .
+line Pedal at=40 once  A#4+D-5+G-5/75 . . . | . . . . | . . . . | A#4+D-5+G-5/5A . . .
+line Pedal at=50 once  A#4+E-5+A-5/71 . . . | . . . . | A#4+E-5+A-5/5C . . . | A#4+E-5+A-5/76 . . .
+line Pedal at=60 once  A-4+D-5+F-5/74 . . . | A-4+D-5+F-5/5E . . . | A-4+D-5+F-5/75 . . . | A-4+D-5+F-5/5B . . .
+line Pedal at=70 once  G-4+C#5+F-5/70 . . G-4+C#5+F-5/73 | . . G-4+C#5+F-5/76 . | . . === . | . . . .
 curve Pedal."Wah: Position" 00=15% 08=85% 0C=35% 10=25% 14=85% 18=45% 20=15% 28=85% 2C=45% 30=25% 34=85% 38=35% 3C=95% 40=25% 48=95% 4C=35% 50=25% 54=95% 58=35% 5C=95% 60=25% 62=45% 64=95% 66=45% 68=25% 6A=45% 6C=95% 6E=45% 70=95% 73=95% 76=35% 7A=15%
+line Pedal.Foot step=128 Pedal
 line Pedal.Style step=128 Strum
 line Pedal."Chop Length" step=128 900ms
 line Pedal."Chord Strum Time" step=128 38ms
+@pattern_edit pattern="Pedal Bridge" op=swing amount=53
 @pattern_edit pattern="Pedal Bridge" op=feel amount=Pocket seed=16 push=6 loose=2 accent=0 columns=["Pedal"]
 @pattern_write pattern="Tine Bridge" rows=128
 line Tine at=00 once  F-4+A-4+C-5+D-5/5C . . . | . . . . | . . === . | . D-5/54 F-5/5A A-5/60
@@ -380,6 +415,7 @@ line Tine at=40 once  F-4+A#4+D-5/62 . . . | . . . . | . === . . | . D-5/58 F-5/
 line Tine at=50 once  === . E-4+A#4+D-5/60 . | . . . . | . . === . | . . G-5/5E A-5/62
 line Tine at=60 once  F-4+A-4+C-5+D-5/66 . . . | . . === . | F-4+A-4+C-5+F-5/64 . . . | . . === .
 line Tine at=70 once  G-4+C#5+F-5+C-6/70 === . G-4+C#5+F-5+C-6/6C | === . G-4+C#5+F-5+C-6/74 . | . . === . | . . . .
+@pattern_edit pattern="Tine Bridge" op=swing amount=53
 @pattern_edit pattern="Tine Bridge" op=spread amount=14 direction=up seed=16 columns=["Tine"]
 @pattern_edit pattern="Tine Bridge" op=feel amount=Pocket seed=16 push=9 loose=1 accent=0 columns=["Tine"]
 @pattern_write pattern="Horns Bridge" rows=128
@@ -400,6 +436,7 @@ line Low at=60 once  D-4/60 . . . | . . . . | . . === . | . . . .
 line Low at=70 once  A-3/74 . . A-3/72 | . . A-3/78 . | . === . . | . . . .
 line Low.Articulation at=40 once  Swell . . . | . . . . | . . . . | . . . .
 line Low.Articulation at=70 once  Stab . . . | . . Fall . | . . . . | . . . .
+@pattern_edit pattern="Horns Bridge" op=swing amount=53
 @pattern_edit pattern="Horns Bridge" op=feel amount=Pocket seed=16 push=1 loose=2.5 accent=0 columns=["Section"]
 @pattern_edit pattern="Horns Bridge" op=feel amount=Pocket seed=16 push=-2 loose=2.5 accent=0 columns=["Low"]
 
@@ -415,6 +452,7 @@ hits Kit:3 F#3 at=40 to=80 f=F#3/48 g=F#3/54 h=F#3/5E i=F#3/68 O=A#3/58  h.f.h.g
 hits Kit:4 F#3 at=00 to=40 b=F#3/28 c=F#3/30  ...b.b.b.c.b.b.b .c.b.b.b.c.b.b.b .c.b.b.b.b.c.b.b .b.b.b.c.b.b.b..
 hits Kit:4 F#3 at=40 to=80 b=F#3/28 c=F#3/30  .c.b.b.b.c.b.b.b .c.b.b.b.c.b.b.. ...b.......b.... ................
 hits Kit:5 C#4 at=00 to=40 C=C#4/6C  C............... ................ ................ ................
+@pattern_edit pattern="Drums Break" op=swing amount=53
 @pattern_edit pattern="Drums Break" op=feel amount=Pocket seed=17 push=8 loose=2 accent=25 columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5"]
 @pattern_edit pattern="Drums Break" op=feel amount=Pocket seed=17 push=14 loose=2.5 accent=0 columns=["Kit:2"]
 @pattern_write pattern="Hands Break" rows=128
@@ -426,27 +464,31 @@ hits Hands:3 C-4 at=00 to=40 X=C-4/68 x=C-4/50  ....X.......x... ....x.......X..
 hits Hands:3 C-4 at=40 to=80 X=C-4/68 x=C-4/50  ....X.......x... ....x.......x.x. ....X.......X... x.x.x.x.xxxxxxxx
 hits Hands:4 A#3 at=00 to=40 M=A#3/60 m=B-3/44  M.m.M..mm.M.m.M. M.mmM..m.mM.m.m. ................ ................
 hits Hands:4 A#3 at=40 to=80 M=A#3/60 m=B-3/44  ................ ................ M.m.M..mm.M.m.M. M.m.M.m.M.M.M.M.
+@pattern_edit pattern="Hands Break" op=swing amount=53
 @pattern_edit pattern="Hands Break" op=feel amount=Pocket seed=17 push=6 loose=3 accent=20 columns=["Hands:1"]
 @pattern_edit pattern="Hands Break" op=feel amount=Pocket seed=17 push=8 loose=2.5 accent=0 columns=["Hands:2"]
 @pattern_edit pattern="Hands Break" op=feel amount=Pocket seed=17 push=11 loose=3 accent=0 columns=["Hands:3", "Hands:4"]
 @pattern_write pattern="Thumb Break" rows=128
-line Thumb at=20 once  D-3/6C . === D-3/1A | D-3/18 . D-4/7B === | . . C-4/79 === | D-3/18 . C-3/5E C#3/62
-line Thumb at=30 once  D-3/6A . === . | D-3/1A F-3/5E G-3/64 === | A-3/60 . D-4/7A === | D-3/18 . A-2/60 C-3/62
-line Thumb at=40 once  D-3/6E . === D-3/1A | D-3/18 . D-4/7B === | C-4/62 A-3/5C === . | D-3/18 F-4/79 === C#3/62
-line Thumb at=50 once  D-3/6C . === . | D-3/1A . F-3/60 G-3/66 | === D-3/18 G#3/60 A-3/68 | === . C-4/79 ===
-line Thumb at=60 once  D-3/70 . === D-3/6A | === . D-4/7C === | D-3/18 . F-3/64 . | === . G-3/66 G#3/68
-line Thumb at=70 once  A-3/6E . === A-3/6C | === . A-3/70 === | A-3/6C A-3/18 A-4/7B === | A-3/70 G-3/68 E-3/6A C#3/6C
+line Thumb at=20 once  D-3/6C . === D-3/1A | D-3/18 . D-4/7B === | . C-4/79 === . | D-3/18 . C-3/5E C#3/62
+line Thumb at=30 once  D-3/6A . === D-3/1A | . F-3/5E . G-3/64 | D-4/7A === . D-3/18 | . . A-2/60 C-3/62
+line Thumb at=40 once  D-3/6E . === D-3/1A | D-3/18 . D-4/7B === | C-4/62 A-3/5C === . | D-3/18 . F-4/79 C#3/62
+line Thumb at=50 once  D-3/6C . === . | D-3/1A F-3/60 G-3/66 === | G#3/60 A-3/68 === D-3/18 | . . C-4/79 ===
+line Thumb at=60 once  D-3/70 . === D-3/1A | . D-3/64 . D-4/7C | === F-3/64 === . | D-3/18 . G-3/66 G#3/68
+line Thumb at=70 once  A-2/6E . === A-2/1A | . A-2/6A . A-3/7A | === A-2/6C === . | A-3/70 G-3/68 E-3/6A C#3/6C
+@pattern_edit pattern="Thumb Break" op=swing amount=53
 @pattern_edit pattern="Thumb Break" op=feel amount=Pocket seed=17 push=12 loose=2 accent=0 columns=["Thumb"]
 @pattern_write pattern="Guitar Break" rows=128
 line Chops at=40 once  . . F-4+C-5+E-5/12 . | F-4+C-5+E-5/10 . F-4+C-5+E-5/1A F-4+C-5+E-5/13 | . . F-4+C-5+E-5/16 . | F-4+C-5+E-5/14 . F-4+C-5+E-5/12 F-4+C-5+E-5/17
-line Chops at=50 once  F-4+C-5+E-5/1B . F-4+C-5+E-5/19 . | F-4+C-5+E-5/17 . F-4+C-5+E-5/15 F-4+C-5+E-5/4B | . F-4+C-5+E-5/18 F-4+C-5+E-5/11 . | F-4+C-5+E-5/1B . F-4+C-5+E-5/19 F-4+C-5+E-5/12
-line Chops at=60 once  . . F-4+C-5+E-5/14 F-4+C-5+E-5/6D | F-4+C-5+E-5/12 . F-4+C-5+E-5/10 F-4+C-5+E-5/50 | . F-4+C-5+E-5/13 F-4+C-5+E-5/6E . | F-4+C-5+E-5/16 . F-4+C-5+E-5/14 F-4+C-5+E-5/4D
-line Chops at=70 once  F-4+C-5+E-5/11 . F-4+C-5+E-5/1B G-4+C#5+F-5/6A | F-4+C-5+E-5/19 . F-4+C-5+E-5/17 G-4+C#5+F-5/6E | G-4+C#5+F-5/6F . G-4+C#5+F-5/6B . | G-4+C#5+F-5/6D . G-4+C#5+F-5/6F .
+line Chops at=50 once  F-4+C-5+E-5/1B . F-4+C-5+E-5/19 . | F-4+C-5+E-5/17 . F-4+C-5+E-5/15 F-4+C-5+E-5/59 | . F-4+C-5+E-5/18 F-4+C-5+E-5/11 . | F-4+C-5+E-5/1B . F-4+C-5+E-5/19 F-4+C-5+E-5/12
+line Chops at=60 once  . . F-4+C-5+E-5/14 F-4+C-5+E-5/70 | F-4+C-5+E-5/12 . F-4+C-5+E-5/10 F-4+C-5+E-5/5E | . F-4+C-5+E-5/13 F-4+C-5+E-5/70 . | F-4+C-5+E-5/16 . F-4+C-5+E-5/14 F-4+C-5+E-5/5B
+line Chops at=70 once  F-4+C-5+E-5/11 . F-4+C-5+E-5/1B G-4+C#5+F-5/73 | F-4+C-5+E-5/19 . F-4+C-5+E-5/17 G-4+C#5+F-5/70 | G-4+C#5+F-5/71 . G-4+C#5+F-5/73 . | G-4+C#5+F-5/75 . G-4+C#5+F-5/70 ===
+@pattern_edit pattern="Guitar Break" op=swing amount=53
 @pattern_edit pattern="Guitar Break" op=feel amount=Pocket seed=17 push=4 loose=2 accent=0 columns=["Chops"]
 @pattern_write pattern="Damped Break" rows=128
 line Damped at=50 once  . . . . | . F-4/5C === . | D-4/40 === . . | . A-4/60 C-5/68 ===
 line Damped at=60 once  . D-4/40 === . | . F-4/5E === G-4/62 | === . . A-4+D-5/6C | === D-4/3C === C-5/66
 line Damped at=70 once  === G-4/60 === . | . C#5/64 === . | . G-4/60 === A-4/64 | === C#5/68 === E-5/6E
+@pattern_edit pattern="Damped Break" op=swing amount=53
 @pattern_edit pattern="Damped Break" op=feel amount=Pocket seed=17 push=9 accent=20 columns=["Damped"]
 @pattern_write pattern="Horns Break" rows=128
 line Section at=60 once  D-5/50 . . . | . . === . | F-5/5A . . . | . . G-5/60 .
@@ -457,6 +499,7 @@ line Section.Voicing at=70 once  . . . . | . . . . | Divide . . . | . . . .
 line Low at=60 once  . . . . | . . . . | D-4/54 . . . | . . E-4/5A .
 line Low at=70 once  F-4/60 . . === | . . F-4/64 === | A-3/6A . A-3/6C . | A-3/72 . . ===
 line Low.Articulation at=60 once  . . . . | . . . . | Accent . . . | . . . .
+@pattern_edit pattern="Horns Break" op=swing amount=53
 @pattern_edit pattern="Horns Break" op=feel amount=Pocket seed=17 push=1 loose=2.5 accent=0 columns=["Section"]
 @pattern_edit pattern="Horns Break" op=phrase amount=88-106% rows=60-7F columns=["Section"]
 @pattern_edit pattern="Horns Break" op=feel amount=Pocket seed=17 push=-2 loose=2.5 accent=0 columns=["Low"]
@@ -466,15 +509,16 @@ line Low.Articulation at=60 once  . . . . | . . . . | Accent . . . | . . . .
 #      goes to the ride and the band leans in.
 @pattern_write pattern="Drums Solo" rows=128
 hits Kit C-3 at=00 to=40 X=C-3/74 x=C-3/66 k=C-3/54  X..x......X..x.. X.....x..kX..... X.x....x..X..x.. X......x..X.k...
-hits Kit C-3 at=40 to=80 X=C-3/74 x=C-3/66  X..x..x...X..x.. X..x...x..X..... X.x...x...X..x.. X..x..x.X.......
+hits Kit C-3 at=40 to=80 X=C-3/74 x=C-3/66  X..x..x...X..x.. X..x...x..X..... X.x...x...X..x.. X..x..x...X.....
 hits Kit:2 D-3 at=00 to=40 X=D-3/75 a=D-3/14 b=D-3/1A c=D-3/22  ....X..a.b..X..a .a..X..b.a..X.b. ....X..a.bc.X..b .b.aX..a.b..X.ab
 hits Kit:2 D-3 at=40 to=80 X=D-3/75 r=D-3/62 p=D-3/56 o=D-3/4A n=D-3/3E m=D-3/32 a=D-3/14 b=D-3/1A  ....X..b.a..X..a .a..X..a.b.bX..b ....X..a.b..X.ab ....X..b.a.mnopr
 hits Kit:3 F#3 at=00 to=40 f=F#3/48 g=F#3/54 h=F#3/5E i=F#3/68 O=A#3/58  ..f.i.f.h.f.i.f. h.g.h.f.i.f.h.O. i.f.h.f.g.g.i.f. h.f.i.f.h.f.h.O.
-hits Kit:3 F#3 at=40 to=80 P=F#3/58  ....P.......P... ....P.......P... ....P.......P... ....P...........
+hits Kit:3 F#3 at=40 to=80 P=G#3/5C  ....P.......P... ....P.......P... ....P.......P... ....P...........
 hits Kit:4 F#3 at=00 to=40 b=F#3/28 c=F#3/30  ...b.c.b.b.c.b.b .c.b.b.b.c.b.b.. .c.b.b.b.c.b.c.b .b.b.c.b.c.b....
 hits Kit:5 C#4 at=00 to=40 C=C#4/6C  C............... ................ ................ ................
 hits Kit:5 C#4 at=40 to=80 A=A-4/68 r=D#4/5A t=D#4/34 s=D#4/28 B=F-4/5C  A...r.tsr.t.r.ts r.t.r.tsr.tsr.t. B.t.r.tsB.t.r.ts B.t.B.tsB.......
 hits Kit:6 F-3 at=40 to=80 F=F-3/70  ................ ................ ................ ...............F
+@pattern_edit pattern="Drums Solo" op=swing amount=53
 @pattern_edit pattern="Drums Solo" op=feel amount=Pocket seed=18 push=8 loose=2 accent=25 columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5", "Kit:6"]
 @pattern_edit pattern="Drums Solo" op=feel amount=Pocket seed=18 push=14 loose=2.5 accent=0 columns=["Kit:2"]
 @pattern_write pattern="Hands Solo" rows=128
@@ -483,42 +527,47 @@ hits Hands C#3 at=40 to=80 H=C#3/46 h=C#3/3A i=D#3/28 I=D#3/34 S=F-3/68 O=E-3/70
 hits Hands:2 E-4 at=00 to=40 A=E-4/6A B=E-4/4C C=E-4/3C b=F-4/32 c=F-4/3C  AcBcAbCcAcBcAcBc AbCcAcBcAcCcAcBb AcBcAcCcAcBbAcBc AbBcAcBcAcBcAcCc
 hits Hands:2 E-4 at=40 to=80 A=E-4/6A B=E-4/4C a=F-4/50 b=F-4/32 c=F-4/3C  AcBcAcBcAbBcAcBb AcBbAcBcAcBcAbBc AcBcAbBcAcAcAcBc AcAcAcBcAcAaAaAa
 hits Hands:3 C-4 at=40 to=80 X=C-4/68 x=C-4/50  ............x... ....x.......x... ............X... ....x...........
+@pattern_edit pattern="Hands Solo" op=swing amount=53
 @pattern_edit pattern="Hands Solo" op=feel amount=Pocket seed=18 push=6 loose=3 accent=20 columns=["Hands:1"]
 @pattern_edit pattern="Hands Solo" op=feel amount=Pocket seed=18 push=8 loose=2.5 accent=0 columns=["Hands:2"]
 @pattern_edit pattern="Hands Solo" op=feel amount=Pocket seed=18 push=11 loose=3 accent=0 columns=["Hands:3"]
 @pattern_write pattern="Thumb Solo" rows=128
-line Thumb at=00 once  D-3/6E . === D-3/1A | D-3/18 . D-4/7B === | . . C-4/79 === | D-3/18 . C-3/5E C#3/60
-line Thumb at=10 once  D-3/64 . === G-2/68 | === G-2/18 G-3/79 === | F-3/60 . === D-3/62 | G-2/1A . B-2/5E C-3/60
-line Thumb at=20 once  D-3/6E . === . | D-3/1A C-4/60 D-4/7A === | . D-3/18 A-3/62 C-4/79 | === . A-3/5E G#3/60
-line Thumb at=30 once  G-3/6A . === G-2/18 | G-2/1A . G-3/7A === | . F-3/60 === D-3/64 | G-2/18 . E-3/5E F-3/60
-line Thumb at=40 once  D-3/70 . === D-3/1A | D-3/18 . D-4/7C === | C-4/64 D-4/7A === . | D-3/18 . F-3/60 F#3/62
-line Thumb at=50 once  G-3/6C . === G-2/1A | === B-3/64 G-3/68 === | . D-3/60 === F-3/64 | G-2/18 . C-3/60 B-2/62
-line Thumb at=60 once  A#2/6E . === A#2/1A | A#2/18 . A#3/7B === | F-3/62 . === D-3/64 | A#2/18 . A#3/79 ===
-line Thumb at=70 once  A-2/70 . === A-2/6A | === . A-3/7B === | A-2/6E . . === | C#3/66 E-3/62 G-3/66 C#3/6A
+line Thumb at=00 once  D-3/6E . === D-3/1A | D-3/18 . D-4/7B === | . C-4/79 === . | D-3/18 . F-3/5E F#3/60
+line Thumb at=10 once  G-2/6C . === G-2/18 | . G-3/79 === F-3/60 | D-3/60 === . G-2/1A | . . C-3/5E C#3/60
+line Thumb at=20 once  D-3/6E . === D-3/1A | . C-4/60 D-4/7A === | A-3/62 C-4/79 === . | . . A-3/5E G#3/60
+line Thumb at=30 once  G-3/6A . === G-2/18 | . G-2/1A G-3/7A === | F-3/60 D-3/64 === G-2/18 | . . E-3/5E C#3/60
+line Thumb at=40 once  D-3/70 . === D-3/1A | D-3/18 D-4/7C === . | C-4/64 D-4/7A === D-3/18 | . . F-3/60 F#3/62
+line Thumb at=50 once  G-3/6C . === G-2/1A | . B-2/64 G-3/79 === | D-3/60 F-3/64 === G-2/18 | . . C-3/60 B-2/62
+line Thumb at=60 once  A#2/6E . === A#2/1A | . A#3/7B === F-3/62 | D-3/64 === . A#2/18 | . . A#3/79 ===
+line Thumb at=70 once  A-2/70 . === A-2/1A | . A-2/6A . A-3/7B | === A-2/6E === . | C#3/66 E-3/62 G-3/66 C#3/6A
+@pattern_edit pattern="Thumb Solo" op=swing amount=53
 @pattern_edit pattern="Thumb Solo" op=feel amount=Pocket seed=18 push=12 loose=2 accent=0 columns=["Thumb"]
 @pattern_write pattern="Guitar Solo" rows=128
-line Chops at=00 once  . . F-4+C-5+E-5/1A F-4+C-5+E-5/6D | F-4+C-5+E-5/18 . F-4+C-5+E-5/16 F-4+C-5+E-5/1B | . F-4+C-5+E-5/19 F-4+C-5+E-5/6E . | F-4+C-5+E-5/10 . F-4+C-5+E-5/1A F-4+C-5+E-5/13
-line Chops at=10 once  F-4+C-5+E-5/17 . F-4+C-5+E-5/15 F-4+B-4+E-5/6A | . . F-4+C-5+E-5/11 . | F-4+C-5+E-5/1B . . F-4+B-4+E-5/6C | F-4+C-5+E-5/17 . F-4+C-5+E-5/15 .
-line Chops at=20 once  . . F-4+C-5+E-5/10 F-4+C-5+E-5/6D | F-4+C-5+E-5/1A . F-4+C-5+E-5/18 F-4+C-5+E-5/4E | . F-4+C-5+E-5/1B F-4+C-5+E-5/6E . | F-4+C-5+E-5/12 . F-4+C-5+E-5/10 F-4+C-5+E-5/15
-line Chops at=30 once  F-4+C-5+E-5/19 . . F-4+B-4+E-5/6A | F-4+C-5+E-5/15 . F-4+C-5+E-5/13 . | . . F-4+B-4+E-5/6B . | F-4+C-5+E-5/19 . F-4+C-5+E-5/17 F-4+C-5+E-5/10
-line Chops at=40 once  . . F-4+C-5+E-5/12 F-4+C-5+E-5/17 | F-4+C-5+E-5/10 . F-4+C-5+E-5/1A F-4+C-5+E-5/13 | . F-4+C-5+E-5/11 F-4+C-5+E-5/6E . | F-4+C-5+E-5/14 . F-4+C-5+E-5/12 F-4+C-5+E-5/17
-line Chops at=50 once  F-4+C-5+E-5/1B . F-4+C-5+E-5/19 F-4+B-4+E-5/6A | . . F-4+C-5+E-5/15 F-4+C-5+E-5/1A | . F-4+C-5+E-5/18 . F-4+B-4+E-5/6C | F-4+C-5+E-5/1B . F-4+C-5+E-5/19 .
-line Chops at=60 once  . . F-4+C-5+E-5/14 F-4+C-5+E-5/19 | F-4+C-5+E-5/12 . F-4+C-5+E-5/10 F-4+C-5+E-5/15 | . F-4+C-5+E-5/13 F-4+A-4+D-5/6E F-4+C-5+E-5/11 | F-4+C-5+E-5/16 . F-4+C-5+E-5/14 F-4+C-5+E-5/19
-line Chops at=70 once  F-4+C-5+E-5/11 . F-4+C-5+E-5/1B F-4+C-5+E-5/14 | F-4+C-5+E-5/19 . F-4+C-5+E-5/17 F-4+C-5+E-5/10 | G-4+C#5+F-5/6F . . . | . . . .
+line Chops at=00 once  . . F-4+C-5+E-5/1A F-4+C-5+E-5/73 | F-4+C-5+E-5/18 . F-4+C-5+E-5/16 F-4+C-5+E-5/1B | . F-4+C-5+E-5/19 F-4+C-5+E-5/73 . | F-4+C-5+E-5/10 . F-4+C-5+E-5/1A F-4+C-5+E-5/13
+line Chops at=10 once  F-4+C-5+E-5/17 . F-4+C-5+E-5/15 F-4+B-4+E-5/76 | . . F-4+C-5+E-5/11 . | F-4+C-5+E-5/1B . . F-4+B-4+E-5/70 | F-4+C-5+E-5/17 . F-4+C-5+E-5/15 .
+line Chops at=20 once  . . F-4+C-5+E-5/10 F-4+C-5+E-5/72 | F-4+C-5+E-5/1A . F-4+C-5+E-5/18 F-4+C-5+E-5/5C | . F-4+C-5+E-5/1B F-4+C-5+E-5/72 . | F-4+C-5+E-5/12 . F-4+C-5+E-5/10 F-4+C-5+E-5/15
+line Chops at=30 once  F-4+C-5+E-5/19 . . F-4+B-4+E-5/75 | F-4+C-5+E-5/15 . F-4+C-5+E-5/13 . | . . F-4+B-4+E-5/75 . | F-4+C-5+E-5/19 . F-4+C-5+E-5/17 F-4+C-5+E-5/10
+line Chops at=40 once  . . F-4+C-5+E-5/12 F-4+C-5+E-5/17 | F-4+C-5+E-5/10 . F-4+C-5+E-5/1A F-4+C-5+E-5/13 | . F-4+C-5+E-5/11 F-4+C-5+E-5/71 . | F-4+C-5+E-5/14 . F-4+C-5+E-5/12 F-4+C-5+E-5/17
+line Chops at=50 once  F-4+C-5+E-5/1B . F-4+C-5+E-5/19 F-4+B-4+E-5/74 | . . F-4+C-5+E-5/15 F-4+C-5+E-5/1A | . F-4+C-5+E-5/18 . F-4+B-4+E-5/75 | F-4+C-5+E-5/1B . F-4+C-5+E-5/19 .
+line Chops at=60 once  . . F-4+C-5+E-5/14 F-4+C-5+E-5/19 | F-4+C-5+E-5/12 . F-4+C-5+E-5/10 F-4+C-5+E-5/15 | . F-4+C-5+E-5/13 F-4+A-4+D-5/70 F-4+C-5+E-5/11 | F-4+C-5+E-5/16 . F-4+C-5+E-5/14 F-4+C-5+E-5/19
+line Chops at=70 once  F-4+C-5+E-5/11 . F-4+C-5+E-5/1B F-4+C-5+E-5/14 | F-4+C-5+E-5/19 . F-4+C-5+E-5/17 F-4+C-5+E-5/10 | G-4+C#5+F-5/71 === . . | . . . .
+@pattern_edit pattern="Guitar Solo" op=swing amount=53
 @pattern_edit pattern="Guitar Solo" op=feel amount=Pocket seed=18 push=4 loose=2 accent=0 columns=["Chops"]
 @pattern_write pattern="Pedal Solo" rows=128
-line Pedal at=00 once  . . A-4+C-5+F-5/1A . | A-4+C-5+F-5/18 . A-4+C-5+F-5/4A A-4+C-5+F-5/6B | . . . . | A-4+C-5+F-5/10 . A-4+C-5+F-5/1A A-4+C-5+F-5/13
-line Pedal at=10 once  . . . . | A-4+C-5+F-5/13 . A-4+C-5+F-5/11 A-4+C-5+F-5/16 | . . A-4+C-5+F-5/19 . | A-4+C-5+F-5/17 . B-4+D-5+F-5/4C B-4+D-5+F-5/6A
-line Pedal at=20 once  . . A-4+C-5+F-5/10 . | A-4+C-5+F-5/1A . A-4+C-5+F-5/18 A-4+C-5+F-5/11 | . . . . | A-4+C-5+F-5/12 . A-4+C-5+F-5/51 A-4+C-5+F-5/6D
-line Pedal at=30 once  . . A-4+C-5+F-5/17 . | A-4+C-5+F-5/15 . B-4+D-5+F-5/50 B-4+D-5+F-5/6E | . . A-4+C-5+F-5/1B . | A-4+C-5+F-5/19 . A-4+C-5+F-5/17 A-4+C-5+F-5/10
-line Pedal at=40 once  . . A-4+C-5+F-5/12 A-4+C-5+F-5/4C | A-4+C-5+F-5/10 . A-4+C-5+F-5/1A A-4+C-5+F-5/6B | . . A-4+C-5+F-5/16 . | A-4+C-5+F-5/14 . A-4+C-5+F-5/52 A-4+C-5+F-5/6D
-line Pedal at=50 once  . . A-4+C-5+F-5/19 . | A-4+C-5+F-5/17 . B-4+D-5+F-5/51 B-4+D-5+F-5/6E | . A-4+C-5+F-5/18 . . | A-4+C-5+F-5/1B . B-4+D-5+F-5/4E B-4+D-5+F-5/6A
-line Pedal at=60 once  . . A-4+C-5+F-5/14 A-4+D-5+F-5/4D | A-4+C-5+F-5/12 . A-4+C-5+F-5/10 A-4+D-5+F-5/6B | . . A-4+C-5+F-5/18 . | A-4+C-5+F-5/16 . A-4+D-5+F-5/4A A-4+D-5+F-5/6D
-line Pedal at=70 once  . . A-4+C-5+F-5/1B G-4+C#5+F-5/52 | A-4+C-5+F-5/19 . A-4+C-5+F-5/17 G-4+C#5+F-5/6E | A-4+C-5+F-5/15 . . . | . . . .
-curve Pedal."Wah: Position" 00=25% 04=25% 06=35% 07=95% 08=25% 0C=25% 0E=25% 10=25% 14=25% 16=25% 18=25% 1A=25% 1C=25% 1E=35% 1F=95% 20=25% 24=25% 26=25% 28=25% 2C=25% 2E=35% 2F=95% 30=25% 34=25% 36=35% 37=95% 38=25% 3C=25% 3E=25% 40=25% 42=25% 43=45% 44=25% 46=25% 47=85% 48=25% 4A=25% 4C=25% 4E=35% 4F=95% 50=25% 54=25% 56=35% 57=95% 58=25% 5C=25% 5E=35% 5F=95% 60=25% 62=25% 63=45% 64=25% 66=25% 67=85% 68=25% 6A=25% 6C=25% 6E=35% 6F=95% 70=25% 72=25% 73=45% 74=25% 76=25% 77=85%
+line Pedal at=00 once  . . A-4+C-5+F-5/1A . | A-4+C-5+F-5/18 . A-4+C-5+F-5/16 A-4+C-5+F-5/1B | . . . . | A-4+C-5+F-5/10 . A-4+C-5+F-5/5E A-4+C-5+F-5/71
+line Pedal at=10 once  . . A-4+C-5+F-5/15 . | A-4+C-5+F-5/13 . B-4+D-5+F-5/5D B-4+D-5+F-5/73 | . . A-4+C-5+F-5/19 . | A-4+C-5+F-5/17 . A-4+C-5+F-5/15 A-4+C-5+F-5/1A
+line Pedal at=20 once  . . A-4+C-5+F-5/10 . | A-4+C-5+F-5/1A . A-4+C-5+F-5/18 A-4+C-5+F-5/11 | . . A-4+C-5+F-5/14 . | A-4+C-5+F-5/12 . A-4+C-5+F-5/5F A-4+C-5+F-5/70
+line Pedal at=30 once  . . A-4+C-5+F-5/17 . | A-4+C-5+F-5/15 . B-4+D-5+F-5/5E B-4+D-5+F-5/72 | . . A-4+C-5+F-5/1B . | A-4+C-5+F-5/19 . A-4+C-5+F-5/17 A-4+C-5+F-5/10
+line Pedal at=40 once  . . A-4+C-5+F-5/12 A-4+C-5+F-5/5A | A-4+C-5+F-5/10 . A-4+C-5+F-5/1A A-4+C-5+F-5/75 | . . A-4+C-5+F-5/16 . | A-4+C-5+F-5/14 . A-4+C-5+F-5/60 A-4+C-5+F-5/76
+line Pedal at=50 once  . . A-4+C-5+F-5/19 . | A-4+C-5+F-5/17 . B-4+D-5+F-5/5F B-4+D-5+F-5/71 | . A-4+C-5+F-5/18 A-4+C-5+F-5/11 . | A-4+C-5+F-5/1B . B-4+D-5+F-5/5C B-4+D-5+F-5/72
+line Pedal at=60 once  . . A-4+C-5+F-5/14 A-4+D-5+F-5/5B | A-4+C-5+F-5/12 . A-4+C-5+F-5/10 A-4+D-5+F-5/74 | . . A-4+C-5+F-5/18 . | A-4+C-5+F-5/16 A-4+C-5+F-5/1B A-4+D-5+F-5/58 A-4+D-5+F-5/75
+line Pedal at=70 once  . . A-4+C-5+F-5/1B G-4+C#5+F-5/60 | A-4+C-5+F-5/19 . A-4+C-5+F-5/17 G-4+C#5+F-5/70 | A-4+C-5+F-5/15 === . . | . . . .
+line Pedal."Wah: Position" step=128 30%
+line Pedal.Foot step=128 Touch
 line Pedal.Style step=128 Stab
-line Pedal."Chop Length" step=128 120ms
-line Pedal."Chord Strum Time" step=128 7ms
+line Pedal."Chop Length" step=128 140ms
+line Pedal."Chord Strum Time" step=128 9ms
+@pattern_edit pattern="Pedal Solo" op=swing amount=53
 @pattern_edit pattern="Pedal Solo" op=feel amount=Pocket seed=18 push=6 loose=2 accent=0 columns=["Pedal"]
 @pattern_write pattern="Tine Solo" rows=128
 line Tine at=00 once  . . . . | . . . . | . F-4+A-4+C-5+E-5/58 . . | . === . .
@@ -529,6 +578,7 @@ line Tine at=40 once  . . . . | . . . . | . F-4+A-4+C-5+E-5/60 . . | . === . .
 line Tine at=50 once  . . F-4+A-4+B-4+E-5/5E . | === . . . | . . F-4+A-4+B-4+D-5/60 . | . . === .
 line Tine at=60 once  . . F-4+A-4+C-5+D-5/62 . | . . . === | . . F-4+A-4+C-5+D-5/60 . | . . === .
 line Tine at=70 once  . . G-4+C#5+E-5+C-6/64 . | . . === . | G-4+C#5+E-5+C-6/6A . . === | . . . .
+@pattern_edit pattern="Tine Solo" op=swing amount=53
 @pattern_edit pattern="Tine Solo" op=spread amount=14 direction=up seed=18 columns=["Tine"]
 @pattern_edit pattern="Tine Solo" op=feel amount=Pocket seed=18 push=9 loose=1 accent=0 columns=["Tine"]
 @pattern_write pattern="Horns Solo" rows=128
@@ -539,33 +589,34 @@ line Section.Voicing at=60 once  Divide . . . | . . . . | . . . . | . . . .
 @pattern_edit pattern="Horns Solo" op=feel amount=Pocket seed=18 push=1 loose=2.5 accent=0 columns=["Section"]
 @pattern_edit pattern="Horns Solo" op=phrase amount=88-106% rows=60-7A columns=["Section"]
 @pattern_write pattern="Tenor Solo" rows=128
-line Tenor at=00 once  . . . A-4/58 | C-5/60 D-5/6A . . | . . === . | C-5/5A D-5/60 F-5/68 .
-line Tenor at=10 once  E-5/62 . D-5/5E . | B-4/66 . . . | . . . === | . . . .
+line Tenor at=00 once  . . D-5/60 F-5/66 | . === D-5/5C === | . . G-5/66 A-5/72 | . . . ===
+line Tenor at=10 once  . . . A-5/64 | G-5/60 F-5/5E D-5/66 . | . === . B-4/5C | D-5/60 . . ===
 line Tenor at=20 once  . . D-5/5E F-5/64 | G-5/6E . . . | A-5/76 . G-5/62 F-5/5E | D-5/66 . C-5/5C A-4/5E
 line Tenor at=30 once  B-4/64 D-5/68 . . | === . . . | . . . . | . . A-4/5C B-4/60
 line Tenor at=40 once  C-5/64 D-5/68 F-5/6C A-5/7A | . . . . | === . G-5/64 A-5/6A | C-6/7E . . .
 line Tenor at=50 once  . . . . | B-5/70 A-5/68 G-5/64 F-5/60 | E-5/68 . D-5/60 B-4/62 | === . . .
 line Tenor at=60 once  . . F-5/64 . | A-5/72 . . G-5/64 | F-5/66 . D-5/62 . | C-5/60 D-5/66 F-5/6A .
 line Tenor at=70 once  E-5/72 . . . | . . C#5/64 E-5/68 | G-5/72 . A#5/7A . | A-5/78 . . ===
-line Tenor.Articulation at=00 once  . . . Scoop | Plain . . . | . . . . | . . . .
-line Tenor.Articulation at=10 once  . . . . | Scoop . . . | . . . . | . . . .
-line Tenor.Articulation at=20 once  . . Plain . | Scoop . . . | Plain . . . | . . . .
+line Tenor.Articulation at=00 once  . . Plain . | . . . . | . . . . | . . . .
+line Tenor.Articulation at=20 once  . . . . | Scoop . . . | Plain . . . | . . . .
 line Tenor.Articulation at=30 once  . Fall . . | . . . . | . . . . | . . Plain .
 line Tenor.Articulation at=40 once  . . . . | . . . . | . . . . | Growl . . .
 line Tenor.Articulation at=50 once  . . . . | Plain . . . | . . . . | . . . .
 line Tenor.Articulation at=60 once  . . Scoop . | Plain . . . | . . . . | . . . .
 line Tenor.Articulation at=70 once  . . . . | . . . . | . . Growl . | Fall . . .
+@pattern_edit pattern="Tenor Solo" op=swing amount=53
 @pattern_edit pattern="Tenor Solo" op=feel amount=Pocket seed=18 push=10 loose=4 accent=0 columns=["Tenor"]
-@pattern_edit pattern="Tenor Solo" op=phrase amount=86-106% rows=03-1B columns=["Tenor"]
-@pattern_edit pattern="Tenor Solo" op=phrase amount=86-106% rows=22-34 columns=["Tenor"]
+@pattern_edit pattern="Tenor Solo" op=phrase amount=86-106% rows=02-0F columns=["Tenor"]
+@pattern_edit pattern="Tenor Solo" op=phrase amount=86-106% rows=13-34 columns=["Tenor"]
 @pattern_edit pattern="Tenor Solo" op=phrase amount=86-106% rows=3E-5C columns=["Tenor"]
 @pattern_edit pattern="Tenor Solo" op=phrase amount=86-106% rows=62-7F columns=["Tenor"]
 
-# ---- Bars 57 to 64: the hook again with everybody: the horns in three parts and falling off their notes, five of them now,
-#      tambourine on two and four, pops in the bass; the tenor throws in a word at bars 58 and 62.
+# ---- Bars 57 to 64: the hook again with everybody: the horns in three parts, trombone and baritone answer them where the hook
+#      had a hole the first time, tambourine on two and four, pops in the bass, which now lands on G and A with the horns;
+#      the tenor throws in a word at bars 60 and 63.
 @pattern_write pattern="Drums Hook 2" rows=128
-hits Kit C-3 at=00 to=40 X=C-3/74 x=C-3/66  X..x..x.X....x.. X......x..X..x.. X..x..x.X..x.... X..x..x...X..x..
-hits Kit C-3 at=40 to=80 X=C-3/74 x=C-3/66  X..x..x.X....x.x X.x...x...X..x.. X..x..x.X..x.... X..x..x...X.....
+hits Kit C-3 at=00 to=40 X=C-3/74 x=C-3/66 k=C-3/54  X..k..x...Xx.x.. X......x..X..... X.....x...Xx.k.. X..k..x...Xx....
+hits Kit C-3 at=40 to=80 X=C-3/74 x=C-3/66 k=C-3/54  X.....x..kXx.x.. X.x....x..X..... X..k..x...Xx..k. X.....x...X.....
 hits Kit:2 D-3 at=00 to=40 X=D-3/75 a=D-3/14 b=D-3/1A  ....X....b..X..a .b..X..a.b..X.bb ....X..a.b.aX..a .a..X..b.a..X.bb
 hits Kit:2 D-3 at=40 to=80 X=D-3/75 Y=D-3/7B r=D-3/62 p=D-3/56 o=D-3/4A m=D-3/32 a=D-3/14 b=D-3/1A  ....Y....a..X..b .a.bX..a.b..X..a ....X..b.a.bY..a ....X..a..mopr.X
 hits Kit:3 F#3 at=00 to=40 g=F#3/54 h=F#3/5E i=F#3/68 O=A#3/58  ..g.i.g.i.g.i.O. i.g.i.g.i.g.h.O. i.g.i.g.i.g.i.O. i.g.i.g.h.g.i.O.
@@ -575,6 +626,7 @@ hits Kit:4 F#3 at=40 to=80 b=F#3/28  ...........b.... ...b...b........ .......b.
 hits Kit:5 C#4 at=00 to=40 C=C#4/6C A=A-4/68  C............... ................ ................ ........A.......
 hits Kit:5 C#4 at=40 to=80 C=C#4/6C A=A-4/68  C............... ................ ........A....... ................
 hits Kit:6 F-3 at=40 to=80 L=G-3/6C  ................ ................ ................ ..............L.
+@pattern_edit pattern="Drums Hook 2" op=swing amount=53
 @pattern_edit pattern="Drums Hook 2" op=feel amount=Pocket seed=19 push=8 loose=2 accent=25 columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5", "Kit:6"]
 @pattern_edit pattern="Drums Hook 2" op=feel amount=Pocket seed=19 push=14 loose=2.5 accent=0 columns=["Kit:2"]
 @pattern_write pattern="Hands Hook 2" rows=128
@@ -584,95 +636,101 @@ hits Hands:2 E-4 at=00 to=40 A=E-4/6A B=E-4/4C b=F-4/32 c=F-4/3C  AcAcAcBcAcAcAb
 hits Hands:2 E-4 at=40 to=80 A=E-4/6A B=E-4/4C a=F-4/50 b=F-4/32 c=F-4/3C  AcAbAcBcAcAcAcBc AcAcAcBbAcAcAbBc AcAcAbBcAcAbAcBb AcAcAcBcAaAaAaAa
 hits Hands:3 C-4 at=00 to=40 X=C-4/68 x=C-4/50  ....X.......X... ....X.......X..x ....X..x....X... ....X.......X.x.
 hits Hands:3 C-4 at=40 to=80 X=C-4/68 x=C-4/50  ....X.......X... ....X..x....X..x ....X.......X.x. ....X.......xxxx
+@pattern_edit pattern="Hands Hook 2" op=swing amount=53
 @pattern_edit pattern="Hands Hook 2" op=feel amount=Pocket seed=19 push=6 loose=3 accent=20 columns=["Hands:1"]
 @pattern_edit pattern="Hands Hook 2" op=feel amount=Pocket seed=19 push=8 loose=2.5 accent=0 columns=["Hands:2"]
 @pattern_edit pattern="Hands Hook 2" op=feel amount=Pocket seed=19 push=11 loose=3 accent=0 columns=["Hands:3"]
 @pattern_write pattern="Thumb Hook 2" rows=128
-line Thumb at=00 once  D-3/72 . === F-3/6A | === . G-3/6E === | A-3/70 . === A-2/1A | D-3/18 . C-4/79 ===
-line Thumb at=10 once  G-3/6C . === G-2/6C | G-2/1A . G-3/7B === | F-3/62 . === D-3/64 | G-2/18 . B-2/60 C-3/62
-line Thumb at=20 once  D-3/72 . === F-3/6A | === . G-3/6E === | C-4/7A . === A-3/60 | D-3/1A . A-3/60 B-3/62
-line Thumb at=30 once  A#3/6E . === A#2/1A | A#2/18 . A#2/6C === | . . A-2/72 . | === . A-3/7A ===
-line Thumb at=40 once  D-3/72 . === F-3/6A | === . G-3/6E === | A-3/70 . === . | D-3/18 D-4/7B === G#3/60
-line Thumb at=50 once  G-3/6C . === G-2/1A | G-2/18 . G-3/7B === | B-2/64 . === D-3/68 | G-2/18 . F-3/62 E-3/60
-line Thumb at=60 once  D-3/74 . === F-3/6A | === . G-3/6E === | A-3/70 C-4/7A === . | D-3/18 . C-3/60 B-2/62
-line Thumb at=70 once  A#2/70 . === A#2/6A | === . A-2/74 . | === . . . | A-2/68 B-2/66 C-3/6A C#3/6E
+line Thumb at=00 once  D-3/72 . === D-3/1A | . . . F-3/64 | D-3/6A === G-3/70 A-3/72 | === . C-4/79 ===
+line Thumb at=10 once  G-2/6C . G-2/62 === | . G-3/7A === . | . . . G-2/1A | . B-2/62 C-3/62 C#3/64
+line Thumb at=20 once  D-3/72 . === D-3/1A | . . . F-3/64 | D-3/6A === G-3/70 A-3/74 | === . A-3/60 B-3/62
+line Thumb at=30 once  A#2/70 . === A#2/1A | . . . A#3/7A | A-2/70 === G-2/6C A-2/74 | === . C#3/60 E-3/62
+line Thumb at=40 once  D-3/72 . === D-3/1A | . D-3/18 . F-3/64 | D-3/6A === G-3/70 A-3/74 | === . A-3/60 G#3/62
+line Thumb at=50 once  G-3/6C . === G-2/1A | . G-3/7B === . | . . . G-2/18 | . B-2/62 C-3/60 C#3/64
+line Thumb at=60 once  D-3/74 . === D-3/1A | . . . F-3/66 | D-3/6C === G-3/70 C-4/7A | === . C-3/60 B-2/62
+line Thumb at=70 once  A#2/72 . === A#2/1A | . A#2/18 . A#2/6A | A-2/74 . === . | A-2/68 B-2/66 C-3/6A C#3/6E
+@pattern_edit pattern="Thumb Hook 2" op=swing amount=53
 @pattern_edit pattern="Thumb Hook 2" op=feel amount=Pocket seed=19 push=12 loose=2 accent=0 columns=["Thumb"]
 @pattern_write pattern="Guitar Hook 2" rows=128
-line Chops at=00 once  . . F-4+C-5+E-5/1A . | F-4+C-5+E-5/6E . F-4+C-5+E-5/16 F-4+C-5+E-5/1B | . . F-4+C-5+E-5/12 . | F-4+C-5+E-5/6A . F-4+C-5+E-5/1A F-4+C-5+E-5/13
-line Chops at=10 once  F-4+C-5+E-5/17 . F-4+C-5+E-5/15 F-4+C-5+E-5/1A | F-4+B-4+E-5/6B . F-4+C-5+E-5/11 . | F-4+C-5+E-5/1B . F-4+C-5+E-5/19 . | F-4+B-4+E-5/6D . F-4+C-5+E-5/15 F-4+C-5+E-5/1A
-line Chops at=20 once  . . F-4+C-5+E-5/10 . | F-4+C-5+E-5/6E . F-4+C-5+E-5/18 F-4+C-5+E-5/4E | . F-4+C-5+E-5/1B . . | F-4+C-5+E-5/6A . F-4+C-5+E-5/10 F-4+C-5+E-5/15
-line Chops at=30 once  F-4+C-5+E-5/19 . F-4+C-5+E-5/17 G-4+A#4+D-5/6A | F-4+C-5+E-5/15 . F-4+C-5+E-5/13 G-4+A#4+D-5/6E | F-4+C-5+E-5/11 . G-4+C#5+F-5/6B . | F-4+C-5+E-5/19 . F-4+C-5+E-5/17 F-4+C-5+E-5/10
-line Chops at=40 once  . . F-4+C-5+E-5/12 . | F-4+C-5+E-5/6E . F-4+C-5+E-5/1A F-4+C-5+E-5/13 | . F-4+C-5+E-5/11 F-4+C-5+E-5/16 . | F-4+C-5+E-5/6A . F-4+C-5+E-5/12 F-4+C-5+E-5/17
-line Chops at=50 once  F-4+C-5+E-5/1B . . F-4+C-5+E-5/12 | F-4+B-4+E-5/6B . F-4+C-5+E-5/15 F-4+C-5+E-5/1A | . . F-4+C-5+E-5/11 . | F-4+B-4+E-5/6D . F-4+C-5+E-5/19 .
-line Chops at=60 once  . . F-4+C-5+E-5/14 . | F-4+C-5+E-5/6E . F-4+C-5+E-5/10 F-4+C-5+E-5/50 | . F-4+C-5+E-5/13 . F-4+C-5+E-5/11 | F-4+C-5+E-5/6A . F-4+C-5+E-5/14 F-4+C-5+E-5/19
-line Chops at=70 once  F-4+C-5+E-5/11 . F-4+C-5+E-5/1B G-4+A#4+D-5/6A | F-4+C-5+E-5/19 . G-4+A#4+D-5/6D . | F-4+C-5+E-5/15 . F-4+C-5+E-5/13 . | . . . .
+line Chops at=00 once  . . F-4+C-5+E-5/1A . | F-4+C-5+E-5/74 . F-4+C-5+E-5/16 F-4+C-5+E-5/1B | . . F-4+C-5+E-5/12 . | F-4+C-5+E-5/75 . F-4+C-5+E-5/1A F-4+C-5+E-5/13
+line Chops at=10 once  F-4+C-5+E-5/17 . F-4+C-5+E-5/15 F-4+C-5+E-5/1A | F-4+B-4+E-5/70 . F-4+C-5+E-5/11 . | F-4+C-5+E-5/1B . F-4+C-5+E-5/19 . | F-4+B-4+E-5/71 . F-4+C-5+E-5/15 F-4+C-5+E-5/1A
+line Chops at=20 once  . . F-4+C-5+E-5/10 . | F-4+C-5+E-5/73 . F-4+C-5+E-5/18 F-4+C-5+E-5/5C | . F-4+C-5+E-5/1B . . | F-4+C-5+E-5/74 . F-4+C-5+E-5/10 F-4+C-5+E-5/15
+line Chops at=30 once  F-4+C-5+E-5/19 . F-4+C-5+E-5/17 G-4+A#4+D-5/75 | F-4+C-5+E-5/15 . F-4+C-5+E-5/13 G-4+A#4+D-5/72 | F-4+C-5+E-5/11 . G-4+C#5+F-5/75 . | F-4+C-5+E-5/19 . F-4+C-5+E-5/17 F-4+C-5+E-5/10
+line Chops at=40 once  . . F-4+C-5+E-5/12 . | F-4+C-5+E-5/72 . F-4+C-5+E-5/1A F-4+C-5+E-5/13 | . F-4+C-5+E-5/11 F-4+C-5+E-5/16 . | F-4+C-5+E-5/73 . F-4+C-5+E-5/12 F-4+C-5+E-5/17
+line Chops at=50 once  F-4+C-5+E-5/1B . . F-4+C-5+E-5/12 | F-4+B-4+E-5/75 . F-4+C-5+E-5/15 F-4+C-5+E-5/1A | . . F-4+C-5+E-5/11 . | F-4+B-4+E-5/76 . F-4+C-5+E-5/19 .
+line Chops at=60 once  . . F-4+C-5+E-5/14 . | F-4+C-5+E-5/71 . F-4+C-5+E-5/10 F-4+C-5+E-5/5E | . F-4+C-5+E-5/13 . F-4+C-5+E-5/11 | F-4+C-5+E-5/72 . F-4+C-5+E-5/14 F-4+C-5+E-5/19
+line Chops at=70 once  F-4+C-5+E-5/11 . F-4+C-5+E-5/1B G-4+A#4+D-5/73 | F-4+C-5+E-5/19 . G-4+A#4+D-5/76 . | F-4+C-5+E-5/15 . F-4+C-5+E-5/13 === | . . . .
+@pattern_edit pattern="Guitar Hook 2" op=swing amount=53
 @pattern_edit pattern="Guitar Hook 2" op=feel amount=Pocket seed=19 push=4 loose=2 accent=0 columns=["Chops"]
 @pattern_write pattern="Pedal Hook 2" rows=128
-line Pedal at=00 once  . . A-4+C-5+F-5/1A A-4+C-5+F-5/4A | . . A-4+C-5+F-5/16 A-4+C-5+F-5/1B | . . A-4+C-5+F-5/12 . | A-4+C-5+F-5/10 . A-4+C-5+F-5/50 A-4+C-5+F-5/6D
-line Pedal at=10 once  . . A-4+C-5+F-5/15 B-4+D-5+F-5/6A | A-4+C-5+F-5/13 . A-4+C-5+F-5/11 B-4+D-5+F-5/52 | . . A-4+C-5+F-5/19 B-4+D-5+F-5/6C | A-4+C-5+F-5/17 . A-4+C-5+F-5/15 A-4+C-5+F-5/1A
-line Pedal at=20 once  . . A-4+C-5+F-5/10 A-4+C-5+F-5/4B | . . A-4+C-5+F-5/18 A-4+C-5+F-5/11 | . . A-4+C-5+F-5/14 . | A-4+C-5+F-5/12 A-4+C-5+F-5/4E A-4+C-5+F-5/10 A-4+C-5+F-5/6D
-line Pedal at=30 once  . . A-4+C-5+F-5/17 . | . A-4+C-5+F-5/1A . A-4+C-5+F-5/18 | . . A-4+C-5+F-5/1B . | A-4+C-5+F-5/19 . G-4+C#5+F-5/4D G-4+C#5+F-5/6A
-line Pedal at=40 once  . . A-4+C-5+F-5/12 A-4+C-5+F-5/4C | . . A-4+C-5+F-5/1A A-4+C-5+F-5/13 | . . A-4+C-5+F-5/16 . | A-4+C-5+F-5/14 . A-4+C-5+F-5/52 A-4+C-5+F-5/6D
-line Pedal at=50 once  . . A-4+C-5+F-5/19 B-4+D-5+F-5/6A | A-4+C-5+F-5/17 . A-4+C-5+F-5/15 B-4+D-5+F-5/4B | . . A-4+C-5+F-5/11 B-4+D-5+F-5/6C | A-4+C-5+F-5/1B . A-4+C-5+F-5/19 B-4+D-5+F-5/6A
-line Pedal at=60 once  . . A-4+C-5+F-5/14 A-4+C-5+F-5/4D | . . A-4+C-5+F-5/10 A-4+C-5+F-5/15 | . . A-4+C-5+F-5/18 . | A-4+C-5+F-5/16 . A-4+C-5+F-5/4A A-4+C-5+F-5/6D
-line Pedal at=70 once  . . A-4+C-5+F-5/1B . | A-4+C-5+F-5/19 . A-4+C-5+F-5/17 . | . . . . | . . . .
-curve Pedal."Wah: Position" 00=25% 02=25% 03=45% 06=25% 08=25% 0A=25% 0C=25% 0E=35% 0F=95% 10=25% 12=25% 13=85% 14=35% 16=25% 17=55% 1A=25% 1B=85% 1C=25% 1D=95% 20=25% 22=25% 23=45% 26=25% 28=25% 2A=25% 2C=25% 2D=45% 2E=25% 2F=95% 30=25% 35=25% 38=25% 3A=25% 3C=25% 3E=35% 3F=95% 40=25% 42=25% 43=45% 46=25% 48=25% 4A=25% 4C=25% 4E=35% 4F=95% 50=25% 52=25% 53=85% 54=35% 56=25% 57=55% 5A=25% 5B=85% 5C=35% 5E=25% 5F=95% 60=25% 62=25% 63=45% 66=25% 68=25% 6A=25% 6C=25% 6E=35% 6F=95% 70=25%
-line Pedal.Style step=128 Stab
-line Pedal."Chop Length" step=128 120ms
-line Pedal."Chord Strum Time" step=128 7ms
+line Pedal at=00 once  A-4+C-5+F-5/10 . A-4+C-5+F-5/1A . | A-4+C-5+F-5/18 . A-4+C-5+F-5/16 A-4+C-5+F-5/1B | . . A-4+C-5+F-5/12 . | . A-4+C-5+F-5/15 A-4+C-5+F-5/5E A-4+C-5+F-5/71
+line Pedal at=10 once  . . A-4+C-5+F-5/15 B-4+D-5+F-5/76 | A-4+C-5+F-5/13 . A-4+C-5+F-5/11 . | . . A-4+C-5+F-5/19 . | A-4+C-5+F-5/17 . A-4+C-5+F-5/15 A-4+C-5+F-5/1A
+line Pedal at=20 once  A-4+C-5+F-5/12 . A-4+C-5+F-5/10 . | A-4+C-5+F-5/1A . A-4+C-5+F-5/18 A-4+C-5+F-5/11 | . . A-4+C-5+F-5/14 . | . A-4+C-5+F-5/17 A-4+C-5+F-5/5F A-4+C-5+F-5/70
+line Pedal at=30 once  A-4+C-5+F-5/19 . A-4+C-5+F-5/17 . | . A-4+C-5+F-5/1A A-4+C-5+F-5/13 . | A-4+C-5+F-5/11 . A-4+C-5+F-5/1B . | A-4+C-5+F-5/19 . G-4+C#5+F-5/5B G-4+C#5+F-5/73
+line Pedal at=40 once  A-4+C-5+F-5/14 . A-4+C-5+F-5/12 . | A-4+C-5+F-5/10 . A-4+C-5+F-5/1A A-4+C-5+F-5/13 | . . A-4+C-5+F-5/16 . | . A-4+C-5+F-5/19 A-4+C-5+F-5/60 A-4+C-5+F-5/76
+line Pedal at=50 once  . . A-4+C-5+F-5/19 B-4+D-5+F-5/74 | A-4+C-5+F-5/17 . A-4+C-5+F-5/15 . | . . A-4+C-5+F-5/11 . | A-4+C-5+F-5/1B . A-4+C-5+F-5/19 B-4+D-5+F-5/72
+line Pedal at=60 once  A-4+C-5+F-5/16 . A-4+C-5+F-5/14 . | A-4+C-5+F-5/12 . A-4+C-5+F-5/10 A-4+C-5+F-5/15 | . . A-4+C-5+F-5/18 . | . A-4+C-5+F-5/1B A-4+C-5+F-5/58 A-4+C-5+F-5/75
+line Pedal at=70 once  A-4+C-5+F-5/11 . A-4+C-5+F-5/1B . | . A-4+C-5+F-5/12 . . | A-4+C-5+F-5/15 === . . | . . . .
+@pattern_edit pattern="Pedal Hook 2" op=swing amount=53
 @pattern_edit pattern="Pedal Hook 2" op=feel amount=Pocket seed=19 push=6 loose=2 accent=0 columns=["Pedal"]
 @pattern_write pattern="Damped Hook 2" rows=128
-line Damped at=00 once  . . . . | . . . . | . . . D-4/44 | === A-4/60 === .
+line Damped at=00 once  === . . . | . . . . | . . . D-4/44 | === A-4/60 === .
 line Damped at=10 once  . D-4/40 === . | . A-4/60 === . | . B-4/64 === . | . F-4/54 === G-4/60
 line Damped at=20 once  === . . . | . . . . | . . . D-4/44 | === C-5/64 === .
 line Damped at=30 once  . G#4/60 === . | . . . D-5/62 | === . . . | . C#5/66 === .
 line Damped at=40 once  . . . . | . . . . | . . . D-4/44 | === A-4/60 === .
 line Damped at=50 once  . D-4/40 === . | . B-4/62 === . | . G-4/60 === . | . D-5/60 E-5/64 ===
+@pattern_edit pattern="Damped Hook 2" op=swing amount=53
 @pattern_edit pattern="Damped Hook 2" op=feel amount=Pocket seed=19 push=9 accent=20 columns=["Damped"]
 @pattern_write pattern="Horns Hook 2" rows=128
-line Section at=00 once  F-4+A-4+D-5/6E . === A-4+C-5+F-5/68 | === . B-4+D-5+G-5/70 === | C-5+E-5+A-5/7A . . . | . === . .
-line Section at=10 once  . . . . | . . . C-5+E-5+A-5/62 | E-5+A-5+C-6/74 === C-5+E-5+A-5/62 B-4+D-5+G-5/6A | === A-4+C-5+F-5/64 F-4+A-4+D-5/6E ===
-line Section at=20 once  F-4+A-4+D-5/6E . === A-4+C-5+F-5/68 | === . B-4+D-5+G-5/70 === | E-5+A-5+C-6/7D . . . | . . === .
-line Section at=30 once  . . A#4+D-5+G-5/6A . | . . D-5+G-5+A#5/72 . | . . C#5+F-5+A-5/7B . | . . === .
-line Section at=40 once  F-4+A-4+D-5/6E . === A-4+C-5+F-5/68 | === . B-4+D-5+G-5/70 === | C-5+E-5+A-5/7A . . . | . === . .
-line Section at=50 once  . . . . | . . . C-5+E-5+A-5/62 | E-5+A-5+C-6/74 === F-5+A-5+D-6/78 . | === E-5+A-5+C-6/68 C-5+E-5+A-5/6E ===
-line Section at=60 once  . . A-4+C-5+F-5/64 B-4+D-5+G-5/6A | C-5+E-5+A-5/6E === E-5+A-5+C-6/72 === | F-5+A-5+D-6/7E . . . | . . . ===
-line Section at=70 once  D-5+G-5+A#5/70 . . D-5+G-5+A#5/6C | . . C#5+F-5+A-5/7C . | . . . . | . . . .
-line Section.Articulation at=00 once  Accent . . . | . . . . | Fall . . . | . . . .
-line Section.Articulation at=10 once  . . . . | . . . Accent | . . . . | . . Fall .
-line Section.Articulation at=20 once  Accent . . . | . . . . | Fall . . . | . . . .
-line Section.Articulation at=30 once  . . Stab . | . . . . | . . Fall . | . . . .
-line Section.Articulation at=40 once  Accent . . . | . . . . | Shake . . . | . . . .
-line Section.Articulation at=50 once  . . . . | . . . Accent | . . . . | . . Fall .
-line Section.Articulation at=60 once  . . Accent . | . . . . | Fall . . . | . . . .
-line Section.Articulation at=70 once  Stab . . . | . . . . | . . . . | . . . .
-line Section.Voicing at=00 once  Divide . . . | . . . . | . . . . | . . . .
-line Low at=00 once  D-4/6A . === D-4/64 | === . G-4/6C === | A-4/76 . . . | === . . .
-line Low at=10 once  . . . . | . . . G-3/5E | G-3/70 === G-3/5E B-3/66 | === D-4/60 G-3/6A ===
-line Low at=20 once  D-4/6A . === D-4/64 | === . G-4/6C === | F-4/78 . . . | . === . .
-line Low at=30 once  . . A#3/68 . | . . A#3/6E . | . . A-3/78 . | . === . .
-line Low at=40 once  D-4/6A . === D-4/64 | === . G-4/6C === | A-4/76 . . . | === . . .
-line Low at=50 once  . . . . | . . . G-3/5E | G-3/70 === B-3/74 . | === G-3/64 G-3/6A ===
-line Low at=60 once  . . D-4/60 D-4/66 | F-4/6A === A-4/6E === | D-4/7A . . . | . . === .
-line Low at=70 once  A#3/6C . . A#3/68 | . . A-3/78 . | . . . . | . . . .
-line Low.Articulation at=00 once  Accent . . . | . . . . | Fall . . . | . . . .
-line Low.Articulation at=10 once  . . . . | . . . Accent | . . . . | . . Fall .
-line Low.Articulation at=20 once  Accent . . . | . . . . | Fall . . . | . . . .
-line Low.Articulation at=30 once  . . Stab . | . . . . | . . Fall . | . . . .
-line Low.Articulation at=40 once  Accent . . . | . . . . | Fall . . . | . . . .
-line Low.Articulation at=50 once  . . . . | . . . Accent | . . . . | . . Fall .
-line Low.Articulation at=60 once  . . Accent . | . . . . | Fall . . . | . . . .
-line Low.Articulation at=70 once  Stab . . . | . . . . | . . . . | . . . .
+line Section at=00 once  . . F-4+A-4+D-5/68 A-4+C-5+F-5/6E | . . F-4+A-4+D-5/62 . | . . B-4+D-5+G-5/6C C-5+E-5+A-5/78 | . . === .
+line Section at=10 once  . . . . | . . C-5+E-5+A-5/70 C-5+D#5+G#5/62 | B-4+D-5+G-5/6C === A-4+C-5+F-5/64 F-4+A-4+D-5/70 | . . . .
+line Section at=20 once  . . F-4+A-4+D-5/68 A-4+C-5+F-5/6E | . . F-4+A-4+D-5/62 . | . . B-4+D-5+G-5/6C C-5+E-5+A-5/7A | . . === .
+line Section at=30 once  . . A#4+D-5+G-5/68 A#4+D-5+G-5/70 | . . A#4+D-5+G-5/66 . | . . C#5+F-5+A-5/72 C#5+F-5+A-5/7B | . . === .
+line Section at=40 once  . . F-4+A-4+D-5/68 A-4+C-5+F-5/6E | . . F-4+A-4+D-5/62 . | . . B-4+D-5+G-5/6C C-5+E-5+A-5/7C | . . === .
+line Section at=50 once  . . . . | . . C-5+E-5+A-5/72 E-5+A-5+C-6/74 | F-5+A-5+D-6/7A === E-5+A-5+C-6/68 C-5+E-5+A-5/70 | . . E-5+A-5+C-6/76 .
+line Section at=60 once  . . F-4+A-4+D-5/68 A-4+C-5+F-5/6E | . . F-4+A-4+D-5/62 . | . . B-4+D-5+G-5/72 E-5+A-5+C-6/7D | . . === .
+line Section at=70 once  . . D-5+G-5+A#5/6A D-5+G-5+A#5/72 | . . D-5+G-5+A#5/68 . | . . C#5+F-5+A-5/7C === | . . . .
+line Section.Articulation at=00 once  . . Stab . | . . . . | . . . Fall | . . . .
+line Section.Articulation at=10 once  . . . . | . . Accent . | . . Stab . | . . . .
+line Section.Articulation at=20 once  . . . . | . . . . | . . . Doit | . . . .
+line Section.Articulation at=30 once  . . Stab . | . . . . | . . . Fall | . . . .
+line Section.Articulation at=40 once  . . Stab . | . . . . | . . . Shake | . . . .
+line Section.Articulation at=50 once  . . . . | . . Accent . | . . Stab . | . . . .
+line Section.Articulation at=60 once  . . . . | . . . . | . . . Fall | . . . .
+line Section.Articulation at=70 once  . . Stab . | . . . . | . . . . | . . . .
+line Section.Voicing at=00 once  . . Divide . | . . . . | . . . . | . . . .
+line Low at=00 once  . . D-4/64 F-4/68 | . . D-4/60 . | . . G-4/68 A-4/70 | . . === .
+line Low at=10 once  . . . . | . . . . | . . . . | . G-3/66 B-3/68 D-4/6E
+line Low at=20 once  . . D-4/64 F-4/68 | . . D-4/60 . | . . G-4/68 A-4/72 | . . === .
+line Low at=30 once  . . A#3/62 A#3/68 | . . A#3/60 . | . . A-3/68 A-3/72 | . . === .
+line Low at=40 once  . . D-4/64 F-4/68 | . . D-4/60 . | . . G-4/68 A-4/72 | . . === .
+line Low at=50 once  . . . . | . . G-3/68 . | B-3/6A . . . | . G-3/68 B-3/6A D-4/70
+line Low at=60 once  . . D-4/64 F-4/68 | . . D-4/60 . | . . G-4/68 C-5/74 | . . === .
+line Low at=70 once  . . A#3/64 A#3/6A | . . A#3/62 . | . . A-3/74 === | . . . .
+line Low.Articulation at=00 once  . . Stab . | . . . . | . . . Fall | . . . .
+line Low.Articulation at=10 once  . . . . | . . . . | . . . . | . Stab . .
+line Low.Articulation at=20 once  . . . . | . . . . | . . . Doit | . . . .
+line Low.Articulation at=30 once  . . Stab . | . . . . | . . . Fall | . . . .
+line Low.Articulation at=40 once  . . Stab . | . . . . | . . . Fall | . . . .
+line Low.Articulation at=50 once  . . . . | . . Stab . | . . . . | . . . .
+line Low.Articulation at=60 once  . . . . | . . . . | . . . Fall | . . . .
+line Low.Articulation at=70 once  . . Stab . | . . . . | . . . . | . . . .
+@pattern_edit pattern="Horns Hook 2" op=swing amount=53
 @pattern_edit pattern="Horns Hook 2" op=feel amount=Pocket seed=19 push=1 loose=2.5 accent=0 columns=["Section"]
-@pattern_edit pattern="Horns Hook 2" op=phrase amount=88-106% rows=00-0D columns=["Section"]
-@pattern_edit pattern="Horns Hook 2" op=phrase amount=88-106% rows=17-2E columns=["Section"]
-@pattern_edit pattern="Horns Hook 2" op=phrase amount=88-106% rows=32-4D columns=["Section"]
-@pattern_edit pattern="Horns Hook 2" op=phrase amount=88-106% rows=57-76 columns=["Section"]
+@pattern_edit pattern="Horns Hook 2" op=phrase amount=88-106% rows=02-0E columns=["Section"]
+@pattern_edit pattern="Horns Hook 2" op=phrase amount=88-106% rows=16-2E columns=["Section"]
+@pattern_edit pattern="Horns Hook 2" op=phrase amount=88-106% rows=32-3E columns=["Section"]
+@pattern_edit pattern="Horns Hook 2" op=phrase amount=88-106% rows=42-4E columns=["Section"]
+@pattern_edit pattern="Horns Hook 2" op=phrase amount=88-106% rows=56-6E columns=["Section"]
+@pattern_edit pattern="Horns Hook 2" op=phrase amount=88-106% rows=72-7B columns=["Section"]
 @pattern_edit pattern="Horns Hook 2" op=feel amount=Pocket seed=19 push=-2 loose=2.5 accent=0 columns=["Low"]
-@pattern_edit pattern="Horns Hook 2" op=phrase amount=88-106% rows=00-0C columns=["Low"]
-@pattern_edit pattern="Horns Hook 2" op=phrase amount=88-106% rows=17-2D columns=["Low"]
-@pattern_edit pattern="Horns Hook 2" op=phrase amount=88-106% rows=32-4C columns=["Low"]
-@pattern_edit pattern="Horns Hook 2" op=phrase amount=88-106% rows=57-76 columns=["Low"]
+@pattern_edit pattern="Horns Hook 2" op=phrase amount=88-106% rows=02-0E columns=["Low"]
+@pattern_edit pattern="Horns Hook 2" op=phrase amount=88-106% rows=1D-2E columns=["Low"]
+@pattern_edit pattern="Horns Hook 2" op=phrase amount=88-106% rows=32-3E columns=["Low"]
+@pattern_edit pattern="Horns Hook 2" op=phrase amount=88-106% rows=42-4E columns=["Low"]
+@pattern_edit pattern="Horns Hook 2" op=phrase amount=88-106% rows=56-6E columns=["Low"]
+@pattern_edit pattern="Horns Hook 2" op=phrase amount=88-106% rows=72-7B columns=["Low"]
 @pattern_write pattern="Tenor Hook 2" rows=128
 line Tenor at=30 once  . . . . | . . . . | . . . . | . . E-5/64 G-5/6C
 line Tenor at=40 once  A-5/72 . === . | . . . . | . . . . | . . . .
@@ -682,87 +740,97 @@ line Tenor.Articulation at=30 once  . . . . | . . . . | . . . . | . . Plain .
 line Tenor.Articulation at=40 once  Fall . . . | . . . . | . . . . | . . . .
 line Tenor.Articulation at=60 once  . . . . | . . . . | . . . . | . . Plain .
 line Tenor.Articulation at=70 once  Growl . . . | Plain . Fall . | . . . . | . . . .
+@pattern_edit pattern="Tenor Hook 2" op=swing amount=53
 @pattern_edit pattern="Tenor Hook 2" op=feel amount=Pocket seed=19 push=10 loose=4 accent=0 columns=["Tenor"]
 @pattern_edit pattern="Tenor Hook 2" op=phrase amount=86-106% rows=6E-79 columns=["Tenor"]
 
-# ---- Bars 65 to 68: the riff three times in unison, the drummer talks in between; a hit, two beats of nothing but his hat,
-#      and one short chord.
+# ---- Bars 65 to 68: the riff three times in unison, everybody, the drummer talks in between; the third time it climbs on to a high
+#      D. Then two beats of nothing but his foot on the hats, and one short chord.
 @pattern_write pattern="Drums Out" rows=64
-hits Kit C-3 at=00 to=40 X=C-3/74 x=C-3/66  X..x..x.X....... X..x..x.X....... X..x..x.X.x.X... X.........X.....
-hits Kit:2 D-3 at=00 to=40 X=D-3/75 x=D-3/6A r=D-3/62 o=D-3/4A n=D-3/3E m=D-3/32 a=D-3/14 F=D#3/72  ...x..x.X..am.no ...x..x.X....... ...x..x.X.x.X..r F.........F.....
-hits Kit:3 F#3 at=00 to=40 p=F#3/34  ................ ................ ................ p...p...p.......
-hits Kit:5 C#4 at=00 to=40 C=C#4/6C A=A-4/68 K=G#4/60  C............... A............... C...........A... C.........C.K...
-hits Kit:6 F-3 at=00 to=40 H=C-4/68 h=C-4/50 M=A-3/68 m=A-3/54 L=G-3/6C F=F-3/70  ................ ..........HhMmLF .............LF. ................
+hits Kit C-3 at=00 to=40 X=C-3/74 x=C-3/66  X.xx..x...Xx.... X.xx..x...Xx...x X.xx..x.xx.xX... ..........X.....
+hits Kit:2 D-3 at=00 to=40 X=D-3/75 Y=D-3/7B x=D-3/6A o=D-3/4A n=D-3/3E a=D-3/14 F=D#3/72  ....X..a....X.no ....X..a....Y... ....X......xY... ..........F.....
+hits Kit:3 F#3 at=00 to=40 p=G#3/44  ................ ................ ................ p...p...p.......
+hits Kit:5 C#4 at=00 to=40 C=C#4/6C A=A-4/68 K=G#4/60  C............... A............... C...........A... K.........C.K...
+hits Kit:6 F-3 at=00 to=40 h=C-4/50 M=A-3/68 L=G-3/6C  ................ .............hML ................ ................
+@pattern_edit pattern="Drums Out" op=swing amount=53
 @pattern_edit pattern="Drums Out" op=feel amount=Pocket seed=20 push=8 loose=2 accent=25 columns=["Kit:1", "Kit:3", "Kit:5", "Kit:6"]
 @pattern_edit pattern="Drums Out" op=feel amount=Pocket seed=20 push=14 loose=2.5 accent=0 columns=["Kit:2"]
 @pattern_write pattern="Hands Out" rows=64
-hits Hands C#3 at=00 to=40 S=F-3/68 O=E-3/70 o=E-3/5A U=D-3/70 u=D-3/5A Q=F#3/6A q=F#3/56 c=G-3/60  S..S..S.O...Qqcc S..S..S.OoUu.... S..S..S.O.O.OQQQ S.........S.....
-hits Hands:3 C-4 at=00 to=40 X=C-4/68 x=C-4/50  ....X.......X... ....X.......X... ....X...x.x.X... X.........X.....
+hits Hands C#3 at=00 to=40 S=F-3/68 O=E-3/70 o=E-3/5A Q=F#3/6A q=F#3/56 c=G-3/60  S.SS..S...Oo.Qqc S.SS..S...Oo.... S.SS..S.OO.OO... ..........S.....
+hits Hands:3 C-4 at=00 to=40 X=C-4/68  ....X.......X... ....X.......X... ....X.......X... ..........X.....
+@pattern_edit pattern="Hands Out" op=swing amount=53
 @pattern_edit pattern="Hands Out" op=feel amount=Pocket seed=20 push=6 loose=3 accent=20 columns=["Hands:1"]
 @pattern_edit pattern="Hands Out" op=feel amount=Pocket seed=20 push=11 loose=3 accent=0 columns=["Hands:3"]
 @pattern_write pattern="Thumb Out" rows=64
-line Thumb at=00 once  D-3/72 . === F-3/6C | === . G-3/70 === | A-3/76 . === . | . . . .
-line Thumb at=10 once  D-3/72 . === F-3/6C | === . G-3/70 === | A-3/76 . === . | . . C-3/62 C#3/64
-line Thumb at=20 once  D-3/74 . === F-3/6E | === . G-3/72 === | A-3/76 === C-4/74 === | D-4/7C . === .
-line Thumb at=30 once  D-3/76 === . . | . . . . | . . D-3/76 === | . . . .
+line Thumb at=00 once  D-3/76 === D-3/70 F-3/74 | === . D-3/6C === | . . G-3/72 A-3/77 | . . === .
+line Thumb at=10 once  D-3/76 === D-3/70 F-3/74 | === . D-3/6C === | . . G-3/72 A-3/77 | . . C-3/62 C#3/66
+line Thumb at=20 once  . . D-3/72 F-3/76 | === . D-3/6E === | G-3/70 A-3/74 === C-4/76 | D-4/7C . . .
+line Thumb at=30 once  === . . . | . . . . | . . D-3/76 === | . . . .
+@pattern_edit pattern="Thumb Out" op=swing amount=53
 @pattern_edit pattern="Thumb Out" op=feel amount=Pocket seed=20 push=12 loose=2 accent=0 columns=["Thumb"]
 @pattern_write pattern="Guitar Out" rows=64
-line Chops at=30 once  F-4+C-5+E-5/6D . . . | . . . . | . . F-4+C-5+E-5/6B . | . . . .
+line Chops at=30 once  . . . . | . . . . | . . F-4+C-5+E-5/75 === | . . . .
+@pattern_edit pattern="Guitar Out" op=swing amount=53
 @pattern_edit pattern="Guitar Out" op=feel amount=Pocket seed=20 push=4 loose=2 accent=0 columns=["Chops"]
 @pattern_write pattern="Lines Out" rows=64
-line Lines at=00 once  D-5/68 === . F-5/64 | === . G-5/68 === | A-5/6E === . . | . . . .
-line Lines at=10 once  D-5/68 === . F-5/64 | === . G-5/68 === | A-5/6E === . . | . . . .
-line Lines at=20 once  D-5/6A === . F-5/66 | === . G-5/6A === | A-5/6C === C-6/6C === | D-6/72 === . .
+line Lines at=00 once  . . D-5/66 F-5/6A | === . D-5/60 === | . . G-5/68 A-5/72 | === . === .
+line Lines at=10 once  . . D-5/66 F-5/6A | === . D-5/60 === | . . G-5/68 A-5/72 | === . === .
+line Lines at=20 once  . . D-5/68 F-5/6C | === . D-5/62 === | G-5/68 A-5/6C === C-6/6E | D-6/77 === . .
+@pattern_edit pattern="Lines Out" op=swing amount=53
 @pattern_edit pattern="Lines Out" op=feel amount=Pocket seed=20 push=6 accent=20 columns=["Lines"]
 @pattern_write pattern="Damped Out" rows=64
-line Damped at=00 once  D-4/64 === . F-4/60 | === . G-4/64 === | A-4/6C === . . | . . . .
-line Damped at=10 once  D-4/64 === . F-4/60 | === . G-4/64 === | A-4/6C === . . | . . . .
-line Damped at=20 once  D-4/66 === . F-4/62 | === . G-4/66 === | A-4/6A === C-5/68 === | D-5/70 === . .
+line Damped at=00 once  . . D-4/68 F-4/6C | === . D-4/62 === | . . G-4/6A A-4/74 | === . === .
+line Damped at=10 once  . . D-4/68 F-4/6C | === . D-4/62 === | . . G-4/6A A-4/74 | === . === .
+line Damped at=20 once  . . D-4/6A F-4/6E | === . D-4/64 === | G-4/6A A-4/6E === C-5/70 | D-5/79 === . .
+@pattern_edit pattern="Damped Out" op=swing amount=53
 @pattern_edit pattern="Damped Out" op=feel amount=Pocket seed=20 push=9 accent=20 columns=["Damped"]
 @pattern_write pattern="Tine Out" rows=64
-line Tine at=30 once  F-4+A-4+C-5+E-5/6C === . . | . . . . | . . F-4+A-4+C-5+E-5/70 === | . . . .
+line Tine at=30 once  . . . . | . . . . | . . F-4+A-4+C-5+E-5/70 === | . . . .
+@pattern_edit pattern="Tine Out" op=swing amount=53
 @pattern_edit pattern="Tine Out" op=spread amount=14 direction=up seed=20 columns=["Tine"]
 @pattern_edit pattern="Tine Out" op=feel amount=Pocket seed=20 push=9 loose=1 accent=0 columns=["Tine"]
 @pattern_write pattern="Horns Out" rows=64
-line Section at=00 once  D-5/70 . === F-5/6A | === . G-5/70 === | A-5/7A . . . | === . . .
-line Section at=10 once  D-5/70 . === F-5/6A | === . G-5/70 === | A-5/7A . . . | === . . .
-line Section at=20 once  D-5/72 . === F-5/6C | === . G-5/72 === | A-5/74 === C-6/76 === | D-6/7F . . .
-line Section at=30 once  === . . . | . . . . | . . E-5+A-5+C-6/7A . | . . . .
-line Section.Articulation at=00 once  Accent . . . | . . . . | Fall . . . | . . . .
-line Section.Articulation at=10 once  Accent . . . | . . . . | Doit . . . | . . . .
-line Section.Articulation at=20 once  Accent . . . | . . . . | . . . . | Fall . . .
+line Section at=00 once  . . D-5/6E F-5/72 | === . D-5/68 === | . . G-5/70 A-5/7A | . . === .
+line Section at=10 once  . . D-5/6E F-5/72 | === . D-5/68 === | . . G-5/70 A-5/7A | . . === .
+line Section at=20 once  . . D-5/70 F-5/74 | === . D-5/6A === | G-5/70 A-5/74 === C-6/76 | D-6/7F . . .
+line Section at=30 once  === . . . | . . . . | . . E-5+A-5+C-6/7A === | . . . .
+line Section.Articulation at=00 once  . . Stab . | . . . . | . . . Fall | . . . .
+line Section.Articulation at=10 once  . . Stab . | . . . . | . . . Doit | . . . .
+line Section.Articulation at=20 once  . . Stab . | . . . . | . . . . | Fall . . .
 line Section.Articulation at=30 once  . . . . | . . . . | . . Stab . | . . . .
-line Section.Voicing at=00 once  Octaves . . . | . . . . | . . . . | . . . .
+line Section.Voicing at=00 once  . . Octaves . | . . . . | . . . . | . . . .
 line Section.Voicing at=30 once  . . . . | . . . . | . . Divide . | . . . .
-line Low at=00 once  D-4/6C . === F-4/66 | === . G-4/6C === | A-4/76 . . === | . . . .
-line Low at=10 once  D-4/6C . === F-4/66 | === . G-4/6C === | A-4/76 . . . | === . . .
-line Low at=20 once  D-4/6E . === F-4/68 | === . G-4/6E === | A-4/70 === C-5/72 === | D-5/7A . . .
-line Low at=30 once  . === . . | . . . . | . . D-4/78 . | . . . .
-line Low.Articulation at=00 once  Accent . . . | . . . . | Fall . . . | . . . .
-line Low.Articulation at=10 once  Accent . . . | . . . . | Fall . . . | . . . .
-line Low.Articulation at=20 once  Accent . . . | . . . . | . . . . | Fall . . .
+line Low at=00 once  . . D-4/6A F-4/6E | === . D-4/64 === | . . G-4/6C A-4/76 | . . === .
+line Low at=10 once  . . D-4/6A F-4/6E | === . D-4/64 === | . . G-4/6C A-4/76 | . . === .
+line Low at=20 once  . . D-4/6C F-4/70 | === . D-4/66 === | G-4/6C A-4/70 === C-5/72 | D-5/7B . . .
+line Low at=30 once  === . . . | . . . . | . . D-4/78 === | . . . .
+line Low.Articulation at=00 once  . . Stab . | . . . . | . . . Fall | . . . .
+line Low.Articulation at=10 once  . . Stab . | . . . . | . . . Doit | . . . .
+line Low.Articulation at=20 once  . . Stab . | . . . . | . . . . | Fall . . .
 line Low.Articulation at=30 once  . . . . | . . . . | . . Stab . | . . . .
+@pattern_edit pattern="Horns Out" op=swing amount=53
 @pattern_edit pattern="Horns Out" op=feel amount=Pocket seed=20 push=1 loose=2.5 accent=0 columns=["Section"]
-@pattern_edit pattern="Horns Out" op=phrase amount=88-106% rows=00-0C columns=["Section"]
-@pattern_edit pattern="Horns Out" op=phrase amount=88-106% rows=10-1C columns=["Section"]
-@pattern_edit pattern="Horns Out" op=phrase amount=88-106% rows=20-30 columns=["Section"]
+@pattern_edit pattern="Horns Out" op=phrase amount=88-106% rows=02-0E columns=["Section"]
+@pattern_edit pattern="Horns Out" op=phrase amount=88-106% rows=12-1E columns=["Section"]
+@pattern_edit pattern="Horns Out" op=phrase amount=88-106% rows=22-30 columns=["Section"]
 @pattern_edit pattern="Horns Out" op=feel amount=Pocket seed=20 push=-2 loose=2.5 accent=0 columns=["Low"]
-@pattern_edit pattern="Horns Out" op=phrase amount=88-106% rows=00-0B columns=["Low"]
-@pattern_edit pattern="Horns Out" op=phrase amount=88-106% rows=10-1C columns=["Low"]
-@pattern_edit pattern="Horns Out" op=phrase amount=88-106% rows=20-31 columns=["Low"]
+@pattern_edit pattern="Horns Out" op=phrase amount=88-106% rows=02-0E columns=["Low"]
+@pattern_edit pattern="Horns Out" op=phrase amount=88-106% rows=12-1E columns=["Low"]
+@pattern_edit pattern="Horns Out" op=phrase amount=88-106% rows=22-30 columns=["Low"]
 @pattern_write pattern="Tenor Out" rows=64
-line Tenor at=00 once  D-5/68 . === F-5/64 | === . G-5/68 === | A-5/70 . . === | . . . .
-line Tenor at=10 once  D-5/68 . === F-5/64 | === . G-5/68 === | A-5/70 . . . | === . . .
-line Tenor at=20 once  D-5/6A . === F-5/66 | === . G-5/6A === | A-5/6C === A-5/6C === | F-5/72 . . .
-line Tenor at=30 once  === . . . | . . . . | . . A-4/70 . | . . . .
-line Tenor.Articulation at=00 once  Accent . . . | . . . . | Fall . . . | . . . .
-line Tenor.Articulation at=10 once  Accent . . . | . . . . | Fall . . . | . . . .
-line Tenor.Articulation at=20 once  Accent . . . | . . . . | . . . . | Fall . . .
+line Tenor at=00 once  . . D-5/68 F-5/6C | === . D-5/62 === | . . G-5/6A A-5/74 | . . === .
+line Tenor at=10 once  . . D-5/68 F-5/6C | === . D-5/62 === | . . G-5/6A A-5/74 | . . === .
+line Tenor at=20 once  . . D-5/6A F-5/6E | === . D-5/64 === | G-5/6A A-5/6E === A-5/6E | F-5/74 . . .
+line Tenor at=30 once  === . . . | . . . . | . . A-4/70 === | . . . .
+line Tenor.Articulation at=00 once  . . Stab . | . . . . | . . . Fall | . . . .
+line Tenor.Articulation at=10 once  . . Stab . | . . . . | . . . Fall | . . . .
+line Tenor.Articulation at=20 once  . . Stab . | . . . . | . . . . | Fall . . .
 line Tenor.Articulation at=30 once  . . . . | . . . . | . . Stab . | . . . .
+@pattern_edit pattern="Tenor Out" op=swing amount=53
 @pattern_edit pattern="Tenor Out" op=feel amount=Pocket seed=20 push=10 loose=4 accent=0 columns=["Tenor"]
-@pattern_edit pattern="Tenor Out" op=phrase amount=86-106% rows=00-0B columns=["Tenor"]
-@pattern_edit pattern="Tenor Out" op=phrase amount=86-106% rows=10-1C columns=["Tenor"]
-@pattern_edit pattern="Tenor Out" op=phrase amount=86-106% rows=20-30 columns=["Tenor"]
+@pattern_edit pattern="Tenor Out" op=phrase amount=86-106% rows=02-0E columns=["Tenor"]
+@pattern_edit pattern="Tenor Out" op=phrase amount=86-106% rows=12-1E columns=["Tenor"]
+@pattern_edit pattern="Tenor Out" op=phrase amount=86-106% rows=22-30 columns=["Tenor"]
 
 # ---- who plays when
 @sequence_write mode=all
@@ -857,14 +925,16 @@ end
 # The foot on the hats: tight in the verses, looser when the horns play.
 @automation_write target="Kit.Hat Foot" points="b1=5% hold b9=3% hold b17=12% hold b25=4% hold b41=6% b48=22% b49=6% hold b57=16% hold"
 # Faders: the bass sits back under the long notes of the bridge, the tenor steps up for the solo, the last hook gets it all.
-@automation_write target="Bottom -> Desk" points="b1=0dB hold b17=0.5dB hold b25=0dB hold b33=-2dB hold b41=0.5dB hold b49=0dB hold b57=1.5dB hold"
-@automation_write target="Drums -> Desk" points="b1=1.5dB hold b9=1dB hold b17=2dB hold b25=1dB hold b33=0.5dB hold b41=1.5dB hold b49=1dB hold b57=3.5dB hold b65=2.5dB hold"
-@automation_write target="Rhythm -> Desk" points="b1=2.5dB hold b25=2dB hold b33=0.5dB hold b45=2dB hold b49=2.5dB hold b57=4dB hold b65=3dB hold"
+@automation_write target="Hold -> Desk" points="b1=-1dB hold b17=-0.5dB hold b25=-1.5dB hold b33=-3dB hold b41=-1dB hold b57=0.5dB hold b65=-1.5dB hold"
+@automation_write target="Drums -> Desk" points="b1=1dB hold b9=0.5dB hold b17=1.5dB hold b25=0.5dB hold b33=0.5dB hold b41=1dB hold b49=0.5dB hold b57=2dB hold b65=0.5dB hold"
+@automation_write target="Rhythm -> Desk" points="b1=2.5dB hold b25=1dB hold b33=1dB hold b45=2dB hold b49=1.5dB hold b57=3dB hold b65=1dB hold"
+@automation_write target="Pedal -> Rhythm" points="b1=6.5dB hold b33=2.5dB hold b49=7dB hold"
+# Where the pedal guitar has the chords, the left one has only its dead strokes, and leans closer to be heard.
+@automation_write target="Chops -> Rhythm" points="b1=0dB hold b25=3dB hold b33=0dB hold b49=2dB hold b57=0dB hold"
 @automation_write target="Tenor -> Brass" points="b1=-3dB hold b57=-5dB hold"
-# Where the pedal guitar has the chords, the left one has only its scratches, and leans closer to be heard.
-@automation_write target="Chops -> Rhythm" points="b1=3dB hold b25=8dB hold b33=3dB hold b49=6dB hold b57=3dB hold"
 # The horns swell in the bridge, but the hook stays above them. The crashes of the last hook stay behind the horns.
-@automation_write target="Brass -> Desk" points="b1=0.5dB hold b33=-1.5dB hold b41=0.5dB hold"
-@automation_write target="Kit.Cymbals Level" points="b1=1dB hold b57=-1dB hold b65=1dB hold"
+@automation_write target="Brass -> Desk" points="b1=-0.5dB hold b33=-2dB hold b41=-0.5dB hold b57=0.5dB hold b65=-1.5dB hold"
+@automation_write target="Kit.Cymbals Level" points="b1=0dB hold b33=4.5dB hold b41=0dB hold b57=-3dB hold b65=-1dB hold"
+@automation_write target="Kit.Hats Level" points="b1=0dB hold b57=-1.5dB hold"
 
 @render file=corner-table.wav tail=3 overwrite=true
