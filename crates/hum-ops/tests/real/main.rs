@@ -9,4 +9,5 @@ mod finish;
 mod glass;
 mod kick;
 mod lead;
+mod piano;
 mod sway;

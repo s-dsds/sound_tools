@@ -12,6 +12,7 @@ const MM: f32 = 38.0;
 const HALF: f32 = 74.0;
 const GAP: usize = REED.at(p::GAP);
 const HEIGHT: usize = REED.at(p::HEIGHT);
+const DRIVE: usize = REED.at(p::DRIVE);
 
 fn middle(r: Rect) -> Pos {
     Pos::new(r.x + 0.60 * r.w, r.y + 0.44 * r.h)
@@ -99,6 +100,7 @@ impl Editor {
             }
         }
         self.hammer_hint(ui, area, at_hammer.held, "", None);
+        self.bar(ui, DRIVE, Rect::new(r.right() - 186.0, r.bottom() - 46.0, 170.0, 34.0), true);
     }
 }
 
