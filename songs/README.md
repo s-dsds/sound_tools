@@ -87,6 +87,22 @@ one opens the bass, the other sends the break away. Bar 32 is nothing but echo.
 hub gives one bass line to a sub and to a layer an octave up, and the kick keys the bass down. One knob moves five
 things. The break has a filter of its own, so it can go far away while the hats stay near.
 
+## Clean and played (round five)
+
+Songs made after the fourteen above, for the other side: cleaner, and closer to people in a room. No tape, no grit and no
+colour on a bus or the master.
+
+| File | Title | Style | Tempo and key | Length |
+|---|---|---|---|---|
+| `second-bus-home` | Second Bus Home | ska, a band in a room | 146, G minor and B flat major | 2:38 |
+
+**Second Bus Home.** No samples. A whole kit (Drummer), a bass guitar, two guitars and an upright piano on the off-beat, an
+organ, five horns and a room they share. Every bar of drums is written out and no two are the same; then `pattern_edit`
+plays the band: "feel" puts the guitars before the beat and the horns behind it and lets the drummer lean into the fills,
+"spread" rolls the piano's chords, "phrase" lets a horn line swell and fall with a breath. The guitars' chop length is a
+column of values beside the notes, so that a light stroke is also a short one. The tempo is drawn, and rises by a beat or
+two on the way to the last chorus.
+
 ## Building one
 
 You need `hum` and the plugins of this repository. `scripts/install.sh` puts the program in `~/.local/bin` and the

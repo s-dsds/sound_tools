@@ -1,0 +1,1121 @@
+# Second Bus Home: ska, G minor and B flat major, 146 BPM. A band in one room, everything played, nothing driven.
+#
+#   hum run songs/second-bus-home.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
+#
+# Two clicks and a fill, and the horns shout three chords. The tune in octaves over a walking bass; the organ has the
+# verse and the horns answer; drums and bass alone, the guitar scratching its way back; a trombone tells its story and a
+# tenor argues with it; four bars of climbing; the tune again in three parts over open hats; everybody up in B flat; and
+# an ending the band plays: snare, horns, snare, and one short chord off the beat.
+#
+# 96 bars: in 1-4, tune 5-20, verse 21-36, drums and bass 37-44, trombone 45-52, tenor 53-60, climb 61-64,
+# tune 65-80, up 81-88, tag 89-96.
+#
+# Every pattern is written out bar by bar; no two bars of drums are the same. Then pattern_edit plays it: "feel" gives each
+# player a place against the beat (guitars early, snare and horns late, the drummer leaning forward into the fills),
+# "spread" rolls the piano's chords and "phrase" lets the horns, the organ and the bass swell over a breath.
+
+@song_set title="Second Bus Home" bpm=146 volume=0dB
+
+# Four buses into one desk. The compressors hold two or three decibels; there is no colour, no clip in a kit, no tape.
+# Finish is the last machine: a clean limiter and a clip far above it.
+@machine_add
+End type=Finish sound="Clean and Open" Drive=2dB "Clip On"=On "Clip Above"=4dB Ceiling=-1dB to=Master
+Desk type=Strip sound="As It Is" "Limiter On"=Off "Colour On"=Off to="End gain=0dB"
+Room type=Space sound="Band Room (Send)" to="Desk gain=0dB"
+Chamber type=Space sound="Brass Chamber (Send)" Pre-delay=18ms to="Desk gain=0dB"
+Drums type=Finish sound="Drum Bus Thick" "Limit On"=On Drive=8dB Release=25ms "High Lift"=1dB "High Gain"=-0.5dB to="Desk gain=-2dB, Room gain=-15dB"
+Rhythm type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=130Hz "High Mid Freq"=2600Hz "High Mid Gain"=-2.5dB to="Desk gain=0dB, Room gain=-12dB"
+Brass type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=90Hz "Compressor On"=On Threshold=-18dB Ratio=2 Attack=20ms Release=160ms Knee=8dB Make-up=4dB "High Mid Freq"=1500Hz "High Mid Width"=1.6oct "High Mid Gain"=-1.5dB to="Desk gain=0dB, Room gain=-10dB, Chamber gain=-12dB"
+Bottom type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=35Hz "Compressor On"=On Threshold=-20dB Ratio=2.5 Attack=18ms Release=140ms Knee=8dB Make-up=3dB to="Desk gain=0.5dB"
+Kit type=Drummer sound="Tight Ska" "Mic Over"=-1dB "Mic Room"=-8dB "Hats Level"=-4dB "Cymbals Level"=-3dB "Cymbals Air"=7dB to="Drums gain=0dB"
+Bass type=Roots sound="Ska Runner (Round)" to="Bottom gain=0dB"
+GtrL type=Offbeat sound="Hollow Upstroke (Worn)" Velocity=60% Clip=0% "Black Panel: Drive"=0% to="Rhythm gain=0dB pan=-0.65"
+GtrR type=Offbeat sound="Bright Upstroke (Bright)" Velocity=60% Clip=0% "Black Panel: Drive"=0% to="Rhythm gain=-4dB pan=0.7"
+Piano type=Piano sound="Dance Hall Upright" to="Rhythm gain=-8dB pan=0.3"
+Organ type=Bubble sound="Upstroke Wheels" "Preamp Drive"=Off 16'=4 8'=8 4'=5 "2 2/3'"=3 "Rotary Speed"=Fast "High Cut"=7000Hz Velocity=35% to="Rhythm gain=-7dB pan=-0.25"
+Sect type=Horns sound="Riff Unison" to="Brass gain=-1dB"
+Low type=Horns sound="Low Pair" to="Brass gain=-4dB"
+Bone type=Horns sound="Plain Trombone" to="Brass gain=1dB pan=-0.12"
+Tenor type=Horns sound="Shouting Tenor" to="Brass gain=0dB pan=0.12"
+
+# ---- in (bars 1-4): two clicks, a fill, three shouts and a hole for the trumpet's pick-up.
+@pattern_write pattern="In" rows=64
+hits Kit:1 C-3 at=00 to=40 ..........5...7.|X.....8.....X...|X.....8...6.X...|X.....X.........
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=00 to=40 C...C...F..76.89|X.2...8.2...9.24|X.2...8.2.7.9.26|X.....F.........
+hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=00 to=40 ................|..5.6...4.5...5.|..5.6...4.5...6.|..5.............
+hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=00 to=40 ................|C...............|A...............|C.....S...K.....
+hits Kit:5 B-3 H=D-4/68 h=C-4/54 M=B-3/66 L=G-3/6A F=F-3/70 P=G#3/62 at=00 to=40 ............h...|................|..............L.|................
+line Bass at=10 once step=2 A#2/70 . === D-3/64 F-3/6A . D-3/60
+line Bass at=20 once step=2 F-3/70 . === F-3/64 C-3/6A . A-2/60 F#2/54
+line Bass at=30 once step=2 G-2/70 . === G-2/72 ===
+line Sect at=10 once step=2 D-5+F-5+A#5/70 === . D-5+F-5+A#5/74 . === D-5+F-5+D-6/78
+line Sect at=20 once step=2 === . . C-5+F-5+A-5/72 === . D#5+A-5+C-6/76
+line Sect at=30 once step=2 D-5+G-5+A#5/78 === . D-5+G-5+D-6/7A . ===
+line Low at=10 once step=2 A#4/6C === . A#4/70 . === A#4/72
+line Low at=20 once step=2 === . . F-4/6C === . F-4/70
+line Low at=30 once step=2 G-4/74 === . G-4/76 . ===
+line Tenor at=30 once step=2 . . . . . D-5/5A G-5/62 A-5/68
+line GtrL at=10 once step=2 . A#4+D-5+F-5/5C . A#4+D-5+F-5/66 . . . A#4+D-5+F-5/5C
+line GtrL at=20 once step=2 . A-4+C-5+F-5/5C . A-4+C-5+F-5/66 . A-4+C-5+F-5/4C . A-4+C-5+F-5/5C
+line GtrL at=30 once step=2 . A#4+D-5+G-5/5C . A#4+D-5+G-5/66
+line GtrL."Chop Length" at=00 once step=4 . . . . 62ms 72ms . 63ms 65ms 75ms 46ms 59ms 61ms 71ms
+line Piano at=10 once step=1 . . F-4+D-5+A#5/5A === . . F-4+D-5+A#5/64 === . . . . . . F-4+D-5+A#5/5A ===
+line Piano at=20 once step=1 . . F-4+C-5+A-5/5A === . . F-4+C-5+A-5/64 === . . . . . . F-4+C-5+A-5/5A ===
+line Piano at=30 once step=1 . . G-4+D-5+A#5/5A === . . G-4+D-5+A#5/64 ===
+line Sect.Voicing at=00 once step=8 Divide
+line Sect.Articulation at=00 once step=2 Plain
+line Sect.Articulation at=20 once step=2 . . . Accent Plain
+line Sect.Articulation at=30 once step=2 . . . Fall
+@pattern_edit pattern="In" op=feel amount=Upstroke seed=11 push=0 loose=2 columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5"]
+@pattern_edit pattern="In" op=feel amount=Upstroke seed=11 push=3 loose=2 columns=["Kit:2"]
+@pattern_edit pattern="In" op=feel amount=Upstroke seed=11 push=1 loose=2 columns=["Bass"]
+@pattern_edit pattern="In" op=feel amount=Upstroke seed=11 push=2 loose=2.5 columns=["Sect"]
+@pattern_edit pattern="In" op=feel amount=Upstroke seed=11 push=4 loose=2.5 columns=["Low"]
+@pattern_edit pattern="In" op=feel amount=Upstroke seed=11 push=4 loose=4 columns=["Tenor"]
+@pattern_edit pattern="In" op=feel amount=Upstroke seed=11 push=-3 loose=1.5 columns=["GtrL"]
+@pattern_edit pattern="In" op=spread amount=8 direction=up seed=11 columns=["Piano"]
+@pattern_edit pattern="In" op=feel amount=Upstroke seed=11 push=-1 loose=1 columns=["Piano"]
+
+# ---- the tune (bars 5-20), over G minor, G minor, C minor, D7 | G minor, E flat, D7, G minor. The section alone, in octaves.
+@pattern_write pattern="Tune A" rows=128
+hits Kit:1 C-3 at=00 to=40 X.......8.......|9.......8.....5.|X.......8...5...|9.....6.8.......
+hits Kit:1 C-3 at=40 to=80 X.......8.......|9...5...8.....6.|X.......8.6.....|9.......8...7...
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=00 to=40 ....9.......9..2|....9..2....9...|....9.......9.22|.2..9.......9..2
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=40 to=80 ....9..2.2..9...|....9.......9.2.|.2..9..2....9...|....9..28.6.F.79
+hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=00 to=40 4.7.4.6.4.7.4.6.|4.7.4.6.3.7.4.7.|4.7.5.6.4.7.4.5.|4.7.4.7.4.6.4.Q.
+hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=40 to=80 4.7.4.6.4.7.3.6.|3.7.4.6.4.7.4.6.|4.7.4.7.4.6.5.7.|4.7.4.6.4.......
+hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=00 to=40 C...............|................|................|................
+hits Kit:5 B-3 H=D-4/68 h=C-4/54 M=B-3/66 L=G-3/6A F=F-3/70 P=G#3/62 at=40 to=80 ................|................|................|.............L..
+line Bass at=00 once step=2 G-2/70 . A#2/62 . D-3/6A . A#2/60
+line Bass at=10 once step=2 G-2/6C . === D-3/54 F-3/68 . D-3/60 B-2/56
+line Bass at=20 once step=2 C-3/70 . D#3/62 . G-3/6A . D#3/60
+line Bass at=30 once step=2 D-3/6E . C-3/60 . A-2/68 . F#2/62
+line Bass at=40 once step=2 G-2/70 . A#2/62 . D-3/6A . F-3/62
+line Bass at=50 once step=2 D#3/6E . G-3/64 . A#3/6A . G-3/60 D#3/54
+line Bass at=60 once step=2 D-3/70 . F#3/64 . A-3/6A . C-3/62 A-2/58
+line Bass at=70 once step=2 G-2/70 . === D-3/58 G-3/6A . ===
+line Sect at=00 once step=2 A#5/6C . . A-5/5A G-5/62 . === D-5/58
+line Sect at=10 once step=2 G-5/60 A-5/5C A#5/66 === D-6/70 . . ===
+line Sect at=20 once step=2 C-6/6C . D#6/70 D-6/60 C-6/68 . G-5/5A ===
+line Sect at=30 once step=2 A-5/6A . . F#5/5C D-5/62 . === D-5/58
+line Sect at=40 once step=2 A#5/6C . . A-5/5A G-5/62 . === D-5/58
+line Sect at=50 once step=2 G-5/60 A#5/64 D#6/74 . D-6/64 . C-6/60 ===
+line Sect at=60 once step=2 A-5/6A . F#5/5C A-5/62 C-6/6C . A-5/5E F#5/5A
+line Sect at=70 once step=2 G-5/6C . . === . . . D-5/58
+line GtrL at=00 once step=2 . A#4+D-5+G-5/5C . A#4+D-5+G-5/5C . A#4+D-5+G-5/66 . A#4+D-5+G-5/4C
+line GtrL at=10 once step=2 . A#4+D-5+G-5/66 . A#4+D-5+G-5/5C . A#4+D-5+G-5/5C . A#4+D-5+G-5/4C
+line GtrL at=20 once step=2 . C-5+D#5+G-5/5C . C-5+D#5+G-5/4C . C-5+D#5+G-5/66 . C-5+D#5+G-5/5C
+line GtrL at=30 once step=1 . . C-5+D-5+F#5/5C . . . C-5+D-5+F#5/5C . . . C-5+D-5+F#5/66 . . C-5+D-5+F#5/19 C-5+D-5+F#5/4C
+line GtrL at=40 once step=2 . A#4+D-5+G-5/66 . A#4+D-5+G-5/5C . A#4+D-5+G-5/55 . A#4+D-5+G-5/4C
+line GtrL at=50 once step=2 . A#4+D#5+G-5/5C . A#4+D#5+G-5/5C . A#4+D#5+G-5/66 . A#4+D#5+G-5/4C
+line GtrL at=60 once step=2 . C-5+D-5+F#5/5C . C-5+D-5+F#5/4C . C-5+D-5+F#5/5C . C-5+D-5+F#5/66
+line GtrL at=70 once step=2 . A#4+D-5+G-5/66 . A#4+D-5+G-5/5C . A#4+D-5+G-5/5C
+line GtrL."Chop Length" at=00 once step=4 59ms 64ms 74ms 45ms 74ms 60ms 65ms 48ms 65ms 48ms 73ms 59ms 61ms 59ms 76ms 45ms
+line GtrL."Chop Length" at=40 once step=4 76ms 62ms 54ms 50ms 60ms 65ms 75ms 46ms 63ms 46ms 59ms 76ms 71ms 64ms 62ms
+line Piano at=00 once step=1 . . G-4+D-5+A#5/54 === . . G-4+D-5+A#5/54 === . . G-4+D-5+A#5/5E === . . G-4+D-5+A#5/54 ===
+line Piano at=10 once step=1 . . G-4+D-5+A#5/54 === . . G-4+D-5+A#5/54 === . . G-4+D-5+A#5/54 === . . G-4+D-5+A#5/4D ===
+line Piano at=20 once step=1 . . G-4+D#5+C-6/5E === . . G-4+D#5+C-6/54 === . . G-4+D#5+C-6/54 === . . G-4+D#5+C-6/44 ===
+line Piano at=30 once step=1 . . F#4+D-5+C-6/54 === . . F#4+D-5+C-6/54 === . . F#4+D-5+C-6/5E ===
+line Piano at=40 once step=1 . . G-4+D-5+A#5/54 === . . G-4+D-5+A#5/54 === . . G-4+D-5+A#5/54 === . . G-4+D-5+A#5/44 ===
+line Piano at=50 once step=1 . . G-4+D#5+A#5/54 === . . G-4+D#5+A#5/5E === . . G-4+D#5+A#5/54 === . . G-4+D#5+A#5/4D ===
+line Piano at=60 once step=1 . . F#4+D-5+C-6/54 === . . F#4+D-5+C-6/54 === . . F#4+D-5+C-6/54 === . . F#4+D-5+C-6/54 ===
+line Piano at=70 once step=1 . . G-4+D-5+A#5/5E === . . G-4+D-5+A#5/54 ===
+line Tenor at=00 once step=1 ===
+line Sect.Voicing at=00 once Octaves
+line Sect.Articulation at=00 once step=2 Plain
+line Sect.Articulation at=10 once step=2 . . . . Scoop Plain
+line Sect.Articulation at=50 once step=2 . . Accent Plain
+line Sect.Articulation at=70 once step=2 Fall . . . . . . Plain
+@pattern_edit pattern="Tune A" op=feel amount=Upstroke seed=21 push=0 loose=2 rows=00-77 columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5"]
+@pattern_edit pattern="Tune A" op=feel amount=Upstroke seed=21 push=3 loose=2 rows=00-77 columns=["Kit:2"]
+@pattern_edit pattern="Tune A" op=feel amount=Upstroke seed=21 push=-4 loose=2 rows=78-7F accent=20 columns=["Kit:1", "Kit:2", "Kit:3", "Kit:4", "Kit:5"]
+@pattern_edit pattern="Tune A" op=feel amount=Upstroke seed=21 push=1 loose=2 columns=["Bass"]
+@pattern_edit pattern="Tune A" op=phrase amount=94-104% rows=00-3F columns=["Bass"]
+@pattern_edit pattern="Tune A" op=phrase amount=94-104% rows=40-7F columns=["Bass"]
+@pattern_edit pattern="Tune A" op=feel amount=Upstroke seed=21 push=2 loose=2.5 columns=["Sect"]
+@pattern_edit pattern="Tune A" op=phrase amount=88-106% rows=00-0D columns=["Sect"]
+@pattern_edit pattern="Tune A" op=phrase amount=84-108% rows=0E-1F columns=["Sect"]
+@pattern_edit pattern="Tune A" op=phrase amount=88-106% rows=20-2F columns=["Sect"]
+@pattern_edit pattern="Tune A" op=phrase amount=86-102% rows=30-3D columns=["Sect"]
+@pattern_edit pattern="Tune A" op=phrase amount=88-106% rows=3E-4D columns=["Sect"]
+@pattern_edit pattern="Tune A" op=phrase amount=84-108% rows=4E-5F columns=["Sect"]
+@pattern_edit pattern="Tune A" op=phrase amount=88-104% rows=60-7D columns=["Sect"]
+@pattern_edit pattern="Tune A" op=feel amount=Upstroke seed=21 push=-3 loose=1.5 columns=["GtrL"]
+@pattern_edit pattern="Tune A" op=spread amount=8 direction=up seed=21 columns=["Piano"]
+@pattern_edit pattern="Tune A" op=feel amount=Upstroke seed=21 push=-1 loose=1 columns=["Piano"]
+
+# The tune again with trombone and baritone under it; it climbs to the F and comes home.
+@pattern_write pattern="Tune B" rows=128
+hits Kit:1 C-3 at=00 to=40 X.......9.......|9.......8..5....|X.....5.8.......|9.......8.7.....
+hits Kit:1 C-3 at=40 to=80 X.......8.....6.|9.......8...5...|X...6...8.......|9.......7.8.....
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=00 to=40 ....9..2....9...|.2..9.......9..2|....9...2...9.2.|....9..2....9..7
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=40 to=80 ....9.......92.2|....9..2....9.2.|.2..9.......9.22|....9..2.78.8.R.
+hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=00 to=40 4.7.4.6.4.8.4.6.|4.7.4.7.4.6.4.6.|5.7.4.6.4.7.4.7.|4.7.4.6.4.7.....
+hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=40 to=80 4.8.4.6.4.7.4.6.|4.7.4.6.5.7.4.6.|4.7.4.7.4.7.4.Q.|5.7.4.6.........
+hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=00 to=40 A...............|................|................|................
+hits Kit:5 B-3 H=D-4/68 h=C-4/54 M=B-3/66 L=G-3/6A F=F-3/70 P=G#3/62 at=40 to=80 ................|................|................|...........h.M.L
+line Bass at=00 once step=2 G-2/70 . D-3/62 . G-3/6A . F-3/62 D-3/54
+line Bass at=10 once step=2 A#2/6C . === A-2/54 G-2/68 . A#2/62 B-2/58
+line Bass at=20 once step=2 C-3/70 . G-2/60 . C-3/68 . D#3/62
+line Bass at=30 once step=2 F#3/6E . D-3/62 . C-3/68 . A-2/60 F#2/54
+line Bass at=40 once step=2 G-2/72 . A#2/62 D-3/54 F-3/6A . D-3/62
+line Bass at=50 once step=2 D#3/70 . === A#2/58 D#3/6A . G-3/64
+line Bass at=60 once step=2 A-3/6E . F#3/64 . D-3/6A . A-2/62 F#2/58
+line Bass at=70 once step=2 G-2/70 . D-3/60 . G-2/6C ===
+line Organ at=70 once step=2 . . . . . F-5/54 A#5/5C C-6/60
+line Sect at=00 once step=2 A#5/6E . . A-5/5C G-5/64 . === D-5/5A
+line Sect at=10 once step=2 G-5/62 A-5/5E A#5/68 === D-6/72 . D#6/62 ===
+line Sect at=20 once step=2 D-6/6E . C-6/62 . D#6/72 . C-6/60 ===
+line Sect at=30 once step=2 A-5/6C . C-6/62 A-5/5C F#5/66 . === F#5/5A
+line Sect at=40 once step=2 D-6/72 . . C-6/60 A#5/68 . === A#5/5C
+line Sect at=50 once step=2 D#6/72 . D-6/64 D#6/68 F-6/78 . D#6/66 ===
+line Sect at=60 once step=2 D-6/70 . C-6/62 A-5/5E F#5/66 A-5/62 C-6/6A A-5/60
+line Sect at=70 once step=2 A#5/68 A-5/5C G-5/6C . . ===
+line Low at=00 once step=2 A#4/64 . . A-4/54 G-4/5C . === D-4/54
+line Low at=10 once step=2 G-4/5A A-4/56 A#4/60 === D-5/68 . D#5/5A ===
+line Low at=20 once step=2 D-5/64 . C-5/5A . D#5/68 . C-5/58 ===
+line Low at=30 once step=2 A-4/64 . C-5/5A A-4/54 F#4/5E . === F#4/54
+line Low at=40 once step=2 D-5/68 . . C-5/58 A#4/60 . === A#4/56
+line Low at=50 once step=2 D#5/68 . D-5/5C D#5/60 A#4/6C . A#4/5E ===
+line Low at=60 once step=2 D-5/66 . C-5/5A A-4/56 F#4/5E A-4/5A C-5/62 A-4/58
+line Low at=70 once step=2 A#4/60 A-4/54 G-4/64 . . ===
+line GtrL at=00 once step=2 . A#4+D-5+G-5/5E . A#4+D-5+G-5/5E . A#4+D-5+G-5/68 . A#4+D-5+G-5/4E
+line GtrL at=10 once step=2 . A#4+D-5+G-5/5E . A#4+D-5+G-5/68 . A#4+D-5+G-5/5E . A#4+D-5+G-5/57
+line GtrL at=20 once step=1 . . C-5+D#5+G-5/68 . . . C-5+D#5+G-5/5E . . . C-5+D#5+G-5/5E . . C-5+D#5+G-5/14 C-5+D#5+G-5/4E
+line GtrL at=30 once step=2 . C-5+D-5+F#5/5E . C-5+D-5+F#5/5E . C-5+D-5+F#5/68 . C-5+D-5+F#5/5E
+line GtrL at=40 once step=2 . A#4+D-5+G-5/5E . A#4+D-5+G-5/4E . A#4+D-5+G-5/68 . A#4+D-5+G-5/57
+line GtrL at=50 once step=2 . A#4+D#5+G-5/5E . A#4+D#5+G-5/5E . A#4+D#5+G-5/68 . A#4+D#5+G-5/4E
+line GtrL at=60 once step=2 . C-5+D-5+F#5/68 . C-5+D-5+F#5/5E . C-5+D-5+F#5/5E . C-5+D-5+F#5/4E
+line GtrL at=70 once step=2 . A#4+D-5+G-5/5E . A#4+D-5+G-5/68
+line GtrL."Chop Length" at=00 once step=4 59ms 64ms 74ms 45ms 62ms 72ms 65ms 57ms 77ms 63ms 61ms 42ms 61ms 59ms 76ms 62ms
+line GtrL."Chop Length" at=40 once step=4 64ms 47ms 72ms 59ms 60ms 65ms 75ms 46ms 75ms 61ms 59ms 49ms 59ms 76ms
+line Piano at=00 once step=1 . . G-4+D-5+A#5/56 === . . G-4+D-5+A#5/56 === . . G-4+D-5+A#5/56 === . . G-4+D-5+A#5/4F ===
+line Piano at=10 once step=1 . . G-4+D-5+A#5/60 === . . G-4+D-5+A#5/56 === . . G-4+D-5+A#5/56 === . . G-4+D-5+A#5/56 ===
+line Piano at=20 once step=1 . . G-4+D#5+C-6/56 === . . G-4+D#5+C-6/56 === . . G-4+D#5+C-6/60 === . . G-4+D#5+C-6/46 ===
+line Piano at=30 once step=1 . . F#4+D-5+C-6/56 === . . F#4+D-5+C-6/56 === . . F#4+D-5+C-6/56 ===
+line Piano at=40 once step=1 . . G-4+D-5+A#5/56 === . . G-4+D-5+A#5/60 === . . G-4+D-5+A#5/56 === . . G-4+D-5+A#5/56 ===
+line Piano at=50 once step=1 . . G-4+D#5+A#5/56 === . . G-4+D#5+A#5/56 === . . G-4+D#5+A#5/56 === . . G-4+D#5+A#5/46 ===
+line Piano at=60 once step=1 . . F#4+D-5+C-6/60 === . . F#4+D-5+C-6/56 === . . F#4+D-5+C-6/56 === . . F#4+D-5+C-6/4F ===
+line Piano at=70 once step=1 . . G-4+D-5+A#5/56 === . . G-4+D-5+A#5/60 ===
+line Sect.Articulation at=00 once step=2 Plain
+line Sect.Articulation at=10 once step=2 . . . . Scoop Plain
+line Sect.Articulation at=20 once step=2 . . . . Accent Plain
+line Sect.Articulation at=40 once step=2 Accent Plain
+line Sect.Articulation at=50 once step=2 . . . . Shake Plain
+line Sect.Articulation at=70 once step=2 . . Fall
+@pattern_edit pattern="Tune B" op=feel amount=Upstroke seed=22 push=0 loose=2 rows=00-77 columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5"]
+@pattern_edit pattern="Tune B" op=feel amount=Upstroke seed=22 push=3 loose=2 rows=00-77 columns=["Kit:2"]
+@pattern_edit pattern="Tune B" op=feel amount=Upstroke seed=22 push=-4 loose=2 rows=78-7F accent=20 columns=["Kit:1", "Kit:2", "Kit:3", "Kit:4", "Kit:5"]
+@pattern_edit pattern="Tune B" op=feel amount=Upstroke seed=22 push=1 loose=2 columns=["Bass"]
+@pattern_edit pattern="Tune B" op=phrase amount=94-104% rows=00-3F columns=["Bass"]
+@pattern_edit pattern="Tune B" op=phrase amount=94-104% rows=40-7F columns=["Bass"]
+@pattern_edit pattern="Tune B" op=feel amount=Upstroke seed=22 push=3 loose=2 columns=["Organ"]
+@pattern_edit pattern="Tune B" op=feel amount=Upstroke seed=22 push=2 loose=2.5 columns=["Sect"]
+@pattern_edit pattern="Tune B" op=phrase amount=88-106% rows=00-0D columns=["Sect"]
+@pattern_edit pattern="Tune B" op=phrase amount=84-108% rows=0E-1F columns=["Sect"]
+@pattern_edit pattern="Tune B" op=phrase amount=88-106% rows=20-2F columns=["Sect"]
+@pattern_edit pattern="Tune B" op=phrase amount=86-102% rows=30-3D columns=["Sect"]
+@pattern_edit pattern="Tune B" op=phrase amount=88-108% rows=3E-4D columns=["Sect"]
+@pattern_edit pattern="Tune B" op=phrase amount=84-108% rows=4E-5F columns=["Sect"]
+@pattern_edit pattern="Tune B" op=phrase amount=88-104% rows=60-77 columns=["Sect"]
+@pattern_edit pattern="Tune B" op=feel amount=Upstroke seed=22 push=4 loose=2.5 columns=["Low"]
+@pattern_edit pattern="Tune B" op=phrase amount=88-104% rows=00-1F columns=["Low"]
+@pattern_edit pattern="Tune B" op=phrase amount=88-104% rows=20-3F columns=["Low"]
+@pattern_edit pattern="Tune B" op=phrase amount=88-106% rows=40-5F columns=["Low"]
+@pattern_edit pattern="Tune B" op=phrase amount=90-102% rows=60-77 columns=["Low"]
+@pattern_edit pattern="Tune B" op=feel amount=Upstroke seed=22 push=-3 loose=1.5 columns=["GtrL"]
+@pattern_edit pattern="Tune B" op=spread amount=8 direction=up seed=22 columns=["Piano"]
+@pattern_edit pattern="Tune B" op=feel amount=Upstroke seed=22 push=-1 loose=1 columns=["Piano"]
+
+# ---- the verse (bars 21-36), over B flat, G minor, E flat, F. The organ has the tune and the horns finish its sentences. The
+# second guitar comes in on the right; the bass takes air on the second beat.
+@pattern_write pattern="Verse A" rows=128
+hits Kit:1 C-3 at=00 to=40 9.......7.......|8.......7.....5.|9.......7.......|8.....5.8.......
+hits Kit:1 C-3 at=40 to=80 9.......7...4...|8.......7.......|9.......7.5.....|8.......8.....6.
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=00 to=40 ....C.......C...|....C..2....C...|....C.......C..2|....C.......9.24
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=40 to=80 ....C...2...C...|....C.......C.D.|....C..2....C...|....C..2..7.9.8.
+hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=00 to=40 4.7.4.6.4.7.4.6.|4.7.4.6.4.7.5.6.|4.7.5.6.4.7.4.7.|4.7.4.6.4.6.....
+hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=40 to=80 4.7.4.7.4.7.4.6.|5.7.4.6.4.7.4.6.|4.7.4.6.5.7.4.7.|4.7.4.6.4.......
+hits Kit:5 B-3 H=D-4/68 h=C-4/54 M=B-3/66 L=G-3/6A F=F-3/70 P=G#3/62 at=40 to=80 ................|................|................|...............h
+line Bass at=00 once step=2 A#2/6C . === D-3/54 F-3/66 . D-3/5C
+line Bass at=10 once step=2 G-2/6A . === A#2/52 D-3/64 . A#2/5C
+line Bass at=20 once step=2 D#3/6A . === G-3/54 A#3/66 . G-3/5C
+line Bass at=30 once step=2 F-3/6A . D#3/5A . C-3/64 . A-2/5E
+line Bass at=40 once step=2 A#2/6C . === F-3/54 D-3/66 . F-3/5C
+line Bass at=50 once step=2 G-3/6A . === D-3/54 A#2/64 . A-2/5C G-2/50
+line Bass at=60 once step=2 D#3/6A . A#2/58 . D#3/66 . G-3/5C
+line Bass at=70 once step=2 F-3/6C . === C-3/56 A-2/66 . F-2/60 A-2/54
+line Organ at=00 once step=2 D-6/60 . . C-6/54 A#5/5A . F-5/50
+line Organ at=10 once step=2 G-5/58 . A#5/5A . ===
+line Organ at=20 once step=2 . G-5/50 A#5/56 . D#6/62 . D-6/58 C-6/54
+line Organ at=30 once step=2 C-6/5E . . A-5/50 ===
+line Organ at=40 once step=2 . F-5/50 A#5/56 . D-6/5E F-6/64 D-6/5A
+line Organ at=50 once step=2 A#5/58 . . G-5/50 === . . D-6/54
+line Organ at=60 once step=2 D#6/62 . D-6/58 . C-6/5A A#5/54 . C-6/56
+line Organ at=70 once step=2 A-5/5A . F-5/52 . === . . F-5/50
+line Sect at=30 once step=2 === . . . . C-5/60 F-5/66 A-5/6A
+line Sect at=40 once step=2 ===
+line Sect at=70 once step=2 . . . . C-6/6C === A-5/66 ===
+line Low at=30 once step=2 === . . . . C-4/58 F-4/5C A-4/62
+line Low at=40 once step=2 ===
+line Low at=70 once step=2 . . . . F-4/62 === F-4/5E ===
+line GtrL at=00 once step=2 . A#4+D-5+F-5/54 . A#4+D-5+F-5/54 . A#4+D-5+F-5/5E . A#4+D-5+F-5/44
+line GtrL at=10 once step=2 . A#4+D-5+G-5/54 . A#4+D-5+G-5/54 . A#4+D-5+G-5/54 . A#4+D-5+G-5/44
+line GtrL at=20 once step=2 . A#4+D#5+G-5/5E . A#4+D#5+G-5/44 . A#4+D#5+G-5/54 . A#4+D#5+G-5/4D
+line GtrL at=30 once step=2 . A-4+C-5+F-5/54 . A-4+C-5+F-5/54 . A-4+C-5+F-5/5E . A-4+C-5+F-5/44
+line GtrL at=40 once step=1 . . A#4+D-5+F-5/54 . . . A#4+D-5+F-5/54 . . . A#4+D-5+F-5/54 . . A#4+D-5+F-5/17 A#4+D-5+F-5/44
+line GtrL at=50 once step=2 . A#4+D-5+G-5/54 . A#4+D-5+G-5/5E . A#4+D-5+G-5/54 . A#4+D-5+G-5/44
+line GtrL at=60 once step=2 . A#4+D#5+G-5/54 . A#4+D#5+G-5/54 . A#4+D#5+G-5/5E . A#4+D#5+G-5/4D
+line GtrL at=70 once step=2 . A-4+C-5+F-5/5E . A-4+C-5+F-5/54 . A-4+C-5+F-5/54 . A-4+C-5+F-5/44
+line GtrL."Chop Length" at=00 once step=4 59ms 64ms 74ms 45ms 62ms 60ms 65ms 48ms 77ms 48ms 61ms 53ms 61ms 59ms 76ms 47ms
+line GtrL."Chop Length" at=40 once step=4 64ms 62ms 60ms 48ms 60ms 77ms 63ms 46ms 63ms 61ms 71ms 58ms 71ms 64ms 62ms 45ms
+line GtrR at=10 once step=2 . D-5+G-5+A#5+D-6/50 . . . D-5+G-5+A#5+D-6/50
+line GtrR at=20 once step=2 . . . . . D#5+G-5+A#5+D#6/50 . D#5+G-5+A#5+D#6/40
+line GtrR at=30 once step=2 . C-5+F-5+A-5+C-6/50
+line GtrR at=40 once step=2 . D-5+F-5+A#5+D-6/50 . . . D-5+F-5+A#5+D-6/5A
+line GtrR at=50 once step=2 . . . . . D-5+G-5+A#5+D-6/50 . D-5+G-5+A#5+D-6/40
+line GtrR at=60 once step=2 . D#5+G-5+A#5+D#6/50 . . . D#5+G-5+A#5+D#6/50
+line GtrR at=70 once step=2 . C-5+F-5+A-5+C-6/50 . C-5+F-5+A-5+C-6/50
+line GtrR."Chop Length" at=00 once step=4 . . . . 53ms . 55ms . . . 52ms 37ms 52ms
+line GtrR."Chop Length" at=40 once step=4 54ms . 61ms . . . 54ms 39ms 54ms . 50ms . . 54ms
+line Piano at=00 once step=1 . . F-4+D-5+A#5/4C === . . F-4+D-5+A#5/4C === . . F-4+D-5+A#5/4C === . . F-4+D-5+A#5/3C ===
+line Piano at=10 once step=1 . . G-4+D-5+A#5/4C === . . G-4+D-5+A#5/4C === . . G-4+D-5+A#5/4C ===
+line Piano at=20 once step=1 . . G-4+D#5+A#5/4C === . . G-4+D#5+A#5/45 === . . G-4+D#5+A#5/4C === . . G-4+D#5+A#5/3C ===
+line Piano at=30 once step=1 . . F-4+C-5+A-5/56 === . . F-4+C-5+A-5/4C ===
+line Piano at=40 once step=1 . . F-4+D-5+A#5/4C === . . F-4+D-5+A#5/4C === . . F-4+D-5+A#5/4C === . . F-4+D-5+A#5/45 ===
+line Piano at=50 once step=1 . . G-4+D-5+A#5/4C === . . . . . . G-4+D-5+A#5/4C === . . G-4+D-5+A#5/3C ===
+line Piano at=60 once step=1 . . G-4+D#5+A#5/4C === . . G-4+D#5+A#5/4C === . . G-4+D#5+A#5/56 ===
+line Piano at=70 once step=1 . . F-4+C-5+A-5/4C === . . F-4+C-5+A-5/4C ===
+line Sect.Articulation at=00 once step=2 Plain
+@pattern_edit pattern="Verse A" op=feel amount=Upstroke seed=31 push=0 loose=2 rows=00-79 columns=["Kit:1", "Kit:3", "Kit:5"]
+@pattern_edit pattern="Verse A" op=feel amount=Upstroke seed=31 push=3 loose=2 rows=00-79 columns=["Kit:2"]
+@pattern_edit pattern="Verse A" op=feel amount=Upstroke seed=31 push=-4 loose=2 rows=7A-7F accent=20 columns=["Kit:1", "Kit:2", "Kit:3", "Kit:5"]
+@pattern_edit pattern="Verse A" op=feel amount=Upstroke seed=31 push=1 loose=2 columns=["Bass"]
+@pattern_edit pattern="Verse A" op=phrase amount=94-104% rows=00-3F columns=["Bass"]
+@pattern_edit pattern="Verse A" op=phrase amount=94-104% rows=40-7F columns=["Bass"]
+@pattern_edit pattern="Verse A" op=feel amount=Upstroke seed=31 push=3 loose=2 columns=["Organ"]
+@pattern_edit pattern="Verse A" op=phrase amount=90-106% rows=00-1F columns=["Organ"]
+@pattern_edit pattern="Verse A" op=phrase amount=90-106% rows=20-37 columns=["Organ"]
+@pattern_edit pattern="Verse A" op=phrase amount=90-108% rows=40-57 columns=["Organ"]
+@pattern_edit pattern="Verse A" op=phrase amount=90-106% rows=5E-77 columns=["Organ"]
+@pattern_edit pattern="Verse A" op=feel amount=Upstroke seed=31 push=2 loose=2.5 columns=["Sect"]
+@pattern_edit pattern="Verse A" op=phrase amount=90-108% rows=38-3F columns=["Sect"]
+@pattern_edit pattern="Verse A" op=feel amount=Upstroke seed=31 push=4 loose=2.5 columns=["Low"]
+@pattern_edit pattern="Verse A" op=feel amount=Upstroke seed=31 push=-3 loose=1.5 columns=["GtrL"]
+@pattern_edit pattern="Verse A" op=feel amount=Upstroke seed=31 push=-4 loose=2 columns=["GtrR"]
+@pattern_edit pattern="Verse A" op=spread amount=8 direction=up seed=31 columns=["Piano"]
+@pattern_edit pattern="Verse A" op=feel amount=Upstroke seed=31 push=-1 loose=1 columns=["Piano"]
+
+# The organ says it again, higher, with a second voice under it; the horns answer sooner. Snare instead of cross-stick.
+@pattern_write pattern="Verse B" rows=128
+hits Kit:1 C-3 at=00 to=40 X.......7.......|8.......7...5...|9.......7.......|8.......8.6.....
+hits Kit:1 C-3 at=40 to=80 9.....4.7.......|8.......7.....5.|9...5...8.......|8.......8...6...
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=00 to=40 ....8.......8...|....8..2....8.2.|.2..8.......8...|....8..2....8..2
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=40 to=80 ....8.......82..|....8...2...8..2|....8..2....8.22|....9.2.F..79..8
+hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=00 to=40 4.6.3.5.4.7.3.6.|4.6.4.5.3.6.4.6.|4.7.4.5.4.6.3.6.|4.6.4.6.4.6.4.Q.
+hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=40 to=80 4.6.4.6.3.7.4.5.|4.6.3.6.4.6.4.6.|4.7.4.6.4.6.4.7.|4.6.4.6.........
+hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=00 to=40 S...............|................|................|................
+hits Kit:5 B-3 H=D-4/68 h=C-4/54 M=B-3/66 L=G-3/6A F=F-3/70 P=G#3/62 at=40 to=80 ................|................|................|..........M...L.
+line Bass at=00 once step=2 A#2/6E . D-3/5C . F-3/68 . G-3/5E F-3/52
+line Bass at=10 once step=2 D-3/6A . === G-2/56 A#2/66 . D-3/5E
+line Bass at=20 once step=2 D#3/6C . G-3/5E . A#3/68 . === D#3/56
+line Bass at=30 once step=2 F-3/6C . A-3/60 . C-4/68 . A-3/5C F-3/54
+line Bass at=40 once step=2 A#3/6E . F-3/5E . D-3/68 . A#2/5C
+line Bass at=50 once step=2 G-2/6C . A#2/5C D-3/52 G-3/68 . F-3/5E
+line Bass at=60 once step=2 D#3/6C . === D#3/56 D-3/66 . C-3/60
+line Bass at=70 once step=2 F-2/6E . A-2/62 . C-3/68 . D#3/64 F#2/5E
+line Organ at=00 once step=2 F-6+D-6/64 . . D#6+C-6/58 D-6+A#5/5E . A#5+F-5/54
+line Organ at=10 once step=2 D-6+A#5/5E . . A#5+G-5/54 ===
+line Organ at=20 once step=2 . A#5/54 D-6/5A D#6/60 G-6+D#6/68 . F-6+D-6/5E D#6+C-6/5A
+line Organ at=30 once step=2 F-6+C-6/62 . . C-6+A-5/54 ===
+line Organ at=40 once step=2 . D-6/54 F-6+D-6/62 . D-6+A#5/5A . F-6+D-6/60
+line Organ at=50 once step=2 G-6+D-6/66 . F-6+D-6/5C D-6+A#5/58 ===
+line Organ at=60 once step=2 . D-6/56 D#6+A#5/60 . D-6+A#5/5C . C-6+G-5/5A A#5+G-5/54
+line Organ at=70 once step=2 C-6+A-5/60 . . . ===
+line Sect at=10 once step=2 . . . . . D-5/5E G-5/62 A#5/68
+line Sect at=20 once step=2 ===
+line Sect at=30 once step=2 . . . . . F-5/62 A-5/68 C-6/6E
+line Sect at=40 once step=2 ===
+line Sect at=50 once step=2 . . . . . G-5/64 A#5/68 D-6/70
+line Sect at=60 once step=2 . ===
+line Sect at=70 once step=2 . . . . C-6/6E === C-6/6A D-5/60
+line Low at=10 once step=2 . . . . . D-4/58 G-4/5A A#4/60
+line Low at=20 once step=2 ===
+line Low at=30 once step=2 . . . . . F-4/5A A-4/5E C-5/64
+line Low at=40 once step=2 ===
+line Low at=50 once step=2 . . . . . G-4/5A A#4/60 D-5/68
+line Low at=60 once step=2 . ===
+line Low at=70 once step=2 . . . . F-4/64 === F#4/60 ===
+line GtrL at=00 once step=2 . A#4+D-5+F-5/56 . A#4+D-5+F-5/56 . A#4+D-5+F-5/60 . A#4+D-5+F-5/46
+line GtrL at=10 once step=2 . A#4+D-5+G-5/60 . A#4+D-5+G-5/56 . A#4+D-5+G-5/56 . A#4+D-5+G-5/4F
+line GtrL at=20 once step=2 . A#4+D#5+G-5/56 . A#4+D#5+G-5/56 . A#4+D#5+G-5/56 . A#4+D#5+G-5/46
+line GtrL at=30 once step=2 . A-4+C-5+F-5/56 . A-4+C-5+F-5/46 . A-4+C-5+F-5/60 . A-4+C-5+F-5/56
+line GtrL at=40 once step=2 . A#4+D-5+F-5/56 . A#4+D-5+F-5/56 . A#4+D-5+F-5/60 . A#4+D-5+F-5/46
+line GtrL at=50 once step=1 . . A#4+D-5+G-5/56 . . . A#4+D-5+G-5/56 . . . A#4+D-5+G-5/56 . . A#4+D-5+G-5/15 A#4+D-5+G-5/46
+line GtrL at=60 once step=2 . A#4+D#5+G-5/60 . A#4+D#5+G-5/56 . A#4+D#5+G-5/4F . A#4+D#5+G-5/46
+line GtrL at=70 once step=2 . A-4+C-5+F-5/56 . A-4+C-5+F-5/56 . A-4+C-5+F-5/60
+line GtrL."Chop Length" at=00 once step=4 59ms 64ms 74ms 45ms 74ms 60ms 65ms 57ms 65ms 63ms 61ms 44ms 61ms 44ms 76ms 62ms
+line GtrL."Chop Length" at=40 once step=4 64ms 62ms 72ms 50ms 60ms 65ms 63ms 44ms 75ms 61ms 53ms 49ms 59ms 64ms 74ms
+line GtrR at=00 once step=2 . D-5+F-5+A#5+D-6/54 . D-5+F-5+A#5+D-6/4D . D-5+F-5+A#5+D-6/5E
+line GtrR at=10 once step=2 . D-5+G-5+A#5+D-6/54 . D-5+G-5+A#5+D-6/54 . D-5+G-5+A#5+D-6/54 . D-5+G-5+A#5+D-6/44
+line GtrR at=20 once step=2 . D#5+G-5+A#5+D#6/5E . D#5+G-5+A#5+D#6/54 . D#5+G-5+A#5+D#6/54
+line GtrR at=30 once step=2 . C-5+F-5+A-5+C-6/54 . C-5+F-5+A-5+C-6/54
+line GtrR at=40 once step=2 . D-5+F-5+A#5+D-6/54 . D-5+F-5+A#5+D-6/54 . D-5+F-5+A#5+D-6/5E . D-5+F-5+A#5+D-6/44
+line GtrR at=50 once step=2 . D-5+G-5+A#5+D-6/5E . D-5+G-5+A#5+D-6/54
+line GtrR at=60 once step=2 . D#5+G-5+A#5+D#6/54 . D#5+G-5+A#5+D#6/54 . D#5+G-5+A#5+D#6/54 . D#5+G-5+A#5+D#6/4D
+line GtrR at=70 once step=2 . C-5+F-5+A-5+C-6/54 . C-5+F-5+A-5+C-6/54 . C-5+F-5+A-5+C-6/5E
+line GtrR."Chop Length" at=00 once step=4 50ms 49ms 63ms . 53ms 51ms 55ms 41ms 65ms 54ms 52ms . . 50ms
+line GtrR."Chop Length" at=40 once step=4 54ms 53ms 61ms 42ms 61ms 55ms . . 54ms 52ms 50ms 49ms 50ms 54ms 63ms
+line Piano at=00 once step=1 . . F-4+D-5+A#5/50 === . . F-4+D-5+A#5/50 === . . F-4+D-5+A#5/5A === . . F-4+D-5+A#5/40 ===
+line Piano at=10 once step=1 . . G-4+D-5+A#5/50 === . . G-4+D-5+A#5/50 ===
+line Piano at=20 once step=1 . . G-4+D#5+A#5/50 === . . G-4+D#5+A#5/5A === . . G-4+D#5+A#5/50 === . . G-4+D#5+A#5/49 ===
+line Piano at=30 once step=1 . . F-4+C-5+A-5/50 === . . F-4+C-5+A-5/50 ===
+line Piano at=40 once step=1 . . F-4+D-5+A#5/50 === . . F-4+D-5+A#5/50 === . . F-4+D-5+A#5/50 === . . F-4+D-5+A#5/40 ===
+line Piano at=50 once step=1 . . G-4+D-5+A#5/5A === . . G-4+D-5+A#5/50 ===
+line Piano at=60 once step=1 . . G-4+D#5+A#5/50 === . . G-4+D#5+A#5/50 === . . G-4+D#5+A#5/50 === . . G-4+D#5+A#5/50 ===
+line Piano at=70 once step=1 . . F-4+C-5+A-5/50 === . . F-4+C-5+A-5/5A ===
+line Sect.Articulation at=00 once step=2 Plain
+@pattern_edit pattern="Verse B" op=feel amount=Upstroke seed=32 push=0 loose=2 rows=00-77 columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5"]
+@pattern_edit pattern="Verse B" op=feel amount=Upstroke seed=32 push=3 loose=2 rows=00-77 columns=["Kit:2"]
+@pattern_edit pattern="Verse B" op=feel amount=Upstroke seed=32 push=-4 loose=2 rows=78-7F accent=20 columns=["Kit:1", "Kit:2", "Kit:3", "Kit:4", "Kit:5"]
+@pattern_edit pattern="Verse B" op=feel amount=Upstroke seed=32 push=1 loose=2 columns=["Bass"]
+@pattern_edit pattern="Verse B" op=phrase amount=94-104% rows=00-3F columns=["Bass"]
+@pattern_edit pattern="Verse B" op=phrase amount=94-104% rows=40-7F columns=["Bass"]
+@pattern_edit pattern="Verse B" op=feel amount=Upstroke seed=32 push=3 loose=2 columns=["Organ"]
+@pattern_edit pattern="Verse B" op=phrase amount=90-106% rows=00-17 columns=["Organ"]
+@pattern_edit pattern="Verse B" op=phrase amount=90-108% rows=22-37 columns=["Organ"]
+@pattern_edit pattern="Verse B" op=phrase amount=90-108% rows=42-57 columns=["Organ"]
+@pattern_edit pattern="Verse B" op=phrase amount=90-106% rows=62-77 columns=["Organ"]
+@pattern_edit pattern="Verse B" op=feel amount=Upstroke seed=32 push=2 loose=2.5 columns=["Sect"]
+@pattern_edit pattern="Verse B" op=phrase amount=90-106% rows=1A-1F columns=["Sect"]
+@pattern_edit pattern="Verse B" op=phrase amount=90-106% rows=3A-3F columns=["Sect"]
+@pattern_edit pattern="Verse B" op=phrase amount=90-108% rows=5A-61 columns=["Sect"]
+@pattern_edit pattern="Verse B" op=feel amount=Upstroke seed=32 push=4 loose=2.5 columns=["Low"]
+@pattern_edit pattern="Verse B" op=feel amount=Upstroke seed=32 push=-3 loose=1.5 columns=["GtrL"]
+@pattern_edit pattern="Verse B" op=feel amount=Upstroke seed=32 push=-4 loose=2 columns=["GtrR"]
+@pattern_edit pattern="Verse B" op=spread amount=8 direction=up seed=32 columns=["Piano"]
+@pattern_edit pattern="Verse B" op=feel amount=Upstroke seed=32 push=-1 loose=1 columns=["Piano"]
+
+# ---- drums and bass (bars 37-44). Cross-stick, ghosts and a bass that has the floor; the guitar scratches from the fifth bar on.
+@pattern_write pattern="Drums and Bass" rows=128
+hits Kit:1 C-3 at=00 to=40 8.......7.......|8.....5.7.......|8.......7...5...|8.......7.....5.
+hits Kit:1 C-3 at=40 to=80 8.......7.5.....|8...4...7.......|8.......7..5....|8.......7.......
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=00 to=40 ....C..D....C...|....C.......C..D|....C...D...C.D.|....C..D.D..C...
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=40 to=80 ....C.......C.2.|.D..C..2....C..2|....C...2..2C.D.|....C..2.4.5.6.7
+hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=00 to=40 3.6.3.4.3.6.3.5.|3.6.3.5.3.5.3.5.|3.6.3.5.3.6.2.5.|3.5.3.6.3.6.3.Q.
+hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=40 to=80 3.6.4.5.3.6.3.6.|3.6.3.6.4.6.3.5.|4.6.3.5.4.6.4.6.|4.6.4.6.4.......
+line Bass at=00 once step=2 G-2/74 . === D-3/60 F-3/6A G-3/60 === F-3/5A
+line Bass at=10 once step=2 D-3/6E . A#2/60 . === G-2/62 A#2/60 B-2/5C
+line Bass at=20 once step=2 C-3/72 . === G-3/62 A#3/6C . G-3/5E D#3/58
+line Bass at=30 once step=2 D-3/6E . === . A-2/66 C-3/5C D-3/60 F#3/62
+line Bass at=40 once step=2 G-3/74 . F-3/5E D-3/5A === A#2/5E D-3/66
+line Bass at=50 once step=2 D#3/70 D#3/54 === G-3/62 A#3/6A . D-4/70 A#3/5E
+line Bass at=60 once step=2 C-4/70 . A-3/62 F#3/5C D-3/68 . === C-3/5C
+line Bass at=70 once step=2 A#2/68 A-2/5E G-2/72 . . === D-3/60 F#3/66
+line Organ at=00 once step=2 ===
+line Sect at=00 once step=2 ===
+line Low at=00 once step=2 ===
+line GtrL at=40 once step=1 . . A#4+D-5+G-5/19 . . A#4+D-5+G-5/14 A#4+D-5+G-5/17 . . . A#4+D-5+G-5/15 . . . A#4+D-5+G-5/1A
+line GtrL at=50 once step=1 . . A#4+D#5+G-5/17 . . . A#4+D#5+G-5/15 . . A#4+D#5+G-5/17 A#4+D#5+G-5/1A . . A#4+D#5+G-5/15 A#4+D#5+G-5/40
+line GtrL at=60 once step=1 . . C-5+D-5+F#5/15 . C-5+D-5+F#5/14 . C-5+D-5+F#5/1A . . . C-5+D-5+F#5/40 . . C-5+D-5+F#5/1A C-5+D-5+F#5/49
+line GtrL at=70 once step=2 . A#4+D-5+G-5/40 A#4+D-5+G-5/19 A#4+D-5+G-5/50 . A#4+D-5+G-5/50 . A#4+D-5+G-5/5A
+line GtrL."Chop Length" at=40 once step=4 47ms 45ms 43ms 48ms 43ms 48ms 46ms 44ms 46ms 44ms . 47ms 44ms 47ms 62ms 72ms
+@pattern_edit pattern="Drums and Bass" op=feel amount=Upstroke seed=41 push=0 loose=2 rows=00-78 columns=["Kit:1", "Kit:3"]
+@pattern_edit pattern="Drums and Bass" op=feel amount=Upstroke seed=41 push=3 loose=2 rows=00-78 columns=["Kit:2"]
+@pattern_edit pattern="Drums and Bass" op=feel amount=Upstroke seed=41 push=-4 loose=2 rows=79-7F accent=20 columns=["Kit:1", "Kit:2", "Kit:3"]
+@pattern_edit pattern="Drums and Bass" op=feel amount=Upstroke seed=41 push=1 loose=2 columns=["Bass"]
+@pattern_edit pattern="Drums and Bass" op=phrase amount=90-106% rows=00-1F columns=["Bass"]
+@pattern_edit pattern="Drums and Bass" op=phrase amount=90-106% rows=20-3F columns=["Bass"]
+@pattern_edit pattern="Drums and Bass" op=phrase amount=90-108% rows=40-5F columns=["Bass"]
+@pattern_edit pattern="Drums and Bass" op=phrase amount=90-106% rows=60-7B columns=["Bass"]
+@pattern_edit pattern="Drums and Bass" op=feel amount=Upstroke seed=41 push=-3 loose=1.5 columns=["GtrL"]
+
+# ---- the solos (bars 45-60) over the chords of the tune. The trombone thinks between its sentences; in the second half the others answer.
+@pattern_write pattern="Trombone" rows=128
+hits Kit:1 C-3 at=00 to=40 9.......8.......|8.......7...5...|9.......8.......|8.....5.7.......
+hits Kit:1 C-3 at=40 to=80 9.......8.....5.|8.......7.6.....|9...4...8.......|8.......8...6...
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=00 to=40 ....8.......8...|....8..2....8..2|....8.......8.2.|.2..8..2....8...
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=40 to=80 ....8..2....8..2|....8...2...8...|....8.......82.2|....8..2..8.F..7
+hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=00 to=40 4.6.4.6.3.6.4.5.|4.6.3.6.4.6.4.6.|4.7.4.6.4.6.3.6.|4.6.4.5.4.6.4.6.
+hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=40 to=80 4.6.4.6.4.7.4.5.|4.6.4.6.3.6.4.Q.|4.7.4.6.4.6.4.6.|4.6.4.6.4.......
+hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=00 to=40 S...............|................|................|................
+line Bass at=00 once step=2 G-2/6E . A#2/5E . D-3/68 . G-3/60
+line Bass at=10 once step=2 F-3/6A . D-3/5E . A#2/66 . B-2/5E
+line Bass at=20 once step=2 C-3/6C . === G-3/56 D#3/68 . C-3/5E
+line Bass at=30 once step=2 A-2/6A . C-3/5E . D-3/68 . F#3/60
+line Bass at=40 once step=2 G-3/6E . F-3/60 . D-3/68 . A#2/5E A-2/54
+line Bass at=50 once step=2 G-2/6A . === A#2/56 D#3/68 . F-3/5E
+line Bass at=60 once step=2 F#3/6C . A-3/62 . F#3/68 . D-3/60
+line Bass at=70 once step=2 G-2/6E . === D-3/56 G-2/66 . ===
+line Sect at=40 once step=2 . . . . . . . A#5/62
+line Sect at=50 once step=2 === . A#5/66 ===
+line Sect at=70 once step=2 . . . . D-5/62 ===
+line Low at=40 once step=2 . . . . . . . G-4/5C
+line Low at=50 once step=2 === . G-4/60 ===
+line Low at=70 once step=2 . . . . G-4/5E ===
+line Bone at=00 once step=2 . . D-4/58 G-4/60 . A#4/6A . A-4/5E
+line Bone at=10 once step=2 G-4/66 . . . ===
+line Bone at=20 once step=1 . . G-4/5A . C-5/66 . . . D-5/62 . D#5/70 . D-5/60 . C-5/5C
+line Bone at=30 once step=2 D-5/6C . C-5/5E A-4/62 ===
+line Bone at=40 once step=2 D-5/70 . . D-5/5A F-5/76 . D-5/64
+line Bone at=50 once step=1 D#5/70 . D-5/60 . A#4/64 . . . G-4/60 . . . ===
+line Bone at=60 once step=2 . A-4/5E C-5/64 D-5/6A F#5/78 . D-5/64 C-5/5E
+line Bone at=70 once step=2 A#4/6A . . A-4/58 G-4/66 . ===
+line Tenor at=70 once step=2 . . . . . D-5/62 F-5/68 F#5/70
+line GtrL at=00 once step=2 . A#4+D-5+G-5/56 . A#4+D-5+G-5/56 . A#4+D-5+G-5/60 . A#4+D-5+G-5/46
+line GtrL at=10 once step=2 . A#4+D-5+G-5/56 . A#4+D-5+G-5/56 . A#4+D-5+G-5/56 . A#4+D-5+G-5/46
+line GtrL at=20 once step=2 . C-5+D#5+G-5/56 . C-5+D#5+G-5/46 . C-5+D#5+G-5/60 . C-5+D#5+G-5/4F
+line GtrL at=30 once step=2 . C-5+D-5+F#5/60 . C-5+D-5+F#5/56 . C-5+D-5+F#5/56 . C-5+D-5+F#5/46
+line GtrL at=40 once step=1 . . A#4+D-5+G-5/56 . . . A#4+D-5+G-5/56 . . . A#4+D-5+G-5/56 . . A#4+D-5+G-5/17 A#4+D-5+G-5/46
+line GtrL at=50 once step=2 . A#4+D#5+G-5/56 . A#4+D#5+G-5/60 . A#4+D#5+G-5/56 . A#4+D#5+G-5/46
+line GtrL at=60 once step=2 . C-5+D-5+F#5/56 . C-5+D-5+F#5/56 . C-5+D-5+F#5/60 . C-5+D-5+F#5/4F
+line GtrL at=70 once step=2 . A#4+D-5+G-5/56 . A#4+D-5+G-5/56 . A#4+D-5+G-5/56
+line GtrL."Chop Length" at=00 once step=4 59ms 64ms 74ms 45ms 62ms 60ms 65ms 48ms 65ms 48ms 73ms 53ms 73ms 59ms 64ms 47ms
+line GtrL."Chop Length" at=40 once step=4 64ms 62ms 60ms 48ms 60ms 77ms 63ms 46ms 63ms 61ms 71ms 58ms 59ms 64ms 62ms
+line GtrR at=00 once step=2 . D-5+G-5+A#5+D-6/50 . . . D-5+G-5+A#5+D-6/50
+line GtrR at=10 once step=2 . D-5+G-5+A#5+D-6/50 . D-5+G-5+A#5+D-6/50
+line GtrR at=20 once step=2 . . . . . C-5+D#5+G-5+C-6/5A . C-5+D#5+G-5+C-6/40
+line GtrR at=30 once step=2 . C-5+F#5+A-5+D-6/50 . . . C-5+F#5+A-5+D-6/50
+line GtrR at=40 once step=2 . D-5+G-5+A#5+D-6/50 . D-5+G-5+A#5+D-6/50 . D-5+G-5+A#5+D-6/50
+line GtrR at=50 once step=2 . D#5+G-5+A#5+D#6/5A . . . D#5+G-5+A#5+D#6/50 . D#5+G-5+A#5+D#6/40
+line GtrR at=60 once step=2 . C-5+F#5+A-5+D-6/50 . C-5+F#5+A-5+D-6/50 . C-5+F#5+A-5+D-6/50
+line GtrR at=70 once step=2 . D-5+G-5+A#5+D-6/50 . D-5+G-5+A#5+D-6/5A
+line GtrR."Chop Length" at=00 once step=4 50ms . 53ms . . 51ms . . . . 62ms 37ms 52ms . 54ms
+line GtrR."Chop Length" at=40 once step=4 . 53ms 51ms . 61ms . 54ms 39ms 54ms 52ms 50ms . . 65ms
+line Piano at=00 once step=1 . . G-4+D-5+A#5/4E === . . G-4+D-5+A#5/4E === . . G-4+D-5+A#5/4E ===
+line Piano at=10 once step=1 . . G-4+D-5+A#5/4E === . . G-4+D-5+A#5/4E === . . G-4+D-5+A#5/4E === . . G-4+D-5+A#5/3E ===
+line Piano at=20 once step=1 . . G-4+D#5+C-6/58 === . . G-4+D#5+C-6/4E ===
+line Piano at=30 once step=1 . . F#4+D-5+C-6/4E === . . F#4+D-5+C-6/47 === . . F#4+D-5+C-6/4E === . . F#4+D-5+C-6/3E ===
+line Piano at=40 once step=1 . . G-4+D-5+A#5/4E === . . G-4+D-5+A#5/4E === . . G-4+D-5+A#5/58 ===
+line Piano at=50 once step=1 . . G-4+D#5+A#5/4E === . . G-4+D#5+A#5/4E === . . G-4+D#5+A#5/4E === . . G-4+D#5+A#5/47 ===
+line Piano at=60 once step=1 . . F#4+D-5+C-6/4E === . . . . . . F#4+D-5+C-6/4E === . . F#4+D-5+C-6/3E ===
+line Piano at=70 once step=1 . . G-4+D-5+A#5/4E === . . G-4+D-5+A#5/4E ===
+line Sect.Articulation at=00 once step=2 Stab
+@pattern_edit pattern="Trombone" op=feel amount=Upstroke seed=51 push=0 loose=2 rows=00-77 columns=["Kit:1", "Kit:3", "Kit:4"]
+@pattern_edit pattern="Trombone" op=feel amount=Upstroke seed=51 push=3 loose=2 rows=00-77 columns=["Kit:2"]
+@pattern_edit pattern="Trombone" op=feel amount=Upstroke seed=51 push=-4 loose=2 rows=78-7F accent=20 columns=["Kit:1", "Kit:2", "Kit:3", "Kit:4"]
+@pattern_edit pattern="Trombone" op=feel amount=Upstroke seed=51 push=1 loose=2 columns=["Bass"]
+@pattern_edit pattern="Trombone" op=phrase amount=94-104% rows=00-3F columns=["Bass"]
+@pattern_edit pattern="Trombone" op=phrase amount=94-104% rows=40-7F columns=["Bass"]
+@pattern_edit pattern="Trombone" op=feel amount=Upstroke seed=51 push=2 loose=2.5 columns=["Sect"]
+@pattern_edit pattern="Trombone" op=feel amount=Upstroke seed=51 push=4 loose=2.5 columns=["Low"]
+@pattern_edit pattern="Trombone" op=feel amount=Upstroke seed=51 push=4 loose=4 columns=["Bone"]
+@pattern_edit pattern="Trombone" op=phrase amount=90-104% rows=04-1F columns=["Bone"]
+@pattern_edit pattern="Trombone" op=phrase amount=90-106% rows=22-37 columns=["Bone"]
+@pattern_edit pattern="Trombone" op=phrase amount=92-104% rows=40-5B columns=["Bone"]
+@pattern_edit pattern="Trombone" op=phrase amount=88-106% rows=62-7B columns=["Bone"]
+@pattern_edit pattern="Trombone" op=feel amount=Upstroke seed=51 push=4 loose=4 columns=["Tenor"]
+@pattern_edit pattern="Trombone" op=feel amount=Upstroke seed=51 push=-3 loose=1.5 columns=["GtrL"]
+@pattern_edit pattern="Trombone" op=feel amount=Upstroke seed=51 push=-4 loose=2 columns=["GtrR"]
+@pattern_edit pattern="Trombone" op=spread amount=8 direction=up seed=51 columns=["Piano"]
+@pattern_edit pattern="Trombone" op=feel amount=Upstroke seed=51 push=-1 loose=1 columns=["Piano"]
+
+# The tenor starts politely, climbs, growls on the top D and hands over.
+@pattern_write pattern="Tenor" rows=128
+hits Kit:1 C-3 at=00 to=40 X.......8.......|9.......8..5....|X.......8...6...|9...5...8.......
+hits Kit:1 C-3 at=40 to=80 X.......8.....7.|9.......8.6.....|X.....6.8.......|9.......8.8.....
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=00 to=40 ....9.......9..2|....9..2....9.2.|....9...2...9...|....9..2....9.22
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=40 to=80 .2..9.......9..2|....9..2.2..9...|....9.......9.24|....9..7.8..F.89
+hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=00 to=40 4.7.4.6.4.7.4.6.|4.7.4.6.5.7.4.6.|4.7.4.7.4.6.4.6.|5.7.4.6.4.7.4.Q.
+hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=40 to=80 4.7.5.6.4.7.4.6.|4.7.4.6.4.7.5.6.|5.7.4.7.4.7.4.6.|4.7.4...........
+hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=00 to=40 A...............|................|................|................
+hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=40 to=80 S...............|................|................|................
+hits Kit:5 B-3 H=D-4/68 h=C-4/54 M=B-3/66 L=G-3/6A F=F-3/70 P=G#3/62 at=40 to=80 ................|................|................|.......M..L.....
+line Bass at=00 once step=2 G-2/70 . === G-2/5A A#2/68 . D-3/60
+line Bass at=10 once step=2 G-3/6C . F-3/60 . D-3/68 . B-2/60
+line Bass at=20 once step=2 C-3/70 . D#3/60 . G-3/6A . A#3/62 G-3/56
+line Bass at=30 once step=2 A-3/6E . F#3/62 . D-3/68 . C-3/60 A-2/54
+line Bass at=40 once step=2 A#2/70 . === D-3/58 G-3/6C . D-3/60
+line Bass at=50 once step=2 D#3/6E . A#2/60 . G-2/68 . A#2/60 D#3/56
+line Bass at=60 once step=2 D-3/70 . C-3/62 . A-2/6A . F#2/62
+line Bass at=70 once step=2 G-2/72 . D-3/62 . G-3/6A . ===
+line Organ at=00 once step=2 G-5+A#5/3C
+line Organ at=10 once step=2 ===
+line Organ at=20 once step=2 G-5+C-6/3E
+line Organ at=30 once step=2 F#5+C-6/40 . . . ===
+line Organ at=40 once step=2 G-5+A#5/40
+line Organ at=50 once step=2 G-5+A#5/42 . . . ===
+line Organ at=60 once step=2 F#5+C-6/44
+line Organ at=70 once step=2 ===
+line Sect at=30 once step=2 . . . . . . . D-6/64
+line Sect at=40 once step=2 === . . A#5/60 A#5/66 ===
+line Sect at=60 once step=2 . . . . . . . F#5/62
+line Sect at=70 once step=2 G-5/68 ===
+line Low at=30 once step=2 . . . . . . . A#4/60
+line Low at=40 once step=2 === . . G-4/5A G-4/60 ===
+line Low at=60 once step=2 . . . . . . . A-4/5C
+line Low at=70 once step=2 A#4/62 ===
+line Bone at=00 once step=2 ===
+line Tenor at=00 once step=2 G-5/6A . . F-5/5A D-5/60 . A#4/58 C-5/5C
+line Tenor at=10 once step=2 D-5/68 . === . F-5/5E G-5/62 A#5/6C
+line Tenor at=20 once step=1 C-6/74 . . . A#5/60 . G-5/5C . D#5/62 . . . ===
+line Tenor at=30 once step=1 . . F#5/5E . A-5/66 . C-6/72 . . . A-5/60 A#5/5C A-5/60 . F#5/5C
+line Tenor at=40 once step=2 G-5/66 A#5/6A D-6/7C . . . C-6/66 A#5/5E
+line Tenor at=50 once step=2 A#5/6C . G-5/60 . === . G-5/5C A#5/64
+line Tenor at=60 once step=1 A-5/6A . C-6/74 . A-5/62 . F#5/5E . D-5/64 . . . === . C-5/58 C#5/5A
+line Tenor at=70 once step=2 D-5/66 F-5/62 G-5/72 . . ===
+line GtrL at=00 once step=2 . A#4+D-5+G-5/5A . A#4+D-5+G-5/5A . A#4+D-5+G-5/64 . A#4+D-5+G-5/4A
+line GtrL at=10 once step=2 . A#4+D-5+G-5/64 . A#4+D-5+G-5/5A . A#4+D-5+G-5/5A . A#4+D-5+G-5/53
+line GtrL at=20 once step=2 . C-5+D#5+G-5/5A . C-5+D#5+G-5/5A . C-5+D#5+G-5/64 . C-5+D#5+G-5/4A
+line GtrL at=30 once step=2 . C-5+D-5+F#5/5A . C-5+D-5+F#5/4A . C-5+D-5+F#5/5A . C-5+D-5+F#5/64
+line GtrL at=40 once step=1 . . A#4+D-5+G-5/5A . . . A#4+D-5+G-5/5A . . . A#4+D-5+G-5/64 . . A#4+D-5+G-5/17 A#4+D-5+G-5/4A
+line GtrL at=50 once step=2 . A#4+D#5+G-5/64 . A#4+D#5+G-5/5A . A#4+D#5+G-5/5A . A#4+D#5+G-5/4A
+line GtrL at=60 once step=2 . C-5+D-5+F#5/5A . C-5+D-5+F#5/5A . C-5+D-5+F#5/5A . C-5+D-5+F#5/53
+line GtrL at=70 once step=2 . A#4+D-5+G-5/5A . A#4+D-5+G-5/64
+line GtrL."Chop Length" at=00 once step=4 59ms 64ms 74ms 45ms 74ms 60ms 65ms 57ms 65ms 63ms 73ms 44ms 61ms 44ms 64ms 74ms
+line GtrL."Chop Length" at=40 once step=4 64ms 62ms 72ms 48ms 72ms 65ms 63ms 46ms 63ms 61ms 59ms 58ms 59ms 76ms
+line GtrR at=00 once step=2 . D-5+G-5+A#5+D-6/56 . D-5+G-5+A#5+D-6/56 . D-5+G-5+A#5+D-6/56
+line GtrR at=10 once step=2 . D-5+G-5+A#5+D-6/56 . D-5+G-5+A#5+D-6/56 . D-5+G-5+A#5+D-6/60 . D-5+G-5+A#5+D-6/46
+line GtrR at=20 once step=2 . C-5+D#5+G-5+C-6/60 . C-5+D#5+G-5+C-6/56 . C-5+D#5+G-5+C-6/56
+line GtrR at=30 once step=2 . C-5+F#5+A-5+D-6/56 . C-5+F#5+A-5+D-6/56
+line GtrR at=40 once step=2 . D-5+G-5+A#5+D-6/56 . D-5+G-5+A#5+D-6/60 . D-5+G-5+A#5+D-6/56 . D-5+G-5+A#5+D-6/46
+line GtrR at=50 once step=2 . D#5+G-5+A#5+D#6/56 . D#5+G-5+A#5+D#6/56 . D#5+G-5+A#5+D#6/56
+line GtrR at=60 once step=2 . C-5+F#5+A-5+D-6/60 . C-5+F#5+A-5+D-6/56 . C-5+F#5+A-5+D-6/56 . C-5+F#5+A-5+D-6/4F
+line GtrR at=70 once step=2 . D-5+G-5+A#5+D-6/56 . D-5+G-5+A#5+D-6/56
+line GtrR."Chop Length" at=00 once step=4 50ms 54ms 53ms . . 51ms 65ms 41ms 65ms 54ms 52ms . . 50ms
+line GtrR."Chop Length" at=40 once step=4 54ms 63ms 51ms 42ms 51ms 55ms 54ms . 64ms 52ms 50ms 49ms 50ms 54ms
+line Piano at=00 once step=1 . . G-4+D-5+A#5/52 === . . G-4+D-5+A#5/52 === . . G-4+D-5+A#5/52 === . . G-4+D-5+A#5/42 ===
+line Piano at=10 once step=1 . . G-4+D-5+A#5/52 === . . G-4+D-5+A#5/5C === . . G-4+D-5+A#5/52 ===
+line Piano at=20 once step=1 . . G-4+D#5+C-6/52 === . . G-4+D#5+C-6/52 === . . G-4+D#5+C-6/52 === . . G-4+D#5+C-6/4B ===
+line Piano at=30 once step=1 . . F#4+D-5+C-6/5C === . . F#4+D-5+C-6/52 === . . F#4+D-5+C-6/52 === . . F#4+D-5+C-6/42 ===
+line Piano at=40 once step=1 . . G-4+D-5+A#5/52 === . . G-4+D-5+A#5/52 === . . G-4+D-5+A#5/52 === . . G-4+D-5+A#5/52 ===
+line Piano at=50 once step=1 . . G-4+D#5+A#5/52 === . . G-4+D#5+A#5/52 === . . G-4+D#5+A#5/5C ===
+line Piano at=60 once step=1 . . F#4+D-5+C-6/52 === . . F#4+D-5+C-6/52 === . . F#4+D-5+C-6/52 === . . F#4+D-5+C-6/42 ===
+line Piano at=70 once step=1 . . G-4+D-5+A#5/52 === . . G-4+D-5+A#5/5C ===
+line Sect.Articulation at=00 once step=2 Stab
+line Tenor.Articulation at=00 once step=2 Plain
+line Tenor.Articulation at=10 once step=2 . . . . . . Scoop
+line Tenor.Articulation at=20 once step=2 . Plain
+line Tenor.Articulation at=40 once step=2 . . Growl . . . Plain
+line Tenor.Articulation at=70 once step=2 . . Fall
+@pattern_edit pattern="Tenor" op=feel amount=Upstroke seed=52 push=0 loose=2 rows=00-76 columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5"]
+@pattern_edit pattern="Tenor" op=feel amount=Upstroke seed=52 push=3 loose=2 rows=00-76 columns=["Kit:2"]
+@pattern_edit pattern="Tenor" op=feel amount=Upstroke seed=52 push=-4 loose=2 rows=77-7F accent=20 columns=["Kit:1", "Kit:2", "Kit:3", "Kit:4", "Kit:5"]
+@pattern_edit pattern="Tenor" op=feel amount=Upstroke seed=52 push=1 loose=2 columns=["Bass"]
+@pattern_edit pattern="Tenor" op=phrase amount=94-104% rows=00-3F columns=["Bass"]
+@pattern_edit pattern="Tenor" op=phrase amount=94-104% rows=40-7F columns=["Bass"]
+@pattern_edit pattern="Tenor" op=feel amount=Upstroke seed=52 push=3 loose=2 columns=["Organ"]
+@pattern_edit pattern="Tenor" op=feel amount=Upstroke seed=52 push=2 loose=2.5 columns=["Sect"]
+@pattern_edit pattern="Tenor" op=feel amount=Upstroke seed=52 push=4 loose=2.5 columns=["Low"]
+@pattern_edit pattern="Tenor" op=feel amount=Upstroke seed=52 push=4 loose=4 columns=["Tenor"]
+@pattern_edit pattern="Tenor" op=phrase amount=90-104% rows=00-13 columns=["Tenor"]
+@pattern_edit pattern="Tenor" op=phrase amount=88-106% rows=18-2B columns=["Tenor"]
+@pattern_edit pattern="Tenor" op=phrase amount=90-106% rows=32-3F columns=["Tenor"]
+@pattern_edit pattern="Tenor" op=phrase amount=90-104% rows=40-55 columns=["Tenor"]
+@pattern_edit pattern="Tenor" op=phrase amount=90-106% rows=5C-6B columns=["Tenor"]
+@pattern_edit pattern="Tenor" op=feel amount=Upstroke seed=52 push=-3 loose=1.5 columns=["GtrL"]
+@pattern_edit pattern="Tenor" op=feel amount=Upstroke seed=52 push=-4 loose=2 columns=["GtrR"]
+@pattern_edit pattern="Tenor" op=spread amount=8 direction=up seed=52 columns=["Piano"]
+@pattern_edit pattern="Tenor" op=feel amount=Upstroke seed=52 push=-1 loose=1 columns=["Piano"]
+
+# ---- the climb (bars 61-64): E flat, F, and two bars of D7. Held chords that open, the snare fuller each bar, a hole, the pick-up.
+@pattern_write pattern="Climb" rows=64
+hits Kit:1 C-3 at=00 to=40 X.......8.......|X.......8...6...|X...7...8...7...|X.....8.........
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=00 to=40 ....7..4..5.7...|....7..5..6.7.5.|5.6.8.6.7.6.8.77|X.....X...F.7899
+hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=00 to=40 5.7.5.6.5.7.5.6.|5.7.5.7.5.7.5.7.|6.8.6.7.6.8.6.8.|7.8.............
+hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=00 to=40 A...............|................|................|C...............
+hits Kit:5 B-3 H=D-4/68 h=C-4/54 M=B-3/66 L=G-3/6A F=F-3/70 P=G#3/62 at=00 to=40 ................|................|..........h...M.|................
+line Bass at=00 once step=2 D#3/6C D#3/5A D#3/62 D#3/5A D#3/68 D#3/5C G-3/64 D#3/5C
+line Bass at=10 once step=2 F-3/6E F-3/5C F-3/64 F-3/5C F-3/6A F-3/5E A-3/66 F-3/60
+line Bass at=20 once step=2 D-3/70 D-3/60 D-3/68 D-3/60 D-3/6E D-3/64 F#3/6A A-3/66
+line Bass at=30 once step=2 D-3/78 . === D-3/74 ===
+line Organ at=00 once step=2 G-5+A#5+D#6/50
+line Organ at=10 once step=2 A-5+C-6+F-6/58
+line Organ at=20 once step=2 A-5+C-6+F#6/60
+line Organ at=30 once step=2 ===
+line Sect at=00 once step=2 D#5+G-5+A#5/62 . . . . . . ===
+line Sect at=10 once step=2 F-5+A-5+C-6/68 . . . . . . ===
+line Sect at=20 once step=2 F#5+A-5+D-6/70 . . . . . . ===
+line Sect at=30 once step=2 F#5+C-6+D#6/78 === . F#5+C-6+D-6/7A ===
+line Low at=00 once step=2 G-4/5C . . . . . . ===
+line Low at=10 once step=2 A-4/62 . . . . . . ===
+line Low at=20 once step=2 A-4/6A . . . . . . ===
+line Low at=30 once step=2 D-4/72 === . D-4/76 ===
+line Tenor at=00 once step=2 ===
+line Tenor at=30 once step=2 . . . . . D-5/60 G-5/68 A-5/70
+line GtrL at=00 once step=2 . A#4+D#5+G-5/5C . A#4+D#5+G-5/5C . A#4+D#5+G-5/66 . A#4+D#5+G-5/5C
+line GtrL at=10 once step=2 . A-4+C-5+F-5/5C . A-4+C-5+F-5/5C . A-4+C-5+F-5/66 . A-4+C-5+F-5/5C
+line GtrL at=20 once step=2 . C-5+D-5+F#5/5C C-5+D-5+F#5/5C C-5+D-5+F#5/5C C-5+D-5+F#5/5C C-5+D-5+F#5/66 C-5+D-5+F#5/5C C-5+D-5+F#5/66
+line GtrL at=30 once step=2 . C-5+D-5+F#5/66 . C-5+D-5+F#5/66
+line GtrL."Chop Length" at=00 once step=4 59ms 64ms 74ms 60ms 62ms 60ms 77ms 63ms 65ms 63ms 61ms 59ms 73ms 71ms
+line GtrR at=00 once step=2 . D#5+G-5+A#5+D#6/58 . D#5+G-5+A#5+D#6/58 . D#5+G-5+A#5+D#6/62 . D#5+G-5+A#5+D#6/58
+line GtrR at=10 once step=2 . C-5+F-5+A-5+C-6/58 . C-5+F-5+A-5+C-6/62 . C-5+F-5+A-5+C-6/58 . C-5+F-5+A-5+C-6/58
+line GtrR at=20 once step=2 . C-5+F#5+A-5+D-6/58 C-5+F#5+A-5+D-6/51 C-5+F#5+A-5+D-6/58 C-5+F#5+A-5+D-6/51 C-5+F#5+A-5+D-6/62 C-5+F#5+A-5+D-6/51 C-5+F#5+A-5+D-6/62
+line GtrR at=30 once step=2 . C-5+F#5+A-5+D-6/62 . C-5+F#5+A-5+D-6/62
+line GtrR."Chop Length" at=00 once step=4 50ms 54ms 63ms 51ms 53ms 61ms 55ms 54ms 55ms 48ms 47ms 45ms 62ms 60ms
+line Piano at=00 once step=1 . . G-4+D#5+A#5/58 === . . G-4+D#5+A#5/58 === . . G-4+D#5+A#5/58 === . . G-4+D#5+A#5/58 ===
+line Piano at=10 once step=1 . . F-4+C-5+A-5/58 === . . F-4+C-5+A-5/58 === . . F-4+C-5+A-5/62 === . . F-4+C-5+A-5/58 ===
+line Piano at=20 once step=1 . . F#4+D-5+C-6/58 === F#4+D-5+C-6/58 === F#4+D-5+C-6/58 === F#4+D-5+C-6/58 === F#4+D-5+C-6/58 === F#4+D-5+C-6/58 === F#4+D-5+C-6/62 ===
+line Piano at=30 once step=1 . . F#4+D-5+C-6/62 === . . F#4+D-5+C-6/62 ===
+line Sect.Voicing at=00 once Divide
+line Sect.Articulation at=00 once step=2 Plain
+line Sect.Articulation at=30 once step=2 Accent
+line Tenor.Articulation at=00 once step=2 Plain
+@pattern_edit pattern="Climb" op=feel amount=Upstroke seed=61 push=0 loose=2 rows=00-39 columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5"]
+@pattern_edit pattern="Climb" op=feel amount=Upstroke seed=61 push=3 loose=2 rows=00-39 columns=["Kit:2"]
+@pattern_edit pattern="Climb" op=feel amount=Upstroke seed=61 push=-4 loose=2 rows=3A-3F accent=20 columns=["Kit:1", "Kit:2", "Kit:3", "Kit:4", "Kit:5"]
+@pattern_edit pattern="Climb" op=feel amount=Upstroke seed=61 push=1 loose=2 columns=["Bass"]
+@pattern_edit pattern="Climb" op=feel amount=Upstroke seed=61 push=3 loose=2 columns=["Organ"]
+@pattern_edit pattern="Climb" op=feel amount=Upstroke seed=61 push=2 loose=2.5 columns=["Sect"]
+@pattern_edit pattern="Climb" op=feel amount=Upstroke seed=61 push=4 loose=2.5 columns=["Low"]
+@pattern_edit pattern="Climb" op=feel amount=Upstroke seed=61 push=4 loose=4 columns=["Tenor"]
+@pattern_edit pattern="Climb" op=feel amount=Upstroke seed=61 push=-3 loose=1.5 columns=["GtrL"]
+@pattern_edit pattern="Climb" op=feel amount=Upstroke seed=61 push=-4 loose=2 columns=["GtrR"]
+@pattern_edit pattern="Climb" op=spread amount=8 direction=up seed=61 columns=["Piano"]
+@pattern_edit pattern="Climb" op=feel amount=Upstroke seed=61 push=-1 loose=1 columns=["Piano"]
+
+# ---- the tune again (bars 65-80), now in three parts: the section in octaves, trombone and baritone under it, the tenor in
+# thirds and sixths. The organ stabs, both guitars play all the way.
+@pattern_write pattern="Tune C" rows=128
+hits Kit:1 C-3 at=00 to=40 X.......9.......|9.......9...6...|X...6...9.......|9.......9.7.....
+hits Kit:1 C-3 at=40 to=80 X.......9.....7.|9.....6.9.......|X.......9...7...|9.......9.8.....
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=00 to=40 ....X.......X..2|....X..2....X...|....X...3...X.2.|.3..X..2....X..7
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=40 to=80 ....X.......X.22|....X..3.2..X...|.2..X.......X..3|....X.3.R..88.9X
+hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=00 to=40 5.8.5.7.5.8.5.7.|5.8.5.7.5.7.5.8.|5.8.6.7.5.8.5.7.|5.8.5.8.5.7.5.Q.
+hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=40 to=80 5.8.5.7.6.8.5.7.|5.8.5.7.5.8.5.8.|6.8.5.7.5.8.5.7.|5.8.5...........
+hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=00 to=40 C...............|................|................|................
+hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=40 to=80 A...............|................|................|................
+hits Kit:5 B-3 H=D-4/68 h=C-4/54 M=B-3/66 L=G-3/6A F=F-3/70 P=G#3/62 at=40 to=80 ................|................|................|.........M....L.
+line Bass at=00 once step=2 G-2/74 . A#2/66 . D-3/6E . F-3/66
+line Bass at=10 once step=2 G-3/70 . F-3/64 D-3/5A A#2/6C . B-2/62
+line Bass at=20 once step=2 C-3/74 . G-3/66 . D#3/6E . C-3/62 A-2/5A
+line Bass at=30 once step=2 D-3/72 . F#3/66 . A-3/6E . D-3/64 F#2/5C
+line Bass at=40 once step=2 G-2/74 . D-3/66 . G-3/6E . D-3/64
+line Bass at=50 once step=2 D#3/72 . A#3/68 . G-3/6E D#3/60 A#2/66
+line Bass at=60 once step=2 A-2/72 . D-3/66 . F#3/6E . A-3/68 F#3/5E
+line Bass at=70 once step=2 G-3/74 . D-3/64 . G-2/70 . ===
+line Organ at=10 once step=2 . . . . . A#5+D-6+G-6/56 ===
+line Organ at=30 once step=2 . . . . . A-5+C-6+F#6/56 === A-5+C-6+F#6/50
+line Organ at=40 once step=2 ===
+line Organ at=50 once step=2 . . . A#5+D#6+G-6/58 ===
+line Organ at=70 once step=2 . . . . . A#5+D-6+G-6/5A ===
+line Sect at=00 once step=2 A#5/72 . . A-5/60 G-5/68 . === D-5/5E
+line Sect at=10 once step=2 G-5/66 A-5/62 A#5/6C === D-6/76 . . ===
+line Sect at=20 once step=2 C-6/72 . D#6/76 D-6/66 C-6/6E . G-5/60 ===
+line Sect at=30 once step=2 A-5/70 . . F#5/62 D-5/68 . === D-5/5E
+line Sect at=40 once step=2 A#5/72 . . A-5/60 G-5/68 . === D-5/5E
+line Sect at=50 once step=2 G-5/66 A#5/6A D#6/7A . D-6/6A . C-6/66 ===
+line Sect at=60 once step=2 A-5/70 . F#5/62 A-5/68 C-6/72 . A-5/64 F#5/60
+line Sect at=70 once step=2 G-5/72 . . === . . . D-5/60
+line Low at=00 once step=2 A#4/68 . . A-4/58 G-4/60 . === D-4/58
+line Low at=10 once step=2 G-4/5E A-4/5A A#4/64 === D-5/6C . . ===
+line Low at=20 once step=2 C-5/68 . D#5/6C D-5/5E C-5/64 . G-4/58 ===
+line Low at=30 once step=2 A-4/66 . . F#4/5A D-4/60 . === D-4/58
+line Low at=40 once step=2 A#4/68 . . A-4/58 G-4/60 . === D-4/58
+line Low at=50 once step=2 G-4/5E A#4/60 D#5/70 . D-5/60 . C-5/5E ===
+line Low at=60 once step=2 A-4/66 . F#4/5A A-4/60 C-5/68 . A-4/5C F#4/58
+line Low at=70 once step=2 G-4/68 . . === . . . D-4/58
+line Tenor at=00 once step=2 G-5/66 . . F#5/56 D-5/5C . === A#4/54
+line Tenor at=10 once step=2 D-5/5A F-5/58 G-5/60 === A#5/6A . . ===
+line Tenor at=20 once step=2 G-5/66 . C-6/6A A#5/5C G-5/62 . D#5/56 ===
+line Tenor at=30 once step=2 F#5/64 . . D-5/58 A-4/5C . === A-4/54
+line Tenor at=40 once step=2 G-5/66 . . F-5/56 D-5/5C . === A#4/54
+line Tenor at=50 once step=2 D#5/5A G-5/5E A#5/6E . A#5/5E . G-5/5A ===
+line Tenor at=60 once step=2 F#5/64 . D-5/58 F#5/5E A-5/66 . F#5/5A D-5/56
+line Tenor at=70 once step=2 D-5/66 . . === . . . A#4/56
+line GtrL at=00 once step=2 . A#4+D-5+G-5/62 . A#4+D-5+G-5/62 . A#4+D-5+G-5/6C . A#4+D-5+G-5/5B
+line GtrL at=10 once step=2 . A#4+D-5+G-5/6C . A#4+D-5+G-5/62 . A#4+D-5+G-5/62 . A#4+D-5+G-5/52
+line GtrL at=20 once step=2 . C-5+D#5+G-5/62 . C-5+D#5+G-5/62 . C-5+D#5+G-5/6C . C-5+D#5+G-5/5B
+line GtrL at=30 once step=1 . . C-5+D-5+F#5/62 . . . C-5+D-5+F#5/5B . . . C-5+D-5+F#5/6C . . C-5+D-5+F#5/19 C-5+D-5+F#5/62
+line GtrL at=40 once step=2 . A#4+D-5+G-5/6C . A#4+D-5+G-5/62 . A#4+D-5+G-5/62 . A#4+D-5+G-5/52
+line GtrL at=50 once step=2 . A#4+D#5+G-5/62 . A#4+D#5+G-5/62 . A#4+D#5+G-5/6C . A#4+D#5+G-5/5B
+line GtrL at=60 once step=2 . C-5+D-5+F#5/62 . C-5+D-5+F#5/6C . C-5+D-5+F#5/62 . C-5+D-5+F#5/52
+line GtrL at=70 once step=2 . A#4+D-5+G-5/6C . A#4+D-5+G-5/62
+line GtrL."Chop Length" at=00 once step=4 59ms 64ms 74ms 54ms 74ms 60ms 65ms 48ms 65ms 63ms 73ms 53ms 61ms 53ms 76ms 45ms
+line GtrL."Chop Length" at=40 once step=4 76ms 62ms 60ms 50ms 60ms 65ms 75ms 55ms 63ms 73ms 59ms 49ms 71ms 64ms
+line GtrR at=00 once step=2 . D-5+G-5+A#5+D-6/60 . D-5+G-5+A#5+D-6/6A . D-5+G-5+A#5+D-6/60 . D-5+G-5+A#5+D-6/59
+line GtrR at=10 once step=2 . D-5+G-5+A#5+D-6/60 . D-5+G-5+A#5+D-6/60 . D-5+G-5+A#5+D-6/6A . D-5+G-5+A#5+D-6/50
+line GtrR at=20 once step=2 . C-5+D#5+G-5+C-6/6A . C-5+D#5+G-5+C-6/60 . C-5+D#5+G-5+C-6/60 . C-5+D#5+G-5+C-6/59
+line GtrR at=30 once step=2 . C-5+F#5+A-5+D-6/60 . C-5+F#5+A-5+D-6/60 . C-5+F#5+A-5+D-6/60 . C-5+F#5+A-5+D-6/6A
+line GtrR at=40 once step=2 . D-5+G-5+A#5+D-6/60 . D-5+G-5+A#5+D-6/60 . D-5+G-5+A#5+D-6/6A . D-5+G-5+A#5+D-6/50
+line GtrR at=50 once step=2 . D#5+G-5+A#5+D#6/6A . D#5+G-5+A#5+D#6/60 . D#5+G-5+A#5+D#6/59 . D#5+G-5+A#5+D#6/60
+line GtrR at=60 once step=2 . C-5+F#5+A-5+D-6/60 . C-5+F#5+A-5+D-6/60 . C-5+F#5+A-5+D-6/6A . C-5+F#5+A-5+D-6/59
+line GtrR at=70 once step=2 . D-5+G-5+A#5+D-6/60 . D-5+G-5+A#5+D-6/6A
+line GtrR."Chop Length" at=00 once step=4 50ms 65ms 53ms 46ms 53ms 51ms 65ms 41ms 65ms 54ms 52ms 45ms 52ms 50ms 54ms 63ms
+line GtrR."Chop Length" at=40 once step=4 54ms 53ms 61ms 42ms 61ms 55ms 48ms 52ms 54ms 52ms 60ms 49ms 50ms 65ms
+line Piano at=00 once step=1 . . G-4+D-5+A#5/5C === . . G-4+D-5+A#5/5C === . . G-4+D-5+A#5/66 === . . G-4+D-5+A#5/5C ===
+line Piano at=10 once step=1 . . G-4+D-5+A#5/66 === . . G-4+D-5+A#5/5C === . . G-4+D-5+A#5/5C === . . G-4+D-5+A#5/55 ===
+line Piano at=20 once step=1 . . G-4+D#5+C-6/5C === . . G-4+D#5+C-6/5C === . . G-4+D#5+C-6/66 === . . G-4+D#5+C-6/5C ===
+line Piano at=30 once step=1 . . F#4+D-5+C-6/5C === . . F#4+D-5+C-6/66 === . . F#4+D-5+C-6/5C === . . F#4+D-5+C-6/4C ===
+line Piano at=40 once step=1 . . G-4+D-5+A#5/5C === . . G-4+D-5+A#5/5C === . . G-4+D-5+A#5/5C === . . G-4+D-5+A#5/5C ===
+line Piano at=50 once step=1 . . G-4+D#5+A#5/66 === . . G-4+D#5+A#5/5C === . . G-4+D#5+A#5/5C === . . G-4+D#5+A#5/55 ===
+line Piano at=60 once step=1 . . F#4+D-5+C-6/5C === . . F#4+D-5+C-6/5C === . . F#4+D-5+C-6/66 === . . F#4+D-5+C-6/5C ===
+line Piano at=70 once step=1 . . G-4+D-5+A#5/5C === . . G-4+D-5+A#5/66 ===
+line Sect.Voicing at=00 once Octaves
+line Sect.Articulation at=00 once step=2 Plain
+line Sect.Articulation at=10 once step=2 . . . . Scoop Plain
+line Sect.Articulation at=50 once step=2 . . Accent Plain
+line Sect.Articulation at=70 once step=2 Fall . . . . . . Plain
+@pattern_edit pattern="Tune C" op=feel amount=Upstroke seed=71 push=0 loose=2 rows=00-76 columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5"]
+@pattern_edit pattern="Tune C" op=feel amount=Upstroke seed=71 push=3 loose=2 rows=00-76 columns=["Kit:2"]
+@pattern_edit pattern="Tune C" op=feel amount=Upstroke seed=71 push=-4 loose=2 rows=77-7F accent=20 columns=["Kit:1", "Kit:2", "Kit:3", "Kit:4", "Kit:5"]
+@pattern_edit pattern="Tune C" op=feel amount=Upstroke seed=71 push=1 loose=2 columns=["Bass"]
+@pattern_edit pattern="Tune C" op=phrase amount=95-103% rows=00-3F columns=["Bass"]
+@pattern_edit pattern="Tune C" op=phrase amount=95-103% rows=40-7F columns=["Bass"]
+@pattern_edit pattern="Tune C" op=feel amount=Upstroke seed=71 push=3 loose=2 columns=["Organ"]
+@pattern_edit pattern="Tune C" op=feel amount=Upstroke seed=71 push=2 loose=2.5 columns=["Sect"]
+@pattern_edit pattern="Tune C" op=phrase amount=90-106% rows=00-0D columns=["Sect"]
+@pattern_edit pattern="Tune C" op=phrase amount=86-106% rows=0E-1F columns=["Sect"]
+@pattern_edit pattern="Tune C" op=phrase amount=90-106% rows=20-2F columns=["Sect"]
+@pattern_edit pattern="Tune C" op=phrase amount=88-102% rows=30-3D columns=["Sect"]
+@pattern_edit pattern="Tune C" op=phrase amount=90-106% rows=3E-4D columns=["Sect"]
+@pattern_edit pattern="Tune C" op=phrase amount=86-104% rows=4E-5F columns=["Sect"]
+@pattern_edit pattern="Tune C" op=phrase amount=90-104% rows=60-7D columns=["Sect"]
+@pattern_edit pattern="Tune C" op=feel amount=Upstroke seed=71 push=4 loose=2.5 columns=["Low"]
+@pattern_edit pattern="Tune C" op=phrase amount=90-104% rows=00-1F columns=["Low"]
+@pattern_edit pattern="Tune C" op=phrase amount=90-104% rows=20-3F columns=["Low"]
+@pattern_edit pattern="Tune C" op=phrase amount=90-104% rows=40-5F columns=["Low"]
+@pattern_edit pattern="Tune C" op=phrase amount=90-104% rows=60-7D columns=["Low"]
+@pattern_edit pattern="Tune C" op=feel amount=Upstroke seed=71 push=4 loose=4 columns=["Tenor"]
+@pattern_edit pattern="Tune C" op=phrase amount=90-104% rows=00-1F columns=["Tenor"]
+@pattern_edit pattern="Tune C" op=phrase amount=90-104% rows=20-3F columns=["Tenor"]
+@pattern_edit pattern="Tune C" op=phrase amount=90-104% rows=40-5F columns=["Tenor"]
+@pattern_edit pattern="Tune C" op=phrase amount=90-104% rows=60-7D columns=["Tenor"]
+@pattern_edit pattern="Tune C" op=feel amount=Upstroke seed=71 push=-3 loose=1.5 columns=["GtrL"]
+@pattern_edit pattern="Tune C" op=feel amount=Upstroke seed=71 push=-4 loose=2 columns=["GtrR"]
+@pattern_edit pattern="Tune C" op=spread amount=8 direction=up seed=71 columns=["Piano"]
+@pattern_edit pattern="Tune C" op=feel amount=Upstroke seed=71 push=-1 loose=1 columns=["Piano"]
+
+# The last time through: open hats in eighths, the kick on every beat, and the tune goes up a third where it used to come down.
+@pattern_write pattern="Tune D" rows=128
+hits Kit:1 C-3 at=00 to=40 X...6...9...6...|9...6...9...7...|X...6...9.6.....|9...7...9...6...
+hits Kit:1 C-3 at=40 to=80 X...6...9...6.6.|9...7...9.......|X...6...9...8...|9...7...9.......
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=00 to=40 ....X..2....X...|....X.......X.2.|....X..3....X..2|....X...2...X.68
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=40 to=80 ....X.......X..3|.3..X..2....X...|....X..2.3..X.2.|....X..87.8.F.X9
+hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=00 to=40 O.7.6.O.6.O.6.O.|6.O.6.O.6.O.6.7.|6.O.6.O.7.O.6.O.|6.O.6.O.6.O.....
+hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=40 to=80 O.O.6.O.6.O.6.O.|7.O.6.O.6.O.6.O.|6.O.7.O.6.O.6.Q.|6.O.6...........
+hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=00 to=40 A...............|................|................|................
+hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=40 to=80 C...............|................|................|................
+hits Kit:5 B-3 H=D-4/68 h=C-4/54 M=B-3/66 L=G-3/6A F=F-3/70 P=G#3/62 at=00 to=40 ................|................|................|..............LF
+hits Kit:5 B-3 H=D-4/68 h=C-4/54 M=B-3/66 L=G-3/6A F=F-3/70 P=G#3/62 at=40 to=80 ................|................|................|.........L...M..
+line Bass at=00 once step=2 G-2/76 . D-3/68 D-3/58 G-3/70 . F-3/66
+line Bass at=10 once step=2 D-3/72 . A#2/66 . G-2/6E . A#2/66 B-2/5E
+line Bass at=20 once step=2 C-3/76 . D#3/68 . G-3/70 G-3/5E D#3/66
+line Bass at=30 once step=2 F#3/74 . A-3/6A . C-4/70 . A-3/66 F#3/60
+line Bass at=40 once step=2 G-3/76 . D-3/68 . A#2/70 . D-3/66
+line Bass at=50 once step=2 G-3/74 . D#3/68 A#2/5C D#3/70 . F-3/68
+line Bass at=60 once step=2 F#3/74 . D-3/68 . A-2/70 . C-3/68 A-2/60
+line Bass at=70 once step=2 G-2/76 . A#2/68 . D-3/6E . === F-3/64
+line Organ at=00 once step=2 . . . . . A#5+D-6+G-6/5A ===
+line Organ at=20 once step=2 . . . . . G-5+C-6+D#6/5A ===
+line Organ at=30 once step=2 . . . A-5+C-6+F#6/54 === A-5+C-6+F#6/5C ===
+line Organ at=40 once step=2 . . . . . A#5+D-6+G-6/5A ===
+line Organ at=60 once step=2 . . . . . A-5+C-6+F#6/5C
+line Organ at=70 once step=2 === . . A#5+D-6+G-6/5C . ===
+line Sect at=00 once step=2 A#5/74 . . A-5/64 G-5/6C . === D-5/60
+line Sect at=10 once step=2 G-5/68 A-5/64 A#5/6E === D-6/78 . D#6/68 ===
+line Sect at=20 once step=2 D-6/74 . C-6/68 . D#6/78 . C-6/66 ===
+line Sect at=30 once step=2 A-5/72 . C-6/68 A-5/62 F#5/6C . === F#5/60
+line Sect at=40 once step=2 D-6/78 . . C-6/66 A#5/6E . === A#5/62
+line Sect at=50 once step=2 D#6/78 . D-6/6A D#6/6E G-6/7E . F-6/6C ===
+line Sect at=60 once step=2 F#6/7A . D-6/6A C-6/66 A-5/6C C-6/68 D-6/70 C-6/66
+line Sect at=70 once step=2 A#5/6E A-5/64 G-5/74 . . . === F-5/66
+line Low at=00 once step=2 A#4/6A . . A-4/5C G-4/62 . === D-4/5A
+line Low at=10 once step=2 G-4/60 A-4/5C A#4/66 === D-5/6E . D#5/60 ===
+line Low at=20 once step=2 D-5/6A . C-5/60 . D#5/6E . C-5/5E ===
+line Low at=30 once step=2 A-4/6A . C-5/60 A-4/5A F#4/64 . === F#4/5A
+line Low at=40 once step=2 D-5/6E . . C-5/5E A#4/66 . === A#4/5C
+line Low at=50 once step=2 D#5/6E . D-5/62 D#5/66 A#4/74 . A#4/64 ===
+line Low at=60 once step=2 D-5/70 . A-4/62 F#4/5E D-4/64 F#4/60 A-4/68 F#4/5E
+line Low at=70 once step=2 G-4/66 F#4/5C G-4/6A . . . === F-4/5E
+line Tenor at=00 once step=2 G-5/68 . . F#5/5A D-5/60 . === A#4/58
+line Tenor at=10 once step=2 D-5/5E F-5/5C G-5/64 === A#5/6C . C-6/5E ===
+line Tenor at=20 once step=2 A#5/68 . G-5/5E . C-6/6C . G-5/5C ===
+line Tenor at=30 once step=2 F#5/68 . A-5/5E F#5/58 D-5/62 . === D-5/58
+line Tenor at=40 once step=2 A#5/6C . . A-5/5C G-5/64 . === G-5/5A
+line Tenor at=50 once step=2 C-6/6C . A#5/60 C-6/64 D#6/72 . D-6/62 ===
+line Tenor at=60 once step=2 D-6/6E . A-5/60 A-5/5C F#5/62 A-5/5E F#5/66 A-5/5C
+line Tenor at=70 once step=2 G-5/64 D-5/5A D-5/68 . . . === D-5/5C
+line GtrL at=00 once step=2 . A#4+D-5+G-5/64 . A#4+D-5+G-5/64 . A#4+D-5+G-5/6E . A#4+D-5+G-5/5D
+line GtrL at=10 once step=2 . A#4+D-5+G-5/64 . A#4+D-5+G-5/6E . A#4+D-5+G-5/64 . A#4+D-5+G-5/54
+line GtrL at=20 once step=2 . C-5+D#5+G-5/6E . C-5+D#5+G-5/64 . C-5+D#5+G-5/64 . C-5+D#5+G-5/5D
+line GtrL at=30 once step=2 . C-5+D-5+F#5/64 . C-5+D-5+F#5/64 . C-5+D-5+F#5/6E . C-5+D-5+F#5/64
+line GtrL at=40 once step=1 . . A#4+D-5+G-5/64 . . . A#4+D-5+G-5/6E . . . A#4+D-5+G-5/64 . . A#4+D-5+G-5/17 A#4+D-5+G-5/54
+line GtrL at=50 once step=2 . A#4+D#5+G-5/6E . A#4+D#5+G-5/64 . A#4+D#5+G-5/64 . A#4+D#5+G-5/5D
+line GtrL at=60 once step=2 . C-5+D-5+F#5/64 . C-5+D-5+F#5/64 . C-5+D-5+F#5/6E . C-5+D-5+F#5/5D
+line GtrL at=70 once step=2 . A#4+D-5+G-5/64 . A#4+D-5+G-5/6E . A#4+D-5+G-5/64
+line GtrL."Chop Length" at=00 once step=4 59ms 64ms 74ms 54ms 62ms 72ms 65ms 48ms 77ms 63ms 61ms 53ms 61ms 59ms 76ms 62ms
+line GtrL."Chop Length" at=40 once step=4 64ms 74ms 60ms 48ms 72ms 65ms 63ms 55ms 63ms 61ms 71ms 58ms 59ms 76ms 62ms
+line GtrR at=00 once step=2 . D-5+G-5+A#5+D-6/6C . D-5+G-5+A#5+D-6/62 . D-5+G-5+A#5+D-6/62 . D-5+G-5+A#5+D-6/5B
+line GtrR at=10 once step=2 . D-5+G-5+A#5+D-6/62 . D-5+G-5+A#5+D-6/62 . D-5+G-5+A#5+D-6/6C . D-5+G-5+A#5+D-6/5B
+line GtrR at=20 once step=2 . C-5+D#5+G-5+C-6/62 . C-5+D#5+G-5+C-6/6C . C-5+D#5+G-5+C-6/62 . C-5+D#5+G-5+C-6/52
+line GtrR at=30 once step=2 . C-5+F#5+A-5+D-6/62 . C-5+F#5+A-5+D-6/62 . C-5+F#5+A-5+D-6/62 . C-5+F#5+A-5+D-6/6C
+line GtrR at=40 once step=2 . D-5+G-5+A#5+D-6/6C . D-5+G-5+A#5+D-6/62 . D-5+G-5+A#5+D-6/62 . D-5+G-5+A#5+D-6/5B
+line GtrR at=50 once step=2 . D#5+G-5+A#5+D#6/62 . D#5+G-5+A#5+D#6/62 . D#5+G-5+A#5+D#6/6C . D#5+G-5+A#5+D#6/52
+line GtrR at=60 once step=2 . C-5+F#5+A-5+D-6/62 . C-5+F#5+A-5+D-6/6C . C-5+F#5+A-5+D-6/62 . C-5+F#5+A-5+D-6/5B
+line GtrR at=70 once step=2 . D-5+G-5+A#5+D-6/6C . D-5+G-5+A#5+D-6/62
+line GtrR."Chop Length" at=00 once step=4 60ms 54ms 53ms 46ms 53ms 51ms 65ms 48ms 55ms 64ms 52ms 37ms 52ms 50ms 54ms 63ms
+line GtrR."Chop Length" at=40 once step=4 65ms 53ms 51ms 50ms 51ms 55ms 64ms 39ms 54ms 62ms 50ms 49ms 60ms 54ms
+line Piano at=00 once step=1 . . G-4+D-5+A#5/5E === . . G-4+D-5+A#5/68 === . . G-4+D-5+A#5/5E === . . G-4+D-5+A#5/5E ===
+line Piano at=10 once step=1 . . G-4+D-5+A#5/5E === . . G-4+D-5+A#5/5E === . . G-4+D-5+A#5/68 === . . G-4+D-5+A#5/57 ===
+line Piano at=20 once step=1 . . G-4+D#5+C-6/68 === . . G-4+D#5+C-6/5E === . . G-4+D#5+C-6/5E === . . G-4+D#5+C-6/5E ===
+line Piano at=30 once step=1 . . F#4+D-5+C-6/5E === . . F#4+D-5+C-6/5E === . . F#4+D-5+C-6/5E === . . F#4+D-5+C-6/68 ===
+line Piano at=40 once step=1 . . G-4+D-5+A#5/5E === . . G-4+D-5+A#5/5E === . . G-4+D-5+A#5/68 === . . G-4+D-5+A#5/57 ===
+line Piano at=50 once step=1 . . G-4+D#5+A#5/5E === . . G-4+D#5+A#5/68 === . . G-4+D#5+A#5/5E === . . G-4+D#5+A#5/5E ===
+line Piano at=60 once step=1 . . F#4+D-5+C-6/68 === . . F#4+D-5+C-6/5E === . . F#4+D-5+C-6/5E === . . F#4+D-5+C-6/57 ===
+line Piano at=70 once step=1 . . G-4+D-5+A#5/5E === . . G-4+D-5+A#5/68 ===
+line Sect.Articulation at=00 once step=2 Plain
+line Sect.Articulation at=10 once step=2 . . . . Scoop Plain
+line Sect.Articulation at=20 once step=2 . . . . Accent Plain
+line Sect.Articulation at=40 once step=2 Accent Plain
+line Sect.Articulation at=50 once step=2 . . . . Shake Plain
+line Sect.Articulation at=60 once step=2 Accent Plain
+line Sect.Articulation at=70 once step=2 . . Fall . . . . Plain
+@pattern_edit pattern="Tune D" op=feel amount=Upstroke seed=72 push=0 loose=2 rows=00-76 columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5"]
+@pattern_edit pattern="Tune D" op=feel amount=Upstroke seed=72 push=3 loose=2 rows=00-76 columns=["Kit:2"]
+@pattern_edit pattern="Tune D" op=feel amount=Upstroke seed=72 push=-4 loose=2 rows=77-7F accent=20 columns=["Kit:1", "Kit:2", "Kit:3", "Kit:4", "Kit:5"]
+@pattern_edit pattern="Tune D" op=feel amount=Upstroke seed=72 push=1 loose=2 columns=["Bass"]
+@pattern_edit pattern="Tune D" op=phrase amount=95-103% rows=00-3F columns=["Bass"]
+@pattern_edit pattern="Tune D" op=phrase amount=95-103% rows=40-7F columns=["Bass"]
+@pattern_edit pattern="Tune D" op=feel amount=Upstroke seed=72 push=3 loose=2 columns=["Organ"]
+@pattern_edit pattern="Tune D" op=feel amount=Upstroke seed=72 push=2 loose=2.5 columns=["Sect"]
+@pattern_edit pattern="Tune D" op=phrase amount=90-104% rows=00-0D columns=["Sect"]
+@pattern_edit pattern="Tune D" op=phrase amount=88-104% rows=0E-1F columns=["Sect"]
+@pattern_edit pattern="Tune D" op=phrase amount=92-104% rows=20-2F columns=["Sect"]
+@pattern_edit pattern="Tune D" op=phrase amount=90-102% rows=30-3D columns=["Sect"]
+@pattern_edit pattern="Tune D" op=phrase amount=92-104% rows=3E-4D columns=["Sect"]
+@pattern_edit pattern="Tune D" op=phrase amount=90-102% rows=4E-5F columns=["Sect"]
+@pattern_edit pattern="Tune D" op=phrase amount=92-102% rows=60-7B columns=["Sect"]
+@pattern_edit pattern="Tune D" op=feel amount=Upstroke seed=72 push=4 loose=2.5 columns=["Low"]
+@pattern_edit pattern="Tune D" op=phrase amount=92-104% rows=00-1F columns=["Low"]
+@pattern_edit pattern="Tune D" op=phrase amount=92-104% rows=20-3F columns=["Low"]
+@pattern_edit pattern="Tune D" op=phrase amount=92-104% rows=40-5F columns=["Low"]
+@pattern_edit pattern="Tune D" op=phrase amount=92-102% rows=60-7B columns=["Low"]
+@pattern_edit pattern="Tune D" op=feel amount=Upstroke seed=72 push=4 loose=4 columns=["Tenor"]
+@pattern_edit pattern="Tune D" op=phrase amount=90-104% rows=00-1F columns=["Tenor"]
+@pattern_edit pattern="Tune D" op=phrase amount=90-104% rows=20-3F columns=["Tenor"]
+@pattern_edit pattern="Tune D" op=phrase amount=90-104% rows=40-5F columns=["Tenor"]
+@pattern_edit pattern="Tune D" op=phrase amount=90-104% rows=60-7B columns=["Tenor"]
+@pattern_edit pattern="Tune D" op=feel amount=Upstroke seed=72 push=-3 loose=1.5 columns=["GtrL"]
+@pattern_edit pattern="Tune D" op=feel amount=Upstroke seed=72 push=-4 loose=2 columns=["GtrR"]
+@pattern_edit pattern="Tune D" op=spread amount=8 direction=up seed=72 columns=["Piano"]
+@pattern_edit pattern="Tune D" op=feel amount=Upstroke seed=72 push=-1 loose=1 columns=["Piano"]
+
+# ---- up (bars 81-88): B flat, F, G minor, E flat, the second time home by way of F. The highest tune, a crash every fourth bar and a
+# trombone and tenor that shout back in the gaps.
+@pattern_write pattern="Up" rows=128
+hits Kit:1 C-3 at=00 to=40 X...7...9...7...|9...7...9...7.6.|X...7...9.7.....|9...7...9...8...
+hits Kit:1 C-3 at=40 to=80 X...7...9..7....|9.7.....9...7...|X...8...9...7.7.|9...7...X.....X.
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=00 to=40 ....X..3....X...|....X.......X.32|.3..X..2....X..3|....X..3.2..X.88
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=40 to=80 ....X.......X..2|....X..2.3..X...|....X.3.....X.23|....X..8R.89X.X.
+hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=00 to=40 C...6.8.6.7.6.8.|7.8.6.7.6.8.6.7.|7.8.6.8.6.7.6.8.|7.8.6.7.7.8.....
+hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=40 to=80 A...6.8.6.8.6.7.|7.8.6.7.7.8.6.8.|B.8.B.7.B.8.B.7.|B.8.B...C.......
+hits Kit:5 B-3 H=D-4/68 h=C-4/54 M=B-3/66 L=G-3/6A F=F-3/70 P=G#3/62 at=00 to=40 ....P.......P...|....P.......P...|....P.......P...|....P.........MF
+hits Kit:5 B-3 H=D-4/68 h=C-4/54 M=B-3/66 L=G-3/6A F=F-3/70 P=G#3/62 at=40 to=80 ....P.......P...|....P.......P...|....P.......P...|....P......L..F.
+line Bass at=00 once step=2 A#2/78 . D-3/6A . F-3/72 . G-3/6A F-3/60
+line Bass at=10 once step=2 A-2/76 . C-3/6A . F-3/72 . D#3/6A
+line Bass at=20 once step=2 D-3/76 . G-2/6A . A#2/72 A#2/60 D-3/6A
+line Bass at=30 once step=2 D#3/78 . G-3/6C . A#3/72 . G-3/6A D#3/62
+line Bass at=40 once step=2 A#3/78 . F-3/6A . D-3/72 . A#2/6A
+line Bass at=50 once step=2 F-3/76 F-3/60 C-3/6A . A-2/72 . F-2/6C
+line Bass at=60 once step=2 G-2/78 . A#2/6C . D-3/72 . G-3/6C
+line Bass at=70 once step=2 D#3/78 . G-3/6E . F-3/78 . F-2/70 F#2/68
+line Organ at=00 once step=2 A#5+D-6+F-6/58 . . . ===
+line Organ at=10 once step=2 A-5+C-6+F-6/58 . . . ===
+line Organ at=20 once step=2 A#5+D-6+G-6/5A . . . ===
+line Organ at=30 once step=2 A#5+D-6+G-6/5A . . . . . ===
+line Organ at=40 once step=2 A#5+D-6+F-6/5C
+line Organ at=50 once step=2 A-5+C-6+F-6/5C . . . . . ===
+line Organ at=60 once step=2 A#5+D-6+G-6/60
+line Organ at=70 once step=2 A#5+D#6+G-6/62 . . . A-5+C-6+F-6/64 . ===
+line Sect at=00 once step=2 D-6/78 . D-6/66 F-6/7A . D-6/6A ===
+line Sect at=10 once step=2 C-6/76 . . A-5/66 C-6/70 . ===
+line Sect at=20 once step=2 A#5/72 . A#5/64 D-6/76 . A#5/68 ===
+line Sect at=30 once step=2 G-5/6C A#5/70 C-6/72 D-6/78 . . === D-6/68
+line Sect at=40 once step=2 F-6/7E . . D-6/6A F-6/76 . D-6/6A ===
+line Sect at=50 once step=2 D#6/78 . C-6/6A A-5/68 C-6/72 . === D-6/68
+line Sect at=60 once step=2 G-6/7F . . F-6/6E D-6/72 . A#5/6A ===
+line Sect at=70 once step=2 D#6/78 . D#6/6A G-6/7C F-6/7E . === D-6/72
+line Low at=00 once step=2 A#4/70 . A#4/62 D-5/70 . A#4/62 ===
+line Low at=10 once step=2 A-4/6E . . F-4/62 A-4/68 . ===
+line Low at=20 once step=2 G-4/6C . G-4/60 A#4/6E . G-4/64 ===
+line Low at=30 once step=2 D#4/68 G-4/68 G-4/6A A#4/70 . . === A#4/62
+line Low at=40 once step=2 D-5/74 . . A#4/64 D-5/6E . A#4/64 ===
+line Low at=50 once step=2 A-4/70 . A-4/64 F-4/62 A-4/6A . === A#4/62
+line Low at=60 once step=2 D-5/74 . . D-5/66 A#4/6A . G-4/64 ===
+line Low at=70 once step=2 G-4/70 . G-4/64 A#4/70 A-4/74 . === F#4/6A
+line Tenor at=00 once step=2 === . . . . . F-5/68 A#5/70
+line Tenor at=10 once step=2 === . . . . . F-5/68 A-5/70
+line Tenor at=20 once step=2 === . . . . . D-5/68 G-5/70
+line Tenor at=30 once step=2 ===
+line Tenor at=40 once step=2 A#5/6E . . F-5/60 A#5/68 . F-5/60 ===
+line Tenor at=50 once step=2 C-6/6C . A-5/60 F-5/5C A-5/66 . === A#5/60
+line Tenor at=60 once step=2 D-6/74 . . D-6/64 A#5/6A . G-5/62 ===
+line Tenor at=70 once step=2 A#5/6E . A#5/62 D#6/70 C-6/72 . === A-5/68
+line GtrL at=00 once step=2 . A#4+D-5+F-5/68 . A#4+D-5+F-5/72 . A#4+D-5+F-5/68 . A#4+D-5+F-5/61
+line GtrL at=10 once step=2 . A-4+C-5+F-5/72 . A-4+C-5+F-5/68 . A-4+C-5+F-5/68 . A-4+C-5+F-5/61
+line GtrL at=20 once step=2 . A#4+D-5+G-5/68 . A#4+D-5+G-5/68 . A#4+D-5+G-5/72 . A#4+D-5+G-5/68
+line GtrL at=30 once step=2 . A#4+D#5+G-5/68 . A#4+D#5+G-5/72 . A#4+D#5+G-5/68 . A#4+D#5+G-5/61
+line GtrL at=40 once step=2 . A#4+D-5+F-5/72 . A#4+D-5+F-5/68 . A#4+D-5+F-5/68 . A#4+D-5+F-5/68
+line GtrL at=50 once step=2 . A-4+C-5+F-5/68 . A-4+C-5+F-5/68 . A-4+C-5+F-5/72 . A-4+C-5+F-5/61
+line GtrL at=60 once step=2 . A#4+D-5+G-5/68 . A#4+D-5+G-5/72 . A#4+D-5+G-5/68 . A#4+D-5+G-5/68
+line GtrL at=70 once step=2 . A#4+D#5+G-5/68 . A#4+D#5+G-5/68 . A-4+C-5+F-5/72
+line GtrL."Chop Length" at=00 once step=4 59ms 76ms 62ms 54ms 74ms 60ms 65ms 57ms 65ms 63ms 73ms 59ms 61ms 71ms 64ms 56ms
+line GtrL."Chop Length" at=40 once step=4 76ms 62ms 60ms 65ms 60ms 65ms 75ms 55ms 63ms 73ms 59ms 64ms 59ms 64ms 74ms
+line GtrR at=00 once step=2 . D-5+F-5+A#5+D-6/66 . D-5+F-5+A#5+D-6/66 . D-5+F-5+A#5+D-6/70 . D-5+F-5+A#5+D-6/5F
+line GtrR at=10 once step=2 . C-5+F-5+A-5+C-6/66 . C-5+F-5+A-5+C-6/70 . C-5+F-5+A-5+C-6/66 . C-5+F-5+A-5+C-6/66
+line GtrR at=20 once step=2 . D-5+G-5+A#5+D-6/70 . D-5+G-5+A#5+D-6/66 . D-5+G-5+A#5+D-6/66 . D-5+G-5+A#5+D-6/5F
+line GtrR at=30 once step=2 . D#5+G-5+A#5+D#6/66 . D#5+G-5+A#5+D#6/66 . D#5+G-5+A#5+D#6/70 . D#5+G-5+A#5+D#6/66
+line GtrR at=40 once step=2 . D-5+F-5+A#5+D-6/66 . D-5+F-5+A#5+D-6/70 . D-5+F-5+A#5+D-6/66 . D-5+F-5+A#5+D-6/5F
+line GtrR at=50 once step=2 . C-5+F-5+A-5+C-6/70 . C-5+F-5+A-5+C-6/66 . C-5+F-5+A-5+C-6/66 . C-5+F-5+A-5+C-6/5F
+line GtrR at=60 once step=2 . D-5+G-5+A#5+D-6/66 . D-5+G-5+A#5+D-6/66 . D-5+G-5+A#5+D-6/70 . D-5+G-5+A#5+D-6/66
+line GtrR at=70 once step=2 . D#5+G-5+A#5+D#6/66 . D#5+G-5+A#5+D#6/70 . C-5+F-5+A-5+C-6/70
+line GtrR."Chop Length" at=00 once step=4 50ms 54ms 63ms 46ms 53ms 61ms 55ms 54ms 65ms 54ms 52ms 45ms 52ms 50ms 65ms 53ms
+line GtrR."Chop Length" at=40 once step=4 54ms 63ms 51ms 50ms 61ms 55ms 54ms 47ms 54ms 52ms 60ms 54ms 50ms 65ms 63ms
+line Piano at=00 once step=1 . . F-4+D-5+A#5/6C === . . F-4+D-5+A#5/62 === . . F-4+D-5+A#5/62 === . . F-4+D-5+A#5/62 ===
+line Piano at=10 once step=1 . . F-4+C-5+A-5/62 === . . F-4+C-5+A-5/62 === . . F-4+C-5+A-5/6C === . . F-4+C-5+A-5/62 ===
+line Piano at=20 once step=1 . . G-4+D-5+A#5/62 === . . G-4+D-5+A#5/6C === . . G-4+D-5+A#5/62 === . . G-4+D-5+A#5/5B ===
+line Piano at=30 once step=1 . . G-4+D#5+A#5/62 === . . G-4+D#5+A#5/62 === . . G-4+D#5+A#5/6C === . . G-4+D#5+A#5/62 ===
+line Piano at=40 once step=1 . . F-4+D-5+A#5/62 === F-4+D-5+A#5/62 === F-4+D-5+A#5/62 === . . F-4+D-5+A#5/6C === . . F-4+D-5+A#5/62 ===
+line Piano at=50 once step=1 . . F-4+C-5+A-5/62 === . . F-4+C-5+A-5/6C === . . F-4+C-5+A-5/62 === . . F-4+C-5+A-5/5B ===
+line Piano at=60 once step=1 . . G-4+D-5+A#5/6C === . . G-4+D-5+A#5/62 === . . G-4+D-5+A#5/62 === G-4+D-5+A#5/62 === G-4+D-5+A#5/62 ===
+line Piano at=70 once step=1 . . G-4+D#5+A#5/62 === . . G-4+D#5+A#5/62 === . . F-4+C-5+A-5/6C ===
+line Sect.Articulation at=00 once step=2 Accent Plain
+line Sect.Articulation at=30 once step=2 . . . Shake . . . Plain
+line Sect.Articulation at=40 once step=2 Accent Plain
+line Sect.Articulation at=60 once step=2 Shake . . Plain
+line Sect.Articulation at=70 once step=2 . . . . Accent Plain
+@pattern_edit pattern="Up" op=feel amount=Upstroke seed=81 push=0 loose=2 rows=00-76 columns=["Kit:1", "Kit:4", "Kit:5"]
+@pattern_edit pattern="Up" op=feel amount=Upstroke seed=81 push=3 loose=2 rows=00-76 columns=["Kit:2"]
+@pattern_edit pattern="Up" op=feel amount=Upstroke seed=81 push=-4 loose=2 rows=77-7F accent=20 columns=["Kit:1", "Kit:2", "Kit:4", "Kit:5"]
+@pattern_edit pattern="Up" op=feel amount=Upstroke seed=81 push=1 loose=2 columns=["Bass"]
+@pattern_edit pattern="Up" op=phrase amount=96-102% rows=00-3F columns=["Bass"]
+@pattern_edit pattern="Up" op=phrase amount=96-102% rows=40-7F columns=["Bass"]
+@pattern_edit pattern="Up" op=feel amount=Upstroke seed=81 push=3 loose=2 columns=["Organ"]
+@pattern_edit pattern="Up" op=feel amount=Upstroke seed=81 push=2 loose=2.5 columns=["Sect"]
+@pattern_edit pattern="Up" op=phrase amount=94-103% rows=00-0B columns=["Sect"]
+@pattern_edit pattern="Up" op=phrase amount=92-103% rows=10-19 columns=["Sect"]
+@pattern_edit pattern="Up" op=phrase amount=94-103% rows=20-2B columns=["Sect"]
+@pattern_edit pattern="Up" op=phrase amount=90-103% rows=30-3B columns=["Sect"]
+@pattern_edit pattern="Up" op=feel amount=Upstroke seed=81 push=4 loose=2.5 columns=["Low"]
+@pattern_edit pattern="Up" op=feel amount=Upstroke seed=81 push=4 loose=4 columns=["Tenor"]
+@pattern_edit pattern="Up" op=feel amount=Upstroke seed=81 push=-3 loose=1.5 columns=["GtrL"]
+@pattern_edit pattern="Up" op=feel amount=Upstroke seed=81 push=-4 loose=2 columns=["GtrR"]
+@pattern_edit pattern="Up" op=spread amount=8 direction=up seed=81 columns=["Piano"]
+@pattern_edit pattern="Up" op=feel amount=Upstroke seed=81 push=-1 loose=1 columns=["Piano"]
+
+# ---- the tag (bars 89-96): the last line of the tune, then once more; the drummer and the horns pass the last two bars between them,
+# faster and faster, and all fall on the "and" of two.
+@pattern_write pattern="Tag" rows=128
+hits Kit:1 C-3 at=00 to=40 X...6...9...6...|9...6...9.......|X...6...9...7...|X.......8.......
+hits Kit:1 C-3 at=40 to=80 X...7...9...7...|9...7...X.......|X...............|X.....X.........
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=00 to=40 ....X..2....X...|....X..3....X.2.|....X.......X..3|....X..28.7.F.8.
+hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=40 to=80 ....X..3....X...|....X.......X.89|..788.F.....9988|..79..X.........
+hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=00 to=40 O.7.6.O.6.O.6.O.|6.O.6.O.6.7.6.O.|6.O.6.O.6.O.6.O.|6.O.6...........
+hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=40 to=80 O.O.6.O.6.O.6.O.|6.O.6.O.6.O.....|................|................
+hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=00 to=40 C...............|................|................|A...............
+hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=40 to=80 C...............|........A.......|................|......C...K.....
+hits Kit:5 B-3 H=D-4/68 h=C-4/54 M=B-3/66 L=G-3/6A F=F-3/70 P=G#3/62 at=00 to=40 ................|................|................|...........M...L
+hits Kit:5 B-3 H=D-4/68 h=C-4/54 M=B-3/66 L=G-3/6A F=F-3/70 P=G#3/62 at=40 to=80 ................|................|.......L........|................
+line Bass at=00 once step=2 G-2/76 . A#2/68 . D-3/70 . G-3/68
+line Bass at=10 once step=2 D#3/74 . G-3/68 . A#3/70 . G-3/66 D#3/5E
+line Bass at=20 once step=2 D-3/74 . F#3/68 . A-3/70 . D-3/66
+line Bass at=30 once step=2 G-2/76 . A#2/68 . D-3/70 . ===
+line Bass at=40 once step=2 D#3/76 . A#2/68 . D#3/72 . G-3/6A
+line Bass at=50 once step=2 D-3/76 . C-3/6A . A-2/74 . F#2/70
+line Bass at=60 once step=2 G-2/78 === . . G-2/74 A#2/6C ===
+line Bass at=70 once step=2 D-3/74 === . G-2/7C . ===
+line Organ at=00 once step=2 === . . . . A#5+D-6+G-6/5C ===
+line Organ at=20 once step=2 . . . . . A-5+C-6+F#6/5E ===
+line Organ at=30 once step=2 . . A#5+D-6+G-6/5C . . ===
+line Organ at=40 once step=2 G-5+A#5/60
+line Organ at=50 once step=2 F#5+A-5+D-6/60
+line Organ at=60 once step=2 ===
+line Organ at=70 once step=2 . . . A#5+E-6+G-6/64 . ===
+line Sect at=00 once step=2 D-6/78 . . C-6/68 A#5/6E . === A#5/64
+line Sect at=10 once step=2 D#6/78 . D-6/6A D#6/6E G-6/7E . F-6/6C ===
+line Sect at=20 once step=2 F#6/7A . D-6/6A C-6/66 A-5/6C C-6/68 D-6/70 C-6/66
+line Sect at=30 once step=2 A#5/6E A-5/64 G-5/74 . . === . A#5/66
+line Sect at=40 once step=2 D#6/7A . D-6/6C D#6/70 G-6/7E . F-6/70 ===
+line Sect at=50 once step=2 F#6/7C . D-6/6C C-6/68 A-5/70 . F#5/6A ===
+line Sect at=60 once step=2 G-5+A#5+D-6/76 === . . G-5+A#5+D-6/72 A#5+D-6+F-6/78 ===
+line Sect at=70 once step=2 F#5+C-6+D-6/7A === . G-5+A#5+E-6/7F . ===
+line Low at=00 once step=2 D-5/6E . . C-5/60 A#4/66 . === A#4/5C
+line Low at=10 once step=2 D#5/6E . D-5/62 D#5/66 A#4/74 . A#4/64 ===
+line Low at=20 once step=2 D-5/70 . A-4/62 F#4/5E D-4/64 F#4/60 A-4/68 F#4/5E
+line Low at=30 once step=2 G-4/66 F#4/5C G-4/6A . . === . G-4/5E
+line Low at=40 once step=2 G-4/70 . A#4/64 G-4/66 A#4/74 . A#4/68 ===
+line Low at=50 once step=2 A-4/72 . F#4/64 F#4/60 D-4/68 . D-4/64 ===
+line Low at=60 once step=2 G-4/70 === . . G-4/6C G-4/72 ===
+line Low at=70 once step=2 D-4/72 === . G-4/78 . ===
+line Tenor at=00 once step=2 A#5/6C . . A-5/5C G-5/64 . === G-5/5A
+line Tenor at=10 once step=2 C-6/6C . A#5/60 C-6/64 D#6/72 . D-6/62 ===
+line Tenor at=20 once step=2 D-6/6E . A-5/60 A-5/5C F#5/62 A-5/5E F#5/66 A-5/5C
+line Tenor at=30 once step=2 G-5/64 D-5/5A D-5/68 . . === . G-5/5C
+line Tenor at=40 once step=2 A#5/6E . A#5/62 A#5/64 D#6/74 . D-6/66 ===
+line Tenor at=50 once step=2 D-6/70 . A-5/62 F#5/5E F#5/66 . D-5/60 ===
+line Tenor at=60 once step=2 D-5/68 === . . D-5/64 F-5/6C ===
+line Tenor at=70 once step=2 F#5/6C === . D-5/72 . ===
+line GtrL at=00 once step=2 . A#4+D-5+G-5/68 . A#4+D-5+G-5/72 . A#4+D-5+G-5/68 . A#4+D-5+G-5/61
+line GtrL at=10 once step=2 . A#4+D#5+G-5/72 . A#4+D#5+G-5/68 . A#4+D#5+G-5/68 . A#4+D#5+G-5/61
+line GtrL at=20 once step=2 . C-5+D-5+F#5/68 . C-5+D-5+F#5/68 . C-5+D-5+F#5/72 . C-5+D-5+F#5/61
+line GtrL at=30 once step=2 . A#4+D-5+G-5/68 . A#4+D-5+G-5/72
+line GtrL at=40 once step=2 . A#4+D#5+G-5/72 . A#4+D#5+G-5/68 . A#4+D#5+G-5/68 . A#4+D#5+G-5/61
+line GtrL at=50 once step=2 . C-5+D-5+F#5/68 . C-5+D-5+F#5/68 . C-5+D-5+F#5/72
+line GtrL at=70 once step=2 . . . A#4+E-5+G-5/72
+line GtrL."Chop Length" at=00 once step=4 59ms 76ms 62ms 54ms 74ms 60ms 65ms 57ms 65ms 63ms 73ms 53ms 61ms 71ms
+line GtrL."Chop Length" at=40 once step=4 76ms 62ms 60ms 59ms 60ms 65ms 75ms . . . . . . 76ms
+line GtrR at=00 once step=2 . D-5+G-5+A#5+D-6/66 . D-5+G-5+A#5+D-6/66 . D-5+G-5+A#5+D-6/70 . D-5+G-5+A#5+D-6/5F
+line GtrR at=10 once step=2 . D#5+G-5+A#5+D#6/66 . D#5+G-5+A#5+D#6/70 . D#5+G-5+A#5+D#6/66 . D#5+G-5+A#5+D#6/5F
+line GtrR at=20 once step=2 . C-5+F#5+A-5+D-6/70 . C-5+F#5+A-5+D-6/66 . C-5+F#5+A-5+D-6/66 . C-5+F#5+A-5+D-6/5F
+line GtrR at=30 once step=2 . D-5+G-5+A#5+D-6/66 . D-5+G-5+A#5+D-6/70
+line GtrR at=40 once step=2 . D#5+G-5+A#5+D#6/66 . D#5+G-5+A#5+D#6/66 . D#5+G-5+A#5+D#6/70 . D#5+G-5+A#5+D#6/5F
+line GtrR at=50 once step=2 . C-5+F#5+A-5+D-6/66 . C-5+F#5+A-5+D-6/70 . C-5+F#5+A-5+D-6/66
+line GtrR at=70 once step=2 . . . D-5+G-5+A#5+E-6/70
+line GtrR."Chop Length" at=00 once step=4 50ms 54ms 63ms 46ms 53ms 61ms 55ms 48ms 65ms 54ms 52ms 45ms 52ms 60ms
+line GtrR."Chop Length" at=40 once step=4 54ms 53ms 61ms 50ms 51ms 65ms 54ms . . . . . . 65ms
+line Piano at=00 once step=1 . . G-4+D-5+A#5/64 === . . G-4+D-5+A#5/6E === . . G-4+D-5+A#5/64 === . . G-4+D-5+A#5/5D ===
+line Piano at=10 once step=1 . . G-4+D#5+A#5/64 === . . G-4+D#5+A#5/64 === . . G-4+D#5+A#5/6E === . . G-4+D#5+A#5/5D ===
+line Piano at=20 once step=1 . . F#4+D-5+C-6/64 === . . F#4+D-5+C-6/6E === . . F#4+D-5+C-6/64 === . . F#4+D-5+C-6/64 ===
+line Piano at=30 once step=1 . . G-4+D-5+A#5/6E === . . G-4+D-5+A#5/64 ===
+line Piano at=40 once step=1 . . G-4+D#5+A#5/64 === . . G-4+D#5+A#5/64 === . . G-4+D#5+A#5/6E === . . G-4+D#5+A#5/5D ===
+line Piano at=50 once step=1 . . F#4+D-5+C-6/64 === . . F#4+D-5+C-6/6E === . . F#4+D-5+C-6/64 ===
+line Piano at=70 once step=1 . . . . . . G-4+E-5+A#5/6E ===
+line Sect.Voicing at=00 once step=16 Octaves . . . . . Divide
+line Sect.Articulation at=00 once step=2 Accent Plain
+line Sect.Articulation at=10 once step=2 . . . . Accent Plain
+line Sect.Articulation at=20 once step=2 Accent Plain
+line Sect.Articulation at=30 once step=2 . . Fall . . . . Plain
+line Sect.Articulation at=40 once step=2 . . . . Shake Plain
+line Sect.Articulation at=50 once step=2 Accent Plain
+line Sect.Articulation at=60 once step=2 Accent
+@pattern_edit pattern="Tag" op=feel amount=Upstroke seed=91 push=0 loose=2 rows=00-5F columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5"]
+@pattern_edit pattern="Tag" op=feel amount=Upstroke seed=91 push=3 loose=2 rows=00-5F columns=["Kit:2"]
+@pattern_edit pattern="Tag" op=feel amount=Upstroke seed=91 push=-4 loose=2 rows=60-7F accent=20 columns=["Kit:1", "Kit:2", "Kit:3", "Kit:4", "Kit:5"]
+@pattern_edit pattern="Tag" op=feel amount=Upstroke seed=91 push=1 loose=2 columns=["Bass"]
+@pattern_edit pattern="Tag" op=phrase amount=96-102% rows=00-3F columns=["Bass"]
+@pattern_edit pattern="Tag" op=feel amount=Upstroke seed=91 push=3 loose=2 columns=["Organ"]
+@pattern_edit pattern="Tag" op=feel amount=Upstroke seed=91 push=2 loose=2.5 columns=["Sect"]
+@pattern_edit pattern="Tag" op=phrase amount=94-102% rows=00-0B columns=["Sect"]
+@pattern_edit pattern="Tag" op=phrase amount=94-102% rows=10-1F columns=["Sect"]
+@pattern_edit pattern="Tag" op=phrase amount=94-102% rows=20-35 columns=["Sect"]
+@pattern_edit pattern="Tag" op=feel amount=Upstroke seed=91 push=4 loose=2.5 columns=["Low"]
+@pattern_edit pattern="Tag" op=feel amount=Upstroke seed=91 push=4 loose=4 columns=["Tenor"]
+@pattern_edit pattern="Tag" op=feel amount=Upstroke seed=91 push=-3 loose=1.5 columns=["GtrL"]
+@pattern_edit pattern="Tag" op=feel amount=Upstroke seed=91 push=-4 loose=2 columns=["GtrR"]
+@pattern_edit pattern="Tag" op=spread amount=8 direction=up seed=91 columns=["Piano"]
+@pattern_edit pattern="Tag" op=feel amount=Upstroke seed=91 push=-1 loose=1 columns=["Piano"]
+
+# ---- the song ----------------------------------------------------------------------------------------
+@sequence_write mode=all
+lane Band: "In", "Tune A", "Tune B", "Verse A", "Verse B", "Drums and Bass", "Trombone", "Tenor", "Climb", "Tune C", "Tune D", "Up", "Tag"
+
+# ---- drawn over time -----------------------------------------------------------------------------------
+# The band leans forward a little as the evening goes on, as bands do.
+@automation_write target=Master.Tempo points="b1=145.4 hold b21=145 hold b37=144.6 b45=145.4 hold b53=145.8 b61=146.2 b65=147.2 hold b81=147.8 hold b89=147.4 hold"
+# The hat foot: tight in the verse, looser in the tunes, open for the last one.
+@automation_write target="Kit.Hat Foot" points="b1=6% hold b21=4% hold b29=8% hold b37=2% hold b45=5% hold b53=8% b61=18% b65=12% hold b73=20% hold b81=26% hold b89=14% hold"
+# The organ sings in the verse and sits back when the horns have the tune.
+@automation_write target="Organ -> Rhythm" points="b1=-10dB hold b21=-2dB hold b29=-5dB hold b37=-10dB hold b61=-9dB hold b65=-10dB hold"
+# Open hats in eighths fill the top of the room, so the last tune holds them back a little.
+@automation_write target="Kit.Hats Level" points="b1=-4dB hold b73=-7dB hold b81=-4dB hold b89=-6.5dB hold"
+@automation_write target="Kit.Cymbals Level" points="b1=-3dB hold b81=-4.5dB hold"
+# The drummer plays the verse and the empty bars softly; the microphones are opened a little for them.
+@automation_write target="Kit -> Drums" points="b1=0dB hold b21=3dB hold b29=1.5dB hold b37=2.5dB b45=1dB hold b61=0dB hold"
+# The tenor steps up for the pick-ups and the solo, and back into the section behind the tune.
+@automation_write target="Tenor -> Brass" points="b1=0dB hold b5=-5dB hold b53=0.5dB hold b61=0dB hold b65=-5dB hold b81=-4dB hold"
+# In the climb the horns begin as a breath and end as a shout.
+@automation_write target=Sect.Breath points="b1=100% hold b61=42% b64=100% hold"
+@automation_write target=Low.Breath points="b1=100% hold b61=42% b64=100% hold"
+
+@render file=second-bus-home.wav tail=3 overwrite=true
