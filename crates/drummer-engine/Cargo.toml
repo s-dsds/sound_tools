@@ -1,0 +1,17 @@
+[package]
+name = "drummer-engine"
+description = "Drummer without the plugin: an acoustic kit whose pieces keep ringing, two hands, two feet, six microphones and a room. Renders offline."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+amp-kit = { path = "../amp-kit" }
+drum-synth = { path = "../drum-synth" }
+dsp-kit = { path = "../dsp-kit" }
+serde_json = { workspace = true }
+
+[[example]]
+name = "drummer-levels"
+path = "examples/levels.rs"
