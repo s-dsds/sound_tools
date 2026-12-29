@@ -22,7 +22,7 @@
 # ---- The end of the chain, the rooms and the holes for the kick ----------------------------------------------------------
 
 @machine_add
-End type=Finish sound="Hard Dance" "High Lift"=0dB "Mid Lift"=1dB Ceiling=-1.3dB to=Master
+End type=Finish sound="Hard Dance" "Bands On"=Off Ceiling=-1.3dB to=Master
 Brake type=Glitch to=End
 Desk type=Strip to=Brake
 Kicks type=Strip "Low Freq"=100Hz "Low Gain"=2.5dB "Low Width"=1.2oct to="Desk gain=-2dB"
@@ -30,7 +30,7 @@ BassRoom type=Duck sound="Neuro Bass" to="Desk gain=0dB"
 SnareRoom type=Duck sound="Snare Makes Room" to=BassRoom
 Jaw type=Strip High-pass="24 dB" "High-pass Freq"=95Hz "High Freq"=4000Hz "High Gain"=-5dB to="SnareRoom gain=-5dB"
 MusicRoom type=Duck sound="Hard Dance Pump" to="Desk gain=0dB"
-Haze type=Strip High-pass="24 dB" "High-pass Freq"=170Hz "Low Mid Freq"=630Hz "Low Mid Gain"=-3.5dB "Low Mid Width"=1.2oct Low-pass="24 dB" "Low-pass Freq"=20000Hz to=MusicRoom
+Haze type=Strip High-pass="24 dB" "High-pass Freq"=170Hz "Low Mid Freq"=630Hz "Low Mid Gain"=-3.5dB "Low Mid Width"=1.2oct Low-pass="24 dB" "Low-pass Freq"=20000Hz Width=130% to=MusicRoom
 Short type=Space sound="Bright Short Room (Send)" "Low Cut"=250Hz to="Desk gain=3dB"
 Plate type=Space sound="Pre-delayed Sixteenth (Send)" to=MusicRoom
 Hall type=Space sound="Deep Drop (Send)" to="Desk gain=0dB"
@@ -591,8 +591,9 @@ line Wash step=16 once C-5
 @pattern_edit pattern="Quick Tune Up" op=transpose amount=+2
 # A held note goes on into the next pattern of the lane, so this one lets go by itself.
 @pattern_write pattern="Quick Tune Up"
-row: Lead | High | Quick
-3D: === | === | ===
+row: Lead | High | Quick | Wide
+3D: === | === | === | .
+3F: | | | ===
 @pattern_write pattern="Quick Kicks Up" rows=64
 hits BounceHits A=A-2/7F C=G-2/7F to=1C  A...A...A...A...|A...A...A...
 hits ClimberHits A=A-2/7F at=1C to=1D A
@@ -621,6 +622,8 @@ row: Lead | High | Wide | Quick
 line Lead step=2 at=20  D-6/7F*3 B-5/7F*3 D-6/7F*2 | E-6/7F*2 D-6/7F*2 B-5/7F*2 G#5/7F*2
 line High step=2 at=20  G-6/7F*3 D-6/7F*3 G-6/7F*2 | G#6/7F*2 E-6/7F*2 D-6/7F*2 B-5/7F*2
 line Siren step=32 at=20 once A-5/7F
+row: Siren | Digger | Lead | High
+3F: === | === | === | ===
 hits Kit:3  C=C#4/7F at=00 to=01 C
 
 # ---- The end: it falls, dust, the little tune, three beeps, and one more ------------------------------------------------------------------------------------
@@ -706,7 +709,7 @@ MusicRoom Wait=60ms Threshold=-48dB "Listen Low"=1000Hz "Listen High"=8000Hz "Hi
 BassRoom Wait=60ms Threshold=-48dB "Listen Low"=1000Hz "Listen High"=8000Hz
 
 # How hard the end of the chain is pushed: little in the quiet parts.
-@automation_write target=End.Drive points="b1=0dB hold b9=0dB b16=2dB hold b17=5.5dB hold b33=0dB hold b37=0dB b40=1dB hold b41=6.6dB hold b57=1dB b64=2.5dB hold b65=4.2dB hold b73=4.4dB hold b81=1dB b84=2.5dB hold b85=5.1dB hold b93=4.9dB hold b101=4.8dB hold b115=2.5dB hold b117=4dB hold b119=0dB hold b121=4dB hold"
+@automation_write target=End.Drive points="b1=0dB hold b9=0dB b16=2dB hold b17=5.2dB hold b33=0dB hold b37=0dB b40=1dB hold b41=6dB hold b57=1dB b64=2.5dB hold b65=3dB hold b73=3.1dB hold b81=1dB b84=2.5dB hold b85=3.4dB hold b93=3.1dB hold b101=3.5dB hold b115=2.5dB hold b117=4dB hold b119=0dB hold b121=4dB hold"
 
 # The sub only hums where no kick needs it to be heard.
 @automation_write target="Under -> BassRoom" points="b1=-26dB hold b5=-26dB b9=-16dB hold b17=-3dB hold b33=-15dB hold b41=-3dB hold"
