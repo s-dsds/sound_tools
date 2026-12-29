@@ -283,7 +283,7 @@ impl Editor {
                 ui.p.rrect(Rect::new(bar.x, bar.y, bar.w * full, bar.h), 3.0, if !is_gain && db > 0.0 { t.danger } else { color });
             }
             self.hover(ui, whole, match label {
-                "KEY" => "What comes in at the Key input: peaks from -60 to 0 dB. Empty: there is no cable.",
+                "KEY" => "What comes in at the Key input: peaks from -60 to 0 dB. Empty: there is no cable. Notes need none.",
                 "IN" | "OUT" => "Peaks from -60 to 0 dB.",
                 _ => "How far the band is open now.",
             });

@@ -1,5 +1,7 @@
 //! Makes room for the kick, the same every time: a stereo effect that turns its input down along a drawn curve
-//! whenever a drum begins in a second input (the key), or on the beat of the song.
+//! whenever a drum begins in a second input (the key), on the beat of the song, or at every note it is played.
+//!
+//! Notes are the certain way: a distorted kick whose tail runs into the next one hides that from any ear.
 //!
 //! It answers where a hit *begins*, not how loud or how long it is: as long as a hit is over the threshold,
 //! every duck has the same shape. Two bands go down by different amounts and come back in their own time.

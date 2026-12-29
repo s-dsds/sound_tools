@@ -52,9 +52,8 @@ impl<'a> PluginAudioProcessor<'a, Shared<'a>, MainThread<'a>> for Processor<'a> 
         let [left, right] = stereo_in_place(&mut audio, &mut self.spare)?;
         let [key_left, key_right] = &self.key;
         let core = self.core;
-        let duck = &mut self.duck;
         let sample_rate = self.sample_rate;
-        let mut play = |from: usize, to: usize, transport: &HostTransport| {
+        let mut play = |duck: &mut Duck, from: usize, to: usize, transport: &HostTransport| {
             if from < to {
                 duck.set(&params::settings(&core.params));
                 let key = (heard > 0).then(|| [key_left, key_right].map(|k| &k[from.min(heard)..to.min(heard)]));
@@ -66,19 +65,27 @@ impl<'a> PluginAudioProcessor<'a, Shared<'a>, MainThread<'a>> for Processor<'a> 
         let mut done = 0;
         for batch in events.input.batch() {
             let until = batch.first_sample().clamp(done, frames);
-            play(done, until, &self.transport);
+            play(&mut self.duck, done, until, &self.transport);
             done = until;
             for event in batch.events() {
                 match event.as_core_event() {
                     Some(CoreEventSpace::ParamValue(e)) => {
                         core.params.apply_value(e);
                     }
+                    // Any key, and only its beginning: a duck has its own length.
+                    Some(CoreEventSpace::NoteOn(e)) => self.duck.note(e.velocity()),
+                    Some(CoreEventSpace::Midi(e)) => {
+                        let [status, _, velocity] = e.data();
+                        if status & 0xf0 == 0x90 && velocity > 0 {
+                            self.duck.note(f64::from(velocity & 0x7f) / 127.0);
+                        }
+                    }
                     Some(CoreEventSpace::Transport(e)) => self.transport.read(e, until),
                     _ => {}
                 }
             }
         }
-        play(done, frames, &self.transport);
+        play(&mut self.duck, done, frames, &self.transport);
         core.edits.drain_into(&core.params, events.output, 0);
         core.telemetry.store(self.duck.telemetry());
         Ok(ProcessStatus::Continue)
