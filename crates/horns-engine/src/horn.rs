@@ -47,6 +47,8 @@ struct Drive {
     form: f64,
     /// Brass: where the mouthpiece rings. Reed: where the open holes begin to let through.
     ring: f64,
+    /// Reed: how far a crest runs ahead.
+    steep: f64,
 }
 
 impl Drive {
@@ -54,7 +56,7 @@ impl Drive {
         for (a, b) in [
             (&mut self.mouth, other.mouth), (&mut self.period, other.period), (&mut self.spring, other.spring),
             (&mut self.open, other.open), (&mut self.shade, other.shade), (&mut self.form, other.form),
-            (&mut self.ring, other.ring),
+            (&mut self.ring, other.ring), (&mut self.steep, other.steep),
         ] {
             *a = f(*a, b);
         }
@@ -80,6 +82,16 @@ impl Horn {
         horn
     }
 
+    /// Becomes another instrument of the same kind: brass stays brass.
+    pub fn become_one(&mut self, what: &'static Instrument) {
+        match (&mut self.pipe, &what.body) {
+            (Pipe::Brass(_, lips), Body::Brass { lips: new, .. }) => *lips = *new,
+            (Pipe::Reed(reed), Body::Reed { cone, .. }) => reed.fit(cone, self.rate),
+            _ => return,
+        }
+        self.what = what;
+    }
+
     /// Still air.
     pub fn reset(&mut self) {
         match &mut self.pipe {
@@ -94,6 +106,13 @@ impl Horn {
         match &mut self.pipe {
             Pipe::Brass(b, _) => b.tongue(),
             Pipe::Reed(r) => r.tongue(),
+        }
+    }
+
+    /// The tongue lets go of lips that were pressed together: they start to swing at once.
+    pub fn push(&mut self, push: f64) {
+        if let Pipe::Brass(brass, _) = &mut self.pipe {
+            brass.push(push * self.now.spring);
         }
     }
 
@@ -113,22 +132,24 @@ impl Horn {
                 shade: what.gentle.at(breath),
                 form: steep * rate,
                 ring: TAU * (tube.cup_hz.powi(8) + (CLEAR * hz).powi(8)).powf(0.125) / rate,
+                steep: 0.0,
             },
-            Body::Reed { cone, tip_hz, most, open, reed_hz, walls_hz } => {
+            Body::Reed { cone, tip_hz, most, open, reed_hz, walls_hz, shift, steep } => {
                 // Low notes lose more on their way through all that tube.
-                let walls = walls_hz.at(breath) * (hz / 208.0).powf(0.7);
+                let walls = walls_hz.at(breath) * (hz / (208.0 * (shift / 12.0).exp2())).powf(0.7);
                 // Open holes and walls hold the wave up on its way; the rest of the way is shorter
                 // by that much. (What then is still missing is in the tuning table.)
                 let holes = (cone.holes_hz.powi(4) + (HOLES * hz).powi(4)).sqrt().sqrt();
                 let held = ((hz / holes).atan() + (hz / walls).atan()) / (TAU * hz) * rate;
                 Drive {
-                    mouth: what.mouth.at(breath).max(least(pitch)) * press,
+                    mouth: what.mouth.at(breath).max(least(pitch - shift)) * press,
                     period: period(1.0) - held,
                     spring: TAU * reed_hz.at(breath) / rate,
                     open: open.at(breath),
                     shade: 1.0 - (-TAU * walls / rate).exp(),
                     form: tip_share(hz, *tip_hz, *most),
                     ring: 1.0 - (-TAU * holes / rate).exp(),
+                    steep: steep.or_none(breath) * rate,
                 }
             }
         }
@@ -163,7 +184,7 @@ impl Horn {
             }
             Pipe::Reed(reed) => {
                 let (spring, holes, walls) = (d.spring, d.ring, d.shade);
-                reed.tick(&Puff { mouth: d.mouth, period: d.period, tip: d.form, open: d.open, reed: spring, holes, walls, air })
+                reed.tick(&Puff { mouth: d.mouth, period: d.period, tip: d.form, open: d.open, reed: spring, holes, walls, air, steep: d.steep })
             }
         }
     }

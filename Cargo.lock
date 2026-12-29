@@ -1432,6 +1432,28 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 
 [[package]]
+name = "space"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-plugin",
+ "dsp-kit",
+ "plugin-host",
+ "plugin-kit",
+ "serde",
+ "serde_json",
+ "space-engine",
+ "ui-kit",
+]
+
+[[package]]
+name = "space-engine"
+version = "0.1.0"
+dependencies = [
+ "dsp-kit",
+]
+
+[[package]]
 name = "strength_reduce"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
