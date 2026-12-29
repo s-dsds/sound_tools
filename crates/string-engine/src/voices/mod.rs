@@ -209,6 +209,7 @@ impl Voices {
     fn apply(&mut self) {
         for rig in &mut self.rigs {
             rig.set_sympathy(self.setup.sympathy);
+            rig.set_clank(self.setup.clank);
             for i in 0..rig.strings() {
                 rig.string(i).set(&self.setup.string);
             }
