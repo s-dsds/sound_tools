@@ -51,7 +51,7 @@ pub static TABLE: [Param; COUNT] = [
     percent(10, "Strings", "size", "Size", 0.0, "0 %: an upright. 100 %: a small grand, with longer strings, a bigger board and more bass. Counts from the next note."),
     percent(11, "Hammers", "hammer", "Hammer", 0.5, "The felt: fresh and soft, or worn hard and bright. Counts from the next note."),
     percent(12, "Hammers", "dynamics", "Dynamics", 1.0, "How much the touch changes how fast the hammer flies. 0 %: always the same."),
-    other(13, "Strings", "detune", "Detune", [0.0, 8.0, 0.6], CENTS, "How far the strings of a key are from their middle: just tuned, or a bar piano. Counts from the next note."),
+    other(13, "Strings", "detune", "Detune", [0.0, 8.0, 0.3], CENTS, "How far the strings of a key are from their middle: just tuned, or a bar piano. Counts from the next note."),
     other(14, "Strings", "decay", "Decay", [0.1, 4.0, 1.0], TIMES, "How long the strings ring while the key is held."),
     other(15, "Strings", "release", "Release", [0.3, 8.0, 1.0], TIMES, "How long the damper takes once the key is up: tight felt or worn."),
     percent(16, "Pedal", "pedal", "Pedal", 0.0, "Lifts the dampers. Half way they still brush."),

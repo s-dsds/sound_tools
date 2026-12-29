@@ -101,7 +101,7 @@ Drums: Drummer, a whole kit in a room, for a band that plays; Pads "Two-Tone" (h
 and toms into every new part.
 Bass: Upright "Velvet Walker" for the old way, Roots "Plug-In Yard" or "Rockers Cut" in eighths for the later one.
 Guitar: Offbeat "Sixty-Four", "Pork Pie", "Checkered Riot": short and dry. Organ in the gaps: Bubble "Ska Stabs",
-"Upstroke Wheels".
+"Upstroke Wheels". Piano: Piano "Dance Hall Upright", chords on every "and" with the guitar, or "Upright Dry".
 Horns: the plugin Horns "Unison Shout", "Marching Riff" for the tune, "Offbeat Stabs" behind the verse, "Tenor Lead" or
 "Blaring Trumpet" for the solo; one line of notes, long ones with a fall at the end (E20 on the last row).
 Swing: op=swing amount=54 step=2 for the old way, none for the later.
@@ -160,8 +160,8 @@ Feel: op=feel amount=Pocket with one seed for all; push: guitar -4, congas -2, k
 snare 6. Or by hand: swing of 53 to 57 (op=swing), kick exactly on time, snare a hair late (delay 08).
 Bass: Roots "Foam and Thumb", Upright "Knuckle Funk"; dead notes (v30), octaves, a hole on the third beat.
 Guitar: Wacka "Tambourine Time", "Slow Foot" (wah). Keyboard: Keys "Funk Sixteenths", "Small Amp Funk", "Muted
-Percussive". Organ in the bridge: Bubble "Funk Comp". Horns "Hits with Falls" or "Ninth Stabs" on the turnaround, one
-hit, one fall.
+Percussive", "Clean Tine Comp". Organ in the bridge: Bubble "Funk Comp". Horns "Hits with Falls" or "Ninth Stabs" on
+the turnaround, one hit, one fall.
 Form: 4 bars drums | 8 bars with bass | 16 verse | 8 chorus with horns | 16 verse | 8 bridge on another chord | 2 bars
 drums alone | 16 out. Nothing long but the bridge.
 
@@ -184,6 +184,7 @@ end
 Drums: Drummer, a whole kit in a room, or Pads "Dry Seventies" with Grit=0%. The snare is large by its room and a short
 bright plate, not by its level. Toms lead into every part.
 Bass: Roots, clean, with octaves. Never the bass note in the chords as well.
+Piano: Piano "Bright Evening Grand", octaves and broken chords under the chorus; "Studio Grand" for the quiet part.
 Chords: Keys, spread by hand (op=spread amount=8); ninths and sevenths, each voice moves by a third at most, and the top
 notes are a melody. Guitar: Wacka, short and dry on the off-beats. Horns for the answers and the solo; brass that comes
 before the bar is held over it.
