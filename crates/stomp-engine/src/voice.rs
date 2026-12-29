@@ -358,7 +358,8 @@ impl Voice {
     fn frame(&mut self, mut m: Moving, by: &Moving, dt: f64, cut: Cut, main: &mut [f64], tail: &mut [f64]) {
         let c = &self.config;
         let punching = m.punch != 0.0 || by.punch != 0.0;
-        let round = (c.sub_harmonics > 0.0).then(|| gain(12.0 * c.sub_harmonics));
+        // The drive that rounds the sub, and how high its wave comes then.
+        let round = (c.sub_harmonics > 0.0).then(|| gain(12.0 * c.sub_harmonics)).map(|drive| (drive, drive.tanh()));
         let clicking = (m.click != 0.0 || by.click != 0.0) && cut != Cut::Punch;
         for (main, tail) in main.iter_mut().zip(tail) {
             let (sine, cosine) = (TAU * self.phase).sin_cos();
@@ -393,12 +394,12 @@ impl Voice {
                 sum += own;
             }
             if cut.whole() {
-                let sub = if let Some(drive) = round {
+                let sub = if let Some((drive, top)) = round {
                     let h = c.sub_harmonics;
                     let (bent, straight) = self.sub_clip.tick_both(Curve::Soft, drive * sine);
                     // The octave lies between the note and the tail, where a wave bent evenly has nothing.
                     // As a sine: a cosine would leave the ceiling with an offset.
-                    (1.0 - h) * straight / drive + h * bent / drive.tanh() + OCTAVE * h * 2.0 * sine * cosine
+                    (1.0 - h) * straight / drive + h * bent / top + OCTAVE * h * 2.0 * sine * cosine
                 } else {
                     sine
                 };
