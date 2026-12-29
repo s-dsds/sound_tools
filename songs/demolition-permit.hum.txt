@@ -24,7 +24,7 @@
 End type=Finish sound="Hard Dance" "High Lift"=0dB "Mid Lift"=1dB Ceiling=-1.3dB to=Master
 Brake type=Glitch to=End
 Desk type=Strip to=Brake
-Kicks type=Strip High-pass="24 dB" "High-pass Freq"=20Hz "Low Freq"=105Hz "Low Gain"=4dB "Low Width"=1.2oct "High Freq"=6000Hz "High Gain"=-4dB to="Desk gain=-4.5dB"
+Kicks type=Strip High-pass="24 dB" "High-pass Freq"=20Hz "Low Freq"=105Hz "Low Gain"=4dB "Low Width"=1.2oct "High Mid Freq"=1400Hz "High Mid Gain"=-2dB "High Freq"=6000Hz "High Gain"=-6dB to="Desk gain=-4.5dB"
 BassRoom type=Duck sound="Neuro Bass" to="Desk gain=0dB"
 SnareRoom type=Duck sound="Snare Makes Room" to=BassRoom
 Jaw type=Strip High-pass="24 dB" "High-pass Freq"=95Hz "High Freq"=6000Hz "High Gain"=-3.5dB to="SnareRoom gain=-5dB"
@@ -53,12 +53,12 @@ Digger type=Stomp sound="Kick Lead" to="Desk gain=-10dB"
 @machine_add
 Crack type=Pads sound="Half-Time" to="Desk gain=-3dB, Short gain=-12dB"
 Kit type=Pads sound="Half-Time" to="Desk gain=0dB"
-Site type=Pads sound="Hard Dance" to="Desk gain=-3dB, Short gain=-13dB"
+Site type=Pads sound="Hard Dance" to="Desk gain=-1.5dB, Short gain=-12dB"
 
 # ---- The sub, and nine machines that talk -------------------------------------------------------------------------------------
 
 @machine_add
-Under type=Growl sound="Clean Sub" "Sub Harmonics"=55% to="BassRoom gain=-3dB"
+Under type=Growl sound="Clean Sub" "Sub Harmonics"=40% to="BassRoom gain=-3dB"
 Wobble type=Growl sound="Half-Time Growl" "Sub On"=Off "Master Clip"=60% "Filter 1 Cutoff"=520Hz to="Jaw gain=0dB"
 Yoi type=Growl sound="Yoi Wide" "Sub On"=Off "Master Clip"=60% to="Jaw gain=0dB"
 Yah type=Growl sound="Yah Tight" "Sub On"=Off "Master Clip"=60% to="Jaw gain=0dB"
@@ -77,13 +77,13 @@ Chords type=Growl sound="Big Saw Chord" to="Haze gain=-9dB"
 Chop type=Growl sound="Vowel Chop" to="Haze gain=-6dB, Plate gain=-10dB"
 Soft type=Growl sound="Soft Sine Lead" to="Haze gain=-7dB, Plate gain=-10dB"
 Pluck type=Raver sound="Festival Pluck" to="Haze gain=1dB, Plate gain=-8dB"
-Lead type=Raver sound="Anthem Lead" to="Haze gain=0dB, Plate gain=-14dB"
-High type=Raver sound="Anthem Lead Dry" to="Haze gain=-5dB, Plate gain=-14dB"
-Wide type=Raver sound="Euphoric Chord" to="Haze gain=-4dB"
+Lead type=Raver sound="Anthem Lead" Air=20% to="Haze gain=0dB, Plate gain=-14dB"
+High type=Raver sound="Anthem Lead Dry" Air=20% to="Haze gain=-5dB, Plate gain=-14dB"
+Wide type=Raver sound="Euphoric Chord" Air=20% to="Haze gain=-4dB"
 Scream type=Raver sound="Hard Screech" to="Haze gain=-1dB, Plate gain=-18dB"
-Quick type=Raver sound="Frenchcore Lead" "Amp Attack"=4ms to="Haze gain=0dB, Plate gain=-16dB"
-Between type=Raver sound="Offbeat Saw Bass" "Low Cut"=140Hz to="Haze gain=1dB"
-Siren type=Raver sound="Siren Clean" to="Haze gain=-12dB, Plate gain=-14dB"
+Quick type=Raver sound="Frenchcore Lead" Air=10% "Amp Attack"=4ms to="Haze gain=0dB, Plate gain=-16dB"
+Between type=Raver sound="Offbeat Saw Bass" "Low Cut"=140Hz to="Haze gain=2dB"
+Siren type=Raver sound="Siren Clean" to="Haze gain=-4dB, Plate gain=-12dB"
 
 @cable_set
 Boot -> BassRoom:2
@@ -97,8 +97,8 @@ Wrecker -> Hall gain=-1dB
 
 @machine_add
 Beeper type=Layers to="Desk gain=-14dB, Plate gain=-20dB"
-Rise type=Layers to="Desk gain=-16dB"
-Fuse type=Layers to="Desk gain=-16dB"
+Rise type=Layers to="Desk gain=-1dB"
+Fuse type=Layers to="Desk gain=-1dB"
 Boom type=Layers to="Desk gain=-3dB, Hall gain=-2dB"
 
 @instrument_set machine=Beeper layers=[{"wave":"sine","level":-3},{"wave":"triangle","level":-10,"tune":12}] envelopes={"volume":{"points":[[0,0],[0.004,1],[0.2,1],[0.215,0]]}} new_note=cut scope=all
@@ -680,10 +680,16 @@ MusicRoom Wait=50ms "High Stay"=20ms
 BassRoom Wait=60ms Threshold=-48dB "Listen Low"=1000Hz "Listen High"=8000Hz
 
 # How hard the end of the chain is pushed: little in the quiet parts.
-@automation_write target=End.Drive points="b1=0dB hold b9=0dB b16=2dB hold b17=5.5dB hold b33=0dB hold b37=0dB b40=1dB hold b41=7.5dB hold b57=1dB b65=4.4dB hold b81=2dB b84=4dB hold b85=5dB hold b93=4.2dB hold b115=2.5dB hold b117=4dB hold b119=0dB hold b121=4dB hold"
+@automation_write target=End.Drive points="b1=0dB hold b9=0dB b16=2dB hold b17=5.5dB hold b33=0dB hold b37=0dB b40=1dB hold b41=7.5dB hold b57=1dB b64=3dB hold b65=5dB hold b81=1dB b84=2.5dB hold b85=5.7dB hold b93=5dB hold b101=4.6dB hold b115=2.5dB hold b117=4dB hold b119=0dB hold b121=4dB hold"
 
 # The sub only hums where no kick needs it to be heard.
 @automation_write target="Under -> BassRoom" points="b1=-26dB hold b5=-26dB b9=-16dB hold b17=-3dB hold b33=-15dB hold b41=-3dB hold"
+
+# The break steps back, so that what follows it is a drop.
+@automation_write target="Haze -> MusicRoom" points="b1=0dB hold b33=-2dB hold b37=-2dB b41=0dB hold"
+
+# The beep has to be heard through whatever is falling down at the time.
+@automation_write target="Beeper -> Desk" points="b1=-12dB hold b64=-8dB hold b84=-8dB hold b119=-13dB hold"
 
 # The brake at the end of the second drop, and two stutters of the whole song.
 # The tape stop is silent when it starts from rest, so a roll starts it a tenth of a beat before.

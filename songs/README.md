@@ -87,6 +87,21 @@ one opens the bass, the other sends the break away. Bar 32 is nothing but echo.
 hub gives one bass line to a sub and to a layer an octave up, and the kick keys the bass down. One knob moves five
 things. The break has a filter of its own, so it can go far away while the hats stay near.
 
+## Clean and played (round five)
+
+These were written after the first fourteen, for a cleaner, wider and more modern sound, with the newer instruments.
+Nobody had listened to them either when this was written.
+
+| File | Title | Style | Tempo and key | Length |
+|---|---|---|---|---|
+| `demolition-permit` | Demolition Permit | dubstep, brostep, hardstyle, frenchcore | 145, 160, 200, G minor, ends in A minor | 3:03 |
+
+**Demolition Permit.** No samples. The tempo is drawn like any other parameter: a line from 145 to 160 while the hard
+kick's drives are switched on one by one, a shorter one to 200, and a jump to 100 for the last joke. Nine growls share two
+drops and never speak at once; a column beside each says how it wobbles. Every kick, whichever machine plays it, opens
+the holes in the bass and in the music by one key cable. One small tune goes through all of it: on a glass pluck, as an
+anthem, twice as fast, a tone higher, and at last played by the kick alone.
+
 ## Building one
 
 You need `hum` and the plugins of this repository. `scripts/install.sh` puts the program in `~/.local/bin` and the
