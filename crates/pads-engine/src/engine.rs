@@ -27,6 +27,7 @@ use crate::tools::{db, finite_or_zero, pan_gains, Clip, Clipper, Drive, Rng, Sat
 use crate::voice::{Start, Trim, Variation, Voice};
 use dsp_kit::filter::{one_pole_coef, OnePole};
 use crate::interp::Interp;
+use crate::macros::MACROS;
 use drum_synth::Family;
 use sample_kit::SampleData;
 use std::sync::Arc;
@@ -83,11 +84,13 @@ pub struct PadTrim {
     pub tune: f32,
     /// Scales the pad's decay, 0.1..=4.
     pub decay: f32,
+    /// The output it goes to, 1 to [`OUTPUTS`], whatever the kit says; 0 leaves that to the kit.
+    pub output: u8,
 }
 
 impl Default for PadTrim {
     fn default() -> Self {
-        Self { level: 1.0, pan: 0.0, tune: 0.0, decay: 1.0 }
+        Self { level: 1.0, pan: 0.0, tune: 0.0, decay: 1.0, output: 0 }
     }
 }
 
@@ -100,6 +103,7 @@ impl PadTrim {
             pan: fit(self.pan, -1.0, 1.0, d.pan),
             tune: fit(self.tune, -24.0, 24.0, d.tune),
             decay: fit(self.decay, 0.1, 4.0, d.decay),
+            output: self.output.min(OUTPUTS as u8),
         }
     }
 }
@@ -130,6 +134,8 @@ pub struct Controls {
     pub humanize: f32,
     /// Pads of bank A.
     pub trims: [PadTrim; BANK_PADS],
+    /// -1..=1 each: what is inside the synthesized drums of bank A, see [`crate::MACRO_NAMES`].
+    pub macros: [f32; MACROS],
 }
 
 impl Default for Controls {
@@ -145,6 +151,7 @@ impl Default for Controls {
             clip: 0.0,
             humanize: 0.0,
             trims: [PadTrim::default(); BANK_PADS],
+            macros: [0.0; MACROS],
         }
     }
 }
@@ -164,6 +171,7 @@ impl Controls {
             clip: fit(self.clip, 0.0, 1.0, d.clip),
             humanize: fit(self.humanize, 0.0, 1.0, d.humanize),
             trims: self.trims.map(|t| t.clamped()),
+            macros: self.macros.map(|m| fit(m, -1.0, 1.0, 0.0)),
         }
     }
 }
@@ -627,6 +635,7 @@ impl Engine {
             _ => &matching[..count],
         };
         let trim = self.trim(pad);
+        let macros = if pad < BANK_PADS { self.controls.macros.map(|m| fit(m, -1.0, 1.0, 0.0)) } else { [0.0; MACROS] };
         for &i in chosen {
             let Some(layer) = &layers[i] else { continue };
             // A sample still loading (or an empty slice) plays nothing: it must not take a slot.
@@ -654,6 +663,7 @@ impl Engine {
                 wait,
                 stamp: self.stamp,
                 trim,
+                macros: &macros,
             };
             let slot = self.free_slot();
             let previous = self.voices[slot].pad;
@@ -797,7 +807,7 @@ impl Engine {
 
             // The pad's processing.
             let pv = state.values;
-            let out = (pv[pp::OUTPUT] as usize).clamp(1, OUTPUTS) - 1;
+            let out = if trim.output > 0 { usize::from(trim.output) } else { pv[pp::OUTPUT] as usize }.clamp(1, OUTPUTS) - 1;
             let level = db(pv[pp::LEVEL]) * trim.level;
             let [pan_l, pan_r] = pan_gains((pv[pp::PAN] + trim.pan).clamp(-1.0, 1.0));
             let gain = [level * pan_l, level * pan_r];

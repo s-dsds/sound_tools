@@ -397,7 +397,7 @@ fn exposes_the_master_controls_and_four_trims_for_each_pad_of_bank_a() {
     let mut instance = new_instance();
     let plugin = instance.plugin_handle();
     let params = plugin.get_extension::<PluginParams>().unwrap();
-    assert_eq!(params.count(&plugin), 73);
+    assert_eq!(params.count(&plugin), 73 + 16 + 10);
     // A new instance has the bus of the kit it starts with; "reset" on a knob goes to its default.
     let kit = pads::params::bus_values(&pads_engine::kits::kits()[0].bus);
     let starts_at = |i: u32, default: f64| pads::params::BUS.iter().position(|b| *b == i as usize).map_or(default, |n| kit[n]);
@@ -406,7 +406,7 @@ fn exposes_the_master_controls_and_four_trims_for_each_pad_of_bank_a() {
         let mut buffer = ParamInfoBuffer::new();
         let info = params.get_info(&plugin, i, &mut buffer).unwrap();
         assert!(info.flags.contains(ParamInfoFlags::IS_AUTOMATABLE));
-        assert!(!info.flags.contains(ParamInfoFlags::IS_STEPPED));
+        assert_eq!(info.flags.contains(ParamInfoFlags::IS_STEPPED), (73..89).contains(&i), "only the outputs");
         assert_eq!(params.get_value(&plugin, info.id), Some(starts_at(i, info.default_value)));
         infos.push((info.id.get(), String::from_utf8_lossy(info.name).into_owned(), info.min_value, info.max_value, info.default_value));
     }
@@ -545,6 +545,22 @@ fn a_pad_routed_to_output_three_is_heard_there_or_on_main_when_the_host_gives_on
 
     let none = Rig::with_state(&state).run(BLOCK, &hit, BLOCK, &[]);
     assert!(none.is_empty(), "no ports at all is fine too");
+}
+
+#[test]
+fn the_host_can_send_the_kick_to_an_output_of_its_own() {
+    let hits = [(0, Ev::Param(104, 2.0)), (0, Ev::On(BASE, 1.0)), (0, Ev::On(BASE + 2, 1.0))];
+    let mut rig = Rig::with_state(&factory_state(|_| ()));
+    let split = rig.run(9600, &hits, BLOCK, &ALL);
+    let kick = Rig::with_state(&factory_state(|doc| {
+        doc.pads[0].set("output", 2.0);
+    }))
+    .run(9600, &hits[1..], BLOCK, &ALL);
+    assert!(peak(&split[1]) > 0.1 && peak(&split[0]) > 0.1);
+    assert!(max_diff(&split[1][0], &kick[1][0]) == 0.0 && max_diff(&split[0][0], &kick[0][0]) == 0.0, "as if the kit said so");
+    // A project remembers it.
+    let mut other = Rig::with_state(&rig.save());
+    assert!(peak(&other.run(9600, &hits[1..2], BLOCK, &ALL)[1]) > 0.1);
 }
 
 #[test]

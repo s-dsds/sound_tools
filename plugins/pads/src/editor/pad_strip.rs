@@ -107,7 +107,13 @@ impl Editor {
             let whole = cell;
             ui.p.text_in(cell.take_left(46.0), label, Text::new(t.font_small, t.text_dim));
             let value = p.values[index];
-            let text = selector_text(key, value, |n| doc.label(n));
+            // The host may send the pads of bank A somewhere else than the kit does.
+            let sent = Some(crate::params::PAD_OUTPUT + pad).filter(|_| *key == "output" && pad < BANK_PADS);
+            let sent = sent.map(|i| (i, self.core.params.get(i))).filter(|(_, v)| *v >= 1.0);
+            let text = match sent {
+                Some((_, v)) => format!("{} (host)", selector_text(key, v as f32, |_| String::new())),
+                None => selector_text(key, value, |n| doc.label(n)),
+            };
             let id = Ui::id_n(Ui::id("pad-select"), index);
             let accent = if value > 0.0 && *key != "voices" && *key != "output" { t.accent2 } else { t.text_dim };
             if select_box(ui, id, cell, &text, accent, false) {
@@ -129,6 +135,12 @@ impl Editor {
                 ui.menu_result(id).map(|i| PAD_SPECS[index].min + i as f32)
             };
             if let Some(v) = picked {
+                if let Some((i, _)) = sent {
+                    // What is chosen here is what is heard: the host's own choice is taken back.
+                    self.core.param_edit(i, plugin_kit::Edit::Begin);
+                    self.core.param_edit(i, plugin_kit::Edit::Value(0.0));
+                    self.core.param_edit(i, plugin_kit::Edit::End);
+                }
                 self.core.edit(|d| d.pads[pad].values[index] = PAD_SPECS[index].sanitize(v));
             }
             self.hover(ui, whole, PAD_SPECS[index].hint);
