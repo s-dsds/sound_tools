@@ -98,6 +98,7 @@ instruments that were built for them.
 | `pressure-hull` | Pressure Hull | neurofunk | 174, F minor | 2:59 |
 | `demolition-permit` | Demolition Permit | dubstep, brostep, hardstyle, frenchcore | 145, 160, 200, G minor, ends in A minor | 3:03 |
 | `second-bus-home` | Second Bus Home | ska, a band in a room | 146, G minor and B flat major | 2:38 |
+| `corner-table` | Corner Table | funk, the seventies | 104, D minor | 2:37 |
 
 **Pressure Hull.** Six clean bass sounds, each a machine of its own, take turns in short phrases over one sub: one calls,
 one answers, and before nearly every snare all of them are silent for a moment. Columns beside the notes choose how each
@@ -117,6 +118,13 @@ no two are the same; then `pattern_edit` plays the band: "feel" puts the guitars
 and lets the drummer lean into the fills, "spread" rolls the piano's chords, "phrase" lets a horn line swell and fall with
 a breath. The guitars' chop length is a column of values beside the notes, so that a light stroke is also a short one. The
 tempo is drawn, and rises by some three beats a minute from the verse to the last chorus.
+
+**Corner Table.** No samples, and no drive but a little in the guitars' small amps. Every player has patterns of his own, each bar is written out, and no two bars
+of drums are the same. Then the feel is laid over all of them with one seed for each section, so that the band drifts
+together: guitars and hands lean forward, bass and snare sit back. Two guitars share the sixteenths; where the one with the
+pedal plays a chord, the other only scratches. The horns call D, F, G, A and the bass and the kick call with them. It goes
+down to drums, hands and a slapped bass, climbs back into a tenor solo, and ends on the riff in unison, three times, and
+one short chord.
 
 ## Building one
 
