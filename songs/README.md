@@ -108,7 +108,7 @@ horn section with two soloists, a tambourine for the end, and one room they shar
 no two are the same; then `pattern_edit` plays the band: "feel" puts the guitars before the beat and the horns behind it
 and lets the drummer lean into the fills, "spread" rolls the piano's chords, "phrase" lets a horn line swell and fall with
 a breath. The guitars' chop length is a column of values beside the notes, so that a light stroke is also a short one. The
-tempo is drawn, and rises by a beat or two on the way to the last chorus.
+tempo is drawn, and rises by some three beats a minute from the verse to the last chorus.
 
 ## Building one
 

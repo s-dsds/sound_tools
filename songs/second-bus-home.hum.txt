@@ -4,7 +4,7 @@
 #
 # Two clicks and a fill, and the horns shout three chords. The tune in octaves over a walking bass; the organ has the
 # verse and the horns answer; drums and bass alone, the guitar scratching its way back; a trombone tells its story and a
-# tenor argues with it; four bars of climbing; the tune again in three parts over open hats; everybody up in B flat; and
+# tenor argues with it; four bars of climbing; the tune again in three parts over a tambourine and open hats; everybody up in B flat; and
 # an ending the band plays: snare, horns, snare, and one short chord off the beat.
 #
 # 96 bars: in 1-4, tune 5-20, verse 21-36, drums and bass 37-44, trombone 45-52, tenor 53-60, climb 61-64,
@@ -28,6 +28,7 @@ Rhythm type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=130Hz "Hig
 Brass type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=90Hz "Compressor On"=On Threshold=-18dB Ratio=2 Attack=20ms Release=160ms Knee=8dB Make-up=4dB "High Mid Freq"=1500Hz "High Mid Width"=1.6oct "High Mid Gain"=-1.5dB to="Desk gain=0dB, Room gain=-11.5dB, Chamber gain=-12dB"
 Bottom type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=35Hz "Compressor On"=On Threshold=-20dB Ratio=2.5 Attack=18ms Release=140ms Knee=8dB Make-up=3dB to="Desk gain=0.5dB"
 Kit type=Drummer sound="Tight Ska" "Mic Over"=-1dB "Mic Room"=-8dB "Hats Level"=-4dB "Cymbals Level"=-3dB "Cymbals Air"=7dB to="Drums gain=0dB"
+Tamb type=Percussion sound="Dry Close" to="Desk gain=0dB pan=0.4, Room gain=-12dB"
 Bass type=Roots sound="Ska Runner (Round)" to="Bottom gain=0dB"
 GtrL type=Offbeat sound="Hollow Upstroke (Worn)" Velocity=60% Clip=0% "Black Panel: Drive"=0% to="Rhythm gain=0dB pan=-0.65"
 GtrR type=Offbeat sound="Bright Upstroke (Bright)" Velocity=60% Clip=0% "Black Panel: Drive"=0% to="Rhythm gain=-4dB pan=0.7"
@@ -675,6 +676,8 @@ hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=00 to=40 5.8.5.7.5.8.5.7.|5.8.5.7.5
 hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=40 to=80 5.8.5.7.6.8.5.7.|5.8.5.7.5.8.5.8.|6.8.5.7.5.8.5.7.|5.8.5...........
 hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=00 to=40 C...............|................|................|................
 hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=40 to=80 A...............|................|................|................
+hits Tamb C-4 T=C-4/68 t=C-4/52 S=C#4/40 U=C#4/30 V=D#4/34 W=D#4/28 at=00 to=40 ....T.......T...|....T.......t...|....T.....S.T...|....T.......T.W.
+hits Tamb C-4 T=C-4/68 t=C-4/52 S=C#4/40 U=C#4/30 V=D#4/34 W=D#4/28 at=40 to=80 ....T.......T...|....t.....S.T...|....T.......T.W.|....T...........
 hits Kit:5 B-3 H=D-4/68 h=C-4/54 M=B-3/66 L=G-3/6A F=F-3/70 P=G#3/62 at=40 to=80 ................|................|................|.........M....L.
 line Bass at=00 once step=2 G-2/74 . A#2/66 . D-3/6E . F-3/66
 line Bass at=10 once step=2 G-3/70 . F-3/64 D-3/5A A#2/6C . B-2/62
@@ -746,6 +749,7 @@ line Sect.Articulation at=00 once step=2 Plain
 line Sect.Articulation at=10 once step=2 . . . . Scoop Plain
 line Sect.Articulation at=50 once step=2 . . Accent Plain
 line Sect.Articulation at=70 once step=2 Fall . . . . . . Plain
+@pattern_edit pattern="Tune C" op=feel amount=Upstroke seed=71 push=2 loose=3 columns=["Tamb"]
 @pattern_edit pattern="Tune C" op=feel amount=Upstroke seed=71 push=0 loose=2 rows=00-76 columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5"]
 @pattern_edit pattern="Tune C" op=feel amount=Upstroke seed=71 push=3 loose=2 rows=00-76 columns=["Kit:2"]
 @pattern_edit pattern="Tune C" op=feel amount=Upstroke seed=71 push=-4 loose=2 rows=77-7F accent=20 columns=["Kit:1", "Kit:2", "Kit:3", "Kit:4", "Kit:5"]
@@ -786,6 +790,8 @@ hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=00 to=40 O.7.6.O.6.O.6.O.|6.O.6.O.6
 hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=40 to=80 O.O.6.O.6.O.6.O.|7.O.6.O.6.O.6.O.|6.O.7.O.6.O.6.Q.|6.O.6...........
 hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=00 to=40 A...............|................|................|................
 hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=40 to=80 C...............|................|................|................
+hits Tamb C-4 T=C-4/68 t=C-4/52 S=C#4/40 U=C#4/30 V=D#4/34 W=D#4/28 at=00 to=40 S.W.T.W.S.V.T.W.|U.W.T.V.S.W.t.V.|S.V.T.W.U.W.T.V.|S.W.T.W.S.V.T...
+hits Tamb C-4 T=C-4/68 t=C-4/52 S=C#4/40 U=C#4/30 V=D#4/34 W=D#4/28 at=40 to=80 S.W.t.W.S.W.T.V.|U.V.T.W.S.V.T.W.|S.W.T.V.U.V.T.W.|S.V.T.W.........
 hits Kit:5 B-3 H=D-4/68 h=C-4/54 M=B-3/66 L=G-3/6A F=F-3/70 P=G#3/62 at=00 to=40 ................|................|................|..............LF
 hits Kit:5 B-3 H=D-4/68 h=C-4/54 M=B-3/66 L=G-3/6A F=F-3/70 P=G#3/62 at=40 to=80 ................|................|................|.........L...M..
 line Bass at=00 once step=2 G-2/76 . D-3/68 D-3/58 G-3/70 . F-3/66
@@ -861,6 +867,7 @@ line Sect.Articulation at=40 once step=2 Accent Plain
 line Sect.Articulation at=50 once step=2 . . . . Shake Plain
 line Sect.Articulation at=60 once step=2 Accent Plain
 line Sect.Articulation at=70 once step=2 . . Fall . . . . Plain
+@pattern_edit pattern="Tune D" op=feel amount=Upstroke seed=72 push=2 loose=3 columns=["Tamb"]
 @pattern_edit pattern="Tune D" op=feel amount=Upstroke seed=72 push=0 loose=2 rows=00-76 columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5"]
 @pattern_edit pattern="Tune D" op=feel amount=Upstroke seed=72 push=3 loose=2 rows=00-76 columns=["Kit:2"]
 @pattern_edit pattern="Tune D" op=feel amount=Upstroke seed=72 push=-4 loose=2 rows=77-7F accent=20 columns=["Kit:1", "Kit:2", "Kit:3", "Kit:4", "Kit:5"]
@@ -900,6 +907,8 @@ hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=00 to=40 ....X..3
 hits Kit:2 D-3 F=D#3/74 C=C#3/62 D=C#3/40 R=E-3/70 Z=A#4/40 at=40 to=80 ....X.......X..2|....X..2.3..X...|....X.3.....X.23|....X..8R.89X.X.
 hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=00 to=40 C...6.8.6.7.6.8.|7.8.6.7.6.8.6.7.|7.8.6.8.6.7.6.8.|7.8.6.7.7.8.....
 hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=40 to=80 A...6.8.6.8.6.7.|7.8.6.7.7.8.6.8.|B.8.B.7.B.8.B.7.|B.8.B...C.......
+hits Tamb C-4 T=C-4/68 t=C-4/52 S=C#4/40 U=C#4/30 V=D#4/34 W=D#4/28 at=00 to=40 S.V.T.W.S.V.T.V.|S.W.T.V.U.V.T.W.|S.V.T.V.S.W.T.V.|S.W.T.W.S.V.T...
+hits Tamb C-4 T=C-4/68 t=C-4/52 S=C#4/40 U=C#4/30 V=D#4/34 W=D#4/28 at=40 to=80 S.V.T.V.U.V.T.W.|U.V.T.W.S.V.T.V.|S.V.t.V.S.W.T.V.|S.V.T.......T.T.
 hits Kit:5 B-3 H=D-4/68 h=C-4/54 M=B-3/66 L=G-3/6A F=F-3/70 P=G#3/62 at=00 to=40 ....P.......P...|....P.......P...|....P.......P...|....P.........MF
 hits Kit:5 B-3 H=D-4/68 h=C-4/54 M=B-3/66 L=G-3/6A F=F-3/70 P=G#3/62 at=40 to=80 ....P.......P...|....P.......P...|....P.......P...|....P......L..F.
 line Bass at=00 once step=2 A#2/78 . D-3/6A . F-3/72 . G-3/6A F-3/60
@@ -975,6 +984,7 @@ line Sect.Articulation at=30 once step=2 . . . Shake . . . Plain
 line Sect.Articulation at=40 once step=2 Accent Plain
 line Sect.Articulation at=60 once step=2 Shake . . Plain
 line Sect.Articulation at=70 once step=2 . . . . Accent Plain
+@pattern_edit pattern="Up" op=feel amount=Upstroke seed=81 push=2 loose=3 columns=["Tamb"]
 @pattern_edit pattern="Up" op=feel amount=Upstroke seed=81 push=0 loose=2 rows=00-76 columns=["Kit:1", "Kit:4", "Kit:5"]
 @pattern_edit pattern="Up" op=feel amount=Upstroke seed=81 push=3 loose=2 rows=00-76 columns=["Kit:2"]
 @pattern_edit pattern="Up" op=feel amount=Upstroke seed=81 push=-4 loose=2 rows=77-7F accent=20 columns=["Kit:1", "Kit:2", "Kit:4", "Kit:5"]
@@ -1005,6 +1015,8 @@ hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=00 to=40 O.7.6.O.6.O.6.O.|6.O.6.O.6
 hits Kit:3 F#3 O=A#3/5C P=G#3/66 Q=A#3/48 at=40 to=80 O.O.6.O.6.O.6.O.|6.O.6.O.6.O.....|................|................
 hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=00 to=40 C...............|................|................|A...............
 hits Kit:4 D#4 C=C#4/70 A=A-4/6C B=F-4/58 S=G-4/60 E=B-4/50 K=G#4/60 at=40 to=80 C...............|........A.......|................|......C...K.....
+hits Tamb C-4 T=C-4/68 t=C-4/52 S=C#4/40 U=C#4/30 V=D#4/34 W=D#4/28 at=00 to=40 S.V.T.W.S.V.T.V.|U.W.T.V.S.W.T.W.|S.V.T.W.S.V.t.V.|S.W.T...........
+hits Tamb C-4 T=C-4/68 t=C-4/52 S=C#4/40 U=C#4/30 V=D#4/34 W=D#4/28 at=40 to=80 S.V.T.V.S.W.T.W.|S.W.T.V.T.......|................|......T.........
 hits Kit:5 B-3 H=D-4/68 h=C-4/54 M=B-3/66 L=G-3/6A F=F-3/70 P=G#3/62 at=00 to=40 ................|................|................|...........M...L
 hits Kit:5 B-3 H=D-4/68 h=C-4/54 M=B-3/66 L=G-3/6A F=F-3/70 P=G#3/62 at=40 to=80 ................|................|.......L........|................
 line Bass at=00 once step=2 G-2/76 . A#2/68 . D-3/70 . G-3/68
@@ -1079,6 +1091,7 @@ line Sect.Articulation at=30 once step=2 . . Fall . . . . Plain
 line Sect.Articulation at=40 once step=2 . . . . Shake Plain
 line Sect.Articulation at=50 once step=2 Accent Plain
 line Sect.Articulation at=60 once step=2 Accent
+@pattern_edit pattern="Tag" op=feel amount=Upstroke seed=91 push=2 loose=3 columns=["Tamb"]
 @pattern_edit pattern="Tag" op=feel amount=Upstroke seed=91 push=0 loose=2 rows=00-5F columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5"]
 @pattern_edit pattern="Tag" op=feel amount=Upstroke seed=91 push=3 loose=2 rows=00-5F columns=["Kit:2"]
 @pattern_edit pattern="Tag" op=feel amount=Upstroke seed=91 push=-4 loose=2 rows=60-7F accent=20 columns=["Kit:1", "Kit:2", "Kit:3", "Kit:4", "Kit:5"]
