@@ -30,7 +30,7 @@ BassRoom type=Duck sound="Neuro Bass" to="Desk gain=0dB"
 SnareRoom type=Duck sound="Snare Makes Room" to=BassRoom
 Jaw type=Strip High-pass="24 dB" "High-pass Freq"=95Hz "High Freq"=4000Hz "High Gain"=-5dB to="SnareRoom gain=-5dB"
 MusicRoom type=Duck sound="Hard Dance Pump" to="Desk gain=0dB"
-Haze type=Strip High-pass="24 dB" "High-pass Freq"=170Hz "Low Mid Freq"=630Hz "Low Mid Gain"=-3.5dB "Low Mid Width"=1.2oct Low-pass="24 dB" "Low-pass Freq"=20000Hz Width=130% to=MusicRoom
+Haze type=Strip High-pass="24 dB" "High-pass Freq"=170Hz "Low Mid Freq"=630Hz "Low Mid Gain"=-3.5dB "Low Mid Width"=1.2oct Low-pass="24 dB" "Low-pass Freq"=20000Hz to=MusicRoom
 Short type=Space sound="Bright Short Room (Send)" "Low Cut"=250Hz to="Desk gain=3dB"
 Plate type=Space sound="Pre-delayed Sixteenth (Send)" to=MusicRoom
 Hall type=Space sound="Deep Drop (Send)" to="Desk gain=0dB"
@@ -709,13 +709,14 @@ MusicRoom Wait=60ms Threshold=-48dB "Listen Low"=1000Hz "Listen High"=8000Hz "Hi
 BassRoom Wait=60ms Threshold=-48dB "Listen Low"=1000Hz "Listen High"=8000Hz
 
 # How hard the end of the chain is pushed: little in the quiet parts.
-@automation_write target=End.Drive points="b1=0dB hold b9=0dB b16=2dB hold b17=5.2dB hold b33=0dB hold b37=0dB b40=1dB hold b41=6dB hold b57=1dB b64=2.5dB hold b65=3dB hold b73=3.1dB hold b81=1dB b84=2.5dB hold b85=3.4dB hold b93=3.1dB hold b101=3.5dB hold b115=2.5dB hold b117=4dB hold b119=0dB hold b121=4dB hold"
+@automation_write target=End.Drive points="b1=0dB hold b9=0dB b16=2dB hold b17=5.2dB hold b33=0dB hold b37=0dB b40=1dB hold b41=6dB hold b57=0dB b64=1.2dB hold b65=2.7dB hold b73=2.8dB hold b81=1dB b84=2.5dB hold b85=3.2dB hold b93=3.2dB hold b101=3.4dB hold b115=2.5dB hold b117=4dB hold b119=0dB hold b121=4dB hold"
 
 # The sub only hums where no kick needs it to be heard.
 @automation_write target="Under -> BassRoom" points="b1=-26dB hold b5=-26dB b9=-16dB hold b17=-3dB hold b33=-15dB hold b41=-3dB hold"
 
 # The break steps back, so that what follows it is a drop.
-# In the hard part the music leaves the front to the kick.
+# In the hard part the music leaves the front to the kick, and the middle too.
+@automation_write target=Haze.Width points="b1=100% hold b57=100% b65=130% hold b117=100% hold"
 @automation_write target="Haze -> MusicRoom" points="b1=0dB hold b33=-2dB hold b37=-2dB b41=0dB hold b65=-0.5dB hold b81=0dB hold b85=1.5dB hold b93=-1.5dB hold b113=0dB hold"
 
 # The beep has to be heard through whatever is falling down at the time.
