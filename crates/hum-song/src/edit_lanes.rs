@@ -288,6 +288,14 @@ impl Song {
         plain.unwrap_or_else(|| self.tempo()).max(1.0)
     }
 
+    /// Beats per minute where a pattern plays for the first time; those of the master if it plays nowhere.
+    pub fn tempo_of(&self, pattern: PatternId) -> f64 {
+        let is = |clip: &&Clip| matches!(clip.content, ClipContent::Pattern { pattern: own, .. } if own == pattern);
+        let clips = self.lanes.iter().filter(|lane| !lane.muted).flat_map(|lane| &lane.clips).filter(|clip| !clip.muted).filter(is);
+        let first = clips.map(|clip| clip.start).min_by(f64::total_cmp);
+        first.map_or(self.tempo().max(1.0), |beat| self.tempo_at(beat))
+    }
+
     /// How long it is from one beat to another at the tempo of [`tempo_at`](Self::tempo_at); negative backwards.
     pub fn seconds_between(&self, from: f64, to: f64) -> f64 {
         if to < from {

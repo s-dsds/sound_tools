@@ -3,7 +3,7 @@
 use crate::pool::{self, Progress};
 use crate::{RenderTo, RenderWhat, Workspace};
 use hum_link::{Point, Render, Rendered};
-use hum_song::{CableKind, MachineId, PatternId, Sample, SampleId, Song};
+use hum_song::{CableKind, MachineId, ParamTarget, PatternId, Sample, SampleId, Song, MASTER_TEMPO};
 use sample_ops::Sound;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -17,7 +17,7 @@ pub(crate) fn span(song: &Song, what: &RenderWhat) -> Result<(Option<PatternId>,
     let (pattern, from, to) = match what {
         RenderWhat::Song => (None, 0.0, song.length()),
         RenderWhat::Range { from, to } => (None, *from, *to),
-        RenderWhat::Pattern(id) => {
+        RenderWhat::Pattern(id) | RenderWhat::PatternAt { pattern: id, .. } => {
             let pattern = song.pattern(*id).ok_or("That pattern is not in the song any more.")?;
             (Some(*id), 0.0, song.pattern_beats(pattern))
         }
@@ -104,12 +104,23 @@ pub(crate) fn render_song(
     progress: Progress,
 ) -> Result<Rendered, String> {
     let (pattern, from, to) = span(&song, what)?;
+    let song = if let RenderWhat::PatternAt { beat, .. } = what { at_tempo(&song, song.tempo_at(*beat))? } else { song };
     let sample_rate = ws.link().status().sample_rate.max(LOWEST_RATE);
     let tail = if tail.is_finite() { tail.clamp(0.0, MAX_TAIL) } else { 0.0 };
     let (file, bits) = file.map_or((None, 32), |(path, bits)| (Some(path), bits));
     let keep = file.is_none();
     let render = Render { song, pattern, from, to, tail, point, sample_rate, file, bits, keep };
     ws.link().render(&render, progress).map_err(|why| format!("The render failed: {why}."))
+}
+
+/// The song with another tempo at its master. A pattern alone hears nothing of the envelopes over it.
+pub(crate) fn at_tempo(song: &Arc<Song>, tempo: f64) -> Result<Arc<Song>, String> {
+    if tempo == song.tempo() {
+        return Ok(song.clone());
+    }
+    let mut song = Song::clone(song);
+    song.set_param(ParamTarget { machine: song.master_id(), param: MASTER_TEMPO }, tempo)?;
+    Ok(Arc::new(song))
 }
 
 /// The sound of a render that was kept in memory.

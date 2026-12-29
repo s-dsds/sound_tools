@@ -361,6 +361,34 @@ fn a_pattern_rendered_to_a_sample_is_exactly_as_long_as_it_plays() {
 }
 
 #[test]
+fn a_pattern_alone_plays_at_the_set_tempo_and_one_from_a_place_in_the_song_at_the_tempo_there() {
+    let folder = Folder::new();
+    let mut ws = workspace(&folder);
+    let pattern = with_a_pattern(&mut ws);
+    ws.edit("Tempo", |song| {
+        let tempo = hum_song::ParamTarget { machine: song.master_id(), param: hum_song::MASTER_TEMPO };
+        let param = song.target(tempo)?;
+        let share = |bpm: f64| ((bpm - param.min) / (param.max - param.min)) as f32;
+        let points = [(0.0, share(125.0)), (4.0, share(250.0))];
+        let line = song.add_envelope(song.lanes[0].id, hum_song::EnvTarget::Param(tempo))?;
+        for (at, value) in points {
+            song.add_envelope_point(line, hum_song::Point { at, value, shape: hum_song::Shape::Hold })?;
+        }
+        Ok(())
+    }).unwrap();
+    stage(&mut ws).player = Some(Box::new(|render| Sound::new(vec![vec![0.5; frames_of(render)]; 2], RATE)));
+    let mut seconds = |what| {
+        act(&mut ws, Deed::Render { what, point: Point::Master, to: RenderTo::Sample("One".into()), tail: 0.0 }).unwrap();
+        let render = stage(&mut ws).rendered.remove(0);
+        assert_eq!((render.pattern, render.from, render.to), (Some(pattern), 0.0, 8.0));
+        frames_of(&render) as f64 / RATE
+    };
+    assert!((seconds(RenderWhat::Pattern(pattern)) - 3.84).abs() < 1e-3);
+    assert!((seconds(RenderWhat::PatternAt { pattern, beat: 4.0 }) - 1.92).abs() < 1e-3);
+    assert_eq!(ws.song().tempo(), 125.0);
+}
+
+#[test]
 fn a_solo_is_in_the_render_of_the_song_and_said_but_not_in_that_of_another_machine() {
     let folder = Folder::new();
     let mut ws = workspace(&folder);
