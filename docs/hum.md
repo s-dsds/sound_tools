@@ -13,8 +13,8 @@ assistant work on the open song is in [hum-assistants.md](hum-assistants.md).
 scripts/install.sh
 ```
 
-builds everything in release mode and puts the program in `~/.local/bin/hum` and the plugins, 27 of them, in `~/.clap`. What
-each is for is told in the [README](../README.md#the-plugins-made-along-with-hum). Other folders:
+builds everything in release mode and puts the program in `~/.local/bin/hum` and the plugins, 27 of them, in `~/.clap`.
+What each is for is told in the [README](../README.md#the-plugins-made-along-with-hum). Other folders:
 `BIN_DIR=... CLAP_DIR=... scripts/install.sh`. Only one half: `scripts/install.sh hum`, `scripts/install.sh plugins`.
 
 ## Start
@@ -119,8 +119,8 @@ In a small window the names in the top line get shorter and then go. Where there
 and the instrument, the line over the rows of the pattern editor shows them, as far as they fit.
 
 The key in the middle is C-5 here, as in the old trackers. Plugins' own windows usually write it C4: a key has there an
-octave number that is one lower. Drummer, Percussion, Piano, Glass, Stomp and Sweep write their keys as Hum does. The sampler's keyboard shows the number of the key
-under the pointer as well, 60 for this one.
+octave number that is one lower. Drummer, Percussion, Piano, Glass, Stomp and Sweep write their keys as Hum does. The
+sampler's keyboard shows the number of the key under the pointer as well, 60 for this one.
 
 A new song has no machine yet: F4 and Insert add one, F2 and Enter make the first pattern for it. While the song plays,
 Follow (Ctrl+F) shows the pattern that plays; a pattern you choose yourself stays, and the line under the rows says which
@@ -330,8 +330,9 @@ does not need the sound card and does not wait for the time to pass. While it go
 is, and Esc gives it up. The whole song is offered its title as the name of the file; when the file is done, the last
 line says where it is.
 
-The tool `render` can also write the parts of a mix: `stems=machines` gives a file for everything that goes into the master,
-`stems=buses` one for each cable into the first machine of the chain before the master, before its effects. Where several cables lead into the master, both give the same files.
+The tool `render` can also write the parts of a mix: `stems=machines` gives a file for everything that goes into the
+master, `stems=buses` one for each cable into the first machine of the chain before the master, before its effects. Where
+several cables lead into the master, both give the same files.
 
 To record what one machine or cable gives, select it on the machine screen and press Ctrl+Shift+R; the same keys stop.
 Leaving Hum, a new song and opening another one end a recording as well: it is a sample of the song then, and the usual
