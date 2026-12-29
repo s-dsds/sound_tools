@@ -294,6 +294,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "drummer"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-host",
+ "clack-plugin",
+ "clap-sys",
+ "drummer-engine",
+ "dsp-kit",
+ "plugin-host",
+ "plugin-kit",
+ "serde_json",
+ "ui-kit",
+ "x11rb",
+]
+
+[[package]]
+name = "drummer-engine"
+version = "0.1.0"
+dependencies = [
+ "amp-kit",
+ "drum-synth",
+ "dsp-kit",
+ "serde_json",
+]
+
+[[package]]
 name = "dsp-kit"
 version = "0.1.0"
 
@@ -364,6 +391,32 @@ dependencies = [
  "unicode-segmentation",
  "wasm-bindgen",
  "web-sys",
+]
+
+[[package]]
+name = "finish"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-plugin",
+ "dsp-kit",
+ "finish-engine",
+ "plugin-host",
+ "plugin-kit",
+ "serde",
+ "serde_json",
+ "strip-engine",
+ "ui-kit",
+]
+
+[[package]]
+name = "finish-engine"
+version = "0.1.0"
+dependencies = [
+ "bass-engine",
+ "drum-synth",
+ "dsp-kit",
+ "strip-engine",
 ]
 
 [[package]]
@@ -633,7 +686,9 @@ dependencies = [
 name = "hum-ops"
 version = "0.1.0"
 dependencies = [
+ "drummer",
  "dubwise",
+ "finish",
  "hum-engine",
  "hum-link",
  "hum-seq",
@@ -647,6 +702,7 @@ dependencies = [
  "sample-kit",
  "sample-ops",
  "serde_json",
+ "stomp",
 ]
 
 [[package]]
@@ -1424,6 +1480,31 @@ name = "space-engine"
 version = "0.1.0"
 dependencies = [
  "dsp-kit",
+]
+
+[[package]]
+name = "stomp"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-host",
+ "clack-plugin",
+ "clap-sys",
+ "dsp-kit",
+ "plugin-host",
+ "plugin-kit",
+ "serde_json",
+ "stomp-engine",
+ "ui-kit",
+ "x11rb",
+]
+
+[[package]]
+name = "stomp-engine"
+version = "0.1.0"
+dependencies = [
+ "dsp-kit",
+ "serde_json",
 ]
 
 [[package]]

@@ -51,7 +51,7 @@ fn plugins() -> Plugins {
     let tests = std::env::current_exe().unwrap();
     let folder = tests.ancestors().skip(1).map(|folder| folder.join("examples")).find(|folder| folder.join("libreal_layers.so").is_file());
     let folder = folder.expect("no plugins: `cargo test --test …` does not build them, `cargo build --examples` does");
-    let files = ["layers", "pads", "dubwise", "raver"].map(|name| folder.join(format!("libreal_{name}.so")));
+    let files = ["layers", "pads", "dubwise", "raver", "drummer", "finish", "stomp"].map(|name| folder.join(format!("libreal_{name}.so")));
     Plugins { folders: Vec::new(), files: files.into(), ..Plugins::default() }
 }
 
