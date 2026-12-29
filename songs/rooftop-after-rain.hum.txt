@@ -16,36 +16,40 @@
 
 # Five buses into one desk. The compressors hold two or three decibels; no colour, no tape, no clip in an instrument.
 # The snare and the toms have outputs of their own into a gated plate: the big drums are made by the wall, not by level.
+# The gate would open at every stroke that leaks into the snare's microphone, so a column in the patterns opens the machine
+# Mouth for the backbeats and the fills only.
 @machine_add
-End type=Finish sound="Clean and Level" Drive=3dB "Clip On"=On "Clip Above"=4dB Ceiling=-1dB to=Master
+End type=Finish sound="Clean and Level" Drive=2dB "Clip On"=On "Clip Above"=4dB Ceiling=-1dB to=Master
 Desk type=Strip sound="As It Is" "Limiter On"=Off "Colour On"=Off to="End gain=0dB"
 Room type=Space sound="Band Room (Send)" to="Desk gain=0dB"
 Plate type=Space sound="Vocal Plate (Send)" Pre-delay=25ms to="Desk gain=0dB"
-Wall type=Space sound="Gated Snare (Send)" to="Desk gain=0dB"
-Drums type=Strip sound="As It Is" "Compressor On"=On Threshold=-20dB Ratio=2.5 Attack=20ms Release=90ms Knee=8dB Make-up=4dB to="Desk gain=0dB, Room gain=-16dB"
-Bottom type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=32Hz "Compressor On"=On Threshold=-20dB Ratio=2.5 Attack=18ms Release=140ms Knee=8dB Make-up=3dB to="Desk gain=0dB"
-Chords type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=130Hz to="Desk gain=0dB, Room gain=-14dB, Plate gain=-14dB"
-Winds type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=140Hz "Compressor On"=On Threshold=-20dB Ratio=2 Attack=20ms Release=160ms Knee=8dB Make-up=2dB to="Desk gain=0dB, Room gain=-14dB, Plate gain=-9dB"
-Kit type=Drummer sound="Big Evening" "Direct outs"=On to="Drums gain=0dB"
-Hands type=Percussion sound="Evening Percussion" Room=0% to="Drums gain=-4dB pan=0.2"
+Wall type=Space sound="Gated Snare (Send)" "High Decay"=60% to="Desk gain=0dB"
+Hold type=Finish sound="Only the Limiter" "Clip On"=On "Clip Above"=2dB Drive=2dB Ceiling=-2.5dB Release=25ms to="Desk gain=0dB"
+Mouth type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=150Hz "Output Gain"=-60dB to="Wall gain=0dB"
+Drums type=Strip sound="As It Is" "Compressor On"=On Threshold=-26dB Ratio=3.5 Attack=6ms Release=80ms Knee=8dB Make-up=13dB "High Freq"=7000Hz "High Gain"=-1.5dB "Low Gain"=1dB to="Hold gain=0dB, Room gain=-14dB"
+Bottom type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=32Hz "Compressor On"=On Threshold=-20dB Ratio=2.5 Attack=18ms Release=140ms Knee=8dB Make-up=3dB "Low Freq"=120Hz "Low Gain"=4.5dB to="Desk gain=2.5dB"
+Chords type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=130Hz "Low Mid Freq"=360Hz "Low Mid Gain"=-2dB to="Desk gain=0dB, Room gain=-11dB, Plate gain=-11dB"
+Winds type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=140Hz "Compressor On"=On Threshold=-20dB Ratio=2 Attack=20ms Release=160ms Knee=8dB Make-up=2dB "High Mid Freq"=3000Hz "High Mid Gain"=-1.5dB to="Desk gain=2dB, Room gain=-12dB, Plate gain=-7dB"
+Kit type=Drummer sound="Big Evening" "Kick Level"=1.5dB "Hats Level"=2dB "Cymbals Air"=6dB "Cymbals Level"=-2dB "Direct outs"=On to="Drums gain=0dB"
+Hands type=Percussion sound="Evening Percussion" Room=0% to="Drums gain=2dB pan=0.2"
 Bass type=Roots sound="City Fingers (Round)" to="Bottom gain=0dB"
 Slap type=Roots sound="Evening Slap (Round)" to="Bottom gain=0dB"
 Shimmer type=Sway sound="Clean Guitar Chorus" to="Chords gain=0dB pan=-0.6"
-Chops type=Wacka sound="Evening Chops (Bright)" Velocity=60% Clip=0% to="Shimmer gain=0dB"
-Arp type=Wacka sound="Evening Arpeggio (Bright)" Clip=0% to="Chords gain=0dB pan=0.65"
+Chops type=Wacka sound="Sixteenth Clean (Bright)" Clip=0% "Squeeze: Amount"=35% to="Shimmer gain=3.5dB"
+Arp type=Wacka sound="Evening Arpeggio (Bright)" Clip=0% Pickup=Bridge "Pickup Tone"=100% Strings=Steel "Strings Brightness"=95% "Console: High"=5dB "Console: Low"=-4dB to="Chords gain=2dB pan=0.65"
 Wide type=Sway sound="Glass and Chorus" to="Chords gain=0dB"
-Glass type=Glass sound="Glass Piano" to="Wide gain=0dB"
-Tine type=Keys sound="Wandering Suitcase" "Preamp Drive"=0% to="Chords gain=0dB pan=0.2"
-Piano type=Piano sound="Bright Evening Grand" to="Chords gain=-6dB pan=0.35"
-Pad type=Glass sound="Glass Pad" to="Chords gain=-6dB"
+Glass type=Glass sound="Glass Piano" Bell=5dB to="Wide gain=-8.5dB"
+Tine type=Keys sound="Wandering Suitcase" "Preamp Drive"=0% to="Chords gain=1dB pan=0.2"
+Piano type=Piano sound="Bright Evening Grand" to="Chords gain=1dB pan=0.4"
+Pad type=Glass sound="Glass Pad" to="Chords gain=-11dB"
 Chime type=Glass sound="Chime" to="Chords gain=-8dB pan=0.3, Plate gain=-12dB"
-Brass type=Glass sound="Bright Evening Brass" to="Winds gain=-4dB"
-Flute type=Glass sound="Flute Line" to="Winds gain=-4dB"
-Trumpet type=Horns sound="Lyric Trumpet" to="Winds gain=0dB pan=-0.08"
-Alto type=Horns sound="Evening Alto" to="Winds gain=0dB pan=0.08"
+Brass type=Glass sound="Bright Evening Brass" to="Winds gain=-5dB"
+Flute type=Glass sound="Flute Line" to="Winds gain=-5dB"
+Trumpet type=Horns sound="Lyric Trumpet" to="Winds gain=2.5dB pan=-0.08"
+Alto type=Horns sound="Evening Alto" to="Winds gain=6dB pan=0.08"
 @cable_set
-Kit:3 -> Wall gain=-10dB
-Kit:5 -> Wall gain=-12dB
+Kit:3 -> Mouth gain=-2dB
+Kit:5 -> Mouth gain=-4dB
 
 # ---- in (bars 1-8): glass piano, a bell that already knows the chorus, a guitar that drips. The drummer comes in at bar 4 with the toms.
 @pattern_write pattern="In" rows=128
@@ -104,6 +108,12 @@ line Arp:3 at=60 once step=2 . . . F-5/53 . F-5/51 . F-5/56
 line Arp at=70 once step=1 A#4/5C . . . . . . . A#4/5C . . . . . A#5/50 ===
 line Arp:2 at=70 once step=1 . . D-5/56 . . . D-5/54 . . . D-5/52 . . . . ===
 line Arp:3 at=70 once step=1 . . . . F-5/55 . . . . . . . E-5/51 . . ===
+line Mouth."Output Gain" at=00 once step=4 -60dB
+line Mouth."Output Gain" at=30 once step=1 . . . . . . . 0dB
+line Mouth."Output Gain" at=40 once step=1 . -60dB . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=50 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=60 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=70 once step=1 . . . 0dB . . -60dB . . 0dB
 @pattern_edit pattern="In" op=feel amount=Evening seed=11 push=0 loose=1.5 drift=1.5 accent=30% columns=["Kit:1", "Kit:3", "Kit:5", "Kit:6", "Kit:7"]
 @pattern_edit pattern="In" op=feel amount=Evening seed=11 push=2 loose=1.5 drift=1.5 accent=20% columns=["Kit:2"]
 @pattern_edit pattern="In" op=feel amount=Evening seed=11 push=-1 loose=1.5 drift=1.5 accent=30% columns=["Hands"]
@@ -165,6 +175,14 @@ line Chops at=40 once step=1 . . D-5+F-5+A-5/54 . . . D-5+F-5+A-5/60 . . D-5+F-5
 line Chops at=50 once step=1 . . C-5+E-5+G-5/54 . . C-5+E-5+G-5/13 C-5+E-5+G-5/60 . . . C-5+D#5+F#5/54 . . . C-5+D#5+F#5/54
 line Chops at=60 once step=1 . . A#4+D-5+F-5/54 . . . A#4+D-5+F-5/60 . . A#4+D-5+F-5/14 . A#4+D-5+F-5/54 . . A#4+D-5+F-5/13 A#4+D-5+F-5/54
 line Chops at=70 once step=1 . . A#4+D-5+F-5/54 . . A#4+D-5+F-5/15 A#4+D-5+F-5/60 . . . A#4+D-5+E-5/54
+line Mouth."Output Gain" at=00 once step=1 -60dB . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=10 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=20 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=30 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=40 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=50 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=60 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=70 once step=1 . . . 0dB . . -60dB . . . . 0dB
 @pattern_edit pattern="Verse A" op=feel amount=Evening seed=21 push=0 loose=1.5 drift=1.5 accent=30% columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5", "Kit:7"]
 @pattern_edit pattern="Verse A" op=feel amount=Evening seed=21 push=2 loose=1.5 drift=1.5 accent=20% columns=["Kit:2"]
 @pattern_edit pattern="Verse A" op=feel amount=Evening seed=21 push=0 loose=1.5 drift=1.5 accent=40% columns=["Bass"]
@@ -254,6 +272,14 @@ line Arp:3 at=60 once step=4 . . F-5/5C
 line Arp at=70 once step=1 A#4/5C . . . . . . . A#4/5C . . . . . A#5/50 ===
 line Arp:2 at=70 once step=1 . . . . . . . . . . D-5/52 . . . . ===
 line Arp:3 at=70 once step=1 . . . . F-5/55 . . . . . . . E-5/51 . . ===
+line Mouth."Output Gain" at=00 once step=1 -60dB . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=10 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=20 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=30 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=40 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=50 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=60 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=70 once step=1 . . . 0dB . . -60dB . . 0dB
 @pattern_edit pattern="Verse B" op=feel amount=Evening seed=22 push=0 loose=1.5 drift=1.5 accent=30% columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5", "Kit:6", "Kit:7"]
 @pattern_edit pattern="Verse B" op=feel amount=Evening seed=22 push=2 loose=1.5 drift=1.5 accent=20% columns=["Kit:2"]
 @pattern_edit pattern="Verse B" op=feel amount=Evening seed=22 push=-1 loose=1.5 drift=1.5 accent=30% columns=["Hands"]
@@ -354,6 +380,14 @@ line Chops at=40 once step=2 . A#4+D-5+F-5/56 . A#4+D-5+F-5/62 . A#4+D-5+F-5/56 
 line Chops at=50 once step=1 . . C#5+F-5+G#5/56 . . . C#5+F-5+G#5/62 . . . C#5+F-5+G-5/56 . . C#5+F-5+G-5/13 C#5+F-5+G-5/56
 line Chops at=60 once step=1 . . C-5+E-5+G-5/62 . . . C-5+E-5+G-5/62 . . . C-5+D#5+G-5/62 . . C-5+D#5+G-5/18 C-5+D#5+G-5/62
 line Chops at=70 once step=4 A#4+D-5+F-5/62
+line Mouth."Output Gain" at=00 once step=1 -60dB . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=10 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=20 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=30 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=40 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=50 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=60 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=70 once step=1 . . . 0dB
 @pattern_edit pattern="Lift" op=feel amount=Evening seed=31 push=0 loose=1.5 drift=1.5 accent=30% columns=["Kit:1", "Kit:3", "Kit:5", "Kit:6", "Kit:7"]
 @pattern_edit pattern="Lift" op=feel amount=Evening seed=31 push=2 loose=1.5 drift=1.5 accent=20% columns=["Kit:2"]
 @pattern_edit pattern="Lift" op=feel amount=Evening seed=31 push=-1 loose=1.5 drift=1.5 accent=30% columns=["Hands"]
@@ -478,6 +512,14 @@ line Piano at=60 once step=1 G-5/52 . . C-5/4B . E-5/49 . G-5/4D . E-5/4B . C-5/
 line Piano:2 at=60 once step=1 G-6/58 . . === . === . === . === . === . === . ===
 line Piano at=70 once step=1 A#5/52 . . G-5/4C . . D-5/49 . A-5/52 . . G-5/4A . . D#5/4D ===
 line Piano:2 at=70 once step=1 A#6/58 . . === . . === . A-6/58 . . === . . === ===
+line Mouth."Output Gain" at=00 once step=1 -60dB . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=10 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=20 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=30 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=40 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=50 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=60 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=70 once step=1 . . . 0dB . . -60dB . . 0dB
 @pattern_edit pattern="Chorus A" op=feel amount=Evening seed=41 push=0 loose=1.5 drift=1.5 accent=30% columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5", "Kit:6", "Kit:7"]
 @pattern_edit pattern="Chorus A" op=feel amount=Evening seed=41 push=2 loose=1.5 drift=1.5 accent=20% columns=["Kit:2"]
 @pattern_edit pattern="Chorus A" op=feel amount=Evening seed=41 push=-1 loose=1.5 drift=1.5 accent=30% columns=["Hands"]
@@ -535,7 +577,7 @@ line Alto at=40 once step=2 F-5/64 . . F-5/5E . . D-5/58 A#4/52
 line Alto at=50 once step=2 A#5/64 . . G#5/62 . . G-5/5C D#5/56
 line Alto at=60 once step=2 E-5/58 E-5/60 . . . . . ===
 line Chime at=00 once step=2 C-7/54 . . A-6/4C
-line Chime at=10 once step=4 E-7/56
+line Chime at=10 once step=4 E-7/56 . . ===
 line Chime at=50 once step=2 C#7/52 . . C-7/4E
 line Chime at=60 once step=2 . A-6/52
 line Chime at=70 once step=1 . . . . . . . . . . . . . . . ===
@@ -609,6 +651,14 @@ line Piano at=60 once step=1 C-6/54 . . E-5/4D . G-5/4B . C-6/4F . G-5/4D . C-6/
 line Piano:2 at=60 once step=1 C-7/5A . . === . === . === . === . === . === . ===
 line Piano at=70 once step=1 C-6/54 . . . . . . . C-6/54 . . . . . . ===
 line Piano:2 at=70 once step=1 C-7/5A . . . . . . . C-7/5A . . . . . . ===
+line Mouth."Output Gain" at=00 once step=1 -60dB . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=10 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=20 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=30 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=40 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=50 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=60 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=70 once step=1 . . . 0dB
 @pattern_edit pattern="Chorus B" op=feel amount=Evening seed=42 push=0 loose=1.5 drift=1.5 accent=30% columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5", "Kit:6"]
 @pattern_edit pattern="Chorus B" op=feel amount=Evening seed=42 push=2 loose=1.5 drift=1.5 accent=20% columns=["Kit:2"]
 @pattern_edit pattern="Chorus B" op=feel amount=Evening seed=42 push=-1 loose=1.5 drift=1.5 accent=30% columns=["Hands"]
@@ -663,6 +713,8 @@ line Arp:3 at=20 once step=4 . . F-5/5C
 line Arp at=30 once step=1 A#4/5C . . . . . . . . . . . . . A#5/53 ===
 line Arp:2 at=30 once step=1 . . . . D-5/51 . . . . . D-5/55 . . . . ===
 line Arp:3 at=30 once step=1 . . . . . . . . F-5/5C . . . F-5/54 . . ===
+line Mouth."Output Gain" at=00 once step=4 -60dB
+line Mouth."Output Gain" at=30 once step=2 . . . . . . . 0dB
 line Bass.Style at=00 once step=1 Finger . . . . . . . . Harmonic . . . . . Finger
 line Bass.Style at=10 once step=1 . . . . . . . . . Harmonic . . . . . Finger
 line Bass.Style at=20 once step=1 . . . . . . . . . Harmonic . . . . . Finger
@@ -741,6 +793,18 @@ line Chops at=40 once step=1 . . D-5+F-5+A-5/54 . . D-5+F-5+A-5/16 D-5+F-5+A-5/6
 line Chops at=50 once step=1 . . C-5+E-5+G-5/54 . . C-5+E-5+G-5/13 C-5+E-5+G-5/60 . . C-5+D#5+F#5/17 C-5+D#5+F#5/54 . . C-5+D#5+F#5/13 C-5+D#5+F#5/54
 line Chops at=60 once step=1 . . A#4+D-5+F-5/60 . . A#4+D-5+F-5/18 A#4+D-5+F-5/60 . . A#4+D-5+F-5/14 . A#4+D-5+F-5/60 . . A#4+D-5+F-5/13 A#4+D-5+F-5/54
 line Chops at=70 once step=1 B-4+D#5+F#5/60 . . B-4+D#5+F#5/17 . . B-4+D#5+F#5/60
+line Mouth."Output Gain" at=00 once step=1 -60dB . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=10 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=20 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=30 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=40 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=50 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=60 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=70 once step=1 . . . 0dB . . -60dB . . . . 0dB
+line Alto.Articulation at=00 once step=1 Plain
+line Alto.Articulation at=27 once step=1 Fall . . . . . . . . . Plain
+line Alto.Articulation at=3F once step=1 Scoop . . Plain
+line Alto.Articulation at=69 once step=1 Scoop . . Plain
 @pattern_edit pattern="Solo" op=feel amount=Evening seed=61 push=0 loose=1.5 drift=1.5 accent=30% columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5", "Kit:7"]
 @pattern_edit pattern="Solo" op=feel amount=Evening seed=61 push=2 loose=1.5 drift=1.5 accent=20% columns=["Kit:2"]
 @pattern_edit pattern="Solo" op=feel amount=Evening seed=61 push=-1 loose=1.5 drift=1.5 accent=30% columns=["Hands"]
@@ -759,8 +823,8 @@ line Chops at=70 once step=1 B-4+D#5+F#5/60 . . B-4+D#5+F#5/17 . . B-4+D#5+F#5/6
 
 # ---- last chorus (bars 61-76), a semitone higher (written out in F sharp major). The bass is slapped now; trumpet and alto together from the start.
 @pattern_write pattern="Last Chorus A" rows=128
-hits Kit:1 C-3 at=00 to=40 X..5..6.8.....5.|9..5..6.8.5..5..|9..5..6.8.....6.|9..5....8.5...6.
-hits Kit:1 C-3 at=40 to=80 9..5..7.8.....5.|9..5..6.8.5...5.|9..5....8.....6.|9..5..6.8.......
+hits Kit:1 C-3 at=00 to=40 X..5..6.8.....5.|9..5..6.8.5..5..|9..5..6.8.....6.|9..5....8.5..5..
+hits Kit:1 C-3 at=40 to=80 9..5..7.8.....5.|9..5..6.8.5...5.|9..5..5.8.....6.|9..5..6.8.......
 hits Kit:2 D-3 r=C#3/5C at=00 to=40 ....9..2....9..2|....9..2....9..2|....9..2.2..9...|....9..2....9.22
 hits Kit:2 D-3 r=C#3/5C at=40 to=80 ....9.......9..2|....9..2....9.2.|....9..2....9...|....9..2....8.99
 hits Kit:5 C#4 C=C#4/70 A=A-4/6E D=A-4/76 S=G-4/5C c=C#4/50 at=00 to=40 D...............|................|................|................
@@ -872,6 +936,14 @@ line Piano at=60 once step=1 G#5/56 . . C#5/4F . F-5/4D . G#5/51 . F-5/4F . C#5/
 line Piano:2 at=60 once step=1 G#6/5C . . === . === . === . === . === . === . ===
 line Piano at=70 once step=1 B-5/56 . . G#5/50 . . D#5/4D . A#5/56 . . G#5/4E . . E-5/51 ===
 line Piano:2 at=70 once step=1 B-6/5C . . === . . === . A#6/5C . . === . . === ===
+line Mouth."Output Gain" at=00 once step=1 -60dB . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=10 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=20 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=30 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=40 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=50 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=60 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=70 once step=1 . . . 0dB . . -60dB . . 0dB
 @pattern_edit pattern="Last Chorus A" op=feel amount=Evening seed=71 push=0 loose=1.5 drift=1.5 accent=30% columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5", "Kit:6", "Kit:7"]
 @pattern_edit pattern="Last Chorus A" op=feel amount=Evening seed=71 push=2 loose=1.5 drift=1.5 accent=20% columns=["Kit:2"]
 @pattern_edit pattern="Last Chorus A" op=feel amount=Evening seed=71 push=-1 loose=1.5 drift=1.5 accent=30% columns=["Hands"]
@@ -893,7 +965,7 @@ line Piano:2 at=70 once step=1 B-6/5C . . === . . === . A#6/5C . . === . . === =
 
 # The top of the song: the trumpet goes up to the high G sharp in bar 70. Bars 75 and 76 let the air out.
 @pattern_write pattern="Last Chorus B" rows=128
-hits Kit:1 C-3 at=00 to=40 X..5..6.8..5.5..|9..5..7.8.....5.|9..5..6.8.5...6.|9.....6.8.5..5..
+hits Kit:1 C-3 at=00 to=40 X..5..6.8..5.5..|9..5..7.8.....5.|9..5..6.8.5...6.|9..5..6.8.5..5..
 hits Kit:1 C-3 at=40 to=80 9..5..6.8..5....|9..5....8..5..6.|9..5..6.8.....6.|9.....6.8.......
 hits Kit:2 D-3 r=C#3/5C at=00 to=40 ....9..2....9...|....9..2....9.2.|....9....2..9.22|....9....2..9..2
 hits Kit:2 D-3 r=C#3/5C at=40 to=80 ....9..2....9...|....9.......9..2|....9..2....9.2.|....9..2....7.7.
@@ -931,7 +1003,7 @@ line Alto at=40 once step=2 F#5/64 . . F#5/5E . . D#5/58 B-4/52
 line Alto at=50 once step=2 B-5/64 . . A-5/62 . . G#5/5C E-5/56
 line Alto at=60 once step=2 F-5/58 F-5/60 . . . . . ===
 line Chime at=00 once step=2 C#7/54 . . A#6/4C
-line Chime at=10 once step=4 F-7/56
+line Chime at=10 once step=4 F-7/56 . . ===
 line Chime at=50 once step=2 D-7/52 . . C#7/4E
 line Chime at=60 once step=2 . A#6/52
 line Chime at=70 once step=1 . . . . . . . . C#7/4C . . . G#6/44 . . ===
@@ -1005,6 +1077,14 @@ line Piano at=60 once step=1 C#6/58 . . F-5/51 . G#5/4F . C#6/53 . G#5/51 . C#6/
 line Piano:2 at=60 once step=1 C#7/5E . . === . === . === . === . === . === . ===
 line Piano at=70 once step=1 C#6/58 . . . . . . . C#6/58 . . . . . . ===
 line Piano:2 at=70 once step=1 C#7/5E . . . . . . . C#7/5E . . . . . . ===
+line Mouth."Output Gain" at=00 once step=1 -60dB . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=10 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=20 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=30 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=40 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=50 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=60 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
+line Mouth."Output Gain" at=70 once step=1 . . . 0dB . . -60dB . . . . 0dB
 @pattern_edit pattern="Last Chorus B" op=feel amount=Evening seed=72 push=0 loose=1.5 drift=1.5 accent=30% columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5", "Kit:7"]
 @pattern_edit pattern="Last Chorus B" op=feel amount=Evening seed=72 push=2 loose=1.5 drift=1.5 accent=20% columns=["Kit:2"]
 @pattern_edit pattern="Last Chorus B" op=feel amount=Evening seed=72 push=-1 loose=1.5 drift=1.5 accent=30% columns=["Hands"]
@@ -1048,6 +1128,7 @@ line Alto at=10 once step=2 . . . F#5/5E . F-5/58 D-5/52
 line Alto at=20 once step=2 F-5/60 . . D#5/56 . . . ===
 line Alto at=40 once step=2 F#5/5A . . A#5/62 . . C#6/68
 line Chime at=20 once step=4 . . A#6/48 F-6/40
+line Chime at=30 once step=4 ===
 line Chime at=40 once step=4 . . F#6/40 A#6/44
 line Chime at=50 once step=4 C#7/4C D#7/48 F#7/44
 line Glass at=00 once step=2 D#5+F#5+A#5/4E . . D#5+F#5+A#5/44 . . D#5+F#5+A#5/44
@@ -1081,6 +1162,9 @@ line Arp:3 at=40 once step=4 . . A#5/5C
 line Arp at=50 once step=2 D#5/5C . . D#6/52
 line Arp:2 at=50 once step=2 . F#5/54
 line Arp:3 at=50 once step=4 . A#5/53
+line Mouth."Output Gain" at=00 once step=4 -60dB
+line Mouth."Output Gain" at=30 once step=1 . . . . . . . . . . . 0dB
+line Mouth."Output Gain" at=40 once step=1 . -60dB
 @pattern_edit pattern="End" op=feel amount=Evening seed=81 push=0 loose=1.5 drift=1.5 accent=30% columns=["Kit:1", "Kit:3", "Kit:5", "Kit:6", "Kit:7"]
 @pattern_edit pattern="End" op=feel amount=Evening seed=81 push=2 loose=1.5 drift=1.5 accent=20% columns=["Kit:2"]
 @pattern_edit pattern="End" op=feel amount=Evening seed=81 push=-1 loose=1.5 drift=1.5 accent=30% columns=["Hands"]
@@ -1105,5 +1189,17 @@ lane Band: "In", "Verse A", "Verse B", "Lift", "Chorus A", "Chorus B", "Drop", "
 @automation_write target="Kit.Hat Foot" points="b1=3% hold b9=2% hold b25=10% hold b33=9% hold b41=12% hold b49=2% hold b61=12% hold b69=15% hold"
 # The glass piano opens for the choruses.
 @automation_write target="Glass.Glass" points="b1=0dB hold b9=-2dB hold b25=-1dB b32=1dB b33=2dB hold b49=-1dB hold b61=3dB hold b77=-1dB hold"
+
+# The tine piano steps forward for its tune and back again for the chords under the solo.
+@automation_write target="Tine -> Chords" points="b1=3dB hold b53=-5dB hold"
+
+# The alto stands in front for its chorus and its solo, and a step behind the trumpet when it sings under it.
+@automation_write target="Alto -> Winds" points="b1=8dB hold b41=4.5dB hold b49=9dB hold b61=4.5dB hold b77=6dB hold"
+# The shaker is alone in the empty bars and need not push there.
+@automation_write target="Hands -> Drums" points="b1=2dB hold b49=-3dB hold b53=2dB hold"
+# From bar 69 the trumpet plays higher and harder, and needs less of the fader.
+@automation_write target="Trumpet -> Winds" points="b1=2.5dB hold b69=1.2dB hold b77=2.5dB hold"
+# The hand on the whole band's fader: the verse sits back, the empty bars are really quiet, the last chorus is the top.
+@automation_write target="Desk -> End" points="b1=-1.5dB hold b9=-2dB hold b17=-1.6dB hold b25=-2.4dB b32=-1.4dB b33=-0.3dB hold b41=0dB hold b49=-4.5dB hold b53=-2.6dB b60=-1.8dB b61=0.6dB hold b77=-2dB b81=-3dB hold"
 
 @render file=rooftop-after-rain.wav tail=5 overwrite=true
