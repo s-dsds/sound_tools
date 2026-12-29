@@ -1,4 +1,4 @@
-//! How much of a core at 3 GHz each factory sound takes with sixteen keys held and the pedal down. The
+//! How much of a core at 3 GHz each factory sound takes with ten and with sixteen keys held, and the pedal down. The
 //! clock is measured along the way, and only the quickest blocks count: a hot laptop runs at a
 //! fraction of its clock, and a busy one does something else in between.
 //!
@@ -36,26 +36,31 @@ fn clock() -> f64 {
     4.0 * ROUNDS as f64 / seconds
 }
 
+/// Percent of a core at 3 GHz for this many keys, a moment after they were struck, and the partials that sound.
+fn share(patch: &piano_engine::Patch, keys: u8) -> (f64, usize) {
+    let mut e = engine(&patch.clone().with("pedal", 1.0), 48_000.0);
+    for key in 0..keys {
+        e.note_on(Note { key: 40 + 2 * key, channel: 0, id: None }, 1.0);
+    }
+    let (mut l, mut r) = ([0.0f32; 256], [0.0f32; 256]);
+    // The hammers are off the strings.
+    for _ in 0..8 {
+        e.process(&mut l, &mut r);
+    }
+    let partials = e.partials();
+    let before = clock();
+    let block = quickest(200, || e.process(&mut l, &mut r));
+    (block / (256.0 / 48_000.0) * 100.0 * 0.5 * (before + clock()) / 3e9, partials)
+}
+
 fn main() {
     let part = std::env::args().nth(1).unwrap_or_default();
-    let mut rows: Vec<(f64, String)> = presets::factory()
-        .iter()
-        .filter(|p| p.patch.name.contains(&part))
-        .map(|p| {
-            let patch = p.patch.clone().with("pedal", 1.0);
-            let mut e = engine(&patch, 48_000.0);
-            for key in 0..16 {
-                e.note_on(Note { key: 40 + 2 * key, channel: 0, id: None }, 1.0);
-            }
-            let (mut l, mut r) = ([0.0f32; 256], [0.0f32; 256]);
-            let before = clock();
-            let block = quickest(200, || e.process(&mut l, &mut r));
-            let share = block / (256.0 / 48_000.0) * 100.0 * 0.5 * (before + clock()) / 3e9;
-            (share, p.patch.name.clone())
-        })
-        .collect();
-    rows.sort_by(|a, b| b.0.total_cmp(&a.0));
-    for (percent, name) in rows {
-        println!("{percent:>6.2} %  {name}");
+    println!("{:<22} {:>18} {:>18}", "pedal down", "10 keys", "16 keys");
+    for p in presets::factory().iter().filter(|p| p.patch.name.contains(&part)) {
+        let text = [10, 16].map(|keys| {
+            let (percent, partials) = share(&p.patch, keys);
+            format!("{percent:.2} % for {partials}")
+        });
+        println!("{:<22} {:>18} {:>18}", p.patch.name, text[0], text[1]);
     }
 }

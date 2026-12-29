@@ -13,7 +13,7 @@ const CHORDS: &str = "row: Piano | Piano | Piano | Piano.Pedal
 fn the_piano_is_found_plays_with_its_pedal_and_comes_back_with_the_song() {
     let folder = Folder::new();
     let mut ws = workspace(&folder);
-    assert!(call(&mut ws, "machine_types", json!({"find": "Piano"})).contains("com.dsds.piano"));
+    assert!(call(&mut ws, "machine_types", json!({"find": "Piano"})).contains("Piano: plays notes"));
     let sounds = call(&mut ws, "machine_types", json!({"type": "Piano"}));
     let all = ["Upright Dry", "Dance Hall Upright", "Soft Felt", "Studio Grand", "Bright Evening Grand"];
     assert!(all.iter().all(|sound| sounds.contains(sound)), "{sounds}");
