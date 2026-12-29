@@ -240,16 +240,26 @@ impl Knock {
     pub fn run(&mut self, rig: &mut Rig, left: &mut [f32], right: &mut [f32]) {
         let n = left.len().min(BLOCK);
         let mut heard = Heard::SILENT;
+        self.sound(rig, n, &mut [0.0; BLOCK], &mut heard);
+        rig.mics.mix(&heard, 0, n, left, right);
+        for v in left[..n].iter_mut().chain(right[..n].iter_mut()) {
+            *v = self.drive.tick(*v);
+        }
+    }
+
+    /// What the microphones get in the next `n` frames, added to `heard`; `knock` gets the force itself, newtons.
+    pub fn sound(&mut self, rig: &mut Rig, n: usize, knock: &mut [f32; BLOCK], heard: &mut Heard) {
         for i in 0..n {
             let palms = self.palms.iter().any(Option::is_some);
             if self.blow.is_none() && !palms {
-                rig.bank.run(self.all.clone(), None, i, n, &mut heard);
+                rig.bank.run(self.all.clone(), None, i, n, heard);
                 break;
             }
             let mut push = 0.0;
             if let Some(blow) = &mut self.blow {
                 let force = blow.step(rig.bank.ahead(self.all.clone()));
                 heard.add(i, self.now.map(|w| w * force));
+                knock[i] = force;
                 push = force * self.dt;
                 if blow.over() {
                     self.blow = None;
@@ -273,10 +283,6 @@ impl Knock {
                 taps = taps.map(|f| f * self.dt);
             }
             heard.add(i, rig.bank.step(self.all.clone(), push, &taps));
-        }
-        rig.mics.mix(&heard, 0, n, left, right);
-        for v in left[..n].iter_mut().chain(right[..n].iter_mut()) {
-            *v = self.drive.tick(*v);
         }
     }
 }

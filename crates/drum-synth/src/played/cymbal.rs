@@ -19,6 +19,8 @@ pub struct Cymbal {
     now: [f32; 3],
     stretch: Option<Stretch>,
     rivets: Option<Rivets>,
+    /// What a hand on it takes per second.
+    pub held: f32,
     dt: f32,
     thin: Thin,
     drive: Drive,
@@ -97,6 +99,8 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         heard: 1.0,
         spot: 5.0 * mix(1.0, 0.15, shoulder),
         rim: if v[RIVETS] > 0.01 { 1.0 } else { 0.0 },
+        field: rig.stay.is_some(),
+        air: rig.stay.map_or(0.0, |s| s.air),
     };
     let metal = bronze::build(&mut rig.bank, &plate);
     bronze::stick(&mut rig.bank, 30.0 * mix(1.0, 0.07, shoulder), 0.045);
@@ -122,6 +126,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         blow: Some(blow),
         stretch: (v[BLOOM] > 0.01).then(|| Stretch::new(&rig.bank, all.clone(), metal.stiff * 7.0 * v[BLOOM] * v[BLOOM])),
         rivets,
+        held: 0.0,
         all,
         dt,
         thin: Thin::new(170.0, rig.sample_rate),
@@ -130,6 +135,23 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
 }
 
 impl Cymbal {
+    /// Modes in use.
+    pub fn modes(&self) -> usize {
+        LANES * self.all.len()
+    }
+
+    /// Takes over from the last blow on the same cymbal, whose modes are in `rig` already.
+    pub fn take_over(&mut self, rig: &Rig, old: &mut Cymbal) {
+        if let Some(s) = &mut self.stretch {
+            s.take_over(&rig.bank, self.all.clone(), old.stretch.as_ref());
+        }
+        if let (Some(new), Some(old)) = (&mut self.rivets, &old.rivets) {
+            (new.y, new.v) = (old.y, old.v);
+        }
+        let at = rig.bank.ahead(self.all.clone());
+        self.blow = self.blow.map(|b| b.meet(at));
+    }
+
     pub fn control(&mut self, rig: &mut Rig) -> f32 {
         // Once it swings so little that the stretch does nothing any more, it need not be asked.
         if self.blow.is_none() && self.stretch.as_ref().is_some_and(|s| !s.matters()) {
@@ -138,7 +160,7 @@ impl Cymbal {
         if self.blow.is_none() && self.stretch.is_none() && self.rivets.is_none() {
             rig.bank.shed(&mut self.all);
         }
-        rig.bank.wander(self.all.clone());
+        rig.bank.wander_held(self.all.clone(), if self.held > 0.0 { (-self.held * self.dt).exp() } else { 1.0 });
         let mut level = rig.bank.moving();
         if self.blow.is_some() {
             level = level.max(1e-2);
@@ -154,9 +176,19 @@ impl Cymbal {
     pub fn run(&mut self, rig: &mut Rig, left: &mut [f32], right: &mut [f32]) {
         let n = left.len().min(BLOCK);
         let mut heard = Heard::SILENT;
+        self.sound(rig, n, &mut heard);
+        rig.mics.mix(&heard, 0, n, left, right);
+        self.thin.run(&mut left[..n], &mut right[..n]);
+        for v in left[..n].iter_mut().chain(right[..n].iter_mut()) {
+            *v = self.drive.tick(*v);
+        }
+    }
+
+    /// What the microphones get in the next `n` frames, added to `heard`.
+    pub fn sound(&mut self, rig: &mut Rig, n: usize, heard: &mut Heard) {
         for i in 0..n {
             if self.blow.is_none() && self.stretch.is_none() && self.rivets.is_none() {
-                rig.bank.run(self.all.clone(), None, i, n, &mut heard);
+                rig.bank.run(self.all.clone(), None, i, n, heard);
                 break;
             }
             let mut push = 0.0;
@@ -177,11 +209,6 @@ impl Cymbal {
                 None => rig.bank.step(self.all.clone(), push, &taps),
             };
             heard.add(i, o);
-        }
-        rig.mics.mix(&heard, 0, n, left, right);
-        self.thin.run(&mut left[..n], &mut right[..n]);
-        for v in left[..n].iter_mut().chain(right[..n].iter_mut()) {
-            *v = self.drive.tick(*v);
         }
     }
 }

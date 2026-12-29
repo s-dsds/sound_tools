@@ -5,7 +5,7 @@ use super::brush::Brush;
 use super::contact::{Contact, Hitter};
 use super::heads::{self, Build, Parts, SHARED};
 use super::mics::Thin;
-use super::Rig;
+use super::{Rig, Stay};
 use crate::dsp::{soft, OnePoleLow, Rng, BLOCK};
 
 /// What is played, beside the drum itself.
@@ -56,9 +56,21 @@ pub struct Drum {
     now_blow: [f32; 3],
     now_rim: [Lanes; 3],
     now_wires: [Lanes; 3],
+    /// What an old blow still pressed with when this one came, newtons: it goes little by little.
+    going: f32,
     thin: Thin,
     drive: Drive,
 }
+
+/// What else pushes the heads, newtons, frame by frame: at the struck point, and on the lower head
+/// (or, if there are no wires that need one, also at the struck point).
+pub struct Beside {
+    pub top: [f32; BLOCK],
+    pub under: [f32; BLOCK],
+}
+
+/// Seconds in which a beater that was left on the head is taken off by the next blow.
+const GOING: f32 = 0.0015;
 
 /// Soft saturation that leaves quiet things as loud as they were.
 #[derive(Clone, Copy)]
@@ -83,6 +95,9 @@ impl Drive {
 impl Drum {
     pub fn start(rig: &mut Rig, build: &Build, play: &Playing, rng: &mut Rng) -> Self {
         let mut under = [[0.0; LANES]; SHARED * 2];
+        // The same shapes at every blow for a drum that stays.
+        let mut own = rig.stay.map(|Stay { which, .. }| Rng::new(which));
+        let rng = own.as_mut().unwrap_or(rng);
         let parts = heads::build(&mut rig.bank, build, &mut under, rng);
         rig.bank.scale_heard(play.gain.0, play.gain.1);
         rig.mics.start(play.mic);
@@ -107,7 +122,43 @@ impl Drum {
                 *a += m;
             }
         }
-        Self { now_blow, now_rim, now_wires, parts, under, blow, rim, rim_wait, brush: play.brush, tick: (play.tick * play.gain.0, 0.1 * play.tick * play.gain.1), slow: [OnePoleLow::new(play.sudden.0, rig.sample_rate), OnePoleLow::new(play.sudden.1, rig.sample_rate)], ends: [0.0; LANES], wire: (WIRE * play.gain.0, WIRE * play.gain.1), wires, stretch: play.stretch, swing: 0.0, ratio: 1.0, dt, thin: Thin::new(22.0, rig.sample_rate), drive: Drive::new(play.drive) }
+        Self { now_blow, now_rim, now_wires, going: 0.0, parts, under, blow, rim, rim_wait, brush: play.brush, tick: (play.tick * play.gain.0, 0.1 * play.tick * play.gain.1), slow: [OnePoleLow::new(play.sudden.0, rig.sample_rate), OnePoleLow::new(play.sudden.1, rig.sample_rate)], ends: [0.0; LANES], wire: (WIRE * play.gain.0, WIRE * play.gain.1), wires, stretch: play.stretch, swing: 0.0, ratio: 1.0, dt, thin: Thin::new(22.0, rig.sample_rate), drive: Drive::new(play.drive) }
+    }
+
+    /// Takes over from the last blow on the same drum, whose modes are in `rig` already: the tension, the wires
+    /// where they are, the stick where the head is.
+    pub fn take_over(&mut self, rig: &mut Rig, old: &mut Drum, old_rig: &mut Rig) {
+        self.swing = old.swing;
+        self.ratio = (1.0 + self.stretch * self.swing).sqrt().min(1.8);
+        let struck = self.parts.shared.start..self.parts.top.end;
+        rig.bank.turn(struck.clone(), self.ratio, 1.0);
+        if self.wires {
+            if old.wires && rig.wires.same(&old_rig.wires) {
+                std::mem::swap(&mut rig.wires, &mut old_rig.wires);
+            } else {
+                let head = rig.bank.places(self.parts.shared.clone(), &self.under);
+                rig.wires.follow(&head);
+            }
+        }
+        self.going = old.going + old.blow.map_or(0.0, |b| b.pressing());
+        let at = rig.bank.ahead(struck);
+        self.blow = self.blow.map(|b| b.meet(at));
+    }
+
+    /// Nothing strikes it after all.
+    pub fn untouched(&mut self) {
+        (self.blow, self.rim, self.brush) = (None, None, None);
+    }
+
+    /// Modes in use.
+    pub fn modes(&self) -> usize {
+        let p = &self.parts;
+        LANES * (p.shared.len() + p.top.len() + if self.wires { p.bottom.len() } else { 0 })
+    }
+
+    /// The blow, to say how it is held.
+    pub fn blow(&mut self) -> &mut Option<Contact> {
+        &mut self.blow
     }
 
     /// Once per control block: the tension follows the swing. Returns how loud it can still get.
@@ -142,6 +193,16 @@ impl Drum {
     pub fn run(&mut self, rig: &mut Rig, left: &mut [f32], right: &mut [f32]) {
         let n = left.len().min(BLOCK);
         let mut heard = Heard::SILENT;
+        self.sound(rig, n, None, &mut heard);
+        rig.mics.mix(&heard, 0, n, left, right);
+        self.thin.run(&mut left[..n], &mut right[..n]);
+        for v in left[..n].iter_mut().chain(right[..n].iter_mut()) {
+            *v = self.drive.tick(*v);
+        }
+    }
+
+    /// What the microphones get in the next `n` frames, added to `heard`.
+    pub fn sound(&mut self, rig: &mut Rig, n: usize, beside: Option<&Beside>, heard: &mut Heard) {
         let mut taps = [[0.0f32; LANES]; BLOCK];
         let (shared, top) = (self.parts.shared.clone(), self.parts.top.clone());
         let mut free_from = None;
@@ -178,7 +239,7 @@ impl Drum {
                     self.brush = None;
                 }
             }
-            let mut push = 0.0;
+            let (mut push, mut more) = (0.0, 0.0);
             let struck = self.blow.is_some();
             if let Some(blow) = &mut self.blow {
                 let ahead = rig.bank.ahead(shared.start..top.end);
@@ -191,17 +252,30 @@ impl Drum {
                     self.blow = None;
                 }
             }
+            if let Some(b) = beside {
+                more = b.top[i] + if self.wires { 0.0 } else { b.under[i] };
+                heard.add(i, self.now_blow.map(|w| w * more));
+                more *= self.dt;
+                if self.going > 1e-3 {
+                    heard.add(i, self.now_blow.map(|w| w * self.going));
+                    push += self.going * self.dt;
+                    self.going -= self.going * (self.dt / GOING);
+                }
+            }
             if self.wires {
                 let head = rig.bank.places(shared.clone(), &self.under);
                 let mut force = rig.wires.step(&head);
                 heard.add(i, self.now_wires.map(|w| w.iter().zip(&force).map(|(w, f)| w * f).sum()));
+                if let Some(b) = beside {
+                    force.iter_mut().for_each(|f| *f += b.under[i]);
+                }
                 for f in &mut force {
                     *f *= self.dt;
                 }
                 rig.bank.push_places(shared.clone(), &self.under, &force);
                 taps[i] = force;
             }
-            let mut o = rig.bank.step(shared.clone(), push, &[0.0; LANES]);
+            let mut o = rig.bank.step(shared.clone(), push + more, &[0.0; LANES]);
             if struck {
                 let more = rig.bank.step(top.clone(), push, &hoop[i]);
                 for (a, b) in o.iter_mut().zip(more) {
@@ -214,15 +288,10 @@ impl Drum {
         }
         if let Some(from) = free_from {
             let hoop = on_rim.then_some(&hoop);
-            rig.bank.run(top, hoop, from, n, &mut heard);
+            rig.bank.run(top, hoop, from, n, heard);
         }
         if self.wires {
-            rig.bank.run(self.parts.bottom.clone(), Some(&taps), 0, n, &mut heard);
-        }
-        rig.mics.mix(&heard, 0, n, left, right);
-        self.thin.run(&mut left[..n], &mut right[..n]);
-        for v in left[..n].iter_mut().chain(right[..n].iter_mut()) {
-            *v = self.drive.tick(*v);
+            rig.bank.run(self.parts.bottom.clone(), Some(&taps), 0, n, heard);
         }
     }
 }

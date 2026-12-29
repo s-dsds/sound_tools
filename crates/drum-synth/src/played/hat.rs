@@ -20,6 +20,8 @@ struct Foot {
     back: f32,
     speed: f32,
     stay: f32,
+    /// How fast it opens when `to` is further off than it is; 0: it does not.
+    up: f32,
 }
 
 pub struct Hat {
@@ -30,6 +32,8 @@ pub struct Hat {
     foot: Foot,
     /// The two are never quite even: metres on top of the gap at each of eight places.
     uneven: Lanes,
+    /// How much of that is left where the foot is: pressed hard they give in.
+    even: Option<f32>,
     /// Newtons per metre where they touch, newtons per metre per second, and how both plates give.
     spring: f32,
     drag: f32,
@@ -39,6 +43,8 @@ pub struct Hat {
     /// The foot's steady push, which nobody hears.
     rest: Lanes,
     touching: bool,
+    /// All groups they had when they were struck.
+    whole: Range<usize>,
     dt: f32,
     thin: Thin,
     drive: Drive,
@@ -50,6 +56,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
     let open = v[OPEN];
     let foot = with > 0;
     // Pressed together the edges rub and the air between them is squeezed: that takes it all.
+    let stands = rig.stay.is_some();
     let shut = if with == 2 { 0.0 } else { (1.0 - open / 0.45).clamp(0.0, 1.0) };
     let edge = v[EDGE];
     let place = (mix(0.62, 0.985, edge) + 0.04 * strike.var(Var::Position)).min(0.99);
@@ -62,7 +69,8 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         decay: v[DECAY],
         dull: blend(0.0001, 0.09 * 0.0001, v[TONE]),
         tired: 1.0e6,
-        held: 60.0 * shut.powf(1.5),
+        // Where the foot moves it is asked again and again: see `held`.
+        held: if stands { 0.0 } else { 60.0 * shut.powf(1.5) },
         uneven: 0.25,
         which,
         place,
@@ -74,6 +82,8 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         heard: 1.0,
         spot: 1.5,
         rim: 1.0,
+        field: stands,
+        air: rig.stay.map_or(0.0, |s| s.air),
     };
     let bottom = Plate { thick: top.thick * 1.25, which: which ^ 0x91, pitch: top.pitch * 1.02, place: 0.5, modes: 82, heard: 0.7, rim: -1.0, ..top };
     let a = bronze::build(&mut rig.bank, &top);
@@ -95,16 +105,15 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
     let spring = 900_000.0;
     let loose = v[SIZZLE];
     // How far the edges are from even, until they are pressed so hard that they give in.
-    let ragged = (0.00018 * (0.15 + loose)) * if foot { 0.5 } else { (open / 0.3).min(1.0) };
+    let ragged = (0.00018 * (0.15 + loose)) * if stands { 1.0 } else if foot { 0.5 } else { (open / 0.3).min(1.0) };
     let uneven: Lanes = std::array::from_fn(|l| ragged * Rng::new(hash(which ^ l as u32)).unit());
     // From pressed together with some newtons, over just touching, to a few millimetres apart.
-    let pressed = -2.0e-5 * ((0.12 - open) / 0.12).max(0.0);
-    let gap = pressed + 0.0035 * ((open - 0.12).max(0.0) / 0.88).powf(2.2);
+    let gap = gap_of(open);
     let kick = speed(strike, 1.0);
     let foot_moves = match with {
-        1 => Foot { gap: 0.0012, to: -0.7 * ragged - 1.0e-5, back: 0.0, speed: 0.9 * kick, stay: 1e9 },
-        2 => Foot { gap: 0.0012, to: -0.6 * ragged * (0.4 + 0.6 * kick), back: 0.006, speed: 1.1 * kick, stay: 0.012 },
-        _ => Foot { gap, to: gap, back: gap, speed: 1.0, stay: 1e9 },
+        1 => Foot { gap: 0.0012, to: -0.7 * ragged - 1.0e-5, back: 0.0, speed: 0.9 * kick, stay: 1e9, up: 0.0 },
+        2 => Foot { gap: 0.0012, to: -0.6 * ragged * (0.4 + 0.6 * kick), back: 0.006, speed: 1.1 * kick, stay: 0.012, up: 0.0 },
+        _ => Foot { gap, to: gap, back: gap, speed: 1.0, stay: 1e9, up: 0.0 },
     };
     let blow = (!foot).then(|| {
         let shoulder = edge * (1.0 - v[TIP]);
@@ -125,12 +134,14 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         now_rim: rig.bank.taps_at_once(all.clone()),
         foot: foot_moves,
         uneven,
+        even: stands.then(|| evenness(foot_moves.gap)),
         spring,
         drag: spring * mix(6e-5, 1e-5, loose),
         give: rig.bank.taps_give(all.clone()),
         deep: uneven.map(|u| -(0.0012 + u)),
         rest: [0.0; LANES],
         touching: true,
+        whole: all.clone(),
         all,
         dt,
         thin: Thin::new(140.0, rig.sample_rate),
@@ -138,14 +149,89 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
     };
     if !foot {
         for l in 0..LANES {
-            hat.deep[l] = -(gap + hat.uneven[l]);
+            hat.deep[l] = -(gap + hat.uneven[l] * hat.even.unwrap_or(1.0));
             hat.rest[l] = spring * hat.deep[l].max(0.0);
         }
     }
     hat
 }
 
+/// Metres between the two when the foot is `open` (0 to 1).
+fn gap_of(open: f32) -> f32 {
+    let pressed = -2.0e-5 * ((0.12 - open) / 0.12).max(0.0);
+    pressed + 0.0035 * ((open - 0.12).max(0.0) / 0.88).powf(2.2)
+}
+
+/// And back.
+fn open_of(gap: f32) -> f32 {
+    if gap < 0.0 { 0.12 * (1.0 + gap / 2.0e-5).max(0.0) } else { 0.12 + 0.88 * (gap / 0.0035).powf(1.0 / 2.2) }
+}
+
+/// How much of what makes the edges uneven is left with this gap: all of it from where they hang free.
+fn evenness(gap: f32) -> f32 {
+    if gap < 0.0 { 0.4 * (1.0 + gap / 2.0e-5).max(0.0) } else { (0.4 + 0.6 * gap / 1.06e-4).min(1.0) }
+}
+
 impl Hat {
+    /// Modes in use.
+    pub fn modes(&self) -> usize {
+        LANES * self.all.len()
+    }
+
+    /// The foot is `open` at once; for a pair that is silent.
+    pub fn put(&mut self, open: f32) {
+        self.foot.gap = gap_of(open);
+        self.foot.to = self.foot.gap;
+        self.even = self.even.map(|_| evenness(self.foot.gap));
+        for l in 0..LANES {
+            self.deep[l] = -(self.foot.gap + self.uneven[l] * self.even.unwrap_or(1.0));
+            self.rest[l] = self.spring * self.deep[l].max(0.0);
+        }
+    }
+
+    /// How far the foot is off, 0 to 1.
+    pub fn open(&self) -> f32 {
+        open_of(self.foot.gap)
+    }
+
+    /// From now on the foot goes to `open`, closing and opening at these speeds (metres per second).
+    pub fn foot(&mut self, rig: &Rig, open: f32, closing: f32, opening: f32) {
+        let f = &mut self.foot;
+        (f.to, f.speed, f.up, f.stay) = (gap_of(open), closing, opening, 1e9);
+        if f.to != f.gap && !self.touching {
+            self.touching = true;
+            self.all = self.whole.clone();
+            let at = rig.bank.taps_ahead(self.all.clone());
+            for l in 0..LANES {
+                self.deep[l] = at[l] - f.gap - self.uneven[l] * self.even.unwrap_or(1.0);
+                self.rest[l] = 0.0;
+            }
+        }
+    }
+
+    /// Takes over from the last blow on the same pair, whose modes are in `rig` already.
+    pub fn take_over(&mut self, rig: &Rig, old: &Hat) {
+        // A stick leaves the foot where it is; a foot that claps has come up for it.
+        let claps = self.blow.is_none();
+        if !claps {
+            (self.foot, self.even) = (old.foot, old.even);
+        }
+        (self.deep, self.rest) = (old.deep, old.rest);
+        if claps || !old.touching {
+            let at = rig.bank.taps_ahead(self.all.clone());
+            for l in 0..LANES {
+                self.deep[l] = at[l] - self.foot.gap - self.uneven[l] * self.even.unwrap_or(1.0);
+            }
+        }
+        let at = rig.bank.ahead(self.all.clone());
+        self.blow = self.blow.map(|b| b.meet(at));
+    }
+
+    /// What the edges rubbing on each other and the air squeezed between them take per second where the foot is.
+    fn held(&self) -> f32 {
+        60.0 * (1.0 - self.open() / 0.45).clamp(0.0, 1.0).powf(1.5)
+    }
+
     /// The pushes between the two in the next frame, at the eight places.
     #[inline]
     fn meet(&mut self, ahead: &Lanes) -> Lanes {
@@ -153,6 +239,8 @@ impl Hat {
         let step = f.speed * self.dt;
         if f.gap > f.to {
             f.gap = (f.gap - step).max(f.to);
+        } else if f.up > 0.0 && f.gap < f.to {
+            f.gap = (f.gap + f.up * self.dt).min(f.to);
         } else if f.stay < 1.0 {
             f.stay -= self.dt;
             if f.stay <= 0.0 {
@@ -160,9 +248,14 @@ impl Hat {
                 f.gap = (f.gap + step).min(f.back);
             }
         }
+        if self.even.is_some() {
+            self.even = Some(evenness(f.gap));
+        }
+        let even = self.even.unwrap_or(1.0);
         let mut out = [0.0f32; LANES];
         for l in 0..LANES {
-            let deep = ahead[l] - f.gap - self.uneven[l];
+            let uneven = self.uneven[l] * even;
+            let deep = ahead[l] - f.gap - uneven;
             // Spring and drag at the end of the frame, where the push has already moved both.
             let stiff = self.spring + self.drag / self.dt;
             let force = (stiff * deep - self.drag / self.dt * self.deep[l] + stiff * self.give[l] * self.rest[l]) / (1.0 + stiff * self.give[l]);
@@ -170,16 +263,20 @@ impl Hat {
             self.deep[l] = deep - self.give[l] * (force - self.rest[l]);
             out[l] = self.rest[l] - force;
             // The metal settles under the foot within some hundredths of a second.
-            let still = self.spring * (-f.gap - self.uneven[l]).max(0.0);
+            let still = self.spring * (-f.gap - uneven).max(0.0);
             self.rest[l] += (still - self.rest[l]) * (self.dt * 70.0);
         }
         out
     }
 
     pub fn control(&mut self, rig: &mut Rig) -> f32 {
-        rig.bank.wander(self.all.clone());
+        match self.even {
+            Some(_) => rig.bank.wander_held(self.all.clone(), (-self.held() * self.dt).exp()),
+            None => rig.bank.wander(self.all.clone()),
+        }
         let mut level = rig.bank.moving();
-        let moving = self.foot.gap > self.foot.to || self.foot.stay > 0.0 && self.foot.stay < 1.0;
+        let opens = self.foot.up > 0.0 && self.foot.gap < self.foot.to;
+        let moving = opens || self.foot.gap > self.foot.to || self.foot.stay > 0.0 && self.foot.stay < 1.0;
         if self.blow.is_some() || moving {
             level = level.max(1e-2);
         }
@@ -201,9 +298,19 @@ impl Hat {
     pub fn run(&mut self, rig: &mut Rig, left: &mut [f32], right: &mut [f32]) {
         let n = left.len().min(BLOCK);
         let mut heard = Heard::SILENT;
+        self.sound(rig, n, &mut heard);
+        rig.mics.mix(&heard, 0, n, left, right);
+        self.thin.run(&mut left[..n], &mut right[..n]);
+        for v in left[..n].iter_mut().chain(right[..n].iter_mut()) {
+            *v = self.drive.tick(*v);
+        }
+    }
+
+    /// What the microphones get in the next `n` frames, added to `heard`.
+    pub fn sound(&mut self, rig: &mut Rig, n: usize, heard: &mut Heard) {
         for i in 0..n {
             if self.blow.is_none() && !self.touching {
-                rig.bank.run(self.all.clone(), None, i, n, &mut heard);
+                rig.bank.run(self.all.clone(), None, i, n, heard);
                 break;
             }
             let mut push = 0.0;
@@ -224,11 +331,6 @@ impl Hat {
                 }
             }
             heard.add(i, rig.bank.step(self.all.clone(), push, &taps));
-        }
-        rig.mics.mix(&heard, 0, n, left, right);
-        self.thin.run(&mut left[..n], &mut right[..n]);
-        for v in left[..n].iter_mut().chain(right[..n].iter_mut()) {
-            *v = self.drive.tick(*v);
         }
     }
 }

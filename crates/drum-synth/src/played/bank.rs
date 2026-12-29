@@ -74,14 +74,16 @@ impl Heard {
 pub struct Bank {
     pub(super) groups: Vec<Group>,
     /// Radians and loss factor per frame of each mode as it was added.
-    w: Vec<f32>,
+    pub(super) w: Vec<f32>,
     r: Vec<f32>,
     /// How far each mode strays from its pitch, radians per frame, and where it is now.
     stray: Vec<f32>,
-    astray: Vec<f32>,
-    dice: [u32; LANES],
+    pub(super) astray: Vec<f32>,
+    pub(super) dice: [u32; LANES],
     /// Which quarter of the groups wanders next.
-    quarter: usize,
+    pub(super) quarter: usize,
+    /// Which of the groups as they were added is where now: [`Bank::shed`] moves them.
+    pub(super) order: [u8; GROUPS],
     len: usize,
     dt: f64,
 }
@@ -106,6 +108,7 @@ impl Bank {
             astray: vec![0.0; GROUPS * LANES],
             dice: [1; LANES],
             quarter: 0,
+            order: std::array::from_fn(|j| j as u8),
             len: 0,
             dt: 1.0 / sample_rate,
         }
@@ -120,6 +123,7 @@ impl Bank {
         self.astray.fill(0.0);
         self.dice = std::array::from_fn(|l| crate::dsp::hash(l as u32 + 1));
         self.quarter = 0;
+        self.order = std::array::from_fn(|j| j as u8);
         self.len = 0;
     }
 
@@ -180,6 +184,11 @@ impl Bank {
     /// Lets them wander on, a quarter of them at a time; once per control block. A few neighbours beat with one another; one
     /// alone, steady, is a whistle.
     pub fn wander(&mut self, groups: Range<usize>) {
+        self.wander_held(groups, 1.0);
+    }
+
+    /// The same while something takes all but `keep` of every mode's swing per frame.
+    pub fn wander_held(&mut self, groups: Range<usize>, keep: f32) {
         // New ground within some hundredths of a second.
         let old = (-4.0 * BLOCK as f64 * self.dt / 0.01).exp() as f32;
         let new = (1.0 - old * old).sqrt() * 1.7 / 2_147_483_648.0;
@@ -193,8 +202,8 @@ impl Bank {
                 self.dice[l] = self.dice[l].wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
                 astray[l] = astray[l] * old + stray[l] * new * self.dice[l] as i32 as f32;
                 let (s, c) = sin_cos((w[l] + astray[l]).clamp(0.0, 3.0));
-                g.cr.0[l] = r[l] * c;
-                g.ci.0[l] = r[l] * s;
+                g.cr.0[l] = r[l] * keep * c;
+                g.ci.0[l] = r[l] * keep * s;
             }
         }
     }
@@ -421,6 +430,7 @@ impl Bank {
             let end = groups.end;
             (self.groups[j].re, self.groups[j].im) = (V::ZERO, V::ZERO);
             self.groups.swap(j, end);
+            self.order.swap(j, end);
             for l in 0..LANES {
                 for x in [&mut self.w, &mut self.r, &mut self.stray, &mut self.astray] {
                     x.swap(j * LANES + l, end * LANES + l);
