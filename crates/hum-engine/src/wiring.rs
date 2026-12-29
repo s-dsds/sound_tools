@@ -76,6 +76,9 @@ pub(crate) struct Lateness {
     /// The cables that may have to wait, now or as soon as a machine is not bypassed any more. Each has a delay, even if
     /// for no time, so that switching a machine on and off takes nothing apart that sounds beside it.
     pub lines: BTreeSet<CableId>,
+    /// The same of cables for notes, to machines whose sound arrives late. What the song itself plays on a machine waits
+    /// in [`Waiting`](crate::late::Waiting); what a hub passes on to it has not waited yet.
+    pub note_lines: BTreeSet<CableId>,
 }
 
 impl Lateness {
@@ -111,8 +114,12 @@ impl Lateness {
         let (found, latest) = (arrivals(&own), arrivals(&all));
         let lines = cables().filter(|cable| latest[&cable.to] > 0 && into[&cable.to].len() > 1).map(|cable| cable.id).collect();
         let wait = |cable: &Cable| (cable.id, found[&cable.to].saturating_sub(found[&cable.from].saturating_add(own[&cable.from])));
-        let waits = cables().map(wait).filter(|(_, frames)| *frames > 0).collect();
-        Self { arrives: found, own, waits, lines }
+        let notes = || song.cables.iter().filter(|cable| matches!(cable.kind, CableKind::Notes { .. }) && is_there(cable.from) && is_there(cable.to));
+        let note_lines = notes().filter(|cable| latest[&cable.to] > 0).map(|cable| cable.id).collect();
+        // Notes take no time in the machine that sends them.
+        let note_wait = |cable: &Cable| (cable.id, found[&cable.to].saturating_sub(found[&cable.from]));
+        let waits = cables().map(wait).chain(notes().map(note_wait)).filter(|(_, frames)| *frames > 0).collect();
+        Self { arrives: found, own, waits, lines, note_lines }
     }
 
     /// Of what is heard at a point.
@@ -182,7 +189,15 @@ pub(crate) fn layout(
                     velocity: rule.velocity.points.clone(),
                     channel: rule.channel,
                 };
-                notes.push(NoteCable { key: key(cable.id), from, from_port: *from_port, to, to_port: *to_port, rule, muted });
+                let mut wire = NoteCable { key: key(cable.id), from, from_port: *from_port, to, to_port: *to_port, rule, muted };
+                if late.note_lines.contains(&cable.id) {
+                    let delay = delay(cable.id);
+                    nodes.push(NodeSpec::new(delay.0, 0, 0));
+                    let (key, rule) = (CableKey(delay.0), NoteRule::default());
+                    notes.push(NoteCable { key, to: delay, to_port: 0, rule, muted: false, ..wire.clone() });
+                    (wire.from, wire.from_port) = (delay, 0);
+                }
+                notes.push(wire);
             }
             // The sequencer follows these.
             CableKind::Control { .. } => {}

@@ -33,7 +33,7 @@ pub struct Band {
     pub bend: usize,
 }
 
-pub static TRIGGERS: [&str; 3] = ["Key", "Beat", "Both"];
+pub static TRIGGERS: [&str; 4] = ["Key", "Beat", "Both", "Notes"];
 pub static EVERIES: [&str; 6] = ["1/16", "1/8T", "1/8", "1/4", "1/2", "1 bar"];
 /// The same in beats (quarter notes).
 pub const EVERY_BEATS: [f64; 6] = [0.25, 1.0 / 3.0, 0.5, 1.0, 2.0, 4.0];
@@ -79,14 +79,14 @@ const OUT: &str = "Output";
 
 /// In the order of the constants above.
 pub static PARAMS: [Param; COUNT] = [
-    choice(1, WHEN, "trigger", "Trigger", &TRIGGERS, 0.0, "What starts a duck: a hit in the Key input, the beat of the song, or both."),
+    choice(1, WHEN, "trigger", "Trigger", &TRIGGERS, 0.0, "What starts a duck: a hit in the Key input, the beat of the song, both of these, or every note that comes in."),
     choice(2, WHEN, "every", "Every", &EVERIES, 3.0, "How often the beat ducks. A bar is four beats."),
     param(3, WHEN, "shift", "Beat Shift", (0.0, 15.0, 0.0), Shape::Steps, "Moves the beat's ducks later, in sixteenths: 4 with 1/2 is beats 2 and 4."),
     param(4, WHEN, "threshold", "Threshold", (-60.0, 0.0, -36.0), DB, "A hit whose first moment stays under this level is not heard."),
     param(5, WHEN, "listen_low", "Listen Low", (20.0, 20_000.0, 40.0), HZ, "The key is heard from this frequency on."),
     param(6, WHEN, "listen_high", "Listen High", (20.0, 20_000.0, 200.0), HZ, "The key is heard up to this frequency."),
-    param(7, WHEN, "wait", "Wait", (20.0, 500.0, 40.0), LOG_MS, "Deaf for this long after a hit."),
-    param(8, WHEN, "by_level", "By Level", (0.0, 1.0, 0.0), Shape::Percent, "How much less a soft hit ducks. At 0 % all are the same."),
+    param(7, WHEN, "wait", "Wait", (20.0, 500.0, 40.0), LOG_MS, "The key is not heard for this long after a hit. Notes all count."),
+    param(8, WHEN, "by_level", "By Level", (0.0, 1.0, 0.0), Shape::Percent, "How much less a soft hit or a soft note ducks. At 0 % all are the same."),
     param(10, SHAPE, "split_on", "Split On", (0.0, 1.0, 1.0), Shape::Toggle, "Two bands. Off: one, with what the low band is set to."),
     param(11, SHAPE, "split", "Split", (80.0, 500.0, 150.0), HZ, "Where the low band ends and the high band begins."),
     param(12, SHAPE, "fall", "Fall", (0.5, 20.0, 3.0), Shape::Log { decimals: 1, unit: "ms" }, "Time to go down, for both bands."),

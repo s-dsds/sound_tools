@@ -2,10 +2,12 @@
 #
 #   hum run songs/rooftop-after-rain.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
 #
-# A glass piano and a bell with the first notes of the chorus; a trumpet has the verse and a tine piano tells it again; the
-# tune climbs over octaves in the bass and stands still for the toms; an alto sings the chorus, the trumpet takes it higher.
-# Four bars of almost nothing, an alto solo behind the beat, one bar that leans on C sharp, and the chorus comes back a
-# semitone up with a slapped bass. The verse says goodbye, slower, and the last chord is left open.
+# One trumpet is the singer, from the verse to the end; everybody else answers, goes along under it or stays out of its way.
+# A glass piano and a bell know the hook before it is sung. The verse comes twice, the second time a tine piano answers in the
+# breaths. The tune climbs over octaves in the bass and stands still for the toms; the chorus sings its hook twice, climbs, and
+# keeps its highest note for the last line. Four bars of almost nothing, an alto solo behind the beat, one bar that leans on
+# C sharp, and the chorus comes back a semitone up with a slapped bass, claps, a wider brass and a line against the tune. The
+# verse says goodbye, slower, and the last chord is left open.
 #
 # 83 bars: in 1-8, verse 9-24, lift 25-32, chorus 33-48, almost nothing 49-52, solo 53-60, last chorus 61-76, end 77-83.
 #
@@ -14,42 +16,45 @@
 
 @song_set title="Rooftop After Rain" bpm=112 volume=0dB
 
-# Five buses into one desk. The compressors hold two or three decibels; no colour, no tape, no clip in an instrument.
-# The snare and the toms have outputs of their own into a gated plate: the big drums are made by the wall, not by level.
-# The gate would open at every stroke that leaks into the snare's microphone, so a column in the patterns opens the machine
-# Mouth for the backbeats and the fills only.
+# Five buses into one desk. The machine Pops holds the pops of the slapped bass, which would otherwise work the limiter at the end.
+# The compressors hold two or three decibels; no colour, no tape, no clip in an instrument.
+# The snare and the toms have outputs of their own into a gated plate: the big drums are made by the wall, not by level. The
+# gate hears whatever is over -50 dB, and the kick shakes the wires of the snare; so the machine Door takes the lows out and
+# turns the way in down until only strokes of the snare and the toms are over that line, and the cable behind the wall gives
+# the level back. The wall falls shut just before the next eighth.
 @machine_add
-End type=Finish sound="Clean and Level" Drive=2dB "Clip On"=On "Clip Above"=4dB Ceiling=-1dB to=Master
-Desk type=Strip sound="As It Is" "Limiter On"=Off "Colour On"=Off to="End gain=0dB"
+End type=Finish sound="Only the Limiter" Drive=2dB "Clip On"=On "Clip Above"=4dB Ceiling=-1dB to=Master
+Desk type=Strip sound="As It Is" "Limiter On"=Off "Colour On"=Off "Mono Bass"=On "Mono Below"=110Hz to="End gain=0dB"
 Room type=Space sound="Band Room (Send)" to="Desk gain=0dB"
 Plate type=Space sound="Vocal Plate (Send)" Pre-delay=25ms to="Desk gain=0dB"
-Wall type=Space sound="Gated Snare (Send)" "High Decay"=60% to="Desk gain=0dB"
-Hold type=Finish sound="Only the Limiter" "Clip On"=On "Clip Above"=2dB Drive=2dB Ceiling=-2.5dB Release=25ms to="Desk gain=0dB"
-Mouth type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=150Hz "Output Gain"=-60dB to="Wall gain=0dB"
-Drums type=Strip sound="As It Is" "Compressor On"=On Threshold=-26dB Ratio=3.5 Attack=6ms Release=80ms Knee=8dB Make-up=13dB "High Freq"=7000Hz "High Gain"=-1.5dB "Low Gain"=1dB to="Hold gain=0dB, Room gain=-14dB"
-Bottom type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=32Hz "Compressor On"=On Threshold=-20dB Ratio=2.5 Attack=18ms Release=140ms Knee=8dB Make-up=3dB "Low Freq"=120Hz "Low Gain"=4.5dB to="Desk gain=2.5dB"
-Chords type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=130Hz "Low Mid Freq"=360Hz "Low Mid Gain"=-2dB to="Desk gain=0dB, Room gain=-11dB, Plate gain=-11dB"
-Winds type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=140Hz "Compressor On"=On Threshold=-20dB Ratio=2 Attack=20ms Release=160ms Knee=8dB Make-up=2dB "High Mid Freq"=3000Hz "High Mid Gain"=-2.5dB to="Desk gain=2dB, Room gain=-12dB, Plate gain=-7dB"
-Kit type=Drummer sound="Big Evening" "Kick Level"=1.5dB "Hats Level"=2dB "Cymbals Air"=6dB "Cymbals Level"=-2dB "Direct outs"=On to="Drums gain=0dB"
+Wall type=Space sound="Gated Snare (Send)" "High Decay"=60% "Gate Time"=225ms Width=40% to="Desk gain=24dB"
+Hold type=Finish sound="Only the Limiter" "Clip On"=On "Clip Above"=3dB Drive=1.5dB Ceiling=-4dB Release=25ms to="Desk gain=0dB"
+Door type=Strip sound="As It Is" High-pass="24 dB" "High-pass Freq"=200Hz to="Wall gain=0dB"
+Drums type=Strip sound="As It Is" "Compressor On"=On Threshold=-26dB Ratio=3.5 Attack=6ms Release=80ms Knee=8dB Make-up=13dB "Low Gain"=1dB to="Hold gain=0dB, Room gain=-14dB"
+Bottom type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=32Hz "Compressor On"=On Threshold=-20dB Ratio=2.5 Attack=18ms Release=140ms Knee=8dB Make-up=3dB "Low Mid Freq"=190Hz "Low Mid Width"=1oct "Low Freq"=115Hz "Low Width"=1.4oct "Low Gain"=6.5dB to="Desk gain=2.5dB"
+Chords type=Strip sound="As It Is" Width=122% High-pass="12 dB" "High-pass Freq"=130Hz "Low Mid Freq"=480Hz "Low Mid Width"=1.8oct "Low Mid Gain"=-4.5dB "High Mid Freq"=4500Hz "High Mid Gain"=1dB to="Desk gain=0dB, Room gain=-11dB, Plate gain=-11dB"
+Winds type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=140Hz "Compressor On"=On Threshold=-20dB Ratio=2 Attack=20ms Release=160ms Knee=8dB Make-up=2dB "Low Mid Freq"=850Hz "Low Mid Gain"=-2.5dB "High Mid Freq"=3000Hz "High Mid Gain"=-2dB to="Desk gain=3.8dB, Room gain=-12dB, Plate gain=-7dB"
+Kit type=Drummer sound="Big Evening" "Kick Level"=1.5dB "Hats Level"=2dB "Cymbals Air"=8dB "Cymbals Level"=-2dB "Direct outs"=On to="Drums gain=0dB"
 Hands type=Percussion sound="Evening Percussion" Room=0% to="Drums gain=2dB pan=0.2"
 Bass type=Roots sound="City Fingers (Round)" to="Bottom gain=0dB"
-Slap type=Roots sound="Evening Slap (Round)" "Console: Low"=2dB to="Bottom gain=0dB"
+Pops type=Finish sound="Only the Limiter" Ceiling=-8.5dB Release=30ms to="Bottom gain=2dB"
+Slap type=Roots sound="Evening Slap (Round)" "Console: Low"=3dB to="Pops gain=0dB"
 Shimmer type=Sway sound="Clean Guitar Chorus" to="Chords gain=0dB pan=-0.6"
-Chops type=Wacka sound="Sixteenth Clean (Bright)" Velocity=65% Clip=0% "Black Panel: Drive"=0% "Squeeze: Amount"=35% to="Shimmer gain=4dB"
-Arp type=Wacka sound="Evening Arpeggio (Bright)" Clip=0% Pickup=Bridge "Pickup Tone"=100% Strings=Steel "Strings Brightness"=95% "Console: High"=5dB "Console: Low"=-4dB to="Chords gain=2dB pan=0.65"
+Chops type=Wacka sound="Evening Chops (Bright)" Place=75% "Pickup Cable"=100% "Console: High"=9dB to="Shimmer gain=2.5dB"
+Arp type=Wacka sound="Evening Arpeggio (Bright)" Pickup=Bridge "Pickup Tone"=100% Strings=Steel "Strings Brightness"=95% "Console: High"=5dB "Console: Low"=-4dB to="Chords gain=2dB pan=0.65"
 Wide type=Sway sound="Glass and Chorus" to="Chords gain=0dB"
-Glass type=Glass sound="Glass Piano" Bell=5dB to="Wide gain=-8.5dB"
+Glass type=Glass sound="Glass Piano" Bell=5dB to="Wide gain=-7.5dB"
 Tine type=Keys sound="Wandering Suitcase" "Preamp Drive"=0% to="Chords gain=1dB pan=0.2"
 Piano type=Piano sound="Bright Evening Grand" to="Chords gain=1dB pan=0.4"
 Pad type=Glass sound="Glass Pad" to="Chords gain=-11dB"
 Chime type=Glass sound="Chime" to="Chords gain=-8dB pan=0.3, Plate gain=-12dB"
-Brass type=Glass sound="Bright Evening Brass" to="Winds gain=-5dB"
+Brass type=Glass sound="Bright Evening Brass" to="Winds gain=-4dB"
 Flute type=Glass sound="Flute Line" to="Winds gain=-5dB"
 Trumpet type=Horns sound="Lyric Trumpet" to="Winds gain=2.5dB pan=-0.08"
 Alto type=Horns sound="Evening Alto" to="Winds gain=6dB pan=0.08"
 @cable_set
-Kit:3 -> Mouth gain=-2dB
-Kit:5 -> Mouth gain=-4dB
+Kit:3 -> Door gain=-24dB
+Kit:5 -> Door gain=-26dB
 
 # ---- in (bars 1-8): glass piano, a bell that already knows the chorus, a guitar that drips. The drummer comes in at bar 4 with the toms.
 @pattern_write pattern="In" rows=128
@@ -74,21 +79,37 @@ line Chime at=30 once step=4 . . D-6/48 G-6/50
 line Chime at=40 once step=2 C-7/5C . . A-6/54 . . C-7/50 D-7/54
 line Chime at=50 once step=2 E-7/5A . . C-7/50
 line Chime at=70 once step=1 . . . . . . . . . . . . . . . ===
-line Glass at=00 once step=4 D-5+F-5+A-5/56 . D-5+F-5+A-5/4C
+line Glass at=00 once step=4 D-5/56 . D-5/4C
+line Glass:2 at=00 once step=4 F-5/56 . F-5/4C
+line Glass:3 at=00 once step=4 A-5/56 . A-5/4C
 line Glass:4 at=00 once step=4 C-6/6C . C-6/62
-line Glass at=10 once step=2 C#5+F-5+G-5/56 . . . C#5+F-5+G-5/4C . . C-5+E-5+F-5/58
+line Glass at=10 once step=2 C#5/56 . . . C#5/4C . . C-5/58
+line Glass:2 at=10 once step=2 F-5/56 . . . F-5/4C . . E-5/58
+line Glass:3 at=10 once step=2 G-5/56 . . . G-5/4C . . F-5/58
 line Glass:4 at=10 once step=2 A#5/6C . . . A#5/62 . . A-5/6E
-line Glass at=20 once step=2 . . . C-5+E-5+F-5/4C
+line Glass at=20 once step=2 . . . C-5/4C
+line Glass:2 at=20 once step=2 . . . E-5/4C
+line Glass:3 at=20 once step=2 . . . F-5/4C
 line Glass:4 at=20 once step=2 . . . A-5/62
-line Glass at=30 once step=4 A#4+D-5+D#5/56 . A-4+D-5+D#5/56
+line Glass at=30 once step=4 A#4/56 . A-4/56
+line Glass:2 at=30 once step=4 D-5/56 . D-5/56
+line Glass:3 at=30 once step=4 D#5/56 . D#5/56
 line Glass:4 at=30 once step=4 G-5/6C . G-5/6C
-line Glass at=40 once step=4 A-4+C-5+D-5/56 . A-4+C-5+D-5/4C A-4+C-5+D-5/4C
+line Glass at=40 once step=4 A-4/56 . A-4/4C A-4/4C
+line Glass:2 at=40 once step=4 C-5/56 . C-5/4C C-5/4C
+line Glass:3 at=40 once step=4 D-5/56 . D-5/4C D-5/4C
 line Glass:4 at=40 once step=4 F-5/6C . F-5/62 F-5/62
-line Glass at=50 once step=2 G-4+A-4+C-5/56 . . . F#4+A-4+C-5/56 . . F-4+A-4+A#4/58
+line Glass at=50 once step=2 G-4/56 . . . F#4/56 . . F-4/58
+line Glass:2 at=50 once step=2 A-4/56 . . . A-4/56 . . A-4/58
+line Glass:3 at=50 once step=2 C-5/56 . . . C-5/56 . . A#4/58
 line Glass:4 at=50 once step=2 E-5/6C . . . D#5/6C . . D-5/6E
-line Glass at=60 once step=2 . . . F-4+A-4+A#4/4C . . F-4+A-4+A#4/4C
+line Glass at=60 once step=2 . . . F-4/4C . . F-4/4C
+line Glass:2 at=60 once step=2 . . . A-4/4C . . A-4/4C
+line Glass:3 at=60 once step=2 . . . A#4/4C . . A#4/4C
 line Glass:4 at=60 once step=2 . . . D-5/62 . . D-5/62
-line Glass at=70 once step=1 F-4+A-4+A#4/56 . . . . . . . E-4+A-4+A#4/56 . . . . . . ===
+line Glass at=70 once step=1 F-4/56 . . . . . . . E-4/56 . . . . . . ===
+line Glass:2 at=70 once step=1 A-4/56 . . . . . . . A-4/56 . . . . . . ===
+line Glass:3 at=70 once step=1 A#4/56 . . . . . . . A#4/56 . . . . . . ===
 line Glass:4 at=70 once step=1 D-5/6C . . . . . . . D-5/6C . . . . . . ===
 line Arp at=20 once step=2 . C-5/51 . . C-6/5C
 line Arp:2 at=20 once step=4 . F-5/50 . F-5/53
@@ -108,12 +129,6 @@ line Arp:3 at=60 once step=2 . . . F-5/53 . F-5/51 . F-5/56
 line Arp at=70 once step=1 A#4/5C . . . . . . . A#4/5C . . . . . A#5/50 ===
 line Arp:2 at=70 once step=1 . . D-5/56 . . . D-5/54 . . . D-5/52 . . . . ===
 line Arp:3 at=70 once step=1 . . . . F-5/55 . . . . . . . E-5/51 . . ===
-line Mouth."Output Gain" at=00 once step=4 -60dB
-line Mouth."Output Gain" at=30 once step=1 . . . . . . . 0dB
-line Mouth."Output Gain" at=40 once step=1 . -60dB . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=50 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=60 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=70 once step=1 . . . 0dB . . -60dB . . 0dB
 @pattern_edit pattern="In" op=feel amount=Evening seed=11 push=0 loose=1.5 drift=1.5 accent=30% columns=["Kit:1", "Kit:3", "Kit:5", "Kit:6", "Kit:7"]
 @pattern_edit pattern="In" op=feel amount=Evening seed=11 push=2 loose=1.5 drift=1.5 accent=20% columns=["Kit:2"]
 @pattern_edit pattern="In" op=feel amount=Evening seed=11 push=-1 loose=1.5 drift=1.5 accent=30% columns=["Hands"]
@@ -151,21 +166,37 @@ line Trumpet at=40 once step=2 F-5/60 . . A-5/66 . . C-6/6C
 line Trumpet at=50 once step=4 A-5/66 G-5/5E F#5/62 D#5/58
 line Trumpet at=60 once step=2 D-5/5A . . F-5/60 . A-5/68
 line Trumpet at=70 once step=4 G-5/60 . . ===
-line Glass at=00 once step=2 A-4+C-5+D-5/52 . . A-4+C-5+D-5/48 . . === G-4+A#4+C#5/54
+line Glass at=00 once step=2 A-4/52 . . A-4/48 . . === G-4/54
+line Glass:2 at=00 once step=2 C-5/52 . . C-5/48 . . === A#4/54
+line Glass:3 at=00 once step=2 D-5/52 . . D-5/48 . . === C#5/54
 line Glass:4 at=00 once step=2 F-5/64 . . F-5/5A . . === F-5/66
-line Glass at=10 once step=4 . . G-4+A#4+C#5/48 ===
+line Glass at=10 once step=4 . . G-4/48 ===
+line Glass:2 at=10 once step=4 . . A#4/48 ===
+line Glass:3 at=10 once step=4 . . C#5/48 ===
 line Glass:4 at=10 once step=4 . . F-5/5A ===
-line Glass at=20 once step=2 F-4+A-4+C-5/52 . . F-4+A-4+C-5/48 . F-4+A-4+C-5/48 ===
+line Glass at=20 once step=2 F-4/52 . . F-4/48 . F-4/48 ===
+line Glass:2 at=20 once step=2 A-4/52 . . A-4/48 . A-4/48 ===
+line Glass:3 at=20 once step=2 C-5/52 . . C-5/48 . C-5/48 ===
 line Glass:4 at=20 once step=2 E-5/64 . . E-5/5A . E-5/5A ===
-line Glass at=30 once step=2 D#4+G-4+A#4/52 . . . D#4+G-4+A-4/52 . . F-4+A-4+C-5/54
+line Glass at=30 once step=2 D#4/52 . . . D#4/52 . . F-4/54
+line Glass:2 at=30 once step=2 G-4/52 . . . G-4/52 . . A-4/54
+line Glass:3 at=30 once step=2 A#4/52 . . . A-4/52 . . C-5/54
 line Glass:4 at=30 once step=2 D-5/64 . . . D-5/64 . . D-5/66
-line Glass at=40 once step=2 . . . F-4+A-4+C-5/48 . . ===
+line Glass at=40 once step=2 . . . F-4/48 . . ===
+line Glass:2 at=40 once step=2 . . . A-4/48 . . ===
+line Glass:3 at=40 once step=2 . . . C-5/48 . . ===
 line Glass:4 at=40 once step=2 . . . D-5/5A . . ===
-line Glass at=50 once step=2 G-4+A-4+C-5/52 . . . F#4+A-4+C-5/52 . === F-4+A-4+A#4/54
+line Glass at=50 once step=2 G-4/52 . . . F#4/52 . === F-4/54
+line Glass:2 at=50 once step=2 A-4/52 . . . A-4/52 . === A-4/54
+line Glass:3 at=50 once step=2 C-5/52 . . . C-5/52 . === A#4/54
 line Glass:4 at=50 once step=2 E-5/64 . . . D#5/64 . === D-5/66
-line Glass at=60 once step=2 . . . F-4+A-4+A#4/48 . F-4+A-4+A#4/48 ===
+line Glass at=60 once step=2 . . . F-4/48 . F-4/48 ===
+line Glass:2 at=60 once step=2 . . . A-4/48 . A-4/48 ===
+line Glass:3 at=60 once step=2 . . . A#4/48 . A#4/48 ===
 line Glass:4 at=60 once step=2 . . . D-5/5A . D-5/5A ===
-line Glass at=70 once step=1 F-4+A-4+A#4/52 . . . . . . . E-4+A-4+A#4/52 . . E-4+A-4+A#4/48 . . ===
+line Glass at=70 once step=1 F-4/52 . . . . . . . E-4/52 . . E-4/48 . . ===
+line Glass:2 at=70 once step=1 A-4/52 . . . . . . . A-4/52 . . A-4/48 . . ===
+line Glass:3 at=70 once step=1 A#4/52 . . . . . . . A#4/52 . . A#4/48 . . ===
 line Glass:4 at=70 once step=1 D-5/64 . . . . . . . D-5/64 . . D-5/5A . . ===
 line Chops at=00 once step=1 . . D-5+F-5+A-5/54 . . . D-5+F-5+A-5/60 . . D-5+F-5+A-5/16 . D-5+F-5+A-5/54 . . D-5+F-5+A-5/15
 line Chops at=10 once step=1 . . C#5+F-5+A#5/54 . . C#5+F-5+A#5/17 C#5+F-5+A#5/60 . . . . C#5+F-5+A#5/54 . . C#5+F-5+A#5/54
@@ -175,14 +206,6 @@ line Chops at=40 once step=1 . . D-5+F-5+A-5/54 . . . D-5+F-5+A-5/60 . . D-5+F-5
 line Chops at=50 once step=1 . . C-5+E-5+G-5/54 . . C-5+E-5+G-5/13 C-5+E-5+G-5/60 . . . C-5+D#5+F#5/54 . . . C-5+D#5+F#5/54
 line Chops at=60 once step=1 . . A#4+D-5+F-5/54 . . . A#4+D-5+F-5/60 . . A#4+D-5+F-5/14 . A#4+D-5+F-5/54 . . A#4+D-5+F-5/13 A#4+D-5+F-5/54
 line Chops at=70 once step=1 . . A#4+D-5+F-5/54 . . A#4+D-5+F-5/15 A#4+D-5+F-5/60 . . . A#4+D-5+E-5/54
-line Mouth."Output Gain" at=00 once step=1 -60dB . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=10 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=20 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=30 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=40 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=50 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=60 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=70 once step=1 . . . 0dB . . -60dB . . . . 0dB
 @pattern_edit pattern="Verse A" op=feel amount=Evening seed=21 push=0 loose=1.5 drift=1.5 accent=30% columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5", "Kit:7"]
 @pattern_edit pattern="Verse A" op=feel amount=Evening seed=21 push=2 loose=1.5 drift=1.5 accent=20% columns=["Kit:2"]
 @pattern_edit pattern="Verse A" op=feel amount=Evening seed=21 push=0 loose=1.5 drift=1.5 accent=40% columns=["Bass"]
@@ -194,7 +217,8 @@ line Mouth."Output Gain" at=70 once step=1 . . . 0dB . . -60dB . . . . 0dB
 @pattern_edit pattern="Verse A" op=phrase amount=86-108% rows=32-5F columns=["Trumpet"]
 @pattern_edit pattern="Verse A" op=phrase amount=90-104% rows=60-7B columns=["Trumpet"]
 
-# Second half: the tine piano tells the same tune in its own words, the trumpet only nods; hands and a second guitar join.
+# Second half: the trumpet sings the tune again and reaches higher, the tine piano answers when it breathes; hands and a second
+# # guitar join.
 @pattern_write pattern="Verse B" rows=128
 hits Kit:1 C-3 at=00 to=40 9.....6.8..5....|9..5..6.8.......|9.....6.8.....6.|9.....6.8..5....
 hits Kit:1 C-3 at=40 to=80 9..5..6.8.....5.|9.....7...8..5..|9.....6.8.5.....|9.....6.8.......
@@ -207,6 +231,8 @@ hits Kit:4 F#3 O=A#3/56 Q=A#3/44 at=00 to=40 ...3...........3|.......3........|.
 hits Kit:4 F#3 O=A#3/56 Q=A#3/44 at=40 to=80 .......3........|...3............|.......3.......3|................
 hits Kit:6 B-3 H=D-4/6E h=C-4/6A M=B-3/6E at=40 to=80 ................|................|................|..........h.M...
 hits Kit:7 G-3 L=G-3/70 F=F-3/76 at=40 to=80 ................|................|................|..............LF
+hits Hands:1 E-4 X=E-4/68 x=E-4/4A y=E-4/64 X.x.y.x.X.x.y.x.
+hits Hands:2 F-4 o=F-4/34 u=F-4/3E .o.u.o.u.o.u.o.o
 hits Hands:4 E-3 k=E-3/56 p=F-3/5A at=00 to=40 ......k.......kk|......k.......p.|......k...k...kk|......k.....k.p.
 hits Hands:4 E-3 k=E-3/56 p=F-3/5A at=40 to=80 ......k.......kk|......k...k...p.|......k.......kk|......k.........
 line Bass at=00 once step=1 A#2/6A . . === A#3/5A A#2/14 F-3/5C . === A#2/66 . D-3/5C F-3/60 === A-3/62 A#3/56
@@ -217,32 +243,51 @@ line Bass at=40 once step=1 A#2/6A . . === A#3/5A A#2/14 F-3/5C . === A#2/66 . D
 line Bass at=50 once step=1 A-2/6A . . === G-3/5A A-2/14 E-3/5C === D-3/66 . . F#3/5C A-3/60 === C-4/62 F#3/56
 line Bass at=60 once step=1 G-2/6A . . === F-3/5A G-2/14 D-3/5C . === G-2/66 . A#2/5C D-3/60 === F-3/62 G-3/56
 line Bass at=70 once step=1 C-3/6A . . === C-4/5C C-3/14 A#3/58 . G-3/5C === E-3/5A === D-3/5C === C-3/60 A-2/58
-line Trumpet at=20 once step=4 . . . A-5/4C
-line Trumpet at=30 once step=4 G-5/50 . ===
-line Trumpet at=70 once step=1 . . . . . . . . D-5/50 . G-5/56 . A-5/5A . . ===
-line Tine at=00 once step=2 . D-5/54 F-5/5A A-5/6C . C-6/66 A-5/5C G-5/58
-line Tine at=10 once step=2 . F-5/62 . G-5/5A F-5/60 E-5/58 . C#5/54
-line Tine at=20 once step=2 E-5/64 . . F-5/5A . E-5/58 D-5/5E
-line Tine at=30 once step=2 . C-5/54 D-5/5A D#5/62 . G-5/68 F-5/5C D-5/56
-line Tine at=40 once step=4 F-5/62 A-5/64 C-6/6A D-6/6E
-line Tine at=50 once step=2 E-6/72 . C-6/64 . A-5/60 F#5/64 . D#5/5A
-line Tine at=60 once step=2 D-5/5C . F-5/5E A-5/66 . . C-6/6C A#5/60
-line Tine at=70 once step=2 . A-5/64 G-5/5E . . . ===
-line Glass at=00 once step=4 A-4+C-5+D-5/40 . A-4+C-5+D-5/40 ===
+line Trumpet at=00 once step=2 . D-5/52 F-5/5A A-5/6A . . G-5/5E A-5/64
+line Trumpet at=10 once step=2 . . . F-5/62 . E-5/5C C#5/56
+line Trumpet at=20 once step=2 E-5/64 . . D-5/5A . ===
+line Trumpet at=30 once step=2 . C-5/54 D-5/5A D#5/62 . G-5/68 . F-5/5E
+line Trumpet at=40 once step=2 F-5/62 . . A-5/68 . . C-6/6E
+line Trumpet at=50 once step=2 D-6/72 . C-6/6A . A-5/62 F#5/5E . ===
+line Trumpet at=60 once step=2 . G-5/5C A#5/64 A-5/68 . . F-5/5E
+line Trumpet at=70 once step=4 G-5/62 . . ===
+line Tine at=10 once step=2 C#6/54 . A-5/4C ===
+line Tine at=20 once step=2 . . . . . A-5/52 C-6/58 E-6/5E
+line Tine at=30 once step=4 D#6/5C ===
+line Tine at=50 once step=2 . . . . . . . A-5/54
+line Tine at=60 once step=2 D-6/5C . . ===
+line Tine at=70 once step=1 . . . . D-6/56 . C-6/54 . A#5/50 . G-5/4E . . . E-5/4C ===
+line Glass at=00 once step=4 A-4/40 . A-4/40 ===
+line Glass:2 at=00 once step=4 C-5/40 . C-5/40 ===
+line Glass:3 at=00 once step=4 D-5/40 . D-5/40 ===
 line Glass:4 at=00 once step=4 F-5/4A . F-5/4A ===
-line Glass at=10 once step=4 G-4+A#4+C#5/40 . G-4+A#4+C#5/40 ===
+line Glass at=10 once step=4 G-4/40 . G-4/40 ===
+line Glass:2 at=10 once step=4 A#4/40 . A#4/40 ===
+line Glass:3 at=10 once step=4 C#5/40 . C#5/40 ===
 line Glass:4 at=10 once step=4 F-5/4A . F-5/4A ===
-line Glass at=20 once step=2 F-4+A-4+C-5/40 . . . . F-4+A-4+C-5/40 ===
+line Glass at=20 once step=2 F-4/40 . . . . F-4/40 ===
+line Glass:2 at=20 once step=2 A-4/40 . . . . A-4/40 ===
+line Glass:3 at=20 once step=2 C-5/40 . . . . C-5/40 ===
 line Glass:4 at=20 once step=2 E-5/4A . . . . E-5/4A ===
-line Glass at=30 once step=4 D#4+G-4+A#4/40 . D#4+G-4+A-4/40 ===
+line Glass at=30 once step=4 D#4/40 . D#4/40 ===
+line Glass:2 at=30 once step=4 G-4/40 . G-4/40 ===
+line Glass:3 at=30 once step=4 A#4/40 . A-4/40 ===
 line Glass:4 at=30 once step=4 D-5/4A . D-5/4A ===
-line Glass at=40 once step=4 F-4+A-4+C-5/40 . F-4+A-4+C-5/40 ===
+line Glass at=40 once step=4 F-4/40 . F-4/40 ===
+line Glass:2 at=40 once step=4 A-4/40 . A-4/40 ===
+line Glass:3 at=40 once step=4 C-5/40 . C-5/40 ===
 line Glass:4 at=40 once step=4 D-5/4A . D-5/4A ===
-line Glass at=50 once step=4 G-4+A-4+C-5/40 . F#4+A-4+C-5/40 ===
+line Glass at=50 once step=4 G-4/40 . F#4/40 ===
+line Glass:2 at=50 once step=4 A-4/40 . A-4/40 ===
+line Glass:3 at=50 once step=4 C-5/40 . C-5/40 ===
 line Glass:4 at=50 once step=4 E-5/4A . D#5/4A ===
-line Glass at=60 once step=2 F-4+A-4+A#4/40 . . . . F-4+A-4+A#4/40 ===
+line Glass at=60 once step=2 F-4/40 . . . . F-4/40 ===
+line Glass:2 at=60 once step=2 A-4/40 . . . . A-4/40 ===
+line Glass:3 at=60 once step=2 A#4/40 . . . . A#4/40 ===
 line Glass:4 at=60 once step=2 D-5/4A . . . . D-5/4A ===
-line Glass at=70 once step=1 F-4+A-4+A#4/40 . . . . . . . E-4+A-4+A#4/40 . . . === . . ===
+line Glass at=70 once step=1 F-4/40 . . . . . . . E-4/40 . . . === . . ===
+line Glass:2 at=70 once step=1 A-4/40 . . . . . . . A-4/40 . . . === . . ===
+line Glass:3 at=70 once step=1 A#4/40 . . . . . . . A#4/40 . . . === . . ===
 line Glass:4 at=70 once step=1 D-5/4A . . . . . . . D-5/4A . . . === . . ===
 line Chops at=00 once step=1 . . D-5+F-5+A-5/56 . . D-5+F-5+A-5/1A D-5+F-5+A-5/62 . . D-5+F-5+A-5/16 . D-5+F-5+A-5/56 . . D-5+F-5+A-5/15
 line Chops at=10 once step=1 . . C#5+F-5+A#5/56 . . C#5+F-5+A#5/17 C#5+F-5+A#5/62 . . . C#5+F-5+A#5/56 . . C#5+F-5+A#5/17 C#5+F-5+A#5/56
@@ -272,14 +317,6 @@ line Arp:3 at=60 once step=4 . . F-5/5C
 line Arp at=70 once step=1 A#4/5C . . . . . . . A#4/5C . . . . . A#5/50 ===
 line Arp:2 at=70 once step=1 . . . . . . . . . . D-5/52 . . . . ===
 line Arp:3 at=70 once step=1 . . . . F-5/55 . . . . . . . E-5/51 . . ===
-line Mouth."Output Gain" at=00 once step=1 -60dB . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=10 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=20 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=30 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=40 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=50 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=60 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=70 once step=1 . . . 0dB . . -60dB . . 0dB
 @pattern_edit pattern="Verse B" op=feel amount=Evening seed=22 push=0 loose=1.5 drift=1.5 accent=30% columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5", "Kit:6", "Kit:7"]
 @pattern_edit pattern="Verse B" op=feel amount=Evening seed=22 push=2 loose=1.5 drift=1.5 accent=20% columns=["Kit:2"]
 @pattern_edit pattern="Verse B" op=feel amount=Evening seed=22 push=-1 loose=1.5 drift=1.5 accent=30% columns=["Hands"]
@@ -290,6 +327,10 @@ line Mouth."Output Gain" at=70 once step=1 . . . 0dB . . -60dB . . 0dB
 @pattern_edit pattern="Verse B" op=feel amount=Evening seed=22 push=3 loose=1.5 drift=1.5 accent=40% columns=["Tine"]
 @pattern_edit pattern="Verse B" op=feel amount=Evening seed=22 push=-3 loose=1.5 drift=1.5 accent=40% columns=["Chops"]
 @pattern_edit pattern="Verse B" op=feel amount=Evening seed=22 push=-2 loose=1.5 drift=1.5 accent=40% columns=["Arp"]
+@pattern_edit pattern="Verse B" op=phrase amount=90-106% rows=02-1B columns=["Trumpet"]
+@pattern_edit pattern="Verse B" op=phrase amount=94-104% rows=20-2B columns=["Trumpet"]
+@pattern_edit pattern="Verse B" op=phrase amount=86-108% rows=32-5F columns=["Trumpet"]
+@pattern_edit pattern="Verse B" op=phrase amount=90-104% rows=60-7B columns=["Trumpet"]
 
 # ---- the lift (bars 25-32): octaves in the bass, the brass leans in before the bar, the tune climbs by steps. Bar 30 borrows
 # two chords from the minor key; bar 32 stands still for the toms.
@@ -313,64 +354,101 @@ line Bass at=40 once step=1 G-2/6E . G-3/5A === G-2/64 . G-3/5C === G-2/68 . G-3
 line Bass at=50 once step=1 A#2/6E . A#3/5A === A#2/64 . C#4/5C === D#3/6A . A#3/5C === D#3/62 . G-3/5E
 line Bass at=60 once step=1 A-2/6E . A-3/5A === A-2/64 . E-3/5E === G#2/6A . G#3/5C === G#2/62 . D#3/5E
 line Bass at=70 once step=1 C-3/70 . . . . . . === . . . . G-2/62 . A-2/64 ===
+line Trumpet at=00 once step=2 . A#4/54 D-5/58 F-5/60 . . . A-5/66
+line Trumpet at=10 once step=2 . . A-5/60 G-5/5C . E-5/56 . ===
+line Trumpet at=20 once step=2 . C-5/56 E-5/5A G-5/62 . . . C-6/6A
+line Trumpet at=30 once step=2 . . C-6/64 A-5/60 . F#5/5A . ===
 line Trumpet at=40 once step=2 . D-5/5A F-5/5E A-5/68 . . . D-6/70
 line Trumpet at=50 once step=4 . C#6/6E C-6/68 A#5/62
 line Trumpet at=60 once step=4 G-5/60 C-6/6A D#6/74 C-6/6C
-line Trumpet at=70 once step=2 D-6/78 . . . . ===
-line Alto at=70 once step=1 . . . . . . . . . . F-5/5E . G-5/64 . A-5/6A ===
-line Flute at=00 once step=2 . A#4/54 D-5/58 F-5/60 . . . A-5/66
-line Flute at=10 once step=2 . . A-5/60 G-5/5C . E-5/56
-line Flute at=20 once step=2 . C-5/56 E-5/5A G-5/62 . . . C-6/6A
-line Flute at=30 once step=2 . . C-6/64 A-5/60 . F#5/5A
-line Flute at=40 once step=2 . D-5/5A F-5/5E A-5/66 . . . D-6/6E
-line Flute at=50 once step=4 . C#6/6C C-6/66 A#5/62
-line Flute at=60 once step=4 G-5/60 C-6/68 D#6/72 C-6/6A
-line Flute at=70 once step=2 D-6/74 . . . . ===
-line Glass at=00 once step=2 A-4+A#4+D-5/56 . . A-4+A#4+D-5/4C . A-4+A#4+D-5/4C . A-4+A#4+D-5/58
+line Trumpet at=70 once step=1 D-6/78 . . . . . . . === . F-5/5E . G-5/64 . A-5/6A ===
+line Alto at=40 once step=2 . . . F-5/56 . . . A-5/5C
+line Alto at=50 once step=4 . A#5/5C G-5/58 F-5/54
+line Alto at=60 once step=4 E-5/52 G-5/58 C-6/60 G#5/5A
+line Alto at=70 once step=4 A#5/62 . ===
+line Flute at=10 once step=2 . . . . . . G-5/52 A-5/56
+line Flute at=20 once step=4 C-6/5A . . ===
+line Flute at=30 once step=2 . . . . . . A-5/54 C-6/58
+line Flute at=40 once step=2 . D-5/52 F-5/56 A-5/5E . . . D-6/64
+line Flute at=50 once step=4 . C#6/62 C-6/5E A#5/5A
+line Flute at=60 once step=4 G-5/58 C-6/60 D#6/68 C-6/62
+line Flute at=70 once step=4 D-6/6A . ===
+line Glass at=00 once step=2 A-4/56 . . A-4/4C . A-4/4C . A-4/58
+line Glass:2 at=00 once step=2 A#4/56 . . A#4/4C . A#4/4C . A#4/58
+line Glass:3 at=00 once step=2 D-5/56 . . D-5/4C . D-5/4C . D-5/58
 line Glass:4 at=00 once step=2 F-5/68 . . F-5/5E . F-5/5E . E-5/6A
-line Glass at=10 once step=2 . . . A-4+A#4+D-5/4C . A-4+A#4+D-5/4C . A-4+C-5+E-5/58
+line Glass at=10 once step=2 . . . A-4/4C . A-4/4C . A-4/58
+line Glass:2 at=10 once step=2 . . . A#4/4C . A#4/4C . C-5/58
+line Glass:3 at=10 once step=2 . . . D-5/4C . D-5/4C . E-5/58
 line Glass:4 at=10 once step=2 . . . E-5/5E . E-5/5E . G-5/6A
-line Glass at=20 once step=2 . . . A-4+C-5+E-5/4C . A-4+C-5+E-5/4C . A-4+C-5+D#5/58
+line Glass at=20 once step=2 . . . A-4/4C . A-4/4C . A-4/58
+line Glass:2 at=20 once step=2 . . . C-5/4C . C-5/4C . C-5/58
+line Glass:3 at=20 once step=2 . . . E-5/4C . E-5/4C . D#5/58
 line Glass:4 at=20 once step=2 . . . G-5/5E . G-5/5E . F#5/6A
-line Glass at=30 once step=2 . . . A-4+C-5+D#5/4C . A-4+C-5+D#5/4C . A#4+D-5+F-5/58
+line Glass at=30 once step=2 . . . A-4/4C . A-4/4C . A#4/58
+line Glass:2 at=30 once step=2 . . . C-5/4C . C-5/4C . D-5/58
+line Glass:3 at=30 once step=2 . . . D#5/4C . D#5/4C . F-5/58
 line Glass:4 at=30 once step=2 . . . F#5/5E . F#5/5E . A-5/6A
-line Glass at=40 once step=2 . . . A#4+D-5+F-5/4C . A#4+D-5+F-5/4C . C#5+F-5+G#5/58
+line Glass at=40 once step=2 . . . A#4/4C . A#4/4C . C#5/58
+line Glass:2 at=40 once step=2 . . . D-5/4C . D-5/4C . F-5/58
+line Glass:3 at=40 once step=2 . . . F-5/4C . F-5/4C . G#5/58
 line Glass:4 at=40 once step=2 . . . A-5/5E . A-5/5E . C-6/6A
-line Glass at=50 once step=2 . . . C#5+F-5+G#5/4C C#5+F-5+G-5/56 . . C-5+E-5+G-5/58
+line Glass at=50 once step=2 . . . C#5/4C C#5/56 . . C-5/58
+line Glass:2 at=50 once step=2 . . . F-5/4C F-5/56 . . E-5/58
+line Glass:3 at=50 once step=2 . . . G#5/4C G-5/56 . . G-5/58
 line Glass:4 at=50 once step=2 . . . C-6/5E C-6/68 . . C-6/6A
-line Glass at=60 once step=2 . . . C-5+E-5+G-5/4C C-5+D#5+G-5/56 . . D-5+F-5+A#5/58
+line Glass at=60 once step=2 . . . C-5/4C C-5/56 . . D-5/58
+line Glass:2 at=60 once step=2 . . . E-5/4C D#5/56 . . F-5/58
+line Glass:3 at=60 once step=2 . . . G-5/4C G-5/56 . . A#5/58
 line Glass:4 at=60 once step=2 . . . C-6/5E C-6/68 . . C-6/6A
 line Glass at=70 once step=2 . . . . . . . ===
+line Glass:2 at=70 once step=2 . . . . . . . ===
+line Glass:3 at=70 once step=2 . . . . . . . ===
 line Glass:4 at=70 once step=2 . . . . . . . ===
-line Pad at=00 once step=4 A-4+A#4/54
+line Pad at=00 once step=4 A-4/54
+line Pad:2 at=00 once step=4 A#4/54
 line Pad:3 at=00 once step=4 D-5/54
-line Pad at=10 once step=4 A-4+A#4/54
+line Pad at=10 once step=4 A-4/54
+line Pad:2 at=10 once step=4 A#4/54
 line Pad:3 at=10 once step=4 D-5/54
-line Pad at=20 once step=4 A-4+C-5/54
+line Pad at=20 once step=4 A-4/54
+line Pad:2 at=20 once step=4 C-5/54
 line Pad:3 at=20 once step=4 E-5/54
-line Pad at=30 once step=4 A-4+C-5/54
+line Pad at=30 once step=4 A-4/54
+line Pad:2 at=30 once step=4 C-5/54
 line Pad:3 at=30 once step=4 D#5/54
-line Pad at=40 once step=4 A#4+D-5/54
+line Pad at=40 once step=4 A#4/54
+line Pad:2 at=40 once step=4 D-5/54
 line Pad:3 at=40 once step=4 F-5/54
-line Pad at=50 once step=4 C#5+F-5/54 . C#5+F-5/54
+line Pad at=50 once step=4 C#5/54 . C#5/54
+line Pad:2 at=50 once step=4 F-5/54 . F-5/54
 line Pad:3 at=50 once step=4 G#5/54 . G-5/54
-line Pad at=60 once step=4 C-5+E-5/54 . C-5+D#5/54
+line Pad at=60 once step=4 C-5/54 . C-5/54
+line Pad:2 at=60 once step=4 E-5/54 . D#5/54
 line Pad:3 at=60 once step=4 G-5/54 . G-5/54
-line Pad at=70 once step=1 D-5+F-5/54 . . . . . . . . . . . === . . ===
+line Pad at=70 once step=1 D-5/54 . . . . . . . . . . . === . . ===
+line Pad:2 at=70 once step=1 F-5/54 . . . . . . . . . . . === . . ===
 line Pad:3 at=70 once step=1 A#5/54 . . . . . . . . . . . === . . ===
-line Brass at=10 once step=2 . . . . . . . C-5+E-5/68
+line Brass at=10 once step=2 . . . . . . . C-5/68
+line Brass:2 at=10 once step=2 . . . . . . . E-5/68
 line Brass:3 at=10 once step=2 . . . . . . . G-5/6E
 line Brass at=20 once step=4 . ===
+line Brass:2 at=20 once step=4 . ===
 line Brass:3 at=20 once step=4 . ===
-line Brass at=30 once step=2 . . . . . . . D-5+F-5/68
+line Brass at=30 once step=2 . . . . . . . D-5/68
+line Brass:2 at=30 once step=2 . . . . . . . F-5/68
 line Brass:3 at=30 once step=2 . . . . . . . A-5/6E
 line Brass at=40 once step=4 . ===
+line Brass:2 at=40 once step=4 . ===
 line Brass:3 at=40 once step=4 . ===
-line Brass at=50 once step=2 . . . . . . . E-5+G-5/68
+line Brass at=50 once step=2 . . . . . . . E-5/68
+line Brass:2 at=50 once step=2 . . . . . . . G-5/68
 line Brass:3 at=50 once step=2 . . . . . . . C-6/6E
-line Brass at=60 once step=2 . . === . D#5+G-5/66 ===
+line Brass at=60 once step=2 . . === . D#5/66 ===
+line Brass:2 at=60 once step=2 . . === . G-5/66 ===
 line Brass:3 at=60 once step=2 . . === . C-6/6C ===
-line Brass at=70 once step=1 F-5+A#5/66 . . . . . . . . . . . === . . ===
+line Brass at=70 once step=1 F-5/66 . . . . . . . . . . . === . . ===
+line Brass:2 at=70 once step=1 A#5/66 . . . . . . . . . . . === . . ===
 line Brass:3 at=70 once step=1 C-6/6C . . . . . . . . . . . === . . ===
 line Chops at=00 once step=2 . A#4+D-5+F-5/56 . A#4+D-5+F-5/56 . A#4+D-5+F-5/56 . A#4+D-5+F-5/56
 line Chops at=10 once step=1 . . A#4+D-5+E-5/56 . . . A#4+D-5+E-5/56 . . . A#4+D-5+E-5/56 . . A#4+D-5+E-5/17 A#4+D-5+E-5/56
@@ -380,14 +458,6 @@ line Chops at=40 once step=2 . A#4+D-5+F-5/56 . A#4+D-5+F-5/62 . A#4+D-5+F-5/56 
 line Chops at=50 once step=1 . . C#5+F-5+G#5/56 . . . C#5+F-5+G#5/62 . . . C#5+F-5+G-5/56 . . C#5+F-5+G-5/13 C#5+F-5+G-5/56
 line Chops at=60 once step=1 . . C-5+E-5+G-5/62 . . . C-5+E-5+G-5/62 . . . C-5+D#5+G-5/62 . . C-5+D#5+G-5/18 C-5+D#5+G-5/62
 line Chops at=70 once step=4 A#4+D-5+F-5/62
-line Mouth."Output Gain" at=00 once step=1 -60dB . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=10 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=20 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=30 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=40 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=50 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=60 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=70 once step=1 . . . 0dB
 @pattern_edit pattern="Lift" op=feel amount=Evening seed=31 push=0 loose=1.5 drift=1.5 accent=30% columns=["Kit:1", "Kit:3", "Kit:5", "Kit:6", "Kit:7"]
 @pattern_edit pattern="Lift" op=feel amount=Evening seed=31 push=2 loose=1.5 drift=1.5 accent=20% columns=["Kit:2"]
 @pattern_edit pattern="Lift" op=feel amount=Evening seed=31 push=-1 loose=1.5 drift=1.5 accent=30% columns=["Hands"]
@@ -400,12 +470,12 @@ line Mouth."Output Gain" at=70 once step=1 . . . 0dB
 @pattern_edit pattern="Lift" op=feel amount=Evening seed=31 push=0 loose=1 drift=1.5 accent=40% columns=["Pad"]
 @pattern_edit pattern="Lift" op=feel amount=Evening seed=31 push=-2 loose=1 drift=1.5 accent=40% columns=["Brass"]
 @pattern_edit pattern="Lift" op=feel amount=Evening seed=31 push=-3 loose=1.5 drift=1.5 accent=40% columns=["Chops"]
+@pattern_edit pattern="Lift" op=phrase amount=88-106% rows=02-1B columns=["Trumpet"]
+@pattern_edit pattern="Lift" op=phrase amount=88-106% rows=22-3B columns=["Trumpet"]
 @pattern_edit pattern="Lift" op=phrase amount=86-106% rows=42-5F columns=["Trumpet"]
-@pattern_edit pattern="Lift" op=phrase amount=92-106% rows=60-79 columns=["Trumpet"]
-@pattern_edit pattern="Lift" op=phrase amount=88-106% rows=02-1B columns=["Flute"]
-@pattern_edit pattern="Lift" op=phrase amount=88-106% rows=22-3B columns=["Flute"]
+@pattern_edit pattern="Lift" op=phrase amount=92-106% rows=60-73 columns=["Trumpet"]
 
-# ---- chorus (bars 33-48). The alto sings it first.
+# ---- chorus (bars 33-48). The trumpet sings, the alto goes along an octave lower.
 @pattern_write pattern="Chorus A" rows=128
 hits Kit:1 C-3 at=00 to=40 X..5..6.8.....5.|9..5..6.8.5.....|9..5..6.8.....6.|9..5....8.5...6.
 hits Kit:1 C-3 at=40 to=80 9..5..6.8.....5.|9..5..6.8.5...5.|9..5....8.....6.|9..5..6.8.......
@@ -430,72 +500,111 @@ line Bass at=40 once step=1 G-2/70 . . G-2/58 === G-3/62 === D-3/5C G-2/6A . . A
 line Bass at=50 once step=1 C-3/70 . . C-3/58 === A#3/62 === G-3/5C C-3/6A . . E-3/5C G-3/62 . E-3/5E ===
 line Bass at=60 once step=1 F-2/70 . . F-2/58 === F-3/62 === C-3/5C F-2/6A . . A-2/5C C-3/62 F-3/60 A-3/64 C-4/66
 line Bass at=70 once step=1 C-3/70 . . === G-3/60 === A#3/5C === F-2/6C . . === C-3/60 D#3/5C F-3/62 A-3/64
-line Alto at=00 once step=2 C-6/70 . . A-5/68 . . F-5/5E G-5/64
-line Alto at=10 once step=2 A-5/6C . . G-5/62 . === D-5/58 E-5/5C
-line Alto at=20 once step=2 G-5/68 . . E-5/62 . . C-5/58 D-5/5C
-line Alto at=30 once step=2 E-5/66 . . . === F-5/5E G-5/64 A-5/6A
-line Alto at=40 once step=2 A#5/70 . . A-5/68 . . F-5/60 D-5/5A
-line Alto at=50 once step=4 G-5/64 A-5/68 D-6/74 C-6/6E
-line Alto at=60 once step=4 A-5/70 . . ===
-line Alto at=70 once step=1 . . . . . . . . . . F-5/60 . G-5/66 . A-5/6A ===
+line Trumpet at=00 once step=2 C-6/6E . . A-5/68 . . F-5/5E G-5/64
+line Trumpet at=10 once step=2 A-5/6A . . G-5/64 . ===
+line Trumpet at=20 once step=2 C-6/6E . . G-5/66 . . E-5/5E G-5/62
+line Trumpet at=30 once step=2 F-5/66 . . . === . D-5/58 E-5/5C
+line Trumpet at=40 once step=2 F-5/62 . . G-5/66 . . A-5/68 A#5/6C
+line Trumpet at=50 once step=2 D-6/74 . . C-6/6E . A#5/66 G-5/60
+line Trumpet at=60 once step=4 A-5/6C
+line Trumpet at=70 once step=1 . . === . . . . . . . F-5/5E . G-5/64 . A-5/6A ===
+line Alto at=00 once step=2 C-5/64 . . A-4/5E . . F-4/54 G-4/5A
+line Alto at=10 once step=2 A-4/60 . . G-4/5A . ===
+line Alto at=20 once step=2 C-5/64 . . G-4/5C . . E-4/54 G-4/58
+line Alto at=30 once step=2 F-4/5C . . . === . D-4/4E E-4/52
+line Alto at=40 once step=2 F-4/58 . . G-4/5C . . A-4/5E A#4/62
+line Alto at=50 once step=2 D-5/6A . . C-5/64 . A#4/5C G-4/56
+line Alto at=60 once step=4 A-4/62
+line Alto at=70 once step=1 . . === . . . . . . . F-4/54 . G-4/5A . A-4/60 ===
 line Chime at=00 once step=2 C-7/54 . . A-6/4C
 line Chime at=50 once step=4 . . D-7/50 C-7/4C
 line Chime at=60 once step=4 A-6/50
 line Chime at=70 once step=1 . . . . . . . . . . . . . . . ===
-line Glass at=00 once step=2 D-5+F-5+A-5/54 . . D-5+F-5+A-5/4A . . D-5+F-5+A-5/4A A#4+E-5+A-5/56
+line Glass at=00 once step=2 D-5/54 . . D-5/4A . . D-5/4A A#4/56
+line Glass:2 at=00 once step=2 F-5/54 . . F-5/4A . . F-5/4A E-5/56
+line Glass:3 at=00 once step=2 A-5/54 . . A-5/4A . . A-5/4A A-5/56
 line Glass:4 at=00 once step=2 C-6/64 . . C-6/5A . . C-6/5A D-6/66
-line Glass at=10 once step=2 . . . A#4+E-5+A-5/4A . A#4+E-5+A-5/4A . C-5+E-5+G-5/56
+line Glass at=10 once step=2 . . . A#4/4A . A#4/4A . C-5/56
+line Glass:2 at=10 once step=2 . . . E-5/4A . E-5/4A . E-5/56
+line Glass:3 at=10 once step=2 . . . A-5/4A . A-5/4A . G-5/56
 line Glass:4 at=10 once step=2 . . . D-6/5A . D-6/5A . C-6/66
-line Glass at=20 once step=2 . . . C-5+E-5+G-5/4A . . C-5+E-5+G-5/4A C-5+E-5+F-5/56
+line Glass at=20 once step=2 . . . C-5/4A . . C-5/4A C-5/56
+line Glass:2 at=20 once step=2 . . . E-5/4A . . E-5/4A E-5/56
+line Glass:3 at=20 once step=2 . . . G-5/4A . . G-5/4A F-5/56
 line Glass:4 at=20 once step=2 . . . C-6/5A . . C-6/5A A-5/66
-line Glass at=30 once step=2 . . . C-5+E-5+F-5/4A . C-5+E-5+F-5/4A
+line Glass at=30 once step=2 . . . C-5/4A . C-5/4A
+line Glass:2 at=30 once step=2 . . . E-5/4A . E-5/4A
+line Glass:3 at=30 once step=2 . . . F-5/4A . F-5/4A
 line Glass:4 at=30 once step=2 . . . A-5/5A . A-5/5A
-line Glass at=40 once step=2 A#4+D-5+F-5/54 . . A#4+D-5+F-5/4A . . A#4+D-5+F-5/4A A#4+D-5+E-5/56
+line Glass at=40 once step=2 A#4/54 . . A#4/4A . . A#4/4A A#4/56
+line Glass:2 at=40 once step=2 D-5/54 . . D-5/4A . . D-5/4A D-5/56
+line Glass:3 at=40 once step=2 F-5/54 . . F-5/4A . . F-5/4A E-5/56
 line Glass:4 at=40 once step=2 A-5/64 . . A-5/5A . . A-5/5A A-5/66
-line Glass at=50 once step=2 . . . A#4+D-5+E-5/4A . A#4+D-5+E-5/4A . A-4+C-5+E-5/56
+line Glass at=50 once step=2 . . . A#4/4A . A#4/4A . A-4/56
+line Glass:2 at=50 once step=2 . . . D-5/4A . D-5/4A . C-5/56
+line Glass:3 at=50 once step=2 . . . E-5/4A . E-5/4A . E-5/56
 line Glass:4 at=50 once step=2 . . . A-5/5A . A-5/5A . G-5/66
-line Glass at=60 once step=2 . . . A-4+C-5+E-5/4A . . A-4+C-5+E-5/4A
+line Glass at=60 once step=2 . . . A-4/4A . . A-4/4A
+line Glass:2 at=60 once step=2 . . . C-5/4A . . C-5/4A
+line Glass:3 at=60 once step=2 . . . E-5/4A . . E-5/4A
 line Glass:4 at=60 once step=2 . . . G-5/5A . . G-5/5A
-line Glass at=70 once step=1 A#4+D-5+G-5/54 . . . . . . . C-5+D#5+G-5/54 . . . C-5+D#5+G-5/4A . . ===
+line Glass at=70 once step=1 A#4/54 . . . . . . . C-5/54 . . . C-5/4A . . ===
+line Glass:2 at=70 once step=1 D-5/54 . . . . . . . D#5/54 . . . D#5/4A . . ===
+line Glass:3 at=70 once step=1 G-5/54 . . . . . . . G-5/54 . . . G-5/4A . . ===
 line Glass:4 at=70 once step=1 A#5/64 . . . . . . . A-5/64 . . . A-5/5A . . ===
-line Pad at=00 once step=4 D-5+F-5/50
+line Pad at=00 once step=4 D-5/50
+line Pad:2 at=00 once step=4 F-5/50
 line Pad:3 at=00 once step=4 A-5/50
-line Pad at=10 once step=4 A#4+E-5/50
+line Pad at=10 once step=4 A#4/50
+line Pad:2 at=10 once step=4 E-5/50
 line Pad:3 at=10 once step=4 A-5/50
-line Pad at=20 once step=4 C-5+E-5/50
+line Pad at=20 once step=4 C-5/50
+line Pad:2 at=20 once step=4 E-5/50
 line Pad:3 at=20 once step=4 G-5/50
-line Pad at=30 once step=4 C-5+E-5/50
+line Pad at=30 once step=4 C-5/50
+line Pad:2 at=30 once step=4 E-5/50
 line Pad:3 at=30 once step=4 F-5/50
-line Pad at=40 once step=4 A#4+D-5/50
+line Pad at=40 once step=4 A#4/50
+line Pad:2 at=40 once step=4 D-5/50
 line Pad:3 at=40 once step=4 F-5/50
-line Pad at=50 once step=4 A#4+D-5/50
+line Pad at=50 once step=4 A#4/50
+line Pad:2 at=50 once step=4 D-5/50
 line Pad:3 at=50 once step=4 E-5/50
-line Pad at=60 once step=4 A-4+C-5/50
+line Pad at=60 once step=4 A-4/50
+line Pad:2 at=60 once step=4 C-5/50
 line Pad:3 at=60 once step=4 E-5/50
-line Pad at=70 once step=1 A#4+D-5/50 . . . . . . . C-5+D#5/50 . . . . . . ===
+line Pad at=70 once step=1 A#4/50 . . . . . . . C-5/50 . . . . . . ===
+line Pad:2 at=70 once step=1 D-5/50 . . . . . . . D#5/50 . . . . . . ===
 line Pad:3 at=70 once step=1 G-5/50 . . . . . . . G-5/50 . . . . . . ===
-line Brass at=00 once step=2 F-5+A-5/68 ===
-line Brass:3 at=00 once step=2 C-6/6E ===
-line Brass at=10 once step=2 . . . . . E-5+A-5/68 === E-5+A-5/68
-line Brass:3 at=10 once step=2 . . . . . D-6/6E === D-6/6E
-line Brass at=20 once step=4 ===
-line Brass:3 at=20 once step=4 ===
-line Brass at=30 once step=1 . . . . . . . . E-5+F-5/68 . . E-5+F-5/68 . ===
-line Brass:3 at=30 once step=1 . . . . . . . . A-5/6E . . A-5/6E . ===
-line Brass at=50 once step=2 D-5+E-5/68 ===
-line Brass:3 at=50 once step=2 A-5/6E ===
-line Brass at=60 once step=1 . . . . . . C-5+E-5/68 . . C-5+E-5/68 . ===
-line Brass:3 at=60 once step=1 . . . . . . G-5/6E . . G-5/6E . ===
-line Brass at=70 once step=1 D-5+G-5/68 . . D-5+G-5/68 === . . . . . D#5+G-5/68 . D#5+G-5/68 . ===
-line Brass:3 at=70 once step=1 A#5/6E . . A#5/6E === . . . . . A-5/6E . A-5/6E . ===
-line Chops at=00 once step=1 D-5+F-5+A-5/62 . . D-5+F-5+A-5/14 . . D-5+F-5+A-5/56 . . D-5+F-5+A-5/16 D-5+F-5+A-5/62 . . D-5+F-5+A-5/1A D-5+F-5+A-5/56
-line Chops at=10 once step=1 . . A#4+D-5+E-5/56 . . A#4+D-5+E-5/17 A#4+D-5+E-5/62 . . A#4+D-5+E-5/13 . A#4+D-5+E-5/56 . . A#4+D-5+E-5/56
-line Chops at=20 once step=1 C-5+E-5+G-5/62 . . C-5+E-5+G-5/16 . . C-5+E-5+G-5/56 . . C-5+E-5+G-5/18 C-5+E-5+G-5/62 . . C-5+E-5+G-5/14 C-5+E-5+G-5/56
-line Chops at=30 once step=1 . . C-5+F-5+A-5/56 . . C-5+F-5+A-5/19 C-5+F-5+A-5/62 . . . C-5+F-5+A-5/56 . . C-5+F-5+A-5/19 C-5+F-5+A-5/56
-line Chops at=40 once step=1 A#4+D-5+F-5/62 . . A#4+D-5+F-5/18 . . A#4+D-5+F-5/56 . . A#4+D-5+F-5/1A A#4+D-5+F-5/62 . . A#4+D-5+F-5/16 A#4+D-5+F-5/56
-line Chops at=50 once step=1 . . A#4+D-5+E-5/56 . . A#4+D-5+E-5/13 A#4+D-5+E-5/62 . . A#4+D-5+E-5/17 . A#4+D-5+E-5/56 . . A#4+D-5+E-5/56
-line Chops at=60 once step=1 C-5+E-5+G-5/62 . . C-5+E-5+G-5/1A . . C-5+E-5+G-5/56 . . C-5+E-5+G-5/14 C-5+E-5+G-5/62 . . C-5+E-5+G-5/18
-line Chops at=70 once step=1 . . A#4+D#5+G-5/56 . . A#4+D#5+G-5/15 A#4+D#5+G-5/62 . . . A-4+D#5+G-5/62 . . A-4+D#5+G-5/15 A-4+D#5+G-5/62
+line Brass at=00 once step=2 D-5/62 ===
+line Brass:2 at=00 once step=2 F-5/62 ===
+line Brass at=10 once step=1 . . . . . . . . . . E-4/5A . A#4/62 === C-5/6A
+line Brass:2 at=10 once step=1 . . . . . . . . . . A#4/5A . E-5/62 === E-5/6A
+line Brass at=20 once step=1 . ===
+line Brass:2 at=20 once step=1 . ===
+line Brass at=30 once step=1 . . . . . . . . F-5/64 === C-5/60 ===
+line Brass:2 at=30 once step=1 . . . . . . . . A-5/64 === F-5/60 ===
+line Brass at=50 once step=2 . . . . . . . E-5/66
+line Brass:2 at=50 once step=2 . . . . . . . A-5/66
+line Brass at=60 once step=1 . === . . . . A-4/5A . C-5/60 . C-5/64 === . . D-5/68
+line Brass:2 at=60 once step=1 . === . . . . C-5/5A . E-5/60 . E-5/64 === . . G-5/68
+line Brass at=70 once step=1 . . . . . === . . C-5/66 . . === . . . ===
+line Brass:2 at=70 once step=1 . . . . . === . . D#5/66 . . === . . . ===
+line Brass:3 at=00 once step=2 A-5/67 ===
+line Brass:3 at=10 once step=1 . . . . . . . . . . E-5/5F . G-5/67 === A-5/6F
+line Brass:3 at=20 once step=1 . ===
+line Brass:3 at=30 once step=1 . . . . . . . . C-6/69 === A-5/65 ===
+line Brass:3 at=50 once step=2 . . . . . . . C-6/6B
+line Brass:3 at=60 once step=1 . === . . . . E-5/5F . G-5/65 . A-5/69 === . . C-6/6D
+line Brass:3 at=70 once step=1 . . . . . === . . A-5/6B . . === . . . ===
+line Chops at=00 once step=1 F-5+A-5+D-6/62 . . F-5+A-5+D-6/14 . . F-5+A-5+D-6/56 . . F-5+A-5+D-6/16 F-5+A-5+D-6/62 . . F-5+A-5+D-6/1A F-5+A-5+D-6/56
+line Chops at=10 once step=1 . . D-5+E-5+A#5/56 . . D-5+E-5+A#5/17 D-5+E-5+A#5/62 . . D-5+E-5+A#5/13 . D-5+E-5+A#5/56 . . D-5+E-5+A#5/56
+line Chops at=20 once step=1 E-5+G-5+C-6/62 . . E-5+G-5+C-6/16 . . E-5+G-5+C-6/56 . . E-5+G-5+C-6/18 E-5+G-5+C-6/62 . . E-5+G-5+C-6/14 E-5+G-5+C-6/56
+line Chops at=30 once step=1 . . F-5+A-5+C-6/56 . . F-5+A-5+C-6/19 F-5+A-5+C-6/62 . . . F-5+A-5+C-6/56 . . F-5+A-5+C-6/19 F-5+A-5+C-6/56
+line Chops at=40 once step=1 D-5+F-5+A#5/62 . . D-5+F-5+A#5/18 . . D-5+F-5+A#5/56 . . D-5+F-5+A#5/1A D-5+F-5+A#5/62 . . D-5+F-5+A#5/16 D-5+F-5+A#5/56
+line Chops at=50 once step=1 . . D-5+E-5+A#5/56 . . D-5+E-5+A#5/13 D-5+E-5+A#5/62 . . D-5+E-5+A#5/17 . D-5+E-5+A#5/56 . . D-5+E-5+A#5/56
+line Chops at=60 once step=1 E-5+G-5+C-6/62 . . E-5+G-5+C-6/1A . . E-5+G-5+C-6/56 . . E-5+G-5+C-6/14 E-5+G-5+C-6/62 . . E-5+G-5+C-6/18
+line Chops at=70 once step=1 . . D#5+G-5+A#5/56 . . D#5+G-5+A#5/15 D#5+G-5+A#5/62 . . . D#5+G-5+A-5/62 . . D#5+G-5+A-5/15 D#5+G-5+A-5/62
 line Piano at=00 once step=1 C-6/52 . . A-5/4B . . C-6/52 . F-5/4C . A-5/4A . C-6/52 . A-5/4C
 line Piano:2 at=00 once step=1 C-7/58 . . === . . C-7/58 . === . === . C-7/58 . ===
 line Piano at=10 once step=1 D-6/52 . . A-5/4C . . D-6/52 . E-5/4D . A-5/4B . D-6/49 . A-5/4D
@@ -512,18 +621,12 @@ line Piano at=60 once step=1 G-5/52 . . C-5/4B . E-5/49 . G-5/4D . E-5/4B . C-5/
 line Piano:2 at=60 once step=1 G-6/58 . . === . === . === . === . === . === . ===
 line Piano at=70 once step=1 A#5/52 . . G-5/4C . . D-5/49 . A-5/52 . . G-5/4A . . D#5/4D ===
 line Piano:2 at=70 once step=1 A#6/58 . . === . . === . A-6/58 . . === . . === ===
-line Mouth."Output Gain" at=00 once step=1 -60dB . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=10 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=20 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=30 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=40 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=50 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=60 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=70 once step=1 . . . 0dB . . -60dB . . 0dB
+line Trumpet.Breath at=60 to=74 once step=1 80%~ . . . . . . . 92%~ . . . . . 100% . . . . .
 @pattern_edit pattern="Chorus A" op=feel amount=Evening seed=41 push=0 loose=1.5 drift=1.5 accent=30% columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5", "Kit:6", "Kit:7"]
 @pattern_edit pattern="Chorus A" op=feel amount=Evening seed=41 push=2 loose=1.5 drift=1.5 accent=20% columns=["Kit:2"]
 @pattern_edit pattern="Chorus A" op=feel amount=Evening seed=41 push=-1 loose=1.5 drift=1.5 accent=30% columns=["Hands"]
 @pattern_edit pattern="Chorus A" op=feel amount=Evening seed=41 push=0 loose=1.5 drift=1.5 accent=40% columns=["Bass"]
+@pattern_edit pattern="Chorus A" op=feel amount=Evening seed=41 push=5 loose=2.5 drift=1.5 accent=40% columns=["Trumpet"]
 @pattern_edit pattern="Chorus A" op=feel amount=Evening seed=41 push=7 loose=2.5 drift=1.5 accent=40% columns=["Alto"]
 @pattern_edit pattern="Chorus A" op=feel amount=Evening seed=41 push=2 loose=1 drift=1.5 accent=40% columns=["Chime"]
 @pattern_edit pattern="Chorus A" op=spread amount=8 direction=up seed=41 columns=["Glass"]
@@ -533,11 +636,13 @@ line Mouth."Output Gain" at=70 once step=1 . . . 0dB . . -60dB . . 0dB
 @pattern_edit pattern="Chorus A" op=spread amount=4 direction=up seed=41 columns=["Piano"]
 @pattern_edit pattern="Chorus A" op=feel amount=Evening seed=41 push=1 loose=1 drift=1.5 accent=40% columns=["Piano"]
 @pattern_edit pattern="Chorus A" op=feel amount=Evening seed=41 push=-3 loose=1.5 drift=1.5 accent=40% columns=["Chops"]
-@pattern_edit pattern="Chorus A" op=phrase amount=92-106% rows=00-19 columns=["Alto"]
-@pattern_edit pattern="Chorus A" op=phrase amount=90-104% rows=1C-37 columns=["Alto"]
-@pattern_edit pattern="Chorus A" op=phrase amount=92-108% rows=3A-5F columns=["Alto"]
+@pattern_edit pattern="Chorus A" op=phrase amount=94-104% rows=00-0B columns=["Trumpet"]
+@pattern_edit pattern="Chorus A" op=phrase amount=94-102% rows=10-1B columns=["Trumpet"]
+@pattern_edit pattern="Chorus A" op=phrase amount=90-104% rows=20-39 columns=["Trumpet"]
+@pattern_edit pattern="Chorus A" op=phrase amount=88-106% rows=3C-5F columns=["Trumpet"]
 
-# Then the trumpet takes it higher and the alto goes under it; bar 46 borrows the two minor chords again.
+# The same words again, the alto in thirds and sixths; bar 46 borrows the two minor chords and
+# # climbs through them to the high F.
 @pattern_write pattern="Chorus B" rows=128
 hits Kit:1 C-3 at=00 to=40 X..5..6.8..5..6.|9..5..7.8.....5.|9..5..6.8.5...6.|9.....6.8.5..5..
 hits Kit:1 C-3 at=40 to=80 9..5..6.8..5....|9..5....8..5..6.|9..5..6.8.....6.|9.....6.8.......
@@ -562,79 +667,112 @@ line Bass at=40 once step=1 G-2/70 . . G-2/58 === G-3/62 === F-3/5C D-3/66 . . A
 line Bass at=50 once step=1 A#2/70 . . A#2/58 === A#3/62 === C#4/5E D#3/6C . . G-3/5C A#3/62 . G-3/5C ===
 line Bass at=60 once step=1 F-3/70 . . F-2/58 === F-3/62 === C-3/5C F-2/6A . . A-2/5C C-3/62 . D-3/5E ===
 line Bass at=70 once step=1 F-2/70 . . === C-3/5C === F-3/62 === A-3/62 . G-3/5E . F-3/60 . C-3/5A ===
-line Trumpet at=00 once step=2 C-6/72 . . A-5/68 . . C-6/6A D-6/70
-line Trumpet at=10 once step=2 E-6/76 . . D-6/70 . === C-6/68 A-5/62
-line Trumpet at=20 once step=2 G-5/68 . . E-5/62 . . G-5/62 A-5/66
-line Trumpet at=30 once step=2 C-6/70 . . A-5/6A . F#5/62 . A-5/68
-line Trumpet at=40 once step=2 A#5/72 . . A-5/6A . . F-5/62 D-5/5C
-line Trumpet at=50 once step=2 C#6/70 . . C-6/70 . . A#5/68 G-5/62
-line Trumpet at=60 once step=2 G-5/62 A-5/70 . . . . . ===
-line Alto at=00 once step=2 A-5/64 . . F-5/5C . . A-5/5E A#5/62
-line Alto at=10 once step=2 C-6/68 . . A#5/62 . === A-5/5C E-5/56
-line Alto at=20 once step=2 E-5/5C . . C-5/58 . . E-5/56 E-5/5A
-line Alto at=30 once step=2 A-5/62 . . F#5/5E . D-5/56 . F#5/5C
-line Alto at=40 once step=2 F-5/64 . . F-5/5E . . D-5/58 A#4/52
-line Alto at=50 once step=2 A#5/64 . . G#5/62 . . G-5/5C D#5/56
-line Alto at=60 once step=2 E-5/58 E-5/60 . . . . . ===
+line Trumpet at=00 once step=2 C-6/70 . . A-5/68 . . F-5/5E G-5/64
+line Trumpet at=10 once step=2 A-5/6C . . G-5/64 . ===
+line Trumpet at=20 once step=2 C-6/70 . . G-5/66 . . E-5/5E G-5/64
+line Trumpet at=30 once step=2 A-5/6E . . F#5/66 . === D-5/5A E-5/5E
+line Trumpet at=40 once step=2 F-5/64 . . G-5/68 . . A-5/6A A#5/6E
+line Trumpet at=50 once step=2 C#6/72 . . C-6/6C . . C#6/70 D#6/76
+line Trumpet at=60 once step=4 F-6/7A
+line Trumpet at=70 once step=4 E-6/6C C-6/66 A-5/60 ===
+line Alto at=00 once step=2 A-5/60 . . F-5/5C . . D-5/54 D-5/56
+line Alto at=10 once step=2 E-5/5E . . D-5/58 . ===
+line Alto at=20 once step=2 A-5/62 . . E-5/5A . . C-5/54 E-5/58
+line Alto at=30 once step=2 F#5/60 . . D-5/5A . === A#4/50 C-5/54
+line Alto at=40 once step=2 D-5/58 . . D-5/5A . . F-5/5E G-5/62
+line Alto at=50 once step=2 A#5/64 . . G#5/60 . . A#5/64 C-6/68
+line Alto at=60 once step=4 A-5/6C
+line Alto at=70 once step=4 G-5/60 E-5/5A C-5/54 ===
 line Chime at=00 once step=2 C-7/54 . . A-6/4C
 line Chime at=10 once step=4 E-7/56 . . ===
 line Chime at=50 once step=2 C#7/52 . . C-7/4E
 line Chime at=60 once step=2 . A-6/52
 line Chime at=70 once step=1 . . . . . . . . . . . . . . . ===
-line Glass at=00 once step=2 D-5+F-5+A-5/54 . . D-5+F-5+A-5/4A . . D-5+F-5+A-5/4A A#4+E-5+A-5/56
+line Glass at=00 once step=2 D-5/54 . . D-5/4A . . D-5/4A A#4/56
+line Glass:2 at=00 once step=2 F-5/54 . . F-5/4A . . F-5/4A E-5/56
+line Glass:3 at=00 once step=2 A-5/54 . . A-5/4A . . A-5/4A A-5/56
 line Glass:4 at=00 once step=2 C-6/66 . . C-6/5C . . C-6/5C D-6/68
-line Glass at=10 once step=2 . . . A#4+E-5+A-5/4A . A#4+E-5+A-5/4A . C-5+E-5+G-5/56
+line Glass at=10 once step=2 . . . A#4/4A . A#4/4A . C-5/56
+line Glass:2 at=10 once step=2 . . . E-5/4A . E-5/4A . E-5/56
+line Glass:3 at=10 once step=2 . . . A-5/4A . A-5/4A . G-5/56
 line Glass:4 at=10 once step=2 . . . D-6/5C . D-6/5C . C-6/68
-line Glass at=20 once step=2 . . . C-5+E-5+G-5/4A . . C-5+E-5+G-5/4A C-5+D#5+F#5/56
+line Glass at=20 once step=2 . . . C-5/4A . . C-5/4A C-5/56
+line Glass:2 at=20 once step=2 . . . E-5/4A . . E-5/4A D#5/56
+line Glass:3 at=20 once step=2 . . . G-5/4A . . G-5/4A F#5/56
 line Glass:4 at=20 once step=2 . . . C-6/5C . . C-6/5C C-6/68
-line Glass at=30 once step=2 . . . C-5+D#5+F#5/4A . . C-5+D#5+F#5/4A
+line Glass at=30 once step=2 . . . C-5/4A . . C-5/4A
+line Glass:2 at=30 once step=2 . . . D#5/4A . . D#5/4A
+line Glass:3 at=30 once step=2 . . . F#5/4A . . F#5/4A
 line Glass:4 at=30 once step=2 . . . C-6/5C . . C-6/5C
-line Glass at=40 once step=2 A#4+D-5+F-5/54 . . A#4+D-5+F-5/4A . . A#4+D-5+F-5/4A C#5+F-5+G#5/56
+line Glass at=40 once step=2 A#4/54 . . A#4/4A . . A#4/4A C#5/56
+line Glass:2 at=40 once step=2 D-5/54 . . D-5/4A . . D-5/4A F-5/56
+line Glass:3 at=40 once step=2 F-5/54 . . F-5/4A . . F-5/4A G#5/56
 line Glass:4 at=40 once step=2 A-5/66 . . A-5/5C . . A-5/5C C-6/68
-line Glass at=50 once step=2 . . . C#5+F-5+G#5/4A C#5+F-5+G-5/54 . . A-4+E-5+G-5/56
+line Glass at=50 once step=2 . . . C#5/4A C#5/54 . . A-4/56
+line Glass:2 at=50 once step=2 . . . F-5/4A F-5/54 . . E-5/56
+line Glass:3 at=50 once step=2 . . . G#5/4A G-5/54 . . G-5/56
 line Glass:4 at=50 once step=2 . . . C-6/5C C-6/66 . . C-6/68
-line Glass at=60 once step=2 . . . A-4+E-5+G-5/4A
+line Glass at=60 once step=2 . . . A-4/4A
+line Glass:2 at=60 once step=2 . . . E-5/4A
+line Glass:3 at=60 once step=2 . . . G-5/4A
 line Glass:4 at=60 once step=2 . . . C-6/5C
-line Glass at=70 once step=1 A-4+E-5+G-5/54 . . . . . A-4+E-5+G-5/4A . . . . . . . . ===
+line Glass at=70 once step=1 A-4/54 . . . . . A-4/4A . . . . . . . . ===
+line Glass:2 at=70 once step=1 E-5/54 . . . . . E-5/4A . . . . . . . . ===
+line Glass:3 at=70 once step=1 G-5/54 . . . . . G-5/4A . . . . . . . . ===
 line Glass:4 at=70 once step=1 C-6/66 . . . . . C-6/5C . . . . . . . . ===
-line Pad at=00 once step=4 D-5+F-5/52
+line Pad at=00 once step=4 D-5/52
+line Pad:2 at=00 once step=4 F-5/52
 line Pad:3 at=00 once step=4 A-5/52
-line Pad at=10 once step=4 A#4+E-5/52
+line Pad at=10 once step=4 A#4/52
+line Pad:2 at=10 once step=4 E-5/52
 line Pad:3 at=10 once step=4 A-5/52
-line Pad at=20 once step=4 C-5+E-5/52
+line Pad at=20 once step=4 C-5/52
+line Pad:2 at=20 once step=4 E-5/52
 line Pad:3 at=20 once step=4 G-5/52
-line Pad at=30 once step=4 C-5+D#5/52
+line Pad at=30 once step=4 C-5/52
+line Pad:2 at=30 once step=4 D#5/52
 line Pad:3 at=30 once step=4 F#5/52
-line Pad at=40 once step=4 A#4+D-5/52
+line Pad at=40 once step=4 A#4/52
+line Pad:2 at=40 once step=4 D-5/52
 line Pad:3 at=40 once step=4 F-5/52
-line Pad at=50 once step=4 C#5+F-5/52 . C#5+F-5/52
+line Pad at=50 once step=4 C#5/52 . C#5/52
+line Pad:2 at=50 once step=4 F-5/52 . F-5/52
 line Pad:3 at=50 once step=4 G#5/52 . G-5/52
-line Pad at=60 once step=4 A-4+E-5/52
+line Pad at=60 once step=4 A-4/52
+line Pad:2 at=60 once step=4 E-5/52
 line Pad:3 at=60 once step=4 G-5/52
-line Pad at=70 once step=1 A-4+E-5/52 . . . . . . . . . . . . . . ===
+line Pad at=70 once step=1 A-4/52 . . . . . . . . . . . . . . ===
+line Pad:2 at=70 once step=1 E-5/52 . . . . . . . . . . . . . . ===
 line Pad:3 at=70 once step=1 G-5/52 . . . . . . . . . . . . . . ===
-line Brass at=00 once step=2 F-5+A-5/6A ===
-line Brass:3 at=00 once step=2 C-6/70 ===
-line Brass at=10 once step=2 . . . . . E-5+A-5/6A === E-5+A-5/6A
-line Brass:3 at=10 once step=2 . . . . . D-6/70 === D-6/70
-line Brass at=20 once step=4 ===
-line Brass:3 at=20 once step=4 ===
-line Brass at=30 once step=1 . . . . . . D#5+F#5/6A . . D#5+F#5/6A . ===
-line Brass:3 at=30 once step=1 . . . . . . C-6/70 . . C-6/70 . ===
-line Brass at=50 once step=1 F-5+G#5/6A . . === . . . . F-5+G-5/6A . . . . . ===
-line Brass:3 at=50 once step=1 C-6/70 . . === . . . . C-6/70 . . . . . ===
-line Brass at=60 once step=1 . . . . . . E-5+G-5/6A . . E-5+G-5/6A . ===
-line Brass:3 at=60 once step=1 . . . . . . C-6/70 . . C-6/70 . ===
-line Brass at=70 once step=1 E-5+G-5/6A . E-5+G-5/6A . === . E-5+G-5/6A . . . === . . . . ===
-line Brass:3 at=70 once step=1 C-6/70 . C-6/70 . === . C-6/70 . . . === . . . . ===
-line Chops at=00 once step=1 D-5+F-5+A-5/64 . . D-5+F-5+A-5/14 . . D-5+F-5+A-5/58 . . D-5+F-5+A-5/16 D-5+F-5+A-5/64 . . D-5+F-5+A-5/1A D-5+F-5+A-5/58
-line Chops at=10 once step=1 . . A#4+D-5+E-5/58 . . A#4+D-5+E-5/17 A#4+D-5+E-5/64 . . A#4+D-5+E-5/13 . A#4+D-5+E-5/58 . . A#4+D-5+E-5/58
-line Chops at=20 once step=1 C-5+E-5+G-5/64 . . C-5+E-5+G-5/16 . . C-5+E-5+G-5/58 . . C-5+E-5+G-5/18 C-5+E-5+G-5/64 . . C-5+E-5+G-5/14 . C-5+E-5+G-5/58
-line Chops at=30 once step=1 . . C-5+D#5+F#5/58 . . C-5+D#5+F#5/19 C-5+D#5+F#5/64 . . . C-5+D#5+F#5/58 . . C-5+D#5+F#5/19 C-5+D#5+F#5/58
-line Chops at=40 once step=1 A#4+D-5+F-5/64 . . A#4+D-5+F-5/18 . . A#4+D-5+F-5/58 . . A#4+D-5+F-5/1A A#4+D-5+F-5/64 . . A#4+D-5+F-5/16 A#4+D-5+F-5/58
-line Chops at=50 once step=1 . . C#5+F-5+G#5/58 . . C#5+F-5+G#5/13 C#5+F-5+G#5/64 . . C#5+F-5+G-5/17 C#5+F-5+G-5/64 . . C#5+F-5+G-5/13 C#5+F-5+G-5/58
-line Chops at=60 once step=1 C-5+E-5+G-5/64 . . C-5+E-5+G-5/1A . . C-5+E-5+G-5/58 . . C-5+E-5+G-5/14 C-5+E-5+G-5/64 . . C-5+E-5+G-5/18 C-5+E-5+G-5/58
-line Chops at=70 once step=1 C-5+E-5+G-5/64 . . C-5+E-5+G-5/17 . . C-5+E-5+G-5/64
+line Brass at=00 once step=2 D-5/64 ===
+line Brass:2 at=00 once step=2 F-5/64 ===
+line Brass at=10 once step=1 . . . . . . . . . . E-4/5C . A#4/64 === C-5/6C
+line Brass:2 at=10 once step=1 . . . . . . . . . . A#4/5C . E-5/64 === E-5/6C
+line Brass at=20 once step=1 . ===
+line Brass:2 at=20 once step=1 . ===
+line Brass at=30 once step=1 . . . . . . . . . . D#5/66 === D#5/62 ===
+line Brass:2 at=30 once step=1 . . . . . . . . . . F#5/66 === F#5/62 ===
+line Brass at=50 once step=2 C#5/66 === . . C#5/6A ===
+line Brass:2 at=50 once step=2 F-5/66 === . . G-5/6A ===
+line Brass at=60 once step=1 E-5/6C . . . === . . . C-5/62 . C-5/66 . E-5/6C ===
+line Brass:2 at=60 once step=1 A-5/6C . . . === . . . E-5/62 . E-5/66 . A-5/6C ===
+line Brass at=70 once step=1 E-5/6A === . . E-5/66 . . . === . . . . . . ===
+line Brass:2 at=70 once step=1 A-5/6A === . . A-5/66 . . . === . . . . . . ===
+line Brass:3 at=00 once step=2 A-5/69 ===
+line Brass:3 at=10 once step=1 . . . . . . . . . . E-5/61 . G-5/69 === A-5/71
+line Brass:3 at=20 once step=1 . ===
+line Brass:3 at=30 once step=1 . . . . . . . . . . C-6/6B === A-5/67 ===
+line Brass:3 at=50 once step=2 A#5/6B === . . C-6/6F ===
+line Brass:3 at=60 once step=1 C-6/71 . . . === . . . G-5/67 . A-5/6B . C-6/71 ===
+line Brass:3 at=70 once step=1 C-6/6F === . . C-6/6B . . . === . . . . . . ===
+line Chops at=00 once step=1 F-5+A-5+D-6/64 . . F-5+A-5+D-6/14 . . F-5+A-5+D-6/58 . . F-5+A-5+D-6/16 F-5+A-5+D-6/64 . . F-5+A-5+D-6/1A F-5+A-5+D-6/58
+line Chops at=10 once step=1 . . D-5+E-5+A#5/58 . . D-5+E-5+A#5/17 D-5+E-5+A#5/64 . . D-5+E-5+A#5/13 . D-5+E-5+A#5/58 . . D-5+E-5+A#5/58
+line Chops at=20 once step=1 E-5+G-5+C-6/64 . . E-5+G-5+C-6/16 . . E-5+G-5+C-6/58 . . E-5+G-5+C-6/18 E-5+G-5+C-6/64 . . E-5+G-5+C-6/14 . E-5+G-5+C-6/58
+line Chops at=30 once step=1 . . D#5+F#5+C-6/58 . . D#5+F#5+C-6/19 D#5+F#5+C-6/64 . . . D#5+F#5+C-6/58 . . D#5+F#5+C-6/19 D#5+F#5+C-6/58
+line Chops at=40 once step=1 D-5+F-5+A#5/64 . . D-5+F-5+A#5/18 . . D-5+F-5+A#5/58 . . D-5+F-5+A#5/1A D-5+F-5+A#5/64 . . D-5+F-5+A#5/16 D-5+F-5+A#5/58
+line Chops at=50 once step=1 . . F-5+G#5+C#6/58 . . F-5+G#5+C#6/13 F-5+G#5+C#6/64 . . F-5+G-5+C#6/17 F-5+G-5+C#6/64 . . F-5+G-5+C#6/13 F-5+G-5+C#6/58
+line Chops at=60 once step=1 E-5+G-5+C-6/64 . . E-5+G-5+C-6/1A . . E-5+G-5+C-6/58 . . E-5+G-5+C-6/14 E-5+G-5+C-6/64 . . E-5+G-5+C-6/18 E-5+G-5+C-6/58
+line Chops at=70 once step=1 E-5+G-5+C-6/64 . . E-5+G-5+C-6/17 . . E-5+G-5+C-6/64
 line Piano at=00 once step=1 C-6/54 . . A-5/4D . . C-6/54 . F-5/4E . A-5/4C . C-6/54 . A-5/4E
 line Piano:2 at=00 once step=1 C-7/5A . . === . . C-7/5A . === . === . C-7/5A . ===
 line Piano at=10 once step=1 D-6/54 . . A-5/4E . . D-6/54 . D-6/4F . A-5/4D . D-6/54 . A-5/4F
@@ -651,14 +789,7 @@ line Piano at=60 once step=1 C-6/54 . . E-5/4D . G-5/4B . C-6/4F . G-5/4D . C-6/
 line Piano:2 at=60 once step=1 C-7/5A . . === . === . === . === . === . === . ===
 line Piano at=70 once step=1 C-6/54 . . . . . . . C-6/54 . . . . . . ===
 line Piano:2 at=70 once step=1 C-7/5A . . . . . . . C-7/5A . . . . . . ===
-line Mouth."Output Gain" at=00 once step=1 -60dB . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=10 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=20 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=30 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=40 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=50 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=60 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=70 once step=1 . . . 0dB
+line Trumpet.Breath at=60 to=74 once step=1 88%~ . . . . . . . . . 100% . . . . . . . . .
 @pattern_edit pattern="Chorus B" op=feel amount=Evening seed=42 push=0 loose=1.5 drift=1.5 accent=30% columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5", "Kit:6"]
 @pattern_edit pattern="Chorus B" op=feel amount=Evening seed=42 push=2 loose=1.5 drift=1.5 accent=20% columns=["Kit:2"]
 @pattern_edit pattern="Chorus B" op=feel amount=Evening seed=42 push=-1 loose=1.5 drift=1.5 accent=30% columns=["Hands"]
@@ -673,10 +804,10 @@ line Mouth."Output Gain" at=70 once step=1 . . . 0dB
 @pattern_edit pattern="Chorus B" op=spread amount=4 direction=up seed=42 columns=["Piano"]
 @pattern_edit pattern="Chorus B" op=feel amount=Evening seed=42 push=1 loose=1 drift=1.5 accent=40% columns=["Piano"]
 @pattern_edit pattern="Chorus B" op=feel amount=Evening seed=42 push=-3 loose=1.5 drift=1.5 accent=40% columns=["Chops"]
-@pattern_edit pattern="Chorus B" op=phrase amount=92-106% rows=00-1B columns=["Trumpet"]
-@pattern_edit pattern="Chorus B" op=phrase amount=90-106% rows=1C-3F columns=["Trumpet"]
-@pattern_edit pattern="Chorus B" op=phrase amount=92-106% rows=40-6F columns=["Trumpet"]
-@pattern_edit pattern="Chorus B" op=phrase amount=92-104% rows=00-3F columns=["Alto"]
+@pattern_edit pattern="Chorus B" op=phrase amount=94-104% rows=00-0B columns=["Trumpet"]
+@pattern_edit pattern="Chorus B" op=phrase amount=94-102% rows=10-1B columns=["Trumpet"]
+@pattern_edit pattern="Chorus B" op=phrase amount=90-104% rows=20-39 columns=["Trumpet"]
+@pattern_edit pattern="Chorus B" op=phrase amount=88-106% rows=3C-5F columns=["Trumpet"]
 
 # ---- almost nothing (bars 49-52): glass piano, long bass notes and a harmonic, the shaker goes on alone.
 @pattern_write pattern="Drop" rows=64
@@ -693,13 +824,21 @@ line Chime at=00 once step=2 . . . . C-7/50 . . A-6/48
 line Chime at=10 once step=2 . . F-6/44 G-6/4C
 line Chime at=20 once step=2 . . . . A-6/50 . . F-6/48
 line Chime at=30 once step=1 . . . . D-6/44 . G-6/4C . . . . . . . . ===
-line Glass at=00 once step=2 D-5+F-5+A-5/4A . . D-5+F-5+A-5/40 . D-5+F-5+A-5/40
+line Glass at=00 once step=2 D-5/4A . . D-5/40 . D-5/40
+line Glass:2 at=00 once step=2 F-5/4A . . F-5/40 . F-5/40
+line Glass:3 at=00 once step=2 A-5/4A . . A-5/40 . A-5/40
 line Glass:4 at=00 once step=2 C-6/64 . . C-6/5A . C-6/5A
-line Glass at=10 once step=2 C-5+E-5+G-5/4A . . C-5+E-5+G-5/40 . C-5+E-5+G-5/40
+line Glass at=10 once step=2 C-5/4A . . C-5/40 . C-5/40
+line Glass:2 at=10 once step=2 E-5/4A . . E-5/40 . E-5/40
+line Glass:3 at=10 once step=2 G-5/4A . . G-5/40 . G-5/40
 line Glass:4 at=10 once step=2 C-6/64 . . C-6/5A . C-6/5A
-line Glass at=20 once step=2 A#4+D-5+F-5/4A . . A#4+D-5+F-5/40 . A#4+D-5+F-5/40
+line Glass at=20 once step=2 A#4/4A . . A#4/40 . A#4/40
+line Glass:2 at=20 once step=2 D-5/4A . . D-5/40 . D-5/40
+line Glass:3 at=20 once step=2 F-5/4A . . F-5/40 . F-5/40
 line Glass:4 at=20 once step=2 A-5/64 . . A-5/5A . A-5/5A
-line Glass at=30 once step=1 A#4+C-5+D-5/4A . . . . . . . A#4+C-5+D-5/40 . . . . . . ===
+line Glass at=30 once step=1 A#4/4A . . . . . . . A#4/40 . . . . . . ===
+line Glass:2 at=30 once step=1 C-5/4A . . . . . . . C-5/40 . . . . . . ===
+line Glass:3 at=30 once step=1 D-5/4A . . . . . . . D-5/40 . . . . . . ===
 line Glass:4 at=30 once step=1 F-5/64 . . . . . . . F-5/5A . . . . . . ===
 line Arp at=00 once step=4 D-5/5C . . D-6/51
 line Arp:2 at=00 once step=4 . F-5/55
@@ -713,8 +852,6 @@ line Arp:3 at=20 once step=4 . . F-5/5C
 line Arp at=30 once step=1 A#4/5C . . . . . . . . . . . . . A#5/53 ===
 line Arp:2 at=30 once step=1 . . . . D-5/51 . . . . . D-5/55 . . . . ===
 line Arp:3 at=30 once step=1 . . . . . . . . F-5/5C . . . F-5/54 . . ===
-line Mouth."Output Gain" at=00 once step=4 -60dB
-line Mouth."Output Gain" at=30 once step=2 . . . . . . . 0dB
 line Bass.Style at=00 once step=1 Finger . . . . . . . . Harmonic . . . . . Finger
 line Bass.Style at=10 once step=1 . . . . . . . . . Harmonic . . . . . Finger
 line Bass.Style at=20 once step=1 . . . . . . . . . Harmonic . . . . . Finger
@@ -759,31 +896,52 @@ line Alto at=40 once step=1 A-5/6C . . . C-6/6A . . D-6/72 . . C-6/68 A-5/60 F-5
 line Alto at=50 once step=1 C-6/70 . . B-5/60 C-6/66 . E-6/76 . D#6/72 . D-6/68 C-6/62 A-5/60 . F#5/5E
 line Alto at=60 once step=1 A-5/6A . . . === . A#5/64 . D-6/70 . F-6/7C . . . D-6/6C A#5/64
 line Alto at=70 once step=1 D#6/76 . . C#6/6C . . B-5/68 . === . F#5/60 . G#5/68 . A#5/6E ===
-line Tine at=00 once step=2 D-5+F-5+A-5/52 . . D-5+F-5+A-5/48 . D-5+F-5+A-5/48
+line Tine at=00 once step=2 D-5/52 . . D-5/48 . D-5/48
+line Tine:2 at=00 once step=2 F-5/52 . . F-5/48 . F-5/48
+line Tine:3 at=00 once step=2 A-5/52 . . A-5/48 . A-5/48
 line Tine:4 at=00 once step=2 C-6/5E . . C-6/54 . C-6/54
-line Tine at=10 once step=2 C#5+F-5+G-5/52 . . C#5+F-5+G-5/48 . . C#5+F-5+G-5/48 C-5+E-5+F-5/54
+line Tine at=10 once step=2 C#5/52 . . C#5/48 . . C#5/48 C-5/54
+line Tine:2 at=10 once step=2 F-5/52 . . F-5/48 . . F-5/48 E-5/54
+line Tine:3 at=10 once step=2 G-5/52 . . G-5/48 . . G-5/48 F-5/54
 line Tine:4 at=10 once step=2 A#5/5E . . A#5/54 . . A#5/54 A-5/60
-line Tine at=20 once step=2 . . . C-5+E-5+F-5/48 . C-5+E-5+F-5/48
+line Tine at=20 once step=2 . . . C-5/48 . C-5/48
+line Tine:2 at=20 once step=2 . . . E-5/48 . E-5/48
+line Tine:3 at=20 once step=2 . . . F-5/48 . F-5/48
 line Tine:4 at=20 once step=2 . . . A-5/54 . A-5/54
-line Tine at=30 once step=2 A#4+D-5+D#5/52 . . . A-4+D-5+D#5/52 . . C-5+D-5+F-5/54
+line Tine at=30 once step=2 A#4/52 . . . A-4/52 . . C-5/54
+line Tine:2 at=30 once step=2 D-5/52 . . . D-5/52 . . D-5/54
+line Tine:3 at=30 once step=2 D#5/52 . . . D#5/52 . . F-5/54
 line Tine:4 at=30 once step=2 G-5/5E . . . G-5/5E . . A-5/60
-line Tine at=40 once step=2 . . . C-5+D-5+F-5/48 . C-5+D-5+F-5/48 . C-5+D-5+F-5/48
+line Tine at=40 once step=2 . . . C-5/48 . C-5/48 . C-5/48
+line Tine:2 at=40 once step=2 . . . D-5/48 . D-5/48 . D-5/48
+line Tine:3 at=40 once step=2 . . . F-5/48 . F-5/48 . F-5/48
 line Tine:4 at=40 once step=2 . . . A-5/54 . A-5/54 . A-5/54
-line Tine at=50 once step=2 C-5+E-5+G-5/52 . . . C-5+D#5+F#5/52 . . A#4+D-5+F-5/54
+line Tine at=50 once step=2 C-5/52 . . . C-5/52 . . A#4/54
+line Tine:2 at=50 once step=2 E-5/52 . . . D#5/52 . . D-5/54
+line Tine:3 at=50 once step=2 G-5/52 . . . F#5/52 . . F-5/54
 line Tine:4 at=50 once step=2 A-5/5E . . . A-5/5E . . A-5/60
-line Tine at=60 once step=2 . . . A#4+D-5+F-5/48 . A#4+D-5+F-5/48 . A#4+D-5+F-5/48
+line Tine at=60 once step=2 . . . A#4/48 . A#4/48 . A#4/48
+line Tine:2 at=60 once step=2 . . . D-5/48 . D-5/48 . D-5/48
+line Tine:3 at=60 once step=2 . . . F-5/48 . F-5/48 . F-5/48
 line Tine:4 at=60 once step=2 . . . A-5/54 . A-5/54 . A-5/54
-line Tine at=70 once step=1 B-4+D#5+F#5/52 . . . . . . . B-4+D-5+F-5/52 . . B-4+D-5+F-5/52 . . ===
+line Tine at=70 once step=1 B-4/52 . . . . . . . B-4/52 . . B-4/52 . . ===
+line Tine:2 at=70 once step=1 D#5/52 . . . . . . . D-5/52 . . D-5/52 . . ===
+line Tine:3 at=70 once step=1 F#5/52 . . . . . . . F-5/52 . . F-5/52 . . ===
 line Tine:4 at=70 once step=1 A#5/5E . . . . . . . G#5/5E . . G#5/5E . . ===
-line Pad at=40 once step=4 C-5+D-5/4A
+line Pad at=40 once step=4 C-5/4A
+line Pad:2 at=40 once step=4 D-5/4A
 line Pad:3 at=40 once step=4 F-5/4A
-line Pad at=50 once step=4 C-5+E-5/4A . C-5+D#5/4A
+line Pad at=50 once step=4 C-5/4A . C-5/4A
+line Pad:2 at=50 once step=4 E-5/4A . D#5/4A
 line Pad:3 at=50 once step=4 G-5/4A . F#5/4A
-line Pad at=60 once step=4 A#4+D-5/4A
+line Pad at=60 once step=4 A#4/4A
+line Pad:2 at=60 once step=4 D-5/4A
 line Pad:3 at=60 once step=4 F-5/4A
-line Pad at=70 once step=2 B-4+D#5/4A . . . B-4+D-5/4A . . ===
+line Pad at=70 once step=2 B-4/4A . . . B-4/4A . . ===
+line Pad:2 at=70 once step=2 D#5/4A . . . D-5/4A . . ===
 line Pad:3 at=70 once step=2 F#5/4A . . . F-5/4A . . ===
-line Brass at=70 once step=2 D#5+F#5/66 . . . D-5+F-5/66 D-5+F-5/66 D-5+F-5/66 ===
+line Brass at=70 once step=2 D#5/66 . . . D-5/66 D-5/66 D-5/66 ===
+line Brass:2 at=70 once step=2 F#5/66 . . . F-5/66 F-5/66 F-5/66 ===
 line Brass:3 at=70 once step=2 A#5/6C . . . G#5/6C G#5/6C G#5/6C ===
 line Chops at=00 once step=1 . . D-5+F-5+A-5/54 . . D-5+F-5+A-5/1A D-5+F-5+A-5/60 . . D-5+F-5+A-5/16 . D-5+F-5+A-5/54 . . D-5+F-5+A-5/15
 line Chops at=10 once step=1 . . C#5+F-5+A#5/54 . . C#5+F-5+A#5/17 C#5+F-5+A#5/60 . . . C#5+F-5+A#5/54 . . C#5+F-5+A#5/17 C#5+F-5+A#5/54
@@ -793,14 +951,6 @@ line Chops at=40 once step=1 . . D-5+F-5+A-5/54 . . D-5+F-5+A-5/16 D-5+F-5+A-5/6
 line Chops at=50 once step=1 . . C-5+E-5+G-5/54 . . C-5+E-5+G-5/13 C-5+E-5+G-5/60 . . C-5+D#5+F#5/17 C-5+D#5+F#5/54 . . C-5+D#5+F#5/13 C-5+D#5+F#5/54
 line Chops at=60 once step=1 . . A#4+D-5+F-5/60 . . A#4+D-5+F-5/18 A#4+D-5+F-5/60 . . A#4+D-5+F-5/14 . A#4+D-5+F-5/60 . . A#4+D-5+F-5/13 A#4+D-5+F-5/54
 line Chops at=70 once step=1 B-4+D#5+F#5/60 . . B-4+D#5+F#5/17 . . B-4+D#5+F#5/60
-line Mouth."Output Gain" at=00 once step=1 -60dB . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=10 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=20 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=30 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=40 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=50 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=60 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=70 once step=1 . . . 0dB . . -60dB . . . . 0dB
 line Alto.Articulation at=00 once step=1 Plain
 line Alto.Articulation at=27 once step=1 Fall . . . . . . . . . Plain
 line Alto.Articulation at=3F once step=1 Scoop . . Plain
@@ -821,7 +971,8 @@ line Alto.Articulation at=69 once step=1 Scoop . . Plain
 @pattern_edit pattern="Solo" op=phrase amount=90-108% rows=50-63 columns=["Alto"]
 @pattern_edit pattern="Solo" op=phrase amount=92-104% rows=66-77 columns=["Alto"]
 
-# ---- last chorus (bars 61-76), a semitone higher (written out in F sharp major). The bass is slapped now; trumpet and alto together from the start.
+# ---- last chorus (bars 61-76), a semitone higher (written out in F sharp major). The bass is slapped, hands clap, the brass is
+# # an octave wider, and a flute line sings against the tune.
 @pattern_write pattern="Last Chorus A" rows=128
 hits Kit:1 C-3 at=00 to=40 X..5..6.8.....5.|9..5..6.8.5..5..|9..5..6.8.....6.|9..5....8.5..5..
 hits Kit:1 C-3 at=40 to=80 9..5..7.8.....5.|9..5..6.8.5...5.|9..5..5.8.....6.|9..5..6.8.......
@@ -837,8 +988,8 @@ hits Kit:6 B-3 H=D-4/6E h=C-4/6A M=B-3/6E at=40 to=80 ................|.........
 hits Kit:7 G-3 L=G-3/70 F=F-3/76 at=40 to=80 ................|................|................|..............LF
 hits Hands:1 E-4 X=E-4/68 x=E-4/4A y=E-4/64 X.x.y.x.X.x.y.x.
 hits Hands:2 F-4 o=F-4/34 u=F-4/3E .o.u.o.u.o.u.o.o
-hits Hands:3 C-4 t=C-4/5E T=C#5/50 s=D-4/44 at=00 to=40 ....t.......t...|....t.......t...|....t.......t...|....t.......t...
-hits Hands:3 C-4 t=C-4/5E T=C#5/50 s=D-4/44 at=40 to=80 ....t.......t...|....t.......t...|....t.......t...|....t.......t...
+hits Hands:3 C-4 t=C-4/5E T=C#5/50 s=D-4/44 at=00 to=40 s...t...s...t...|s...t...s...t.t.|s...t...s...t...|s...t...s...t.t.
+hits Hands:3 C-4 t=C-4/5E T=C#5/50 s=D-4/44 at=40 to=80 s...t...s...t...|s...t...s...t.t.|s...t...s...t...|s...t...s...t.t.
 line Slap at=00 once step=1 B-2/68 . . B-2/14 B-3/7A === B-2/14 B-2/62 . === F#3/62 F#3/14 B-3/7C === G#3/5E A#3/60
 line Slap at=10 once step=1 C#3/68 . . C#3/14 C#4/7A === C#3/14 C#3/62 . === G#3/62 G#3/14 C#4/7C === B-3/60 G#3/5E
 line Slap at=20 once step=1 A#2/68 . . A#2/14 A#3/7A === A#2/14 A#2/62 . === F-3/62 F-3/14 A#3/7C === G#3/60 F-3/5E
@@ -847,79 +998,131 @@ line Slap at=40 once step=1 G#2/68 . . G#2/14 G#3/7A === G#2/14 G#2/62 . === D#3
 line Slap at=50 once step=1 C#3/68 . . C#3/14 B-3/7A === C#3/14 C#3/62 . === G#3/62 C#3/14 C#4/7C === F-3/60 G#3/60
 line Slap at=60 once step=1 F#2/68 . . F#2/14 F#3/7A === F#2/14 F#2/62 . === C#3/62 A#2/60 C#3/62 F#3/7A A#3/7A C#4/7C
 line Slap at=70 once step=1 C#3/68 . . === B-3/7A === G#3/62 === F#2/68 . . F#2/14 E-3/7A === C#3/60 A#2/60
-line Trumpet at=00 once step=2 C#6/70 . . A#5/68 . . F#5/5E G#5/64
-line Trumpet at=10 once step=2 A#5/6C . . G#5/62 . === D#5/58 F-5/5C
-line Trumpet at=20 once step=2 G#5/68 . . F-5/62 . . C#5/58 D#5/5C
-line Trumpet at=30 once step=2 F-5/66 . . . === F#5/5E G#5/64 A#5/6A
-line Trumpet at=40 once step=2 B-5/70 . . A#5/68 . . F#5/60 D#5/5A
-line Trumpet at=50 once step=4 G#5/64 A#5/68 D#6/74 C#6/6E
-line Trumpet at=60 once step=4 A#5/70 . . ===
-line Trumpet at=70 once step=1 . . . . . . . . . . F#5/60 . G#5/66 . A#5/6A ===
-line Alto at=00 once step=2 A#5/60 . . F#5/5C . . D#5/54 D#5/58
-line Alto at=10 once step=2 F-5/5E . . D#5/58 . === B-4/50 C#5/54
-line Alto at=20 once step=2 F-5/5C . . C#5/58 . . A#4/50 A#4/54
-line Alto at=30 once step=2 C#5/5A . . . === D#5/54 F-5/5A F#5/5E
-line Alto at=40 once step=2 F#5/62 . . F#5/5C . . D#5/56 B-4/50
-line Alto at=50 once step=4 F-5/5A F-5/5C B-5/68 G#5/62
-line Alto at=60 once step=4 F-5/62 . . ===
+line Trumpet at=00 once step=2 C#6/72 . . A#5/6A . . F#5/60 G#5/66
+line Trumpet at=10 once step=2 A#5/6E . . G#5/66 . ===
+line Trumpet at=20 once step=1 C#6/72 . . . D#6/6A C#6/68 G#5/66 . . . . . F-5/60 . G#5/66
+line Trumpet at=30 once step=2 F#5/68 . . A#5/6C . === D#5/5A F-5/5E
+line Trumpet at=40 once step=2 F#5/64 . . G#5/68 . . A#5/6A B-5/6E
+line Trumpet at=50 once step=2 D#6/76 . . C#6/70 . B-5/68 G#5/62
+line Trumpet at=60 once step=4 A#5/6E
+line Trumpet at=70 once step=1 . . === . . . . . . . F#5/60 . G#5/66 . A#5/6C ===
+line Alto at=00 once step=2 A#5/60 . . F#5/5C . . D#5/54 D#5/56
+line Alto at=10 once step=2 F-5/5E . . D#5/58 . ===
+line Alto at=20 once step=2 A#5/62 . . F-5/5A . . C#5/54 F-5/58
+line Alto at=30 once step=2 D#5/5C . . F#5/60 . === B-4/50 C#5/54
+line Alto at=40 once step=2 D#5/58 . . D#5/5A . . F#5/5E G#5/62
+line Alto at=50 once step=2 B-5/66 . . A#5/62 . G#5/5C F-5/58
+line Alto at=60 once step=4 F#5/62
+line Alto at=70 once step=1 . . === . . . . . . . D#5/56 . D#5/58 . F#5/5E ===
+line Flute at=00 once step=4 F#6/58 . D#6/54
+line Flute at=10 once step=2 F-6/56 . . . . D#6/54 F-6/58 G#6/5E
+line Flute at=20 once step=4 G#6/5E . F-6/56
+line Flute at=30 once step=2 D#6/54 . . . . A#6/5A F#6/54 G#6/56
+line Flute at=40 once step=4 D#6/54 . F#6/5A
+line Flute at=50 once step=4 A#6/60 . G#6/5A
+line Flute at=60 once step=2 F-6/58 . G#6/5C . A#6/60 . G#6/5C F-6/56
+line Flute at=70 once step=2 F#6/5A . . . E-6/54 . . ===
 line Chime at=00 once step=2 C#7/54 . . A#6/4C
 line Chime at=50 once step=4 . . D#7/50 C#7/4C
 line Chime at=60 once step=4 A#6/50
 line Chime at=70 once step=1 . . . . . . . . . . . . . . . ===
-line Glass at=00 once step=2 D#5+F#5+A#5/56 . . D#5+F#5+A#5/4C . . D#5+F#5+A#5/4C B-4+F-5+A#5/58
+line Glass at=00 once step=2 D#5/56 . . D#5/4C . . D#5/4C B-4/58
+line Glass:2 at=00 once step=2 F#5/56 . . F#5/4C . . F#5/4C F-5/58
+line Glass:3 at=00 once step=2 A#5/56 . . A#5/4C . . A#5/4C A#5/58
 line Glass:4 at=00 once step=2 C#6/66 . . C#6/5C . . C#6/5C D#6/68
-line Glass at=10 once step=2 . . . B-4+F-5+A#5/4C . B-4+F-5+A#5/4C . C#5+F-5+G#5/58
+line Glass at=10 once step=2 . . . B-4/4C . B-4/4C . C#5/58
+line Glass:2 at=10 once step=2 . . . F-5/4C . F-5/4C . F-5/58
+line Glass:3 at=10 once step=2 . . . A#5/4C . A#5/4C . G#5/58
 line Glass:4 at=10 once step=2 . . . D#6/5C . D#6/5C . C#6/68
-line Glass at=20 once step=2 . . . C#5+F-5+G#5/4C . . C#5+F-5+G#5/4C C#5+F-5+F#5/58
+line Glass at=20 once step=2 . . . C#5/4C . . C#5/4C C#5/58
+line Glass:2 at=20 once step=2 . . . F-5/4C . . F-5/4C F-5/58
+line Glass:3 at=20 once step=2 . . . G#5/4C . . G#5/4C F#5/58
 line Glass:4 at=20 once step=2 . . . C#6/5C . . C#6/5C A#5/68
-line Glass at=30 once step=2 . . . C#5+F-5+F#5/4C . C#5+F-5+F#5/4C
+line Glass at=30 once step=2 . . . C#5/4C . C#5/4C
+line Glass:2 at=30 once step=2 . . . F-5/4C . F-5/4C
+line Glass:3 at=30 once step=2 . . . F#5/4C . F#5/4C
 line Glass:4 at=30 once step=2 . . . A#5/5C . A#5/5C
-line Glass at=40 once step=2 B-4+D#5+F#5/56 . . B-4+D#5+F#5/4C . . B-4+D#5+F#5/4C B-4+D#5+F-5/58
+line Glass at=40 once step=2 B-4/56 . . B-4/4C . . B-4/4C B-4/58
+line Glass:2 at=40 once step=2 D#5/56 . . D#5/4C . . D#5/4C D#5/58
+line Glass:3 at=40 once step=2 F#5/56 . . F#5/4C . . F#5/4C F-5/58
 line Glass:4 at=40 once step=2 A#5/66 . . A#5/5C . . A#5/5C A#5/68
-line Glass at=50 once step=2 . . . B-4+D#5+F-5/4C . B-4+D#5+F-5/4C . A#4+C#5+F-5/58
+line Glass at=50 once step=2 . . . B-4/4C . B-4/4C . A#4/58
+line Glass:2 at=50 once step=2 . . . D#5/4C . D#5/4C . C#5/58
+line Glass:3 at=50 once step=2 . . . F-5/4C . F-5/4C . F-5/58
 line Glass:4 at=50 once step=2 . . . A#5/5C . A#5/5C . G#5/68
-line Glass at=60 once step=2 . . . A#4+C#5+F-5/4C . . A#4+C#5+F-5/4C
+line Glass at=60 once step=2 . . . A#4/4C . . A#4/4C
+line Glass:2 at=60 once step=2 . . . C#5/4C . . C#5/4C
+line Glass:3 at=60 once step=2 . . . F-5/4C . . F-5/4C
 line Glass:4 at=60 once step=2 . . . G#5/5C . . G#5/5C
-line Glass at=70 once step=1 B-4+D#5+G#5/56 . . . . . . . C#5+E-5+G#5/56 . . . C#5+E-5+G#5/4C . . ===
+line Glass at=70 once step=1 B-4/56 . . . . . . . C#5/56 . . . C#5/4C . . ===
+line Glass:2 at=70 once step=1 D#5/56 . . . . . . . E-5/56 . . . E-5/4C . . ===
+line Glass:3 at=70 once step=1 G#5/56 . . . . . . . G#5/56 . . . G#5/4C . . ===
 line Glass:4 at=70 once step=1 B-5/66 . . . . . . . A#5/66 . . . A#5/5C . . ===
-line Pad at=00 once step=4 D#5+F#5/54
+line Pad at=00 once step=4 D#5/54
+line Pad:2 at=00 once step=4 F#5/54
 line Pad:3 at=00 once step=4 A#5/54
-line Pad at=10 once step=4 B-4+F-5/54
+line Pad at=10 once step=4 B-4/54
+line Pad:2 at=10 once step=4 F-5/54
 line Pad:3 at=10 once step=4 A#5/54
-line Pad at=20 once step=4 C#5+F-5/54
+line Pad at=20 once step=4 C#5/54
+line Pad:2 at=20 once step=4 F-5/54
 line Pad:3 at=20 once step=4 G#5/54
-line Pad at=30 once step=4 C#5+F-5/54
+line Pad at=30 once step=4 C#5/54
+line Pad:2 at=30 once step=4 F-5/54
 line Pad:3 at=30 once step=4 F#5/54
-line Pad at=40 once step=4 B-4+D#5/54
+line Pad at=40 once step=4 B-4/54
+line Pad:2 at=40 once step=4 D#5/54
 line Pad:3 at=40 once step=4 F#5/54
-line Pad at=50 once step=4 B-4+D#5/54
+line Pad at=50 once step=4 B-4/54
+line Pad:2 at=50 once step=4 D#5/54
 line Pad:3 at=50 once step=4 F-5/54
-line Pad at=60 once step=4 A#4+C#5/54
+line Pad at=60 once step=4 A#4/54
+line Pad:2 at=60 once step=4 C#5/54
 line Pad:3 at=60 once step=4 F-5/54
-line Pad at=70 once step=1 B-4+D#5/54 . . . . . . . C#5+E-5/54 . . . . . . ===
+line Pad at=70 once step=1 B-4/54 . . . . . . . C#5/54 . . . . . . ===
+line Pad:2 at=70 once step=1 D#5/54 . . . . . . . E-5/54 . . . . . . ===
 line Pad:3 at=70 once step=1 G#5/54 . . . . . . . G#5/54 . . . . . . ===
-line Brass at=00 once step=2 F#5+A#5/6C ===
-line Brass:3 at=00 once step=2 C#6/72 ===
-line Brass at=10 once step=2 . . . . . F-5+A#5/6C === F-5+A#5/6C
-line Brass:3 at=10 once step=2 . . . . . D#6/72 === D#6/72
-line Brass at=20 once step=4 ===
-line Brass:3 at=20 once step=4 ===
-line Brass at=30 once step=1 . . . . . . . . F-5+F#5/6C . . F-5+F#5/6C . ===
-line Brass:3 at=30 once step=1 . . . . . . . . A#5/72 . . A#5/72 . ===
-line Brass at=50 once step=2 D#5+F-5/6C ===
-line Brass:3 at=50 once step=2 A#5/72 ===
-line Brass at=60 once step=1 . . . . . . C#5+F-5/6C . . C#5+F-5/6C . ===
-line Brass:3 at=60 once step=1 . . . . . . G#5/72 . . G#5/72 . ===
-line Brass at=70 once step=1 D#5+G#5/6C . . D#5+G#5/6C === . . . . . E-5+G#5/6C . E-5+G#5/6C . ===
-line Brass:3 at=70 once step=1 B-5/72 . . B-5/72 === . . . . . A#5/72 . A#5/72 . ===
-line Chops at=00 once step=1 D#5+F#5+A#5/64 . . D#5+F#5+A#5/14 . . D#5+F#5+A#5/58 . . D#5+F#5+A#5/16 D#5+F#5+A#5/64 . . D#5+F#5+A#5/1A D#5+F#5+A#5/58
-line Chops at=10 once step=1 . . B-4+D#5+F-5/58 . . B-4+D#5+F-5/17 B-4+D#5+F-5/64 . . B-4+D#5+F-5/13 . B-4+D#5+F-5/58 . . B-4+D#5+F-5/58
-line Chops at=20 once step=1 C#5+F-5+G#5/64 . . C#5+F-5+G#5/16 . . C#5+F-5+G#5/58 . . C#5+F-5+G#5/18 C#5+F-5+G#5/64 . . C#5+F-5+G#5/14 C#5+F-5+G#5/58
-line Chops at=30 once step=1 . . C#5+F#5+A#5/58 . . C#5+F#5+A#5/19 C#5+F#5+A#5/64 . . . C#5+F#5+A#5/58 . . C#5+F#5+A#5/19 C#5+F#5+A#5/58
-line Chops at=40 once step=1 B-4+D#5+F#5/64 . . B-4+D#5+F#5/18 . . B-4+D#5+F#5/58 . . B-4+D#5+F#5/1A B-4+D#5+F#5/64 . . B-4+D#5+F#5/16 B-4+D#5+F#5/58
-line Chops at=50 once step=1 . . B-4+D#5+F-5/58 . . B-4+D#5+F-5/13 B-4+D#5+F-5/64 . . B-4+D#5+F-5/17 . B-4+D#5+F-5/58 . . B-4+D#5+F-5/58
-line Chops at=60 once step=1 C#5+F-5+G#5/64 . . C#5+F-5+G#5/1A . . C#5+F-5+G#5/58 . . C#5+F-5+G#5/14 C#5+F-5+G#5/64 . . C#5+F-5+G#5/18
-line Chops at=70 once step=1 . . B-4+E-5+G#5/58 . . B-4+E-5+G#5/15 B-4+E-5+G#5/64 . . . A#4+E-5+G#5/64 . . A#4+E-5+G#5/15 A#4+E-5+G#5/64
+hits Hands:5 F#4 X=F#4/64 x=F#4/5C ....X.......x...
+line Brass at=00 once step=1 D#5/68 . === . . . . . . . . . D#5/60 ===
+line Brass:2 at=00 once step=1 F#5/68 . === . . . . . . . . . F#5/60 ===
+line Brass at=10 once step=1 . . . . . . . . . . F-4/5A . B-4/62 === C#5/6A
+line Brass:2 at=10 once step=1 . . . . . . . . . . B-4/5A . F-5/62 === F-5/6A
+line Brass at=20 once step=1 . === . . . . . . . . . . C#5/62 ===
+line Brass:2 at=20 once step=1 . === . . . . . . . . . . F-5/62 ===
+line Brass at=30 once step=1 . . . . . . . . F#5/64 === C#5/60 ===
+line Brass:2 at=30 once step=1 . . . . . . . . A#5/64 === F#5/60 ===
+line Brass at=40 once step=2 . . . . . . . B-4/66
+line Brass:2 at=40 once step=2 . . . . . . . F-5/66
+line Brass at=50 once step=2 . === . . . . . F-5/6A
+line Brass:2 at=50 once step=2 . === . . . . . A#5/6A
+line Brass at=60 once step=1 . === . . . . A#4/5A . C#5/60 . C#5/64 === . . D#5/68
+line Brass:2 at=60 once step=1 . === . . . . C#5/5A . F-5/60 . F-5/64 === . . G#5/68
+line Brass at=70 once step=1 . . . . . === . . C#5/66 . . === . . . ===
+line Brass:2 at=70 once step=1 . . . . . === . . E-5/66 . . === . . . ===
+line Brass:3 at=00 once step=1 A#5/6D . === . . . . . . . . . A#5/65 ===
+line Brass:3 at=10 once step=1 . . . . . . . . . . F-5/5F . G#5/67 === A#5/6F
+line Brass:3 at=20 once step=1 . === . . . . . . . . . . G#5/67 ===
+line Brass:3 at=30 once step=1 . . . . . . . . C#6/69 === A#5/65 ===
+line Brass:3 at=40 once step=2 . . . . . . . A#5/6B
+line Brass:3 at=50 once step=2 . === . . . . . C#6/6F
+line Brass:3 at=60 once step=1 . === . . . . F-5/5F . G#5/65 . A#5/69 === . . C#6/6D
+line Brass:3 at=70 once step=1 . . . . . === . . A#5/6B . . === . . . ===
+line Brass:4 at=00 once step=1 A#6/5E . === . . . . . . . . . A#6/56 ===
+line Brass:4 at=10 once step=1 . . . . . . . . . . F-6/50 . G#6/58 === A#6/60
+line Brass:4 at=20 once step=1 . === . . . . . . . . . . G#6/58 ===
+line Brass:4 at=30 once step=1 . . . . . . . . C#7/5A === A#6/56 ===
+line Brass:4 at=40 once step=2 . . . . . . . A#6/5C
+line Brass:4 at=50 once step=2 . === . . . . . C#7/60
+line Brass:4 at=60 once step=1 . === . . . . F-6/50 . G#6/56 . A#6/5A === . . C#7/5E
+line Brass:4 at=70 once step=1 . . . . . === . . A#6/5C . . === . . . ===
+line Chops at=00 once step=1 F#5+A#5+D#6/64 . . F#5+A#5+D#6/14 . . F#5+A#5+D#6/58 . . F#5+A#5+D#6/16 F#5+A#5+D#6/64 . . F#5+A#5+D#6/1A F#5+A#5+D#6/58
+line Chops at=10 once step=1 . . D#5+F-5+B-5/58 . . D#5+F-5+B-5/17 D#5+F-5+B-5/64 . . D#5+F-5+B-5/13 . D#5+F-5+B-5/58 . . D#5+F-5+B-5/58
+line Chops at=20 once step=1 F-5+G#5+C#6/64 . . F-5+G#5+C#6/16 . . F-5+G#5+C#6/58 . . F-5+G#5+C#6/18 F-5+G#5+C#6/64 . . F-5+G#5+C#6/14 F-5+G#5+C#6/58
+line Chops at=30 once step=1 . . F#5+A#5+C#6/58 . . F#5+A#5+C#6/19 F#5+A#5+C#6/64 . . . F#5+A#5+C#6/58 . . F#5+A#5+C#6/19 F#5+A#5+C#6/58
+line Chops at=40 once step=1 D#5+F#5+B-5/64 . . D#5+F#5+B-5/18 . . D#5+F#5+B-5/58 . . D#5+F#5+B-5/1A D#5+F#5+B-5/64 . . D#5+F#5+B-5/16 D#5+F#5+B-5/58
+line Chops at=50 once step=1 . . D#5+F-5+B-5/58 . . D#5+F-5+B-5/13 D#5+F-5+B-5/64 . . D#5+F-5+B-5/17 . D#5+F-5+B-5/58 . . D#5+F-5+B-5/58
+line Chops at=60 once step=1 F-5+G#5+C#6/64 . . F-5+G#5+C#6/1A . . F-5+G#5+C#6/58 . . F-5+G#5+C#6/14 F-5+G#5+C#6/64 . . F-5+G#5+C#6/18
+line Chops at=70 once step=1 . . E-5+G#5+B-5/58 . . E-5+G#5+B-5/15 E-5+G#5+B-5/64 . . . E-5+G#5+A#5/64 . . E-5+G#5+A#5/15 E-5+G#5+A#5/64
 line Piano at=00 once step=1 C#6/56 . . A#5/4F . . C#6/56 . F#5/50 . A#5/4E . C#6/56 . A#5/50
 line Piano:2 at=00 once step=1 C#7/5C . . === . . C#7/5C . === . === . C#7/5C . ===
 line Piano at=10 once step=1 D#6/56 . . A#5/50 . . D#6/56 . F-5/51 . A#5/4F . D#6/4D . A#5/51
@@ -936,20 +1139,14 @@ line Piano at=60 once step=1 G#5/56 . . C#5/4F . F-5/4D . G#5/51 . F-5/4F . C#5/
 line Piano:2 at=60 once step=1 G#6/5C . . === . === . === . === . === . === . ===
 line Piano at=70 once step=1 B-5/56 . . G#5/50 . . D#5/4D . A#5/56 . . G#5/4E . . E-5/51 ===
 line Piano:2 at=70 once step=1 B-6/5C . . === . . === . A#6/5C . . === . . === ===
-line Mouth."Output Gain" at=00 once step=1 -60dB . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=10 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=20 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=30 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=40 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=50 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=60 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=70 once step=1 . . . 0dB . . -60dB . . 0dB
+line Trumpet.Breath at=60 to=74 once step=1 80%~ . . . . . . . 92%~ . . . . . 100% . . . . .
 @pattern_edit pattern="Last Chorus A" op=feel amount=Evening seed=71 push=0 loose=1.5 drift=1.5 accent=30% columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5", "Kit:6", "Kit:7"]
 @pattern_edit pattern="Last Chorus A" op=feel amount=Evening seed=71 push=2 loose=1.5 drift=1.5 accent=20% columns=["Kit:2"]
 @pattern_edit pattern="Last Chorus A" op=feel amount=Evening seed=71 push=-1 loose=1.5 drift=1.5 accent=30% columns=["Hands"]
 @pattern_edit pattern="Last Chorus A" op=feel amount=Evening seed=71 push=0 loose=1.5 drift=1.5 accent=40% columns=["Slap"]
 @pattern_edit pattern="Last Chorus A" op=feel amount=Evening seed=71 push=5 loose=2.5 drift=1.5 accent=40% columns=["Trumpet"]
 @pattern_edit pattern="Last Chorus A" op=feel amount=Evening seed=71 push=7 loose=2.5 drift=1.5 accent=40% columns=["Alto"]
+@pattern_edit pattern="Last Chorus A" op=feel amount=Evening seed=71 push=3 loose=1.5 drift=1.5 accent=40% columns=["Flute"]
 @pattern_edit pattern="Last Chorus A" op=feel amount=Evening seed=71 push=2 loose=1 drift=1.5 accent=40% columns=["Chime"]
 @pattern_edit pattern="Last Chorus A" op=spread amount=8 direction=up seed=71 columns=["Glass"]
 @pattern_edit pattern="Last Chorus A" op=feel amount=Evening seed=71 push=2 loose=1 drift=1.5 accent=40% columns=["Glass"]
@@ -958,12 +1155,12 @@ line Mouth."Output Gain" at=70 once step=1 . . . 0dB . . -60dB . . 0dB
 @pattern_edit pattern="Last Chorus A" op=spread amount=4 direction=up seed=71 columns=["Piano"]
 @pattern_edit pattern="Last Chorus A" op=feel amount=Evening seed=71 push=1 loose=1 drift=1.5 accent=40% columns=["Piano"]
 @pattern_edit pattern="Last Chorus A" op=feel amount=Evening seed=71 push=-3 loose=1.5 drift=1.5 accent=40% columns=["Chops"]
-@pattern_edit pattern="Last Chorus A" op=phrase amount=92-106% rows=00-19 columns=["Trumpet"]
-@pattern_edit pattern="Last Chorus A" op=phrase amount=90-104% rows=1C-37 columns=["Trumpet"]
-@pattern_edit pattern="Last Chorus A" op=phrase amount=92-108% rows=3A-5F columns=["Trumpet"]
-@pattern_edit pattern="Last Chorus A" op=phrase amount=92-104% rows=00-3F columns=["Alto"]
+@pattern_edit pattern="Last Chorus A" op=phrase amount=94-104% rows=00-0B columns=["Trumpet"]
+@pattern_edit pattern="Last Chorus A" op=phrase amount=94-102% rows=10-1B columns=["Trumpet"]
+@pattern_edit pattern="Last Chorus A" op=phrase amount=90-104% rows=20-39 columns=["Trumpet"]
+@pattern_edit pattern="Last Chorus A" op=phrase amount=88-106% rows=3C-5F columns=["Trumpet"]
 
-# The top of the song: the trumpet goes up to the high G sharp in bar 70. Bars 75 and 76 let the air out.
+# The top of the song: the climb goes one step over the last one, to the high G sharp in bar 75. Bar 76 lets the air out.
 @pattern_write pattern="Last Chorus B" rows=128
 hits Kit:1 C-3 at=00 to=40 X..5..6.8..5.5..|9..5..7.8.....5.|9..5..6.8.5...6.|9..5..6.8.5..5..
 hits Kit:1 C-3 at=40 to=80 9..5..6.8..5....|9..5....8..5..6.|9..5..6.8.....6.|9.....6.8.......
@@ -978,8 +1175,8 @@ hits Kit:4 F#3 O=A#3/56 Q=A#3/44 at=40 to=80 .......4...4....|...4...4........|.
 hits Kit:7 G-3 L=G-3/70 F=F-3/76 at=40 to=80 ................|................|................|..............LF
 hits Hands:1 E-4 X=E-4/68 x=E-4/4A y=E-4/64 X.x.y.x.X.x.y.x.
 hits Hands:2 F-4 o=F-4/34 u=F-4/3E .o.u.o.u.o.u.o.o
-hits Hands:3 C-4 t=C-4/5E T=C#5/50 s=D-4/44 at=00 to=40 ....t.......t...|....t.......t...|....t.......t...|....t.......t...
-hits Hands:3 C-4 t=C-4/5E T=C#5/50 s=D-4/44 at=40 to=80 ....t.......t...|....t.......t...|....t.......t...|....t.......t...
+hits Hands:3 C-4 t=C-4/5E T=C#5/50 s=D-4/44 at=00 to=40 s...t...s...t...|s...t...s...t.t.|s...t...s...t...|s...t...s...t.t.
+hits Hands:3 C-4 t=C-4/5E T=C#5/50 s=D-4/44 at=40 to=80 s...t...s...t...|s...t...s...t.t.|s...t...s...t...|s...t...s...t.t.
 line Slap at=00 once step=1 B-2/6A . . B-2/14 B-3/7B === B-2/14 B-2/62 B-3/7A === F#3/62 === G#3/60 A#3/62 B-3/7A C-4/62
 line Slap at=10 once step=1 C#3/6A . . C#3/14 C#4/7B === C#3/14 G#3/60 . === C#3/62 C#3/14 C#4/7C === B-3/60 A-3/5C
 line Slap at=20 once step=1 A#2/68 . . A#2/14 A#3/7A === A#2/14 F-3/60 . === A#2/62 A#2/14 G#3/7A === A#3/7C ===
@@ -988,79 +1185,132 @@ line Slap at=40 once step=1 G#2/68 . . G#2/14 G#3/7A === G#2/14 D#3/60 . === G#2
 line Slap at=50 once step=1 B-2/68 . . B-2/14 B-3/7B === D-4/7A === E-3/68 . . E-3/14 B-3/7A === G#3/60 G-3/5C
 line Slap at=60 once step=1 F#3/6A . . F#2/14 F#3/7A === C#3/14 F#2/62 . === A#2/62 C#3/14 F#3/7C === D#3/60 F-3/60
 line Slap at=70 once step=1 F#2/6A . . === C#3/60 === F#3/7A === A#3/7A === G#3/60 === F#3/7A === C#3/60 ===
-line Trumpet at=00 once step=2 C#6/74 . . A#5/6A . . C#6/6C D#6/72
-line Trumpet at=10 once step=2 F-6/78 . . D#6/72 . . F-6/72 G#6/7C
-line Trumpet at=20 once step=2 F-6/76 . . C#6/6C . === G#5/62 A#5/66
-line Trumpet at=30 once step=2 C#6/70 . . A#5/6A . G-5/62 . A#5/68
-line Trumpet at=40 once step=2 B-5/72 . . A#5/6A . . F#5/62 D#5/5C
-line Trumpet at=50 once step=2 D-6/70 . . C#6/70 . . B-5/68 G#5/62
-line Trumpet at=60 once step=2 G#5/62 A#5/70 . . . . . ===
-line Alto at=00 once step=2 A#5/64 . . F#5/5C . . A#5/5E B-5/62
-line Alto at=10 once step=2 C#6/68 . . B-5/62 . === A#5/5C F-5/56
-line Alto at=20 once step=2 C#6/68 . . G#5/60 . === F-5/56 F-5/5A
-line Alto at=30 once step=2 A#5/62 . . G-5/5E . D#5/56 . G-5/5C
-line Alto at=40 once step=2 F#5/64 . . F#5/5E . . D#5/58 B-4/52
-line Alto at=50 once step=2 B-5/64 . . A-5/62 . . G#5/5C E-5/56
-line Alto at=60 once step=2 F-5/58 F-5/60 . . . . . ===
+line Trumpet at=00 once step=2 C#6/74 . . A#5/6A . . F#5/60 G#5/66
+line Trumpet at=10 once step=2 A#5/6E . . C#6/6C . ===
+line Trumpet at=20 once step=2 F-6/76 . . C#6/6C . . A#5/64 C#6/6A
+line Trumpet at=30 once step=2 D#6/72 . . A#5/68 . === D#5/5C F-5/60
+line Trumpet at=40 once step=2 F#5/66 . . G#5/6A . . A#5/6C B-5/70
+line Trumpet at=50 once step=2 D-6/74 . . C#6/6E . . D-6/72 E-6/78
+line Trumpet at=60 once step=4 F#6/7B . G#6/7E
+line Trumpet at=70 once step=2 . . . F#6/70 . C#6/66 . ===
+line Alto at=00 once step=2 A#5/60 . . F#5/5C . . D#5/54 D#5/56
+line Alto at=10 once step=2 F-5/5E . . A#5/60 . ===
+line Alto at=20 once step=2 C#6/68 . . A#5/60 . . F-5/58 A#5/5E
+line Alto at=30 once step=2 A#5/62 . . G-5/5C . === B-4/52 C#5/56
+line Alto at=40 once step=2 D#5/58 . . D#5/5A . . F#5/5E G#5/62
+line Alto at=50 once step=2 B-5/64 . . A-5/60 . . B-5/64 C#6/68
+line Alto at=60 once step=4 A#5/6C . C#6/6E
+line Alto at=70 once step=2 . . . A#5/62 . G#5/5C . ===
+line Flute at=00 once step=4 F#6/5A . D#6/54
+line Flute at=10 once step=2 F-6/58 . . . . D#6/56 F-6/5A G#6/60
+line Flute at=20 once step=4 G#6/5E . F-6/58
+line Flute at=30 once step=2 G-6/5C . . . . A#6/5E G-6/56 G#6/58
+line Flute at=40 once step=4 D#6/56 . F#6/5C
+line Flute at=50 once step=4 F#6/5E . G#6/60 B-6/64
+line Flute at=60 once step=4 C#6/60
+line Flute at=70 once step=2 . . . . . ===
 line Chime at=00 once step=2 C#7/54 . . A#6/4C
 line Chime at=10 once step=4 F-7/56 . . ===
 line Chime at=50 once step=2 D-7/52 . . C#7/4E
 line Chime at=60 once step=2 . A#6/52
 line Chime at=70 once step=1 . . . . . . . . C#7/4C . . . G#6/44 . . ===
-line Glass at=00 once step=2 D#5+F#5+A#5/56 . . D#5+F#5+A#5/4C . . D#5+F#5+A#5/4C B-4+F-5+A#5/58
+line Glass at=00 once step=2 D#5/56 . . D#5/4C . . D#5/4C B-4/58
+line Glass:2 at=00 once step=2 F#5/56 . . F#5/4C . . F#5/4C F-5/58
+line Glass:3 at=00 once step=2 A#5/56 . . A#5/4C . . A#5/4C A#5/58
 line Glass:4 at=00 once step=2 C#6/68 . . C#6/5E . . C#6/5E D#6/6A
-line Glass at=10 once step=2 . . . B-4+F-5+A#5/4C . B-4+F-5+A#5/4C . C#5+F-5+G#5/58
+line Glass at=10 once step=2 . . . B-4/4C . B-4/4C . C#5/58
+line Glass:2 at=10 once step=2 . . . F-5/4C . F-5/4C . F-5/58
+line Glass:3 at=10 once step=2 . . . A#5/4C . A#5/4C . G#5/58
 line Glass:4 at=10 once step=2 . . . D#6/5E . D#6/5E . C#6/6A
-line Glass at=20 once step=2 . . . C#5+F-5+G#5/4C . . C#5+F-5+G#5/4C C#5+E-5+G-5/58
+line Glass at=20 once step=2 . . . C#5/4C . . C#5/4C C#5/58
+line Glass:2 at=20 once step=2 . . . F-5/4C . . F-5/4C E-5/58
+line Glass:3 at=20 once step=2 . . . G#5/4C . . G#5/4C G-5/58
 line Glass:4 at=20 once step=2 . . . C#6/5E . . C#6/5E C#6/6A
-line Glass at=30 once step=2 . . . C#5+E-5+G-5/4C . . C#5+E-5+G-5/4C
+line Glass at=30 once step=2 . . . C#5/4C . . C#5/4C
+line Glass:2 at=30 once step=2 . . . E-5/4C . . E-5/4C
+line Glass:3 at=30 once step=2 . . . G-5/4C . . G-5/4C
 line Glass:4 at=30 once step=2 . . . C#6/5E . . C#6/5E
-line Glass at=40 once step=2 B-4+D#5+F#5/56 . . B-4+D#5+F#5/4C . . B-4+D#5+F#5/4C D-5+F#5+A-5/58
+line Glass at=40 once step=2 B-4/56 . . B-4/4C . . B-4/4C D-5/58
+line Glass:2 at=40 once step=2 D#5/56 . . D#5/4C . . D#5/4C F#5/58
+line Glass:3 at=40 once step=2 F#5/56 . . F#5/4C . . F#5/4C A-5/58
 line Glass:4 at=40 once step=2 A#5/68 . . A#5/5E . . A#5/5E C#6/6A
-line Glass at=50 once step=2 . . . D-5+F#5+A-5/4C D-5+F#5+G#5/56 . . A#4+F-5+G#5/58
+line Glass at=50 once step=2 . . . D-5/4C D-5/56 . . A#4/58
+line Glass:2 at=50 once step=2 . . . F#5/4C F#5/56 . . F-5/58
+line Glass:3 at=50 once step=2 . . . A-5/4C G#5/56 . . G#5/58
 line Glass:4 at=50 once step=2 . . . C#6/5E C#6/68 . . C#6/6A
-line Glass at=60 once step=2 . . . A#4+F-5+G#5/4C . . A#4+F-5+G#5/4C
+line Glass at=60 once step=2 . . . A#4/4C . . A#4/4C
+line Glass:2 at=60 once step=2 . . . F-5/4C . . F-5/4C
+line Glass:3 at=60 once step=2 . . . G#5/4C . . G#5/4C
 line Glass:4 at=60 once step=2 . . . C#6/5E . . C#6/5E
-line Glass at=70 once step=1 A#4+F-5+G#5/56 . . . . . A#4+F-5+G#5/4C . . . . . . . . ===
+line Glass at=70 once step=1 A#4/56 . . . . . A#4/4C . . . . . . . . ===
+line Glass:2 at=70 once step=1 F-5/56 . . . . . F-5/4C . . . . . . . . ===
+line Glass:3 at=70 once step=1 G#5/56 . . . . . G#5/4C . . . . . . . . ===
 line Glass:4 at=70 once step=1 C#6/68 . . . . . C#6/5E . . . . . . . . ===
-line Pad at=00 once step=4 D#5+F#5/56
+line Pad at=00 once step=4 D#5/56
+line Pad:2 at=00 once step=4 F#5/56
 line Pad:3 at=00 once step=4 A#5/56
-line Pad at=10 once step=4 B-4+F-5/56
+line Pad at=10 once step=4 B-4/56
+line Pad:2 at=10 once step=4 F-5/56
 line Pad:3 at=10 once step=4 A#5/56
-line Pad at=20 once step=4 C#5+F-5/56
+line Pad at=20 once step=4 C#5/56
+line Pad:2 at=20 once step=4 F-5/56
 line Pad:3 at=20 once step=4 G#5/56
-line Pad at=30 once step=4 C#5+E-5/56
+line Pad at=30 once step=4 C#5/56
+line Pad:2 at=30 once step=4 E-5/56
 line Pad:3 at=30 once step=4 G-5/56
-line Pad at=40 once step=4 B-4+D#5/56
+line Pad at=40 once step=4 B-4/56
+line Pad:2 at=40 once step=4 D#5/56
 line Pad:3 at=40 once step=4 F#5/56
-line Pad at=50 once step=4 D-5+F#5/56 . D-5+F#5/56
+line Pad at=50 once step=4 D-5/56 . D-5/56
+line Pad:2 at=50 once step=4 F#5/56 . F#5/56
 line Pad:3 at=50 once step=4 A-5/56 . G#5/56
-line Pad at=60 once step=4 A#4+F-5/56
+line Pad at=60 once step=4 A#4/56
+line Pad:2 at=60 once step=4 F-5/56
 line Pad:3 at=60 once step=4 G#5/56
-line Pad at=70 once step=1 A#4+F-5/56 . . . . . . . . . . . . . . ===
+line Pad at=70 once step=1 A#4/56 . . . . . . . . . . . . . . ===
+line Pad:2 at=70 once step=1 F-5/56 . . . . . . . . . . . . . . ===
 line Pad:3 at=70 once step=1 G#5/56 . . . . . . . . . . . . . . ===
-line Brass at=00 once step=2 F#5+A#5/6E ===
-line Brass:3 at=00 once step=2 C#6/74 ===
-line Brass at=10 once step=2 . . . . . F-5+A#5/6E === F-5+A#5/6E
-line Brass:3 at=10 once step=2 . . . . . D#6/74 === D#6/74
-line Brass at=20 once step=4 ===
-line Brass:3 at=20 once step=4 ===
-line Brass at=30 once step=1 . . . . . . E-5+G-5/6E . . E-5+G-5/6E . ===
-line Brass:3 at=30 once step=1 . . . . . . C#6/74 . . C#6/74 . ===
-line Brass at=50 once step=1 F#5+A-5/6E . . === . . . . F#5+G#5/6E . . . . . ===
-line Brass:3 at=50 once step=1 C#6/74 . . === . . . . C#6/74 . . . . . ===
-line Brass at=60 once step=1 . . . . . . F-5+G#5/6E . . F-5+G#5/6E . ===
-line Brass:3 at=60 once step=1 . . . . . . C#6/74 . . C#6/74 . ===
-line Brass at=70 once step=1 F-5+G#5/6E . F-5+G#5/6E . === . . . . . . . . . . ===
-line Brass:3 at=70 once step=1 C#6/74 . C#6/74 . === . . . . . . . . . . ===
-line Chops at=00 once step=1 D#5+F#5+A#5/66 . . D#5+F#5+A#5/14 . . D#5+F#5+A#5/5A . . D#5+F#5+A#5/16 D#5+F#5+A#5/66 . . D#5+F#5+A#5/1A D#5+F#5+A#5/5A
-line Chops at=10 once step=1 . . B-4+D#5+F-5/5A . . B-4+D#5+F-5/17 B-4+D#5+F-5/66 . . B-4+D#5+F-5/13 . B-4+D#5+F-5/5A . . B-4+D#5+F-5/5A
-line Chops at=20 once step=1 C#5+F-5+G#5/66 . . C#5+F-5+G#5/16 . . C#5+F-5+G#5/5A . . C#5+F-5+G#5/18 C#5+F-5+G#5/66 . . C#5+F-5+G#5/14 . C#5+F-5+G#5/5A
-line Chops at=30 once step=1 . . C#5+E-5+G-5/5A . . C#5+E-5+G-5/19 C#5+E-5+G-5/66 . . . C#5+E-5+G-5/5A . . C#5+E-5+G-5/19 C#5+E-5+G-5/5A
-line Chops at=40 once step=1 B-4+D#5+F#5/66 . . B-4+D#5+F#5/18 . . B-4+D#5+F#5/5A . . B-4+D#5+F#5/1A B-4+D#5+F#5/66 . . B-4+D#5+F#5/16 B-4+D#5+F#5/5A
-line Chops at=50 once step=1 . . D-5+F#5+A-5/5A . . D-5+F#5+A-5/13 D-5+F#5+A-5/66 . . D-5+F#5+G#5/17 D-5+F#5+G#5/66 . . D-5+F#5+G#5/13 D-5+F#5+G#5/5A
-line Chops at=60 once step=1 C#5+F-5+G#5/66 . . C#5+F-5+G#5/1A . . C#5+F-5+G#5/5A . . C#5+F-5+G#5/14 C#5+F-5+G#5/66 . . C#5+F-5+G#5/18 C#5+F-5+G#5/5A
-line Chops at=70 once step=1 C#5+F-5+G#5/66 . . C#5+F-5+G#5/17 . . C#5+F-5+G#5/5A . . . C#5+F-5+G#5/5A
+hits Hands:5 F#4 X=F#4/64 x=F#4/5C ....X.......x...
+line Brass at=00 once step=1 D#5/6A . === . . . . . . . . . D#5/62 ===
+line Brass:2 at=00 once step=1 F#5/6A . === . . . . . . . . . F#5/62 ===
+line Brass at=10 once step=1 . . . . . . . . . . F-4/5C . B-4/64 === C#5/6C
+line Brass:2 at=10 once step=1 . . . . . . . . . . B-4/5C . F-5/64 === F-5/6C
+line Brass at=20 once step=1 . . === . . . . . . . . . F-5/66 ===
+line Brass:2 at=20 once step=1 . . === . . . . . . . . . G#5/66 ===
+line Brass at=30 once step=1 . . . . . . . . . . E-5/66 === E-5/62 ===
+line Brass:2 at=30 once step=1 . . . . . . . . . . G-5/66 === G-5/62 ===
+line Brass at=40 once step=2 . . . . . . . D-5/68
+line Brass:2 at=40 once step=2 . . . . . . . F#5/68
+line Brass at=50 once step=2 D-5/66 === . . D-5/6A ===
+line Brass:2 at=50 once step=2 F#5/66 === . . G#5/6A ===
+line Brass at=60 once step=1 F-5/6C . . . === . . . C#5/62 . C#5/66 . F-5/6C ===
+line Brass:2 at=60 once step=1 A#5/6C . . . === . . . F-5/62 . F-5/66 . A#5/6C ===
+line Brass at=70 once step=1 F-5/6A === . . F-5/66 . . . === . . . . . . ===
+line Brass:2 at=70 once step=1 A#5/6A === . . A#5/66 . . . === . . . . . . ===
+line Brass:3 at=00 once step=1 A#5/6F . === . . . . . . . . . A#5/67 ===
+line Brass:3 at=10 once step=1 . . . . . . . . . . F-5/61 . G#5/69 === A#5/71
+line Brass:3 at=20 once step=1 . . === . . . . . . . . . C#6/6B ===
+line Brass:3 at=30 once step=1 . . . . . . . . . . C#6/6B === A#5/67 ===
+line Brass:3 at=40 once step=2 . . . . . . . A#5/6D
+line Brass:3 at=50 once step=2 B-5/6B === . . C#6/6F ===
+line Brass:3 at=60 once step=1 C#6/71 . . . === . . . G#5/67 . A#5/6B . C#6/71 ===
+line Brass:3 at=70 once step=1 C#6/6F === . . C#6/6B . . . === . . . . . . ===
+line Brass:4 at=00 once step=1 A#6/60 . === . . . . . . . . . A#6/58 ===
+line Brass:4 at=10 once step=1 . . . . . . . . . . F-6/52 . G#6/5A === A#6/62
+line Brass:4 at=20 once step=1 . . === . . . . . . . . . C#7/5C ===
+line Brass:4 at=30 once step=1 . . . . . . . . . . C#7/5C === A#6/58 ===
+line Brass:4 at=40 once step=2 . . . . . . . A#6/5E
+line Brass:4 at=50 once step=2 B-6/5C === . . C#7/60 ===
+line Brass:4 at=60 once step=1 C#7/62 . . . === . . . G#6/58 . A#6/5C . C#7/62 ===
+line Brass:4 at=70 once step=1 C#7/60 === . . C#7/5C . . . === . . . . . . ===
+line Chops at=00 once step=1 F#5+A#5+D#6/66 . . F#5+A#5+D#6/14 . . F#5+A#5+D#6/5A . . F#5+A#5+D#6/16 F#5+A#5+D#6/66 . . F#5+A#5+D#6/1A F#5+A#5+D#6/5A
+line Chops at=10 once step=1 . . D#5+F-5+B-5/5A . . D#5+F-5+B-5/17 D#5+F-5+B-5/66 . . D#5+F-5+B-5/13 . D#5+F-5+B-5/5A . . D#5+F-5+B-5/5A
+line Chops at=20 once step=1 F-5+G#5+C#6/66 . . F-5+G#5+C#6/16 . . F-5+G#5+C#6/5A . . F-5+G#5+C#6/18 F-5+G#5+C#6/66 . . F-5+G#5+C#6/14 . F-5+G#5+C#6/5A
+line Chops at=30 once step=1 . . E-5+G-5+C#6/5A . . E-5+G-5+C#6/19 E-5+G-5+C#6/66 . . . E-5+G-5+C#6/5A . . E-5+G-5+C#6/19 E-5+G-5+C#6/5A
+line Chops at=40 once step=1 D#5+F#5+B-5/66 . . D#5+F#5+B-5/18 . . D#5+F#5+B-5/5A . . D#5+F#5+B-5/1A D#5+F#5+B-5/66 . . D#5+F#5+B-5/16 D#5+F#5+B-5/5A
+line Chops at=50 once step=1 . . F#5+A-5+D-6/5A . . F#5+A-5+D-6/13 F#5+A-5+D-6/66 . . F#5+G#5+D-6/17 F#5+G#5+D-6/66 . . F#5+G#5+D-6/13 F#5+G#5+D-6/5A
+line Chops at=60 once step=1 F-5+G#5+C#6/66 . . F-5+G#5+C#6/1A . . F-5+G#5+C#6/5A . . F-5+G#5+C#6/14 F-5+G#5+C#6/66 . . F-5+G#5+C#6/18 F-5+G#5+C#6/5A
+line Chops at=70 once step=1 F-5+G#5+C#6/66 . . F-5+G#5+C#6/17 . . F-5+G#5+C#6/5A . . . F-5+G#5+C#6/5A
 line Piano at=00 once step=1 C#6/58 . . A#5/51 . . C#6/58 . F#5/52 . A#5/50 . C#6/58 . A#5/52
 line Piano:2 at=00 once step=1 C#7/5E . . === . . C#7/5E . === . === . C#7/5E . ===
 line Piano at=10 once step=1 D#6/58 . . A#5/52 . . D#6/58 . D#6/53 . A#5/51 . D#6/58 . A#5/53
@@ -1077,20 +1327,14 @@ line Piano at=60 once step=1 C#6/58 . . F-5/51 . G#5/4F . C#6/53 . G#5/51 . C#6/
 line Piano:2 at=60 once step=1 C#7/5E . . === . === . === . === . === . === . ===
 line Piano at=70 once step=1 C#6/58 . . . . . . . C#6/58 . . . . . . ===
 line Piano:2 at=70 once step=1 C#7/5E . . . . . . . C#7/5E . . . . . . ===
-line Mouth."Output Gain" at=00 once step=1 -60dB . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=10 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=20 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=30 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=40 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=50 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=60 once step=1 . . . 0dB . . -60dB . . . . 0dB . . -60dB
-line Mouth."Output Gain" at=70 once step=1 . . . 0dB . . -60dB . . . . 0dB
+line Trumpet.Breath at=60 to=74 once step=1 88%~ . . . . . . . . . 100% . . . . . . . . .
 @pattern_edit pattern="Last Chorus B" op=feel amount=Evening seed=72 push=0 loose=1.5 drift=1.5 accent=30% columns=["Kit:1", "Kit:3", "Kit:4", "Kit:5", "Kit:7"]
 @pattern_edit pattern="Last Chorus B" op=feel amount=Evening seed=72 push=2 loose=1.5 drift=1.5 accent=20% columns=["Kit:2"]
 @pattern_edit pattern="Last Chorus B" op=feel amount=Evening seed=72 push=-1 loose=1.5 drift=1.5 accent=30% columns=["Hands"]
 @pattern_edit pattern="Last Chorus B" op=feel amount=Evening seed=72 push=0 loose=1.5 drift=1.5 accent=40% columns=["Slap"]
 @pattern_edit pattern="Last Chorus B" op=feel amount=Evening seed=72 push=5 loose=2.5 drift=1.5 accent=40% columns=["Trumpet"]
 @pattern_edit pattern="Last Chorus B" op=feel amount=Evening seed=72 push=7 loose=2.5 drift=1.5 accent=40% columns=["Alto"]
+@pattern_edit pattern="Last Chorus B" op=feel amount=Evening seed=72 push=3 loose=1.5 drift=1.5 accent=40% columns=["Flute"]
 @pattern_edit pattern="Last Chorus B" op=feel amount=Evening seed=72 push=2 loose=1 drift=1.5 accent=40% columns=["Chime"]
 @pattern_edit pattern="Last Chorus B" op=spread amount=8 direction=up seed=72 columns=["Glass"]
 @pattern_edit pattern="Last Chorus B" op=feel amount=Evening seed=72 push=2 loose=1 drift=1.5 accent=40% columns=["Glass"]
@@ -1099,9 +1343,10 @@ line Mouth."Output Gain" at=70 once step=1 . . . 0dB . . -60dB . . . . 0dB
 @pattern_edit pattern="Last Chorus B" op=spread amount=4 direction=up seed=72 columns=["Piano"]
 @pattern_edit pattern="Last Chorus B" op=feel amount=Evening seed=72 push=1 loose=1 drift=1.5 accent=40% columns=["Piano"]
 @pattern_edit pattern="Last Chorus B" op=feel amount=Evening seed=72 push=-3 loose=1.5 drift=1.5 accent=40% columns=["Chops"]
-@pattern_edit pattern="Last Chorus B" op=phrase amount=92-106% rows=00-3F columns=["Trumpet"]
-@pattern_edit pattern="Last Chorus B" op=phrase amount=92-106% rows=40-6F columns=["Trumpet"]
-@pattern_edit pattern="Last Chorus B" op=phrase amount=92-104% rows=00-3F columns=["Alto"]
+@pattern_edit pattern="Last Chorus B" op=phrase amount=94-104% rows=00-0B columns=["Trumpet"]
+@pattern_edit pattern="Last Chorus B" op=phrase amount=94-102% rows=10-1B columns=["Trumpet"]
+@pattern_edit pattern="Last Chorus B" op=phrase amount=90-104% rows=20-39 columns=["Trumpet"]
+@pattern_edit pattern="Last Chorus B" op=phrase amount=88-106% rows=3C-5F columns=["Trumpet"]
 
 # ---- the end (bars 77-83): the verse once more, slower by hand, left open on the fourth of the new key.
 @pattern_write pattern="End" rows=112
@@ -1122,33 +1367,48 @@ line Bass at=30 once step=1 C#3/60 . . . . . . === F#2/60 . . . . . . ===
 line Bass at=40 once step=2 B-2/5E . . . . F#3/50
 line Bass at=50 once step=4 B-2/5E
 line Bass at=60 once step=2 . . . . . ===
-line Trumpet at=30 once step=2 === C#5/4E D#5/54 E-5/5A . D#5/56 . C#5/50
-line Trumpet at=40 once step=4 ===
-line Alto at=00 once step=2 . D#5/54 F#5/5A A#5/66 . . G#5/5A A#5/60
-line Alto at=10 once step=2 . . . F#5/5E . F-5/58 D-5/52
-line Alto at=20 once step=2 F-5/60 . . D#5/56 . . . ===
-line Alto at=40 once step=2 F#5/5A . . A#5/62 . . C#6/68
+line Trumpet at=00 once step=2 . D#5/4E F#5/54 A#5/60 . . G#5/54 A#5/5A
+line Trumpet at=10 once step=2 . . . F#5/58 . F-5/52 D-5/4C
+line Trumpet at=20 once step=2 F-5/5A . . D#5/50 . . . ===
+line Trumpet at=30 once step=2 . C#5/4C D#5/52 E-5/58 . D#5/54 . C#5/4E
+line Trumpet at=40 once step=2 F#5/56 . . A#5/5E . . C#6/64
+line Trumpet at=50 once step=2 . . . . . ===
+line Alto at=40 once step=2 D#5/4A . . F#5/50 . . A#5/54
 line Alto at=50 once step=2 . . . . . ===
 line Chime at=20 once step=4 . . A#6/48 F-6/40
 line Chime at=30 once step=4 ===
 line Chime at=40 once step=4 . . F#6/40 A#6/44
 line Chime at=50 once step=4 C#7/4C D#7/48 F#7/44
 line Chime at=60 once step=4 . . C#7/38
-line Glass at=00 once step=2 D#5+F#5+A#5/4E . . D#5+F#5+A#5/44 . . D#5+F#5+A#5/44
+line Glass at=00 once step=2 D#5/4E . . D#5/44 . . D#5/44
+line Glass:2 at=00 once step=2 F#5/4E . . F#5/44 . . F#5/44
+line Glass:3 at=00 once step=2 A#5/4E . . A#5/44 . . A#5/44
 line Glass:4 at=00 once step=2 C#6/66 . . C#6/5C . . C#6/5C
-line Glass at=10 once step=4 D-5+F#5+G#5/4E . D-5+F#5+G#5/44
+line Glass at=10 once step=4 D-5/4E . D-5/44
+line Glass:2 at=10 once step=4 F#5/4E . F#5/44
+line Glass:3 at=10 once step=4 G#5/4E . G#5/44
 line Glass:4 at=10 once step=4 B-5/66 . B-5/5C
-line Glass at=20 once step=2 C#5+F-5+F#5/4E . . C#5+F-5+F#5/44 . . C#5+F-5+F#5/44
+line Glass at=20 once step=2 C#5/4E . . C#5/44 . . C#5/44
+line Glass:2 at=20 once step=2 F-5/4E . . F-5/44 . . F-5/44
+line Glass:3 at=20 once step=2 F#5/4E . . F#5/44 . . F#5/44
 line Glass:4 at=20 once step=2 A#5/66 . . A#5/5C . . A#5/5C
-line Glass at=30 once step=4 B-4+D#5+E-5/4E . A#4+D#5+E-5/4E
+line Glass at=30 once step=4 B-4/4E . A#4/4E
+line Glass:2 at=30 once step=4 D#5/4E . D#5/4E
+line Glass:3 at=30 once step=4 E-5/4E . E-5/4E
 line Glass:4 at=30 once step=4 G#5/66 . G#5/66
-line Glass at=40 once step=4 C#5+D#5+F#5/4E . C#5+D#5+F#5/44
+line Glass at=40 once step=4 C#5/4E . C#5/44
+line Glass:2 at=40 once step=4 D#5/4E . D#5/44
+line Glass:3 at=40 once step=4 F#5/4E . F#5/44
 line Glass:4 at=40 once step=4 A#5/66 . A#5/5C
-line Glass at=50 once step=4 A#4+D#5+F#5/4E
+line Glass at=50 once step=4 A#4/4E
+line Glass:2 at=50 once step=4 D#5/4E
+line Glass:3 at=50 once step=4 F#5/4E
 line Glass:4 at=50 once step=4 C#6/66
-line Pad at=40 once step=4 C#5+D#5/48
+line Pad at=40 once step=4 C#5/48
+line Pad:2 at=40 once step=4 D#5/48
 line Pad:3 at=40 once step=4 F#5/48
-line Pad at=50 once step=4 A#4+D#5/48
+line Pad at=50 once step=4 A#4/48
+line Pad:2 at=50 once step=4 D#5/48
 line Pad:3 at=50 once step=4 F#5/48
 line Arp at=00 once step=4 D#5/5C . D#6/5C
 line Arp:3 at=00 once step=4 . A#5/55 . A#5/51
@@ -1165,9 +1425,6 @@ line Arp:3 at=40 once step=4 . . A#5/5C
 line Arp at=50 once step=2 D#5/5C . . D#6/52
 line Arp:2 at=50 once step=2 . F#5/54
 line Arp:3 at=50 once step=4 . A#5/53
-line Mouth."Output Gain" at=00 once step=4 -60dB
-line Mouth."Output Gain" at=30 once step=1 . . . . . . . . . . . 0dB
-line Mouth."Output Gain" at=40 once step=1 . -60dB
 @pattern_edit pattern="End" op=feel amount=Evening seed=81 push=0 loose=1.5 drift=1.5 accent=30% columns=["Kit:1", "Kit:3", "Kit:5", "Kit:6", "Kit:7"]
 @pattern_edit pattern="End" op=feel amount=Evening seed=81 push=2 loose=1.5 drift=1.5 accent=20% columns=["Kit:2"]
 @pattern_edit pattern="End" op=feel amount=Evening seed=81 push=-1 loose=1.5 drift=1.5 accent=30% columns=["Hands"]
@@ -1179,7 +1436,8 @@ line Mouth."Output Gain" at=40 once step=1 . -60dB
 @pattern_edit pattern="End" op=feel amount=Evening seed=81 push=2 loose=1 drift=1.5 accent=40% columns=["Glass"]
 @pattern_edit pattern="End" op=feel amount=Evening seed=81 push=0 loose=1 drift=1.5 accent=40% columns=["Pad"]
 @pattern_edit pattern="End" op=feel amount=Evening seed=81 push=-2 loose=1.5 drift=1.5 accent=40% columns=["Arp"]
-@pattern_edit pattern="End" op=phrase amount=88-104% rows=02-27 columns=["Alto"]
+@pattern_edit pattern="End" op=phrase amount=88-104% rows=02-1B columns=["Trumpet"]
+@pattern_edit pattern="End" op=phrase amount=94-102% rows=20-2F columns=["Trumpet"]
 
 # ---- the song ----------------------------------------------------------------------------------------
 @sequence_write mode=all
@@ -1191,22 +1449,26 @@ lane Band: "In", "Verse A", "Verse B", "Lift", "Chorus A", "Chorus B", "Drop", "
 # The hat foot: closed in the verse, looser in the lift and the choruses.
 @automation_write target="Kit.Hat Foot" points="b1=3% hold b9=2% hold b25=10% hold b33=9% hold b41=12% hold b49=2% hold b61=12% hold b69=15% hold"
 # The glass piano opens for the choruses.
-@automation_write target="Glass.Glass" points="b1=0dB hold b9=-2dB hold b25=-1dB b32=1dB b33=2dB hold b49=-1dB hold b61=3dB hold b77=-1dB hold"
+@automation_write target="Glass.Glass" points="b1=1dB hold b9=1.5dB hold b25=-1dB b32=1dB b33=2dB hold b49=-1dB hold b61=3dB hold b77=1dB hold"
 
 # The tine piano steps forward for its tune and back again for the chords under the solo.
 @automation_write target="Tine -> Chords" points="b1=3dB hold b53=-5dB hold"
 
-# The alto stands in front for its chorus and its solo, and a step behind the trumpet when it sings under it.
-@automation_write target="Alto -> Winds" points="b1=8dB hold b41=4.5dB hold b49=9dB hold b61=4.5dB hold b77=6dB hold b82=6dB b82+2.5=-8dB hold"
+# The alto stands behind the trumpet when it goes along with it, and in front for its solo.
+@automation_write target="Alto -> Winds" points="b1=4dB hold b49=9dB hold b61=5dB hold b69=4dB hold b77=6dB hold b82=6dB b82+2.5=-8dB hold"
+# The flute line answers in the lift; in the last chorus it is a voice behind the tune.
+@automation_write target="Flute -> Winds" points="b1=-7dB hold b61=-9dB hold"
 # The shaker is alone in the empty bars and need not push there.
-@automation_write target="Hands -> Drums" points="b1=2dB hold b49=-3dB hold b53=2dB hold"
-# From bar 69 the trumpet plays higher and harder, and needs less of the fader.
-@automation_write target="Trumpet -> Winds" points="b1=2.5dB hold b69=1.2dB hold b77=2.5dB hold"
+@automation_write target="Hands -> Drums" points="b1=3dB hold b25=0.5dB hold b41=0dB hold b49=-2dB hold b53=2dB hold b61=-1dB hold b77=2dB hold"
+# From bar 69 the trumpet plays higher and harder, and needs less of the fader; its last note fades with the band.
+@automation_write target="Trumpet -> Winds" points="b1=2.5dB hold b69=1.5dB hold b77=2.5dB hold b82=2.5dB b82+2.5=-10dB hold"
 # The hats sit back where the shaker plays with them.
-@automation_write target="Kit.Hats Level" points="b1=2dB hold b25=0.5dB hold b33=1dB hold b49=2dB hold b61=0dB hold b77=2dB hold"
+@automation_write target="Kit.Hats Level" points="b1=4.5dB hold b25=0dB hold b33=0dB hold b41=-0.5dB hold b49=3dB hold b61=-1.5dB hold b77=3dB hold"
+# The slapped bass has less between 150 and 250 Hz than the fingers: its bus gives that back.
+@automation_write target="Bottom.Low Mid Gain" points="b1=0dB hold b61=3dB hold b77=0dB hold"
 # The pad does not die away by itself: under the last chord it is taken out by hand, and the keys are left to ring.
 @automation_write target="Pad -> Chords" points="b1=-11dB hold b82=-11dB b83=-18dB b83+3=-38dB hold"
 # The hand on the whole band's fader: the verse sits back, the empty bars are really quiet, the last chorus is the top.
-@automation_write target="Desk -> End" points="b1=-1.5dB hold b9=-2dB hold b17=-1.6dB hold b25=-2.4dB b32=-1.4dB b33=-1dB hold b41=-0.7dB hold b49=-4.5dB hold b53=-2.6dB b60=-1.8dB b61=0.6dB hold b77=-2dB b81=-3dB hold"
+@automation_write target="Desk -> End" points="b1=-1dB hold b9=-2dB hold b17=-2.3dB hold b25=-3.4dB b32=-2.8dB b33=-2.5dB hold b41=-2.3dB hold b49=-3.9dB hold b53=-2.4dB b60=-2dB b61=-1.7dB hold b77=-1.6dB b81=-2.4dB hold"
 
 @render file=rooftop-after-rain.wav tail=5 overwrite=true

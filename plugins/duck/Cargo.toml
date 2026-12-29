@@ -1,6 +1,6 @@
 [package]
 name = "duck"
-description = "Ducking effect plugin: makes room for the kick by onset or on the beat, in two bands with drawn curves."
+description = "Ducking effect plugin: makes room for the kick by onset, on the beat or by notes, in two bands with drawn curves."
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
@@ -24,7 +24,7 @@ dsp-kit = { path = "../../crates/dsp-kit" }
 duck-engine = { path = "../../crates/duck-engine" }
 plugin-kit = { path = "../../crates/plugin-kit", features = ["gui"] }
 clack-plugin = { workspace = true }
-clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "latency", "gui"] }
+clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "note-ports", "latency", "gui"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 

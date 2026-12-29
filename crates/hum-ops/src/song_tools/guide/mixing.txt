@@ -27,6 +27,8 @@ Bass -> BassRoom (type=Duck) -> Desk, and Kick -> BassRoom:2, its input "Key". E
 cable to :2 nothing happens. Give the kick a machine of its own: from a whole kit the snare ducks too. "Gentle Bass Guitar"
 for a band, or none at all; "Neuro Bass" for bass music; "Hard Dance Pump" and "Fast Kick Pump" for hard kicks, there on
 everything but the kick.
+A distorted kick with a long tail hides the next one from the key. There the notes do it: a note_hub that the pattern plays,
+Hits -> Kick notes, Hits -> BassRoom notes, and sound="Hard Kick by Notes" or "Fast Hard Kick by Notes" (Trigger=Notes).
 
 ROOMS AND ECHOES ARE SENDS
 One short room for all of the band, one long plate or hall, one echo: each its own machine, fed by cables with their own

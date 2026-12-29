@@ -224,7 +224,7 @@ impl Rack {
         let old = self.layout.as_ref().filter(|_| self.dial().frame.load(std::sync::atomic::Ordering::Relaxed) > 0);
         let sounds = |cable| old.is_some_and(|old| old.audio.iter().any(|wire| wire.key == wiring::key(cable)));
         let new = self.delays.follow(&late, (self.how.sample_rate * 0.005) as usize, sounds);
-        devices.extend(new.into_iter().map(|(cable, delay)| (wiring::delay(cable), Box::new(delay) as Box<dyn NodeDevice>)));
+        devices.extend(new.into_iter().map(|(cable, delay)| (wiring::delay(cable), delay)));
         let nodes = late.nodes(song, &faders);
         if nodes != self.late_nodes {
             self.orders.send(Order::Late(Box::new(Waiting::new(&nodes))));

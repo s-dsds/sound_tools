@@ -5,7 +5,7 @@ mod common;
 use common::*;
 use hum_engine::Engine;
 use hum_link::{Link, Play, Render, RunUp};
-use hum_song::{Builder, EnvTarget, ParamTarget, Point, Shape, TrackSpec, MASTER_TEMPO};
+use hum_song::{Builder, EnvTarget, MachineKind, NoteRule, ParamTarget, Point, Shape, TrackSpec, MASTER_TEMPO};
 use std::sync::Arc;
 
 const NOTES: &str = "00: C-4 .. 7F \n 01: === \n 03: D-4 \n 04: === \n 07: C-4 \n 0A: === \n 0F: C-4";
@@ -182,6 +182,45 @@ fn what_goes_through_late_plugins_is_heard_together_with_what_does_not() {
     for (point, level) in [(hum_link::Point::Machine { machine: last.0, port: 0 }, 0.1), (to_master(&song, gate), 0.1)] {
         let [left, _] = hear(&mut engine, &Render { point, ..everything(&song) });
         assert_eq!((onsets(&left), left[0]), (rows.to_vec(), level));
+    }
+}
+
+/// A hub plays a gate, and another one whose sound input gets the first through three late effects: as a ducker gets the
+/// bass and the notes of the kick.
+#[test]
+fn notes_over_a_cable_wait_for_the_sound_that_reaches_their_machine() {
+    let mut engine = engine();
+    let mut b = Builder::new("Hub", 125.0);
+    let hub = b.song.add_machine("Hub", MachineKind::NoteHub, (0, 0)).unwrap();
+    let (near, far) = (add_gate(&mut engine, &mut b, "Near"), add_gate(&mut engine, &mut b, "Far"));
+    let mut last = (near, HELD);
+    for n in 0..3 {
+        let effect = add(&mut engine, &mut b, FIXTURE, &format!("Effect {n}"));
+        let out = b.song.cables_out_of(effect).next().unwrap().id;
+        b.song.disconnect(out).unwrap();
+        b.song.connect_audio(last, (effect, 0)).unwrap();
+        last = (effect, 0);
+    }
+    b.song.connect_audio(last, (far, 0)).unwrap();
+    for gate in [near, far] {
+        b.song.connect_notes(hub, gate, NoteRule::default()).unwrap();
+    }
+    let track = [TrackSpec::notes("Hub", b.instrument(hub), 1)];
+    let pattern = b.pattern("P", 16, &track, NOTES);
+    b.play(pattern, 0.0);
+    b.play(pattern, 4.0);
+    let song = Arc::new(b.build());
+    let rows = [0, 3, 7, 15, 19, 23, 31].map(|row| frame_of(f64::from(row) / 4.0, 125.0, 48_000.0));
+    let [left, _] = hear(&mut engine, &everything(&song));
+    assert_eq!(onsets(&left), rows);
+    let step = left.iter().find(|sample| **sample != 0.0 && (**sample - 0.2).abs() > 1e-6);
+    assert_eq!(step, None, "both begin and end at the same frame");
+    engine.set_song(&song);
+    for blocks in [&[480][..], &[1, 700, 33]] {
+        engine.play(Play::Song { from: 0.0 });
+        assert_eq!(pull(&mut engine, left.len(), blocks)[0], left);
+        engine.stop();
+        pull(&mut engine, 4_000, &[480]);
     }
 }
 

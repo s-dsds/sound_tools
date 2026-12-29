@@ -71,7 +71,8 @@ fn it_describes_itself_with_a_main_input_and_a_key() {
     let ports: Vec<_> = plugin.audio_inputs().iter().map(|p| (p.name.as_str(), p.channels, p.main)).collect();
     assert_eq!(ports, [("Input", 2, true), ("Key", 2, false)]);
     assert_eq!(plugin.audio_outputs().len(), 1);
-    assert!(plugin.note_inputs().is_empty());
+    let notes: Vec<_> = plugin.note_inputs().iter().map(|p| (p.name.as_str(), p.supports(NoteDialect::Clap), p.supports(NoteDialect::Midi))).collect();
+    assert_eq!((notes, plugin.note_outputs().len()), (vec![("Hits", true, true)], 0));
     assert_eq!(plugin.params().len(), COUNT);
     for (info, p) in plugin.params().iter().zip(&PARAMS) {
         assert_eq!((info.id, info.name.as_str()), (p.id, p.spec.name));
@@ -150,6 +151,30 @@ fn on_the_beat_it_follows_the_song_of_the_host_also_when_its_tempo_changes_insid
     let y = play(&mut processor, &x, None, &events, 512);
     let down: Vec<usize> = (late + 1..96_000).filter(|i| y[0][*i] == 0.0 && y[0][i - 1] > 0.0).map(|i| i - late).collect();
     assert_eq!(down, [24_000, 48_000, 66_000, 84_000]);
+}
+
+#[test]
+fn every_note_ducks_from_its_very_frame_without_a_key() {
+    let x = [vec![1.0; 48_000], vec![1.0; 48_000]];
+    let note = |key| NoteAddress { port: 0, channel: 0, key, id: -1 };
+    let (at, midi) = ([5000u32, 12_200, 19_400, 30_001], [0x93, 36, 1]);
+    let mut events: Vec<Event> = at[..3].iter().map(|at| Event::new(*at, EventKind::NoteOn { note: note(31), velocity: 0.01 })).collect();
+    // The ends of notes are no hits, in either tongue.
+    events.push(Event::new(24_000, EventKind::NoteOff { note: note(31), velocity: 0.0 }));
+    events.push(Event::new(25_000, EventKind::Midi { port: 0, data: [0x93, 36, 0] }));
+    events.push(Event::new(at[3], EventKind::Midi { port: 0, data: midi }));
+    let render = |trigger: f64, block: usize| {
+        let mut plugin = load();
+        let mut processor = plugin.activate(RATE, 512).unwrap();
+        let set = [(TRIGGER, trigger), (SPLIT_ON, 0.0), (LOW.back, 60.0)].map(|(i, v)| Event::param(0, id(i), v));
+        let all: Vec<Event> = set.into_iter().chain(events.iter().copied()).collect();
+        (play(&mut processor, &x, None, &all, block), plugin.latency() as usize)
+    };
+    let (whole, late) = render(3.0, 512);
+    let down: Vec<u32> = (late + 1..48_000).filter(|i| whole[0][*i] == 0.0 && whole[0][i - 1] > 0.0).map(|i| (i - late) as u32).collect();
+    assert_eq!(down, at);
+    assert!(render(3.0, 64).0 == whole && render(3.0, 37).0 == whole && render(3.0, 1).0 == whole);
+    assert!(render(0.0, 512).0[0][late..].iter().all(|v| *v == 1.0), "with Trigger on Key a note is nothing");
 }
 
 #[test]

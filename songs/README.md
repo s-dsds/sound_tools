@@ -129,18 +129,22 @@ go at another moment. The organ is played by its swell and its rotary speaker, n
 to the ride and keeps two and four with the foot. The tempo is drawn: it rises by some three beats a minute from the verse
 to the last chorus, pushes a little in every fill, and holds the last chord back by a hair.
 
-**Corner Table.** No samples, and no drive but a little in the guitars' small amps. Every player has patterns of his own, each bar is written out, and no two bars
-of drums are the same. Then the feel is laid over all of them with one seed for each section, so that the band drifts
-together: guitars and hands lean forward, bass and snare sit back. Two guitars share the sixteenths; where the one with the
-pedal plays a chord, the other only scratches. The horns call D, F, G, A and the bass and the kick call with them. It goes
-down to drums, hands and a slapped bass, climbs back into a tenor solo, and ends on the riff in unison, three times, and
-one short chord.
+**Corner Table.** No samples, and nothing is driven, not even the guitars' small amps. Every player has patterns of his own,
+each bar is written out, and no two bars of drums are the same. Then the same light swing and a feel are laid over all of
+them, with one seed for each section, so that the band drifts together: guitars and hands lean forward, bass and snare sit
+back. The bass has the one and is silent, or only a dead string, before most backbeats, so that the snare falls into a hole.
+The horns' riff is a rhythm first, two sixteenths, one, two sixteenths (D F, D, G A), then it slides back down over A flat;
+the chords that turn round have the same rhythm, and at the end the whole band plays it three times. Two guitars share the
+sixteenths: the left one is mostly dead strokes, the right one has a pedal that opens with the force of the stroke, and is
+moved by a drawn foot in the bridge. The tips of kick and snare go into a clean clipper, which costs less than a limiter.
 
-**Rooftop After Rain.** No samples and no singer: a trumpet, a tine piano and an alto saxophone take turns with the tune over
-ninth chords whose voices move by small steps. The chords are pushed before the bar and held over it, bar 30 borrows two
-from the minor key, and one bar on C sharp lifts the last chorus a semitone, where the bass is slapped. The big drums come
-from a gated plate: snare and toms have cables of their own into it, and a column in the patterns opens them for backbeats
-and fills alone, so that no leaking hi-hat holds the gate open. The end is slowed by hand.
+**Rooftop After Rain.** No samples and no singer: one trumpet has the singer's part from the verse to the end, and everybody
+else answers it, goes along under it or waits. The chorus sings its hook twice, climbs, and keeps its highest note for the last
+line. The ninth chords move by small steps; they are pushed before the bar and held over it, bars 30 and 46 borrow two from
+the minor key, and one bar on C sharp lifts the last chorus a semitone, where the bass is slapped, hands clap and a flute line
+runs against the tune. The big drums come from a gated plate that shuts just before the next eighth: snare and toms have
+cables of their own into it, turned down so far that the ghosts of the other drums stay under the gate's threshold. A
+column of the trumpet's breath opens its held notes. The end is slowed by hand.
 
 ## Building one
 
