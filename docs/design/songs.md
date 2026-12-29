@@ -76,5 +76,7 @@ The rules above hold for them too, but for the mix and the length, which goes up
 - **Clean by default.** No old-sampler effect, no colour on a bus or on the master, rooms from Space on sends. What
   drives is an instrument whose sound that is.
 - **The master is a Finish**, and the loudness to reach belongs to the style: the table is in Hum's guide to mixing
-  (`hum call guide '{"topic": "mixing"}'`). The two electronic songs are the loud ones.
+  (`hum call guide '{"topic": "mixing"}'`). The two electronic songs are the loud ones. Its three bands are off in all five
+  since the second pass: in three of the songs `measure` had read much new sound from them, [most of which is the
+  phase of the split](../../README.md#the-bands-of-finish).
 - **Played, not looped.** The three songs of a band have every bar written out; then `pattern_edit` lays the feel over it.

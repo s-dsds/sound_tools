@@ -180,6 +180,34 @@ it back. A note that comes early stands at the end of the row before, with a lar
 If that row is not free, the note stays where it is, and the answer says how many did.
 `hum call guide '{"topic": "pattern"}'` tells the rest.
 
+#### Patterns as text
+
+A script and an assistant write patterns as text with the tool `pattern_write`, and so can you with `hum call`. The grid looks as
+on the screen; `hits` and `line` are short forms for drums and for melodies and chords:
+
+```
+@pattern_write pattern=Verse rows=32
+hits Drums C-3  X.......X.......
+line Organ step=4  C-5+E-5+G-5*2 === . | D-5+F-5+A-5*3 ===
+line Bass step=4   D-3*1.5 ===*2.5 A-2*4
+```
+
+- **Lengths may be parts of a step.** `D-3*1.5` takes one and a half; the `===` behind it then comes in the middle of a step, as a
+  note off with a delay.
+- **A `===` in a line ends the whole chord that the same line began.** A line that *begins* with `===` knows no chord yet: it ends
+  the note of its own first column only, and the other notes of a chord from an earlier line or pattern sound on. So does a
+  line that begins with fewer notes than are held.
+- **`===+` ends the notes in its column and in all columns to its right** in the track. Put it at the head of such a line:
+  `line Organ at=10 step=4  ===+ . D-5+F-5+A-5*2`. `^^^+` cuts them, `~~~+` lets them fade, `-+` is another way to write `===+`, and
+  a length may follow: `===+*2`. The line then speaks for all those columns, and empties what stood in them between its
+  `at=` and `to=`. In the grid, write `===` into each column.
+- **`pattern_write` warns** of notes that such a line leaves sounding: in the same pattern it says which and until which row,
+  and for a chord of another pattern behind which one this would happen. It knows only chords whose notes were struck in one row.
+
+`pattern_read` gives the text back. One answer holds about 20,000 characters, which can be as few as 45 lines of a pattern with
+many columns. Where there is more, its last line says so and how to go on: `from_line=46`. Or ask for less, with `rows` and
+`columns`. `hum tools pattern_read` lists the arguments.
+
 ### Machines and cables (F4)
 
 Every machine is a box; the master is where the song ends. There are three kinds of cables: sound, notes and control. A
@@ -190,6 +218,10 @@ For a sound cable and for the master, "Level" in the panel says how loud it is: 
 LUFS; `all`, the loudness of everything since play began (or since you selected it, if that was later); `true peak`, the highest
 point of the wave since then in dB; `sides`, the share of the sound from 200 Hz to 8 kHz that differs left and right (0 % is mono).
 "all" is missing when the window was too busy to get every bit of the sound.
+
+A box with the mark `no cable` has an output that sounds and leads nowhere, while another output of the same machine has a cable: a
+pad of Pads, say, that was sent to an output of its own. The panel names the output. Drummer is left out, since its other
+outputs only repeat what is in the first one.
 
 | Key | |
 |---|---|
@@ -218,6 +250,37 @@ sample of one machine takes no notice of it.
 With the mouse: drag a box to move it, drag its edge to connect it, drag the arrow on a sound cable for its gain,
 double-click a box for the plugin's own window. While a plugin's window is in front, the note keys play that plugin, and
 F1 to F12, Ctrl+S, Ctrl+Z and Ctrl+Y work as in Hum's window.
+
+Some plugins are late: a limiter has to look ahead. Hum evens that out, so that all that is heard together stays together.
+Notes wait as well, those of a pattern and those that come over a cable, if the machine they lead to gets its sound late.
+
+#### One row of notes for a kick and the hole it needs
+
+A note hub passes its notes on to every machine it has a cable to. So one column can play a kick and, with the same notes, a
+Duck that takes the bass out of its way:
+
+```
+@song_set bpm=200
+@machine_add
+Hits type=note_hub
+Kick type=Stomp sound="Frenchcore Bounce" to="Master gain=-6dB"
+BassRoom type=Duck sound="Fast Hard Kick by Notes" to="Master gain=-8dB"
+Bass type=Growl sound="Clean Sub" to=BassRoom
+@cable_set
+Hits -> Kick notes
+Hits -> BassRoom notes
+@pattern_write pattern="Hard" rows=32
+hits Hits G-2 X...X...X...X... X.X.X.X.XXXXXXXX
+hits Bass G-1 X...............
+@sequence_write text="at b1 Hard"
+```
+
+Run as it stands, the bass is 34 to 60 dB down in the 12 ms after each of the sixteen kicks, against the same bass before the
+Duck. At the rows between the first, slow ones it is back to within 3 dB.
+
+This is the way for distorted kicks. A Duck can also listen to the kick itself (`Kick -> BassRoom:2` and a sound such as Neuro
+Bass), but there a long distorted tail hides the next kick; see [Duck](../README.md#the-plugins-made-along-with-hum). A second
+Duck for pads and leads needs only one more cable, `Hits -> MusicRoom notes`.
 
 ### Samples (F3)
 
@@ -263,9 +326,15 @@ right, the arrows turn with it: Ctrl+Shift+Left and Ctrl+Shift+Right make a clip
 
 A note that nothing ends goes on into the clip that follows at once on the same lane. There the first note or `===` in the
 column of its own machine ends it, or the first one in the column with the same number if that comes earlier. It ends with
-its clip if the next pattern has no column of its machine and nothing in the column with its number, or if no clip follows.
-Write `===` where a long note is to end; [`measure` and `render`](#hum-tools-hum-call) name notes that sound on for bars
-after their clip.
+its clip if no clip follows, if the next pattern has no column with that number (it has fewer tracks, say), or if
+nothing stands in that column and none is of its machine. Write `===` where a long note is to end.
+
+A pick-up that nobody ended is easy to miss, so `sequence_write`, [`measure` and `render`](#hum-tools-hum-call) name such notes,
+with machine, row and pattern: those that sound on for two bars or more after their clip, or for one if the next pattern has no
+column of their machine. They leave out drums, and samplers whose notes the song never ends. **They do not see** a note that
+hangs inside of its pattern, nor a shorter one after it, and name four places at most. A chord of which one note was let go and
+the rest not is mostly of that kind: `pattern_write` [warns of it](#patterns-as-text) when the text is written, and nothing does
+later.
 
 A click on the line of an envelope makes a point there, a point is moved by pulling it, and the right button on a point
 removes it. The line at the bottom says the value while the point is held.
@@ -338,7 +407,27 @@ line says where it is.
 
 The tool `render` can also write the parts of a mix: `stems=machines` gives a file for everything that goes into the
 master, `stems=buses` one for each cable into the first machine of the chain before the master, before its effects. Where
-several cables lead into the master, both give the same files.
+several cables lead into the master, both give the same files. The song is rendered once for the mix and once more for each file,
+so this takes long: ask for the bars you need with `from` and `to`.
+
+### A start in the middle
+
+What starts at bar 33 should have the notes that were struck in bar 32, and the echo of bar 31. So a render or a measurement of a
+part of the song begins earlier and leaves that out of the file. The argument `run_up` of `render` and `measure` says how much:
+
+| `run_up=` | |
+|---|---|
+| `short` | The usual one: 8 to 30 seconds before, from a bar where it cuts no held note in two if there is one. Good to some tenths of a decibel in a mix |
+| `whole` | From the start of the song: the same as that part of a render of all of it, and as slow |
+| `none` | It begins in silence: notes that began before, echoes and rooms are missing |
+
+What `short` cannot get right is all that runs freely: slow oscillators, a chorus, the chance in played strings and drums stand
+elsewhere than in the whole song. In six parts of three songs that made 0 to 0.4 LU. For many exact numbers of one song render
+it once and measure the file: `file=mix.wav` with `from` and `to`. `hum render --from` and the renders of the window take the
+short one.
+
+In the window there is no run-up: F7 and a jump while the song plays strike held notes again at once, but not those of drums and
+samplers.
 
 To record what one machine or cable gives, select it on the machine screen and press Ctrl+Shift+R; the same keys stop.
 Leaving Hum, a new song and opening another one end a recording as well: it is a sample of the song then, and the usual
@@ -363,7 +452,10 @@ hum call measure '{"from": "bar 17", "to": "bar 25", "without": ["Desk.Colour On
   back so quietly that it is hardly heard.
 - `without` renders the same bars again with the parameters you name at 0 or Off, and says how much new sound, distortion or
   noise, they add. The song is not changed. Here `Desk` is the name of a machine in your song. Chance in an instrument
-  counts as new sound too.
+  counts as new sound too, and so do a limiter that moves quickly and an effect that turns the phase, such as a split into bands.
+- With `from`, a [run-up](#a-start-in-the-middle) that is not heard is played first; the line `run-up` says from where.
+- **Warnings** come last, in words: a sound that is clipped or nearly mono, [a note that is held long after its
+  pattern](#arrangement-f11), an output that sounds and has no cable.
 
 The guide to mixing has a table of what these numbers should be for each style, how the machines are wired for a clean
 mix, and what to do when a number is off:
@@ -373,6 +465,12 @@ hum call guide '{"topic": "mixing"}'
 ```
 
 Its aims were measured and reckoned, not listened to.
+
+One thing was learned after its table was made. `without=["End.Bands On"]` reads -13 to -17 dB for the three bands of Finish on
+a whole mix, over the aim of -25, and still -14 to -15 when they do nothing: the split into bands turns the phase, and that counts as new sound.
+Ask `without=["End.Amount"]` instead; it leaves the split in both and says what the bands do. The five demo songs have no bands
+on the master. They end in the sound Only the Limiter with `"Clip On"=On`, in Clean and Open, or in Hard Dance with `"Bands
+On"=Off`. [More about the bands](../README.md#the-bands-of-finish).
 
 ## Assistants
 
@@ -417,7 +515,13 @@ hum call song_read --song songs/dub
 hum call song_set '{"bpm": 140}' --song songs/dub --save
 ```
 
-`hum call` leaves the song on disk as it is unless `--save` is there. Some answers have a picture; `--png FILE` keeps it.
+`hum call` leaves the song on disk as it is unless `--save` is there: `machine_set` or `pattern_write` without it answer as if all
+were done, and the change is gone when the command ends. A last line says so, which is easy to miss in a script. Two tools write by
+themselves: `render` its files, and `song_save`.
+
+Renders go into the folder `renders` of the song, or to a place below the song's folder. A path that leads elsewhere is refused,
+also for the `file` that `measure` listens to; `--renders DIR` names another folder, for both. `hum render -o` writes anywhere.
+Some answers have a picture; `--png FILE` keeps it.
 
 ### hum run
 
@@ -449,7 +553,7 @@ hum render songs/dub -o beat.wav --pattern Beat
 ```
 
 It prints how long the file is, how loud, and what is wrong with the sound. The end of the song gets four seconds more
-for what rings on; `--tail SECONDS` changes that. The same song gives the same file every time.
+for what rings on; `--tail SECONDS` changes that. With `--from` it has the short [run-up](#a-start-in-the-middle). The same song gives the same file every time.
 
 ### hum plugins
 
