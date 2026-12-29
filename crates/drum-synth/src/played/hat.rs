@@ -232,7 +232,9 @@ impl Hat {
 
     /// What the edges rubbing on each other and the air squeezed between them take per second where the foot is.
     fn held(&self) -> f32 {
-        60.0 * (1.0 - self.open() / 0.45).clamp(0.0, 1.0).powf(1.5)
+        let open = self.open();
+        // Further off they lean on each other less and less, and the clutch holds the upper one less tight.
+        95.0 * (1.0 - open / 0.45).clamp(0.0, 1.0).powf(1.5) + 8.0 * (1.0 - open).clamp(0.0, 1.0).powf(1.5)
     }
 
     /// The pushes between the two in the next frame, at the eight places.
