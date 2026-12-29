@@ -9,6 +9,7 @@ use crate::Workspace;
 use hum_song::{CableKind, Column, EnvTarget, ParamTarget, Song};
 use sample_ops::Sound;
 use serde_json::Value;
+use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 
 /// So much new sound in a band is heard as dirt where the music is meant to be clean, in dB. Believed, not listened to.
@@ -51,7 +52,7 @@ impl Without {
     /// The lines that say what the parameters add.
     pub fn compare(self, ws: &mut Workspace, listen: &Listen, with: &Sound) -> Result<Vec<String>, String> {
         let song = self.song;
-        let quiet = Listen { song, what: listen.what.clone(), note: None, keys: listen.keys.clone(), ..*listen };
+        let quiet = Listen { song, what: listen.what.clone(), note: None, keys: listen.keys.clone(), began: Cell::default(), lost: RefCell::default(), ..*listen };
         let without = quiet.sound(ws)?;
         let mut lines = vec![format!("without   {}", self.changes.join(", "))];
         let level = |sound: &Sound| {

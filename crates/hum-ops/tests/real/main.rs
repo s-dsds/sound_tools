@@ -11,5 +11,6 @@ mod glass;
 mod kick;
 mod mix;
 mod lead;
+mod middle;
 mod piano;
 mod sway;

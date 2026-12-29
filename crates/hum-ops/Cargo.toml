@@ -9,6 +9,7 @@ license.workspace = true
 [dependencies]
 hum-song = { path = "../hum-song" }
 hum-link = { path = "../hum-link" }
+hum-seq = { path = "../hum-seq" }
 sample-kit = { path = "../sample-kit", features = ["decode"] }
 layers-engine = { path = "../layers-engine" }
 sample-ops = { path = "../sample-ops" }
@@ -18,7 +19,6 @@ png = "0.18"
 
 [dev-dependencies]
 hum-engine = { path = "../hum-engine" }
-hum-seq = { path = "../hum-seq" }
 layers = { path = "../../plugins/layers" }
 pads = { path = "../../plugins/pads" }
 dubwise = { path = "../../plugins/dubwise" }
@@ -30,6 +30,7 @@ piano = { path = "../../plugins/piano" }
 finish = { path = "../../plugins/finish" }
 stomp = { path = "../../plugins/stomp" }
 strip = { path = "../../plugins/strip" }
+space = { path = "../../plugins/space" }
 sway = { path = "../../plugins/sway" }
 glass = { path = "../../plugins/glass" }
 
@@ -85,4 +86,8 @@ crate-type = ["cdylib"]
 
 [[example]]
 name = "real-glass"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "real-space"
 crate-type = ["cdylib"]

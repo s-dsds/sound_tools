@@ -10,11 +10,11 @@ use crate::deed::render::{new_sample, point_name, render_song, sound_of};
 use crate::deed::sampler;
 use crate::deed::sounds::put;
 use crate::measure::parts::{alone, cable_alone};
-use crate::measure::{words, Report};
+use crate::measure::{held_too_long, words, Report};
 use crate::pool::{self, fence};
 use crate::toolbox::{Effect, Reply, Tool};
 use crate::{RenderWhat, Workspace};
-use hum_link::Point;
+use hum_link::{Point, RunUp};
 use hum_song::{Cable, CableId, CableKind, Column, MachineId, Note, SampleId, Song};
 use sample_kit::wav::WavFormat;
 use sample_ops::slices::{at_grid, at_hits, find_hits, mark};
@@ -67,6 +67,10 @@ pub(super) fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String
     if looped && !args.has("tail") {
         listen.tail = 4.0;
     }
+    if looped {
+        // The tail that is laid over the start is what would come from before.
+        listen.run_up = RunUp::None;
+    }
     match args.text("to_sample")? {
         Some(name) => {
             if let Some(more) = ["file", "stems", "format"].into_iter().find(|more| args.has(more)) {
@@ -87,10 +91,10 @@ pub(super) fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String
 }
 
 /// The first lines of an answer: what was heard, and what is wrong with it.
-fn numbers(listen: &Listen, sound: &Sound) -> String {
+fn numbers(ws: &mut Workspace, listen: &Listen, sound: &Sound) -> String {
     let report = Report::of(sound);
     let mut lines = vec![listen.title()];
-    lines.extend(listen.note.clone());
+    lines.extend(listen.note.clone().into_iter().chain(listen.way_there()));
     if !report.is_silent() {
         lines.extend([report.loudness_line(), report.balance_line()]);
         lines.extend(report.tilt_line());
@@ -99,6 +103,10 @@ fn numbers(listen: &Listen, sound: &Sound) -> String {
     faults.extend(report.too_loud(&|seconds| listen.place(seconds)));
     if listen.tail > 0.0 {
         faults.extend(report.cut_off());
+    }
+    faults.extend(listen.lost_words());
+    if !listen.is_pattern() {
+        faults.extend(held_too_long(ws, &listen.song, (listen.from, listen.to), |_| true));
     }
     lines.extend(faults.iter().map(|fault| format!("warning: {fault}")));
     lines.join("\n")
@@ -133,7 +141,7 @@ fn sample(ws: &mut Workspace, listen: &Listen, args: &Args, name: &str, overwrit
     if looped {
         fold(&mut sound, listen.seconds());
     }
-    let numbers = numbers(listen, &sound);
+    let numbers = numbers(ws, listen, &sound);
     let peak = sound.channels.iter().flatten().fold(0.0f32, |peak, v| peak.max(v.abs()));
     if peak < 1e-5 {
         return Err(format!("{numbers}\nNo sample was made of silence. Do the notes reach the machine, and its sound the place you listen at?"));
@@ -247,7 +255,9 @@ fn file(ws: &mut Workspace, listen: &Listen, args: &Args, overwrite: bool, loope
                     true => listen.what.clone(),
                     false => RenderWhat::Range { from: listen.from, to: listen.to },
                 };
-                sound_of(ws.watched(|ws, watch| render_song(ws, small, &what, Point::Cable(*cable), listen.tail, None, watch))?)?
+                // As long before as the mix, so that they are its parts.
+                let run_up = listen.began.get().map_or(listen.run_up, RunUp::From);
+                sound_of(ws.watched(|ws, watch| render_song(ws, small, &what, Point::Cable(*cable), listen.tail, None, run_up, watch))?)?
             }
         };
         if looped {
@@ -260,7 +270,7 @@ fn file(ws: &mut Workspace, listen: &Listen, args: &Args, overwrite: bool, loope
         set.write(&path, &sound, format)?;
         match stem {
             None => {
-                about = numbers(listen, &sound);
+                about = numbers(ws, listen, &sound);
                 lines.push(format!("Wrote {} ({}).", path.display(), words::time(sound.duration())));
             }
             Some((_, name)) => {
@@ -360,7 +370,9 @@ pub(super) fn renders(ws: &mut Workspace) -> Result<PathBuf, String> {
     Ok(pool::renders_folder(&base))
 }
 
-/// Where a file of that name goes. Only the song's own folder and the folder for songs are written to.
+/// Where a file of that name goes. Only the song's own folder and the folder for renders are written to; `places.songs`
+/// stands for the first while the song has none. A script or a call never names another place: the person does, with
+/// `--renders`.
 pub(super) fn target(ws: &Workspace, renders: &Path, name: &str) -> Result<PathBuf, String> {
     fence::check_name(ws, name)?;
     let name = Path::new(name);
@@ -373,13 +385,15 @@ pub(super) fn target(ws: &Workspace, renders: &Path, name: &str) -> Result<PathB
     if !path.components().any(|part| part == Component::ParentDir) {
         fence::check_render(ws, renders, &path)?;
     }
-    let roots: Vec<PathBuf> = ws.file().and_then(Path::parent).map(Path::to_owned).into_iter().chain(ws.places.songs.clone()).chain([renders.to_owned()]).collect();
+    let home = ws.file().and_then(Path::parent).map(Path::to_owned).or_else(|| ws.places.songs.clone());
+    let roots: Vec<PathBuf> = home.into_iter().chain([renders.to_owned()]).collect();
     // Of a path that does not exist yet, the part that does decides, with links followed.
     let real = |path: &Path| path.ancestors().find_map(|path| path.canonicalize().ok());
     let folder = path.parent().unwrap_or(&path);
     let is_inside = |root: &PathBuf| path.starts_with(root) && real(folder).zip(real(root)).is_some_and(|(folder, root)| folder.starts_with(root));
     if path.components().any(|part| part == Component::ParentDir) || !roots.iter().any(is_inside) {
-        return Err(format!("Renders are written to {} or below the song's folder, not to \"{}\". A plain name like \"mix.wav\" is enough.", renders.display(), name.display()));
+        return Err(format!("Renders are written to {} or below the song's folder, not to \"{}\". A plain name like \"mix.wav\" is enough; \
+                            on the command line --renders FOLDER names another folder for them.", renders.display(), name.display()));
     }
     Ok(path)
 }

@@ -7,10 +7,11 @@ use crate::deed::render::{at_tempo, heard, only_solo, point_name, render_song, s
 use crate::measure::parts::{alone, reaches};
 use crate::measure::words::time;
 use crate::{RenderWhat, Workspace};
-use hum_link::Point;
+use hum_link::{Point, RunUp};
 use hum_song::{MachineId, Note, NoteCell, PatternId, Place, Song, TrackSpec, MAX_ROWS};
 use sample_ops::Sound;
 use serde_json::{json, Value};
+use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 
 /// Longest render, in seconds.
@@ -32,10 +33,15 @@ pub(super) struct Listen {
     pub note: Option<String>,
     /// The keys that are played by hand: the machine they are for, and in the song a pattern made for them.
     pub keys: Option<(MachineId, Vec<u8>)>,
+    /// How the song gets to `from`, and the beat at which it was begun for that, once it was heard.
+    pub run_up: RunUp,
+    pub began: Cell<Option<f64>>,
+    /// Outputs that sounded without a cable meanwhile, with their peaks.
+    pub lost: RefCell<Vec<(MachineId, u16, f32)>>,
 }
 
 /// The arguments that say what to listen to.
-pub(super) const ARGS: [&str; 7] = ["what", "from", "to", "at", "tail", "notes", "beats"];
+pub(super) const ARGS: [&str; 8] = ["what", "from", "to", "at", "tail", "notes", "beats", "run_up"];
 /// Rows in a beat of the pattern that is made for notes given by hand.
 const LPB: u8 = 8;
 
@@ -46,6 +52,7 @@ pub(super) fn properties() -> Value {
         "from": {"type": ["string", "number"], "description": format!("Start in the song: {place}")},
         "to": {"type": ["string", "number"], "description": "End, written the same way"},
         "at": {"type": "string", "description": "Listen here and not at the master: \"Bass\", \"Drums:Kick\" (an output) or \"Drums -> Room\" (a cable)"},
+        "run_up": {"type": "string", "enum": ["short", "whole", "none"], "default": "short", "description": "With from: what is played before it, unheard, so that held notes, echoes and rooms are there. short: some 8 to 30 seconds; whole: from the song's start, the same samples as in a render of all of it, slow; none: it begins in silence"},
         "tail": {"type": "number", "minimum": 0, "maximum": 60, "description": "Seconds more at the end, for echoes and rooms"},
         "notes": {"type": "array", "items": {"type": ["string", "integer"]}, "description": "Play only these keys at once on the machine that \"what\" names, whatever the patterns say: [\"C-4\", \"D#4\", \"G-4\"]"},
         "beats": {"type": "number", "description": "How long those notes are held (1)"}
@@ -58,6 +65,9 @@ impl Listen {
         let what = args.text("what")?.filter(|what| !what.is_empty()).unwrap_or("song");
         let mut point = args.text("at")?.map(|at| names::point(song, at)).transpose()?;
         if args.has("notes") {
+            if args.has("run_up") {
+                return Err("\"run_up\" is for a part of the song with \"from\"; \"notes\" are played by themselves.".to_owned());
+            }
             return Self::by_hand(song, what, point, args);
         }
         if args.has("beats") {
@@ -105,7 +115,12 @@ impl Listen {
         let point = point.unwrap_or(Point::Master);
         let notes: Vec<String> = note.into_iter().chain(only_solo(song, point)).collect();
         let note = (!notes.is_empty()).then(|| notes.join("\n"));
-        let listen = Self { song: played, what: render, point, from, to, tail, to_end, note, keys: None };
+        let run_up = match args.word("run_up", &["short", "whole", "none"])? {
+            Some("whole") => RunUp::From(0.0),
+            Some("none") => RunUp::None,
+            _ => RunUp::Short,
+        };
+        let listen = Self { song: played, what: render, point, from, to, tail, to_end, note, keys: None, run_up, began: Cell::default(), lost: RefCell::default() };
         let long = listen.seconds() + tail;
         if long > LONGEST {
             return Err(format!("That is {} long; {} are the most in one call. Give \"from\" and \"to\".", time(long), time(LONGEST)));
@@ -149,12 +164,41 @@ impl Listen {
         let (from, to) = (0.0, small.pattern(pattern).map_or(beats, |pattern| small.pattern_beats(pattern)));
         let tail = args.number_in("tail", 0.0, 60.0)?.unwrap_or(1.0);
         let what = RenderWhat::Pattern(pattern);
-        Ok(Self { song: Arc::new(small), what, point, from, to, tail, to_end: true, note: None, keys: Some((id, keys)) })
+        Ok(Self { song: Arc::new(small), what, point, from, to, tail, to_end: true, note: None, keys: Some((id, keys)), run_up: RunUp::None, began: Cell::default(), lost: RefCell::default() })
     }
 
     pub fn sound(&self, ws: &mut Workspace) -> Result<Sound, String> {
         let song = heard(&self.song, self.point)?;
-        sound_of(ws.watched(|ws, watch| render_song(ws, song, &self.what, self.point, self.tail, None, watch))?)
+        let rendered = ws.watched(|ws, watch| render_song(ws, song, &self.what, self.point, self.tail, None, self.run_up, watch))?;
+        self.began.set(Some(rendered.began));
+        self.lost.replace(rendered.leads_nowhere.clone());
+        sound_of(rendered)
+    }
+
+    /// A warning for each output whose sound went nowhere, though another one of its machine has a cable.
+    pub fn lost_words(&self) -> Vec<String> {
+        let words = |(machine, port, peak): &(MachineId, u16, f32)| {
+            let name = point_name(&self.song, Point::Machine { machine: *machine, port: *port });
+            format!(
+                "{name} sounds (peak {:.0} dB) and is not heard: no cable leads from this output, though others of the machine have one. \
+                 Give it one (cable_set), or send that sound to an output that has",
+                20.0 * peak.max(1e-6).log10()
+            )
+        };
+        self.lost.borrow().iter().map(words).collect()
+    }
+
+    /// What was done to get to a start in the middle of the song, once it was heard.
+    pub fn way_there(&self) -> Option<String> {
+        let began = self.began.get().filter(|_| !self.is_pattern() && self.from > 0.0)?;
+        let start = place(&self.song, self.from);
+        if began >= self.from {
+            let missing = "notes that began before it, echoes and rooms are missing";
+            return Some(format!("run-up    none: begun in silence at {start}, so {missing}"));
+        }
+        let (since, before) = (place(&self.song, began), time(self.song.seconds_between(began, self.from)));
+        let more = if began > 0.0 { "; what runs freely in an instrument (LFOs, chorus, chance) may stand elsewhere than in the whole song: run_up=whole has that right too" } else { ": as in a render of the whole song" };
+        Some(format!("run-up    played from {since} on, {before} before {start}, unheard, with held notes, echoes and rooms{more}"))
     }
 
     pub fn is_pattern(&self) -> bool {

@@ -754,6 +754,7 @@ dependencies = [
  "sample-kit",
  "sample-ops",
  "serde_json",
+ "space",
  "stomp",
  "strip",
  "sway",
