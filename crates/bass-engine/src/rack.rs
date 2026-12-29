@@ -217,6 +217,7 @@ impl Rack {
             ramp(fx, before, pump);
         }
         self.output.set(&OutputSettings { volume: m(master::VOLUME), width: m(master::WIDTH), clip: m(master::CLIP) });
+        self.output.set_middle(m(master::SPLIT_FREQ), self.splitting);
         let [l, r] = fx;
         self.output.process(l, r);
     }

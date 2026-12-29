@@ -9,6 +9,10 @@ mod dubstep;
 mod fx;
 mod jump;
 mod lead;
+mod modern;
+mod modern_growl;
+mod modern_melodic;
+mod modern_neuro;
 mod neuro;
 mod reese;
 mod sub;
@@ -19,6 +23,7 @@ use std::sync::LazyLock;
 static PATCHES: LazyLock<Vec<Patch>> = LazyLock::new(|| {
     let banks = [
         sub::all(), reese::all(), neuro::all(), jump::all(), dubstep::all(), brostep::all(), lead::all(), fx::all(),
+        modern_neuro::all(), modern_growl::all(), modern_melodic::all(),
     ];
     std::iter::once(Patch::init()).chain(banks.into_iter().flatten()).collect()
 });

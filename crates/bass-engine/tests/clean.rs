@@ -100,6 +100,24 @@ fn both_qualities_are_equally_loud() {
 }
 
 #[test]
+fn the_low_end_stands_in_the_middle_in_the_clean_quality() {
+    // Seven saws all over the place, torn, and pulled as wide as it goes.
+    let p = raw("saw_square").on(&["dist1", "squash"]).with("dist1_kind", 2.0).with("dist1_drive", 0.5).with("master_quality", 1.0);
+    let p = p.with("osc1_unison", 7.0).with("osc1_detune", 0.3).with("osc1_spread", 1.0).with("master_width", 1.0).with("master_clip", 0.25);
+    let p = p.with("sub_on", 1.0).with("master_split", 1.0).with("master_sub_only", 1.0).with("master_split_freq", 130.0);
+    let [l, r] = play(&p, &[(0, Do::On(29, 1.0))], 3.0);
+    let part = |sign: f32| spectrum(&l.iter().zip(&r).map(|(l, r)| 0.5 * (l + sign * r)).collect::<Vec<_>>());
+    let line = |hz: f64| (hz / SR * LINES as f64) as usize;
+    let ratio = |from: f64, to: f64| {
+        let of = |x: &[f64]| x[line(from)..line(to)].iter().sum::<f64>();
+        10.0 * (of(&part(-1.0)) / of(&part(1.0))).log10()
+    };
+    println!("sides against middle: {:.1} dB under 120 Hz, {:.1} over 300", ratio(20.0, 120.0), ratio(300.0, 20_000.0));
+    assert!(ratio(20.0, 120.0) < -60.0, "{}", ratio(20.0, 120.0));
+    assert!(ratio(300.0, 20_000.0) > -6.0);
+}
+
+#[test]
 fn the_size_of_the_blocks_changes_nothing_in_the_clean_quality() {
     let events = [(0, Do::On(29, 0.9)), (7000, Do::On(41, 0.7)), (12_345, Do::Off(41)), (20_000, Do::Off(29))];
     for sr in [44_100.0, 48_000.0, 96_000.0] {

@@ -3,7 +3,7 @@
 use crate::average::Push;
 use crate::climb::Climb;
 use crate::half::{Half, STEEP, STEEP_WIDTH};
-use crate::tools::{clamp, db, guard, out, peak_of, pieces, soft2, unit, Lin, Pair, Tail};
+use crate::tools::{clamp, db, guard, out, peak_of, pieces, soft2, unit, warp, Lin, Pair, Tail};
 use crate::OutputSettings;
 
 /// Seconds the limiter takes to let go.
@@ -35,6 +35,32 @@ fn hold(x: Pair, ceiling: f64) -> Pair {
     })
 }
 
+/// Takes the low end out of the difference of the sides: a Butterworth high-pass, 48 dB per octave.
+#[derive(Clone, Copy, Default)]
+struct Middle {
+    hz: f64,
+    g: f64,
+    share: f64,
+    s: [[f64; 2]; 4],
+}
+
+impl Middle {
+    /// 1 / Q of the four pairs of poles.
+    const DAMP: [f64; 4] = [1.961_570_560_806_461, 1.662_939_224_605_090, 1.111_140_466_039_205, 0.390_180_644_032_257];
+
+    #[inline(always)]
+    fn high(&mut self, x: f64) -> f64 {
+        let g = self.g;
+        Self::DAMP.iter().zip(&mut self.s).fold(x, |x, (k, s)| {
+            let high = (x - (k + g) * s[0] - s[1]) / (1.0 + g * (g + k));
+            let band = s[0] + g * high;
+            let low = s[1] + g * band;
+            *s = [band + g * high, low + g * band];
+            high
+        })
+    }
+}
+
 /// Width, volume, clip and safety limiter.
 pub struct Output {
     sr: f64,
@@ -47,6 +73,9 @@ pub struct Output {
     climb: Climb,
     push: Push,
     last: Pair,
+    /// Where nothing but the middle is heard, and what it is becoming.
+    middle: Middle,
+    middle_to: (f64, f64),
     /// Gain of the limiter.
     gain: f64,
     release: f64,
@@ -66,6 +95,8 @@ impl Output {
             climb: Climb::for_rate(sr, 4),
             push: Push::new(true),
             last: Pair::ZERO,
+            middle: Middle::default(),
+            middle_to: (0.0, 0.0),
             gain: 1.0,
             release: 1.0 - (-1.0 / (RELEASE * sr)).exp(),
             tail: Tail::new(),
@@ -82,6 +113,12 @@ impl Output {
             self.clean = clean;
             self.reset();
         }
+    }
+
+    /// In the clean quality, only the middle is left under `hz`; `share` fades that in and out.
+    /// It comes after the ceiling, which would make low differences out of high ones.
+    pub fn set_middle(&mut self, hz: f32, share: f32) {
+        self.middle_to = (f64::from(hz), f64::from(share));
     }
 
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32]) {
@@ -107,6 +144,13 @@ impl Output {
         let (mut volume, mut side) = (lin(|s| s.volume), lin(|s| s.side));
         let (mut drive, mut clip, mut makeup) = (lin(|s| s.drive), lin(|s| s.clip), lin(|s| s.makeup));
         let input = peak_of(l, r);
+        let (hz, share) = self.middle_to;
+        let middle = self.clean && (share > 0.0 || self.middle.share > 0.0);
+        let mut share = Lin::new(self.middle.share, share, n);
+        if middle && self.middle.hz != hz {
+            // Half an octave higher, so that what is just under `hz` goes too.
+            (self.middle.hz, self.middle.g) = (hz, warp(1.5 * hz, self.sr));
+        }
         for (l, r) in l.iter_mut().zip(r.iter_mut()) {
             let x = Pair::new(guard(*l), guard(*r));
             let half = (x - x.swapped()) * 0.5;
@@ -124,6 +168,13 @@ impl Output {
                 // The way down rounds what was cut flat, and it swings over the ceiling again.
                 y + (hold(y, makeup) - y) * clip
             };
+            let y = if middle {
+                let half = (y.0[0] - y.0[1]) * 0.5;
+                let less = (self.middle.high(half) - half) * share.next();
+                y + Pair([less, -less])
+            } else {
+                y
+            };
             let peak = y.0[0].abs().max(y.0[1].abs());
             // Down at once, up slowly: no look-ahead, so no delay, and never a peak too many.
             self.gain += (1.0 - self.gain) * self.release;
@@ -138,6 +189,13 @@ impl Output {
         self.down.flush();
         if self.clean {
             self.climb.flush();
+        }
+        if middle {
+            self.middle.share = self.middle_to.1;
+            if self.middle.share == 0.0 {
+                self.middle = Middle::default();
+            }
+            self.middle.s.iter_mut().flatten().filter(|s| s.abs() < 1e-15).for_each(|s| *s = 0.0);
         }
         self.tail.feed(input.max(peak_of(l, r)), n);
     }
@@ -162,6 +220,8 @@ impl Output {
         self.climb.reset();
         self.push = self.push.cleared();
         self.last = Pair::ZERO;
+        // From the start as far in as it is to be.
+        self.middle = Middle { share: self.middle_to.1, ..Middle::default() };
         self.up.reset();
         self.down.reset();
         self.gain = 1.0;

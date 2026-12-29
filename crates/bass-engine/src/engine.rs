@@ -12,6 +12,7 @@
 //!
 //! Nothing here allocates, locks or frees after [`Engine::new`].
 
+use crate::keys::Keys;
 use crate::lfo::{Clock, Time};
 use crate::matrix::{Knobs, Signals, Stage};
 use crate::params::{self, chaos, macros, master, seq, squash, voice as vp, wobble, Values, CHAOS, MACROS, MASTER, SEQ, SQUASH, VOICE, WOBBLE};
@@ -34,38 +35,6 @@ const WHEEL_TIME: f64 = 0.004;
 const SLEEP: f64 = 0.03;
 /// Fade of `all_off`.
 const OFF: f64 = 0.004;
-
-/// Keys that are down, the latest last.
-#[derive(Clone, Copy)]
-struct Keys {
-    list: [(u8, f32); 128],
-    len: usize,
-}
-
-impl Keys {
-    const NONE: Self = Self { list: [(0, 0.0); 128], len: 0 };
-    fn down(&self) -> &[(u8, f32)] {
-        &self.list[..self.len]
-    }
-    fn holds(&self, key: u8) -> bool {
-        self.down().iter().any(|k| k.0 == key)
-    }
-    fn press(&mut self, key: u8, velocity: f32) {
-        self.lift(key);
-        // Each key is in the list once and there are 128 of them, so there is always room.
-        self.list[self.len] = (key, velocity);
-        self.len += 1;
-    }
-    fn lift(&mut self, key: u8) -> bool {
-        let Some(i) = self.down().iter().position(|k| k.0 == key) else { return false };
-        self.list.copy_within(i + 1..self.len, i);
-        self.len -= 1;
-        true
-    }
-    fn last(&self) -> Option<(u8, f32)> {
-        self.down().last().copied()
-    }
-}
 
 pub struct Engine {
     /// Plain, unmodulated parameter values; write them at any time.
@@ -235,7 +204,7 @@ impl Engine {
             self.rate_keys.press(key, velocity);
             return;
         }
-        let first = self.keys.len == 0;
+        let first = self.keys.down().is_empty();
         if first {
             self.phrase = 0.0;
             self.clock.restart(self.next_step());

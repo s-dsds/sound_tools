@@ -224,11 +224,12 @@ mod tests {
         for i in 0..6000 {
             let steps: Vec<Pair> = (0..factor).map(|k| Pair::of((TAU * hz * (i * factor + k) as f64 / rate).sin())).collect();
             let y = down.down(&steps).0[0];
-            if i >= 2000 {
+            // Whole cycles of everything asked for below.
+            if i >= 1200 {
                 sum += y * y;
             }
         }
-        10.0 * (2.0 * sum / 4000.0).max(1e-20).log10()
+        10.0 * (2.0 * sum / 4800.0).max(1e-20).log10()
     }
 
     #[test]

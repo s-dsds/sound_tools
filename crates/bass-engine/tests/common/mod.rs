@@ -170,15 +170,12 @@ pub fn spectrum(x: &[f32]) -> Vec<f64> {
         }
         sum
     };
-    let beta = 18.0;
-    let mut lines: Vec<(f64, f64)> = x[x.len() - LINES..]
-        .iter()
-        .enumerate()
-        .map(|(i, v)| {
-            let edge = 2.0 * (i as f64 + 0.5) / LINES as f64 - 1.0;
-            (f64::from(*v) * bessel(beta * (1.0 - edge * edge).sqrt()) / bessel(beta), 0.0)
-        })
-        .collect();
+    static WINDOW: std::sync::OnceLock<Vec<f64>> = std::sync::OnceLock::new();
+    let window = WINDOW.get_or_init(|| {
+        let edge = |i: usize| 2.0 * (i as f64 + 0.5) / LINES as f64 - 1.0;
+        (0..LINES).map(|i| bessel(18.0 * (1.0 - edge(i) * edge(i)).sqrt()) / bessel(18.0)).collect()
+    });
+    let mut lines: Vec<(f64, f64)> = x[x.len() - LINES..].iter().zip(window).map(|(v, w)| (f64::from(*v) * w, 0.0)).collect();
     fft(&mut lines);
     lines[..LINES / 2].iter().map(|(re, im)| re * re + im * im).collect()
 }

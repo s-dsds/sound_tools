@@ -17,6 +17,7 @@ mod fade;
 pub mod file;
 mod filters;
 mod gen;
+mod keys;
 pub mod lanes;
 mod lfo;
 mod matrix;
