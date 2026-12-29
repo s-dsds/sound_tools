@@ -6,8 +6,9 @@
 //! engine itself.
 
 use crate::chord::{self, Chord};
-use crate::drive::{self, Drive};
+use crate::drive::{self, Clean, Drive};
 use crate::ensemble::Ensemble;
+use crate::finish::{Air, LowCut};
 use crate::half::Halver;
 use crate::osc::{self, SPAN};
 use crate::params::{self, on, Values, COUNT, LFOS, TABLE};
@@ -98,9 +99,12 @@ pub struct Engine {
     /// Frames of silence before the ensemble is done.
     tail: usize,
     drives: [Drive; 2],
+    cleans: [Clean; 2],
     halvers: [Halver; 2],
     dc: [DcBlocker; 2],
+    low_cut: LowCut,
     ensemble: Ensemble,
+    air: Air,
     gain: f32,
     gain_step: f32,
     peak: [f32; 2],
@@ -112,14 +116,16 @@ impl Engine {
         osc::prepare();
         let rate = if sample_rate.is_finite() { sample_rate.clamp(8000.0, 384_000.0) } else { 48_000.0 };
         let values = params::defaults();
+        // Twice the usual rates; the high ones have room enough of their own.
+        let over = if rate > 80_000.0 { 1 } else { 2 };
+        let fast = rate * over as f64;
         let mut engine = Self {
             rate,
-            // Twice the usual rates; the high ones have room enough of their own.
-            over: if rate > 80_000.0 { 1 } else { 2 },
+            over,
             values,
             live: values,
             moving: false,
-            voices: (0..SLOTS).map(|_| Voice::new()).collect(),
+            voices: (0..SLOTS).map(|_| Voice::new(fast)).collect(),
             order: 0,
             seed: 0x1234_5678,
             held: [Note::default(); HELD],
@@ -137,9 +143,12 @@ impl Engine {
             tick: 0,
             tail: 0,
             drives: Default::default(),
+            cleans: [Clean::new(fast), Clean::new(fast)],
             halvers: Default::default(),
             dc: [DcBlocker::new(8.0, rate); 2],
+            low_cut: LowCut::default(),
             ensemble: Ensemble::new(rate),
+            air: Air::default(),
             gain: 0.0,
             gain_step: 0.0,
             peak: [0.0; 2],
@@ -161,6 +170,8 @@ impl Engine {
         (self.pedal, self.wheel_bend, self.wheel, self.pressure) = (false, 0.0, 0.0, 0.0);
         (self.beat, self.since_beat, self.free, self.tick, self.tail) = (None, 0, [0.0; LFOS], 0, 0);
         self.drives = Default::default();
+        self.cleans.iter_mut().for_each(Clean::reset);
+        self.air.reset();
         self.halvers.iter_mut().for_each(Halver::reset);
         self.dc.iter_mut().for_each(DcBlocker::reset);
         self.ensemble.reset();
@@ -176,6 +187,7 @@ impl Engine {
         self.gain = self.volume();
         self.gain_step = 0.0;
         self.ensemble.settle(&self.live);
+        self.low_cut.settle(&self.live);
     }
 
     fn volume(&self) -> f32 {
@@ -474,8 +486,15 @@ impl Engine {
             let kind = drive::Kind::ALL[params::index(&live, params::DIST).min(3)];
             let rate = self.rate * self.over as f64;
             let c = drive::Setting::new(kind, live[params::DIST_DRIVE], live[params::DIST_TONE], live[params::DIST_MIX], rate);
-            self.drives[0].run(&c, &mut l[..steps]);
-            self.drives[1].run(&c, &mut r[..steps]);
+            let sides = [&mut l[..steps], &mut r[..steps]];
+            if params::index(&live, params::DIST_QUALITY) == 1 {
+                self.cleans.iter_mut().zip(sides).for_each(|(drive, x)| drive.run(&c, x));
+            } else {
+                self.cleans.iter_mut().for_each(Clean::reset);
+                self.drives.iter_mut().zip(sides).for_each(|(drive, x)| drive.run(&c, x));
+            }
+        } else {
+            self.cleans.iter_mut().for_each(Clean::reset);
         }
         for (side, (bus, clean), out) in [(0, (&l, &cl), &mut *left), (1, (&r, &cr), &mut *right)] {
             let halver = &mut self.halvers[side];
@@ -488,7 +507,9 @@ impl Engine {
                 *y = self.dc[side].tick(x);
             }
         }
+        self.low_cut.run(&live, self.rate, [&mut *left, &mut *right]);
         self.ensemble.run(&live, left, right);
+        self.air.run(&live, self.rate, [&mut *left, &mut *right]);
         for (l, r) in left.iter_mut().zip(right.iter_mut()) {
             self.gain += self.gain_step;
             *l *= self.gain;

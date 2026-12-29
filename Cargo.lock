@@ -729,6 +729,7 @@ dependencies = [
  "sample-ops",
  "serde_json",
  "stomp",
+ "sway",
 ]
 
 [[package]]
@@ -1627,6 +1628,28 @@ version = "0.1.0"
 dependencies = [
  "bass-engine",
  "drum-synth",
+ "dsp-kit",
+]
+
+[[package]]
+name = "sway"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-plugin",
+ "dsp-kit",
+ "plugin-host",
+ "plugin-kit",
+ "serde",
+ "serde_json",
+ "sway-engine",
+ "ui-kit",
+]
+
+[[package]]
+name = "sway-engine"
+version = "0.1.0"
+dependencies = [
  "dsp-kit",
 ]
 

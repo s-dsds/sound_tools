@@ -34,6 +34,17 @@ impl FineClip {
         0.25 * (std::mem::replace(&mut self.late, second) + second) + 0.5 * first
     }
 
+    /// The same for a curve of one's own, given with its integral.
+    #[inline]
+    pub fn average(&mut self, x: f64, bend: impl Fn(f64) -> f64, area: impl Fn(f64) -> f64) -> f64 {
+        let [_, a, b, c] = self.past;
+        self.past = [a, b, c, x];
+        let middle = (9.0 * (b + c) - a - x) / 16.0;
+        let first = self.clip.average(b, &bend, &area);
+        let second = self.clip.average(middle, &bend, &area);
+        0.25 * (std::mem::replace(&mut self.late, second) + second) + 0.5 * first
+    }
+
     pub fn reset(&mut self) {
         *self = Self::default();
     }
@@ -57,6 +68,16 @@ mod tests {
             }
             clip.reset();
             assert_eq!(clip.tick(curve, 0.0), 0.0);
+        }
+    }
+
+    #[test]
+    fn a_curve_of_ones_own_is_treated_like_the_known_ones() {
+        let (mut known, mut own) = (FineClip::default(), FineClip::default());
+        for i in 0..2000 {
+            let x = 4.0 * (0.21 * f64::from(i)).sin();
+            let (a, b) = (known.tick(Curve::Tube, x), own.average(x, |x| Curve::Tube.bend(x), |x| Curve::Tube.area(x)));
+            assert!((a - b).abs() < 1e-12, "{a} and {b}");
         }
     }
 
