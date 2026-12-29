@@ -1,7 +1,8 @@
 //! The window: one picture of the sound. On top what passes, with the equaliser's curve over it to be pulled
-//! into shape; below the compressor's curve with the level moving on it, the colour, the sides, and the past
-//! seconds under the limiter's ceiling. What has no place in a picture is a number to be dragged.
+//! into shape; below the compressor's curve with the level moving on it, the shape of a hit, the colour, the
+//! sides, and the past seconds under the limiter's ceiling. What has no place in a picture is a number to be dragged.
 
+mod blows;
 mod dynamics;
 mod ends;
 mod limit;
@@ -15,8 +16,8 @@ use strip_engine::spectrum::Spectrum;
 use strip_engine::{presets, Settings, Telemetry, Watch};
 use ui_kit::{Align, App, Color, Interaction, MenuItem, MouseCursor, Pos, Rect, Text, Ui};
 
-pub const WIDTH: f32 = 980.0;
-pub const HEIGHT: f32 = 640.0;
+pub const WIDTH: f32 = 1136.0;
+pub const HEIGHT: f32 = 668.0;
 
 const MARGIN: f32 = 12.0;
 const GAP: f32 = 8.0;
@@ -25,6 +26,7 @@ const ROW: f32 = 24.0;
 /// A colour for each section, the same wherever it shows.
 const TONE: Color = Color::hex(0xffb454);
 const SQUEEZE: Color = Color::hex(0x5cc8ff);
+const BLOWS: Color = Color::hex(0x7ddc8a);
 const WARM: Color = Color::hex(0xff7a3d);
 const SIDES: Color = Color::hex(0xb58cff);
 const LIMIT: Color = Color::hex(0xff5f7a);
@@ -35,6 +37,7 @@ struct Areas {
     header: Rect,
     tone: Rect,
     comp: Rect,
+    blows: Rect,
     colour: Rect,
     stereo: Rect,
     limit: Rect,
@@ -54,8 +57,8 @@ fn areas(bounds: Rect) -> Areas {
         low.take_left(GAP);
         r
     };
-    let (comp, colour, stereo) = (next(340.0), next(148.0), next(148.0));
-    Areas { header, tone: area, comp, colour, stereo, limit: low, hint }
+    let (comp, blows, colour, stereo) = (next(340.0), next(148.0), next(148.0), next(148.0));
+    Areas { header, tone: area, comp, blows, colour, stereo, limit: low, hint }
 }
 
 /// How a parameter without a picture is changed.
@@ -96,6 +99,7 @@ fn rest(index: usize) -> f32 {
 fn places(a: &Areas, band: usize) -> Vec<Place> {
     let mut all = tone::places(a.tone, band);
     all.extend(dynamics::places(a.comp));
+    all.extend(blows::places(a.blows));
     all.extend(ends::places(a.colour, a.stereo));
     all.extend(limit::places(a.limit));
     all
@@ -341,10 +345,11 @@ impl App for Editor {
         self.refresh();
         self.hint.clear();
         let a = areas(ui.bounds);
-        [a.comp, a.colour, a.stereo, a.limit].into_iter().for_each(|card| ui.panel(card));
+        [a.comp, a.blows, a.colour, a.stereo, a.limit].into_iter().for_each(|card| ui.panel(card));
         self.header(ui, a.header);
         self.tone(ui, a.tone);
         self.squeeze(ui, a.comp);
+        self.blows(ui, a.blows);
         self.warm(ui, a.colour);
         self.sides(ui, a.stereo);
         self.limiter(ui, a.limit);
@@ -369,6 +374,11 @@ pub fn band_point(settings: &Settings, band: usize) -> Pos {
 /// Where one pulls at the high-pass (0) or the low-pass (1).
 pub fn edge_point(settings: &Settings, edge: usize) -> Pos {
     tone::edge_at(whole_plot(), settings, edge)
+}
+
+/// Where the point of the tamer stands in the window.
+pub fn tamer_point(settings: &Settings) -> Pos {
+    tone::tamer_at(whole_plot(), settings)
 }
 
 /// Where the ceiling lies in the picture of the limiter.

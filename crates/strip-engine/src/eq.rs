@@ -1,5 +1,6 @@
-//! The equaliser: a shelf at each end and two bells between them.
+//! The equaliser: a shelf at each end and two bells between them, then the bell that moves by itself.
 
+use crate::dynbell::Tamer;
 use crate::filter::{quality, Coefs, Curve, Kind, Svf, FLAT};
 use crate::glide::{Fade, Glide};
 use crate::params::{Settings, EQ_ON, HIGH_FREQ, LOW_FREQ, MID1_FREQ, MID2_FREQ};
@@ -66,11 +67,18 @@ pub struct Eq {
     sample_rate: f64,
     fade: Fade,
     bands: [Band; 4],
+    /// Has a switch of its own, but goes where the equaliser goes.
+    tamer: Tamer,
 }
 
 impl Eq {
     pub fn new(sample_rate: f64) -> Self {
-        Self { sample_rate, fade: Fade::new(0, sample_rate), bands: std::array::from_fn(|_| Band::new(sample_rate)) }
+        Self {
+            sample_rate,
+            fade: Fade::new(0, sample_rate),
+            bands: std::array::from_fn(|_| Band::new(sample_rate)),
+            tamer: Tamer::new(sample_rate),
+        }
     }
 
     fn start(&mut self, s: &Settings) {
@@ -82,6 +90,7 @@ impl Eq {
     pub fn snap(&mut self, s: &Settings) {
         self.start(s);
         self.fade.snap(s.on(EQ_ON));
+        self.tamer.snap(s);
     }
 
     /// `here`: it may be heard; otherwise it goes, as if switched off.
@@ -94,15 +103,22 @@ impl Eq {
                 band.tick(&band_curve(s, i), self.sample_rate);
             }
         }
+        self.tamer.tick(s, here);
     }
 
     pub fn gone(&self) -> bool {
-        self.fade.gone()
+        self.fade.gone() && self.tamer.gone()
+    }
+
+    /// What the tamer does now, dB.
+    pub fn tamed(&self) -> f64 {
+        self.tamer.now()
     }
 
     pub fn run(&mut self, x: &mut [Frame], at: usize) {
         self.fade.blend(x, at, |x| {
             self.bands.iter_mut().filter(|b| !b.flat).for_each(|b| b.svf.run(x, at));
         });
+        self.tamer.run(x, at);
     }
 }

@@ -12,7 +12,7 @@ use ui_kit::{Align, MouseCursor, Pos, Rect, Text, Ui};
 
 const GAP: f32 = 10.0;
 /// Most rows of cards: with more kits they become narrower, not lower.
-const ROWS: usize = 3;
+const ROWS: usize = 5;
 
 /// A ready-made kit and the document it makes.
 pub struct Offer {
@@ -63,45 +63,44 @@ impl Editor {
         let room = inner.take_bottom(58.0);
         inner.take_bottom(14.0);
         let count = self.offers.len();
+        // Two kits may have the same drums and differ only in their bus: then the name says which.
+        let same = |named: bool| self.offers.iter().position(|o| o.doc.pads == self.doc.pads && (!named || o.doc.kit_name == self.doc.kit_name));
+        let loaded = same(true).or_else(|| same(false));
         for n in 0..count {
-            self.kit_card(ui, card(inner, n, count), n);
+            self.kit_card(ui, card(inner, n, count), n, loaded == Some(n));
         }
         self.room_kind(ui, room);
     }
 
-    fn kit_card(&mut self, ui: &mut Ui, rect: Rect, n: usize) {
+    fn kit_card(&mut self, ui: &mut Ui, rect: Rect, n: usize, current: bool) {
         let t = ui.theme;
         let id = Ui::id_n(Ui::id("ready-kit"), n);
         let it = ui.interact(id, rect);
         let offer = &self.offers[n];
-        let current = self.doc.pads == offer.doc.pads;
         ui.p.rrect(rect, t.radius + 2.0, if it.hovered || it.held { t.control_hover } else { t.control });
         if current {
             ui.p.rrect_stroke(rect, t.radius + 2.0, 1.5, t.accent);
         }
-        let mut inner = rect.inset_xy(14.0, 11.0);
-        let mut title = inner.take_top(20.0);
+        let mut inner = rect.inset_xy(11.0, 7.0);
+        let mut title = inner.take_top(18.0);
         if current {
             ui.p.text_in(title.take_right(54.0), "loaded", Text::new(t.font_small, t.accent).align(Align::Right));
         }
         ui.p.text_in(title, offer.ready.name, Text::new(t.font_large, t.text).bold());
-        inner.take_top(4.0);
-        let foot = inner.take_bottom(14.0);
-        ui.p.text_in(foot, &bus_words(&offer.ready), Text::new(t.font_small - 1.0, t.text_faint));
-        inner.take_bottom(5.0);
+        inner.take_top(2.0);
 
         // Its drums, in the order of the pads.
-        let row = inner.take_bottom(24.0);
+        let row = inner.take_bottom(18.0);
         let step = row.w / BANK_PADS as f32;
         for (i, pad) in offer.ready.kit.pads[..BANK_PADS].iter().enumerate() {
             let Some(pads_engine::Source::Synth(sound)) = pad.layers[0].as_ref().map(|l| &l.source) else { continue };
             let c = Pos::new(row.x + (i as f32 + 0.5) * step, row.center().y);
-            drum_glyph(&mut ui.p, c, 17.0, sound.model, model_color(sound.model));
+            drum_glyph(&mut ui.p, c, 12.0, sound.model, model_color(sound.model));
         }
         let style = Text::new(t.font_small, t.text_dim);
-        let lines = wrap_with(offer.ready.about, inner.w, 3, |s| ui.p.text_width(s, style));
+        let lines = wrap_with(offer.ready.about, inner.w, 2, |s| ui.p.text_width(s, style));
         for line in lines {
-            let row = inner.take_top(15.0);
+            let row = inner.take_top(14.0);
             ui.p.text(Pos::new(row.x, row.center().y), &line, style);
         }
         if it.hovered {
@@ -112,7 +111,10 @@ impl Editor {
             let text = format!("{} (Undo brings back the kit before)", offer.ready.name);
             self.notify(text, false);
         }
-        self.hover(ui, rect, "Takes this kit, with its room, glue and grit; one Undo brings back all of what was there. Then play it on the pads.");
+        if self.hovering(ui, rect) {
+            let ready = &self.offers[n].ready;
+            self.hint = format!("{}  {}. One Undo brings back all of what was there.", ready.about, bus_words(ready));
+        }
     }
 
     /// The two rooms, one of which the kit stands in.

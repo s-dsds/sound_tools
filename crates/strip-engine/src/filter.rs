@@ -78,6 +78,12 @@ impl Coefs {
         Self { a: [a1, g * a1, g * g * a1], m }
     }
 
+    /// The band around `freq` alone, its middle at its own level.
+    pub fn band(freq: f64, q: f64, sample_rate: f64) -> Self {
+        let bell = Self::new(&Curve { kind: Kind::Bell, freq, q, gain: 0.0 }, sample_rate);
+        Self { m: [0.0, 1.0 / q.clamp(0.05, 100.0), 0.0], ..bell }
+    }
+
     fn towards(&self, to: &Self, t: f64) -> Self {
         let lerp = |a: [f64; 3], b: [f64; 3]| std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t);
         Self { a: lerp(self.a, to.a), m: lerp(self.m, to.m) }

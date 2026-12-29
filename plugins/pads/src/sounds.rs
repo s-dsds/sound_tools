@@ -39,8 +39,9 @@ impl Sounds for MainThread<'_> {
     /// The kit whose pads these are, as in the window; and if they were edited, the one that it is still called after.
     fn current(&self) -> Option<usize> {
         let doc = self.shared.core.doc();
-        let same = KITS.iter().position(|(_, kit)| kit.pads == doc.pads);
-        same.or_else(|| KITS.iter().position(|(_, kit)| kit.kit_name == doc.kit_name))
+        // Two kits may have the same drums and differ only in their bus: then the name says which.
+        let same = |named: bool| KITS.iter().position(|(_, kit)| kit.pads == doc.pads && (!named || kit.kit_name == doc.kit_name));
+        same(true).or_else(|| same(false)).or_else(|| KITS.iter().position(|(_, kit)| kit.kit_name == doc.kit_name))
     }
 
     /// Also if it is the current one: then its room and bus are put back, and nothing changes if they stand as they did.

@@ -6,6 +6,8 @@
 //!
 //! The club kits come finished: every drum has its density already, so nothing here adds any. No room, no
 //! glue, no grit, no clip: the kit is the sum of its pads and nothing else.
+//!
+//! The clean kits are played kits with everything that adds something to the drums taken off the bus.
 
 use crate::engine::Controls;
 use crate::kit::{Kit, Layer, Pad, Source, BANK_PADS};
@@ -227,6 +229,50 @@ const FRONT: Places = [
     (0.15, 0.3),   // ride
 ];
 
+/// A played kit without the dirt on its bus: the same drums at the same levels and places.
+struct Clean {
+    name: &'static str,
+    about: &'static str,
+    of: &'static str,
+    /// Its room, where that of the dirty one is too much without the tape over it.
+    room: Option<f32>,
+}
+
+const WASHED: [Clean; 4] = [
+    Clean {
+        name: "Dry Seventies Clean",
+        about: "Dry Seventies without the tape and with hardly any glue: every stroke as it was struck.",
+        of: "Dry Seventies",
+        room: None,
+    },
+    Clean {
+        name: "Break Room Clean",
+        about: "Break Room without tape and clipping, the walls further off: the big drums as they are.",
+        of: "Break Room",
+        room: Some(0.35),
+    },
+    Clean {
+        name: "Two-Tone Clean",
+        about: "Two-Tone without the tape: tight, bright and open, nothing rounded off.",
+        of: "Two-Tone",
+        room: None,
+    },
+    Clean {
+        name: "One Drop Clean",
+        about: "One Drop without the tape: the deep kick and the rim, with air around them.",
+        of: "One Drop",
+        room: None,
+    },
+];
+
+impl Clean {
+    fn build(&self) -> Option<ReadyKit> {
+        let ready = PLAYED.iter().find(|s| s.of == self.of)?.build()?;
+        let bus = BusSettings { room: self.room.unwrap_or(ready.bus.room), glue: 0.1, grit: 0.0, clip: 0.0, ..ready.bus };
+        Some(ReadyKit { name: self.name, about: self.about, bus, ..ready })
+    }
+}
+
 impl Club {
     fn build(&self) -> Option<ReadyKit> {
         let mut ready = self.setup.build()?;
@@ -266,17 +312,19 @@ impl Setup {
     }
 }
 
-/// Every ready-made kit: the default first, *Synthetic* after the played ones, then the club kits. Projects
-/// and hosts may count on the order: it grows only at its end. Built on each call; not for the audio
-/// thread.
+/// Every ready-made kit: the default first, *Synthetic* after the played ones, then the club kits, then the
+/// clean ones. Projects and hosts may count on the order: it grows only at its end. Built on each call; not for
+/// the audio thread.
 pub fn kits() -> Vec<ReadyKit> {
-    PLAYED.iter().chain([&SYNTHETIC]).filter_map(Setup::build).chain(CLUB.iter().filter_map(Club::build)).collect()
+    let first = PLAYED.iter().chain([&SYNTHETIC]).filter_map(Setup::build);
+    first.chain(CLUB.iter().filter_map(Club::build)).chain(WASHED.iter().filter_map(Clean::build)).collect()
 }
 
 /// The ready-made kit of this name.
 pub fn kit_named(name: &str) -> Option<ReadyKit> {
     let club = || CLUB.iter().find(|c| c.setup.of == name)?.build();
-    PLAYED.iter().chain([&SYNTHETIC]).find(|s| s.of == name).and_then(Setup::build).or_else(club)
+    let clean = || WASHED.iter().find(|c| c.name == name)?.build();
+    PLAYED.iter().chain([&SYNTHETIC]).find(|s| s.of == name).and_then(Setup::build).or_else(club).or_else(clean)
 }
 
 /// The kit a new instance starts with: the first of [`kits`].
@@ -304,7 +352,7 @@ mod tests {
     fn every_kit_of_the_drum_synth_is_here_the_default_first() {
         let here = kits();
         let there = drum_synth::kits();
-        assert_eq!(here.len(), there.len());
+        assert_eq!(here.len(), there.len() + WASHED.len(), "and the clean ones after them");
         assert_eq!(here[0].name, there[0].name);
         assert!(here.iter().zip(there).all(|(a, b)| a.name == b.name), "in the same order");
         for k in there {
@@ -317,6 +365,20 @@ mod tests {
         }
         assert_eq!(here[0].kit, factory_kit());
         assert_eq!(kit_named("nothing"), None);
+        assert!(here.iter().all(|k| kit_named(k.name).as_ref() == Some(k)));
+    }
+
+    #[test]
+    fn a_clean_kit_is_the_old_one_without_dirt_on_its_bus() {
+        for c in &WASHED {
+            let (clean, old) = (kit_named(c.name).unwrap(), kit_named(c.of).unwrap());
+            assert_eq!((clean.kit, clean.pads), (old.kit, old.pads), "{}", c.name);
+            assert_eq!((clean.bus.grit, clean.bus.clip, clean.bus.glue), (0.0, 0.0, 0.1), "{}", c.name);
+            assert_eq!(clean.bus.room, c.room.unwrap_or(old.bus.room), "{}", c.name);
+            assert_eq!(BusSettings { room: old.bus.room, glue: old.bus.glue, grit: old.bus.grit, clip: old.bus.clip, ..clean.bus }, old.bus);
+        }
+        let last: Vec<_> = kits().iter().map(|k| k.name).skip(9).collect();
+        assert_eq!(last, ["Dry Seventies Clean", "Break Room Clean", "Two-Tone Clean", "One Drop Clean"]);
     }
 
     #[test]
