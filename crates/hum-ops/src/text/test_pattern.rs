@@ -230,6 +230,119 @@ fn chords_take_columns_side_by_side_and_leave_no_voice_hanging() {
     assert_eq!(hits(&song, id, 0, 2), "00:G-5:50 04:===:..");
 }
 
+/// Rows in which each column of a track has a note-off.
+fn offs(song: &Song, id: PatternId, track: usize) -> Vec<Vec<usize>> {
+    let columns = song.pattern(id).unwrap().tracks[track].columns.len();
+    let of = |column| notes(song, id, track, column).into_iter().filter(|(_, cell)| cell.note == Note::Off).map(|(row, _)| row).collect();
+    (0..columns).map(of).collect()
+}
+
+#[test]
+fn a_plus_behind_a_note_off_releases_a_chord_that_an_earlier_line_began() {
+    let (mut song, id) = song();
+    let written = put(&mut song, id, "line Bass to=4 once C-5+E-5+G-5\nline Bass at=4 to=8 once ===+ . D-5 .", Mode::Merge).unwrap();
+    assert_eq!(offs(&song, id, 0), [vec![4], vec![4], vec![4]]);
+    assert_eq!(written.warnings, Vec::<String>::new());
+    // Without it a line speaks for its own column.
+    put(&mut song, id, "line Bass to=4 once C-5+E-5+G-5\nline Bass at=4 to=8 once === . D-5 .", Mode::Replace).unwrap();
+    assert_eq!(offs(&song, id, 0)[0], [4]);
+}
+
+#[test]
+fn a_plus_behind_a_note_off_reaches_columns_that_come_later_in_the_text() {
+    let (mut song, id) = song();
+    // The chord to be released is in the pattern before; here its columns are made by the second line.
+    put(&mut song, id, "line Bass to=8 once . . ===+\nline Bass at=8 once C-5+E-5+G-5 . . ===", Mode::Merge).unwrap();
+    assert_eq!(offs(&song, id, 0), [vec![2, 11], vec![2, 11], vec![2, 11]]);
+    // What the text says itself in such a column stays.
+    let (mut song, id) = self::song();
+    put(&mut song, id, "line Bass to=8 once ===+\nline Bass:2 once F-5", Mode::Merge).unwrap();
+    assert_eq!(hits(&song, id, 0, 1), "00:F-5:..");
+}
+
+#[test]
+fn a_plus_works_behind_every_sign_that_ends_a_note_and_with_a_length() {
+    let (mut song, id) = song();
+    put(&mut song, id, "line Bass once C-5+E-5 . ^^^+*2 C-5+E-5 ~~~+ -+", Mode::Merge).unwrap();
+    for column in 0..2 {
+        let ends: Vec<_> = notes(&song, id, 0, column).into_iter().filter(|(_, cell)| !matches!(cell.note, Note::Key(_))).collect();
+        assert_eq!(ends.iter().map(|(row, cell)| (*row, cell.note)).collect::<Vec<_>>(), [(2, Note::Cut), (5, Note::Fade), (6, Note::Off)]);
+    }
+}
+
+#[test]
+fn a_note_off_comes_later_than_its_row_when_lengths_are_parts_of_a_step() {
+    let (mut song, id) = song();
+    put(&mut song, id, "line Bass once C-5+E-5*1.5 ===*2.5 D-5 .*.25 ===", Mode::Merge).unwrap();
+    let ends = |column| notes(&song, id, 0, column).into_iter().filter(|(_, cell)| cell.note == Note::Off).map(|(row, cell)| (row, cell.delay)).collect::<Vec<_>>();
+    assert_eq!((ends(0), ends(1)), (vec![(1, 128), (5, 64)], vec![(1, 128)]));
+}
+
+#[test]
+fn a_line_that_begins_with_a_note_off_and_leaves_notes_of_the_chord_sounding_is_told_so() {
+    let warnings = |text: &str| {
+        let (mut song, id) = song();
+        put(&mut song, id, text, Mode::Merge).unwrap().warnings
+    };
+    let told = warnings("line Bass once . . C-5+E-5+G-5 .\nline Bass at=4 to=8 once ===\nline Bass at=8 once F-5+A-5");
+    assert_eq!(told.len(), 1, "{told:?}");
+    for wanted in ["line Bass", "row 04", "Bass:2 E-5 to row 08", "Bass:3 G-5 to the end of the pattern", "===+"] {
+        assert!(told[0].contains(wanted), "{wanted}: {told:?}");
+    }
+    for silent in [
+        // All are released, by the line itself or by others.
+        "line Bass once C-5+E-5+G-5 . . === ",
+        "line Bass to=4 once C-5+E-5\nline Bass at=4 once ===+",
+        "line Bass to=4 once C-5+E-5\nline Bass at=4 once ===\nline Bass:2 at=4 once ===",
+        // A new chord takes the place of the old one.
+        "line Bass to=4 once C-5+E-5\nline Bass at=4 once D-5+F-5 . ===",
+        // Two voices with a line for each: the second is held on purpose.
+        "line Bass to=4 once C-5 . . .\nline Bass:2 once E-5 . . . . . . . ===\nline Bass at=4 once === . D-5",
+        // A long note in the second column that began before the first one did.
+        "row: Bass | Bass:2\n00: | C-3\n02: E-5\nline Bass at=4 once ===",
+        // Each cell of a grid speaks for one column.
+        "row: Bass | Bass:2\n00: C-5 | E-5\n04: ===",
+    ] {
+        assert_eq!(warnings(silent), Vec::<String>::new(), "{silent}");
+    }
+}
+
+#[test]
+fn a_line_that_begins_with_fewer_notes_than_the_chord_before_it_is_told_so() {
+    let warnings = |text: &str| {
+        let (mut song, id) = song();
+        put(&mut song, id, text, Mode::Merge).unwrap().warnings
+    };
+    let told = warnings("line Bass to=4 once C-5+E-5+G-5\nline Bass at=4 once D-5 . ===");
+    assert_eq!(told.len(), 1, "{told:?}");
+    for wanted in ["row 04 with fewer notes", "Bass:2 E-5 to the end", "Bass:3 G-5", "Put a ===+ before it"] {
+        assert!(told[0].contains(wanted), "{wanted}: {told:?}");
+    }
+    for silent in ["line Bass to=4 once C-5+E-5 . ===\nline Bass at=4 once D-5", "line Bass to=4 once C-5\nline Bass at=4 once D-5+F-5"] {
+        assert_eq!(warnings(silent), Vec::<String>::new(), "{silent}");
+    }
+}
+
+#[test]
+fn a_note_off_at_the_beginning_is_told_of_a_chord_that_another_pattern_leaves_open() {
+    let (mut song, id) = song();
+    put(&mut song, id, "line Bass once C-5+E-5+G-5", Mode::Merge).unwrap();
+    let next = song.add_pattern("Next", 16, &[]).unwrap();
+    let text = "line Bass to=8 once ===\nline Bass at=8 once C-5+E-5+G-5 . ===";
+    let told = put(&mut song, next, text, Mode::Merge).unwrap().warnings;
+    assert_eq!(told.len(), 1, "{told:?}");
+    for wanted in ["row 00", "Beat", "Bass:2 and Bass:3", "===+"] {
+        assert!(told[0].contains(wanted), "{wanted}: {told:?}");
+    }
+    assert_eq!(put(&mut song, next, &text.replacen("===", "===+", 1), Mode::Replace).unwrap().warnings, Vec::<String>::new());
+    // In a pattern without those columns the sequencer ends the notes with their clip.
+    let alone = song.add_pattern("Alone", 16, &[]).unwrap();
+    assert_eq!(put(&mut song, alone, "line Bass once ===", Mode::Merge).unwrap().warnings, Vec::<String>::new());
+    // Where every chord is ended there is nothing to say.
+    put(&mut song, id, "line Bass once C-5+E-5+G-5 . ===", Mode::Merge).unwrap();
+    assert_eq!(put(&mut song, next, text, Mode::Replace).unwrap().warnings, Vec::<String>::new());
+}
+
 #[test]
 fn a_line_can_hold_values_and_a_value_is_hex_or_words() {
     let mut song = worded();

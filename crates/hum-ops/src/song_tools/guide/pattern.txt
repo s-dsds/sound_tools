@@ -79,11 +79,17 @@ line COLUMN [settings] WORDS. A word for every step, again until the pattern end
   D-3         a note             D-3*3   it takes three steps             .     nothing: what sounds goes on
   D-3 x4      four times, a step each (D-3*2 x4: four times two steps)
   D-3/60/G20  volume, effects    D-4+F-4+A-4   a chord, in this column and those to its right
-  ===         note off           ^^^     cut
+  ===         note off           ^^^     cut           ===+   note off in this column and in all to its right
   vol=60      for notes without a volume       gate=1   releases every note after 1 row (short, dry)       ins=02
 For a column of values the words are values, with ~ to glide.
 A line stands on one line of text and begins again at its end: bars below each other are line Bass at=00 to=10 ..., then
-line Bass at=10 to=20 ... One === releases a whole chord. A value stays until the next one, in later patterns too.
+line Bass at=10 to=20 ... A value stays until the next one, in later patterns too.
+One === releases the whole chord that the same line began. A line that BEGINS with === ends the note of its own column alone;
+the upper notes of a chord from an earlier line or pattern sound on. Begin with ===+ there, and it ends them all:
+  line Organ at=10 to=20 step=2  ===+ . . C-5+E-5+G-5 ===        (the line then speaks for all the columns to its right)
+A line that begins with fewer notes than are held ends only the columns it writes: put a ===+ before it. pattern_write
+warns of both where it can see the chord: in the same pattern, or at the end of another one that is written already.
+Lengths may be parts of a step: D-3*1.5 ===*.5 lets go half a step after the row (a delay; in the grid: === .. .. .. 80).
 
 slices Break step=2          1 2 3 4 | 1 1 7/60 8*2       the same with the slices of a sampler by their numbers
 

@@ -4,6 +4,7 @@
 //!   `1` to `9` are tenths, `.` is nothing, `-` ends the note, `^` cuts it. `R=D-3/60/Q82` gives a letter a meaning.
 //! * `line Bass step=2  D-3*3 F-3/60 . ===`: a melody, or values: one word for every `step` rows, `*3` for one that
 //!   lasts three steps, `x3` behind one that is played three times, `C-5+E-5+G-5` for a chord in columns side by side.
+//!   `===` ends the chord that the line itself began; `===+` ends whatever sounds in its column and all to its right.
 //!
 //! * `slices Break step=2  1 2 3 4 1*2 16/60`: a melody whose notes are the slices of a sampler by their numbers.
 //!
@@ -34,6 +35,26 @@ pub struct Strokes {
     /// The columns, with the rows that the line speaks for.
     pub places: Vec<(At, Range<u32>)>,
     pub cells: Vec<(At, u32, Stroke)>,
+    /// The first column of a melody, with what the text may yet do or say about its note-offs.
+    pub ends: Option<(At, Ends)>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum First {
+    Notes,
+    Off,
+}
+
+/// The beginning and the note-offs of a melody that concern columns which it does not write itself.
+#[derive(Clone, Debug, Default)]
+pub struct Ends {
+    /// How many columns it writes.
+    pub width: usize,
+    /// Those with a `+`, for columns that lines after this one make.
+    pub all: Vec<(u32, NoteCell)>,
+    /// The row of its first word, if that is a note, a chord or a note-off without `+`: it speaks for as many columns as it
+    /// has notes, and what an earlier line holds in others sounds on.
+    pub first: Option<(u32, First)>,
 }
 
 /// More than this is no rhythm but a mistake.
@@ -239,7 +260,7 @@ fn read_hits(columns: &mut Columns, name: &str, body: &[&str], settings: &Settin
     }
     let length = events.len() as f64;
     let at = columns.find(name, &[])?;
-    let mut strokes = Strokes { places: vec![(at, settings.rows.clone())], cells: Vec::new() };
+    let mut strokes = Strokes { places: vec![(at, settings.rows.clone())], ..Strokes::default() };
     place(&events, length, settings, |row, delay, cell| {
         strokes.cells.extend(cell.map(|cell| (at, row, Stroke::Note(NoteCell { delay, ..cell }))));
         cell.is_some()
@@ -311,7 +332,8 @@ fn steps<'a>(body: &[&'a str]) -> Result<Vec<&'a str>, String> {
 /// What a word of a melody does.
 enum Tone {
     Hold,
-    Stop(Note),
+    /// With `+`: in all columns to the right too.
+    Stop(Note, bool),
     /// The notes with what they have in common.
     Chord(Vec<Note>, NoteCell),
 }
@@ -321,14 +343,18 @@ fn read_tone(word: &str) -> Result<Tone, String> {
     if only('.') || only('_') {
         return Ok(Tone::Hold);
     }
-    if only('-') {
-        return Ok(Tone::Stop(Note::Off));
+    let (end, is_all) = word.strip_suffix('+').map_or((word, false), |end| (end, true));
+    if !end.is_empty() && end.chars().all(|c| c == '-') {
+        return Ok(Tone::Stop(Note::Off, is_all));
+    }
+    if let (true, Ok(note @ (Note::Off | Note::Cut | Note::Fade))) = (is_all, end.parse()) {
+        return Ok(Tone::Stop(note, true));
     }
     let (notes, rest) = word.split_once('/').unwrap_or((word, ""));
     let notes = notes.trim_start_matches('[').trim_end_matches(']').split('+').map(|note| note.trim().parse::<Note>());
     let notes = notes.collect::<Result<Vec<_>, _>>()?;
     match notes[..] {
-        [Note::Off | Note::Cut | Note::Fade] => return Ok(Tone::Stop(notes[0])),
+        [Note::Off | Note::Cut | Note::Fade] => return Ok(Tone::Stop(notes[0], false)),
         [first, .., last] if !matches!(first, Note::Key(_)) && first == last => {
             return Err(format!("\"{}\": one {first} releases the whole chord, so write it alone.", short(word, 40)));
         }
@@ -358,10 +384,14 @@ fn read_melody(columns: &mut Columns, name: &str, body: &[&str], settings: &Sett
     if events.is_empty() {
         return Err("There are no notes. Write a word for every step: line Bass step=2  D-3*3 F-3 === .".into());
     }
-    let width = events.iter().map(|event| if let Tone::Chord(notes, _) = &event.what { notes.len() } else { 1 }).max().unwrap_or(1);
+    let chords = events.iter().map(|event| if let Tone::Chord(notes, _) = &event.what { notes.len() } else { 1 }).max().unwrap_or(1);
     let first = columns.find(name, &[])?;
+    let ends_all = events.iter().any(|event| matches!(event.what, Tone::Stop(_, true)));
+    let width = if ends_all { chords.max(to_the_right(columns, first)?) } else { chords };
     let places = side_by_side(columns, first, width)?;
-    let mut strokes = Strokes { places: places.iter().map(|&place| (place, settings.rows.clone())).collect(), cells: Vec::new() };
+    let mut strokes = Strokes { places: places.iter().map(|&place| (place, settings.rows.clone())).collect(), ..Strokes::default() };
+    let mut ends = Ends { width, ..Ends::default() };
+    let mut is_fresh = true;
     let mut sounding = vec![false; width];
     // When the gate lets a note go: its row, the time of the release, the voice.
     let mut releases: Vec<(u32, f64, usize)> = Vec::new();
@@ -369,9 +399,15 @@ fn read_melody(columns: &mut Columns, name: &str, body: &[&str], settings: &Sett
     let stop = |note: Note, delay: u8| Stroke::Note(NoteCell { note, delay, ..NoteCell::default() });
     place(&events, at, settings, |row, delay, tone| match tone {
         Tone::Hold => false,
-        Tone::Stop(note) => {
+        Tone::Stop(note, is_all) => {
+            if *is_all {
+                ends.all.push((row, NoteCell { note: *note, delay, ..NoteCell::default() }));
+            } else if is_fresh {
+                ends.first = Some((row, First::Off));
+            }
+            is_fresh = false;
             for voice in 0..width {
-                if std::mem::take(&mut sounding[voice]) || voice == 0 {
+                if std::mem::take(&mut sounding[voice]) || voice == 0 || *is_all {
                     strokes.cells.push((places[voice], row, stop(*note, delay)));
                     starts[voice].push(row);
                 }
@@ -379,6 +415,9 @@ fn read_melody(columns: &mut Columns, name: &str, body: &[&str], settings: &Sett
             true
         }
         Tone::Chord(notes, common) => {
+            if std::mem::take(&mut is_fresh) {
+                ends.first = Some((row, First::Notes));
+            }
             for voice in 0..width {
                 match notes.get(voice) {
                     Some(&note) => {
@@ -406,7 +445,13 @@ fn read_melody(columns: &mut Columns, name: &str, body: &[&str], settings: &Sett
             strokes.cells.push((places[voice], row, stop(Note::Off, delay)));
         }
     }
+    strokes.ends = Some((first, ends));
     Ok(strokes)
+}
+
+/// How many note columns the track has from this one on.
+fn to_the_right(columns: &Columns, first: At) -> Result<usize, String> {
+    Ok(voices(&columns.pattern()?.tracks[first.0]).iter().filter(|&&column| column >= first.1).count())
 }
 
 /// The note column and those behind it in its track, which are made if they are missing.
@@ -436,7 +481,7 @@ fn read_values(columns: &mut Columns, voice: &mut dyn Voice, name: &str, body: &
     if events.is_empty() {
         return Err("There are no values. Write a word for every step: line Bass.Cutoff step=4  20%~ 80%~".into());
     }
-    let mut strokes = Strokes { places: vec![(at, settings.rows.clone())], cells: Vec::new() };
+    let mut strokes = Strokes { places: vec![(at, settings.rows.clone())], ..Strokes::default() };
     place(&events, time, settings, |row, _, cell| {
         strokes.cells.extend(cell.map(|cell| (at, row, Stroke::Value(cell))));
         cell.is_some()

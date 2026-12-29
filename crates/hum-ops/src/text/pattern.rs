@@ -16,6 +16,7 @@ use super::grid::{row_name, shown_by_itself};
 use super::head::{needs_four_digits, track_name, voices, At, Columns};
 use super::names::{cut, setting, short, split, unquote, without_comment, words};
 use super::points;
+use super::ringing::{self, Melody};
 use super::strokes::{self, Form};
 use super::units::{hex, parse_number, read_row, read_rows};
 use super::value::{Scale, Voice};
@@ -87,6 +88,7 @@ pub fn write(song: &mut Song, voice: &mut dyn Voice, id: PatternId, text: &[Line
         rows_seen: Vec::new(),
         tracks: Vec::new(),
         shown: Vec::new(),
+        melodies: Vec::new(),
     };
     for &(number, line) in text {
         let line = without_comment(line);
@@ -95,7 +97,9 @@ pub fn write(song: &mut Song, voice: &mut dyn Voice, id: PatternId, text: &[Line
         }
         reader.line(line).map_err(|why| format!("Line {number}: {why}"))?;
     }
-    let Reader { columns, ops, repeats, touched, rows_seen, shown, .. } = reader;
+    let later = ringing::end_later_columns(reader.columns.pattern()?, &reader.melodies, &reader.ops);
+    reader.ops.extend(later);
+    let Reader { columns, ops, repeats, touched, rows_seen, shown, melodies, .. } = reader;
     let ordered = with_repeats(ops, repeats);
     let ops = ordered.ops;
     let mut written = Written { places: touched, made: columns.made.clone(), ..Written::default() };
@@ -133,6 +137,7 @@ pub fn write(song: &mut Song, voice: &mut dyn Voice, id: PatternId, text: &[Line
         }
     }
     written.warnings.extend(warn_of_silence(song, id, &written.places));
+    written.warnings.extend(ringing::warn(song, id, &melodies));
     Ok(written)
 }
 
@@ -173,6 +178,7 @@ struct Reader<'a> {
     tracks: Vec<String>,
     /// Columns with a line that says what they show.
     shown: Vec<At>,
+    melodies: Vec<Melody>,
 }
 
 impl Reader<'_> {
@@ -298,6 +304,9 @@ impl Reader<'_> {
     fn strokes(&mut self, text: &str, form: Form) -> Result<(), String> {
         let before = self.touched.len();
         let made = strokes::read(&mut self.columns, self.voice, text, form)?;
+        if let (Some((at, ends)), Some((_, rows))) = (made.ends, made.places.first()) {
+            self.melodies.push(Melody { at, rows: rows.clone(), ends });
+        }
         for (at, rows) in made.places {
             // What a line says of its rows is all there is; a second line for the same column adds to the first.
             if !self.touched[..before].contains(&at) {

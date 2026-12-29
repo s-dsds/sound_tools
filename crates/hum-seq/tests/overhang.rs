@@ -57,3 +57,43 @@ fn a_note_in_a_pattern_without_its_machine_is_lost() {
     assert_eq!(found.iter().map(|one| (one.machine, one.is_lost)).collect::<Vec<_>>(), [(LEAD, true)]);
     assert!((found[0].ended - 6.0).abs() < 0.01, "the bass ends it: {found:?}");
 }
+
+#[test]
+fn a_note_off_in_a_column_where_nothing_sounds_changes_nothing_that_is_sent() {
+    let song_with = |second: &[(usize, &str)]| {
+        let mut song = song();
+        let one = add_pattern(&mut song, 16, vec![track(1, vec![notes(16, &[(0, "C-5 v40"), (12, "===")]), notes(16, &[(2, "E-5 H48"), (6, "===")])])]);
+        let two = add_pattern(&mut song, 16, vec![track(1, vec![notes(16, &[(0, "===")]), notes(16, second)]), track(2, vec![notes(16, &[(1, "C-3")])])]);
+        add_lane(&mut song, &[(one, 0.0, 4.0, 0), (two, 4.0, 4.0, 0), (one, 8.0, 4.0, 0)]);
+        play(&song, 13 * BEAT).lines()
+    };
+    assert_eq!(song_with(&[(0, "==="), (1, "=== d40"), (8, "G-5"), (12, "===")]), song_with(&[(8, "G-5"), (12, "===")]));
+    assert_eq!(song_with(&[(0, "===")]), song_with(&[]));
+}
+
+#[test]
+fn a_chord_goes_on_into_the_next_pattern_until_every_column_has_its_note_off() {
+    let ends = |second: &[(usize, &str)]| {
+        let mut song = song();
+        let chord = add_pattern(&mut song, 16, vec![track(1, vec![notes(16, &[(12, "C-5")]), notes(16, &[(12, "E-5")])])]);
+        let next = add_pattern(&mut song, 16, vec![track(1, vec![notes(16, &[(0, "===")]), notes(16, second)])]);
+        add_lane(&mut song, &[(chord, 0.0, 4.0, 0), (next, 4.0, 4.0, 0)]);
+        let lines = play(&song, 9 * BEAT).lines();
+        lines.into_iter().filter(|line| line.contains(" off ")).collect::<Vec<_>>()
+    };
+    assert_eq!(ends(&[(8, "G-5"), (9, "===")])[..2], ["92160 m1 off 60 #1", "138240 m1 off 64 #2"], "the upper note hangs for two beats");
+    assert_eq!(ends(&[(0, "==="), (8, "G-5"), (9, "===")])[..2], ["92160 m1 off 60 #1", "92160 m1 off 64 #2"]);
+}
+
+#[test]
+fn a_late_note_off_in_an_empty_column_keeps_the_note_of_another_machine_until_there() {
+    // The bass has no column in the second pattern. What is written in the column with its numbers takes its note over.
+    let ended = |second: &[(usize, &str)]| {
+        let mut song = song();
+        let bass = add_pattern(&mut song, 16, vec![track(2, vec![notes(16, &[]), notes(16, &[(12, "C-3")])])]);
+        let lead = add_pattern(&mut song, 16, vec![track(1, vec![notes(16, &[(0, "===")]), notes(16, second)])]);
+        add_lane(&mut song, &[(bass, 0.0, 4.0, 0), (lead, 4.0, 4.0, 0)]);
+        play(&song, 9 * BEAT).events.last().map(|event| event.0 / ROW)
+    };
+    assert_eq!([ended(&[]), ended(&[(0, "===")]), ended(&[(4, "===")])], [Some(16), Some(16), Some(20)]);
+}
