@@ -3,7 +3,7 @@
 use super::controls::Axis;
 use super::look::{self, INK};
 use super::Editor;
-use dsp_kit::spec::note_name;
+use dsp_kit::spec::tracker_name as note_name;
 use sweep_engine::params;
 use ui_kit::{Align, Color, MouseCursor, Pos, Rect, Text, Ui};
 
