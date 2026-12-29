@@ -4,4 +4,6 @@
 mod chain;
 mod common;
 mod duck;
+mod drummer;
 mod finish;
+mod kick;

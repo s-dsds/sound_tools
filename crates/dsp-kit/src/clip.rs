@@ -134,18 +134,30 @@ impl Table {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Clip {
     last: f64,
+    /// The area up to there and under which curve, if that is known.
+    area: Option<(Curve, f64)>,
 }
 
 impl Clip {
     /// The average of `curve` between the last sample and `x`: half a sample late.
     #[inline]
     pub fn tick(&mut self, curve: Curve, x: f64) -> f64 {
-        self.average(x, |x| curve.bend(x), |x| curve.area(x))
+        let last = std::mem::replace(&mut self.last, x);
+        let area = curve.area(x);
+        let before = match self.area.replace((curve, area)) {
+            Some((same, before)) if same == curve => before,
+            _ => curve.area(last),
+        };
+        let step = x - last;
+        if step.abs() < SMALL { curve.bend(0.5 * (x + last)) } else { (area - before) / step }
     }
 
     #[inline]
     pub fn tick_table(&mut self, table: &Table, x: f64) -> f64 {
-        self.average(x, |x| table.bend(x), |x| table.area(x))
+        let last = std::mem::replace(&mut self.last, x);
+        self.area = None;
+        let step = x - last;
+        if step.abs() < SMALL { table.bend(0.5 * (x + last)) } else { (table.area(x) - table.area(last)) / step }
     }
 
     /// Bent, and straight but just as late: mix these two, or the mix is a comb.
@@ -159,6 +171,7 @@ impl Clip {
     #[inline]
     pub fn average(&mut self, x: f64, bend: impl Fn(f64) -> f64, area: impl Fn(f64) -> f64) -> f64 {
         let last = std::mem::replace(&mut self.last, x);
+        self.area = None;
         let step = x - last;
         if step.abs() < SMALL {
             bend(0.5 * (x + last))
@@ -168,7 +181,7 @@ impl Clip {
     }
 
     pub fn reset(&mut self) {
-        self.last = 0.0;
+        *self = Self::default();
     }
 }
 
@@ -211,6 +224,33 @@ mod tests {
                 let x = 3.3 + 1e-8 * f64::from(i % 700) * f64::from(i % 3);
                 assert!((clip.tick(curve, x) - curve.bend(3.3)).abs() < 1e-4, "{curve:?}");
             }
+        }
+    }
+
+    #[test]
+    fn a_curve_of_ones_own_between_two_ticks_leaves_no_old_area_behind() {
+        let mut clip = Clip::default();
+        clip.tick(Curve::Soft, 0.9);
+        clip.average(-0.4, |x| x, |x| 0.5 * x * x);
+        let mut fresh = Clip::default();
+        fresh.tick(Curve::Soft, -0.4);
+        assert_eq!(clip.tick(Curve::Soft, 0.7), fresh.tick(Curve::Soft, 0.7));
+    }
+
+    #[test]
+    fn the_curve_may_change_between_samples() {
+        let (mut one, table) = (Clip::default(), Table::new(4.0, |x| Curve::Fold.bend(x)));
+        for i in 0..400usize {
+            let x = 3.0 * (0.1 * i as f64).sin();
+            let last = one.last;
+            let y = match i % 5 {
+                0 => one.tick_table(&table, x),
+                n => one.tick(Curve::ALL[n - 1], x),
+            };
+            let curve = Curve::ALL[[3, 0, 1, 2, 3][i % 5]];
+            // What a clipper gives that has known nothing but the last sample.
+            let mut fresh = Clip { last, area: None };
+            assert!((y - fresh.tick(curve, x)).abs() < 1e-3, "{y} with {curve:?}");
         }
     }
 
