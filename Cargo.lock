@@ -367,6 +367,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "finish"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-plugin",
+ "dsp-kit",
+ "finish-engine",
+ "plugin-host",
+ "plugin-kit",
+ "serde",
+ "serde_json",
+ "strip-engine",
+ "ui-kit",
+]
+
+[[package]]
+name = "finish-engine"
+version = "0.1.0"
+dependencies = [
+ "bass-engine",
+ "drum-synth",
+ "dsp-kit",
+ "strip-engine",
+]
+
+[[package]]
 name = "flate2"
 version = "1.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -634,6 +660,7 @@ name = "hum-ops"
 version = "0.1.0"
 dependencies = [
  "dubwise",
+ "finish",
  "hum-engine",
  "hum-link",
  "hum-song",
