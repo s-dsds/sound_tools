@@ -4,12 +4,14 @@
 //! * [`find`]: from a name to a part of the song and back.
 //! * [`units`] and [`value`]: gains, times, rows, and the values of parameters in their own words.
 //! * [`head`], [`grid`], [`pattern`] and [`strokes`]: the text of a pattern.
+//! * [`emptied`]: what a line of such a text took away.
 //! * [`points`] and [`sequence`]: curves over time, and lanes of clips.
 //! * [`song_out`], [`song_in`] and [`settings`]: the text of a whole song.
 //!
 //! What is written here reads back as the same song. Reading is forgiving where that cannot mislead.
 
 pub(crate) mod cable;
+pub(crate) mod emptied;
 pub(crate) mod find;
 pub(crate) mod grid;
 pub(crate) mod head;

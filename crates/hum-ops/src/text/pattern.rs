@@ -10,6 +10,7 @@
 //! curve Bass.Cutoff 00=20% 3F=80%
 //! ```
 
+use super::emptied::{self, Emptied};
 use super::find::{target, target_name};
 use super::grid::{row_name, shown_by_itself};
 use super::head::{needs_four_digits, track_name, voices, At, Columns};
@@ -40,6 +41,8 @@ pub struct Written {
     pub places: Vec<At>,
     /// What was made for it.
     pub made: Vec<String>,
+    /// What its lines emptied, see [`emptied`](super::emptied).
+    pub emptied: Vec<Emptied>,
     pub warnings: Vec<String>,
 }
 
@@ -106,11 +109,13 @@ pub fn write(song: &mut Song, voice: &mut dyn Voice, id: PatternId, text: &[Line
         let rows = 0..pattern.rows;
         written.places.iter().for_each(|&at| clear(pattern, at, rows.clone()));
     }
+    let full = emptied::full(pattern, &ops);
     for (index, op) in ops.iter().enumerate() {
         let cells = apply(pattern, op);
         // A row that is said once more after a repeat is no new cell.
         written.cells += if ordered.again.contains(&index) { 0 } else { cells };
     }
+    written.emptied = emptied::since(pattern, full);
     for (t, c) in open_digits {
         let column = &mut pattern.tracks[t].columns[c];
         if needs_four_digits(column) {
