@@ -122,7 +122,9 @@ pattern, a range or the song, and recording from any cable. A level on every cab
 | `hum-view-pattern`, `-machines`, `-arrange`, `-samples`, `-misc` | The views | hum-ui |
 | `hum-app` | The program around the views: global keys, actions, the window | hum-ui, the views |
 | `hum` | The program's main function and command line: window, render, scripts, remote control | everything |
-| `layers`, `grit`, `raver`, `bubble`, `horns`, `keys`, `strip` | New plugins: sampler, old-sampler effect, rave synth, organ, horn section, electric keyboards, mixing desk channel. Each is a folder in `plugins/` and has its sound in `crates/NAME-engine` | plugin-kit |
+| `layers`, `grit`, `raver`, `bubble`, `horns`, `keys`, `strip` | The first plugins made along with Hum: sampler, old-sampler effect, rave synth, organ, horn section, electric keyboards, mixing desk channel. Each is a folder in `plugins/` and has its sound in `crates/NAME-engine` | plugin-kit |
+| `drummer`, `percussion`, `piano`, `glass`, `stomp`, `sweep` | The instruments of round five, made the same way: acoustic kit, hand percussion, acoustic piano, six sine operators, hard kicks, risers and impacts | plugin-kit; `drummer` and `percussion` also amp-kit, `drummer` also drum-synth |
+| `space`, `duck`, `sway`, `finish` | The effects of round five: rooms and plates, ducking by a key or the beat, chorus and phaser, the end of the chain | plugin-kit; `duck` and `finish` also strip-engine |
 
 ### Who talks to whom
 
@@ -156,6 +158,8 @@ pattern, a range or the song, and recording from any cable. A level on every cab
   a controller), each cable's target gets `transfer.at(normalized)`, mapped to the target's range. Chains are
   followed; a loop is cut after eight steps.
 - **Tempo.** A change of `MASTER_TEMPO` takes effect at its frame; the player ends a segment there.
+- **Latency.** Everything that is heard together is late by the same amount. A machine that follows the beat is told the
+  place in the song of the sound that reaches it, so it may stand behind machines that are late themselves.
 - **Stops and jumps.** Stopping, jumping and the loop's end release every note the player started.
 
 ### Effect commands (letter, two hex digits)

@@ -13,7 +13,8 @@ assistant work on the open song is in [hum-assistants.md](hum-assistants.md).
 scripts/install.sh
 ```
 
-builds everything in release mode and puts the program in `~/.local/bin/hum` and the plugins in `~/.clap`. Other folders:
+builds everything in release mode and puts the program in `~/.local/bin/hum` and the plugins, 27 of them, in `~/.clap`. What
+each is for is told in the [README](../README.md#the-plugins-made-along-with-hum). Other folders:
 `BIN_DIR=... CLAP_DIR=... scripts/install.sh`. Only one half: `scripts/install.sh hum`, `scripts/install.sh plugins`.
 
 ## Start
@@ -118,7 +119,7 @@ In a small window the names in the top line get shorter and then go. Where there
 and the instrument, the line over the rows of the pattern editor shows them, as far as they fit.
 
 The key in the middle is C-5 here, as in the old trackers. Plugins' own windows usually write it C4: a key has there an
-octave number that is one lower. The sampler's keyboard shows the number of the key
+octave number that is one lower. Drummer, Percussion, Piano, Glass, Stomp and Sweep write their keys as Hum does. The sampler's keyboard shows the number of the key
 under the pointer as well, 60 for this one.
 
 A new song has no machine yet: F4 and Insert add one, F2 and Enter make the first pattern for it. While the song plays,
@@ -329,9 +330,42 @@ does not need the sound card and does not wait for the time to pass. While it go
 is, and Esc gives it up. The whole song is offered its title as the name of the file; when the file is done, the last
 line says where it is.
 
+The tool `render` can also write the parts of a mix: `stems=machines` gives a file for everything that goes into the master,
+`stems=buses` one for each cable into the first machine of the chain before the master, before its effects. Where several cables lead into the master, both give the same files.
+
 To record what one machine or cable gives, select it on the machine screen and press Ctrl+Shift+R; the same keys stop.
 Leaving Hum, a new song and opening another one end a recording as well: it is a sample of the song then, and the usual
 question about changes that were not saved comes after it. An assistant cannot open another song while you record.
+
+## Mixing by numbers
+
+The tool `measure` renders the song, a part of it, a pattern or one machine without playing it, and says in numbers what
+would be heard. An [assistant](#assistants) uses it, and so can you, with [`hum call`](#hum-tools-hum-call):
+
+```sh
+hum call measure '{"each": "section"}' --song songs/dub
+hum call measure '{"from": "bar 17", "to": "bar 25", "each": "machine"}' --song songs/dub
+hum call measure '{"from": "bar 17", "to": "bar 25", "without": ["Desk.Colour On"]}' --song songs/dub
+```
+
+- **Loudness** in LUFS and **true peak** in dB, for the whole and over time, and **PLR**, the true peak minus the loudness: how
+  far the peaks stand out.
+- **Tilt**: by how many dB per octave the mix falls from the bass to the highs, and the band that stands out most from
+  that line. **Sides**: the share of the sound that differs left and right.
+- `each=machine` renders every machine alone as well: how loud it is, which two are in each other's way, and which room comes
+  back so quietly that it is hardly heard.
+- `without` renders the same bars again with the parameters you name at 0 or Off, and says how much new sound, distortion or
+  noise, they add. The song is not changed. Here `Desk` is the name of a machine in your song. Chance in an instrument
+  counts as new sound too.
+
+The guide to mixing has a table of what these numbers should be for each style, how the machines are wired for a clean
+mix, and what to do when a number is off:
+
+```sh
+hum call guide '{"topic": "mixing"}'
+```
+
+Its aims were measured and reckoned, not listened to.
 
 ## Assistants
 
@@ -431,7 +465,9 @@ What an assistant's program starts to reach the Hum that is running. You never s
 
 ## What is not there yet
 
-- **Nobody has heard it.** Sound has only been played into the `null` device, and as silence into the default output.
+- **Playing live is hardly tried.** While Hum was built, sound was only played into the `null` device, and as silence into
+  the default output. The first fourteen demo songs have been heard since, as files. The newer plugins and songs, the
+  feels and the aims in the guide to mixing are made by measurement alone.
 - **Real-time priority** for the audio thread is asked for the plain way only, which works where your user has an
   `rtprio` limit (`/etc/security/limits.d`). Desktop systems also grant it through RealtimeKit; Hum does not ask there.
   Without either, sound may drop out when the computer is busy.

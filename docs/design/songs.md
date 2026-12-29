@@ -1,11 +1,11 @@
-# The fourteen demo songs
+# The demo songs
 
 The owner asked that Hum does, out of the box, "amazing jungle, early hardcore breakbeat rave, gabber tracks, ska, dub,
-funk, dnb (do 2 tests songs for each)". These are the fourteen. Each is a script of tool calls under `songs/`
+funk, dnb (do 2 tests songs for each)". Those are the first fourteen, planned below; five more came [in round five](#round-five-five-more). Each is a script of tool calls under `songs/`
 (`hum run songs/NAME.hum.txt --save FOLDER` builds it in that folder and renders it), so that each one is also a test of the
 tools, and so that the owner can open any of them, see how it is made and change it.
 
-## Rules for all of them
+## Rules for the first fourteen
 
 - **No sound ships with Hum.** Every sample in a song is made in its script: a pattern is written for one of our
   machines, rendered to a sample, and then cut, pitched, stretched and played by the sampler. That is also the history
@@ -54,3 +54,26 @@ tools, and so that the owner can open any of them, see how it is made and change
 5. `measure` with `each: "machine"` and by section; then the mix is corrected in the script itself (the script is the
    song: nothing is fixed by hand afterwards).
 6. `render` to `renders/NAME.wav`. The script does not save the song itself: `--save FOLDER` does, at the end.
+
+## Round five: five more
+
+After hearing the fourteen the owner found them "synthy, a bit too gritty/noisy", music they love to make, and asked for "much
+cleaner modern sound, and realistic sounding stuffs" as well: "a nice 70s funk, city pop, realistic sounding ska, a
+neurofunk banger, and an over the top dubstep brostep track ending in frenchcore/hardstyle with modern sounding kicks".
+The fourteen stay as they are. What the five are and how each is made stands in [songs/README.md](../../songs/README.md).
+
+| # | Style | Title | Tempo | Key |
+|---|---|---|---|---|
+| 15 | Neurofunk | Pressure Hull | 174 | F minor |
+| 16 | Dubstep, brostep, hardstyle, frenchcore | Demolition Permit | 145, 160, 200 | G minor, ends in A minor |
+| 17 | Ska | Second Bus Home | 146 | G minor and B flat major |
+| 18 | Funk | Corner Table | 104 | D minor |
+| 19 | City pop | Rooftop After Rain | 112 | F major, ends in F sharp major |
+
+The rules above hold for them too, but for the mix and the length, which goes up to about three minutes:
+
+- **Clean by default.** No old-sampler effect, no colour on a bus or on the master, rooms from Space on sends. What
+  drives is an instrument whose sound that is.
+- **The master is a Finish**, and the loudness to reach belongs to the style: the table is in Hum's guide to mixing
+  (`hum call guide '{"topic": "mixing"}'`). The two electronic songs are the loud ones.
+- **Played, not looped.** The three songs of a band have every bar written out; then `pattern_edit` lays the feel over it.
