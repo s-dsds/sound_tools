@@ -38,8 +38,9 @@ master. The clean chain does without:
 - **Instruments** come dry, without tape and hum: Drummer, Percussion, Piano, Glass, and the clean groups of sounds in the
   older ones. If something drives, it is one instrument whose sound that is, such as a growl or a hard kick.
 - **Rooms are sends**: one or two machines of Space, fed by cables with their own gains.
-- **Duck** makes room for the kick in the bass, with the same curve at every hit.
-- **Finish** stands last and makes it loud with a clean clipper and a limiter. Buses and master have no saturation.
+- **Duck** makes room for the kick in the bass, with the same curve at every hit. A distorted kick plays it by its notes.
+- **Finish** stands last and makes it loud with a clean clipper and a limiter. Buses and master have no saturation, and the
+  demo songs leave its three bands off.
 - **Numbers to mix by** come from Hum's tool `measure`: loudness for each style, true peak, peak over loudness, tilt,
   sides, and with `without` how much new sound a drive adds.
 
@@ -80,8 +81,8 @@ Key zones (all three can be moved in the editor's Settings; where they overlap, 
 then rates, then tones):
 
 - **Modifiers**, six keys from C1 (24): Reverse, Half speed, Double speed, Fresh (grab new audio
-  every repeat), Chop (halve the gate), Brake (the tape slows to a stop). Hold one on its own and
-  it repeats at the Rate setting.
+  every repeat), Chop (halve the gate), Brake (the tape slows to a stop, from full speed also when
+  nothing was repeating yet). Hold one on its own and it repeats at the Rate setting.
 - **Rates**, twelve keys from C2 (36): 1/1, 1/2, 1/2T, 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32,
   1/32T, 1/64. Each pad's length can be changed (right-click it). Overlap two keys to glide from
   one length to the next.
@@ -113,7 +114,8 @@ input, bit for bit, with no latency.
 - **Pads**: 24 keys from C2 (36), pads 1 to 12 then 13 to 24 (the first key can be moved in
   Settings). Each key is named after its pad, for hosts that show key names in the piano roll.
 - **Tape tricks** re-read the last beats from a tape, in time with the host: rolls, rushes,
-  bouncing balls, stairs, buzz, half time, reverse, tape stop, stretch, shuffle.
+  bouncing balls, stairs, buzz, half time, reverse, tape stop, stretch, shuffle. The tape stop begins
+  at full speed and slows down, whether or not another pad was held before it.
 - **Rack tricks** process what comes out of the tape, in a fixed chain: Pitch, Crush, Ring, Comb,
   Filter, Drive, Gate, Pan, Delay.
 - **Editing**: every pad can be renamed, given another trick (Tape, Pitch, Crush, Ring, Comb,
@@ -276,9 +278,15 @@ per sound, up to 32 steps:
 The round button at the bottom holds a chord for you while you edit. **Presets** of your own are files in
 `~/.local/share/dsds/<name>/`. Edits can be undone.
 
-**Clean sounds**, 14 of them, each in both takes and without tape: seven in the group Clean of Roots, four in Clean Rhythm
-of Wacka, three in Ska Clean of Offbeat. The guitar chords come "as played", so hold the whole chord, or set Chord Keys to
-One finger.
+**Clean sounds**, 15 of them, each in both takes: seven in the group Clean of Roots, five in Clean Rhythm of Wacka, three in Ska
+Clean of Offbeat. They have no tape, no hum, no drive and no clip. They answer to the touch: from a brush to the hardest stroke
+it is at least 13 dB, and the hard one is brighter (at least 6 dB for the two slapped ones, where the thumb brings the string to the
+frets however softly it falls). Nothing holds a hard stroke, so they are quieter than the other sounds: turn them up in the mix, not
+with Clip. The guitar chords come "as played", so hold the whole chord, or set Chord Keys to One finger. **Clean Talk** is the one
+with a pedal: a wah in front of the clean amp that a hard stroke opens.
+
+**Dead Strokes**, a parameter of all four instruments, says how much of their force ghosts and scratches keep under a soft touch. At
+0 %, where every older sound has it, they get as quiet as any other note.
 
 How they are built: [docs/design/strings.md](docs/design/strings.md),
 [docs/design/strings-2.md](docs/design/strings-2.md) and [docs/design/round-3.md](docs/design/round-3.md).
@@ -378,11 +386,11 @@ all parameters of one with their ranges. The instruments but Layers keep your ow
 | **Bubble** `com.dsds.bubble` | An organ for reggae, ska, dub and funk: drawbars, a transistor organ and a rotary speaker. | 44 |
 | **Horns** `com.dsds.horns` | Trumpet, trombone and saxophone (tenor, alto or baritone) as a section or alone. Breath Tone Clean and Saxophone Reed Open are the new player; the groups Clean Solo and Clean Section have 11 sounds with it. Two machines with the same notes need different Seats, or they are the same people twice. | 51 |
 | **Keys** `com.dsds.keys` | A tine piano, a reed piano and struck strings. Reed Drive makes the reed bark under a hard touch; Reed Bark, Clean Reed Stabs, Clean Tine Comp and Clean Damped Strings go without preamp, speaker and tremolo. | 42 |
-| **Drummer** `com.dsds.drummer` | An acoustic drum kit in a room: drums and cymbals that ring on when they are struck again, a foot on the hats, wires that buzz along, close, overhead and room microphones on outputs of their own. For songs that a band plays. It is quiet with high peaks, so a fast limiter belongs behind it, and it takes much work: one for a song. No brushes. | 5 |
+| **Drummer** `com.dsds.drummer` | An acoustic drum kit in a room: drums and cymbals that ring on when they are struck again, a foot on the hats, wires that buzz along, close, overhead and room microphones on outputs of their own. For songs that a band plays. It is quiet with high peaks: a plain groove reads -21 to -27 LUFS, so that the hardest stroke stays under 0 dB. So a fast limiter or a clean clipper belongs behind it. It takes much work: one for a song. No brushes. | 5 |
 | **Percussion** `com.dsds.percussion` | Congas and bongos under two hands, timbales, cowbell, tambourine, shaker, claps, triangle and wood on 27 keys. Write a shaker forward and back in turn. Its Room is most of its work: at 0 it costs little, and Space can do that. | 4 |
 | **Piano** `com.dsds.piano` | An acoustic piano, from an upright to a small grand: felt hammers, strings, pedal, wood. Dry; how hard a key is struck is what makes it bright. | 5 |
-| **Glass** `com.dsds.glass` | A clean synthesizer of six sine operators that bend each other: electric pianos, bells, mallets, brass, pads, basses. No glide, and no chorus of its own: Sway goes behind it. | 14 |
-| **Stomp** `com.dsds.stomp` | Hard kicks for hardstyle, raw and frenchcore: punch, click, three drives and a clean sub, with a tail that also plays bass lines. One note at a time. | 16 |
+| **Glass** `com.dsds.glass` | A clean synthesizer of six sine operators that bend each other: electric pianos, bells, mallets, brass, pads, basses. No glide, and no chorus of its own: Sway goes behind it. It is 31 samples late at 44.1 and 48 kHz, and tells the host. | 14 |
+| **Stomp** `com.dsds.stomp` | Hard kicks for hardstyle, raw and frenchcore: punch, click, three drives and a clean sub, with a tail that also plays bass lines. One note at a time. Its window names keys as Hum does: G-2 is the note of 49 Hz. | 16 |
 | **Sweep** `com.dsds.sweep` | Risers, falls and impacts. A riser's length is in beats and it ends on the beat, through any change of tempo: write its note where it begins. | 16 |
 
 **Effects**
@@ -391,10 +399,40 @@ all parameters of one with their ranges. The instruments but Layers keep your ow
 | --- | --- | --- |
 | **Grit** `com.dsds.grit` | The sound of old samplers and converters, with their pitch and stretch, for anything. | 30 |
 | **Strip** `com.dsds.strip` | The channel of a mixing desk: filters, equaliser, compressor with a key input, colour, width, limiter. New in it are Shape, for the fronts and tails of hits, and Tamer, a bell that moves only when its band is loud. The 12 sounds in the group Clean have no colour. | 54 |
-| **Space** `com.dsds.space` | Rooms, a chamber, plates, halls and the gated snare. The sounds named "(Send)" give only the room and belong on a send. The gate opens at every beginning it hears: send it the snare alone. | 18 |
-| **Duck** `com.dsds.duck` | Makes room for the kick in two bands, along a curve you draw, at every hit in its second input or on the beat of the song. It hears where a hit begins, so give the kick a machine or an output of its own: from a whole kit nearly every drum sets it off. | 14 |
+| **Space** `com.dsds.space` | Rooms, a chamber, plates, halls and the gated snare. The sounds named "(Send)" give only the room and belong on a send. The gate opens at every beginning over -50 dB, and that level cannot be set: send it the snare alone, or turn the send down and the return up. | 18 |
+| **Duck** `com.dsds.duck` | Makes room for the kick in two bands, along a curve you draw: at every note it gets, at every hit in its second input, or on the beat of the song. [More below](#what-sets-off-a-duck). | 17 |
 | **Sway** `com.dsds.sway` | Chorus, ensemble, phaser, flanger and rotor, without noise or drive. An insert, but for Chorus Only (Send). | 15 |
-| **Finish** `com.dsds.finish` | The end of the chain, for the master or a bus: three bands, mono bass, a clean clipper, a true-peak limiter and loudness meters. Past -8 LUFS each decibel costs much: go back to the mix. | 13 |
+| **Finish** `com.dsds.finish` | The end of the chain, for the master or a bus: three bands, mono bass, a clean clipper, a true-peak limiter and loudness meters. The clean way is Only the Limiter with Clip On: [more below](#the-bands-of-finish). Past -8 LUFS each decibel costs much: go back to the mix. | 13 |
+
+### What sets off a Duck
+
+The parameter **Trigger** has four choices:
+
+- **Notes**: every note that comes in ducks, whatever its key, and with Fall at its 3 ms the gain is at its bottom on the very
+  frame of the note. Nothing has to be wired to the second input. Three sounds are made for it: Hard Kick by Notes, Fast Hard
+  Kick by Notes and Soft Notes Duck Less. With **By Level** up, soft notes duck less: at 100 % a note at half the velocity goes down half as many
+  decibels. At 0 % all are the same. In Hum a note hub plays the kick and the Duck from one column:
+  [an example](docs/hum.md#one-row-of-notes-for-a-kick-and-the-hole-it-needs).
+- **Key**: it hears where a hit begins in the second input. Give the kick a machine or an output of its own, for from a whole
+  kit nearly every drum sets it off. In rolls of Clean Club Kick of Stomp it caught 12 kicks of 12, but for thirty-seconds at
+  200 BPM, which are closer than its Wait of 40 ms. **Distorted hard kicks it mostly misses**: their tail is as loud as the next
+  hit, and in rolls of Frenchcore Bounce it caught 1 of 12. By notes it was 12 of 12.
+- **Beat** ducks in time with the song, without any kick, and **Both** is Key and Beat.
+
+### The bands of Finish
+
+Clean and Level, Bass Music, Hard Dance and all the sounds for buses use the three bands. Clean and Open, Clean and Loud and
+Only the Limiter do not. The shortest way from a mix to a loud one is Only the Limiter with Clip On, and nothing else at work;
+the demo songs end in that, or in another sound with Bands On at Off.
+
+Be careful with one number. On the masters of three demo songs `measure without=["End.Bands On"]` in Hum read -13 to -17 dB of
+new sound, where the aim is under -25, and the songs dropped the bands for it. But most of that is not dirt: to split the sound
+in three turns its phase, and `measure` takes much of this for new sound. With Amount at 0 %, where the bands do nothing but
+split, it reads the same: -14 and -15 dB in two mixes. What the bands do beyond the split is `without=["End.Amount"]`: -28 dB in
+one of these songs, -41 dB and less in a small test mix.
+
+A clip that cuts one side of the wave more than the other moves it off its middle, and Drive makes more of what was off before.
+So behind the clipper Finish takes out what is slower than 3 Hz: all of it with Drive over 0, else only what the clipper added.
 
 ## Build and install
 

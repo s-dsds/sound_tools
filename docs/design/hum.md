@@ -147,10 +147,14 @@ pattern, a range or the song, and recording from any cable. A level on every cab
   lanes, clips and tracks are silent; if any lane is solo, only solo lanes play.
 - **Notes over the end of a clip.** A note that nothing ended sounds on into the clip that follows at once on the same
   lane. There the first note or note-off in the column of its own machine ends it, wherever that column stands in the
-  pattern, or the first one in the column with the same number, whatever machine that plays, if it comes earlier. If the
-  pattern has no column of its machine and nothing in the column with its number, the note ends with its clip, as
-  it does when no clip follows. `sequence_write`, `measure` and `render` name a note that sounds on for two bars or more
-  after its clip (one bar if the next pattern has no column of its machine), for that is seldom meant.
+  pattern, or the first one in the column with the same number, whatever machine that plays, if it comes earlier. The note
+  ends with its clip when no clip follows, when the next pattern has no note column with its number (the same track, the same
+  column in it), and when that column is empty and none in the pattern is of its machine. `sequence_write`, `measure` and `render`
+  name a note that sounds on for two bars or more after its clip (one bar if the next pattern has no column of its machine), for
+  that is seldom meant. They play the song through the sequencer without a sound (`hum_seq::overhangs`), so they follow its rule.
+- **A start in the middle.** `hum_seq::Arrival` plays the song unheard up to the beat, and hands over what is held there, the
+  tempo and every value. Live, held notes are struck again, but for drums and samplers. A render begins 8 to 30 seconds
+  before the beat, at a bar that cuts no note still heard, and throws the way there away (`hum_link::RunUp`).
 - **Notes.** A note in a note column starts a note on the machine of its instrument (the cell's, else the last one
   named in that column, else the track's default), with the instrument's transpose. It first ends the note that the
   same column was sounding. `===` releases, `^^^` chokes, `~~~` releases (a fade for machines that know none).
@@ -165,7 +169,8 @@ pattern, a range or the song, and recording from any cable. A level on every cab
   followed; a loop is cut after eight steps.
 - **Tempo.** A change of `MASTER_TEMPO` takes effect at its frame; the player ends a segment there.
 - **Latency.** Everything that is heard together is late by the same amount. A machine that follows the beat is told the
-  place in the song of the sound that reaches it, so it may stand behind machines that are late themselves.
+  place in the song of the sound that reaches it, so it may stand behind machines that are late themselves. Notes for a
+  machine whose sound arrives late wait for that sound, also those that come over a cable.
 - **Stops and jumps.** Stopping, jumping and the loop's end release every note the player started.
 
 ### Effect commands (letter, two hex digits)
