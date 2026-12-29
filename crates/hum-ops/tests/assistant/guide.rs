@@ -82,7 +82,7 @@ fn the_new_order_of_a_break_in_the_guide_can_be_written() {
 
 #[test]
 fn the_grooves_of_every_style_can_be_written_and_come_out_even() {
-    for style in ["jungle", "rave", "gabber", "ska", "dub", "funk", "dnb"] {
+    for style in ["jungle", "rave", "gabber", "ska", "dub", "funk", "city pop", "dnb"] {
         let mut desk = Desk::new();
         let text = desk.topic(style);
         let blocks: Vec<&str> = text.split("\npattern ").skip(1).map(|block| block.split_once("\nend").unwrap().0).collect();

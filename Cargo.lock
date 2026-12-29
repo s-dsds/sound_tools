@@ -636,6 +636,7 @@ dependencies = [
  "dubwise",
  "hum-engine",
  "hum-link",
+ "hum-seq",
  "hum-song",
  "layers",
  "layers-engine",

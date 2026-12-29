@@ -62,7 +62,8 @@ Render it once (render file=mix.wav tail=6), then measure file=mix.wav each=sect
 moment. each=machine renders every machine; ask it for a few bars. In a song that ends on a chord, tail lets it ring.
 
 NOT DULL
-- Velocities: no two hits in a row the same. Hats x X x o; ghost snares at 20 to 40. pattern_edit op=humanize moves them a little.
+- Velocities: no two hits in a row the same. Hats x X x o; ghost snares at 20 to 40. pattern_edit op=humanize moves them a little,
+  op=feel gives them the accents and the timing of a player (guide topic=pattern, part 5).
 - Time: op=swing for shuffles; single notes late with the delay column.
 - Something changes every 8 bars: a fill, a machine that comes or goes, an opened filter, a second bass line.
 - Leave holes. A bar without the kick makes the next one heavy.
