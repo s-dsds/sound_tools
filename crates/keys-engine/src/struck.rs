@@ -61,6 +61,8 @@ pub struct Struck {
     /// The voltage a plate has settled to, and how fast it does.
     settled: f64,
     settle: f64,
+    /// How much further than it goes the plate sees the reed swing, and what evens that out.
+    bark: [f64; 2],
 }
 
 impl Struck {
@@ -81,6 +83,7 @@ impl Struck {
             scrape: 0.0,
             settled: 0.0,
             settle: 1.0 - (-std::f64::consts::TAU * reed::CORNER / rate).exp(),
+            bark: [1.0; 2],
         }
     }
 
@@ -95,6 +98,8 @@ impl Struck {
             self.damper = 0.0;
             self.set = (0.0, 0.0, 0.0);
             self.scrape = 0.0;
+            // Settled by the first step.
+            self.bark = [0.0; 2];
             self.settled = f64::from(reed::facing((place.rest - body.lean) as f32, place.gap as f32, size));
         }
         self.body = body;
@@ -110,9 +115,10 @@ impl Struck {
     }
 
     /// Adds `out.len()` samples. `pitch` multiplies its frequency, `ring` and `release` its times; `lift`
-    /// is how far the damper is up, 0..=1; `felt` how loud the felt is.
+    /// is how far the damper is up, 0..=1; `felt` how loud the felt is, `bark` how many
+    /// times as far the plate sees the reed swing.
     #[allow(clippy::too_many_arguments)]
-    pub fn render(&mut self, out: &mut [f32], place: Place, pitch: f64, ring: f64, release: f64, lift: f64, felt: f64) {
+    pub fn render(&mut self, out: &mut [f32], place: Place, pitch: f64, ring: f64, release: f64, lift: f64, felt: f64, bark: f64) {
         let n = out.len() as f64;
         let dt = 1.0 / self.rate;
         let down = (1.0 - lift).clamp(0.0, 1.0);
@@ -151,6 +157,18 @@ impl Struck {
             Ear::Magnet => tine::even(place.gap, self.body.hz[0]),
             Ear::Plate => reed::even(place.gap, self.body.hz[0]),
         };
+        let asked = if bark == 1.0 { [1.0; 2] } else { [bark, reed::tamed(self.swing(), bark, place.rest, place.gap, self.size)] };
+        if self.bark[0] == 0.0 {
+            self.bark = asked;
+        }
+        let from = self.bark;
+        // A key struck again glides to its new swing within a few ms.
+        let near = 1.0 - (-n * dt / 0.002).exp();
+        for (b, to) in self.bark.iter_mut().zip(asked) {
+            *b = if (*b - to).abs() < 1e-6 { to } else { *b + (to - *b) * near };
+        }
+        let step = [0, 1].map(|i| (self.bark[i] - from[i]) / n);
+        let [mut wide, mut even] = from;
         for x in out {
             if self.hammer.flying {
                 let (mut y, mut v) = (0.0, 0.0);
@@ -178,21 +196,28 @@ impl Struck {
             self.lean.0 += self.lean.1 * dt;
             gap += gap_step;
             rest += rest_step;
-            let at = (y + rest + self.lean.0) as f32;
+            wide += step[0];
+            even += step[1];
+            let at = (y * wide + rest + self.lean.0) as f32;
             *x += level
                 * match self.ear {
                     Ear::Magnet => 1e-3 * tine::heard(at, (v + self.lean.1) as f32, gap as f32),
                     Ear::Plate => {
                         let now = f64::from(reed::facing(at, gap as f32, self.size));
                         self.settled += self.settle * (now - self.settled);
-                        (now - self.settled) as f32
+                        ((now - self.settled) * even) as f32
                     }
                 };
         }
     }
 
     /// How far the tip swings, mm.
-    pub fn swing(&self) -> f64 {
+    fn swing(&self) -> f64 {
         self.modes[0].swing() + self.modes[3].swing()
+    }
+
+    /// How far the pickup sees it swing, mm.
+    pub fn seen(&self) -> f64 {
+        self.swing() * self.bark[0]
     }
 }

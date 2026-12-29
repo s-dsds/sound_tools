@@ -9,4 +9,5 @@ mod percussion;
 mod finish;
 mod kick;
 mod lead;
+mod piano;
 mod sway;

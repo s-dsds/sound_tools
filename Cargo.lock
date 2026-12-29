@@ -722,6 +722,7 @@ dependencies = [
  "layers-engine",
  "pads",
  "percussion",
+ "piano",
  "png",
  "raver",
  "rustfft",
@@ -1174,6 +1175,30 @@ version = "0.1.0"
 dependencies = [
  "amp-kit",
  "drum-synth",
+ "dsp-kit",
+ "serde_json",
+]
+
+[[package]]
+name = "piano"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-host",
+ "clack-plugin",
+ "dsp-kit",
+ "piano-engine",
+ "plugin-host",
+ "plugin-kit",
+ "serde_json",
+ "ui-kit",
+ "x11rb",
+]
+
+[[package]]
+name = "piano-engine"
+version = "0.1.0"
+dependencies = [
  "dsp-kit",
  "serde_json",
 ]
