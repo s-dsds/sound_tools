@@ -227,6 +227,24 @@ impl Song {
     pub fn cables_out_of(&self, machine: MachineId) -> impl Iterator<Item = &Cable> {
         self.cables.iter().filter(move |cable| cable.from == machine)
     }
+
+    /// Sound outputs without a cable, of machines of which another output has one: what is sent there is lost, and likely
+    /// by mistake.
+    pub fn outputs_without_cable(&self) -> Vec<(MachineId, u16)> {
+        let mut found = Vec::new();
+        for machine in self.machines.iter().filter(|machine| machine.ports.audio_out.len() > 1) {
+            let ports = self.cables_out_of(machine.id).filter_map(|cable| match cable.kind {
+                CableKind::Audio { from_port, .. } => Some(from_port),
+                _ => None,
+            });
+            let used: Vec<u16> = ports.collect();
+            if !used.is_empty() {
+                let all = 0..machine.ports.audio_out.len().min(usize::from(u16::MAX)) as u16;
+                found.extend(all.filter(|port| !used.contains(port)).map(|port| (machine.id, port)));
+            }
+        }
+        found
+    }
 }
 
 /// The machines on a way along sound and note cables, both ends included. From a machine to itself it is that one.

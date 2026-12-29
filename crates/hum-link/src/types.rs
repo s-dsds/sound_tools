@@ -93,6 +93,19 @@ pub struct Template {
     pub params: Vec<Param>,
 }
 
+/// How a render that starts in the middle of a song gets there. What is played on the way is not in the sound.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum RunUp {
+    /// Not at all: from a silence, and without the notes that began before.
+    #[default]
+    None,
+    /// The song begins some seconds earlier, and as early as the notes began that are held there if that is not too far.
+    /// Notes, parameters and tempo are as they are at that place of the song.
+    Short,
+    /// From this beat on, if it is earlier. From 0 the samples are those of a render of the whole song.
+    From(f64),
+}
+
 /// An offline render.
 #[derive(Clone, Debug)]
 pub struct Render {
@@ -100,6 +113,7 @@ pub struct Render {
     /// One pattern alone instead of the arrangement; `from` and `to` are then beats from its top.
     pub pattern: Option<PatternId>,
     pub from: f64,
+    pub run_up: RunUp,
     pub to: f64,
     /// Seconds rendered after `to`, with the song stopped, for what rings on.
     pub tail: f64,
@@ -115,12 +129,17 @@ pub struct Render {
 
 #[derive(Clone)]
 pub struct Rendered {
+    /// The beat at which the song began to play, unheard until the start of the render.
+    pub began: f64,
     pub sound: Option<Arc<SampleData>>,
     pub file: Option<PathBuf>,
     pub frames: u64,
     pub sample_rate: u32,
     /// Linear.
     pub peak: f32,
+    /// Outputs that carried sound and have no cable, of machines of which another output has one: the machine, the output
+    /// and its peak.
+    pub leads_nowhere: Vec<(MachineId, u16, f32)>,
     /// Integrated loudness, about as the broadcast standard measures it. Very low for silence.
     pub loudness: f32,
 }

@@ -84,6 +84,7 @@ fn run() -> Result<(), String> {
     let what = Render {
         pattern: None,
         from: 0.0,
+        run_up: hum_link::RunUp::None,
         to: song.length(),
         tail: 3.0,
         point: Point::Master,
