@@ -1,14 +1,20 @@
-//! Distortion: nine ways to break up, at four times the sample rate.
+//! Distortion: nine ways to break up, at four times the sample rate, or in the clean quality at
+//! eight times, with curves that hardly fold back.
 //!
 //! The dry sound takes the same way up and down as the wet one, so the two are always in phase
 //! and Mix never hollows anything out.
 
+use crate::bands::{Bands, DistBand};
+use crate::bent::{self, Bent};
+use crate::climb::{Climb, HIGHEST};
 use crate::half::{Half, STEEP, STEEP_WIDTH};
 use crate::tools::{clamp, db, floor, guard, limit, out, peak_of, pieces, soft, unit, Lin, Pair, Tail};
 use crate::{DistKind, DistSettings, MAX_BLOCK};
-use std::array::from_fn;
 
+/// Times the sample rate, plain and at most.
 const OVER: usize = 4;
+const PLAIN: usize = MAX_BLOCK * OVER;
+const CLEAN: usize = MAX_BLOCK * HIGHEST;
 /// Where the tone control tips over.
 const TONE_HZ: f64 = 700.0;
 
@@ -29,13 +35,9 @@ struct Sound {
 
 /// How the curve of a kind maps one sample.
 #[inline(always)]
-fn curve(kind: DistKind, x: f64, drive: f64) -> f64 {
+pub(crate) fn curve(kind: DistKind, x: f64, drive: f64) -> f64 {
     match kind {
-        DistKind::Tube => {
-            // Leans to one side as it gets louder: even harmonics first, then a wide knee.
-            let t = x + 0.35 * x * x / (1.0 + x.abs());
-            t / (1.0 + t * t).sqrt()
-        }
+        DistKind::Tube => tube(x),
         DistKind::SoftClip => soft(x),
         DistKind::HardClip => limit(x, 1.0),
         DistKind::Diode => {
@@ -63,6 +65,13 @@ fn curve(kind: DistKind, x: f64, drive: f64) -> f64 {
         }
         DistKind::Downsample => x,
     }
+}
+
+/// Leans to one side as it gets louder: even harmonics first, then a wide knee.
+#[inline(always)]
+pub(crate) fn tube(x: f64) -> f64 {
+    let t = x + 0.35 * x * x / (1.0 + x.abs());
+    t / (1.0 + t * t).sqrt()
 }
 
 /// A triangle that turns back at ±1.
@@ -122,7 +131,8 @@ fn makeup(kind: DistKind, gain: f64, offset: f64, drive: f64) -> f64 {
     (1.0 / ratio.max(1e-9)).sqrt().clamp(1e-3, 4.0)
 }
 
-fn sound(s: &DistSettings, sr: f64) -> Sound {
+/// `rate` is the one it works at.
+fn sound(s: &DistSettings, rate: f64) -> Sound {
     let drive = unit(s.drive);
     let gain = db(range(s.kind) * drive);
     // Grows a little slower than the gain: at full drive some spit is left, but not only spit.
@@ -130,9 +140,21 @@ fn sound(s: &DistSettings, sr: f64) -> Sound {
     let tone = clamp(s.tone, -1.0, 1.0);
     let (low, high) = if tone < 0.0 { (db(-3.0 * tone), db(26.0 * tone)) } else { (db(-7.0 * tone), db(13.0 * tone)) };
     let lowcut = clamp(s.lowcut, 20.0, 500.0);
-    let cut = (std::f64::consts::PI * lowcut / (sr * OVER as f64)).tan();
+    let cut = (std::f64::consts::PI * lowcut / rate).tan();
     let thin = ((lowcut - 20.0) / 5.0).min(1.0);
     Sound { gain, offset, drive, makeup: makeup(s.kind, gain, offset, drive), low, high, mix: unit(s.mix), cut, thin }
+}
+
+fn pole(hz: f64, rate: f64) -> f64 {
+    1.0 - (-std::f64::consts::TAU * hz / rate).exp()
+}
+
+/// Up to four times the rate, as it always was.
+#[inline(always)]
+fn up_plain(up: &mut (Half<STEEP>, Half<4>), x: Pair, out: &mut [Pair]) {
+    for (x, pair) in up.0.up(x).into_iter().zip(out.chunks_exact_mut(2)) {
+        pair.copy_from_slice(&up.1.up(x));
+    }
 }
 
 /// Distortion with a drive of up to 48 dB that keeps its loudness.
@@ -142,6 +164,16 @@ pub struct Dist {
     now: Option<(DistSettings, Sound)>,
     up: (Half<STEEP>, Half<4>),
     down: (Half<4>, Half<STEEP>),
+    /// The clean quality, and what only it needs: ways up for the part that is bent and for the
+    /// whole, and what came before.
+    clean: bool,
+    climb: Climb,
+    bent: Bent,
+    last: [Pair; 2],
+    bands: Bands,
+    /// The way up of the whole, when only a part is bent.
+    up_whole: (Half<STEEP>, Half<4>),
+    climb_whole: Climb,
     /// The sample-and-hold of "Downsample": progress to the next sample, and the held one.
     hold: (f64, Pair),
     tone: Pair,
@@ -156,21 +188,52 @@ pub struct Dist {
 impl Dist {
     pub fn new(sample_rate: f64) -> Self {
         let sr = sample_rate.max(8000.0);
-        let pole = |hz: f64| 1.0 - (-std::f64::consts::TAU * hz / (sr * OVER as f64)).exp();
+        bent::prepare();
         Self {
             sr,
             target: DistSettings::default(),
             now: None,
             up: (Half::new(STEEP_WIDTH), Half::new(0.26)),
             down: (Half::new(0.26), Half::new(STEEP_WIDTH)),
+            clean: false,
+            climb: Climb::for_rate(sr, HIGHEST),
+            bent: Bent::default(),
+            last: [Pair::ZERO; 2],
+            bands: Bands::new(sr),
+            up_whole: (Half::new(STEEP_WIDTH), Half::new(0.26)),
+            climb_whole: Climb::for_rate(sr, HIGHEST),
             hold: (1.0, Pair::ZERO),
             tone: Pair::ZERO,
             dc: Pair::ZERO,
             low: [Pair::ZERO; 2],
-            tone_c: pole(TONE_HZ),
-            dc_c: pole(6.0),
+            tone_c: pole(TONE_HZ, sr * OVER as f64),
+            dc_c: pole(6.0, sr * OVER as f64),
             tail: Tail::new(),
         }
+    }
+
+    /// The clean quality: more room above the sound, and curves averaged between samples. Jumps,
+    /// and forgets what was ringing.
+    pub fn set_clean(&mut self, clean: bool) {
+        if self.clean != clean {
+            self.clean = clean;
+            self.reset();
+            (self.tone_c, self.dc_c) = (pole(TONE_HZ, self.rate()), pole(6.0, self.rate()));
+        }
+    }
+
+    /// The part of the sound to work on; a change fades over.
+    pub fn set_band(&mut self, band: DistBand) {
+        self.bands.choice = band;
+    }
+
+    fn over(&self) -> usize {
+        if self.clean { self.climb.factor() } else { OVER }
+    }
+
+    /// The rate the curves work at.
+    fn rate(&self) -> f64 {
+        self.sr * self.over() as f64
     }
 
     pub fn set(&mut self, settings: &DistSettings) {
@@ -178,75 +241,123 @@ impl Dist {
     }
 
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32]) {
-        pieces(l, r, |l, r| self.block(l, r));
+        if self.clean {
+            pieces(l, r, |l, r| self.block::<CLEAN>(l, r));
+        } else {
+            pieces(l, r, |l, r| self.block::<PLAIN>(l, r));
+        }
     }
 
-    fn block(&mut self, l: &mut [f32], r: &mut [f32]) {
+    /// `ROOM` says how many steps fit, and by that which quality this is.
+    fn block<const ROOM: usize>(&mut self, l: &mut [f32], r: &mut [f32]) {
+        let clean = ROOM == CLEAN;
+        let over = if clean { self.climb.factor() } else { OVER };
         let n = l.len();
         let to = match &self.now {
             Some((was, sound)) if *was == self.target => *sound,
-            _ => sound(&self.target, self.sr),
+            _ => sound(&self.target, self.rate()),
         };
         let (was, from) = self.now.replace((self.target, to)).unwrap_or((self.target, to));
         let input = peak_of(l, r);
+        let frames = n * over;
 
-        let mut dry = [Pair::ZERO; MAX_BLOCK * OVER];
-        for ((l, r), four) in l.iter().zip(r.iter()).zip(dry.chunks_exact_mut(OVER)) {
-            let two = self.up.0.up(Pair::new(guard(*l), guard(*r)));
-            for (x, pair) in two.into_iter().zip(four.chunks_exact_mut(2)) {
-                pair.copy_from_slice(&self.up.1.up(x));
+        // What is bent, and what it is mixed with: the same, unless only a part is.
+        let mut dry = [Pair::ZERO; ROOM];
+        let mut whole = [Pair::ZERO; ROOM];
+        let mut back = [1.0; MAX_BLOCK];
+        let apart = self.bands.at_work();
+        for (i, (l, r)) in l.iter().zip(r.iter()).enumerate() {
+            let mut x = Pair::new(guard(*l), guard(*r));
+            let steps = i * over..(i + 1) * over;
+            if apart {
+                let parts = self.bands.tick(x);
+                (x, back[i]) = (parts.part, 1.0 / parts.lift);
+                let whole = &mut whole[steps.clone()];
+                if clean { self.climb_whole.up(parts.whole, whole) } else { up_plain(&mut self.up_whole, parts.whole, whole) }
             }
+            if clean { self.climb.up(x, &mut dry[steps]) } else { up_plain(&mut self.up, x, &mut dry[steps]) }
         }
-        let dry = &dry[..n * OVER];
-        let mut cut = [Pair::ZERO; MAX_BLOCK * OVER];
+        if !apart {
+            self.up_whole.0.reset();
+            self.up_whole.1.reset();
+            self.climb_whole.reset();
+        }
+        let mut cut = [Pair::ZERO; ROOM];
         let fed = if from.thin > 0.0 || to.thin > 0.0 {
-            self.cut_lows(&from, &to, dry, &mut cut[..n * OVER]);
-            &cut[..n * OVER]
+            self.cut_lows(&from, &to, &dry[..frames], &mut cut[..frames]);
+            &cut[..frames]
         } else {
             self.low = [Pair::ZERO; 2];
-            dry
+            &dry[..frames]
         };
-        let mut wet = [Pair::ZERO; MAX_BLOCK * OVER];
-        let wet = &mut wet[..n * OVER];
+        let mut wet = [Pair::ZERO; ROOM];
+        let wet = &mut wet[..frames];
         if was.kind == self.target.kind {
             self.shape(was.kind, &from, &to, fed, wet);
         } else {
             // One kind fades into the other.
-            let mut old = [Pair::ZERO; MAX_BLOCK * OVER];
-            let held = self.hold;
-            self.shape(was.kind, &from, &from, fed, &mut old[..n * OVER]);
-            self.hold = held;
+            let mut old = [Pair::ZERO; ROOM];
+            let (held, bent) = (self.hold, self.bent);
+            self.shape(was.kind, &from, &from, fed, &mut old[..frames]);
+            (self.hold, self.bent) = (held, bent);
             self.shape(self.target.kind, &to, &to, fed, wet);
             let mut fade = Lin::new(0.0, 1.0, wet.len());
             for (w, o) in wet.iter_mut().zip(old) {
                 *w = o + (*w - o) * fade.next();
             }
         }
+        if clean {
+            // The averaged curves come half a step late: so must what they are mixed with.
+            bent::wait(&mut dry[..frames], &mut self.last[0]);
+            if apart {
+                bent::wait(&mut whole[..frames], &mut self.last[1]);
+            }
+        }
 
-        let frames = n * OVER;
         let (mut low, mut high, mut mix) =
             (Lin::new(from.low, to.low, frames), Lin::new(from.high, to.high, frames), Lin::new(from.mix, to.mix, frames));
-        for (((l, r), dry), wet) in l.iter_mut().zip(r.iter_mut()).zip(dry.chunks_exact(OVER)).zip(wet.chunks_exact(OVER)) {
-            let y: [Pair; OVER] = from_fn(|i| {
-                self.dc += (wet[i] - self.dc) * self.dc_c;
-                let w = wet[i] - self.dc;
+        for (i, (l, r)) in l.iter_mut().zip(r.iter_mut()).enumerate() {
+            let mut y = [Pair::ZERO; HIGHEST];
+            for (k, y) in y[..over].iter_mut().enumerate() {
+                let at = i * over + k;
+                self.dc += (wet[at] - self.dc) * self.dc_c;
+                let w = wet[at] - self.dc;
                 self.tone += (w - self.tone) * self.tone_c;
                 let w = self.tone * low.next() + (w - self.tone) * high.next();
-                dry[i] + (w - dry[i]) * mix.next()
-            });
-            let two = [self.down.0.down([y[0], y[1]]), self.down.0.down([y[2], y[3]])];
-            let y = self.down.1.down(two);
+                let changed = (w - dry[at]) * mix.next();
+                *y = if apart { whole[at] + changed * back[i] } else { dry[at] + changed };
+            }
+            let y = if clean {
+                self.climb.down(&y[..over])
+            } else {
+                let two = [self.down.0.down([y[0], y[1]]), self.down.0.down([y[2], y[3]])];
+                self.down.1.down(two)
+            };
             *l = out(y.0[0]);
             *r = out(y.0[1]);
         }
-        self.up.0.flush();
-        self.up.1.flush();
-        self.down.0.flush();
-        self.down.1.flush();
+        self.flush(clean, apart);
+        self.tail.feed(input.max(peak_of(l, r)), n);
+    }
+
+    fn flush(&mut self, clean: bool, apart: bool) {
+        if clean {
+            self.climb.flush();
+        } else {
+            self.up.0.flush();
+            self.up.1.flush();
+            self.down.0.flush();
+            self.down.1.flush();
+        }
+        if apart {
+            self.bands.flush();
+            self.up_whole.0.flush();
+            self.up_whole.1.flush();
+            self.climb_whole.flush();
+        }
         self.dc.flush();
         self.tone.flush();
         self.low.iter_mut().for_each(Pair::flush);
-        self.tail.feed(input.max(peak_of(l, r)), n);
     }
 
     /// A high-pass of 12 dB per octave. From rest it starts as the plain sound, so it can come in
@@ -270,6 +381,11 @@ impl Dist {
 
     fn shape(&mut self, kind: DistKind, from: &Sound, to: &Sound, dry: &[Pair], wet: &mut [Pair]) {
         use DistKind::*;
+        if self.clean && !matches!(kind, Bitcrush | Downsample) {
+            let glide = |f: fn(&Sound) -> f64| Lin::new(f(from), f(to), wet.len());
+            let glides = [glide(|s| s.gain), glide(|s| s.offset), glide(|s| s.makeup), glide(|s| s.drive)];
+            return self.bent.run(kind, glides, dry, wet);
+        }
         // One loop per kind, so that none asks which it is for every sample.
         match kind {
             Tube => Self::bend(|x, d| curve(Tube, x, d), from, to, dry, wet),
@@ -282,7 +398,7 @@ impl Dist {
             Bitcrush => Self::bend(|x, d| curve(Bitcrush, x, d), from, to, dry, wet),
             Downsample => {
                 // From 20 kHz down to 300 Hz.
-                let rate = |d: f64| 20_000.0 * 0.015f64.powf(d) / (self.sr * OVER as f64);
+                let rate = |d: f64| 20_000.0 * 0.015f64.powf(d) / self.rate();
                 let mut step = crate::tools::Geo::new(rate(from.drive), rate(to.drive), wet.len());
                 for (x, y) in dry.iter().zip(wet) {
                     self.hold.0 += step.next();
@@ -315,6 +431,13 @@ impl Dist {
         self.up.1.reset();
         self.down.0.reset();
         self.down.1.reset();
+        self.climb.reset();
+        self.climb_whole.reset();
+        self.up_whole.0.reset();
+        self.up_whole.1.reset();
+        self.bent = Bent::default();
+        self.last = [Pair::ZERO; 2];
+        self.bands.reset();
         self.hold = (1.0, Pair::ZERO);
         self.tone = Pair::ZERO;
         self.dc = Pair::ZERO;

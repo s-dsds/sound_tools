@@ -3,6 +3,7 @@
 //! * [`params`]: every parameter, its range, id and saved-state key.
 //! * [`patch`]: a complete sound (parameter values, curves, patterns, modulation matrix).
 //! * [`curve`]: how LFO curves, wobbles and bends are evaluated, for the engine and for drawing.
+//! * [`lanes`]: the ready-made wobble lanes.
 //! * [`file`]: patches as JSON.
 //! * [`program`]: a patch compiled for the audio thread.
 //! * [`engine`]: notes in, sound out.
@@ -16,6 +17,7 @@ mod fade;
 pub mod file;
 mod filters;
 mod gen;
+pub mod lanes;
 mod lfo;
 mod matrix;
 pub mod params;

@@ -2,6 +2,7 @@
 //! Every allocation in this test binary is counted, so there is only one test in it.
 
 mod common;
+use bass_engine::params::index_of;
 use bass_engine::render::engine;
 use bass_engine::{factory_patches, Program, Source};
 use std::alloc::{GlobalAlloc, Layout, System};
@@ -41,7 +42,9 @@ fn playing_never_allocates_or_frees_and_silence_is_free() {
         .with("voice_mode", 2.0)
         .route(Source::Lfo1, "filter1_cutoff", 0.5);
     everything.fx_order.reverse();
-    let patches: Vec<_> = factory_patches().iter().cloned().chain([everything]).collect();
+    let clean = everything.clone().with("master_quality", 1.0).with("squash_catch", 1.0).with("dist1_band", 2.0);
+    let patches: Vec<_> = factory_patches().iter().cloned().chain([everything, clean]).collect();
+    let [quality, lane, catch] = ["master_quality", "wobble_lane", "squash_catch"].map(|key| index_of(key).unwrap());
     let mut e = engine(&patches[0], 48_000.0);
     let (mut l, mut r) = ([0.0f32; 300], [0.0f32; 300]);
     for p in &patches {
@@ -61,6 +64,10 @@ fn playing_never_allocates_or_frees_and_silence_is_free() {
                 25 => e.choke(29),
                 30 if i > 100 => e.all_off(),
                 35 => e.all_notes_off(),
+                // Knobs that change more than a number.
+                37 => e.values[quality] = 1.0 - e.values[quality],
+                38 => e.values[lane] = (i % 16) as f32,
+                39 => e.values[catch] = 1.0 - e.values[catch],
                 _ => {}
             }
             e.process(&mut l, &mut r);

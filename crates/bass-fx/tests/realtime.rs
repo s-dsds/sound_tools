@@ -41,7 +41,7 @@ fn setting_processing_and_resetting_never_allocate() {
         for (_, u) in &mut units {
             // The kinds change too: that takes another path.
             match u {
-                Unit::Filter(_, k) => *k = FilterKind::from_index((*k as usize + round % 2) % 16),
+                Unit::Filter(_, k) => *k = FilterKind::from_index((*k as usize + round % 2) % FilterKind::ALL.len()),
                 Unit::Dist(_, k) => *k = DistKind::from_index((*k as usize + round % 2) % 9),
                 Unit::Phaser(_, k) => *k = PhaserKind::from_index((*k as usize + round % 2) % 3),
                 _ => {}

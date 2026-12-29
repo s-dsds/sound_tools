@@ -140,3 +140,59 @@ pub fn key_at(x: &[f32], seconds: f64) -> f64 {
     let i = c.iter().position(|&t| t > seconds).expect("a cycle after that time").max(1);
     69.0 + 12.0 * (1.0 / (c[i] - c[i - 1]) / 440.0).log2()
 }
+
+fn fft(x: &mut [(f64, f64)]) {
+    let n = x.len();
+    if n == 1 {
+        return;
+    }
+    let (mut even, mut odd): (Vec<_>, Vec<_>) = x.chunks_exact(2).map(|p| (p[0], p[1])).unzip();
+    fft(&mut even);
+    fft(&mut odd);
+    for k in 0..n / 2 {
+        let (s, c) = (-std::f64::consts::TAU * k as f64 / n as f64).sin_cos();
+        let (re, im) = (odd[k].0 * c - odd[k].1 * s, odd[k].0 * s + odd[k].1 * c);
+        x[k] = (even[k].0 + re, even[k].1 + im);
+        x[k + n / 2] = (even[k].0 - re, even[k].1 - im);
+    }
+}
+
+/// Power per line of the spectrum of the last 65536 frames, through a window whose sides are
+/// 150 dB down 9 lines away. Lines are `sr / 65536` apart.
+pub const LINES: usize = 65_536;
+pub fn spectrum(x: &[f32]) -> Vec<f64> {
+    let bessel = |x: f64| {
+        let (mut sum, mut term, mut k) = (1.0, 1.0, 1.0);
+        while term > sum * 1e-17 {
+            term *= (0.5 * x / k) * (0.5 * x / k);
+            sum += term;
+            k += 1.0;
+        }
+        sum
+    };
+    let beta = 18.0;
+    let mut lines: Vec<(f64, f64)> = x[x.len() - LINES..]
+        .iter()
+        .enumerate()
+        .map(|(i, v)| {
+            let edge = 2.0 * (i as f64 + 0.5) / LINES as f64 - 1.0;
+            (f64::from(*v) * bessel(beta * (1.0 - edge * edge).sqrt()) / bessel(beta), 0.0)
+        })
+        .collect();
+    fft(&mut lines);
+    lines[..LINES / 2].iter().map(|(re, im)| re * re + im * im).collect()
+}
+
+/// Power at 20 Hz to 20 kHz on no partial of a note at `hz`, against that of the partials, in dB.
+pub fn not_of_the_note(x: &[f32], hz: f64) -> f64 {
+    let width = SR / LINES as f64;
+    let (mut of, mut not) = (0.0, 0.0);
+    for (k, p) in spectrum(x).iter().enumerate() {
+        let at = k as f64 * width;
+        if (20.0..20_000.0).contains(&at) {
+            let off = (at / hz - (at / hz).round()).abs() * hz / width;
+            *(if off < 9.0 { &mut of } else { &mut not }) += p;
+        }
+    }
+    10.0 * (not.max(1e-30) / of).log10()
+}

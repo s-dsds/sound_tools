@@ -1,0 +1,37 @@
+acd39317aa6c1bb5 Filter Ladder24
+9b884e13fd08584e Filter Ladder12
+623ac11ed662f066 Filter Acid
+9f96e3b98397d0fb Filter Low12
+2c7d20eca2040851 Filter Low24
+ec160e755e73f083 Filter Band12
+3496fcd4cb8b7dc2 Filter Band24
+068bf31fa1ff503e Filter High12
+d6fa507d4f953c3c Filter High24
+9fd44182da955638 Filter Notch
+b693316ef2c569db Filter Peak
+ec9e74d4208b7d21 Filter CombPlus
+97add585c4396968 Filter CombMinus
+af27ddb0baccf9b3 Filter Phaser
+cbde57f1b8a28678 Filter Vowel
+464a8d5cd67e0cc4 Filter Scream
+18ec3f4c20c75c3f Dist Tube
+51c45f0e122e45e6 Dist SoftClip
+296cabe073034057 Dist HardClip
+3f2d154b97448397 Dist Diode
+46311938400663d4 Dist Foldback
+703a6100d882659f Dist SineFold
+9ef0045b32a96b29 Dist Rectify
+1e521a15ee8c98de Dist Bitcrush
+6dc0e480f32c774d Dist Downsample
+fdfee9980a4ff5e9 Squash
+b8a1dc11847d4ad8 Output
+1528472b78e135ad Hyper
+a7af94b2427bfcdb Phaser
+dd9f86186dac3891 Phaser
+44488d46206d3298 Phaser
+1f99a8ede30ab30c Shifter
+4d37df809e0b2264 Eq
+bd688c869e804fe4 Delay
+5606832830d71c08 Reverb
+609bbb636f5750ef Split
+f1d4ee016a194bdc Up2 and Down2

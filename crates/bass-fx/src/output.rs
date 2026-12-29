@@ -1,5 +1,7 @@
 //! The last stop: volume, width, a soft ceiling, and a limiter nothing gets past.
 
+use crate::average::Push;
+use crate::climb::Climb;
 use crate::half::{Half, STEEP, STEEP_WIDTH};
 use crate::tools::{clamp, db, guard, out, peak_of, pieces, soft2, unit, Lin, Pair, Tail};
 use crate::OutputSettings;
@@ -40,6 +42,11 @@ pub struct Output {
     now: Option<Sound>,
     up: Half<STEEP>,
     down: Half<STEEP>,
+    /// The clean quality: more room, and a ceiling averaged between samples.
+    clean: bool,
+    climb: Climb,
+    push: Push,
+    last: Pair,
     /// Gain of the limiter.
     gain: f64,
     release: f64,
@@ -55,6 +62,10 @@ impl Output {
             now: None,
             up: Half::new(STEEP_WIDTH),
             down: Half::new(STEEP_WIDTH),
+            clean: false,
+            climb: Climb::for_rate(sr, 4),
+            push: Push::new(true),
+            last: Pair::ZERO,
             gain: 1.0,
             release: 1.0 - (-1.0 / (RELEASE * sr)).exp(),
             tail: Tail::new(),
@@ -63,6 +74,14 @@ impl Output {
 
     pub fn set(&mut self, settings: &OutputSettings) {
         self.target = *settings;
+    }
+
+    /// The clean quality; changing it jumps.
+    pub fn set_clean(&mut self, clean: bool) {
+        if self.clean != clean {
+            self.clean = clean;
+            self.reset();
+        }
     }
 
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32]) {
@@ -94,13 +113,17 @@ impl Output {
             // At a width of 50 % this adds nothing at all, not even a rounding error.
             let x = (x + half * (side.next() - 1.0)) * volume.next();
             let (drive, clip, makeup) = (drive.next(), clip.next(), makeup.next());
-            let two = self.up.up(x).map(|x| {
-                let driven = x * drive;
-                (driven + (soft2(driven, 1.0, 1.0) - driven) * clip) * makeup
-            });
-            let y = self.down.down(two);
-            // The way down rounds what was cut flat, and it swings over the ceiling again.
-            let y = y + (hold(y, makeup) - y) * clip;
+            let y = if self.clean {
+                self.clip_clean(x * drive, clip) * makeup
+            } else {
+                let two = self.up.up(x).map(|x| {
+                    let driven = x * drive;
+                    (driven + (soft2(driven, 1.0, 1.0) - driven) * clip) * makeup
+                });
+                let y = self.down.down(two);
+                // The way down rounds what was cut flat, and it swings over the ceiling again.
+                y + (hold(y, makeup) - y) * clip
+            };
             let peak = y.0[0].abs().max(y.0[1].abs());
             // Down at once, up slowly: no look-ahead, so no delay, and never a peak too many.
             self.gain += (1.0 - self.gain) * self.release;
@@ -113,11 +136,32 @@ impl Output {
         }
         self.up.flush();
         self.down.flush();
+        if self.clean {
+            self.climb.flush();
+        }
         self.tail.feed(input.max(peak_of(l, r)), n);
+    }
+
+    /// The soft ceiling without anything folding back, by `clip`.
+    #[inline(always)]
+    fn clip_clean(&mut self, driven: Pair, clip: f64) -> Pair {
+        let mut steps = [Pair::ZERO; 4];
+        let steps = &mut steps[..self.climb.factor()];
+        self.climb.up(driven, steps);
+        for x in steps.iter_mut() {
+            let now = *x;
+            let straight = (now + self.last) * 0.5;
+            self.last = now;
+            *x = straight + (self.push.take(now, 1.0, 1.0) - straight) * clip;
+        }
+        self.climb.down(steps)
     }
 
     pub fn reset(&mut self) {
         self.now = None;
+        self.climb.reset();
+        self.push = self.push.cleared();
+        self.last = Pair::ZERO;
         self.up.reset();
         self.down.reset();
         self.gain = 1.0;
