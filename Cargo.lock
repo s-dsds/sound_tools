@@ -758,6 +758,7 @@ dependencies = [
  "stomp",
  "strip",
  "sway",
+ "sweep",
 ]
 
 [[package]]
@@ -1705,6 +1706,31 @@ name = "sway-engine"
 version = "0.1.0"
 dependencies = [
  "dsp-kit",
+]
+
+[[package]]
+name = "sweep"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-host",
+ "clack-plugin",
+ "clap-sys",
+ "dsp-kit",
+ "plugin-host",
+ "plugin-kit",
+ "serde_json",
+ "sweep-engine",
+ "ui-kit",
+ "x11rb",
+]
+
+[[package]]
+name = "sweep-engine"
+version = "0.1.0"
+dependencies = [
+ "dsp-kit",
+ "serde_json",
 ]
 
 [[package]]

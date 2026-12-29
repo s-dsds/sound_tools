@@ -1,0 +1,36 @@
+[package]
+name = "sweep"
+description = "Transition instrument: risers, falls and impacts as long as the song says, through any change of tempo."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[features]
+default = []
+# Standalone editor window for development and screenshots.
+dev = ["ui-kit/snapshot"]
+
+[[bin]]
+name = "sweep-dev"
+required-features = ["dev"]
+
+[dependencies]
+ui-kit = { path = "../../crates/ui-kit" }
+sweep-engine = { path = "../../crates/sweep-engine" }
+dsp-kit = { path = "../../crates/dsp-kit" }
+plugin-kit = { path = "../../crates/plugin-kit", features = ["gui"] }
+clack-plugin = { workspace = true }
+clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "note-ports", "latency", "gui"] }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+# A host that lists and loads sounds.
+plugin-host = { path = "../../crates/plugin-host" }
+clack-host = { version = "0.2.0", default-features = false, features = ["clack-plugin"] }
+clack-extensions = { workspace = true, features = ["clack-host"] }
+clap-sys = "0.5.0"
+x11rb = "0.13.2"

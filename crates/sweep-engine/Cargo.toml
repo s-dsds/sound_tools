@@ -1,0 +1,23 @@
+[package]
+name = "sweep-engine"
+description = "The Sweep transition instrument without the plugin: risers, falls and impacts as long as the song says. Renders offline."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+dsp-kit = { path = "../dsp-kit" }
+serde_json = { workspace = true }
+
+[[example]]
+name = "sweep-render"
+path = "examples/render.rs"
+
+[[example]]
+name = "sweep-levels"
+path = "examples/levels.rs"
+
+[[example]]
+name = "sweep-bench"
+path = "examples/bench.rs"
