@@ -204,7 +204,7 @@ fn notes_with_ids_and_channels_are_kept_apart() {
 fn the_macros_do_what_they_say() {
     let piano = still(&sound("Glass Piano"));
     let f = hz(60.0);
-    let of = |key: &str, value: f32| start(&piano.clone().with(key, value), 60, 0.7);
+    let of = |key: &str, value: f32| start(&piano.clone().with(key, value), 60, 0.3);
     let plain = of("glass", 0.0);
     let (glass, bell, body) = (of("glass", 6.0), of("bell", 6.0), of("body", 6.0));
     let (h2, h13) = (|s: &Spectrum| s.at(2.0 * f) - plain.at(2.0 * f), |s: &Spectrum| s.at(13.0 * f) - plain.at(13.0 * f));
@@ -261,7 +261,9 @@ fn the_timbre_is_the_same_at_every_rate() {
                 let x = hold(&patch, rate, key, 1.0, 0.7);
                 // The same stretch of time at every rate.
                 let long = |from: f64| {
-                    let x = &x[(from * rate) as usize..];
+                    // Where it plays at twice the rate inside, the way back delays it by half of 63 frames.
+                    let late = if rate < 88_200.0 { 32 } else { 0 };
+                    let x = &x[(from * rate) as usize + late..];
                     let n = (0.2 * rate) as usize;
                     let (x, f) = (x[..n].to_vec(), hz(f64::from(key)));
                     (1..=60).map(|h| f64::from(h) * f).take_while(|hz| *hz < 19_000.0).map(move |hz| goertzel(&x, rate, hz)).collect::<Vec<_>>()

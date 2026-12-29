@@ -23,6 +23,23 @@ fn one(patch: &Patch, key: u8, velocity: f32, seconds: f64) -> Vec<f32> {
     l.iter().zip(&r).map(|(l, r)| 0.5 * (l + r)).collect()
 }
 
+/// Levels of four bands of a chord at everyday velocities, against the loudest of them.
+fn balance(patch: &Patch, keys: &[u8]) -> String {
+    let notes: Vec<RenderNote> =
+        [0.0, 0.5, 1.2].iter().flat_map(|at| keys.iter().map(move |&key| RenderNote { beat: *at, beats: 0.4, key, velocity: 0.7 })).collect();
+    let [l, _] = render(patch, SR, &notes, 60.0, 2.0);
+    let mut bands = [1e-18f64; 4];
+    for part in l.chunks_exact(4096) {
+        let s = Spectrum::of(part, SR);
+        for (n, (from, to)) in [(60.0, 250.0), (250.0, 1000.0), (1000.0, 4000.0), (4000.0, 20_000.0)].into_iter().enumerate() {
+            bands[n] += s.levels[(from / s.step) as usize..(to / s.step) as usize].iter().map(|v| v * v).sum::<f64>();
+        }
+    }
+    let most = bands.iter().fold(0.0f64, |m, v| m.max(*v));
+    let db = bands.map(|v| 10.0 * (v / most).log10());
+    format!("60-250 Hz {:.0}, to 1 kHz {:.0}, to 4 kHz {:.0}, over it {:.0} dB", db[0], db[1], db[2], db[3])
+}
+
 fn wav(path: &std::path::Path, [l, r]: &[Vec<f32>; 2]) -> std::io::Result<()> {
     let mut f = std::io::BufWriter::new(std::fs::File::create(path)?);
     let bytes = (l.len() * 8) as u32;
@@ -69,6 +86,7 @@ fn main() {
                 .collect();
             println!("  v{velocity:<4} mean {:>5.0} Hz, at 1 s {:>5.0}   H1..6 8 10 13 15 20: {}   level: {}", start.middle(), late.middle(), partials.join(" "), over.join(" "));
         }
+        println!("  a chord as it is played: {}", balance(&p.patch, if p.patch.group == "Basses" { &[33] } else { &[57, 60, 64] }));
         if let Some(folder) = &folder {
             let sound = render(&p.patch, SR, &p.phrase.notes(), p.phrase.bpm, p.phrase.seconds());
             wav(&std::path::Path::new(folder).join(format!("{}.wav", p.patch.name)), &sound).expect("cannot write");
