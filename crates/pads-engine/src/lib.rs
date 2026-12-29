@@ -15,6 +15,7 @@ mod grit;
 mod interp;
 pub mod kit;
 pub mod kits;
+mod macros;
 mod nap;
 mod room;
 mod rooms;
@@ -27,6 +28,7 @@ pub use kit::{
     CHOKE_GROUPS, FILTER_TYPES, LAYERS, LAYER_MODES, LAYER_PARAMS, LAYER_SPECS, OUTPUTS, PADS, PAD_PARAMS, PAD_SPECS,
     VOICE_MODES,
 };
+pub use macros::{MACROS, MACRO_NAMES};
 pub use kits::{factory_kit, factory_pad_names, kit_named, synthetic_kit, BusSettings, ReadyKit};
 pub use rooms::RoomKind;
 pub use sample_kit::SampleData;

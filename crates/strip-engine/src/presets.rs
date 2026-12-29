@@ -40,6 +40,7 @@ const BASS: &str = "Bass";
 const TONES: &str = "Instruments";
 const EFFECTS: &str = "Effects";
 const TOOLS: &str = "Tools";
+const CLEAN: &str = "Clean";
 
 const ON: f32 = 1.0;
 // Choices by name.
@@ -51,7 +52,7 @@ const COMP_FIRST: f32 = 1.0;
 const TUBE: f32 = 1.0;
 const CLIP: f32 = 2.0;
 
-static PRESETS: [Preset; 42] = [
+static PRESETS: [Preset; 54] = [
     preset(START, "As It Is", "Everything open, nothing changed.", &[]),
     // ---- the whole mix
     preset(MASTER, "Clean Master", "A little glue, bass in the middle, true peaks below -1 dB.", &[
@@ -221,6 +222,51 @@ static PRESETS: [Preset; 42] = [
         (COMP_ON, ON), (ORDER, COMP_FIRST), (THRESHOLD, -28.0), (RATIO, 3.0), (KNEE, 18.0), (ATTACK, 40.0), (RELEASE, 600.0),
         (DETECT, AVERAGE), (MAKEUP, 6.0),
     ]),
+    // ---- without any colour. New sounds go to the end: hosts may count on the order
+    preset(CLEAN, "Clean Bus Glue", "One or two slow decibels that hold a group together, and nothing else.", &[
+        (COMP_ON, ON), (THRESHOLD, -16.0), (RATIO, 1.8), (KNEE, 10.0), (ATTACK, 30.0), (RELEASE, 120.0), (AUTO_RELEASE, ON),
+        (DETECT, AVERAGE), (KEY_HP, 100.0), (MAKEUP, 1.5),
+    ]),
+    preset(CLEAN, "Clean Drum Bus", "Fronts a little forward, less box, the kit held; no dirt.", &[
+        (HP_SLOPE, DB12), (HP_FREQ, 30.0), (MID1_FREQ, 350.0), (MID1_GAIN, -2.0), (COMP_ON, ON), (THRESHOLD, -16.0), (RATIO, 3.0),
+        (KNEE, 8.0), (ATTACK, 25.0), (RELEASE, 70.0), (KEY_HP, 80.0), (MAKEUP, 2.0), (SHAPE_ON, ON), (SHAPE_ATTACK, 2.0), (MONO_ON, ON),
+        (MONO_FREQ, 100.0),
+    ]),
+    preset(CLEAN, "Clean Kick Cut", "Room under and beside the kick: rumble and cardboard out, tail a little shorter.", &[
+        (HP_SLOPE, DB24), (HP_FREQ, 28.0), (MID1_FREQ, 320.0), (MID1_GAIN, -4.0), (MID1_WIDTH, 1.2), (MID2_FREQ, 3500.0), (MID2_GAIN, 1.5),
+        (SHAPE_ON, ON), (SHAPE_ATTACK, 1.5), (SHAPE_SUSTAIN, -4.0), (WIDTH, 0.0),
+    ]),
+    preset(CLEAN, "Clean Snare", "Body at 200, snap at 5000 and a harder front.", &[
+        (HP_SLOPE, DB24), (HP_FREQ, 90.0), (MID1_FREQ, 200.0), (MID1_GAIN, 2.0), (MID1_WIDTH, 1.0), (MID2_FREQ, 5000.0), (MID2_GAIN, 2.0),
+        (SHAPE_ON, ON), (SHAPE_ATTACK, 3.0), (OUT_GAIN, -1.0),
+    ]),
+    preset(CLEAN, "Clean Bass Guitar", "Even, less mud, the fingers heard.", &[
+        (HP_SLOPE, DB12), (HP_FREQ, 35.0), (MID1_FREQ, 250.0), (MID1_GAIN, -2.0), (MID2_FREQ, 900.0), (MID2_GAIN, 2.0), (COMP_ON, ON),
+        (THRESHOLD, -20.0), (RATIO, 3.0), (KNEE, 8.0), (ATTACK, 20.0), (RELEASE, 140.0), (AUTO_RELEASE, ON), (MAKEUP, 3.0), (MONO_ON, ON),
+        (MONO_FREQ, 150.0),
+    ]),
+    preset(CLEAN, "Clean Rhythm Guitar", "Thin enough to stand beside bass and keys, the strum in front.", &[
+        (HP_SLOPE, DB12), (HP_FREQ, 160.0), (MID1_FREQ, 400.0), (MID1_GAIN, -2.0), (MID2_FREQ, 3000.0), (MID2_GAIN, 1.5),
+    ]),
+    preset(CLEAN, "Clean Keys", "A piano or an organ without the low middle that covers everything.", &[
+        (HP_SLOPE, DB12), (HP_FREQ, 90.0), (MID1_FREQ, 300.0), (MID1_GAIN, -2.0),
+    ]),
+    preset(CLEAN, "Clean Brass", "Loud notes lose their rasp, soft ones keep their light.", &[
+        (HP_SLOPE, DB12), (HP_FREQ, 140.0), (TAMER_ON, ON), (TAMER_FREQ, 3200.0), (TAMER_WIDTH, 1.4), (TAMER_RANGE, -5.0),
+    ]),
+    preset(CLEAN, "Clean Lead", "Stays in front without hurting: held gently, tamed at 3.5 kHz.", &[
+        (HP_SLOPE, DB12), (HP_FREQ, 120.0), (TAMER_ON, ON), (TAMER_FREQ, 3500.0), (TAMER_RANGE, -4.0), (COMP_ON, ON), (THRESHOLD, -20.0),
+        (RATIO, 2.0), (KNEE, 10.0), (ATTACK, 15.0), (RELEASE, 120.0), (MAKEUP, 2.0),
+    ]),
+    preset(CLEAN, "Reverb Send Cut", "In front of a room or a plate: no lows to mud it, no hiss to light it up.", &[
+        (HP_SLOPE, DB12), (HP_FREQ, 250.0), (LP_SLOPE, DB12), (LP_FREQ, 9000.0),
+    ]),
+    preset(CLEAN, "Cymbals Without Bite", "The clang at 4 kHz goes down when it is loud, the air stays.", &[
+        (HP_SLOPE, DB12), (HP_FREQ, 300.0), (TAMER_ON, ON), (TAMER_FREQ, 4000.0), (TAMER_WIDTH, 1.4), (TAMER_RANGE, -6.0),
+    ]),
+    preset(CLEAN, "Fast Limiter", "The limiter alone, back in 5 ms: louder with Limiter Drive, harder on the lows.", &[
+        (IN_ON, 0.0), (EQ_ON, 0.0), (STEREO_ON, 0.0), (OUT_ON, 0.0), (LIMIT_ON, ON), (LIMIT_RELEASE, 5.0),
+    ]),
 ];
 
 #[cfg(test)]
@@ -243,5 +289,12 @@ mod tests {
             assert!(presets()[first..=i].iter().all(|q| q.group == p.group), "{}", p.name);
         }
         assert_eq!(presets()[0].settings(), Settings::default());
+    }
+
+    #[test]
+    fn clean_sounds_have_no_colour_and_stand_at_the_end() {
+        let clean = presets().iter().filter(|p| p.group == CLEAN);
+        assert!(clean.clone().count() == 12 && clean.clone().all(|p| !p.settings().on(COLOUR_ON)));
+        assert!(presets()[42..].iter().all(|p| p.group == CLEAN));
     }
 }
