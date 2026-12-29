@@ -22,6 +22,7 @@ mod gaps;
 mod glide;
 mod limiter;
 pub mod loudness;
+mod middle;
 mod mono;
 pub mod params;
 pub mod presets;
