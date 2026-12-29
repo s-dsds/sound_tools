@@ -165,7 +165,11 @@ fn the_run_up_is_long_enough_reaches_back_to_held_notes_and_has_an_end() {
     assert_eq!(begin(40.0), 20.0, "23.3, at its bar");
     assert_eq!(begin(80.0), 44.0, "the note began at beat 45");
     assert_eq!(begin(112.0), 48.0, "49.5: no further back than half a minute");
-    assert_eq!(begin(127.0), 108.0, "nothing is held");
+    assert_eq!(begin(127.0), 64.0, "its release and its room are still heard: 64.5, half a minute");
+    let song = one_track(512, vec![notes(512, &[(68, "D-5"), (176, "==="), (300, "C-5"), (301, "===")])]);
+    let begin = |beat: f64| Arrival::at(&compiled(&song), RATE, beat).run_up(8.0, 30.0);
+    assert_eq!(begin(48.0), 16.0, "it ended at beat 44: from its start at 17, and not from 28 with half of it");
+    assert_eq!(begin(60.0), 40.0, "that is over for long");
 }
 
 #[test]

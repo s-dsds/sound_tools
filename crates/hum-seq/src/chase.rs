@@ -40,6 +40,8 @@ pub(crate) struct Log {
     over: Vec<(i32, u32)>,
     /// The beat at which each note began that has not ended.
     pub began: HashMap<i32, f64>,
+    /// Beats from and to which the notes sounded that have ended.
+    past: Vec<(f64, f64)>,
     /// The beats at which notes ended, for whoever asks. To be emptied by them.
     pub ended: Option<HashMap<i32, f64>>,
 }
@@ -88,7 +90,9 @@ impl Silent {
                 self.log.began.insert(id, at(frame));
             }
             for (id, frame) in self.log.over.drain(..) {
-                self.log.began.remove(&id);
+                if let Some(began) = self.log.began.remove(&id) {
+                    self.log.past.push((began, at(frame)));
+                }
                 if let Some(ended) = &mut self.log.ended {
                     ended.insert(id, at(frame));
                 }
@@ -110,8 +114,8 @@ pub struct Arrival {
     beat: f64,
     params: Vec<(ParamTarget, f64)>,
     cables: Vec<(CableId, f32)>,
-    /// Beats at which the notes began that are held.
-    held: Vec<f64>,
+    /// Beats from and to which every note sounded; to infinity those that are held.
+    notes: Vec<(f64, f64)>,
     /// The beats and seconds on the way here.
     way: Vec<(f64, f64)>,
 }
@@ -126,12 +130,13 @@ impl Arrival {
         let Silent { player, log, way, .. } = silent;
         let mut state = player.into_state();
         drop_ending(plan, &mut state);
-        let held = state.voices().filter_map(|voice| log.began.get(&voice.note.id).copied()).collect();
+        let held = state.voices().filter_map(|voice| log.began.get(&voice.note.id));
+        let notes = log.past.into_iter().chain(held.map(|began| (*began, f64::INFINITY))).collect();
         let mut params: Vec<_> = log.params.into_iter().collect();
         params.sort_by_key(|(target, _)| (target.machine.0, target.param));
         let mut cables: Vec<_> = log.cables.into_iter().collect();
         cables.sort_by_key(|(cable, _)| cable.0);
-        Self { plan: plan.clone(), state, beat, params, cables, held, way }
+        Self { plan: plan.clone(), state, beat, params, cables, notes, way }
     }
 
     pub fn beat(&self) -> f64 {
@@ -139,17 +144,33 @@ impl Arrival {
     }
 
     /// Where the song has to begin so that it runs for at least so many seconds before this beat, and the notes that are
-    /// held here begin as they were written, unless that is more than `most` seconds. At the start of a bar.
+    /// held here, or were until shortly before and still ring in a room, begin as they were written. For those it goes
+    /// back up to `most` seconds. At the start of a bar.
     pub fn run_up(&self, least: f64, most: f64) -> f64 {
         let end = self.way.last().map_or(0.0, |(_, seconds)| *seconds);
         let ago = |seconds: f64| {
             let place = self.way.partition_point(|(_, at)| *at <= end - seconds);
             if place == 0 { 0.0 } else { self.way[place - 1].0 }
         };
-        let first = self.held.iter().fold(ago(least), |first, beat| first.min(*beat)).max(ago(most));
         let bar = f64::from(self.plan.beats_per_bar.max(1));
-        // A note that begins with a bar is a hair after it.
-        ((first + 1e-6) / bar).floor() * bar
+        let bar_of = |beat: f64| ((beat + 1e-6) / bar).floor() as i64;
+        // Half of the least time is enough for a room to forget a note.
+        let heard = ago(least / 2.0);
+        let is_cut = |start: f64, (began, ended): &(f64, f64)| *began < start - 1e-3 && *ended > heard.max(start);
+        let cut = |start: f64| self.notes.iter().filter(|note| is_cut(start, note)).count();
+        // The nearest bar that cuts no such note in two, or else the farthest one of those that cut the fewest.
+        let mut best = (usize::MAX, 0.0);
+        for number in (bar_of(ago(most))..=bar_of(ago(least))).rev() {
+            let start = number as f64 * bar;
+            let count = cut(start);
+            if count <= best.0 {
+                best = (count, start);
+            }
+            if count == 0 {
+                break;
+            }
+        }
+        best.1
     }
 
     /// Leaves out the notes of these machines: what they play goes on by itself, and is over or would come at the wrong time.
