@@ -32,6 +32,8 @@ const WHITE: usize = 2048;
 pub struct Line {
     work: Work,
     filter: Filter,
+    /// How it began.
+    plain: Filter,
     frames: usize,
     /// The sound that goes in, and the same with all of its spectrum about as strong: else only the bass, where the power
     /// is, would be fitted well.
@@ -49,7 +51,7 @@ impl Line {
         let work = Work::new(taps);
         let source: Sides = source.iter().take(2).map(|side| (0..frames as i64).map(|i| sample(side, i - late)).collect()).collect();
         let hissing = with_hiss(&source);
-        let white = work.white(&hissing, frames);
+        let white = work.white(&hissing, aim, frames);
         let level = work.run(&white, &hissing, frames);
         let mut filter = Filter { taps: vec![vec![Complex::default(); taps]; aim.len().min(2)], before: taps / 4 };
         for (side, (taps, aim)) in filter.taps.iter_mut().zip(aim).enumerate() {
@@ -60,7 +62,12 @@ impl Line {
         let mut faded = level.clone();
         filter.fade(&mut faded, &(0..frames));
         let like = work.likeness(&faded, frames);
-        Self { work, filter, frames, source, white, level, like }
+        Self { work, plain: filter.clone(), filter, frames, source, white, level, like }
+    }
+
+    /// The filter is a mere gain again.
+    pub fn forget(&mut self) {
+        self.filter = self.plain.clone();
     }
 
     /// Brings the filter nearer to the one that makes `aim`: conjugate gradients on the sounds as they are, led by a guess
@@ -110,6 +117,7 @@ impl Line {
 }
 
 /// For each side that comes out the taps for the two sides that go in, as real and imaginary part.
+#[derive(Clone)]
 struct Filter {
     taps: Vec<Bins>,
     /// So many of the taps look ahead.
@@ -216,18 +224,13 @@ impl Work {
         out
     }
 
-    /// A filter that looks as far ahead as back and makes every part of the spectrum about as strong.
-    fn white(&self, sides: &[Vec<f32>], frames: usize) -> Filter {
+    /// A filter that looks as far ahead as back and makes every part of the two sounds together about as strong. Of the source
+    /// alone would not do: what is new where the source has nothing would drown the rest.
+    fn white(&self, source: &[Vec<f32>], aim: &[Vec<f32>], frames: usize) -> Filter {
         let half = self.size / 2;
         let mut power = vec![0.0; half + 1];
-        let window: Vec<f32> = (0..self.size).map(|i| (std::f32::consts::PI * i as f32 / self.size as f32).sin().powi(2)).collect();
-        for at in (0..frames).step_by(half) {
-            let piece = |side: &Vec<f32>| window.iter().enumerate().map(|(i, w)| w * side.get(at + i).copied().unwrap_or(0.0)).collect();
-            let spectrum = self.spectrum(&sides.iter().map(piece).collect::<Sides>(), 0);
-            for (k, power) in power.iter_mut().enumerate() {
-                let (a, b) = apart(&spectrum, k);
-                *power += a.norm_sqr() + b.norm_sqr();
-            }
+        for sides in [source, aim] {
+            self.powers(sides, frames).iter().zip(&mut power).for_each(|(one, power)| *power += one);
         }
         let floor = power.iter().fold(0.0, |a: f64, b| a.max(*b)) * FLOOR + 1e-30;
         let mut sums = vec![0.0];
@@ -247,6 +250,23 @@ impl Work {
             (both[0][i], both[1][i]) = (Complex::new(tap(i), 0.0), Complex::new(0.0, tap(i)));
         }
         Filter { taps: both.into(), before: taps / 2 }
+    }
+
+    /// The power at each line of the spectrum, all of it together 1.
+    fn powers(&self, sides: &[Vec<f32>], frames: usize) -> Vec<f64> {
+        let half = self.size / 2;
+        let mut power = vec![0.0; half + 1];
+        let window: Vec<f32> = (0..self.size).map(|i| (std::f32::consts::PI * i as f32 / self.size as f32).sin().powi(2)).collect();
+        for at in (0..frames).step_by(half) {
+            let piece = |side: &Vec<f32>| window.iter().enumerate().map(|(i, w)| w * sample(side, (at + i) as i64)).collect();
+            let spectrum = self.spectrum(&sides.iter().take(2).map(piece).collect::<Sides>(), 0);
+            for (k, power) in power.iter_mut().enumerate() {
+                let (a, b) = apart(&spectrum, k);
+                *power += a.norm_sqr() + b.norm_sqr();
+            }
+        }
+        let all = power.iter().sum::<f64>() + 1e-30;
+        power.iter().map(|power| power / all).collect()
     }
 
     /// How like the two sides are to themselves and to each other, some samples later.

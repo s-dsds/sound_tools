@@ -301,3 +301,14 @@ fn noise_that_is_added_is_read_at_its_level() {
         reads(&format!("noise at {db} dB"), &with, &plain, powers(&less(&with, &plain, 1.0), &[]));
     }
 }
+
+#[test]
+fn rumble_where_the_other_sound_has_nothing_does_not_spoil_the_bands_above_it() {
+    let noises = Sound::new(noise(-3.0, 2.7), RATE);
+    let twice = |hz: f64, side: usize| move || { let (mut a, mut b) = (split(hz), split(hz)); move |x| b(a(x)[side])[side] };
+    let (thin, mut rumble) = (through(&noises, twice(150.0, 1)), through(&noises, twice(30.0, 0)));
+    rumble.channels.iter_mut().for_each(|side| side.reverse());
+    let with = less(&map(&thin, |v| v.clamp(-0.1, 0.1)), &rumble, 0.3);
+    let new = powers(&less(&with, &thin, part(&with, &thin)), &[]);
+    reads("a clip and rumble", &with, &thin, new);
+}

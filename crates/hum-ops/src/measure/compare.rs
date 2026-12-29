@@ -68,21 +68,24 @@ impl Added {
             return None;
         }
         let mut line = Line::new(&with.channels, &without.channels, frames, lateness(with, without));
-        line.learn(&with.channels, 0..frames, STEPS);
         let gains = |line: &Line| Gains::of(&with.channels, line.made(), line.counts(), with.sample_rate);
-        let mut found = gains(&line);
-        let mut new = found.new;
-        for _ in 0..MORE {
-            line.learn(&found.aim(&with.channels), found.covered(), MORE_STEPS);
-            found = gains(&line);
-            let is_done = (0..6).all(|band| found.new[band] >= new[band] * SETTLED);
-            // Whatever a filter and a gain did make in one of the rounds is not new.
-            new = std::array::from_fn(|band| new[band].min(found.new[band]));
-            if is_done || (0..6).all(|band| new[band] <= found.all[band] * NOTHING) {
-                break;
+        let plain = gains(&line);
+        // Whatever a filter and a gain did make in one of the rounds is not new.
+        let (mut new, all) = (plain.new, plain.all);
+        // From two sides: as if no gain moved, and as if the filter were a mere gain.
+        for (aim, from) in [(with.channels.clone(), 0..frames), (plain.aim(&with.channels), plain.covered())] {
+            line.forget();
+            line.learn(&aim, from, STEPS);
+            for round in 0..=MORE {
+                let found = gains(&line);
+                let is_done = round > 0 && (0..6).all(|band| found.new[band] >= new[band] * SETTLED);
+                new = std::array::from_fn(|band| new[band].min(found.new[band]));
+                if is_done || round == MORE || (0..6).all(|band| new[band] <= all[band] * NOTHING) {
+                    break;
+                }
+                line.learn(&found.aim(&with.channels), found.covered(), MORE_STEPS);
             }
         }
-        let all = found.all;
         let (total, share) = (all.iter().sum::<f64>(), |new: f64, all: f64| 10.0 * (new / all.max(1e-30)).max(1e-15).log10());
         let heard = |band: usize| all[band] > total * 10f64.powf(-UNHEARD / 10.0) && total > 0.0;
         let bands = std::array::from_fn(|band| heard(band).then(|| share(new[band], all[band])));
