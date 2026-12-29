@@ -75,6 +75,7 @@ impl Editor {
         } else {
             let gap = reed::gap(MIDDLE, self.get(REED.at(reed_p::GAP)));
             let rest = reed::rest(MIDDLE, self.get(REED.at(reed_p::HEIGHT)));
+            let hard = if self.playing { hard } else { hard * reed::bark(self.get(REED.at(reed_p::DRIVE)), 1.0) };
             [soft, hard].map(|swing| cycle(|y| reed::capacitance(y, gap, MIDDLE), rest, swing))
         };
         (both, partials(&both[1]))

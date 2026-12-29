@@ -39,7 +39,7 @@ impl Editor {
     }
 
     /// A value to drag sideways: its name, what it is, and a bar. From the middle where that is its zero.
-    fn bar(&mut self, ui: &mut Ui, index: usize, rect: Rect, live: bool) {
+    pub(super) fn bar(&mut self, ui: &mut Ui, index: usize, rect: Rect, live: bool) {
         let t = ui.theme;
         let spec = &table()[index].spec;
         let it = self.handle(ui, Ui::id_n(Ui::id("bar"), index), rect, &[(index, [1.0 / f64::from(rect.w), 0.0])]);
