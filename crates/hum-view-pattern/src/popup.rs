@@ -1,6 +1,7 @@
 //! What opens over the pattern: the menu, lists to choose from, and questions. While one is open it gets every key.
 
 use crate::commands::{Command, GROUPS, TABLE};
+use crate::feel::FeelBox;
 use crate::parts::PartsBox;
 use crate::playing::ahead;
 use crate::shape::track_name;
@@ -17,6 +18,7 @@ pub enum Popup {
     Text(TextPrompt, TextAsk),
     Delete(Prompt, PatternId),
     Parts(PartsBox),
+    Feel(FeelBox),
 }
 
 /// The groups of commands, and beside them the commands of the one that is open.
@@ -129,6 +131,7 @@ impl PatternView {
                 _ => self.popup = Some(Popup::Delete(prompt, id)),
             },
             Popup::Parts(parts) => self.parts_key(ctx, parts, event),
+            Popup::Feel(open) => self.feel_key(ctx, open, event),
         }
     }
 
@@ -169,6 +172,7 @@ impl PatternView {
                 _ => self.popup = Some(Popup::Delete(prompt, id)),
             },
             Popup::Parts(parts) => self.parts_mouse(ctx, parts, event),
+            Popup::Feel(open) => self.feel_mouse(ctx, open, event),
         }
     }
 
@@ -450,6 +454,7 @@ impl PatternView {
             Some(Popup::Text(prompt, _)) => prompt.draw(screen, theme),
             Some(Popup::Delete(prompt, _)) => prompt.draw(screen, theme),
             Some(Popup::Parts(_)) => self.draw_parts(ctx, screen),
+            Some(Popup::Feel(_)) => self.draw_feel(ctx, screen),
         }
     }
 }
