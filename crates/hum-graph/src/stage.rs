@@ -6,7 +6,7 @@ use crate::meter::{NodeMeter, Peaks};
 use crate::notes::NoteWire;
 use crate::ramp::Ramp;
 use crate::{AudioCable, CableKey, NodeDevice, NodeId, NodeSpec, NoteCable, Plan, Settings};
-use plugin_host::{AudioBuffers, EventList};
+use plugin_host::{AudioBuffers, EventList, Transport};
 use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::atomic::Ordering::Relaxed;
@@ -72,6 +72,8 @@ pub(crate) struct Body {
     pub open: Ramp,
     /// Frames since the device last had something to do.
     pub rest: u32,
+    /// Where the song should be for this node when the next piece begins, if it was told so for itself in this one.
+    pub song: Option<Transport>,
     pub failing: bool,
     /// Something in its sound was not a number.
     pub broken: bool,
@@ -314,6 +316,7 @@ impl Body {
             dry: ramp(f32::from(u8::from(spec.bypassed))),
             open: ramp(f32::from(u8::from(!spec.muted))),
             rest: 0,
+            song: None,
             failing: false,
             broken: false,
             spent: Duration::ZERO,
