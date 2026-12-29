@@ -75,7 +75,8 @@ impl Without {
             _ => format!("clean: less than {CLEAN:.0} dB in every band"),
         };
         lines.push(format!("  {words}"));
-        lines.push("  gain that moves faster than a third of a second counts as new; so does chance in instruments that draw other random numbers".to_owned());
+        lines.push("  gain that moves faster than a third of a second counts as new; so does chance in instruments that draw other random numbers, \
+                    and an echo or a room of more than a tenth of a second. A filter, a split into bands and a wider image are not new".to_owned());
         Ok(lines)
     }
 }

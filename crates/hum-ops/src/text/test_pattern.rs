@@ -279,6 +279,15 @@ fn a_note_off_comes_later_than_its_row_when_lengths_are_parts_of_a_step() {
 }
 
 #[test]
+fn what_stands_behind_the_slash_of_a_note_off_is_told_to_be_left_out() {
+    let (mut song, id) = song();
+    let warnings = put(&mut song, id, "line Bass once C-5/60 ===/80 D-5 ===/80", Mode::Merge).unwrap().warnings;
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(warnings[0].contains("\"===/80\" in line Bass") && warnings[0].contains("D-3*1.5 ===*.5"), "{warnings:?}");
+    assert_eq!(put(&mut song, id, "line Bass once C-5/60*1.5 ===*.5", Mode::Merge).unwrap().warnings, Vec::<String>::new());
+}
+
+#[test]
 fn a_line_that_begins_with_a_note_off_and_leaves_notes_of_the_chord_sounding_is_told_so() {
     let warnings = |text: &str| {
         let (mut song, id) = song();

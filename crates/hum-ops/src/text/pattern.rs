@@ -89,6 +89,7 @@ pub fn write(song: &mut Song, voice: &mut dyn Voice, id: PatternId, text: &[Line
         tracks: Vec::new(),
         shown: Vec::new(),
         melodies: Vec::new(),
+        lost: Vec::new(),
     };
     for &(number, line) in text {
         let line = without_comment(line);
@@ -99,13 +100,14 @@ pub fn write(song: &mut Song, voice: &mut dyn Voice, id: PatternId, text: &[Line
     }
     let later = ringing::end_later_columns(reader.columns.pattern()?, &reader.melodies, &reader.ops);
     reader.ops.extend(later);
-    let Reader { columns, ops, repeats, touched, rows_seen, shown, melodies, .. } = reader;
+    let Reader { columns, ops, repeats, touched, rows_seen, shown, melodies, lost, .. } = reader;
     let ordered = with_repeats(ops, repeats);
     let ops = ordered.ops;
     let mut written = Written { places: touched, made: columns.made.clone(), ..Written::default() };
     let open_digits = columns.open_digits.clone();
     check_instruments(song, id, &ops, &known)?;
     written.warnings.extend(warn_of_decimal_rows(&rows_seen));
+    written.warnings.extend(lost);
     written.warnings.extend(warn_of_commands(song, id, &ops));
     let by_hand = song.pattern(id).map(shown_by_hand).unwrap_or_default();
     let pattern = song.pattern_mut(id).ok_or("the pattern is gone")?;
@@ -179,6 +181,8 @@ struct Reader<'a> {
     /// Columns with a line that says what they show.
     shown: Vec<At>,
     melodies: Vec<Melody>,
+    /// What lines said and nobody can hear.
+    lost: Vec<String>,
 }
 
 impl Reader<'_> {
@@ -304,6 +308,7 @@ impl Reader<'_> {
     fn strokes(&mut self, text: &str, form: Form) -> Result<(), String> {
         let before = self.touched.len();
         let made = strokes::read(&mut self.columns, self.voice, text, form)?;
+        self.lost.extend(made.lost);
         if let (Some((at, ends)), Some((_, rows))) = (made.ends, made.places.first()) {
             self.melodies.push(Melody { at, rows: rows.clone(), ends });
         }

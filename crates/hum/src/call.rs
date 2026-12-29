@@ -10,7 +10,8 @@ pub const COMMAND: Command = Command {
     name: "call",
     about: "calls one tool on a song and prints its answer",
     more: "\
-The answer is the one an assistant would get. Without --save the song on disk stays as it is, whatever the tool did.
+The answer is the one an assistant would get. Without --save the song on disk stays as it is, but
+for two tools that are there to write files: song_save writes the song, and render writes its sound.
 Paths in the arguments that are not absolute count from the song's folder, or from the current one without a song.
 Renders go into the song's folder, as in \"hum run\", or into the folder that --renders names.",
     words: &[

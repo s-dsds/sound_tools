@@ -97,3 +97,18 @@ fn a_late_note_off_in_an_empty_column_keeps_the_note_of_another_machine_until_th
     };
     assert_eq!([ended(&[]), ended(&[(0, "===")]), ended(&[(4, "===")])], [Some(16), Some(16), Some(20)]);
 }
+
+#[test]
+fn a_note_ends_with_its_clip_if_the_next_pattern_has_no_column_with_its_numbers_even_if_its_machine_has_another_there() {
+    let ended = |next: Vec<hum_song::Track>| {
+        let mut song = song();
+        let chord = add_pattern(&mut song, 16, vec![track(1, vec![notes(16, &[(0, "C-5")]), notes(16, &[(0, "E-5")])])]);
+        let next = add_pattern(&mut song, 16, next);
+        add_lane(&mut song, &[(chord, 0.0, 4.0, 0), (next, 4.0, 4.0, 0)]);
+        let lines = play(&song, 9 * BEAT).lines();
+        lines.into_iter().filter(|line| line.contains(" off ")).collect::<Vec<_>>()
+    };
+    // The second note of the chord has no second column to go on in; the first sounds until the note-off.
+    assert_eq!(ended(vec![track(1, vec![notes(16, &[(8, "===")])])]), ["92160 m1 off 64 #2", "138240 m1 off 60 #1"]);
+    assert_eq!(ended(vec![track(1, vec![notes(16, &[(8, "===")]), notes(16, &[(8, "===")])])]), ["138240 m1 off 60 #1", "138240 m1 off 64 #2"]);
+}

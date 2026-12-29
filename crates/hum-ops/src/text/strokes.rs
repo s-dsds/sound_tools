@@ -37,6 +37,8 @@ pub struct Strokes {
     pub cells: Vec<(At, u32, Stroke)>,
     /// The first column of a melody, with what the text may yet do or say about its note-offs.
     pub ends: Option<(At, Ends)>,
+    /// What the line says and nobody can hear.
+    pub lost: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -375,10 +377,22 @@ fn read_tone(word: &str) -> Result<Tone, String> {
 
 fn read_melody(columns: &mut Columns, name: &str, body: &[&str], settings: &Settings) -> Result<Strokes, String> {
     let mut events = Vec::new();
+    let mut lost: Vec<String> = Vec::new();
     let mut at = 0.0;
     for word in steps(body)? {
         let (what, length) = split_length(word)?;
-        events.push(Event { at, what: read_tone(what)? });
+        let tone = read_tone(what)?;
+        if let (Tone::Stop(note, _), Some((_, rest))) = (&tone, what.split_once('/')) {
+            let text = format!(
+                "\"{}\" in line {name}: a note-off has no volume and no effects here, so \"/{}\" was left out. A note-off between two \
+                 rows is made by the length of the word before it: D-3*1.5 {note}*.5",
+                short(what, 20), short(rest, 20)
+            );
+            if !lost.contains(&text) {
+                lost.push(text);
+            }
+        }
+        events.push(Event { at, what: tone });
         at += length;
     }
     if events.is_empty() {
@@ -389,7 +403,7 @@ fn read_melody(columns: &mut Columns, name: &str, body: &[&str], settings: &Sett
     let ends_all = events.iter().any(|event| matches!(event.what, Tone::Stop(_, true)));
     let width = if ends_all { chords.max(to_the_right(columns, first)?) } else { chords };
     let places = side_by_side(columns, first, width)?;
-    let mut strokes = Strokes { places: places.iter().map(|&place| (place, settings.rows.clone())).collect(), ..Strokes::default() };
+    let mut strokes = Strokes { places: places.iter().map(|&place| (place, settings.rows.clone())).collect(), lost, ..Strokes::default() };
     let mut ends = Ends { width, ..Ends::default() };
     let mut is_fresh = true;
     let mut sounding = vec![false; width];
