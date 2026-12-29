@@ -432,12 +432,17 @@ impl Editor {
         self.add_buttons(ui, pad, drum, sample);
 
         // One click for each kind of drum.
-        let mut quick = Rect::new(c.x - 245.0, c.y + 48.0, 490.0, 178.0);
-        for (family, played) in [(Family::Played, "or start from a played drum"), (Family::Synth, "or a synthesized one")] {
-            let title = quick.take_top(20.0);
-            ui.p.text_in(title, played, Text::new(t.font_small, t.text_faint).align(Align::Center));
-            let row = quick.take_top(60.0);
-            quick.take_top(10.0);
+        let mut quick = Rect::new(c.x - 245.0, c.y + 40.0, 490.0, 240.0);
+        let rows = [
+            (Family::Played, "or start from a played drum"),
+            (Family::Synth, "or a synthesized one"),
+            (Family::Club, "or a clean and dense one, for clubs"),
+        ];
+        for (family, words) in rows {
+            let title = quick.take_top(18.0);
+            ui.p.text_in(title, words, Text::new(t.font_small, t.text_faint).align(Align::Center));
+            let row = quick.take_top(56.0);
+            quick.take_top(5.0);
             self.quick_drums(ui, row, pad, family);
         }
         if self.hint.is_empty() {
@@ -456,8 +461,9 @@ impl Editor {
             let color = model_color(model);
             ui.p.rrect(cell, t.radius, if it.hovered || it.held { t.control_hover.mix(color, 0.15) } else { t.control });
             drum_glyph(&mut ui.p, Pos::new(cell.center().x, cell.y + 21.0), 20.0, model, color);
-            // The heading already says that it is a synthesized one.
-            let name = model.name().strip_prefix("Synth ").unwrap_or(model.name());
+            // The heading already says what kind it is.
+            let name = model.name();
+            let name = name.strip_prefix("Synth ").or(name.strip_prefix("Club ")).unwrap_or(name);
             let name = name[..1].to_uppercase() + &name[1..];
             let style = Text::new(t.font_small, if it.hovered { t.text } else { t.text_dim }).align(Align::Center);
             ui.p.text_in(Rect::new(cell.x, cell.y + 37.0, cell.w, 18.0), &name, style);

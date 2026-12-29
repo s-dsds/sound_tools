@@ -3,9 +3,12 @@
 //!
 //! A played kit stands in a room of wood; its drums ring over each other, only the hats choke each
 //! other. *Synthetic* is what every project was made with before there were others, and stays as it was.
+//!
+//! The club kits come finished: every drum has its density already, so nothing here adds any. No room, no
+//! glue, no grit, no clip: the kit is the sum of its pads and nothing else.
 
 use crate::engine::Controls;
-use crate::kit::{Kit, Layer, Pad, BANK_PADS};
+use crate::kit::{Kit, Layer, Pad, Source, BANK_PADS};
 use crate::rooms::RoomKind;
 
 /// Pads of every ready-made kit in bank A, a General MIDI drum map from key 36.
@@ -159,6 +162,91 @@ const STOOL: Places = [
     (0.45, 0.45),   // ride
 ];
 
+/// A club kit, and what lies under a pad's first drum: pad, sound, dB under it.
+struct Club {
+    setup: Setup,
+    under: &'static [(usize, &'static str, f32)],
+}
+
+/// Nothing on the bus. A little variation is for the hats: a club kick is the same at every hit, and on
+/// time, whatever it says.
+const CLEAN: BusSettings =
+    BusSettings { room: 0.0, room_size: 0.2, room_decay: 0.4, room_damp: 0.4, glue: 0.0, grit: 0.0, clip: 0.0, humanize: 0.15 };
+
+const CLUB: [Club; 3] = [
+    Club {
+        setup: Setup {
+            of: "Modern Bass",
+            room: RoomKind::Smooth,
+            bus: CLEAN,
+            levels: [0.0, -3.0, -1.0, -4.0, -1.0, 0.0, -2.0, -1.0, -4.0, -3.0, -6.0, -3.0, -2.0, -9.0, -8.0, -9.0],
+            places: FRONT,
+        },
+        under: &[(2, "Club clap", -10.0)],
+    },
+    Club {
+        setup: Setup {
+            of: "Half-Time",
+            room: RoomKind::Smooth,
+            bus: CLEAN,
+            levels: [0.0, -3.0, -1.5, -4.0, -1.5, 0.0, -3.0, 0.0, -5.0, -3.0, -7.0, -3.0, -3.0, -9.0, -8.0, -10.0],
+            places: FRONT,
+        },
+        under: &[(2, "Club wide clap", -9.0)],
+    },
+    Club {
+        setup: Setup {
+            of: "Hard Dance",
+            room: RoomKind::Smooth,
+            bus: CLEAN,
+            levels: [0.0, -4.0, 0.0, 0.0, -1.0, 0.0, -2.0, -4.0, -4.0, -3.0, -6.0, -3.0, -3.0, -9.0, -8.0, -9.0],
+            places: FRONT,
+        },
+        under: &[],
+    },
+];
+
+/// As a club hears it: what carries in the middle, the rest a little to the sides. The room is off; turned
+/// up, it leaves the kicks alone.
+const FRONT: Places = [
+    (0.0, 0.0),    // kick
+    (0.0, 0.4),    // ghost snare
+    (0.0, 0.5),    // snare
+    (0.0, 0.5),    // clap
+    (0.0, 0.5),    // second snare
+    (0.0, 0.0),    // second kick
+    (0.0, 0.2),    // closed hat
+    (0.0, 0.2),
+    (0.2, 0.3),    // shaker
+    (0.15, 0.3),   // low tom
+    (0.0, 0.3),    // open hat
+    (-0.15, 0.3),  // high tom
+    (-0.1, 0.2),
+    (-0.15, 0.4),  // crash
+    (0.2, 0.4),    // splash
+    (0.15, 0.3),   // ride
+];
+
+impl Club {
+    fn build(&self) -> Option<ReadyKit> {
+        let mut ready = self.setup.build()?;
+        for &(pad, name, level) in self.under {
+            let sound = drum_synth::factory_sounds().into_iter().find(|(n, _)| *n == name)?.1;
+            ready.kit.pads[pad].layers[1] = Some(Layer::synth(sound).with("vel_level", 1.0).with("level", level));
+        }
+        // Every hat stops the others; so does each new stroke on a ride the one before. A shaker stops nothing.
+        for (pad, name) in ready.pads.iter().enumerate() {
+            let group = if name.ends_with("hat") { 1.0 } else if *name == "Ride" { 2.0 } else { 0.0 };
+            let kick = matches!(&ready.kit.pads[pad].layers[0], Some(Layer { source: Source::Synth(s), .. }) if s.model.is_exact());
+            let p = std::mem::take(&mut ready.kit.pads[pad]);
+            // One kick at a time: two that overlap would add up to something else at every distance.
+            let voices = if kick { 0.0 } else { p.get("voices") };
+            ready.kit.pads[pad] = p.with("cut", group).with("cut_by", group).with("voices", voices);
+        }
+        Some(ready)
+    }
+}
+
 impl Setup {
     fn build(&self) -> Option<ReadyKit> {
         let from = drum_synth::kits().iter().find(|k| k.name == self.of)?;
@@ -178,15 +266,17 @@ impl Setup {
     }
 }
 
-/// Every ready-made kit: the default first, *Synthetic* last. Built on each call; not for the audio
+/// Every ready-made kit: the default first, *Synthetic* after the played ones, then the club kits. Projects
+/// and hosts may count on the order: it grows only at its end. Built on each call; not for the audio
 /// thread.
 pub fn kits() -> Vec<ReadyKit> {
-    PLAYED.iter().chain([&SYNTHETIC]).filter_map(Setup::build).collect()
+    PLAYED.iter().chain([&SYNTHETIC]).filter_map(Setup::build).chain(CLUB.iter().filter_map(Club::build)).collect()
 }
 
 /// The ready-made kit of this name.
 pub fn kit_named(name: &str) -> Option<ReadyKit> {
-    PLAYED.iter().chain([&SYNTHETIC]).find(|s| s.of == name)?.build()
+    let club = || CLUB.iter().find(|c| c.setup.of == name)?.build();
+    PLAYED.iter().chain([&SYNTHETIC]).find(|s| s.of == name).and_then(Setup::build).or_else(club)
 }
 
 /// The kit a new instance starts with: the first of [`kits`].
@@ -216,7 +306,7 @@ mod tests {
         let there = drum_synth::kits();
         assert_eq!(here.len(), there.len());
         assert_eq!(here[0].name, there[0].name);
-        assert_eq!(here.last().unwrap().name, "Synthetic");
+        assert!(here.iter().zip(there).all(|(a, b)| a.name == b.name), "in the same order");
         for k in there {
             let mine = kit_named(k.name).unwrap_or_else(|| panic!("{} is missing", k.name));
             assert!(!mine.about.is_empty());
@@ -236,9 +326,10 @@ mod tests {
                 assert!(!name.is_empty() && !k.pads[..i].contains(name), "{} {name}", k.name);
                 let pad = &k.kit.pads[i];
                 assert!(matches!(&pad.layers[0], Some(l) if l.source.is_synth() && !l.mute), "{} {name}", k.name);
-                assert!(pad.layers[1..].iter().all(Option::is_none), "{} {name}", k.name);
+                let under = CLUB.iter().filter(|c| c.setup.of == k.name).flat_map(|c| c.under).filter(|u| u.0 == i).count();
+                assert_eq!(pad.layers.iter().flatten().count(), 1 + under, "{} {name}", k.name);
                 assert_eq!(*pad, pad.sanitized(), "{} {name}", k.name);
-                let hat = name.ends_with("hat");
+                let hat = name.ends_with("hat") || (*name == "Ride" && k.bus == CLEAN);
                 assert_eq!((pad.get("cut") != 0.0, pad.get("cut_by") != 0.0), (hat, hat), "{} {name}", k.name);
             }
             assert!(k.kit.pads[BANK_PADS..].iter().all(Pad::is_empty));
@@ -249,7 +340,7 @@ mod tests {
 
     #[test]
     fn played_kits_stand_in_wood_and_the_drum_machine_where_it_was() {
-        for k in kits() {
+        for k in kits().iter().take(6) {
             let played = k.name != "Synthetic";
             assert_eq!(k.kit.room == RoomKind::Wood, played, "{}", k.name);
             for pad in &k.kit.pads[..BANK_PADS] {
@@ -258,5 +349,13 @@ mod tests {
             }
         }
         assert_eq!(SYNTHETIC.bus, BusSettings::default());
+    }
+
+    #[test]
+    fn a_club_kit_has_nothing_on_its_bus() {
+        for c in &CLUB {
+            let bus = kit_named(c.setup.of).unwrap().bus;
+            assert_eq!((bus.room, bus.glue, bus.grit, bus.clip), (0.0, 0.0, 0.0, 0.0), "{}", c.setup.of);
+        }
     }
 }
