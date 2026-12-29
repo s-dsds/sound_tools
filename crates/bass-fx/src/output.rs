@@ -139,6 +139,10 @@ impl Output {
             clip: (8.0 * clip).min(1.0),
             makeup: db(-3.0 * clip),
         };
+        if self.now.is_none() {
+            // From the start as far in as it is to be.
+            self.middle.share = self.middle_to.1;
+        }
         let from = self.now.replace(to).unwrap_or(to);
         let lin = |f: fn(&Sound) -> f64| Lin::new(f(&from), f(&to), n);
         let (mut volume, mut side) = (lin(|s| s.volume), lin(|s| s.side));
@@ -220,8 +224,7 @@ impl Output {
         self.climb.reset();
         self.push = self.push.cleared();
         self.last = Pair::ZERO;
-        // From the start as far in as it is to be.
-        self.middle = Middle { share: self.middle_to.1, ..Middle::default() };
+        self.middle = Middle::default();
         self.up.reset();
         self.down.reset();
         self.gain = 1.0;
