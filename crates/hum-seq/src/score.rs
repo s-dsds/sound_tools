@@ -35,11 +35,30 @@ pub(crate) struct Line {
     pub spots: Vec<Spot>,
 }
 
+/// Which note column a user means by it, in any pattern: tracks stand in another order in each, but the second column
+/// of the first track that plays instrument 3 is the same place in all of them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Place {
+    instrument: u8,
+    /// Which of the tracks with this instrument, and which of its note columns.
+    nth: u32,
+    column: u32,
+}
+
+/// A note column that is not muted.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Heard {
+    pub track: u32,
+    pub column: u32,
+    pub place: Place,
+    /// Nothing is written in it.
+    pub blank: bool,
+}
+
 #[derive(Debug)]
 pub(crate) struct Score {
     pub source: Arc<Pattern>,
-    /// Track and column of the note columns that are not muted.
-    pub notes: Vec<(u32, u32)>,
+    pub notes: Vec<Heard>,
     /// Curves first, then parameter columns: at one frame the later wins.
     pub lines: Vec<Line>,
     /// Some cell holds a command that changes the tempo.
@@ -66,10 +85,14 @@ impl Score {
             score.lines.push(Line { target: curve.target, kind: Kind::Curve, place: (n, n), spots: spots(&curve.points) });
         }
         for (t, track) in (0..).zip(&source.tracks).filter(|(_, track)| !track.muted) {
+            let before = source.tracks.iter().take(t as usize).filter(|other| other.instrument == track.instrument).count();
+            let mut place = Place { instrument: track.instrument, nth: before as u32, column: 0 };
             for (c, column) in (0..).zip(&track.columns) {
                 match column {
                     Column::Notes(notes) => {
-                        score.notes.push((t, c));
+                        let blank = notes.cells.iter().all(|cell| *cell == NoteCell::default());
+                        score.notes.push(Heard { track: t, column: c, place, blank });
+                        place.column += 1;
                         score.changes_tempo |= notes.cells.iter().any(effects::changes_tempo);
                     }
                     Column::Param(column) => {

@@ -231,6 +231,63 @@ fn a_note_sounds_on_into_the_clip_that_touches_and_ends_with_the_next_note_there
     assert_eq!(play(&song, 3 * BEAT).lines()[1], "23040 m2 off 72 #1");
 }
 
+/// Two patterns of a beat behind each other on one lane.
+fn one_after_the_other(first: Vec<Track>, second: Vec<Track>) -> Song {
+    let mut song = song();
+    let first = add_pattern(&mut song, 4, first);
+    let second = add_pattern(&mut song, 4, second);
+    add_lane(&mut song, &[(first, 0.0, 1.0, 0), (second, 1.0, 1.0, 0)]);
+    song
+}
+
+fn held(keys: &[&str]) -> Vec<Column> {
+    keys.iter().map(|key| notes(4, &[(0, key)])).collect()
+}
+
+fn ends(tape: &Tape) -> Vec<String> {
+    let mut ends: Vec<_> = tape.note_lines().into_iter().filter(|line| line.contains(" off ")).collect();
+    ends.sort();
+    ends
+}
+
+#[test]
+fn a_held_note_is_ended_in_the_column_of_its_own_machine_wherever_that_stands_in_the_next_pattern() {
+    let first = vec![track(1, held(&["C-5"]))];
+    let second = vec![track(2, vec![notes(4, &[(3, "D-4")])]), track(1, vec![notes(4, &[(1, "===")])])];
+    let tape = play(&one_after_the_other(first, second), 2 * BEAT - 1);
+    assert_eq!(tape.lines(), ["0 m1 on 60 1 #1", "28800 m1 off 60 #1", "40320 m2 on 62 1 #2"]);
+}
+
+#[test]
+fn a_new_note_there_ends_it_also_two_patterns_later() {
+    let mut song = song();
+    let late = || vec![notes(4, &[(3, "E-4")])];
+    let first = add_pattern(&mut song, 4, vec![track(1, held(&["C-5"]))]);
+    let between = add_pattern(&mut song, 4, vec![track(2, vec![notes(4, &[(1, "v40")])]), track(1, vec![notes(4, &[])])]);
+    let last = add_pattern(&mut song, 4, vec![track(2, late()), track(2, late()), track(1, vec![notes(4, &[(0, "D-5")])])]);
+    add_lane(&mut song, &[(first, 0.0, 1.0, 0), (between, 1.0, 1.0, 0), (last, 2.0, 1.0, 0)]);
+    let expected = ["0 m1 on 60 1 #1", "46080 m1 off 60 #1", "46080 m1 on 62 1 #2"];
+    assert_eq!(play(&song, 2 * BEAT + ROW).note_lines(), expected);
+}
+
+#[test]
+fn a_held_note_ends_with_its_clip_if_nothing_in_the_next_pattern_could_end_it() {
+    let next = |given: &[(usize, &str)]| one_after_the_other(vec![track(1, held(&["C-5"]))], vec![track(2, vec![notes(4, given)])]);
+    assert_eq!(play(&next(&[]), 3 * BEAT).lines(), ["0 m1 on 60 1 #1", "23040 m1 off 60 #1"]);
+    // As it always was: the column with the same number may be another machine's.
+    assert_eq!(play(&next(&[(1, "===")]), 3 * BEAT).lines(), ["0 m1 on 60 1 #1", "28800 m1 off 60 #1"]);
+}
+
+#[test]
+fn two_tracks_of_one_machine_are_told_apart_and_parameter_columns_do_not_count() {
+    let off = |row: usize| notes(4, &[(row, "===")]);
+    let first = vec![track(1, held(&["C-5", "D-5"])), track(1, held(&["E-5"]))];
+    let knob = values(at(LEAD, CUTOFF), 4, &[]);
+    let second = vec![track(2, vec![off(3), off(3)]), track(2, vec![off(3)]), track(1, vec![off(0), knob, off(1)]), track(1, vec![off(2)])];
+    let tape = play(&one_after_the_other(first, second), 3 * BEAT);
+    assert_eq!(ends(&tape), ["23040 m1 off 60 #1", "28800 m1 off 62 #2", "34560 m1 off 64 #3"]);
+}
+
 #[test]
 fn a_note_goes_on_as_loud_and_as_high_as_it_is_into_another_pattern() {
     let mut song = song();
