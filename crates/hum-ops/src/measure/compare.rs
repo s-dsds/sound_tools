@@ -92,10 +92,10 @@ impl Added {
         (total > 0.0).then(|| Self { bands, all: share(new.iter().sum(), total) })
     }
 
-    /// The band with the largest share of new sound.
+    /// The band with the largest share of new sound, in whole decibels: of several the lowest.
     pub fn most(&self) -> Option<(&'static str, f64)> {
         let bands = ADDED_BANDS.iter().zip(self.bands).filter_map(|(band, share)| Some((band.0, share?)));
-        bands.max_by(|a, b| a.1.total_cmp(&b.1))
+        bands.rev().max_by(|a, b| a.1.round().total_cmp(&b.1.round()))
     }
 
     /// `60-250 Hz -18 | 250-1k -15 | ... dB, in all -16 dB`

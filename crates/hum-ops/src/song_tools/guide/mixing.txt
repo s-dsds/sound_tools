@@ -64,12 +64,12 @@ True peak -1.0 dB everywhere; for the loud ones Ceiling=-1.3dB, since other file
 peak minus the loudness. Past -8 LUFS each dB of Drive costs much and gives little: if the limiter takes more than 4 dB, or
 the clip works more than 5 % of the time (its window says so), go back to the mix. These are aims that were measured and
 reckoned, not listened to.
-What adds new sound in Finish, measured in one band song and one loud one: the clipper most, -37 dB and less at -11.3 LUFS, but
--20 at -7.5; then the limiter, -26 to -30. The bands of Clean and Level, Bass Music and Hard Dance add little: -35 dB and less
-with nothing behind them, and under -65 with Amount at 0. They do not make it louder: at the same Drive 0 to 0.4 LU quieter. Use
-them to hold a band that swells. Ask without=["End.Amount"] what they do: "End.Bands On" also turns the phase, the clipper behind
-then cuts other peaks, and that reads -20 on a loud mix though the whole is no dirtier. A loud style needs Clip On: with the limiter
-alone the loud song stopped at -9.2 LUFS with Drive at 18 dB.
+What adds new sound in Finish, measured in one band song and one loud one: the clipper most, -37 dB and less at -11.3 LUFS,
+but -20 at -7.5; then the limiter, -26 to -30. The bands of Clean and Level, Bass Music and Hard Dance add little: -35 dB and
+less with nothing behind them, under -65 with Amount at 0. They make nothing louder: at the same Drive 0 to 0.4 LU quieter.
+Use them to hold a band that swells. Ask without=["End.Amount"] what they do: "End.Bands On" also turns the phase, the clipper
+behind then cuts other peaks, and that reads -20 on a loud mix though the whole is no dirtier. A loud style needs Clip On:
+with the limiter alone the loud song stopped at -9.2 LUFS with Drive at 18 dB.
 
 WHEN A NUMBER IS OFF
   too bright (tilt over -0.9)     lower hats, cymbals and what is loud at the band that stands out. No shelf on the master
