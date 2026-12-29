@@ -4,9 +4,10 @@
 use super::board::Board;
 use super::motion::Motion;
 use crate::editor::play::grip::around;
+use crate::editor::play::styles::manner;
 use crate::editor::{widgets, Ctx};
 use string_engine::params::{hand, HAND};
-use string_engine::player::styles::{manner, Means};
+use string_engine::player::styles::Means;
 use string_engine::Kind;
 use ui_kit::{Align, Color, Interaction, Painter, Pos, Rect, Shade, Text, Theme, Ui};
 
@@ -89,7 +90,7 @@ pub enum With {
 
 pub fn with(ctx: &Ctx) -> With {
     let style = if ctx.playing { ctx.tel.style } else { ctx.value(crate::editor::play::styles::STYLE) as u8 };
-    match manner(ctx.kind, style).means {
+    match manner(ctx, style).means {
         Means::Bow => With::Bow,
         Means::Knock => With::Knock,
         Means::Pluck(_) => With::Hand,

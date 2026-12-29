@@ -9,7 +9,7 @@ mod strum;
 mod touch;
 
 pub use low::weight_at;
-pub use note::release_at;
+pub use note::{hand_switch, release_at};
 pub use strings::{fresh_at, growl_at};
 pub use strum::end_at as strum_end_at;
 pub use touch::graph as touch_graph;

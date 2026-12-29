@@ -5,9 +5,18 @@ use crate::editor::{widgets, Ctx};
 use dsp_kit::spec::note_name;
 use string_engine::kind::STYLES;
 use string_engine::params::{play, PLAY};
+use string_engine::player::styles::{by_hand, Manner};
+use string_engine::Kind;
 use ui_kit::{MouseCursor, Pos, Rect, Text, Ui};
 
 pub const STYLE: usize = PLAY.at(play::STYLE);
+pub const HAND: usize = PLAY.at(play::HAND);
+
+/// What a style means for the right hand that is chosen.
+pub fn manner(ctx: &Ctx, style: u8) -> &'static Manner {
+    let on = |index: usize| ctx.kind == Kind::Roots && ctx.value(index) >= 0.5;
+    by_hand(ctx.kind, style, on(HAND), on(PLAY.at(play::PICK)))
+}
 
 pub fn chip(area: Rect, i: usize) -> Rect {
     area.column(i, STYLES, 5.0)
