@@ -418,6 +418,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "glass"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-host",
+ "clack-plugin",
+ "dsp-kit",
+ "glass-engine",
+ "plugin-host",
+ "plugin-kit",
+ "serde_json",
+ "ui-kit",
+ "x11rb",
+]
+
+[[package]]
+name = "glass-engine"
+version = "0.1.0"
+dependencies = [
+ "dsp-kit",
+ "serde_json",
+]
+
+[[package]]
 name = "glitch"
 version = "0.1.0"
 dependencies = [
