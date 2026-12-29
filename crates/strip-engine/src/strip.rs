@@ -8,6 +8,7 @@ use crate::input::Input;
 use crate::limiter::Limiter;
 use crate::loudness::Meter;
 use crate::params::{Settings, ORDER, OUT_GAIN, OUT_ON, PARAMS};
+use crate::shape::Shape;
 use crate::stereo::Stereo;
 use crate::watch::{Moment, Telemetry, Watch, PER_SECOND};
 use crate::{gain, Frame, GRID};
@@ -65,6 +66,7 @@ pub struct Strip {
     comp: Comp,
     /// The compressor comes first.
     comp_first: bool,
+    shape: Shape,
     colour: Colour,
     stereo: Stereo,
     limiter: Limiter,
@@ -93,6 +95,7 @@ impl Strip {
             eq: Eq::new(sample_rate),
             comp: Comp::new(sample_rate),
             comp_first: false,
+            shape: Shape::new(sample_rate),
             colour: Colour::new(sample_rate),
             stereo: Stereo::new(sample_rate),
             limiter: Limiter::new(sample_rate),
@@ -142,6 +145,8 @@ impl Strip {
             comp_level: comp_level as f32,
             comp_reduction: comp_reduction as f32,
             limit_reduction: self.limiter.meters().1 as f32,
+            shape_gain: self.shape.now() as f32,
+            tamer_gain: self.eq.tamed() as f32,
         }
     }
 
@@ -184,6 +189,7 @@ impl Strip {
             self.input.snap(&s);
             self.eq.snap(&s);
             self.comp.snap(&s);
+            self.shape.snap(&s);
             self.colour.snap(&s);
             self.stereo.snap(&s);
             self.limiter.snap(&s);
@@ -197,6 +203,7 @@ impl Strip {
         }
         self.eq.tick(&s, comp_first == self.comp_first);
         self.comp.tick(&s);
+        self.shape.tick(&s);
         self.colour.tick(&s);
         self.stereo.tick(&s);
         self.limiter.tick(&s);
@@ -216,6 +223,7 @@ impl Strip {
             self.eq.run(x, at);
             self.comp.run(x, key, at, &self.settings);
         }
+        self.shape.run(x, at);
         self.colour.run(x, at);
         self.stereo.run(x, at);
         self.limiter.run(x, at);

@@ -1,10 +1,11 @@
 //! The automatable parameters: the master controls, then four trims for each pad of bank A, then the
 //! master controls that came later.
 //!
-//! Ids are permanent: the master controls are 1 to 9, and pad `n` (1 to 16) has its Level, Pan,
-//! Tune and Decay at `100 + 10·(n − 1)` and the three ids after it. The list grows only at its end.
+//! Ids are permanent: the master controls are 1 to 9, the macros 20 to 29, and pad `n` (1 to 16) has its
+//! Level, Pan, Tune, Decay and Output at `100 + 10·(n − 1)` and the four ids after it. The list grows only
+//! at its end.
 
-use pads_engine::{BusSettings, Controls, PadTrim, BANK_PADS};
+use pads_engine::{BusSettings, Controls, PadTrim, BANK_PADS, MACROS, OUTPUTS};
 use plugin_kit::{ParamDef, Params, Scale, Unit};
 
 pub const VOLUME: usize = 0;
@@ -24,10 +25,24 @@ pub const TRIM_PAN: usize = 1;
 pub const TRIM_TUNE: usize = 2;
 pub const TRIM_DECAY: usize = 3;
 pub const GRIT: usize = MASTER + TRIMS * BANK_PADS;
+/// The outputs of the pads of bank A: 0 is what the kit says, then the outputs from 1 on.
+pub const PAD_OUTPUT: usize = GRIT + 1;
+/// The macros, as [`pads_engine::MACRO_NAMES`] has them.
+pub const MACRO: usize = PAD_OUTPUT + BANK_PADS;
 /// Every parameter.
-pub const COUNT: usize = GRIT + 1;
+pub const COUNT: usize = MACRO + MACROS;
 /// The master controls in the order the sound passes them.
 pub const CONTROLS: [usize; 9] = [VOLUME, ROOM, ROOM_SIZE, ROOM_DECAY, ROOM_DAMP, GLUE, GRIT, CLIP, HUMANIZE];
+/// Every parameter the window shows: the master controls, the outputs, the macros.
+pub const SHOWN: [usize; CONTROLS.len() + BANK_PADS + MACROS] = {
+    let mut all = [0; CONTROLS.len() + BANK_PADS + MACROS];
+    let mut i = 0;
+    while i < all.len() {
+        all[i] = if i < CONTROLS.len() { CONTROLS[i] } else { PAD_OUTPUT + i - CONTROLS.len() };
+        i += 1;
+    }
+    all
+};
 /// Those a ready-made kit sets, in the order of [`bus_values`].
 pub const BUS: [usize; 8] = [ROOM, ROOM_SIZE, ROOM_DECAY, ROOM_DAMP, GLUE, GRIT, CLIP, HUMANIZE];
 
@@ -49,6 +64,21 @@ pub const fn trim_id(pad: usize, trim: usize) -> u32 {
 
 const fn def(id: u32, key: &'static str, name: &'static str, min: f64, max: f64, default: f64, unit: Unit) -> ParamDef {
     ParamDef { id, key, name, min, max, default, unit, scale: Scale::Linear }
+}
+
+/// What the output of a pad can be set to: what the kit says, or one of [`crate::OUTPUT_NAMES`].
+static ROUTES: [&str; OUTPUTS + 1] = {
+    let mut all = ["As in Kit"; OUTPUTS + 1];
+    let mut i = 0;
+    while i < OUTPUTS {
+        all[i + 1] = crate::OUTPUT_NAMES[i];
+        i += 1;
+    }
+    all
+};
+
+const fn turn(index: usize, key: &'static str) -> ParamDef {
+    def(20 + index as u32, key, pads_engine::MACRO_NAMES[index], -1.0, 1.0, 0.0, Unit::Percent)
 }
 
 const SEMITONES: Unit = Unit::Suffix { decimals: 1, suffix: "st" };
@@ -75,6 +105,22 @@ macro_rules! table {
                 },
             )*
             def(9, "grit", "Grit", 0.0, 1.0, 0.0, Unit::Percent),
+            $(
+                def(
+                    trim_id($n - 1, TRIMS), concat!("pad", $n, "_output"), concat!("Pad ", $n, " Output"), 0.0, OUTPUTS as f64, 0.0,
+                    Unit::Choice { labels: &ROUTES },
+                ),
+            )*
+            turn(0, "kick_punch"),
+            turn(1, "kick_click"),
+            turn(2, "kick_body"),
+            turn(3, "snare_crack"),
+            turn(4, "snare_body"),
+            turn(5, "snare_noise"),
+            turn(6, "snare_hold"),
+            turn(7, "hat_tone"),
+            turn(8, "cymbal_tone"),
+            turn(9, "drum_drive"),
         ];
     };
 }
@@ -107,7 +153,9 @@ pub fn controls(p: &Params) -> Controls {
             pan: p.get(trim_index(pad, TRIM_PAN)) as f32,
             tune: p.get(trim_index(pad, TRIM_TUNE)) as f32,
             decay: p.get(trim_index(pad, TRIM_DECAY)) as f32,
+            output: p.get(PAD_OUTPUT + pad) as u8,
         }),
+        macros: std::array::from_fn(|i| p.get(MACRO + i) as f32),
     }
 }
 
@@ -122,7 +170,7 @@ mod tests {
             assert!(d.min < d.max && (d.min..=d.max).contains(&d.default), "{}", d.name);
             assert_eq!(p.index_of_id(d.id), Some(i), "duplicate id {}", d.id);
             assert_eq!(p.index_of_key(d.key), Some(i), "duplicate key {}", d.key);
-            assert!(!d.is_stepped(), "{}", d.name);
+            assert_eq!(d.is_stepped(), (PAD_OUTPUT..MACRO).contains(&i), "{}", d.name);
         }
         let names: Vec<&str> = DEFS[..MASTER].iter().map(|d| d.name).collect();
         assert_eq!(names, ["Volume", "Room", "Room Size", "Room Decay", "Room Damp", "Glue", "Clip", "Humanize"]);
@@ -166,8 +214,14 @@ mod tests {
         p.set(trim_index(4, TRIM_PAN), -0.5);
         p.set(trim_index(4, TRIM_TUNE), 7.0);
         p.set(trim_index(4, TRIM_DECAY), 0.25);
-        assert_eq!(controls(&p).trims[4], PadTrim { level: 0.0, pan: -0.5, tune: 7.0, decay: 0.25 });
+        assert_eq!(controls(&p).trims[4], PadTrim { level: 0.0, pan: -0.5, tune: 7.0, decay: 0.25, output: 0 });
         assert_eq!(controls(&p).trims[5], PadTrim::default());
+        let out = &DEFS[PAD_OUTPUT + 5];
+        assert_eq!((out.id, out.name, out.text(0.0), out.text(1.0), out.text(2.0)), (154, "Pad 6 Output", "As in Kit".into(), "Main".into(), "Out 2".into()));
+        p.set(PAD_OUTPUT + 5, 2.0);
+        assert_eq!(controls(&p).trims[5].output, 2);
+        p.set(MACRO + 9, -0.5);
+        assert_eq!((controls(&p).macros[9], DEFS[MACRO + 9].name, DEFS[MACRO + 9].id), (-0.5, "Drum Drive", 29));
     }
 
     #[test]
