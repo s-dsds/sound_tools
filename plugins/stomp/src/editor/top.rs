@@ -3,7 +3,7 @@
 use super::look;
 use super::Editor;
 use crate::core::SoundId;
-use dsp_kit::spec::note_name;
+use dsp_kit::spec::tracker_name as note_name;
 use std::sync::Arc;
 use ui_kit::{Align, Color, MouseCursor, Rect, Text, Ui};
 
