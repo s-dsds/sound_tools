@@ -133,11 +133,13 @@ pedal plays a chord, the other only scratches. The horns call D, F, G, A and the
 down to drums, hands and a slapped bass, climbs back into a tenor solo, and ends on the riff in unison, three times, and
 one short chord.
 
-**Rooftop After Rain.** No samples and no singer: a trumpet, a tine piano and an alto saxophone take turns with the tune over
-ninth chords whose voices move by small steps. The chords are pushed before the bar and held over it, bar 30 borrows two
-from the minor key, and one bar on C sharp lifts the last chorus a semitone, where the bass is slapped. The big drums come
-from a gated plate: snare and toms have cables of their own into it, and a column in the patterns opens them for backbeats
-and fills alone, so that no leaking hi-hat holds the gate open. The end is slowed by hand.
+**Rooftop After Rain.** No samples and no singer: one trumpet has the singer's part from the verse to the end, and everybody
+else answers it, goes along under it or waits. The chorus sings its hook twice, climbs, and keeps its highest note for the last
+line. The ninth chords move by small steps; they are pushed before the bar and held over it, bars 30 and 46 borrow two from
+the minor key, and one bar on C sharp lifts the last chorus a semitone, where the bass is slapped, hands clap and a flute line
+runs against the tune. The big drums come from a gated plate that shuts just before the next eighth: snare and toms have
+cables of their own into it, turned down so far that the ghosts of the other drums stay under the gate's threshold. A
+column of the trumpet's breath opens its held notes. The end is slowed by hand.
 
 ## Building one
 
