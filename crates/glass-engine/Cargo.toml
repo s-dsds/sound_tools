@@ -1,0 +1,23 @@
+[package]
+name = "glass-engine"
+description = "The Glass synthesiser without the plugin: six operators, voices, sounds. Renders offline."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+dsp-kit = { path = "../dsp-kit" }
+serde_json = { workspace = true }
+
+[[example]]
+name = "glass-look"
+path = "examples/look.rs"
+
+[[example]]
+name = "glass-levels"
+path = "examples/levels.rs"
+
+[[example]]
+name = "glass-bench"
+path = "examples/bench.rs"
