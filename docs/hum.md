@@ -146,6 +146,28 @@ one plays meanwhile.
 | Ctrl+P, then Ctrl+R or Ctrl+Shift+R | Render the pattern marked in the list, without opening it: to a sample, to a file |
 | Alt+R | Rec: write what is played into the pattern, see [MIDI keyboards](#midi-keyboards) |
 
+#### Notes that are played
+
+Notes that are typed sit on the grid, and one is as hard as the next. Three operations of the tool `pattern_edit` write
+into a pattern what a player does to it: `feel` (when and how hard each sixteenth comes, early or late), `spread` (the notes
+of a chord one after the other) and `phrase` (volumes that swell and fall back). They are not in the menu of the pattern
+editor: an [assistant](#assistants) uses them, or you do with [`hum call`](#hum-tools-hum-call) or in a [script](#hum-run):
+
+```
+@pattern_edit pattern=Verse op=spread amount=12 columns=["Keys"]
+@pattern_edit pattern=Verse op=feel amount=Pocket push=4 seed=7 columns=["Bass"]
+@pattern_edit pattern=Verse op=phrase amount=70-110% rows=00-1F columns=["Horns"]
+```
+
+There are six feels: Straight, Pocket, Laid Back, Evening, Upstroke and Shuffle Light. `push` moves the whole part by so many
+milliseconds, `loose` moves each note by itself, and `drift` leans slowly to and fro, together in all columns that got the
+same `seed`. The same seed gives the same notes again.
+
+Nothing of this is hidden: it stands in the volume and delay columns, where you can change it, and one step of Ctrl+Z takes
+it back. A note that comes early stands at the end of the row before, with a large delay (F7 is 9 of 256 parts of a row early).
+If that row is not free, the note stays where it is, and the answer says how many did.
+`hum call guide '{"topic": "pattern"}'` tells the rest.
+
 ### Machines and cables (F4)
 
 Every machine is a box; the master is where the song ends. There are three kinds of cables: sound, notes and control. A

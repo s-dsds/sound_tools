@@ -38,6 +38,7 @@ mod snare;
 mod tom;
 mod voice;
 
+pub use played::stand;
 pub use voice::Voice;
 pub use dsp_kit::spec::{Shape, Spec};
 

@@ -85,6 +85,37 @@ curve Bass.Cutoff 00=20% 20=80% smooth 3F=30%     a drawn curve over the rows, f
 track Hats (03) muted                             a track: its name, its instrument, muted or not
 show Drums:1 ins vol pan delay fx2                which parts the column shows on the screen
 
+5. NOTES THAT ARE PLAYED: pattern_edit op=feel, spread, phrase
+What is written sits on the grid, and every note is as hard as the last. These three write into the pattern what a player
+does to it: volumes, delays, and notes that begin a little early, at the end of the row before. pattern_read shows it, and
+everything can be changed by hand. Write the pattern first; then swing (if any), spread, feel, phrase, in this order and
+each only once: a second feel comes on top of the first. To try another, take the first back (history action=undo). The
+milliseconds hold at the tempo that the song has now, so set the tempo before.
+
+pattern_edit pattern=Verse op=feel amount=Pocket columns=["Bass"] push=4 seed=7
+  amount   the feel: how late and how hard each sixteenth of a bar comes. Straight (only the force). Pocket, funk around
+           100 BPM. Laid Back, all behind the beat. Evening, city pop, tight. Upstroke, ska: the "and" comes early and is
+           the loudest. Shuffle Light, every second sixteenth 9 ms late.
+  push     the whole part later by so many ms; -4 is earlier. This is what tells the players apart: bass 4, guitar -4.
+  loose    2.5: each note by itself, in ms.       drift  3: slowly to and fro, in ms.       Both 1.5 for a tight band.
+  seed     give all columns and patterns of the band the same: then they drift together, and each is loose by itself.
+  accent   60%: how much of the force is used; 0 leaves all volumes alone.       depth  100%: how much of the template.
+  Volumes: write 60 to 70 for a good stroke, or accents have nowhere to go. Below 30 is a ghost note and stays one.
+  Early notes need an empty row before them: the first note of a pattern stays, and so does a note behind another in its
+  column. The answer counts them. Write running sixteenths in two columns in turn (hits Drums:3 F#3 X.x. and hits Drums:4
+  F#3 .o.o), or push the whole band later by 8. A note also stays when a value for its machine begins in its row
+  (Guitar.Style): write such values a row before the note.
+  columns=["Drums"] is all of the track, ["Drums:1"] its first column alone: so the snare can have a push of its own.
+
+pattern_edit pattern=Verse op=spread amount=12 direction=up columns=["Keys"] seed=7
+  The notes of a chord in columns side by side, one after the other: 12 ms from the first to the last, lowest first
+  (down: highest first; alternate: in turn). For keyboards and bells; the guitars strum by themselves. A feel after it
+  with loose=1 keeps the notes in their order.
+
+pattern_edit pattern=Verse op=phrase amount=70-110% rows=00-1F columns=["Horns"]
+  Volumes swell from 70% to 110% of what they are in the middle of the rows, and fall back. Once for each breath of a horn
+  line or bass line; write volumes of 60 to 70, since nothing is louder than 7F.
+
 A PATTERN FOR DRUMS AND BASS, whole:
 
 pattern_write pattern=Beat rows=64 text=

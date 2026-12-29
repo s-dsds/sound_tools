@@ -7,7 +7,7 @@ use horns_engine::horn::Horn;
 use horns_engine::instrument;
 use horns_engine::params::{defaults, Articulation, PLAYERS, PLAYER_NAMES};
 use horns_engine::player::{Cue, Player, Touch};
-use horns_engine::Engine;
+use horns_engine::{render, Patch};
 use std::hint::black_box;
 use std::time::Instant;
 
@@ -44,13 +44,16 @@ fn main() {
         player.cue(Cue::Start { key: 60, velocity: 0.8, how: Articulation::Plain }, &style, &lead);
         time(&format!("{} player", PLAYER_NAMES[who]), || player.sample(&style, &lead, &Touch::default()));
     }
-    let mut e = Engine::new(48_000.0);
-    e.note_on(60, 0.8);
-    let (mut l, mut r) = ([0.0; 480], [0.0; 480]);
-    let best = (0..100).map(|_| {
-        let start = Instant::now();
-        e.process(&mut l, &mut r);
-        start.elapsed().as_secs_f64()
-    });
-    println!("the section on one note: {:.1} % of a core at 48 kHz", 100.0 * best.fold(f64::MAX, f64::min) / 0.01);
+    let new = Patch::init().pick("breath_tone", "Clean").pick("sax_reed", "Open");
+    for (what, patch) in [("the section on one note", Patch::init()), ("the same, clean and open", new)] {
+        let mut e = render::engine(&patch, 48_000.0);
+        e.note_on(60, 0.8);
+        let (mut l, mut r) = ([0.0; 480], [0.0; 480]);
+        let best = (0..100).map(|_| {
+            let start = Instant::now();
+            e.process(&mut l, &mut r);
+            start.elapsed().as_secs_f64()
+        });
+        println!("{what}: {:.1} % of a core at 48 kHz", 100.0 * best.fold(f64::MAX, f64::min) / 0.01);
+    }
 }
