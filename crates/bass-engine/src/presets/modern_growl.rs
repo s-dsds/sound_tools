@@ -131,7 +131,7 @@ fn riddim_square() -> Patch {
         .knob(2, "Talk", 0.0, &[("osc1_pos", 0.35), ("filter1_reso", 0.3)])
         .modern_one(&[("filter1_cutoff", 0.2)])
         .wheel(&[("osc1_pos", 0.4)])
-        .fit(Fit { sub: 0.36, mid: -3.9, high: 3.3, volume: 1.6, width: 0.63 })
+        .fit(Fit { sub: 0.36, mid: -3.9, high: 3.3, volume: 2.0, width: 0.63 })
 }
 
 /// The middle torn, the bottom and the top left alone.

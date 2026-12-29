@@ -71,7 +71,7 @@ fn split_jaw() -> Patch {
         .scaled(Macro1, Wobble, &[("filter1_morph", 0.6), ("osc1_pos", 0.7), ("filter2_cutoff", 0.12)])
         .knob(1, "Move", 1.0, &[])
         .knob(2, "Talk", 0.0, &[("filter1_cutoff", 0.16), ("osc1_fm", 0.25)])
-        .modern_one(&[("filter2_cutoff", 0.18)])
+        .modern_one(&[("filter2_cutoff", 0.25), ("eq_high", 0.15)])
         .wheel(&[("osc1_fm", 0.25)])
         .fit(Fit { sub: 0.35, mid: -7.1, high: 3.0, volume: 3.7, width: 0.54 })
 }
@@ -79,7 +79,7 @@ fn split_jaw() -> Patch {
 /// The plain one: a wide "yoi" and a warm filter.
 fn clean_growl() -> Patch {
     neuro("Clean Growl")
-        .osc(1, "yoi_wide", &[("level", 0.9), ("unison", 3.0), ("detune", 0.06), ("spread", 0.6)])
+        .osc(1, "yoi_wide", &[("level", 0.9), ("unison", 3.0), ("detune", 0.06), ("spread", 1.0)])
         .filter(1, "Ladder 12", 1900.0, 0.15, &[("drive", 0.25)])
         .pick("wobble_lane", "Two Halves")
         .band(1, "Soft clip", 0.3, "Mid")
@@ -88,7 +88,7 @@ fn clean_growl() -> Patch {
         .knob(2, "Talk", 0.0, &[("osc1_pos", 0.35), ("filter1_reso", 0.35)])
         .modern_one(&[("filter1_cutoff", 0.25)])
         .wheel(&[("osc1_pos", 0.4)])
-        .fit(Fit { sub: 0.34, mid: -5.0, high: 2.8, volume: 4.0, width: 0.96 })
+        .fit(Fit { sub: 0.34, mid: -5.0, high: 2.8, volume: 4.8, width: 0.36 })
 }
 
 /// A hollow square whose gap drills through it in fast steps.
@@ -117,7 +117,7 @@ fn steel_stab() -> Patch {
         .osc(2, "metal_plate", &[("level", 0.6), ("octave", 2.0), ("pos", 0.3)])
         .send("osc2", "Filter 2")
         .serial()
-        .env(1, 1.5, 130.0, 0.0, 60.0)
+        .env(1, 1.5, 170.0, 0.0, 60.0)
         .env(2, 0.5, 110.0, 0.0, 60.0)
         .pick("wobble_lane", "Open")
         .band(1, "Tube", 0.6, "Mid")
@@ -127,9 +127,9 @@ fn steel_stab() -> Patch {
         .scaled(Macro1, Env2, &[("filter2_cutoff", 0.3)])
         .knob(1, "Move", 0.8, &[])
         .knob(2, "Talk", 0.0, &[("osc1_pos", 0.4), ("filter1_reso", 0.35)])
-        .modern(&[("filter1_morph", -0.35)])
+        .modern(&[("eq_high", 0.2)])
         .wheel(&[("filter2_cutoff", 0.3)])
-        .fit(Fit { sub: 1.00, mid: 0.3, high: 5.0, volume: 1.4, width: 0.50 })
+        .fit(Fit { sub: 0.93, mid: 0.6, high: 5.2, volume: -0.7, width: 0.50 })
 }
 
 /// For lines that slide: the sub and one dark saw.

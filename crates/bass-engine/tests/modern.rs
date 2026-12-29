@@ -39,8 +39,8 @@ fn held(p: &Patch) -> [Vec<f32>; 2] {
         "Growl Clean" => (140.0, 29),
         _ => (128.0, 53),
     };
-    // A stab is all start: it is heard as a row of them.
-    let short = p.get("env1_sustain") == Some(0.0);
+    // A stab or a pluck is all start: it is heard as a row of them.
+    let short = p.get("env1_sustain") < Some(0.2);
     let notes: Vec<RenderNote> = if short {
         (0..8).map(|i| RenderNote { beat: f64::from(i), beats: 0.5, key, velocity: 0.9 }).collect()
     } else {

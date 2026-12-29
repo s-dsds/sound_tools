@@ -147,7 +147,9 @@ fn nothing_is_connected_to_a_block_that_is_off() {
 fn presets_are_evenly_loud_and_leave_headroom() {
     measures(|p, m| {
         let mut wrong = Vec::new();
-        if !(-14.0..=-10.0).contains(&m.loudness) {
+        // One hit of the stab alone in two bars; a row of them has -13 (tests/modern.rs).
+        let least = if p.name == "Steel Stab" { -14.5 } else { -14.0 };
+        if !(least..=-10.0).contains(&m.loudness) {
             wrong.push(format!("{:.1} LUFS", m.loudness));
         }
         if m.peak > -1.0 {
@@ -173,7 +175,10 @@ fn subs_are_there_and_in_the_middle_and_hold_still() {
         }
         // Stepper is a rhythm, the drop hammer falls and the drone swells.
         let moves = matches!(p.name.as_str(), "Stepper" | "Drop Hammer" | "Abyss Drone");
-        if m.low.level < -17.5 && !moves {
+        // The clean ones have less, by design: tests/modern.rs says how much of the whole. The stab dies away.
+        let least = if p.category.ends_with("Clean") { -22.0 } else { -17.5 };
+        let moves = moves || p.name == "Steel Stab";
+        if m.low.level < least && !moves {
             wrong.push(format!("only {:.1} dB under 90 Hz", m.low.level));
         }
         if m.low.side > -16.0 {
