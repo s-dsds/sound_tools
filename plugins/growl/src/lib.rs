@@ -21,6 +21,7 @@ use clack_extensions::audio_ports::{
     AudioPortFlags, AudioPortInfo, AudioPortInfoWriter, AudioPortType, PluginAudioPorts, PluginAudioPortsImpl,
 };
 use clack_extensions::gui::PluginGui;
+use clack_extensions::latency::{PluginLatency, PluginLatencyImpl};
 use clack_extensions::note_name::{HostNoteName, NoteName, NoteNameWriter, PluginNoteName, PluginNoteNameImpl};
 use clack_extensions::note_ports::{
     NoteDialect, NoteDialects, NotePortInfo, NotePortInfoWriter, PluginNotePorts, PluginNotePortsImpl,
@@ -35,6 +36,7 @@ use plugin_kit::gui::Gui;
 use plugin_kit::sounds::{PluginSounds, Shelf, SoundsAsPresets};
 use std::ffi::CStr;
 use std::io::{Read, Write};
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 pub const PLUGIN_ID: &str = "com.dsds.growl";
@@ -51,6 +53,7 @@ impl Plugin for GrowlPlugin {
         builder
             .register::<PluginAudioPorts>()
             .register::<PluginNotePorts>()
+            .register::<PluginLatency>()
             .register::<PluginNoteName>()
             .register::<PluginParams>()
             .register::<PluginState>()
@@ -217,6 +220,13 @@ impl PluginNoteNameImpl for MainThread<'_> {
             channel: Match::All,
             key: Match::Specific(u16::from(RATE_KEY) + index as u16),
         });
+    }
+}
+
+/// None, unless the squash listens ahead to catch the starts of notes.
+impl PluginLatencyImpl for MainThread<'_> {
+    fn get(&self) -> u32 {
+        self.shared.core.latency.load(Ordering::Relaxed)
     }
 }
 

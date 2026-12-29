@@ -1,7 +1,8 @@
 //! The sources all voices share: the wobble lane, the step sequencer and chaos.
 
+use crate::lanes;
 use crate::lfo::{Locked, Time, HAIR};
-use crate::params::{self, chaos, seq, wobble, RATE_BEATS};
+use crate::params::{self, chaos, seq, wobble, RATE_1_16, RATE_BEATS};
 use crate::patch::{WobbleShape, SEQ_STEPS};
 use crate::program::{Lane, Program};
 
@@ -21,16 +22,21 @@ const SPEEDS: [f64; 5] = [0.25, 0.5, 1.0, 2.0, 4.0];
 /// Longest smoothing of the steps between one wobble and the next.
 const EDGE_TIME: f64 = 0.02;
 
+/// How long one lane takes to give way to another.
+const LANE_FADE: f64 = 0.01;
+/// Lanes change on sixteenths; what comes at most this much later (of one) still counts as on it.
+const LANE_LATE: f64 = 0.25;
+
+/// Plays the lane that is chosen, the patch's own or a ready-made one, and changes over to
+/// another on the next sixteenth or with the next note.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct WobblePlayer {
-    phase: Locked,
-    key: Option<u8>,
-    /// How far Rate Shift moves the speeds, in entries of the list.
-    shift: isize,
-    /// Place in the pattern, in beats.
-    at: f64,
-    last: f32,
-    started: bool,
+    now: Runner,
+    /// The choice it plays, and the one before while that fades out.
+    choice: usize,
+    leaving: Option<(usize, Runner, f64)>,
+    /// Sixteenths of the song at the last step.
+    sixteenth: f64,
     pub step: u8,
     pub shown: f32,
     /// The Depth it was last played with.
@@ -40,12 +46,56 @@ pub struct WobblePlayer {
 impl WobblePlayer {
     /// Starts over after a silence in which it did not run, with the rate key held now.
     pub fn wake(&mut self, key: Option<u8>) {
-        *self = Self { key, ..Self::default() };
+        *self = Self { now: Runner { key, ..Runner::default() }, ..Self::default() };
     }
 
-    /// The lane's value at the end of the step; `p` are the wobble parameters in table order and
-    /// `key` the rate key held (0..12).
-    pub fn advance(&mut self, time: &Time, p: &[f32], lane: &Lane, key: Option<u8>) -> f32 {
+    /// The lane's value at the end of the step; `p` are the wobble parameters in table order,
+    /// `own` the patch's lane, `key` the rate key held (0..12) and `note` whether a note starts.
+    pub fn advance(&mut self, time: &Time, p: &[f32], own: &Lane, key: Option<u8>, note: bool) -> f32 {
+        let wanted = p[wobble::LANE] as usize;
+        let sixteenth = (if p[wobble::MODE] >= 0.5 { time.beat } else { time.phrase } + HAIR) / RATE_BEATS[RATE_1_16];
+        if !self.now.started {
+            self.choice = wanted;
+        } else if wanted != self.choice && self.leaving.is_none() {
+            let edge = sixteenth.floor() != self.sixteenth.floor() || sixteenth.rem_euclid(1.0) < LANE_LATE;
+            if edge || note {
+                self.leaving = Some((self.choice, self.now, 0.0));
+                self.now = Runner { key, ..Runner::default() };
+                self.choice = wanted;
+            }
+        }
+        self.sixteenth = sixteenth;
+        let mut value = self.now.advance(time, p, lanes::built(self.choice).unwrap_or(own), key);
+        if let Some((choice, runner, x)) = &mut self.leaving {
+            let old = runner.advance(time, p, lanes::built(*choice).unwrap_or(own), key);
+            *x += time.seconds / LANE_FADE;
+            value = old + (value - old) * soft(x.min(1.0) as f32);
+            if *x >= 1.0 {
+                self.leaving = None;
+            }
+        }
+        (self.step, self.shown, self.depth) = (self.now.step, self.now.shown, p[wobble::DEPTH]);
+        value
+    }
+}
+
+/// Runs through one lane.
+#[derive(Clone, Copy, Debug, Default)]
+struct Runner {
+    phase: Locked,
+    key: Option<u8>,
+    /// How far Rate Shift moves the speeds, in entries of the list.
+    shift: isize,
+    /// Place in the pattern, in beats.
+    at: f64,
+    last: f32,
+    started: bool,
+    step: u8,
+    shown: f32,
+}
+
+impl Runner {
+    fn advance(&mut self, time: &Time, p: &[f32], lane: &Lane, key: Option<u8>) -> f32 {
         let position = (if p[wobble::MODE] >= 0.5 { time.beat } else { time.phrase }) + HAIR;
         let at = position.rem_euclid(lane.beats);
         let index = lane.starts[..lane.len].iter().rposition(|&s| s <= at).unwrap_or(0);
@@ -88,7 +138,6 @@ impl WobblePlayer {
         let smooth = p[wobble::SMOOTH];
         let open = lane.shapes[shape as usize].eval(phase, smooth, true);
         let goal = (step.low + (step.high - step.low) * open) * p[wobble::DEPTH];
-        self.depth = p[wobble::DEPTH];
         let tau = EDGE_TIME * f64::from(smooth * smooth);
         self.last = if !self.started || tau < 1e-5 { goal } else { self.last + (goal - self.last) * (1.0 - (-time.seconds / tau).exp()) as f32 };
         self.started = true;

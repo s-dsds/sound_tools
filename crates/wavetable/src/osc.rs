@@ -16,6 +16,9 @@ const FM_CYCLES: f32 = 2.0;
 /// Bent waves are not balanced around 0 any more; below this many Hz the difference is removed.
 const DC_HZ: f64 = 4.0;
 
+/// The clean quality remembers how fast FM moved the phase for this many seconds, or twice that.
+const TURN_TIME: f64 = 0.05;
+
 /// Where in the wave the copies start, for 1 to 9 of them. Not evenly spread, which would cancel
 /// the low harmonics, and not together, which would start with a spike: found by a search for
 /// phases that make the first 16 harmonics of the sum as loud as they will be on average.
@@ -98,6 +101,8 @@ struct Voice {
     phase: f64,
     /// Its last two samples.
     fed: [f32; 2],
+    /// The last value that was folded, for the clean quality.
+    folded: f32,
 }
 
 /// Removes what sits below the lowest bass.
@@ -117,6 +122,14 @@ pub struct Osc {
     now: Option<Now>,
     last_fm: f32,
     dc: [DcBlock; 3],
+    /// The clean quality: see [`Osc::set_clean`].
+    clean: bool,
+    /// The fastest the modulator turned the phase lately, in cycles per sample: where the last
+    /// block ended, in this stretch of time, and in the one before.
+    turning: Option<f32>,
+    turns: [f32; 2],
+    /// Samples left of this stretch.
+    left: usize,
 }
 
 impl Osc {
@@ -130,6 +143,22 @@ impl Osc {
             now: None,
             last_fm: 0.0,
             dc: [DcBlock::default(); 3],
+            clean: false,
+            turning: None,
+            turns: [0.0; 2],
+            left: 0,
+        }
+    }
+
+    /// Goes on at another rate, from wherever it is. `clean` reads the table with half the room
+    /// for harmonics (meant for four times the host's rate, where all that can be heard still has
+    /// its place) and folds without folding back.
+    pub fn set_clean(&mut self, clean: bool, sample_rate: f64) {
+        let was = self.rate;
+        let fresh = Self::new(sample_rate);
+        (self.rate, self.keep, self.clean) = (fresh.rate, fresh.keep, clean);
+        if let Some(now) = &mut self.now {
+            now.speed *= was / self.rate;
         }
     }
 
@@ -140,9 +169,10 @@ impl Osc {
         let count = usize::from(target.unison.clamp(1, MAX_UNISON as u8));
         let mut state = u64::from(seed).wrapping_add(0x9e37_79b9_7f4a_7c15);
         for (voice, start) in self.voices.iter_mut().zip(START[count - 1]) {
-            *voice = Voice { phase: (phase + start + random * dice(&mut state)).fract(), fed: [0.0; 2] };
+            *voice = Voice { phase: (phase + start + random * dice(&mut state)).fract(), fed: [0.0; 2], folded: 0.0 };
         }
         self.last_fm = 0.0;
+        (self.turning, self.turns, self.left) = (None, [0.0; 2], 0);
         self.dc = Default::default();
         self.now = Some(self.aim(target, None));
     }
@@ -183,7 +213,21 @@ impl Osc {
 
         let before = self.voices;
         let mut mix = [[0.0f32; MAX_BLOCK]; 3];
-        let shared = Shared { table, at: &at, ramp: &ramp[..len], fm: &wave, last_fm: self.last_fm };
+        let mut shared = Shared { table, at: &at, ramp: &ramp[..len], fm: &wave, last_fm: self.last_fm, clean: self.clean, turning: [0.0; 2] };
+        if self.clean {
+            let most = shared.modulator(&old, &new).turn[..len].iter().fold(0.0f32, |m, t| m.max(t.abs()));
+            if self.left < len {
+                // It stands still while the modulator goes round, or the harmonics would come and
+                // go with it.
+                self.left = (TURN_TIME * self.rate) as usize;
+                self.turns = [0.0, self.turns[0]];
+            }
+            self.left -= len;
+            self.turns[0] = self.turns[0].max(most);
+            let now = self.turns[0].max(self.turns[1]);
+            shared.turning = [self.turning.unwrap_or(now), now];
+            self.turning = Some(now);
+        }
         shared.all(&mut self.voices, &old, &new, &mut mix);
         if old.warp != new.warp || old.fm_mode != new.fm_mode {
             // Another way of bending is another wave: cross over to it instead of jumping.
@@ -296,6 +340,9 @@ struct Shared<'a> {
     ramp: &'a [f32],
     fm: &'a [f32; MAX_BLOCK],
     last_fm: f32,
+    clean: bool,
+    /// How fast the modulator turns the phase at most, at both ends of the block.
+    turning: [f32; 2],
 }
 
 /// The modulator, prepared for one block.
@@ -369,7 +416,7 @@ impl Shared<'_> {
             }
             let speed = old.speed * start.ratio;
             let speed_by = new.speed * end.ratio - speed;
-            let Voice { mut phase, mut fed } = *voice;
+            let Voice { mut phase, mut fed, mut folded } = *voice;
             for (i, (w, r)) in wave.iter_mut().zip(self.ramp).enumerate() {
                 let step = speed + speed_by * f64::from(*r);
                 let tap = Tap {
@@ -377,15 +424,18 @@ impl Shared<'_> {
                     at: self.at[i],
                     x: crate::table::wrap(phase as f32 + modulator.push[i]),
                     v: step as f32 + modulator.turn[i],
+                    // Half the room for harmonics, and as much less as FM ever takes.
+                    fast: if self.clean { 2.0 * (step as f32 + self.turning[0] + (self.turning[1] - self.turning[0]) * r) } else { 0.0 },
                 };
-                *w = tap.sample::<W>(from[0] + by[0] * r, from[1] + by[1] * r, fed);
+                let (a, b) = (from[0] + by[0] * r, from[1] + by[1] * r);
+                *w = if self.clean && Warp::ALL[W as usize] == Warp::Fold { tap.fold(a, b, &mut folded) } else { tap.sample::<W>(a, b, fed) };
                 fed = [*w, fed[0]];
                 phase += step;
                 if phase >= 1.0 {
                     phase -= 1.0;
                 }
             }
-            *voice = Voice { phase, fed };
+            *voice = Voice { phase, fed, folded };
             for ((mix, g0), g1) in mix.iter_mut().zip(start.gain).zip(end.gain) {
                 for ((m, w), r) in mix.iter_mut().zip(&wave[..len]).zip(self.ramp) {
                     *m += w * (g0 + (g1 - g0) * r);

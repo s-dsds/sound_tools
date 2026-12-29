@@ -22,6 +22,8 @@ impl Program {
     pub fn new(patch: &Patch) -> Self {
         let mut patch = patch.clone();
         patch.sanitize();
+        // Built here, not when the audio thread first asks for one.
+        let _ = crate::lanes::built(1);
         let mut steps = [0.0; SEQ_STEPS];
         steps[..patch.steps.0.len()].copy_from_slice(&patch.steps.0);
         Self {
@@ -54,7 +56,7 @@ pub(crate) struct Lane {
 }
 
 impl Lane {
-    fn new(wobble: &Wobble) -> Self {
+    pub fn new(wobble: &Wobble) -> Self {
         let len = wobble.0.len();
         let mut steps = [wobble.0[0]; WOBBLE_STEPS];
         steps[..len].copy_from_slice(&wobble.0);

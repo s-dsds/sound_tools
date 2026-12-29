@@ -1,0 +1,32 @@
+[package]
+name = "duck"
+description = "Ducking effect plugin: makes room for the kick by onset or on the beat, in two bands with drawn curves."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[features]
+default = []
+# Standalone editor window for development and screenshots.
+dev = ["ui-kit/snapshot"]
+
+[[bin]]
+name = "duck-dev"
+required-features = ["dev"]
+
+[dependencies]
+ui-kit = { path = "../../crates/ui-kit" }
+dsp-kit = { path = "../../crates/dsp-kit" }
+duck-engine = { path = "../../crates/duck-engine" }
+plugin-kit = { path = "../../crates/plugin-kit", features = ["gui"] }
+clack-plugin = { workspace = true }
+clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "latency", "gui"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+plugin-host = { path = "../../crates/plugin-host" }

@@ -7,7 +7,7 @@ use crate::params::{self, Values, PLAY};
 use crate::player::gesture::direction;
 use crate::player::hands::{across, on_the_way};
 use crate::player::settings::{KeyMode, Settings, USUAL};
-use crate::player::styles::{self, Grip, Length, Manner, Means};
+use crate::player::styles::{Grip, Length, Manner, Means};
 use crate::player::{Action, Player};
 use crate::rig::STEP;
 use crate::voices::{is_hollow, pickup, Setup, Voices};
@@ -53,13 +53,13 @@ const DEAD: [f32; Kind::INSTRUMENTS.len()] = [-8.5, -5.5, -9.0, -18.0];
 pub fn touch(kind: Kind, values: &Values, velocity: f32) -> TouchView {
     let s = Settings::new(kind, values);
     let pull = |style: u8, velocity: f32| {
-        let m = styles::manner(kind, style);
+        let m = s.manner(kind, style);
         let dead = if matches!(m.grip, Grip::Dead(_)) { DEAD[kind as usize] } else { 0.0 };
         let strength = (s.strength(s.dig, s.level(velocity)) * m.strength).clamp(0.02, 1.0);
         HEARD * 20.0 * strength.log10() + dead
     };
     let velocity = if velocity.is_finite() { velocity.clamp(0.0, 1.0) } else { USUAL };
-    let style = if s.touch { styles::touched(kind, s.style, velocity, s.borders) } else { s.style };
+    let style = if s.touch { s.touched(kind, s.style, velocity) } else { s.style };
     TouchView { style, db: pull(style, velocity) - pull(s.style, USUAL) }
 }
 
@@ -69,7 +69,7 @@ pub fn strum(kind: Kind, values: &Values, velocity: f32) -> [Option<f32>; MAX_ST
     let mut out = [None; MAX_STRINGS];
     if kind.is_guitar() {
         let s = Settings::new(kind, values);
-        let m = styles::manner(kind, s.style);
+        let m = s.manner(kind, s.style);
         let up = match m.stroke {
             crate::patch::Stroke::Down => false,
             crate::patch::Stroke::Up => true,
@@ -137,7 +137,7 @@ impl Look {
         }
         values[params::GROOVE.at(params::groove::ON)] = 0.0;
         let s = Settings::new(self.kind, &values);
-        let m = styles::manner(self.kind, s.style);
+        let m = s.manner(self.kind, s.style);
         let (ends, tail) = self.plan(&s, m);
         let seconds = (ends + tail).min(LONGEST);
 
@@ -236,7 +236,7 @@ mod tests {
         for kind in Kind::INSTRUMENTS {
             let mut look = Look::new(kind);
             // A usual note, a dead one, and one that slides or hammers.
-            for style in [0, styles::ghost(kind) as usize, 8].map(|i| &kind.styles()[i]) {
+            for style in [0, crate::player::styles::ghost(kind) as usize, 8].map(|i| &kind.styles()[i]) {
                 let values = patch(kind, style.key).values;
                 let first = look.note(&values);
                 look.note(&patch(kind, kind.styles()[1].key).with("hand_release", 1500.0).values);
@@ -275,7 +275,7 @@ mod tests {
     fn a_harder_touch_is_louder_and_changes_style_at_the_borders() {
         for kind in Kind::INSTRUMENTS {
             let values = Patch::init(kind).with("play_soft", 0.3).values;
-            let ghost = styles::ghost(kind);
+            let ghost = crate::player::styles::ghost(kind);
             let views: Vec<_> = (0..=100).map(|v| touch(kind, &values, v as f32 / 100.0)).collect();
             assert!(views.windows(2).all(|w| w[1].db >= w[0].db || w[0].style != w[1].style), "{kind:?}: {views:?}");
             assert!(views.iter().enumerate().all(|(v, t)| (t.style == ghost) == (v < 30)), "{kind:?}: {views:?}");
