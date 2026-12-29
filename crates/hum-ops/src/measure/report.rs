@@ -1,7 +1,7 @@
 //! All that can be said about one sound.
 
 use super::words::{db, lufs, time};
-use super::{level, note_name, Grid, Loudness, Peaks, Spectrum, BANDS};
+use super::{level, note_name, Grid, Loudness, Peaks, Spectrum, Tilt, BANDS};
 use sample_ops::Sound;
 
 /// Most of what is called bass; what small speakers play begins above it.
@@ -9,6 +9,10 @@ const LOW: f64 = 120.0;
 /// True peak that leaves room for what a converter or an encoder adds.
 pub const SAFE_PEAK: f64 = -1.0;
 const ALL: (f64, f64) = (20.0, 20_000.0);
+/// Where width is heard as width.
+const WIDE: (f64, f64) = (200.0, 8000.0);
+/// Less of the sides than this is next to mono.
+const NARROW: f64 = 0.05;
 
 #[derive(Clone, Debug)]
 pub struct Report {
@@ -41,11 +45,21 @@ impl Report {
         }
     }
 
+    /// None for silence.
+    pub fn tilt(&self) -> Option<Tilt> {
+        Tilt::of(&self.spectrum)
+    }
+
+    /// How much of the sound between 200 Hz and 8 kHz is at the sides, 0 to 1.
+    pub fn side(&self) -> Option<f64> {
+        self.spectrum.side_share(WIDE.0, WIDE.1).filter(|_| self.stereo)
+    }
+
     pub fn is_silent(&self) -> bool {
         level(self.peaks.power.iter().copied().fold(0.0, f64::max)) < -90.0
     }
 
-    /// How far the loudest peak stands out over the loudness: small is squashed flat, large is all hits.
+    /// How far the loudest peak stands out over the loudness (PLR): small is squashed flat, large is all hits.
     pub fn crest(&self) -> Option<f64> {
         self.loudness.integrated().map(|loudness| self.peaks.true_peak_db() - loudness)
     }
@@ -62,11 +76,11 @@ impl Report {
             line += &format!("   range {range:.1} LU");
         }
         if let (Some(loudest), true) = (self.loudness.short_term(), self.seconds >= 6.0) {
-            line += &format!("   loudest 3 s {loudest:.1}");
+            line += &format!("   loudest 3 s {loudest:.1} (PLR {:.1})", ((self.peaks.true_peak_db() - loudest) * 10.0).round() / 10.0 + 0.0);
         }
         line += &format!("   true peak {} dBTP", db(self.peaks.true_peak_db()));
         if let Some(crest) = self.crest() {
-            line += &format!(" ({} dB above the loudness)", crest.round() + 0.0);
+            line += &format!(" (PLR {:.1} dB: so far above the loudness)", (crest * 10.0).round() / 10.0 + 0.0);
         }
         line + &format!("   clipped samples {}", self.peaks.clipped)
     }
@@ -74,6 +88,11 @@ impl Report {
     pub fn balance_line(&self) -> String {
         let bands = BANDS.iter().zip(self.spectrum.bands()).map(|((name, ..), level)| format!("{name} {}", db(level)));
         format!("balance   {} dB", bands.collect::<Vec<_>>().join(" | "))
+    }
+
+    /// `tilt      -1.4 dB per octave, 2.5 kHz stands out by 4.0 dB`
+    pub fn tilt_line(&self) -> Option<String> {
+        self.tilt().map(|tilt| format!("tilt      {}", tilt.words()))
     }
 
     pub fn stereo_line(&self) -> String {
@@ -91,7 +110,8 @@ impl Report {
             _ if side > 0.0 => format!("{side:.1} dB more on the right"),
             _ => format!("{:.1} dB more on the left", -side),
         };
-        format!("stereo    correlation {all}, below 120 Hz {low}, {side}")
+        let wide = self.side().map(|side| format!("sides {:.0} % of 200 Hz to 8 kHz, ", side * 100.0)).unwrap_or_default();
+        format!("stereo    {wide}correlation {all}, below 120 Hz {low}, {side}")
     }
 
     /// `55.0 Hz (A-2) -12.0 dB, ...`
@@ -172,6 +192,10 @@ impl Report {
         if low_mid > low + 4.0 && low_mid > high_mid + 6.0 {
             words.push("muddy or boxed in: 250 Hz to 1 kHz is louder than all the rest".to_owned());
         }
+        words.extend(self.tilt().and_then(|tilt| tilt.warning()));
+        if let Some(side) = self.side().filter(|side| *side < NARROW) {
+            words.push(format!("nearly mono: {:.0} % of it is at the sides; pan some machines, or send them to a wide room", side * 100.0));
+        }
         words
     }
 
@@ -197,10 +221,10 @@ mod tests {
         assert_eq!((report.faults(), report.too_loud(&|_| String::new())), (Vec::new(), None));
         assert_eq!(
             report.loudness_line(),
-            "loudness  -20.0 LUFS   range 0.0 LU   loudest 3 s -20.0   true peak -20.0 dBTP (0 dB above the loudness)   clipped samples 0"
+            "loudness  -20.0 LUFS   range 0.0 LU   loudest 3 s -20.0 (PLR 0.0)   true peak -20.0 dBTP (PLR 0.0 dB: so far above the loudness)   clipped samples 0"
         );
         assert!(Report::of(&sine(440.0, -20.0, 2.0)).balance_line().contains("| low mid 250-1k -20.0 |"));
-        assert_eq!(report.stereo_line(), "stereo    correlation 1.00, below 120 Hz nothing, in the middle");
+        assert_eq!(report.stereo_line(), "stereo    sides 0 % of 200 Hz to 8 kHz, correlation 1.00, below 120 Hz nothing, in the middle");
         assert_eq!(report.partials(2), "1000.0 Hz (B-6 +21c) -20.0 dB");
     }
 
@@ -247,6 +271,7 @@ mod tests {
             let report = Report::of(&Sound::new(channels, RATE));
             let _ = (report.faults(), report.too_loud(&|_| String::new()));
             let _ = (report.loudness_line(), report.balance_line(), report.stereo_line(), report.partials(3), report.size());
+            let _ = (report.tilt_line(), report.side());
             let _ = (report.cut_off(), report.only_for_large_speakers(), report.balance_words(), report.crest());
         }
     }

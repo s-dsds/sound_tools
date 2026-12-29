@@ -2,7 +2,7 @@
 
 use super::args::Args;
 use super::listen::{properties, Listen, ARGS};
-use super::{cut, from_file, names};
+use super::{cut, from_file, names, without};
 use crate::deed::render::{only_solo, render_song, sound_of};
 use crate::measure::parts::{alone, cable_alone, muted_before, reaches, sections, sources_of, voices, Section, Voice};
 use crate::measure::repeats::{bars, count, longest};
@@ -22,6 +22,10 @@ const COLUMNS: usize = 64;
 const STEP: f64 = 3.0;
 /// Machines that are rendered one by one in a call.
 const MACHINES: usize = 40;
+/// Peaks that stand less than this over the loudness are squashed flat, in dB.
+const SQUASHED: f64 = 5.5;
+/// What comes back from a room or an echo so far under the whole song might as well not be there, in dB.
+const UNHEARD: f64 = 24.0;
 /// A silence worth a word, in seconds.
 const SILENCE: f64 = 0.5;
 
@@ -33,6 +37,7 @@ pub(super) fn tool() -> Tool {
     all.insert("file".into(), json!({"type": "string", "description": "Listen to this file that render has written instead of rendering again, which takes a moment only: \"mix.wav\" in the renders of the song. from and to still name a part of the song"}));
     all.insert("machines".into(), json!({"type": "array", "items": {"type": "string"}, "description": "With each: machine, only these"}));
     all.insert("within".into(), json!({"type": "number", "minimum": 1, "description": "With each: machine, seconds after which no further machine is begun (one always is), for a client that does not wait longer; the answer names those that are left, and the same call again goes on with them"}));
+    all.insert("without".into(), json!({"type": "array", "items": {"type": "string"}, "description": "Parameters to hear the same sound without: it is rendered again with each at 0 or Off, and the answer says how much new sound (distortion, noise) they add. [\"Desk.Colour On\", \"Drums.Grit\"]"}));
     Tool {
         name: "measure",
         title: "Listen in numbers",
@@ -40,10 +45,11 @@ pub(super) fn tool() -> Tool {
                       the balance of the frequencies, stereo, loudness over time and by section, silences, and warnings in words that say what \
                       to do. Use it after every larger change, since you cannot hear. With \"each\": \"machine\" it also listens to every machine \
                       alone: how loud, which frequencies and notes, when it plays, how many of its bars differ, and which two are in each \
-                      other's way: do this before you call a mix done. A whole song takes long: render it once, then ask for its parts \
+                      other's way: do this before you call a mix done. With \"without\" it says what a drive or a colour adds. A whole song takes long: render it once, then ask for its parts \
                       with \"file\". Nothing is changed or written.\n\
                       Good to know: a finished loud track has -14 to -8 LUFS and a true peak below -1 dB; bass is the loudest band in dance music; \
-                      correlation below 120 Hz should be near 1.\n\
+                      correlation below 120 Hz should be near 1; tilt -1.3 to -1.7 dB per octave (loud bass music -1.0 to -1.4), sides 10 to 20 %. PLR is the true \
+                      peak minus the loudness. guide topic=mixing has the numbers for each style.\n\
                       Example: {\"what\": \"song\", \"from\": \"bar 17\", \"to\": \"bar 33\", \"each\": \"machine\"}"
             .to_owned(),
         schema: json!({"type": "object", "additionalProperties": false, "properties": properties}),
@@ -54,16 +60,19 @@ pub(super) fn tool() -> Tool {
 }
 
 fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
-    let args = Args::new(arguments, &[&ARGS[..], &["each", "machines", "within", "file"]].concat())?;
+    let args = Args::new(arguments, &[&ARGS[..], &["each", "machines", "within", "file", "without"]].concat())?;
     let each = args.word("each", &["none", "machine", "section"])?.unwrap_or("none");
     let until = args.number_in("within", 1.0, 1e6)?.map(|seconds| Instant::now() + Duration::from_secs_f64(seconds));
     ws.capture_quietly();
     if let Some(file) = args.text("file")?.filter(|file| !file.is_empty()) {
+        if args.has("without") {
+            return Err("\"without\" compares two renders: leave \"file\" out, and name a few bars with \"from\" and \"to\".".to_owned());
+        }
         if each == "machine" || args.has("machines") {
             return Err("A file holds the sum of all machines: leave \"file\" out to hear them one by one.".to_owned());
         }
         return match from_file::open(ws, &args, file)? {
-            from_file::Heard::Song(listen, sound) => Ok(answer(ws, &listen, sound, each, &[], None)?),
+            from_file::Heard::Song(listen, sound) => Ok(answer(ws, &listen, sound, each, &[], None, Vec::new())?),
             from_file::Heard::Alone(text) => Ok(Reply::text(text)),
         };
     }
@@ -75,14 +84,19 @@ fn run(ws: &mut Workspace, arguments: &Value) -> Result<Reply, String> {
     });
     let only = only.collect::<Result<Vec<_>, String>>()?;
 
+    let without = args.list("without").map(|targets| without::Without::parse(ws, &listen.song, &targets)).transpose()?;
     let sound = listen.sound(ws)?;
-    answer(ws, &listen, sound, if only.is_empty() { each } else { "machine" }, &only, until)
+    let compared = without.map(|without| without.compare(ws, &listen, &sound)).transpose()?.unwrap_or_default();
+    answer(ws, &listen, sound, if only.is_empty() { each } else { "machine" }, &only, until, compared)
 }
 
 /// All that there is to say about a sound.
-fn answer(ws: &mut Workspace, listen: &Listen, sound: Sound, each: &str, only: &[MachineId], until: Option<Instant>) -> Result<Reply, String> {
+fn answer(
+    ws: &mut Workspace, listen: &Listen, sound: Sound, each: &str, only: &[MachineId], until: Option<Instant>, compared: Vec<String>,
+) -> Result<Reply, String> {
     let report = Report::of(&sound);
     let mut lines = overview(listen, &report);
+    lines.extend(compared);
     let mut warnings = warnings(listen, &report);
     if !listen.is_pattern() {
         lines.extend(by_section(listen, &report, &sound, each == "section", &mut warnings));
@@ -108,7 +122,9 @@ fn overview(listen: &Listen, report: &Report) -> Vec<String> {
     if report.is_silent() {
         return lines;
     }
-    lines.extend([report.loudness_line(), report.balance_line(), report.stereo_line()]);
+    lines.extend([report.loudness_line(), report.balance_line()]);
+    lines.extend(report.tilt_line());
+    lines.push(report.stereo_line());
     let (chart, column) = over_time(listen, report);
     let top = report.loudness.short_term().or(report.loudness.momentary());
     lines.push(format!("over time |{chart}| {column}, a step is {STEP:.0} dB, a full block {} LUFS or more", words::lufs(top)));
@@ -164,8 +180,8 @@ fn warnings(listen: &Listen, report: &Report) -> Vec<String> {
     if !listen.is_pattern() {
         found.extend(same_again(listen, None, 16));
     }
-    if let Some(crest) = report.crest().filter(|crest| *crest < 6.0 && report.seconds > 3.0) {
-        found.push(format!("squashed: the peaks stand only {crest:.0} dB over the loudness; less drive or limiting lets it breathe"));
+    if let Some(crest) = report.crest().filter(|crest| *crest < SQUASHED && report.seconds > 3.0) {
+        found.push(format!("squashed: the peaks stand only {crest:.1} dB over the loudness; less drive or limiting lets it breathe"));
     }
     found
 }
@@ -226,6 +242,7 @@ fn by_section(listen: &Listen, report: &Report, sound: &Sound, full: bool, warni
             let frames = (listen.at(section.from) * rate) as usize..(listen.at(section.to) * rate) as usize;
             let report = Report::of(&edit::copy(sound, frames));
             lines.push(format!("           {}", report.balance_line()));
+            lines.extend(report.tilt_line().map(|line| format!("           {line}")));
             lines.push(format!("           {}", report.stereo_line()));
         }
         before = loud.or(before);
@@ -391,11 +408,19 @@ fn machine_warnings(listen: &Listen, mix: &Report, heard: &[Heard]) -> Vec<Strin
             }
         }
         for (one, loud) in rest {
-            // Rooms and echoes are meant to be quiet.
-            let far = if one.voice.source { 20.0 } else { 30.0 };
-            if first.1 - loud > far {
+            // Rooms and echoes are meant to be quiet, and are looked at below.
+            if one.voice.source && first.1 - loud > 20.0 {
                 found.push(format!("{}: {:.0} dB below {}: hardly to be heard; turn it up or leave it out", one.voice.name, first.1 - loud, first.0.voice.name));
             }
+        }
+    }
+
+    // What comes back from the effects, against all of it.
+    for one in heard.iter().filter(|one| !one.voice.source && listen.point == Point::Master) {
+        let under = mix.loudness.integrated().zip(one.loudness).map(|(mix, loud)| mix - loud);
+        if let Some(under) = under.filter(|under| *under > UNHEARD) {
+            let name = &one.voice.name;
+            found.push(format!("{name}: it comes back {under:.0} dB under the song and is hardly heard: send more into it, or take it out"));
         }
     }
 

@@ -2,6 +2,7 @@
 
 use super::act::transfer;
 use crate::levels::knob_now;
+use crate::numbers::Numbers;
 use crate::signal::{self, Signal};
 use crate::{text, MachinesView};
 use hum_screen::{Cells, Color, Font, Rect, Screen, Theme};
@@ -33,7 +34,7 @@ impl MachinesView {
         let area = Cells { cols: area.cols - 1, ..area };
         let theme = ctx.theme;
         match &cable.kind {
-            CableKind::Audio { .. } => sound(screen, theme, area, &self.signal),
+            CableKind::Audio { .. } => sound(screen, theme, area, &self.signal, &self.numbers),
             CableKind::Notes { rule, .. } => {
                 // The curve gets a square of a third, the strip the rest.
                 let (top, bottom) = area.split_top((area.rows * 2 / 5).clamp(8, 18) + 1);
@@ -68,10 +69,10 @@ impl MachinesView {
     }
 }
 
-fn sound(screen: &mut Screen, theme: &Theme, area: Cells, signal: &Signal) {
+fn sound(screen: &mut Screen, theme: &Theme, area: Cells, signal: &Signal, numbers: &Numbers) {
     let rows = area.rows;
     // Two pictures one can read are better than three heads without any.
-    let level = if rows < 12 { rows / 2 } else { (rows / 4).clamp(4, 11) };
+    let level = if rows < 12 { rows / 2 } else { (rows / 4).clamp(5, 12) };
     let scope = if rows < 12 { rows - level } else { (rows - level) * 9 / 20 };
     let (top, rest) = area.split_top(scope);
     let (middle, bottom) = rest.split_top(rows - level - scope);
@@ -91,9 +92,27 @@ fn sound(screen: &mut Screen, theme: &Theme, area: Cells, signal: &Signal) {
         spectrum(screen, theme, Rect { h: place.h - 4, ..place }, signal);
     }
 
+    level_of(screen, theme, bottom, signal, numbers);
+}
+
+/// How loud it is: a line of numbers, and pictures as far as there is room.
+pub(super) fn level_of(screen: &mut Screen, theme: &Theme, area: Cells, signal: &Signal, numbers: &Numbers) {
     let now = signal.history().next_back().unwrap_or(signal::FLOOR);
     let db = |db: f32| if db <= signal::FLOOR { "silent".to_owned() } else { format!("{db:.1} dB") };
-    let body = section(screen, theme, bottom, "Level", &format!("now {}   held {}", db(now), db(signal.held())));
+    let body = section(screen, theme, area, "Level", &format!("now {}   held {}", db(now), db(signal.held())));
+    let (line, body) = body.split_top(1);
+    let ground = theme.panel;
+    let mut col = line.col;
+    for (n, (label, value)) in numbers.words(line.cols as usize).iter().enumerate() {
+        col += if n > 0 { 2 } else { 0 };
+        screen.print(col, line.row, label, theme.dim, ground);
+        col += label.chars().count() as i32 + 1;
+        screen.print(col, line.row, value, theme.text, ground);
+        col += value.chars().count() as i32;
+    }
+    if body.rows < 1 {
+        return;
+    }
     let place = screen.rect_of(body);
     let side = place.h.min(place.w / 3);
     history(screen, theme, Rect { w: place.w - side - 8, ..place }, signal);
