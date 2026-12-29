@@ -36,6 +36,9 @@ pub fn selector_text(key: &str, value: f32, label_of: impl Fn(usize) -> String) 
     }
 }
 
+/// The hint of an output that the host has chosen.
+const SENT: &str = "* The host has chosen this output over the one of the kit. Choosing here takes that back.";
+
 impl Editor {
     pub(super) fn pad_strip(&mut self, ui: &mut Ui, area: Rect) {
         let t = ui.theme;
@@ -111,7 +114,7 @@ impl Editor {
             let sent = Some(crate::params::PAD_OUTPUT + pad).filter(|_| *key == "output" && pad < BANK_PADS);
             let sent = sent.map(|i| (i, self.core.params.get(i))).filter(|(_, v)| *v >= 1.0);
             let text = match sent {
-                Some((_, v)) => format!("{} (host)", selector_text(key, v as f32, |_| String::new())),
+                Some((_, v)) => format!("{} *", selector_text(key, v as f32, |_| String::new())),
                 None => selector_text(key, value, |n| doc.label(n)),
             };
             let id = Ui::id_n(Ui::id("pad-select"), index);
@@ -143,7 +146,8 @@ impl Editor {
                 }
                 self.core.edit(|d| d.pads[pad].values[index] = PAD_SPECS[index].sanitize(v));
             }
-            self.hover(ui, whole, PAD_SPECS[index].hint);
+            let hint = if sent.is_some() { SENT } else { PAD_SPECS[index].hint };
+            self.hover(ui, whole, hint);
         }
     }
 }
