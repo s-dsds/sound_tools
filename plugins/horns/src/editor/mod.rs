@@ -25,7 +25,7 @@ use std::sync::Arc;
 use ui_kit::{Align, App, Color, Key, Pos, Rect, Shortcut, Text, Ui};
 
 pub const WIDTH: f32 = 1040.0;
-pub const HEIGHT: f32 = 712.0;
+pub const HEIGHT: f32 = 760.0;
 
 const MARGIN: f32 = 12.0;
 const GAP: f32 = 8.0;
@@ -60,7 +60,7 @@ fn areas(bounds: Rect) -> Areas {
     area.take_bottom(6.0);
     let keys = area.take_bottom(50.0);
     area.take_bottom(GAP);
-    let section = area.take_bottom(64.0);
+    let section = area.take_bottom(112.0);
     area.take_bottom(GAP);
     Areas { top, stage: upper, player, note: area, section, keys, hint }
 }

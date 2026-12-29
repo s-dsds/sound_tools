@@ -48,6 +48,9 @@ pub struct Puff {
     pub walls: f64,
     /// Turbulence in the slit, around 0.
     pub air: f64,
+    /// How many samples a wave of pressure 1 gets ahead of itself on its way out, as in the brass
+    /// (see [`crate::brass`]). It fills the gaps that the missing tip leaves in the spectrum.
+    pub steep: f64,
 }
 
 /// The lip damps the reed well.
@@ -66,6 +69,7 @@ pub struct Reed {
     wall: f64,
     cavity: f64,
     soft_tip: f64,
+    window: f64,
 }
 
 impl Reed {
@@ -81,8 +85,15 @@ impl Reed {
             mirror: 0.0,
             wall: 0.0,
             cavity: 0.0,
+            window: 0.0,
             soft_tip: 1.0 - (-TAU * cone.tip_hz / sample_rate).exp(),
         }
+    }
+
+    /// Becomes another cone. The air in it stays as it is.
+    pub fn fit(&mut self, cone: &Cone, sample_rate: f64) {
+        self.keep = cone.keep;
+        self.soft_tip = 1.0 - (-TAU * cone.tip_hz / sample_rate).exp();
     }
 
     /// Still air and the tongue on the reed.
@@ -90,6 +101,7 @@ impl Reed {
         self.horn.clear();
         self.tip.clear();
         (self.x, self.v, self.pressure, self.mirror, self.wall, self.cavity) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        self.window = 0.0;
     }
 
     /// The tongue closes the reed; the air in the horn goes on.
@@ -103,7 +115,7 @@ impl Reed {
         let short = puff.tip * puff.period;
         let far = f64::from(self.horn.read_cubic(puff.period - short));
         self.mirror += puff.holes * (far - self.mirror);
-        let heard = far - self.mirror;
+        let heard = if puff.steep > 0.0 { self.steepened(far, puff) } else { far - self.mirror };
         self.wall += puff.walls * (self.mirror - self.wall);
         let from_horn = -self.keep * self.wall;
         self.cavity += self.soft_tip * (f64::from(self.tip.read_cubic(short)) - self.cavity);
@@ -123,6 +135,18 @@ impl Reed {
         self.horn.push((self.pressure - from_horn) as f32);
         self.tip.push((self.pressure - from_tip) as f32);
         heard
+    }
+
+    /// What leaves the horn when the crests run ahead of the troughs. The loop does not hear of it.
+    fn steepened(&mut self, far: f64, puff: &Puff) -> f64 {
+        let way = puff.period - puff.tip * puff.period;
+        let mut out = far;
+        for _ in 0..2 {
+            let ahead = (puff.steep * out).clamp(-0.3 * way, 0.3 * way);
+            out = 0.5 * (out + f64::from(self.horn.read_linear(way - ahead)));
+        }
+        self.window += puff.holes * (out - self.window);
+        out - self.window
     }
 
     /// Opening of the reed, 1 at rest.

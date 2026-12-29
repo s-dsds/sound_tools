@@ -28,7 +28,9 @@ fn every_patch_plays_its_phrase_about_as_loud_as_the_others() {
         let sound = render(p, 48_000.0, &phrase.notes, phrase.bpm, phrase.seconds().min(8.0));
         assert!(sound.iter().flatten().all(|x| x.is_finite()), "{}", p.name);
         let (loud, peak) = (loudness(&sound), db(peak(&sound)));
-        ((loud - TARGET).abs() > 2.0 || peak > -0.1).then(|| format!("{}: {loud:.1} LUFS, peak {peak:.1} dB", p.name))
+        // The clean ones leave the rounding alone (at -1 dB it takes 0.2 dB), so hits are quieter.
+        let (under, most) = if p.category.starts_with("Clean") { (5.0, -0.9) } else { (2.0, -0.1) };
+        (loud > TARGET + 2.0 || loud < TARGET - under || peak > most).then(|| format!("{}: {loud:.1} LUFS, peak {peak:.1} dB", p.name))
     };
     // Some minutes of music: on a few threads it takes seconds.
     const THREADS: usize = 4;

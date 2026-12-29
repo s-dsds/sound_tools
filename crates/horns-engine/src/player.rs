@@ -1,10 +1,12 @@
 //! One player with an instrument: takes notes, breathes, tongues and bends them, and gives back
 //! what the bell sends out, one sample at a time at the rate of the models.
 
-use crate::bell::{Bell, Shape};
+use crate::air::{self, Air};
+use crate::bell::{Bell, Shape, Throat};
 use crate::gesture::{self, Lead, Moment, Style};
+use crate::habit::{Habit, Line};
 use crate::horn::Horn;
-use crate::instrument;
+use crate::instrument::{self, Make, SIZES};
 use crate::params::{Articulation, SAX, TROMBONE};
 use crate::tuning::Row;
 
@@ -14,6 +16,9 @@ pub const TICK: usize = 32;
 const HISS: [f32; 3] = [18.0, 70.0, 1.5];
 /// How long the air rings on after the breath has stopped.
 const RING: f32 = 0.18;
+/// How hard the tongue sets the lips of the clean player swinging: low notes of a trombone speak
+/// 20 ms sooner for it.
+const PUSH: f64 = 1.5;
 /// Notes on their way to a player who is a little late.
 const QUEUE: usize = 8;
 
@@ -50,12 +55,16 @@ impl Default for Touch {
 
 /// Small random numbers that depend on nothing but what was played before.
 #[derive(Clone, Copy)]
-struct Dice(u32);
+pub struct Dice(u32);
 
 impl Dice {
+    pub fn new(seed: u32) -> Self {
+        Self(seed | 1)
+    }
+
     /// -1..1
     #[inline]
-    fn roll(&mut self) -> f32 {
+    pub fn roll(&mut self) -> f32 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 17;
         self.0 ^= self.0 << 5;
@@ -89,7 +98,24 @@ pub struct Player {
     swing: f32,
     rasp: f32,
     wander: [f32; 2],
+    /// The same without its fast part, for the clean player. What is fast in it shakes the pitch
+    /// hundreds of times a second, and that is heard as noise between the partials.
+    drift: [f32; 2],
     dice: Dice,
+    /// Whose the dice are, and others for what came later than the first sounds.
+    seat: u32,
+    chair: u32,
+    own: Dice,
+    /// The habit of the note that sounds and of the one that comes.
+    habit: Habit,
+    coming: Habit,
+    line: Line,
+    /// Steps of the engine until now; whoever gives a cue sets it.
+    pub clock: u64,
+    /// How the horn at the lips is built, the breath of each size and the throat of the open reed.
+    make: Make,
+    airs: [Air; SIZES],
+    throat: Option<Throat>,
     /// Loudness after the bell, and how it moves per sample.
     gain: f32,
     gain_step: f32,
@@ -99,6 +125,7 @@ pub struct Player {
     click: f32,
     last_noise: f32,
     thud: f32,
+    knock: f32,
     left: usize,
     /// For the editor: semitones off the note, breath, loudness.
     pub bent: f32,
@@ -131,7 +158,18 @@ impl Player {
             swing: 0.0,
             rasp: 0.0,
             wander: [0.0; 2],
+            drift: [0.0; 2],
             dice: Dice(Self::seed(who, seat)),
+            seat,
+            chair: 0,
+            own: Self::own_dice(who, seat),
+            habit: Habit::default(),
+            coming: Habit::default(),
+            line: Line::default(),
+            clock: 0,
+            make: Make::default(),
+            airs: std::array::from_fn(|size| Air::new(instrument::made(who, Make { clean: true, open: true, size }), rate)),
+            throat: None,
             gain: 0.0,
             gain_step: 0.0,
             slit: 0.0,
@@ -139,6 +177,7 @@ impl Player {
             click: 0.0,
             last_noise: 0.0,
             thud: 0.0,
+            knock: 0.0,
             left: 0,
             bent: 0.0,
             blown: 0.0,
@@ -150,14 +189,26 @@ impl Player {
         (0x9E37_79B9u32 ^ (who as u32 + 1).wrapping_mul(0x85EB_CA6B)).wrapping_add(seat.wrapping_mul(0xC2B2_AE35)) | 1
     }
 
+    fn own_dice(who: usize, seat: u32) -> Dice {
+        Dice::new(Self::seed(who, seat).rotate_left(11) ^ 0x5BD1_E995)
+    }
+
+    /// Everybody in chair 0 plays as the first sounds do; another chair is another person.
+    fn throw(&mut self) {
+        let seat = self.seat + 64 * self.chair;
+        (self.dice, self.own) = (Dice(Self::seed(self.who, seat)), Self::own_dice(self.who, seat));
+    }
+
     /// Silence, and the dice as they were at the start: the same notes then sound the same.
     pub fn reset(&mut self, seat: u32) {
         self.horn.reset();
         self.bell.reset();
+        self.seat = seat;
+        (self.drift, self.habit, self.coming, self.line) = ([0.0; 2], Habit::default(), Habit::default(), Line::default());
         (self.queued, self.sounding, self.left, self.heard) = (0, false, 0, 0.0);
         (self.gain, self.gain_step, self.last_noise, self.thud, self.click) = (0.0, 0.0, 0.0, 0.0, 0.0);
         self.wander = [0.0; 2];
-        self.dice = Dice(Self::seed(self.who, seat));
+        self.throw();
     }
 
     /// Whether nothing is sounding or on its way.
@@ -172,7 +223,12 @@ impl Player {
 
     /// Hears a cue, and follows it a little late, as people do.
     pub fn cue(&mut self, cue: Cue, style: &Style, lead: &Lead) {
-        if let Cue::Start { .. } = cue {
+        let now = self.clock as f64 * TICK as f64 / f64::from(self.rate);
+        if self.chair != lead.seat {
+            self.chair = lead.seat;
+            self.throw();
+        }
+        if let Cue::Start { key, how, .. } = cue {
             let loose = lead.looseness;
             // The trumpet leads; the slide and the reed speak a touch later.
             let habit = [0.10, 0.45, 0.30][self.who.min(2)];
@@ -180,6 +236,13 @@ impl Player {
             self.cents = loose * 9.0 * self.dice.roll();
             self.lean = loose * 0.10 * self.dice.roll();
             self.haste = 1.0 + 0.08 * self.dice.roll();
+            self.coming = Habit::new(self.who, key, how, lead, &mut self.line, now, &mut self.own);
+            self.late += (self.coming.late * self.rate) as u32;
+        }
+        match cue {
+            Cue::Slur { key, .. } => self.coming.slur(key, &mut self.line, now),
+            Cue::Stop => self.line.stop(now),
+            Cue::Start { .. } => {}
         }
         if self.queued == QUEUE {
             let (_, first) = self.queue[0];
@@ -196,11 +259,21 @@ impl Player {
     fn follow(&mut self, cue: Cue, style: &Style, lead: &Lead) {
         match cue {
             Cue::Start { key, velocity, how } => {
-                if self.sounding {
+                let what = instrument::made(self.who, lead.make);
+                let other = !std::ptr::eq(what, self.horn.what);
+                self.make = lead.make;
+                self.habit = self.coming;
+                if self.sounding && !other {
                     self.horn.tongue();
                 } else {
+                    if other {
+                        self.horn.become_one(what);
+                        self.throat = what.voice.map(|voice| Throat::new(&voice, f64::from(self.rate)));
+                    }
                     self.horn.reset();
                     self.bell.reset();
+                    self.throat.iter_mut().for_each(Throat::reset);
+                    self.airs.iter_mut().for_each(Air::reset);
                     self.bell.shape = Shape::new(style.mute, self.horn.what.size, style.bright, lead.hand);
                     self.bell.retune(f64::from(self.rate));
                     self.gain = 0.0;
@@ -212,8 +285,11 @@ impl Player {
                 self.rasp = 0.0;
                 self.click = 0.35;
                 self.left = 0;
-                let (pitch, breath, _) = self.target(style, lead, &Touch::default());
+                let (pitch, breath, _) = self.target(&self.habit.of(style), lead, &Touch::default());
                 self.horn.jump(pitch, breath, 0.0);
+                if self.make.clean {
+                    self.horn.push(PUSH);
+                }
             }
             Cue::Slur { key, velocity } => {
                 if !self.sounding || self.let_go.is_some() {
@@ -222,6 +298,7 @@ impl Player {
                 self.from = self.pitch();
                 (self.to, self.slurred) = (f32::from(key), 0.0);
                 self.force = style.force(velocity);
+                self.habit.push = self.coming.push;
                 self.click = 1.0;
             }
             Cue::Stop => {
@@ -237,25 +314,35 @@ impl Player {
         self.from + (self.to - self.from) * gesture::ease(self.slurred)
     }
 
+    /// How far tuning, breath and speed have wandered: in the clean player slowly, and only as
+    /// far as one is loose at all.
+    fn wandered(&self, lead: &Lead) -> [f32; 2] {
+        if self.make.clean { self.drift.map(|d| d * (lead.looseness / 0.2).min(1.0)) } else { self.wander }
+    }
+
     fn moment(&self) -> Moment {
         Moment { age: self.age as f32 / self.rate, let_go: self.let_go.map(|t| t as f32 / self.rate) }
     }
 
-    /// Pitch for the model (tuning made up for), breath and share of the pressure.
+    /// Pitch for the model (tuning made up for), breath and share of the pressure; `style` is the
+    /// player's for this note, habits and all.
     fn target(&mut self, style: &Style, lead: &Lead, touch: &Touch) -> (f64, f64, f64) {
         let now = self.moment();
         let what = self.horn.what;
+        let wander = self.wandered(lead);
         let air = gesture::breath(self.how, style, lead, now);
+        let grown = self.habit.vibrato(now.age - style.vib_delay).0;
 
         // Everything a player does by will.
         let volume = (lead.breath * touch.volume).clamp(0.0, 2.0);
-        let mut force = (self.force + self.lean + air.add + 0.45 * touch.pressure) * volume.min(1.0) + 0.25 * (volume - 1.0).max(0.0);
+        let given = self.force + self.lean + air.add + 0.45 * touch.pressure + self.habit.breath(now.age);
+        let mut force = given * volume.min(1.0) + 0.25 * (volume - 1.0).max(0.0);
         let mut press = air.press * gesture::ease(volume / 0.12);
         // Slurs pass between two notes with a little less breath.
         force -= 0.10 * (1.0 - (2.0 * self.slurred - 1.0).abs());
 
         let come = gesture::vibrato(self.how, style, now);
-        let depth = style.vib_depth * come + 45.0 * (lead.vibrato + touch.vibrato).min(1.5);
+        let depth = style.vib_depth * come * grown + 45.0 * (lead.vibrato + touch.vibrato).min(1.5);
         let turn = (std::f32::consts::TAU * self.swing).sin();
         // Jaw and slide move more than the breath, but the breath goes along.
         force += 0.0018 * depth * turn;
@@ -265,18 +352,26 @@ impl Player {
             // The flutter interrupts the air; the voice only adds to it.
             press *= if self.who == SAX { 1.0 + 0.4 * style.growl * wave } else { 1.0 - 0.9 * style.growl * gesture::ease(0.5 + 0.8 * wave) };
         }
-        force += 0.02 * self.wander[0];
+        force += 0.02 * wander[0];
 
         let bend = f64::from(gesture::bend(self.how, style, now));
         let bend = if matches!(self.how, Articulation::Fall | Articulation::Doit) { gesture::stairs(bend, what.stairs) } else { bend };
+        let bend = bend + f64::from(self.habit.bend(now.age));
         let base = self.pitch();
-        let off = bend + f64::from(touch.bend) + f64::from(depth * turn + self.cents + 2.2 * self.wander[1]) * 0.01;
+        let off = bend + f64::from(touch.bend) + f64::from(depth * turn + self.cents + self.habit.cents + 2.2 * wander[1]) * 0.01;
         self.bent = off as f32;
         let breath = f64::from(force).clamp(0.0, 1.15);
         self.blown = force.clamp(0.0, 1.15) * press;
         // What the horn is off by depends on where it really sounds, bent or not.
         let row = Self::row(what.tuning, what.low, base + self.bent);
         (f64::from(base) + off - 0.01 * row.cents(breath), breath, f64::from(press))
+    }
+
+    /// Level the model gives a note of this breath, in dB.
+    fn spoken(levels: &[f32], breath: f32) -> f32 {
+        let x = breath.clamp(0.0, 1.0) * (levels.len() - 1) as f32;
+        let i = (x as usize).min(levels.len() - 2);
+        levels[i] + (levels[i + 1] - levels[i]) * (x - i as f32)
     }
 
     /// The tuning table at a pitch between two keys.
@@ -294,11 +389,18 @@ impl Player {
         if let Some(r) = &mut self.let_go {
             *r += TICK as u64;
         }
+        let style = &self.habit.of(style);
+        let since = self.age as f32 / self.rate - style.vib_delay;
         let slur = if self.who == TROMBONE { lead.slide } else { lead.slur };
         self.slurred = (self.slurred + seconds / slur.max(0.001)).min(1.0);
-        self.swing = (self.swing + seconds * style.vib_rate * self.haste * (1.0 + 0.1 * self.wander[0])).fract();
-        self.rasp = (self.rasp + seconds * style.growl_rate * (1.0 + 0.12 * self.wander[1])).fract();
-        for w in &mut self.wander {
+        let wander = self.wandered(lead);
+        // In this order: another one rounds otherwise, and the first sounds would not be the same.
+        let turned = seconds * style.vib_rate * self.haste * (1.0 + 0.1 * wander[0]) * self.habit.vibrato(since).1;
+        self.swing = (self.swing + turned).fract();
+        self.rasp = (self.rasp + seconds * style.growl_rate * (1.0 + 0.12 * wander[1])).fract();
+        for (w, slow) in self.wander.iter_mut().zip(&mut self.drift) {
+            // The slow one goes through a second filter and is brought back to the same size.
+            *slow += 12.0 * seconds * (1.4 * *w - *slow);
             // Noise through a slow filter, about 1 at its highest.
             *w += 14.0 * seconds * (9.0 * self.dice.roll() * (0.004 / seconds).sqrt().min(6.0) - *w);
         }
@@ -322,6 +424,15 @@ impl Player {
             self.bell.retune(f64::from(self.rate));
         }
 
+        if self.make.clean {
+            let i = self.make.size.min(SIZES - 1);
+            let level = Self::spoken(&what.speaks_db, breath as f32);
+            self.airs[i].set(air::amount(lead.air) * press as f32, breath as f32, self.age as f32 / self.rate, level, style.tongue);
+            self.knock = 0.1 * lead.air * 10f32.powf(level / 20.0);
+        }
+        if let Some(throat) = &mut self.throat {
+            throat.open(breath as f32, TICK);
+        }
         let start = (-(self.age as f32) / self.rate / 0.018).exp() * style.tongue;
         self.slit = 0.012 + lead.air * (0.05 + 0.35 * start);
         self.hiss = HISS[self.who] * lead.air * (0.0035 + 0.012 * start) * (self.horn.mouth() as f32).min(1.0).sqrt();
@@ -358,14 +469,41 @@ impl Player {
             self.left = TICK;
         }
         self.left -= 1;
+        if self.make.clean {
+            return self.clean_sample();
+        }
         let noise = self.dice.roll();
-        let blown = self.horn.tick(f64::from(self.slit * noise)) as f32;
+        let blown = self.throated(f64::from(self.slit * noise));
         let bright_noise = 0.5 * (noise - self.last_noise);
         self.last_noise = noise;
         // Valves and pads: a dull knock.
         self.thud += 0.12 * (noise * self.click - self.thud);
         self.gain += self.gain_step;
         let y = self.gain * self.bell.tick(blown + self.hiss * bright_noise) + 0.02 * self.thud * lead.air;
+        self.heard = self.heard.max(y.abs());
+        y
+    }
+
+    /// What the horn sends out, through the throat if it has one.
+    #[inline]
+    fn throated(&mut self, air: f64) -> f32 {
+        let blown = self.horn.tick(air) as f32;
+        match &mut self.throat {
+            Some(throat) => throat.tick(blown),
+            None => blown,
+        }
+    }
+
+    /// One sample of the clean player: nothing shakes the reed, and breath and keys go with the tone.
+    #[inline]
+    fn clean_sample(&mut self) -> f32 {
+        let noise = self.dice.roll();
+        let tone = self.throated(0.0);
+        let tone = self.bell.tick(tone);
+        self.thud += 0.12 * (noise * self.click - self.thud);
+        self.gain += self.gain_step;
+        let size = self.make.size.min(SIZES - 1);
+        let y = self.gain * (tone + self.airs[size].tick(tone, noise) + self.knock * self.thud);
         self.heard = self.heard.max(y.abs());
         y
     }
