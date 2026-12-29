@@ -646,6 +646,7 @@ dependencies = [
  "sample-kit",
  "sample-ops",
  "serde_json",
+ "stomp",
 ]
 
 [[package]]
@@ -1402,6 +1403,31 @@ name = "smallvec"
 version = "1.16.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
+
+[[package]]
+name = "stomp"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-host",
+ "clack-plugin",
+ "clap-sys",
+ "dsp-kit",
+ "plugin-host",
+ "plugin-kit",
+ "serde_json",
+ "stomp-engine",
+ "ui-kit",
+ "x11rb",
+]
+
+[[package]]
+name = "stomp-engine"
+version = "0.1.0"
+dependencies = [
+ "dsp-kit",
+ "serde_json",
+]
 
 [[package]]
 name = "strength_reduce"
