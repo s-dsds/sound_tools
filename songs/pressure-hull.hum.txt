@@ -23,7 +23,7 @@ Crack    type=Space sound="Bright Short Room (Send)" "Low Cut"=400Hz to="Desk ga
 Plate    type=Space sound="Vocal Plate (Send)" "Low Cut"=400Hz to="Desk gain=0dB"
 Hall     type=Space sound="Wide Dark Hall (Send)" "Low Cut"=250Hz to="Desk gain=0dB"
 Deep     type=Space sound="Deep Drop (Send)" "Low Cut"=250Hz to="Desk gain=0dB"
-Echo     type=Dubwise sound="Stereo Eighth" "Tape Echo: Time"=1/8. "Tape Echo: Repeats"=50% "Tape Echo: Wear"=0% "Big Knob: Big Knob"=400Hz to="Desk gain=0dB, Hall gain=-10dB"
+Echo     type=Dubwise sound="Stereo Eighth" "Tape Echo: Time"=1/8. "Tape Echo: Repeats"=50% "Tape Echo: Wear"=0% "Big Knob: Big Knob"=500Hz to="Desk gain=0dB, Hall gain=-10dB"
 
 # Drums: kick and snare have a machine each, because both of them make room for themselves. Behind them a drummer, who
 # leaves the kick alone. Top takes some of the snare's own note and of everything over 4 kHz.
