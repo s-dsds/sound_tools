@@ -119,7 +119,7 @@ and lets the drummer lean into the fills, "spread" rolls the piano's chords, "ph
 a breath. The guitars' chop length is a column of values beside the notes, so that a light stroke is also a short one. The
 tempo is drawn, and rises by some three beats a minute from the verse to the last chorus.
 
-**Corner Table.** No samples, nothing driven. Every player has patterns of his own, each bar is written out, and no two bars
+**Corner Table.** No samples, and no drive but a little in the guitars' small amps. Every player has patterns of his own, each bar is written out, and no two bars
 of drums are the same. Then the feel is laid over all of them with one seed for each section, so that the band drifts
 together: guitars and hands lean forward, bass and snare sit back. Two guitars share the sixteenths; where the one with the
 pedal plays a chord, the other only scratches. The horns call D, F, G, A and the bass and the kick call with them. It goes

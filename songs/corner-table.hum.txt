@@ -1,4 +1,5 @@
-# Corner Table: 70s funk, 104 BPM, D minor. A band around one table in a dry room; everything is played, nothing driven.
+# Corner Table: 70s funk, 104 BPM, D minor. A band around one table in a dry room; everything is played,
+# and nothing is driven but the small amps of the guitars, and those barely.
 #
 #   hum run songs/corner-table.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
 #
@@ -9,23 +10,26 @@
 # 68 bars: in 1-4, bass 5-8, verse 9-16, hook 17-24, second verse 25-32 (all stop in 32), bridge 33-40,
 # down to drums, hands and a slapped bass 41-48 and back up, tenor 49-56, hook for everybody 57-64, out 65-68.
 #
-# Every player has patterns of his own and every bar is written out; no two bars of drums are the same. Then pattern_edit
-# plays them: "feel" gives each player a place against the beat (guitars and hands early, bass and snare late, all of
-# them drifting together, and everybody 8 ms after the line, so that an early note has somewhere to go), "spread" rolls the piano's chords, "phrase" lets the horn lines and the solo swell over a breath.
+# Every player has patterns of his own and every bar is written out; no two bars of drums are the same. Then
+# pattern_edit plays them: "feel" gives each player a place against the beat (guitars and hands early, bass and
+# snare late, all of them drifting together, and everybody some 8 ms after the line, so that an early note has
+# somewhere to go), "spread" rolls the piano's chords, "phrase" lets the horn lines and the solo swell over a
+# breath.
 
 @song_set title="Corner Table" bpm=104 volume=0dB
 
-# Four buses into one desk, one small dry room for all of them, a chamber for the horns. The drum bus holds the tips of kick and snare and
-# lets the skins ring; the compressors of the others hold two to four decibels. No colour, no tape, no clip anywhere; Finish at the end only holds the last peaks.
+# Four buses into one desk, one small dry room for all of them, a chamber for the horns. The drum bus holds the tips
+# of kick and snare and lets the skins ring; the compressors of bass and horns hold one to four decibels. No colour,
+# no tape, no clip on any bus; Finish at the end only holds the last peaks.
 @machine_add
 End type=Finish sound="Clean and Open" Drive=3dB Ceiling=-1dB to=Master
 Desk type=Strip sound="As It Is" "Limiter On"=Off "Colour On"=Off to="End gain=0dB"
 Room type=Space sound="Band Room (Send)" to="Desk gain=0dB"
 Chamber type=Space sound="Brass Chamber (Send)" Pre-delay=18ms to="Desk gain=0dB"
-Drums type=Finish sound="Drum Bus Tight" "Limit On"=On Drive=7dB Ceiling=-4dB Release=20ms "High Gain"=-1dB to="Desk gain=2dB, Room gain=-15dB"
-Bottom type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=35Hz "Low Freq"=90Hz "Low Gain"=3.5dB "Low Mid Freq"=240Hz "Low Mid Width"=0.8oct "Low Mid Gain"=-2.5dB "Compressor On"=On Threshold=-20dB Ratio=3 Attack=15ms Release=130ms Knee=8dB Make-up=4dB to="Desk gain=0dB"
+Drums type=Finish sound="Drum Bus Tight" "Limit On"=On Drive=5dB Ceiling=-3dB Release=60ms "High Gain"=-1dB to="Desk gain=2dB, Room gain=-15dB"
+Bottom type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=35Hz "Low Freq"=90Hz "Low Gain"=3.5dB "Low Mid Freq"=240Hz "Low Mid Width"=0.8oct "Low Mid Gain"=-2.5dB "Compressor On"=On Threshold=-13dB Ratio=3 Attack=15ms Release=130ms Knee=8dB Make-up=1dB to="Desk gain=0dB"
 Rhythm type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=130Hz "High Mid Freq"=3600Hz "High Mid Width"=1.4oct "High Mid Gain"=-2dB to="Desk gain=2.5dB, Room gain=-10dB"
-Brass type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=90Hz "High Mid Freq"=1600Hz "High Mid Width"=1.4oct "High Mid Gain"=-3dB "Compressor On"=On Threshold=-18dB Ratio=2 Attack=20ms Release=160ms Knee=8dB Make-up=3dB to="Desk gain=0.5dB, Room gain=-9dB, Chamber gain=-13dB"
+Brass type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=90Hz "High Mid Freq"=1600Hz "High Mid Width"=1.4oct "High Mid Gain"=-3dB "Compressor On"=On Threshold=-12dB Ratio=2 Attack=20ms Release=160ms Knee=8dB Make-up=1dB to="Desk gain=0.5dB, Room gain=-9dB, Chamber gain=-13dB"
 Kit type=Drummer sound="Dry Funk" "Kick Level"=2dB "Kick Slap"=32% "Hats Level"=1.5dB "Cymbals Level"=1dB to="Drums gain=0dB"
 Hands type=Percussion sound="Funk Congas" Room=0% "Skins Tone"=62% "Shaker Level"=0dB "Skins Pan"=0.35 "Shaker Pan"=-0.45 "Tambourine Pan"=0.5 "Bells Pan"=-0.3 to="Desk gain=-3dB, Room gain=-17dB"
 Bass type=Roots sound="Funk Fingers (Round)" "Console: Mid At"=1000Hz "Console: Mid"=7dB to="Bottom gain=0dB"
