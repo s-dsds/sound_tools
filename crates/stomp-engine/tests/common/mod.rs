@@ -160,20 +160,29 @@ pub fn bands(x: &[f64]) -> [f64; 9] {
     std::array::from_fn(|i| 10.0 * (sum(EDGES[i], EDGES[i + 1]) / all).log10())
 }
 
+/// Samples of three turns of `f0`.
+pub fn turns(f0: f64) -> usize {
+    (3.0 * SR / f0).round() as usize
+}
+
+/// How far what is at `f0` in the three turns from `at` on is ahead of a cosine from the start.
+pub fn phase(x: &[f64], f0: f64, at: usize) -> f64 {
+    let n = turns(f0);
+    let (mut re, mut im) = (0.0, 0.0);
+    for i in 0..n {
+        let w = 1.0 - (TAU * i as f64 / n as f64).cos();
+        let (s, c) = (TAU * f0 * (at + i) as f64 / SR).sin_cos();
+        re += w * x[at + i] * c;
+        im -= w * x[at + i] * s;
+    }
+    im.atan2(re)
+}
+
 /// The frequency at `f0` from how far its phase gets in a millisecond, averaged from `from` to `to` ms.
 /// Windows are three turns long.
 pub fn pitch(x: &[f64], f0: f64, from: f64, to: f64) -> f64 {
-    let n = (3.0 * SR / f0).round() as usize;
-    let phase = |at: usize| {
-        let (mut re, mut im) = (0.0, 0.0);
-        for i in 0..n {
-            let w = 1.0 - (TAU * i as f64 / n as f64).cos();
-            let (s, c) = (TAU * f0 * (at + i) as f64 / SR).sin_cos();
-            re += w * x[at + i] * c;
-            im -= w * x[at + i] * s;
-        }
-        im.atan2(re)
-    };
+    let n = turns(f0);
+    let phase = |at: usize| phase(x, f0, at);
     let starts: Vec<usize> = (0..).map(|i| ms(from) + 48 * i).take_while(|s| s + n <= ms(to)).collect();
     let mut ahead = 0.0;
     for pair in starts.windows(2) {

@@ -29,6 +29,7 @@ percussion = { path = "../../plugins/percussion" }
 piano = { path = "../../plugins/piano" }
 finish = { path = "../../plugins/finish" }
 stomp = { path = "../../plugins/stomp" }
+sweep = { path = "../../plugins/sweep" }
 strip = { path = "../../plugins/strip" }
 space = { path = "../../plugins/space" }
 sway = { path = "../../plugins/sway" }
@@ -70,6 +71,10 @@ crate-type = ["cdylib"]
 
 [[example]]
 name = "real-stomp"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "real-sweep"
 crate-type = ["cdylib"]
 
 [[example]]

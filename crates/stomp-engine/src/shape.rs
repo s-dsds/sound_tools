@@ -12,6 +12,12 @@ pub struct Drops {
 }
 
 impl Drops {
+    /// Seconds until both are over.
+    pub fn end(&self) -> f64 {
+        let time = |(semitones, time): (f64, f64)| if semitones > 0.0 { time } else { 0.0 };
+        time(self.fast).max(time(self.slow))
+    }
+
     /// Semitones over the note after `t` seconds.
     pub fn at(&self, t: f64) -> f64 {
         let fall = |(semitones, time): (f64, f64), power: f64| {

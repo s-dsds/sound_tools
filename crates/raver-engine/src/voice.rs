@@ -4,7 +4,7 @@
 //! and goes there in straight lines. So a note sounds the same whatever the host's blocks are, and
 //! two kicks are the same kick.
 
-use crate::drive::{self, Clean, Drive};
+use crate::drive::{self, Change, Clean, Drive};
 use crate::filter::{self, Filter};
 use crate::matrix::{self, source, target};
 use crate::osc::{self, Bus, Cross, Line, Member, Wave, SPAN};
@@ -140,8 +140,8 @@ pub struct Voice {
     filters: [Filter; 2],
     drives: [Drive; 2],
     cleans: [Clean; 2],
-    /// Whether the clean ones are at work, and whether the first of them stands for both sides.
-    clean: bool,
+    /// Which of them are at work, and whether the first clean one stands for both sides.
+    quality: Change,
     single: bool,
     drive: drive::Setting,
     /// What the filter and the distortion were last set to: kind, cutoff, resonance and drive, and
@@ -195,7 +195,7 @@ impl Voice {
             filters: Default::default(),
             drives: Default::default(),
             cleans: [Clean::new(rate), Clean::new(rate)],
-            clean: false,
+            quality: Change::default(),
             single: true,
             drive: drive::Setting::default(),
             filter_for: None,
@@ -367,10 +367,7 @@ impl Voice {
             self.drive_for = Some(asked);
             self.drive = drive::Setting::new(asked.0, asked.1, asked.2, asked.3, common.rate * common.over as f64);
         }
-        self.clean = kind != drive::Kind::Off && params::index(v, params::DIST_QUALITY) == 1;
-        if !self.clean {
-            self.cleans.iter_mut().for_each(Clean::reset);
-        }
+        self.quality.aim(params::index(v, params::DIST_QUALITY) == 1, common.rate * common.over as f64, steps == 0);
     }
 
     fn pitches(&mut self, common: &Common, pitch: f32, sums: &matrix::Sums, steps: usize) {
@@ -467,7 +464,8 @@ impl Voice {
         let mut done = 0;
         while done < frames && self.state != State::Idle {
             if self.left == 0 {
-                let late = if self.clean && self.state != State::Dying { Clean::LATENCY.div_ceil(TICK * common.over) } else { 0 };
+                let bent = self.drive.kind != drive::Kind::Off && self.quality.is_clean();
+                let late = if bent && self.state != State::Dying { Clean::LATENCY.div_ceil(TICK * common.over) } else { 0 };
                 if self.ending && self.after < late {
                     self.after += 1;
                 } else if self.ending {
@@ -537,12 +535,9 @@ impl Voice {
             self.filters[c].run(kind, self.lines.filter, &self.lines.filter_step, &mut mix[c][..n]);
             let mut amp = self.lines.amp;
             mix[c][..n].iter_mut().for_each(|x| *x *= amp.next() as f32);
-            if self.clean {
-                self.cleans[c].run(&self.drive, &mut mix[c][..n]);
-            } else {
-                self.drives[c].run(&self.drive, &mut mix[c][..n]);
-            }
+            self.quality.run(&self.drive, &mut self.drives[c], &mut self.cleans[c], &mut mix[c][..n]);
         }
+        self.quality.advance(n);
         if channels == 1 {
             // Whenever the sides part, the right one goes on from here.
             mix[1] = mix[0];

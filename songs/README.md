@@ -1,7 +1,8 @@
 # The demo songs
 
-**Nobody had listened to these songs when this was written.** They were written and mixed by measurements alone:
-loudness, true peak, spectrum and stereo width. Whether they sound good is for your ears to say.
+Nineteen songs. **All of them were written and mixed by measurements alone**: loudness, true peak, spectrum and stereo width.
+The first fourteen have been heard since; what was said of them is why the five under [Clean and
+played](#clean-and-played-round-five) were made. Nobody had listened to those five when this was written.
 
 No sound file is shipped with them. Where a song uses samples (breaks, stabs, kicks and so on), its script makes each
 one with the plugins of this repository before it plays it. The other songs play the plugins directly.

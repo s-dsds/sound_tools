@@ -6,7 +6,7 @@
 //! engine itself.
 
 use crate::chord::{self, Chord};
-use crate::drive::{self, Clean, Drive};
+use crate::drive::{self, Change, Clean, Drive};
 use crate::ensemble::Ensemble;
 use crate::finish::{Air, LowCut};
 use crate::half::Halver;
@@ -100,6 +100,7 @@ pub struct Engine {
     tail: usize,
     drives: [Drive; 2],
     cleans: [Clean; 2],
+    quality: Change,
     halvers: [Halver; 2],
     dc: [DcBlocker; 2],
     low_cut: LowCut,
@@ -144,6 +145,7 @@ impl Engine {
             tail: 0,
             drives: Default::default(),
             cleans: [Clean::new(fast), Clean::new(fast)],
+            quality: Change::default(),
             halvers: Default::default(),
             dc: [DcBlocker::new(8.0, rate); 2],
             low_cut: LowCut::default(),
@@ -160,6 +162,13 @@ impl Engine {
 
     pub fn sample_rate(&self) -> f64 {
         self.rate
+    }
+
+    /// Frames by which everything comes late: some while the clean distortion is at work, else none.
+    /// Follows [`Engine::values`].
+    pub fn latency(&self) -> usize {
+        let clean = params::index(&self.values, params::DIST_QUALITY) == 1 && params::index(&self.values, params::DIST) != 0;
+        if clean { Clean::WHOLE / self.over } else { 0 }
     }
 
     /// Everything as it was at the beginning, but for the parameters.
@@ -186,6 +195,8 @@ impl Engine {
         self.moving = false;
         self.gain = self.volume();
         self.gain_step = 0.0;
+        let clean = params::index(&self.live, params::DIST_QUALITY) == 1;
+        self.quality.aim(clean, self.rate * self.over as f64, true);
         self.ensemble.settle(&self.live);
         self.low_cut.settle(&self.live);
     }
@@ -487,12 +498,11 @@ impl Engine {
             let rate = self.rate * self.over as f64;
             let c = drive::Setting::new(kind, live[params::DIST_DRIVE], live[params::DIST_TONE], live[params::DIST_MIX], rate);
             let sides = [&mut l[..steps], &mut r[..steps]];
-            if params::index(&live, params::DIST_QUALITY) == 1 {
-                self.cleans.iter_mut().zip(sides).for_each(|(drive, x)| drive.run(&c, x));
-            } else {
-                self.cleans.iter_mut().for_each(Clean::reset);
-                self.drives.iter_mut().zip(sides).for_each(|(drive, x)| drive.run(&c, x));
+            self.quality.aim(params::index(&live, params::DIST_QUALITY) == 1, rate, false);
+            for ((drive, clean), x) in self.drives.iter_mut().zip(&mut self.cleans).zip(sides) {
+                self.quality.run(&c, drive, clean, x);
             }
+            self.quality.advance(steps);
         } else {
             self.cleans.iter_mut().for_each(Clean::reset);
         }
