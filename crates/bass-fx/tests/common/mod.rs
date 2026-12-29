@@ -188,3 +188,46 @@ impl Unit {
         each!(self, u => u.idle())
     }
 }
+
+/// Frames of a spectrum. A note that turns an odd number of times in them has its partials on
+/// lines of their own, and whatever folds back lies between.
+pub const WINDOW: usize = 65_536;
+
+/// A saw of all partials below 20 kHz that turns `turns` times in [`WINDOW`] frames.
+pub fn exact_saw(turns: usize, level: f32, sr: f64, frames: usize) -> Vec<f32> {
+    let sine: Vec<f64> = (0..WINDOW).map(|i| (TAU * i as f64 / WINDOW as f64).sin()).collect();
+    let partials = (20_000.0 / sr * WINDOW as f64) as usize / turns;
+    let period: Vec<f32> = (0..WINDOW)
+        .map(|i| ((1..=partials).map(|h| sine[i * h * turns % WINDOW] / h as f64).sum::<f64>() * 0.55) as f32 * level)
+        .collect();
+    (0..frames).map(|i| period[i % WINDOW]).collect()
+}
+
+fn fft(x: &mut [(f64, f64)]) {
+    let n = x.len();
+    if n == 1 {
+        return;
+    }
+    let (mut even, mut odd): (Vec<_>, Vec<_>) = x.chunks_exact(2).map(|p| (p[0], p[1])).unzip();
+    fft(&mut even);
+    fft(&mut odd);
+    for k in 0..n / 2 {
+        let (s, c) = (-TAU * k as f64 / n as f64).sin_cos();
+        let (re, im) = (odd[k].0 * c - odd[k].1 * s, odd[k].0 * s + odd[k].1 * c);
+        x[k] = (even[k].0 + re, even[k].1 + im);
+        x[k + n / 2] = (even[k].0 - re, even[k].1 - im);
+    }
+}
+
+/// Power at 20 Hz to 20 kHz on no partial of the note, against that of the partials, in dB. `x`
+/// is [`WINDOW`] frames of a steady sound.
+pub fn not_of_the_note(x: &[f32], turns: usize, sr: f64) -> f64 {
+    let mut lines: Vec<(f64, f64)> = x[..WINDOW].iter().map(|v| (f64::from(*v), 0.0)).collect();
+    fft(&mut lines);
+    let line = |hz: f64| (hz / sr * WINDOW as f64) as usize;
+    let (mut of, mut not) = (0.0, 0.0);
+    for (k, (re, im)) in lines.iter().enumerate().take(line(20_000.0)).skip(line(20.0)) {
+        *(if k % turns == 0 { &mut of } else { &mut not }) += re * re + im * im;
+    }
+    10.0 * (not.max(1e-30) / of).log10()
+}

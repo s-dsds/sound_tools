@@ -9,7 +9,7 @@
 //! [`Model`], [`Family`], [`Sound`], [`Hit`], [`Voice`], [`factory_sounds`], [`kits`], [`factory_kit`],
 //! [`render`].
 //!
-//! There are two families of models. The played ones (`played`) are the drum itself: heads, air, shell,
+//! There are three families of models. The played ones (`played`) are the drum itself: heads, air, shell,
 //! wires and bronze as modes with their real masses, struck by a stick, a beater, a brush or a foot that
 //! is a mass on a spring and is pushed back, heard by a close microphone and a pair above. How long a
 //! stick stays, how the pitch falls after a hard blow, how wires chatter and how a crash opens up come out
@@ -18,13 +18,19 @@
 //! The synthetic ones are the older, and a drum machine: banks of decaying modes struck by short pulses
 //! and bursts of noise, plus filtered noise for what is noisy in the real thing (snare wires, cymbal
 //! wash, the air of a clap), and a little saturation. In both, velocity changes the timbre as well as
-//! the level, and a hit's variation makes each one slightly different. See each model's module for how it
+//! the level, and a hit's variation makes each one slightly different (but for the club kick, which is
+//! always the same). See each model's module for how it
 //! is put together.
+//!
+//! The club ones (`club`) are no drum at all but the parts of a finished sample: a sine that falls onto its
+//! note, a body, noise that stays before it falls, a click, and a clean bend at the end that makes them
+//! dense.
 //!
 //! [`analysis`] has the measurements the tests and the tuning tools use.
 
 pub mod analysis;
 mod clap;
+mod club;
 mod cymbal;
 mod dsp;
 mod factory;
@@ -37,6 +43,8 @@ mod skin;
 mod snare;
 mod tom;
 mod voice;
+
+use std::sync::OnceLock;
 
 pub use played::stand;
 pub use voice::Voice;
@@ -72,31 +80,43 @@ pub enum Model {
     Stick,
     /// Skins played with the hand: congas, bongos, low drums.
     HandDrum,
+    /// A sine that falls onto its note, and a click: the same to the last bit at every hit.
+    ClubKick,
+    /// A tuned body and a bright layer that stays before it falls.
+    ClubSnare,
+    /// Hats and shakers with nothing under them.
+    ClubHat,
+    /// Rides and crashes.
+    ClubRide,
+    ClubClap,
 }
 
-/// The two ways the models are made.
+/// The ways the models are made.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Family {
     /// Models of the drum, of what hits it and of what hears it.
     Played,
     /// Resonances struck by pulses, and shaped noise: a good drum machine.
     Synth,
+    /// The layers of a finished sample, clean and dense: for the club music of today.
+    Club,
 }
 
 impl Family {
-    pub const ALL: [Family; 2] = [Family::Played, Family::Synth];
+    pub const ALL: [Family; 3] = [Family::Played, Family::Synth, Family::Club];
 
     pub fn name(self) -> &'static str {
         match self {
             Family::Played => "Played",
             Family::Synth => "Synth",
+            Family::Club => "Club",
         }
     }
 }
 
 impl Model {
     /// Every model. Grows only at its end: saved state and hosts may count on the order.
-    pub const ALL: [Model; 14] = [
+    pub const ALL: [Model; 19] = [
         Model::Kick,
         Model::Snare,
         Model::Tom,
@@ -111,14 +131,25 @@ impl Model {
         Model::PlayedCymbal,
         Model::Stick,
         Model::HandDrum,
+        Model::ClubKick,
+        Model::ClubSnare,
+        Model::ClubHat,
+        Model::ClubRide,
+        Model::ClubClap,
     ];
 
-    /// How it is made: a model of a played drum, or a synthesized one.
+    /// How it is made.
     pub fn family(self) -> Family {
         match self {
             Model::Kick | Model::Snare | Model::Tom | Model::Hat | Model::Cymbal | Model::Clap | Model::Perc => Family::Synth,
+            Model::ClubKick | Model::ClubSnare | Model::ClubHat | Model::ClubRide | Model::ClubClap => Family::Club,
             _ => Family::Played,
         }
+    }
+
+    /// Whether every hit is the same whatever the variation: a kick that a bass is cut to fit.
+    pub fn is_exact(self) -> bool {
+        self == Model::ClubKick
     }
 
     /// The models of one family, in the order of [`Model::ALL`].
@@ -147,6 +178,11 @@ impl Model {
             Model::PlayedCymbal => "Cymbal",
             Model::Stick => "Stick",
             Model::HandDrum => "Hand drum",
+            Model::ClubKick => "Club kick",
+            Model::ClubSnare => "Club snare",
+            Model::ClubHat => "Club hat",
+            Model::ClubRide => "Club ride",
+            Model::ClubClap => "Club clap",
         }
     }
 
@@ -167,6 +203,11 @@ impl Model {
             Model::PlayedCymbal => "played_cymbal",
             Model::Stick => "stick",
             Model::HandDrum => "hand_drum",
+            Model::ClubKick => "club_kick",
+            Model::ClubSnare => "club_snare",
+            Model::ClubHat => "club_hat",
+            Model::ClubRide => "club_ride",
+            Model::ClubClap => "club_clap",
         }
     }
 
@@ -192,6 +233,11 @@ impl Model {
             Model::PlayedCymbal => &played::specs::CYMBAL,
             Model::Stick => &played::specs::STICK,
             Model::HandDrum => &played::specs::HAND,
+            Model::ClubKick => &club::specs::KICK,
+            Model::ClubSnare => &club::specs::SNARE,
+            Model::ClubHat => &club::specs::HAT,
+            Model::ClubRide => &club::specs::RIDE,
+            Model::ClubClap => &club::specs::CLAP,
         }
     }
 
@@ -217,6 +263,11 @@ impl Model {
             Model::PlayedCymbal => &[played::specs::cymbal::DECAY],
             Model::Stick => &[played::specs::stick::DECAY],
             Model::HandDrum => &[played::specs::hand::DECAY],
+            Model::ClubKick => club::specs::kick::DECAY_TIMES,
+            Model::ClubSnare => club::specs::snare::DECAY_TIMES,
+            Model::ClubHat => club::specs::hat::DECAY_TIMES,
+            Model::ClubRide => club::specs::ride::DECAY_TIMES,
+            Model::ClubClap => club::specs::clap::DECAY_TIMES,
         }
     }
 }
@@ -302,10 +353,12 @@ pub struct KitSounds {
 }
 
 /// The ready-made kits: Dry Seventies (the default), One Drop, Break Room, Walking Brushes,
-/// Two-Tone, and Synthetic, the kit of the first drum synth. Made on the first call, which
+/// Two-Tone, Synthetic (the kit of the first drum synth), and the club kits: Modern Bass, Half-Time and
+/// Hard Dance. Grows only at its end. Made on the first call, which
 /// allocates nothing but should not be on the audio thread.
 pub fn kits() -> &'static [KitSounds] {
-    played::factory::kits()
+    static KITS: OnceLock<Vec<KitSounds>> = OnceLock::new();
+    KITS.get_or_init(|| [played::factory::kits(), club::factory::kits()].concat())
 }
 
 /// How one hit is played.

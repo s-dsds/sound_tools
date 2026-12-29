@@ -109,9 +109,9 @@ pub mod noise {
 }
 
 /// Filter kinds, shared by the voice filters and the effect filter.
-pub const FILTERS: [&str; 16] = [
+pub const FILTERS: [&str; 18] = [
     "Ladder 24", "Ladder 12", "Acid", "Clean low 12", "Clean low 24", "Band 12", "Band 24", "High 12", "High 24", "Notch",
-    "Peak", "Comb +", "Comb -", "Phaser", "Vowel", "Scream",
+    "Peak", "Comb +", "Comb -", "Phaser", "Vowel", "Scream", "Zap", "Notch row",
 ];
 
 pub mod filter {
@@ -124,7 +124,7 @@ pub mod filter {
         log("cutoff", "Cutoff", (20.0, 20000.0, 800.0), 0, "Hz", "The classic wobble target."),
         pct("reso", "Resonance", 0.2, "Emphasis at the cutoff."),
         pct("drive", "Drive", 0.0, "Pushes the filter into saturation."),
-        pct("morph", "Morph", 0.0, "Vowel: A E I O U. Phaser: spacing. Comb: damping. Others: fatness, how much low end survives resonance."),
+        pct("morph", "Morph", 0.0, "Vowel: A E I O U. Phaser: spacing. Comb: damping. Zap: how many times it smears. Notch row: spacing. Others: fatness, how much low end survives resonance."),
         pct("key", "Key Track", 0.0, "How far the cutoff follows the note, around C2."),
         pct("mix", "Mix", 1.0, "Filtered against unfiltered."),
         lin("level", "Level", (-24.0, 24.0, 0.0), "dB", "Loudness after the filter."),
@@ -167,9 +167,14 @@ pub mod lfo {
 pub mod wobble {
     use super::*;
     pub const COPIES: usize = 1;
-    offsets!(MODE, SPEED, SMOOTH, DEPTH, KEYS, SHIFT);
+    offsets!(MODE, SPEED, SMOOTH, DEPTH, KEYS, SHIFT, LANE);
     pub const MODES: [&str; 2] = ["Retrig", "Song"];
     pub const SPEEDS: [&str; 5] = ["1/4x", "1/2x", "1x", "2x", "4x"];
+    /// The patch's own pattern, or one of those in `lanes.rs`.
+    pub const LANES: [&str; 16] = [
+        "Own", "Two Halves", "Quarters", "Eighths", "Triplets", "Sixteenth burst", "Call", "Answer", "Dotted", "Speeding up",
+        "Slowing down", "Gallop", "Machine", "Long Yoi", "Off-beats", "Open",
+    ];
     pub const SPECS: [Spec; COUNT] = [
         pick("mode", "Mode", &MODES, 1, "Retrig: the pattern starts with each new phrase. Song: locked to the song position."),
         pick("speed", "Speed", &SPEEDS, 2, "All the wobbles faster or slower; step lengths stay."),
@@ -177,6 +182,7 @@ pub mod wobble {
         pct("depth", "Depth", 1.0, "How deep it wobbles."),
         on("keys", "Rate Keys", true, "The twelve keys from C6 play the wobble's speed live while held."),
         lin("shift", "Rate Shift", (-8.0, 8.0, 0.0), "", "Moves every wobble through the list of speeds, faster to the right. Modulate it for wobbles that speed up."),
+        pick("lane", "Lane", &LANES, 0, "Own: the pattern drawn here. The others are ready-made; a song can switch them on the fly."),
     ];
 }
 
@@ -229,8 +235,9 @@ pub mod voice {
 pub mod dist {
     use super::*;
     pub const COPIES: usize = 2;
-    offsets!(ON, KIND, DRIVE, BIAS, TONE, MIX, LOWCUT);
+    offsets!(ON, KIND, DRIVE, BIAS, TONE, MIX, LOWCUT, BAND);
     pub const KINDS: [&str; 9] = ["Tube", "Soft clip", "Hard clip", "Diode", "Foldback", "Sine fold", "Rectify", "Bitcrush", "Downsample"];
+    pub const BANDS: [&str; 4] = ["All", "Low mid", "Mid", "High"];
     pub const SPECS: [Spec; COUNT] = [
         on("on", "On", false, "Turns it on."),
         pick("kind", "Kind", &KINDS, 0, "How it breaks up."),
@@ -239,6 +246,7 @@ pub mod dist {
         bi("tone", "Tone", 0.0, "Darker or brighter after the distortion."),
         pct("mix", "Mix", 1.0, "Wet against dry."),
         log("lowcut", "Low Cut", (20.0, 500.0, 20.0), 0, "Hz", "Keeps lows out of the distortion, where detuned waves would turn into rumble. At 20 Hz it is off."),
+        pick("band", "Band", &BANDS, 0, "Distorts only 90 to 450 Hz, 450 to 2500 Hz, or what is over 2500 Hz, and leaves the rest alone."),
     ];
 }
 
@@ -246,7 +254,7 @@ pub mod dist {
 pub mod squash {
     use super::*;
     pub const COPIES: usize = 1;
-    offsets!(ON, DEPTH, UP, DOWN, TIME, LOW, MID, HIGH);
+    offsets!(ON, DEPTH, UP, DOWN, TIME, LOW, MID, HIGH, CATCH, TILT);
     pub const SPECS: [Spec; COUNT] = [
         on("on", "On", false, "Turns it on."),
         pct("depth", "Depth", 0.5, "How much of the squash you hear."),
@@ -256,6 +264,8 @@ pub mod squash {
         lin("low", "Low", (-24.0, 24.0, 0.0), "dB", "Loudness of the low band."),
         lin("mid", "Mid", (-24.0, 24.0, 0.0), "dB", "Loudness of the middle band."),
         lin("high", "High", (-24.0, 24.0, 0.0), "dB", "Loudness of the high band."),
+        pct("catch", "Catch", 0.0, "Looks 3 ms ahead and holds the start of a note, which would jump out after a rest."),
+        pct("tilt", "Release Tilt", 0.0, "Lets go of the highs sooner than of the lows: bright detail between hits, no pumping sub."),
     ];
 }
 
@@ -364,7 +374,8 @@ pub mod reverb {
 pub mod master {
     use super::*;
     pub const COPIES: usize = 1;
-    offsets!(VOLUME, SPLIT, SPLIT_FREQ, WIDTH, PUMP, PUMP_RATE, PUMP_TIME, CLIP, SUB_ONLY);
+    offsets!(VOLUME, SPLIT, SPLIT_FREQ, WIDTH, PUMP, PUMP_RATE, PUMP_TIME, CLIP, SUB_ONLY, QUALITY);
+    pub const QUALITIES: [&str; 2] = ["Classic", "Clean"];
     pub const SPECS: [Spec; COUNT] = [
         Spec { key: "volume", name: "Volume", min: -60.0, max: 12.0, default: -6.0, shape: Shape::Linear { decimals: 1, unit: "dB" }, hint: "Loudness. All the way down is silence." },
         on("split", "Low Split", true, "Keeps everything under the split in mono and out of the effects."),
@@ -375,6 +386,7 @@ pub mod master {
         log("pump_time", "Pump Time", (20.0, 1000.0, 180.0), 0, "ms", "Time to come back."),
         pct("clip", "Clip", 0.3, "Drives the output into a soft ceiling. At 0 % a safety limiter still holds 0 dB."),
         on("sub_only", "Sub Owns Lows", false, "With Low Split on, only sources routed Clean are left under the split. The lows of all others go, instead of beating against the sub."),
+        pick("quality", "Quality", &QUALITIES, 0, "Clean: twice the oversampling and smoother curves, so that hard drive adds no fizz. Classic: the first Growl, grit included."),
     ];
 }
 

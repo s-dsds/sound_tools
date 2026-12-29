@@ -7,6 +7,7 @@
 //! from the hit and not from the host, the output is the same whatever block sizes the host uses.
 
 use crate::dsp::{ceiling, db, hash, Fade, Modes, Rng, BLOCK, SILENCE};
+use crate::club::{Club, Desk};
 use crate::played::{Played, Rig};
 use crate::{clap, cymbal, hat, kick, perc, snare, tom};
 use crate::{Family, Hit, Model, Sound};
@@ -86,10 +87,11 @@ enum Engine {
     Clap(clap::Clap),
     Perc(perc::Perc),
     Played(Played),
+    Club(Club),
 }
 
 impl Engine {
-    fn control(&mut self, core: &mut Core, rig: &mut Rig) -> f32 {
+    fn control(&mut self, core: &mut Core, rig: &mut Rig, desk: &mut Desk) -> f32 {
         match self {
             Engine::Silent => 0.0,
             Engine::Kick(e) => e.control(core),
@@ -100,12 +102,13 @@ impl Engine {
             Engine::Clap(e) => e.control(core),
             Engine::Perc(e) => e.control(core),
             Engine::Played(e) => e.control(rig),
+            Engine::Club(e) => e.control(desk),
         }
     }
 
-    /// Adds the next frames of a synthetic model to `left`, or writes those of a played one; says
+    /// Adds the next frames of a synthetic model to `left`, or writes those of the others; says
     /// whether the right channel is different.
-    fn run(&mut self, core: &mut Core, rig: &mut Rig, left: &mut [f32], right: &mut [f32]) -> bool {
+    fn run(&mut self, core: &mut Core, rig: &mut Rig, desk: &mut Desk, left: &mut [f32], right: &mut [f32]) -> bool {
         let out = left;
         match self {
             Engine::Silent => {}
@@ -118,6 +121,10 @@ impl Engine {
             Engine::Perc(e) => e.run(core, out),
             Engine::Played(e) => {
                 e.run(rig, out, right);
+                return true;
+            }
+            Engine::Club(e) => {
+                e.run(desk, out, right);
                 return true;
             }
         }
@@ -138,7 +145,7 @@ impl Limiter {
     }
 }
 
-/// Output level of each synthetic model, dB: a full-velocity hit of the default sound peaks around −6 dBFS
+/// Output level of each synthetic and club model, dB: a full-velocity hit of the default sound peaks around −6 dBFS
 /// (hats and cymbals a little lower, where they sit in a kit).
 fn trim(model: Model) -> f32 {
     match model {
@@ -147,6 +154,11 @@ fn trim(model: Model) -> f32 {
         Model::Tom => -3.0,
         Model::Hat => -7.0,
         Model::Cymbal | Model::Clap | Model::Perc => 0.0,
+        Model::ClubKick => -5.0,
+        Model::ClubSnare => -7.5,
+        Model::ClubHat => -9.0,
+        Model::ClubRide => -9.0,
+        Model::ClubClap => -6.0,
         _ => 0.0,
     }
 }
@@ -156,6 +168,8 @@ pub struct Voice {
     core: Core,
     /// What the played models work with; on the heap, made once.
     rig: Rig,
+    /// And the club ones.
+    desk: Desk,
     engine: Engine,
     fade: Fade,
     /// Above 48 kHz, everything over 20 kHz is filtered out, so that noise, which spreads its
@@ -177,6 +191,7 @@ impl Voice {
         Self {
             core: Core { sample_rate, modes: Modes::new(), noise: Rng::new(0) },
             rig: Rig::new(sample_rate),
+            desk: Desk::new(sample_rate),
             engine: Engine::Silent,
             fade: Fade::default(),
             // A 4th-order Butterworth: flat to 16 kHz, steep above.
@@ -210,7 +225,12 @@ impl Voice {
         let level = draw() * VARY_DB;
         // A played drum is never out of tune with itself, and its hits differ in force, not in gain. Its
         // Level control, always the last, acts here, behind the saturation.
-        let (cents, level) = if model.family() == Family::Played { (0.25 * cents, sound.values[model.specs().len() - 1]) } else { (cents, level) };
+        let (cents, level) = match model.family() {
+            Family::Played => (0.25 * cents, sound.values[model.specs().len() - 1]),
+            Family::Synth => (cents, level),
+            // Each of these differs in its own way, or not at all.
+            Family::Club => (0.0, 0.0),
+        };
         let vars = [draw(), draw(), draw(), draw()];
         let semitones = f64::from(sound.values[0] + tune) + f64::from(cents) / 100.0;
         let strike = Strike {
@@ -233,6 +253,7 @@ impl Voice {
             Model::Cymbal => Engine::Cymbal(cymbal::Cymbal::start(core, v, &strike)),
             Model::Clap => Engine::Clap(clap::Clap::start(core, v, &strike)),
             Model::Perc => Engine::Perc(perc::Perc::start(core, v, &strike)),
+            m if m.family() == Family::Club => Engine::Club(Club::start(&mut self.desk, m, v, &strike)),
             _ => Engine::Played(Played::start(&mut self.rig, model, v, &strike)),
         };
         self.gain = db(level + trim(model));
@@ -262,7 +283,7 @@ impl Voice {
             let len = (BLOCK - self.pos).min(n - i);
             let (l, r) = (&mut left[i..i + len], &mut right[i..i + len]);
             l.fill(0.0);
-            let stereo = self.engine.run(&mut self.core, &mut self.rig, l, r);
+            let stereo = self.engine.run(&mut self.core, &mut self.rig, &mut self.desk, l, r);
             if let Some(limit) = &self.limit {
                 self.limit_filter[0].run(limit, l);
                 if stereo {
@@ -283,7 +304,7 @@ impl Voice {
         for f in &mut self.limit_filter {
             f.0.iter_mut().for_each(Svf::flush);
         }
-        let bound = self.engine.control(&mut self.core, &mut self.rig) * self.gain * self.fade.gain();
+        let bound = self.engine.control(&mut self.core, &mut self.rig, &mut self.desk) * self.gain * self.fade.gain();
         self.blocks_left = self.blocks_left.saturating_sub(1);
         // NaN fails this test too and ends the hit.
         if !(bound >= SILENCE) || self.blocks_left == 0 {

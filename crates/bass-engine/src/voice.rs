@@ -43,6 +43,8 @@ pub struct Context<'a> {
     /// The sources all voices share, at their places; the rest is not read.
     pub shared: &'a Signals,
     pub sample_rate: f64,
+    /// The rate the voices work at, two or four times that.
+    pub rate: f64,
 }
 
 /// The shared sources, worked out by the engine.
@@ -86,11 +88,14 @@ pub struct Voice {
     /// Shape and route of the sub, and the ones before while they fade out.
     sub_way: (usize, usize),
     sub_leaving: Option<Leaving<(usize, usize)>>,
-    noise: Noise,
+    /// The one playing, and the one for the other quality.
+    noise: [Noise; 2],
     noise_gain: [f32; 2],
     noise_route: usize,
     noise_leaving: Option<Leaving<usize>>,
     pub(crate) filters: [bass_fx::Filter; filter::COPIES],
+    /// Those of the other quality.
+    resting: [bass_fx::Filter; filter::COPIES],
     /// How far each filter is switched on, and how far its input is let in: a comb handed a sound
     /// in full from one moment to the next would give the edge back a delay later.
     pub(crate) filtering: [f32; filter::COPIES],
@@ -103,7 +108,8 @@ pub struct Voice {
 }
 
 impl Voice {
-    pub fn new(sample_rate: f64) -> Self {
+    /// `clean_rate` is the rate it works at in the clean quality.
+    pub fn new(sample_rate: f64, clean_rate: f64) -> Self {
         let rate = 2.0 * sample_rate;
         Self {
             active: false,
@@ -132,9 +138,14 @@ impl Voice {
             fed: [1.0; filter::COPIES],
             sub: Sub::default(),
             sub_gain: 0.0,
-            noise: Noise::new(rate),
+            noise: [Noise::new(rate), Noise::new(clean_rate)],
             noise_gain: [0.0; 2],
             filters: std::array::from_fn(|_| bass_fx::Filter::new(rate)),
+            resting: std::array::from_fn(|_| {
+                let mut filter = bass_fx::Filter::new(clean_rate);
+                filter.set_clean(true);
+                filter
+            }),
             filtering: [0.0; filter::COPIES],
             routing: 0.0,
             drift: Default::default(),
@@ -142,6 +153,17 @@ impl Voice {
             rng: Rng::new(0),
             amp: 0.0,
         }
+    }
+
+    /// Goes over to the other quality, which works at `rate`. The note goes on, but its filters
+    /// start from nothing: to be done while nothing is heard.
+    pub fn turn(&mut self, clean: bool, rate: f64) {
+        self.oscs.iter_mut().for_each(|o| o.set_clean(clean, rate));
+        std::mem::swap(&mut self.filters, &mut self.resting);
+        self.filters.iter_mut().for_each(bass_fx::Filter::reset);
+        self.noise.swap(0, 1);
+        self.noise[0].start();
+        self.ghosts = Default::default();
     }
 
     /// Back to nothing, keeping its memory.
@@ -325,7 +347,7 @@ impl Voice {
             }
             self.drift_phase = 0.0;
             self.move_pitch(0.0);
-            self.noise.start();
+            self.noise[0].start();
             self.playing = [false; OSCS];
             for (i, f) in self.filters.iter_mut().enumerate() {
                 f.reset();
@@ -456,7 +478,7 @@ impl Voice {
         if self.is_on(NOISE.at(0, noise::ON)) || self.noise_gain != [0.0; 2] || self.heard_by_fm(4) {
             let v = |o| self.values[NOISE.at(0, o)];
             let (kind, color, route) = (v(noise::KIND) as usize, v(noise::COLOR), v(noise::ROUTE) as usize);
-            self.noise.render(kind, color, hz(self.note()), &mut waves[4]);
+            self.noise[0].render(kind, color, hz(self.note()), &mut waves[4]);
             let left = Leaving::follow(&mut self.noise_route, route, &mut self.noise_leaving, seconds);
             deposit(&waves[4], &waves[4], [self.noise_gain, gain], self.noise_route, left.map(|(_, w)| w.arriving()), bus, used);
             if let Some((route, w)) = left {
@@ -472,7 +494,7 @@ impl Voice {
         let way = self.wanted_sub_way();
         if self.is_on(SUB.at(0, sub::ON)) || self.sub_gain != 0.0 || self.heard_by_fm(3) {
             let (hz, harmonics) = (self.sub_hz(highest), self.values[SUB.at(0, sub::HARMONICS)]);
-            let rate = 2.0 * cx.sample_rate as f32;
+            let rate = cx.rate as f32;
             let left = Leaving::follow(&mut self.sub_way, way, &mut self.sub_leaving, seconds);
             let gains = [[self.sub_gain; 2], [gain; 2]];
             let mut old = self.sub;

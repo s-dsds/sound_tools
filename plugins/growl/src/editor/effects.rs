@@ -12,55 +12,55 @@ const OUTPUT_W: f32 = 150.0;
 const PAD: f32 = 8.0;
 const HEAD_H: f32 = 22.0;
 
-/// The knobs of an effect in one or two rows, and its list of kinds if it has one.
+/// The knobs of an effect in one or two rows, and its lists of choices if it has any.
 struct Face {
-    kind: Option<usize>,
+    lists: &'static [usize],
     rows: &'static [&'static [(usize, &'static str)]],
 }
 
 fn face(fx: Fx) -> Face {
-    let (kind, rows): (Option<usize>, &[&[(usize, &str)]]) = match fx {
-        Fx::Dist1 | Fx::Dist2 => (Some(dist::KIND), &[&[(dist::DRIVE, "Drive"), (dist::BIAS, "Bias"), (dist::TONE, "Tone"), (dist::LOWCUT, "Low cut"), (dist::MIX, "Mix")]]),
+    let (lists, rows): (&[usize], &[&[(usize, &str)]]) = match fx {
+        Fx::Dist1 | Fx::Dist2 => (&[dist::KIND, dist::BAND], &[&[(dist::DRIVE, "Drive"), (dist::BIAS, "Bias"), (dist::TONE, "Tone"), (dist::LOWCUT, "Low cut"), (dist::MIX, "Mix")]]),
         Fx::Filter => (
-            Some(fxfilter::KIND),
+            &[fxfilter::KIND],
             &[&[(fxfilter::CUTOFF, "Cutoff"), (fxfilter::RESO, "Reso"), (fxfilter::DRIVE, "Drive"), (fxfilter::MORPH, "Morph"), (fxfilter::MIX, "Mix")]],
         ),
         Fx::Squash => (
-            None,
+            &[],
             &[
                 &[(squash::DEPTH, "Depth"), (squash::UP, "Up"), (squash::DOWN, "Down"), (squash::TIME, "Time")],
-                &[(squash::LOW, "Low"), (squash::MID, "Mid"), (squash::HIGH, "High")],
+                &[(squash::LOW, "Low"), (squash::MID, "Mid"), (squash::HIGH, "High"), (squash::CATCH, "Catch"), (squash::TILT, "Tilt")],
             ],
         ),
-        Fx::Hyper => (None, &[&[(hyper::RATE, "Rate"), (hyper::DETUNE, "Detune"), (hyper::SIZE, "Size"), (hyper::MIX, "Mix")]]),
+        Fx::Hyper => (&[], &[&[(hyper::RATE, "Rate"), (hyper::DETUNE, "Detune"), (hyper::SIZE, "Size"), (hyper::MIX, "Mix")]]),
         Fx::Phaser => (
-            Some(phaser::KIND),
+            &[phaser::KIND],
             &[&[(phaser::RATE, "Rate"), (phaser::DEPTH, "Depth"), (phaser::CENTER, "Center"), (phaser::FEEDBACK, "Feedb."), (phaser::MIX, "Mix")]],
         ),
-        Fx::Shifter => (None, &[&[(shifter::SHIFT, "Shift"), (shifter::FEEDBACK, "Feedback"), (shifter::MIX, "Mix")]]),
+        Fx::Shifter => (&[], &[&[(shifter::SHIFT, "Shift"), (shifter::FEEDBACK, "Feedback"), (shifter::MIX, "Mix")]]),
         Fx::Eq => (
-            None,
+            &[],
             &[
                 &[(eq::LOW, "Low"), (eq::MID, "Mid"), (eq::HIGH, "High"), (eq::MID_Q, "Mid Q")],
                 &[(eq::LOW_FREQ, "Low Hz"), (eq::MID_FREQ, "Mid Hz"), (eq::HIGH_FREQ, "High Hz")],
             ],
         ),
         Fx::Delay => (
-            None,
+            &[],
             &[
                 &[(delay::TIME, "Time"), (delay::FEEDBACK, "Feedback"), (delay::MIX, "Mix")],
                 &[(delay::PINGPONG, "Ping pong"), (delay::TONE, "Tone"), (delay::DUCK, "Duck")],
             ],
         ),
         Fx::Reverb => (
-            None,
+            &[],
             &[
                 &[(reverb::SIZE, "Size"), (reverb::DECAY, "Decay"), (reverb::MIX, "Mix")],
                 &[(reverb::DAMP, "Damp"), (reverb::LOWCUT, "Low cut"), (reverb::DUCK, "Duck")],
             ],
         ),
     };
-    Face { kind, rows }
+    Face { lists, rows }
 }
 
 /// The order after dragging `fx` to place `to`.
@@ -123,8 +123,11 @@ impl Editor {
             self.knob_row(ui, first, area, row);
         }
         inner.take_bottom(4.0);
-        if let Some(kind) = face.kind {
-            self.choice(ui, first + kind, inner.take_top(20.0));
+        if !face.lists.is_empty() {
+            let row = inner.take_top(20.0);
+            for (i, list) in face.lists.iter().enumerate() {
+                self.choice(ui, first + list, row.column(i, face.lists.len(), 5.0));
+            }
             inner.take_top(5.0);
         }
         self.fx_view(ui, inner, fx);
@@ -215,7 +218,7 @@ mod tests {
     fn every_parameter_of_every_effect_has_a_control_once() {
         for fx in Fx::ALL {
             let face = face(fx);
-            let mut shown: Vec<usize> = face.rows.iter().flat_map(|r| r.iter().map(|(o, _)| *o)).chain(face.kind).collect();
+            let mut shown: Vec<usize> = face.rows.iter().flat_map(|r| r.iter().map(|(o, _)| *o)).chain(face.lists.iter().copied()).collect();
             shown.push(0);
             shown.sort_unstable();
             assert_eq!(shown, (0..fx.block().0.len()).collect::<Vec<_>>(), "{}", fx.name());

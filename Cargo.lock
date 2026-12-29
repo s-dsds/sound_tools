@@ -338,6 +338,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "duck"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-plugin",
+ "dsp-kit",
+ "duck-engine",
+ "plugin-host",
+ "plugin-kit",
+ "serde",
+ "serde_json",
+ "ui-kit",
+]
+
+[[package]]
+name = "duck-engine"
+version = "0.1.0"
+dependencies = [
+ "drum-synth",
+ "dsp-kit",
+ "strip-engine",
+]
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -688,6 +712,7 @@ version = "0.1.0"
 dependencies = [
  "drummer",
  "dubwise",
+ "duck",
  "finish",
  "hum-engine",
  "hum-link",
@@ -703,6 +728,7 @@ dependencies = [
  "sample-ops",
  "serde_json",
  "stomp",
+ "sway",
 ]
 
 [[package]]
@@ -1598,6 +1624,28 @@ version = "0.1.0"
 dependencies = [
  "bass-engine",
  "drum-synth",
+ "dsp-kit",
+]
+
+[[package]]
+name = "sway"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-plugin",
+ "dsp-kit",
+ "plugin-host",
+ "plugin-kit",
+ "serde",
+ "serde_json",
+ "sway-engine",
+ "ui-kit",
+]
+
+[[package]]
+name = "sway-engine"
+version = "0.1.0"
+dependencies = [
  "dsp-kit",
 ]
 

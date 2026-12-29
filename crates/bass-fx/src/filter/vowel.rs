@@ -1,7 +1,8 @@
 //! The talking filter: four resonances where a mouth has them, moving from vowel to vowel.
 
 use super::{drive_gains, Tuned};
-use crate::tools::{db, out, soft2, warp, Geo, Lin, Pair};
+use crate::average::Push;
+use crate::tools::{db, out, warp, Geo, Lin, Pair};
 use std::array::from_fn;
 
 const FORMANTS: usize = 4;
@@ -58,16 +59,22 @@ pub(super) struct Vowel {
     sr: f64,
     s: [[Pair; 2]; FORMANTS],
     last: Option<(Tuned, Sound)>,
+    push: [Push; 2],
 }
 
 impl Vowel {
     pub fn new(sr: f64) -> Self {
-        Self { sr, s: [[Pair::ZERO; 2]; FORMANTS], last: None }
+        Self { sr, s: [[Pair::ZERO; 2]; FORMANTS], last: None, push: Default::default() }
     }
 
     pub fn reset(&mut self) {
         self.s = [[Pair::ZERO; 2]; FORMANTS];
         self.last = None;
+        self.push = self.push.map(|p| p.cleared());
+    }
+
+    pub fn average(&mut self, on: bool) {
+        self.push = [Push::new(on); 2];
     }
 
     pub fn run(&mut self, settings: &Tuned, l: &mut [f32], r: &mut [f32]) {
@@ -83,7 +90,7 @@ impl Vowel {
         let mut body = Lin::new(from.body, to.body, n);
         let (mut pre, mut post) = (Lin::new(from.pre, to.pre, n), Lin::new(from.post, to.post, n));
         for (l, r) in l.iter_mut().zip(r.iter_mut()) {
-            let x = soft2(Pair::new(*l, *r) * pre.next(), 1.0, 1.0);
+            let x = self.push[0].take(Pair::new(*l, *r) * pre.next(), 1.0, 1.0);
             let mut y = Pair::ZERO;
             let mut under = Pair::ZERO;
             for i in 0..FORMANTS {
@@ -100,7 +107,7 @@ impl Vowel {
                 }
             }
             // Rounded off at the end: loud formants growl a little.
-            let y = soft2(y + under * body.next(), 1.0, 1.0) * post.next();
+            let y = self.push[1].take(y + under * body.next(), 1.0, 1.0) * post.next();
             *l = out(y.0[0]);
             *r = out(y.0[1]);
         }
