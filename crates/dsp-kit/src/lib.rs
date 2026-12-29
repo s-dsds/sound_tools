@@ -8,11 +8,15 @@
 //! * [`smooth`]: one-pole smoothing.
 //! * [`delay`]: a delay line with fractional reads and a free clear.
 //! * [`filter`]: state-variable filter, one-pole, DC blocker.
+//! * [`clip`]: the clean clipper: curves that hardly fold back.
+//! * [`oversample`]: up to a multiple of the rate and down again.
 //! * [`spec`]: parameter descriptions (range, default, display) for generic editors.
 
+pub mod clip;
 pub mod delay;
 pub mod filter;
 pub mod interp;
+pub mod oversample;
 pub mod rates;
 pub mod scope;
 pub mod smooth;
