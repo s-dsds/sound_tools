@@ -120,6 +120,8 @@ Boom Filter=Off Sustain=100% Decay=20000ms Release=2000ms
 @pattern_write pattern="Tune on Glass" rows=128
 line Glass step=2 to=40  G-5/68*3 A#5/60*3 D-6/70*2 | C-6/60*2 A#5/54 A-5/50 A#5/60*4 | G-5/68*3 A#5/60*3 D#6/72*2 | D-6/62*2 C-6/54 A#5/50 C-6/60*4
 line Glass step=2 at=40  D-6/6C*3 D-6/50 F-6/74*2 D-6/60*2 | C-6/64*3 A#5/58*3 D-6/64*2 | C-6/64*3 A-5/58*3 F-5/54*2 | A-5/58*2 A#5/5C*2 C-6/62*2 D-6/68*2
+row: Glass
+7F: ===
 
 @pattern_write pattern="Chords Long" rows=128
 line Chords step=32 vol=60  G-4+A#4+D-5 G-4+A#4+D#5 F-4+A#4+D-5 F-4+A-4+C-5
@@ -140,7 +142,8 @@ line Chords step=1 vol=60 to=20  G-4+A#4+D-5*2 === G-4+A#4+D-5*2 === G-4+A#4+D-5
 line Chords step=1 vol=62 at=20 to=40  G-4+A#4+D#5*2 === G-4+A#4+D#5*2 === G-4+A#4+D#5*9 ===
 line Chords step=1 vol=66 at=40 to=60  F-4+A#4+D-5*2 === F-4+A#4+D-5*2 === F-4+A#4+D-5*9 ===
 line Chords step=1 vol=6A at=60 to=70  F-4+A-4+C-5*2 === F-4+A-4+C-5*2 === F-4+A-4+C-5*9 ===
-row: Pluck | Pluck:2 | Chop
+row: Pluck | Pluck:2 | Chop | Glass
+00: | | | ===
 70:  ===   | ===     | G-4 .. 74
 72:  | | ===
 73:  | | A#4 .. 78
@@ -459,6 +462,8 @@ line Lead step=2 to=40  G-5/74*3 A#5/70*3 D-6/7F*2 | C-6/72*2 === . . . . . | G-
 line Lead step=2 at=40  D-6/7A*3 D-6/64 F-6/7F*2 G-6/7F*2 | F-6/7C*2 === . . . . . | C-6/78*3 A-5/72*3 C-6/76*2 | D-6/7C*2 C-6/76*2 A-5/74*2 F#5/7A*2
 line Lead:2 step=2 to=40  D-5/5C*3 G-5/58*3 A#5/64*2 | G-5/5C*2 === . . . . . | D#5/5C*3 G-5/58*3 A#5/64*2 | === . . . . . . .
 line Lead:2 step=2 at=40  A#5/60*3 A#5/50 D-6/68*2 D-6/68*2 | D-6/64*2 === . . . . . | A-5/5E*3 F-5/58*3 A-5/5C*2 | F#5/60*2 A-5/60*2 F#5/5C*2 D-5/60*2
+row: Lead | Lead:2
+7F: === | ===
 line Scream step=1 at=14 to=20 once  G-5/7F*3 G-5/70*3 A#5/7F*3 G-5/74*2 ===
 line Scream step=1 at=30 to=38 once  G-5/7F*2 === D#6/7F*2 === D-6/7C ===
 line Scream step=1 at=54 to=60 once  F-5/7F*3 F-5/70*3 A#5/7F*3 D-6/7C*2 ===
@@ -494,8 +499,9 @@ hits Kit:3  C=C#4/70 at=40 to=41 C
 line Lead step=2 to=10  G-5/78 A#5/74 D-6/7F . G-5/74 A#5/74 D#6/7F .
 line Lead step=1 at=10 to=20  G-5/70 A#5/70 D-6/78 A#5/64 G-5/70 A#5/70 D#6/78 A#5/64 G-5/70 A#5/70 F-6/7A A#5/64 G-5/70 A#5/70 G-6/7F A#5/64
 line Lead step=1 at=20 to=38  G-5/74 A#5/6C D-6/74 G-6/7C D-6/6C A#5/6C G-5/70 A#5/6C A-5/74 C-6/6C D-6/74 F#6/7C D-6/6C C-6/6C A-5/70 C-6/6C | D-6/7C F#6/7F D-6/74 F#6/7F D-6/74 F#6/7F D-6/74 F#6/7F
-row: Lead
-38: ===
+row: Lead | Lead:2 | Wide | Scream
+00: | === | === | ===
+38: === | | |
 line Siren step=56 once G-5/7F ===
 line Fuse step=16 once C-5/7F
 hits Site:2 a=E-3/44 b=E-3/54 to=10  a...b...a...b...
@@ -577,6 +583,10 @@ line Boom step=16 once G-3/70
 # Up a tone: the same first half with everything, and then the kick plays the rest of the tune by itself.
 @pattern_write pattern="Quick Tune Up" rows=64 from="Quick Tune C"
 @pattern_edit pattern="Quick Tune Up" op=transpose amount=+2
+# A held note goes on into the next pattern of the lane, so this one lets go by itself.
+@pattern_write pattern="Quick Tune Up"
+row: Lead | High | Quick
+3D: === | === | ===
 @pattern_write pattern="Quick Kicks Up" rows=64
 hits Bounce A=A-2/7F C=G-2/7F to=1C  A...A...A...A...|A...A...A...
 hits Climber A=A-2/7F at=1C to=1D A
@@ -600,9 +610,11 @@ hits Site:2 X=E-3/54/Q83 Y=E-3/68/Q83 at=30 to=40  XXXXXXXXYYYYYYYY
 hits Bounce G=G-2/7F B=B-2/7F at=20 to=30  G...G...G.G.G.G.
 hits Bounce B=B-2/7F at=30 to=38 step=4/3 BBBBBB
 hits Bounce a=B-2/50 b=B-2/5C c=B-2/68 B=B-2/7F at=38 to=40 aabbccBB
+row: Lead | High | Wide | Quick | Between
+00: === | === | === | === | ===
 line Lead step=2 at=20  D-6/7F*3 B-5/7F*3 D-6/7F*2 | E-6/7F*2 D-6/7F*2 B-5/7F*2 G#5/7F*2
 line High step=2 at=20  G-6/7F*3 D-6/7F*3 G-6/7F*2 | G#6/7F*2 E-6/7F*2 D-6/7F*2 B-5/7F*2
-line Siren step=64 once A-5/7F
+line Siren step=32 at=20 once A-5/7F
 hits Kit:3  C=C#4/7F at=00 to=01 C
 
 # ---- The end: it falls, dust, the little tune, three beeps, and one more ------------------------------------------------------------------------------------
