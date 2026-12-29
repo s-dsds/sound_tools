@@ -98,6 +98,7 @@ instruments that were built for them.
 | `pressure-hull` | Pressure Hull | neurofunk | 174, F minor | 2:59 |
 | `demolition-permit` | Demolition Permit | dubstep, brostep, hardstyle, frenchcore | 145, 160, 200, G minor, ends in A minor | 3:03 |
 | `second-bus-home` | Second Bus Home | ska, a band in a room | 146, G minor and B flat major | 2:38 |
+| `rooftop-after-rain` | Rooftop After Rain | city pop | 112, F major, ends in F sharp major | 3:00 |
 
 **Pressure Hull.** Six clean bass sounds, each a machine of its own, take turns in short phrases over one sub: one calls,
 one answers, and before nearly every snare all of them are silent for a moment. Columns beside the notes choose how each
@@ -117,6 +118,12 @@ no two are the same; then `pattern_edit` plays the band: "feel" puts the guitars
 and lets the drummer lean into the fills, "spread" rolls the piano's chords, "phrase" lets a horn line swell and fall with
 a breath. The guitars' chop length is a column of values beside the notes, so that a light stroke is also a short one. The
 tempo is drawn, and rises by some three beats a minute from the verse to the last chorus.
+
+**Rooftop After Rain.** No samples and no singer: a trumpet, a tine piano and an alto saxophone take turns with the tune over
+ninth chords whose voices move by small steps. The chords are pushed before the bar and held over it, bar 30 borrows two
+from the minor key, and one bar on C sharp lifts the last chorus a semitone, where the bass is slapped. The big drums come
+from a gated plate: snare and toms have cables of their own into it, and a column in the patterns opens them for backbeats
+and fills alone, so that no leaking hi-hat holds the gate open. The end is slowed by hand.
 
 ## Building one
 

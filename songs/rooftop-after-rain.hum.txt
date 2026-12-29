@@ -7,7 +7,7 @@
 # Four bars of almost nothing, an alto solo behind the beat, one bar that leans on C sharp, and the chorus comes back a
 # semitone up with a slapped bass. The verse says goodbye, slower, and the last chord is left open.
 #
-# 82 bars: in 1-8, verse 9-24, lift 25-32, chorus 33-48, almost nothing 49-52, solo 53-60, last chorus 61-76, end 77-82.
+# 83 bars: in 1-8, verse 9-24, lift 25-32, chorus 33-48, almost nothing 49-52, solo 53-60, last chorus 61-76, end 77-83.
 #
 # Every pattern is written out bar by bar, then pattern_edit plays it: "feel" gives each player a place against the beat
 # (guitars early, winds late), "spread" rolls the chords of the keyboards, "phrase" lets the winds swell over a breath.
@@ -29,13 +29,13 @@ Mouth type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=150Hz "Outp
 Drums type=Strip sound="As It Is" "Compressor On"=On Threshold=-26dB Ratio=3.5 Attack=6ms Release=80ms Knee=8dB Make-up=13dB "High Freq"=7000Hz "High Gain"=-1.5dB "Low Gain"=1dB to="Hold gain=0dB, Room gain=-14dB"
 Bottom type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=32Hz "Compressor On"=On Threshold=-20dB Ratio=2.5 Attack=18ms Release=140ms Knee=8dB Make-up=3dB "Low Freq"=120Hz "Low Gain"=4.5dB to="Desk gain=2.5dB"
 Chords type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=130Hz "Low Mid Freq"=360Hz "Low Mid Gain"=-2dB to="Desk gain=0dB, Room gain=-11dB, Plate gain=-11dB"
-Winds type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=140Hz "Compressor On"=On Threshold=-20dB Ratio=2 Attack=20ms Release=160ms Knee=8dB Make-up=2dB "High Mid Freq"=3000Hz "High Mid Gain"=-1.5dB to="Desk gain=2dB, Room gain=-12dB, Plate gain=-7dB"
+Winds type=Strip sound="As It Is" High-pass="12 dB" "High-pass Freq"=140Hz "Compressor On"=On Threshold=-20dB Ratio=2 Attack=20ms Release=160ms Knee=8dB Make-up=2dB "High Mid Freq"=3000Hz "High Mid Gain"=-2.5dB to="Desk gain=2dB, Room gain=-12dB, Plate gain=-7dB"
 Kit type=Drummer sound="Big Evening" "Kick Level"=1.5dB "Hats Level"=2dB "Cymbals Air"=6dB "Cymbals Level"=-2dB "Direct outs"=On to="Drums gain=0dB"
 Hands type=Percussion sound="Evening Percussion" Room=0% to="Drums gain=2dB pan=0.2"
 Bass type=Roots sound="City Fingers (Round)" to="Bottom gain=0dB"
-Slap type=Roots sound="Evening Slap (Round)" to="Bottom gain=0dB"
+Slap type=Roots sound="Evening Slap (Round)" "Console: Low"=2dB to="Bottom gain=0dB"
 Shimmer type=Sway sound="Clean Guitar Chorus" to="Chords gain=0dB pan=-0.6"
-Chops type=Wacka sound="Sixteenth Clean (Bright)" Clip=0% "Squeeze: Amount"=35% to="Shimmer gain=3.5dB"
+Chops type=Wacka sound="Sixteenth Clean (Bright)" Velocity=65% Clip=0% "Black Panel: Drive"=0% "Squeeze: Amount"=35% to="Shimmer gain=4dB"
 Arp type=Wacka sound="Evening Arpeggio (Bright)" Clip=0% Pickup=Bridge "Pickup Tone"=100% Strings=Steel "Strings Brightness"=95% "Console: High"=5dB "Console: Low"=-4dB to="Chords gain=2dB pan=0.65"
 Wide type=Sway sound="Glass and Chorus" to="Chords gain=0dB"
 Glass type=Glass sound="Glass Piano" Bell=5dB to="Wide gain=-8.5dB"
@@ -1103,24 +1103,25 @@ line Mouth."Output Gain" at=70 once step=1 . . . 0dB . . -60dB . . . . 0dB
 @pattern_edit pattern="Last Chorus B" op=phrase amount=92-106% rows=40-6F columns=["Trumpet"]
 @pattern_edit pattern="Last Chorus B" op=phrase amount=92-104% rows=00-3F columns=["Alto"]
 
-# ---- the end (bars 77-82): the verse once more, slower by hand, left open on the fourth of the new key.
-@pattern_write pattern="End" rows=96
+# ---- the end (bars 77-83): the verse once more, slower by hand, left open on the fourth of the new key.
+@pattern_write pattern="End" rows=112
 hits Kit:1 C-3 at=00 to=40 8.......6.......|8.....5.6.......|8.......6.......|8.......6.......
-hits Kit:1 C-3 at=40 to=60 7...............|6...............
+hits Kit:1 C-3 at=40 to=70 7...............|6...............|................
 hits Kit:2 D-3 r=C#3/5C at=00 to=40 ....r.......r...|....r.......r..1|....r..1....r...|....r.......r...
 hits Kit:5 C#4 C=C#4/70 A=A-4/6E D=A-4/76 S=G-4/5C c=C#4/50 at=00 to=40 c...............|................|................|................
-hits Kit:5 C#4 C=C#4/70 A=A-4/6E D=A-4/76 S=G-4/5C c=C#4/50 at=40 to=60 c...............|c...............
+hits Kit:5 C#4 C=C#4/70 A=A-4/6E D=A-4/76 S=G-4/5C c=C#4/50 at=40 to=70 c...............|c...............|................
 hits Kit:3 D#4 B=F-4/54 at=00 to=40 6.3.5.3.6.3.5.3.|6.3.5.3.6.3.5.3.|6.3.5.3.6.3.5...|5.3.4.3.5...4...
 hits Kit:6 B-3 H=D-4/6E h=C-4/6A M=B-3/6E at=00 to=40 ................|................|................|............M...
 hits Kit:7 G-3 L=G-3/70 F=F-3/76 at=00 to=40 ................|................|................|..............LF
 hits Hands:3 C-4 t=C-4/5E T=C#5/50 s=D-4/44 at=00 to=40 T...............|................|T...............|................
-hits Hands:3 C-4 t=C-4/5E T=C#5/50 s=D-4/44 at=40 to=60 T...............|................
+hits Hands:3 C-4 t=C-4/5E T=C#5/50 s=D-4/44 at=40 to=70 T...............|................|................
 line Bass at=00 once step=1 B-2/6A . . === . B-3/50 . F#3/54 B-2/60 . . === D#3/58 . F#3/5A A#3/4C
 line Bass at=10 once step=1 A#2/62 . . === . A#3/50 . F-3/54 A#2/60 . . === D-3/58 . F-3/58 G#3/4C
 line Bass at=20 once step=1 D#3/62 . . === . D#4/50 . A#2/54 D#3/5E . . === F#3/56 . F-3/54 D#3/4C
 line Bass at=30 once step=1 C#3/60 . . . . . . === F#2/60 . . . . . . ===
 line Bass at=40 once step=2 B-2/5E . . . . F#3/50
-line Bass at=50 once step=1 B-2/5E . . . . . . . . . . . . . . ===
+line Bass at=50 once step=4 B-2/5E
+line Bass at=60 once step=2 . . . . . ===
 line Trumpet at=30 once step=2 === C#5/4E D#5/54 E-5/5A . D#5/56 . C#5/50
 line Trumpet at=40 once step=4 ===
 line Alto at=00 once step=2 . D#5/54 F#5/5A A#5/66 . . G#5/5A A#5/60
@@ -1131,6 +1132,7 @@ line Chime at=20 once step=4 . . A#6/48 F-6/40
 line Chime at=30 once step=4 ===
 line Chime at=40 once step=4 . . F#6/40 A#6/44
 line Chime at=50 once step=4 C#7/4C D#7/48 F#7/44
+line Chime at=60 once step=4 . . C#7/38
 line Glass at=00 once step=2 D#5+F#5+A#5/4E . . D#5+F#5+A#5/44 . . D#5+F#5+A#5/44
 line Glass:4 at=00 once step=2 C#6/66 . . C#6/5C . . C#6/5C
 line Glass at=10 once step=4 D-5+F#5+G#5/4E . D-5+F#5+G#5/44
@@ -1199,7 +1201,9 @@ lane Band: "In", "Verse A", "Verse B", "Lift", "Chorus A", "Chorus B", "Drop", "
 @automation_write target="Hands -> Drums" points="b1=2dB hold b49=-3dB hold b53=2dB hold"
 # From bar 69 the trumpet plays higher and harder, and needs less of the fader.
 @automation_write target="Trumpet -> Winds" points="b1=2.5dB hold b69=1.2dB hold b77=2.5dB hold"
+# The hats sit back where the shaker plays with them.
+@automation_write target="Kit.Hats Level" points="b1=2dB hold b25=0.5dB hold b33=1dB hold b49=2dB hold b61=0dB hold b77=2dB hold"
 # The hand on the whole band's fader: the verse sits back, the empty bars are really quiet, the last chorus is the top.
-@automation_write target="Desk -> End" points="b1=-1.5dB hold b9=-2dB hold b17=-1.6dB hold b25=-2.4dB b32=-1.4dB b33=-0.3dB hold b41=0dB hold b49=-4.5dB hold b53=-2.6dB b60=-1.8dB b61=0.6dB hold b77=-2dB b81=-3dB hold"
+@automation_write target="Desk -> End" points="b1=-1.5dB hold b9=-2dB hold b17=-1.6dB hold b25=-2.4dB b32=-1.4dB b33=-1dB hold b41=-0.7dB hold b49=-4.5dB hold b53=-2.6dB b60=-1.8dB b61=0.6dB hold b77=-2dB b81=-3dB hold"
 
 @render file=rooftop-after-rain.wav tail=5 overwrite=true
