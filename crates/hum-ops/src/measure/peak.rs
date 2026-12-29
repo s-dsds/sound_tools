@@ -107,6 +107,40 @@ fn between(x: &[f32], tables: &[[f32; 2 * REACH]; BETWEEN], highest: &mut f32) {
     }
 }
 
+/// The highest point of one channel while it goes on, the way [`Peaks`] finds it.
+pub(super) struct Reach {
+    pub highest: f32,
+    tables: [[f32; 2 * REACH]; BETWEEN],
+    /// What is still needed, twice in a row, so that the last samples are always in one piece.
+    last: [f32; 4 * REACH],
+    at: usize,
+    /// Samples that a loud one still has a say in.
+    loud: usize,
+}
+
+impl Default for Reach {
+    fn default() -> Self {
+        Self { highest: 0.0, tables: tables(), last: [0.0; 4 * REACH], at: 0, loud: 0 }
+    }
+}
+
+impl Reach {
+    pub fn next(&mut self, v: f32) {
+        self.highest = self.highest.max(v.abs());
+        (self.last[self.at], self.last[self.at + 2 * REACH]) = (v, v);
+        self.at = (self.at + 1) % (2 * REACH);
+        // As above: among quiet samples there is nothing to look for.
+        self.loud = if v.abs() * 2.5 > self.highest { 2 * REACH } else { self.loud.saturating_sub(1) };
+        if self.loud > 0 {
+            let near = &self.last[self.at..self.at + 2 * REACH];
+            for table in &self.tables {
+                let v: f32 = near.iter().zip(table).map(|(a, b)| a * b).sum();
+                self.highest = self.highest.max(v.abs());
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

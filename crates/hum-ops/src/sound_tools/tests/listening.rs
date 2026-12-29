@@ -431,3 +431,94 @@ fn silence_makes_no_sample() {
     stage(&mut ws).player = Some(Box::new(|render| Sound::new(vec![vec![0.0; frames_of(render)]; 2], RATE)));
     assert!(refused(&mut ws, "render", json!({"what": "Drums A", "to_sample": "X"})).contains("made of silence"));
 }
+
+#[test]
+fn what_a_parameter_adds_is_heard_against_the_same_song_without_it_and_nothing_changes() {
+    let folder = Folder::new();
+    let mut b = Builder::new("Dirt", 120.0);
+    let bass = b.synth("Bass", &["Drive"]);
+    let number = b.instrument(bass);
+    let pattern = b.pattern("A", 64, &[TrackSpec::notes("a", number, 1).value(bass, 0)], "00: C-3 .. .. .. .. ..  80");
+    b.play(pattern, 0.0);
+    let mut ws = listening(&folder, b.song);
+    // The drive is a hard edge: the higher, the lower it is.
+    stage(&mut ws).player = Some(Box::new(|render| {
+        let song = &render.song;
+        let moved = song.patterns[0].tracks[0].columns.iter().any(|column| matches!(column, hum_song::Column::Param(c) if c.cells[0].value.is_some()));
+        let drive = song.machines[1].params[0].value + if moved { 0.5 } else { 0.0 };
+        let tone = sine(300.0, -6.0, frames_of(render) as f64 / RATE);
+        let edge = 0.6 - 0.5 * drive as f32;
+        Sound::new(tone.channels.iter().map(|side| side.iter().map(|v| v.clamp(-edge, edge)).collect()).collect(), RATE)
+    }));
+    let (before, revision) = (ws.song().clone(), ws.revision());
+    let text = call(&mut ws, "measure", json!({"without": ["Bass.Drive"]}));
+    assert_eq!((ws.revision(), &before), (revision, ws.song()));
+    assert_eq!(stage(&mut ws).rendered.len(), 2);
+    assert!(text.contains("\nwithout   Bass.Drive 0.00 (is moved by the song)\n  with it -"), "{text}");
+    assert!(text.contains("| 250-1k -18 | 1-2k 0 | "), "{text}");
+    assert!(text.contains("  dirty at 1-2k (0 dB)"), "{text}");
+    for (without, why) in [(json!(["Bass.Cutof"]), "no parameter"), (json!([]), "names parameters"), (json!([3]), "not 3"), (json!(["Bass"]), "write Machine.Parameter")] {
+        let answer = refused(&mut ws, "measure", json!({"without": without}));
+        assert!(answer.contains(why), "{answer}");
+    }
+    let answer = refused(&mut ws, "measure", json!({"without": ["Master.Tempo"]}));
+    assert!(answer.contains("has no 0 and no Off"), "{answer}");
+}
+
+#[test]
+fn the_parts_of_a_mix_are_what_goes_into_the_machine_before_the_master() {
+    let folder = Folder::new();
+    let mut b = Builder::new("Buses", 120.0);
+    let (drums, bass, pad) = (b.synth("Drums", &[]), b.synth("Bass", &[]), b.synth("Pad", &[]));
+    let (desk, end) = (b.effect("Desk", &[]), b.effect("End", &[]));
+    let tracks = [drums, bass, pad].map(|machine| b.instrument(machine)).map(|number| TrackSpec::notes("a", number, 1));
+    for machine in [drums, bass, pad] {
+        b.through(machine, desk);
+    }
+    b.through(desk, end);
+    b.song.machine_mut(desk).unwrap().ports.audio_in.push("Key".into());
+    b.song.connect_audio((drums, 0), (desk, 1)).unwrap();
+    let pattern = b.pattern("A", 16, &tracks, "00: C-3 | C-3 | C-3");
+    b.play(pattern, 0.0);
+    let mut ws = listening(&folder, b.song);
+    let text = call(&mut ws, "render", json!({"file": "mix.wav", "stems": "buses", "tail": 0}));
+    let files = ["Drums", "Bass", "Pad"].map(|name| format!("  {name}: mix - {name}.wav, "));
+    assert!(files.iter().all(|file| text.contains(file.as_str())), "{text}");
+    assert_eq!(text.lines().filter(|line| line.contains("mix - ")).count(), 3, "the key is no part of it: {text}");
+    let text = call(&mut ws, "render", json!({"file": "one.wav", "stems": "machines", "tail": 0}));
+    assert!(text.contains("  End: one - End.wav, ") && text.lines().filter(|line| line.contains("one - ")).count() == 1, "{text}");
+}
+
+#[test]
+fn a_room_that_is_far_under_the_song_is_told_to_be_hardly_heard() {
+    let folder = Folder::new();
+    let mut song = song_with(&["Drums", "Bass", "Pad"]);
+    let (drums, port) = (song.machines[1].id, song.machines[1].ports.clone());
+    let room = song.add_machine("Room", MachineKind::Tape, (0, 0)).unwrap();
+    song.machine_mut(room).unwrap().ports = hum_song::Ports { audio_in: vec!["In".into()], ..port };
+    song.connect_audio(drums, room).unwrap();
+    let back = song.connect_audio(room, song.master_id()).unwrap();
+    song.set_cable_gain(back, 0.04).unwrap();
+    let mut ws = listening(&folder, song);
+    let text = call(&mut ws, "measure", json!({"each": "machine"}));
+    assert!(text.contains("- Room: it comes back 3") && text.contains("dB under the song and is hardly heard"), "{text}");
+    assert!(!text.contains("Room: 28 dB below"), "{text}");
+}
+
+#[test]
+fn a_pattern_by_its_name_is_heard_at_the_tempo_where_it_first_plays() {
+    let folder = Folder::new();
+    let mut ws = listening(&folder, song_with(&["Drums", "Bass", "Pad"]));
+    call(&mut ws, "automation_write", json!({"target": "Master.Tempo", "points": "b1=120 hold b9=180 hold"}));
+    // Drums begin with the song and Pad with bar 9.
+    let text = call(&mut ws, "measure", json!({"what": "Pad A"}));
+    assert!(text.contains("played at 180 beats a minute, as where it first plays in the song"), "{text}");
+    let seconds = |ws: &mut Workspace| {
+        let render = stage(ws).rendered.last().unwrap();
+        (render.to - render.from) * 60.0 / render.song.tempo()
+    };
+    assert!((seconds(&mut ws) - 4.0 / 3.0).abs() < 1e-6);
+    let text = call(&mut ws, "measure", json!({"what": "Drums A"}));
+    assert!(!text.contains("beats a minute, as"), "{text}");
+    assert_eq!(seconds(&mut ws), 2.0);
+}

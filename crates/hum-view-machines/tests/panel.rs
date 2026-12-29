@@ -433,6 +433,29 @@ fn the_level_is_told_and_held() {
 }
 
 #[test]
+fn the_master_and_every_sound_cable_say_how_loud_they_are_since_play_began() {
+    let Small { song, master, synth, synth_echo, .. } = small();
+    let mut h = on_machine(song, master);
+    assert_eq!(h.fake().watched[0], Some(Point::Master));
+    h.fake().wave.clear();
+    assert!(h.shows("3 s - LUFS  all -  true peak -  sides -"), "{}", h.text());
+    h.fake().status.playing = true;
+    // One side alone: half of it is in the sides, and it is 3 dB less loud than two.
+    h.fake().wave = (0..48_000).map(|i| [(i as f32 * 997.0 / 48_000.0 * std::f32::consts::TAU).sin() * 0.1, 0.0]).collect();
+    assert!(h.shows("3 s -23.0 LUFS  all -23.0  true peak -20.0  sides 50%"), "{}", h.text());
+    h.session.cable = Some(synth_echo);
+    h.draw();
+    assert_eq!(h.fake().watched[0], Some(Point::Cable(synth_echo)));
+    assert!(h.shows("all -23.0"), "{}", h.text());
+    h.fake().lost = 9;
+    assert!(h.shows("3 s -23.0 LUFS  true peak -20.0"), "what was lost is not in \"all\": {}", h.text());
+    (h.session.machine, h.session.cable) = (Some(synth), None);
+    h.draw();
+    assert_eq!(h.fake().watched[0], None);
+    assert!(!h.shows("LUFS"));
+}
+
+#[test]
 fn a_bar_is_pulled_with_the_mouse_as_one_undo_step() {
     let Small { song, synth, .. } = small();
     let mut h = on_machine(song, synth);

@@ -10,6 +10,7 @@ license.workspace = true
 hum-ui = { path = "../hum-ui" }
 hum-song = { path = "../hum-song" }
 hum-link = { path = "../hum-link" }
+hum-ops = { path = "../hum-ops" }
 hum-screen = { path = "../hum-screen" }
 sample-kit = { path = "../sample-kit" }
 

@@ -93,6 +93,10 @@ pub trait Link {
     fn watch(&mut self, slot: usize, point: Option<Point>);
     /// Appends the frames that passed the watched point since the last call (never more than a second).
     fn scope(&mut self, slot: usize, out: &mut Vec<[f32; 2]>);
+    /// How many frames [`scope`](Self::scope) had to leave out since the watch was set, because nobody asked in time.
+    fn scope_lost(&self, _slot: usize) -> u64 {
+        0
+    }
     /// Appends the notes that went through a note cable since the last call.
     fn notes_seen(&mut self, cable: CableId, out: &mut Vec<NoteSeen>);
     /// What the engine noticed since the last call: see [`Happened`].

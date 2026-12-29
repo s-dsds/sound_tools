@@ -52,6 +52,7 @@ mod rack;
 mod recorder;
 mod render;
 mod ring;
+mod songs;
 mod stereo;
 mod tapes;
 mod values;

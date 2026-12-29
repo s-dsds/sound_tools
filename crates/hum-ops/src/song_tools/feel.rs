@@ -97,6 +97,21 @@ fn drift(seed: f64, steps: usize) -> Vec<f64> {
     walk.take(steps).map(|lean| lean.clamp(-2.5, 2.5)).collect()
 }
 
+/// One of the three on some columns and rows of a pattern, for the pattern editor.
+pub(crate) fn by_hand(
+    song: &Song, id: PatternId, places: &[At], rows: Range<u32>, op: &str, amount: &str, args: &serde_json::Value,
+) -> Result<(Pattern, String), String> {
+    let mut pattern = song.pattern(id).cloned().ok_or("That pattern is not in the song any more.")?;
+    let args = Args::new(args, &["push", "loose", "drift", "depth", "accent", "seed", "direction"])?;
+    let ground = Ground::of(song, id, places);
+    let said = match op {
+        "feel" => feel(&args, Some(amount), &ground, &mut pattern, places, &rows)?,
+        "spread" => spread(&args, Some(amount), &ground, &mut pattern, places, &rows)?,
+        _ => phrase(Some(amount), &mut pattern, places, &rows)?,
+    };
+    Ok((pattern, said))
+}
+
 /// What an edit has to know of the song around the pattern.
 pub(super) struct Ground {
     /// 256ths of a row in a millisecond.
@@ -113,7 +128,7 @@ impl Ground {
         let own = song.pattern(id).map_or(0, |pattern| pattern.lpb);
         let lpb = f64::from(if own == 0 { song.lpb } else { own }.max(1));
         let players = song.instruments.iter().map(|instrument| (instrument.number, instrument.machine)).collect();
-        Self { units: song.tempo() * lpb / 60_000.0 * ROW as f64, lpb, names: column_names(song, id, places), players }
+        Self { units: song.tempo_of(id) * lpb / 60_000.0 * ROW as f64, lpb, names: column_names(song, id, places), players }
     }
 }
 

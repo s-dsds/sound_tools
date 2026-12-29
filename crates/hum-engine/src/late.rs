@@ -2,12 +2,13 @@
 //! together has to be late by the same amount, or drums that go through a limiter come after the bass that does not.
 //!
 //! So a cable that brings its sound to a machine earlier than the others there gets a [`Delay`]. And what the song has
-//! to say to a machine whose sound arrives late waits for that sound in [`Waiting`].
+//! to say to a machine whose sound arrives late waits for that sound in [`Waiting`]: notes, values, and where the song is.
 
+use crate::songs::Songs;
 use crate::wiring::Lateness;
 use hum_graph::{Graph, NodeDevice, NodeId};
 use hum_song::CableId;
-use plugin_host::{Block, Device, Event, Status};
+use plugin_host::{Block, Device, Event, EventKind, Status};
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::Arc;
@@ -174,10 +175,17 @@ impl Waiting {
         queue.events.push_back((now + u64::from(event.frame) + queue.late, event));
     }
 
-    /// Hands the graph what is due within its next frames.
-    pub fn hand_over(&mut self, graph: &mut Graph, frames: usize) {
+    /// Hands the graph what is due within its next frames. `songs` knows where the song is in all of them.
+    pub fn hand_over(&mut self, graph: &mut Graph, frames: usize, songs: &Songs) {
         let now = graph.now();
         for queue in &mut self.queues {
+            // The song as it was when the sound set out that arrives now.
+            let then = now.checked_sub(queue.late);
+            graph.events_for(queue.node).push(Event::new(0, EventKind::Transport(songs.at(then))));
+            for (since, song) in songs.between(then, (now + frames as u64).saturating_sub(queue.late)) {
+                let frame = (since + queue.late - now) as u32;
+                graph.events_for(queue.node).push(Event::new(frame, EventKind::Transport(*song)));
+            }
             while let Some((due, event)) = queue.events.front().filter(|(due, _)| *due < now + frames as u64) {
                 let frame = due.saturating_sub(now) as u32;
                 graph.events_for(queue.node).push(Event { frame, ..*event });
@@ -292,7 +300,7 @@ mod tests {
             first.send(&mut graph, NodeId(node), Event::param(9, 10 * node, 0.0));
         }
         assert_eq!([1, 2, 3].map(|node| waiting(&first, node)), [vec![(107, 1), (109, 10)], vec![], vec![(47, 3), (49, 30)]]);
-        first.hand_over(&mut graph, 48);
+        first.hand_over(&mut graph, 48, &Songs::new(48_000.0));
         assert_eq!([1, 3].map(|node| waiting(&first, node)), [vec![(107, 1), (109, 10)], vec![(49, 30)]]);
         let mut second = Waiting::new(&BTreeMap::from([(NodeId(1), 20)]));
         second.take_over(&mut first, &mut graph);

@@ -194,7 +194,7 @@ impl Shared<'_> {
                 gui.request_resize(&self.host, 640, 480).unwrap();
             }
             (COMMAND, command::EDITOR_CLOSED) => self.host.get_extension::<HostGui>().unwrap().closed(&self.host, true),
-            (COMMAND, command::TELL_TRANSPORT | command::FAIL | command::LONGER_TAIL) => return false,
+            (COMMAND, command::TELL_TRANSPORT | command::SOUND_BEAT | command::FAIL | command::LONGER_TAIL) => return false,
             (COMMAND, task) => {
                 self.tasks.fetch_or(1 << task, SeqCst);
                 self.host.request_callback();
@@ -447,6 +447,11 @@ pub struct Audio_<'a> {
     max_frames: u32,
     /// It has been asked about the transport.
     telling: bool,
+    /// Its input is the beat of the song.
+    counting: bool,
+    /// Of the last news of it: the frame, the beat unless it stands still, and beats in a frame.
+    song: (u32, Option<f64>, f64),
+    rate: f64,
 }
 
 impl<'a> PluginAudioProcessor<'a, Shared<'a>, Main<'a>> for Audio_<'a> {
@@ -457,7 +462,7 @@ impl<'a> PluginAudioProcessor<'a, Shared<'a>, Main<'a>> for Audio_<'a> {
             return Err(PluginError::Message("told to stay down"));
         }
         let sound = Sound::new(configuration.sample_rate);
-        Ok(Self { shared, host, sound, max_frames: configuration.max_frames_count, telling: false })
+        Ok(Self { shared, host, sound, max_frames: configuration.max_frames_count, telling: false, counting: false, song: (0, None, 0.0), rate: configuration.sample_rate })
     }
 
     fn reset(&mut self) {
@@ -474,6 +479,9 @@ impl<'a> PluginAudioProcessor<'a, Shared<'a>, Main<'a>> for Audio_<'a> {
         let mut channels = outputs.iter().flat_map(|p| (0..p.channel_count as usize).map(|c| unsafe { *p.data32.add(c) }));
         let output: [*mut f32; 7] = std::array::from_fn(|_| channels.next().unwrap_or(std::ptr::null_mut()));
 
+        if let Some(transport) = process.transport {
+            self.note_song(transport, 0);
+        }
         let mut next = events.input.iter().peekable();
         let (mut before, mut heard) = (0, false);
         for frame in 0..frames {
@@ -487,7 +495,9 @@ impl<'a> PluginAudioProcessor<'a, Shared<'a>, Main<'a>> for Audio_<'a> {
             let voice = f64::from_bits(self.shared.voice.load(SeqCst));
             // SAFETY: the host gives `frames` samples for each channel.
             let of = |channel: *mut f32| unsafe { &mut *channel.add(frame as usize) };
-            let given = input.map(|channel| *of(channel));
+            let (since, beat, step) = self.song;
+            let beat = beat.map_or(0.0, |beat| 1.0 + beat + f64::from(frame - since) * step);
+            let given = if self.counting { [beat as f32; 2] } else { input.map(|channel| *of(channel)) };
             heard |= given != [0.0; 2];
             for (channel, sample) in output.iter().zip(self.sound.frame(given, gain as f32, voice as f32)) {
                 if !channel.is_null() {
@@ -516,6 +526,7 @@ impl Audio_<'_> {
         } else if let Some(midi) = event.as_event::<MidiEvent>() {
             self.sound.midi(midi.data());
         } else if let Some(transport) = event.as_event::<TransportEvent>() {
+            self.note_song(transport, frame);
             if self.telling {
                 self.tell(transport, frame);
             }
@@ -531,6 +542,7 @@ impl Audio_<'_> {
                         self.shared.say(&format!("steady {:?}", process.steady_time));
                         self.tell(process.transport.unwrap(), 0);
                     }
+                    command::SOUND_BEAT => self.counting = true,
                     command::LONGER_TAIL => {
                         self.shared.tail.store(999, SeqCst);
                         let tail = self.host.get_extension::<HostTail>().unwrap();
@@ -541,6 +553,12 @@ impl Audio_<'_> {
             }
         }
         Ok(())
+    }
+
+    fn note_song(&mut self, transport: &TransportEvent, frame: u32) {
+        let t = transport.as_raw();
+        let playing = t.flags & (1 << 4) != 0;
+        self.song = (frame, playing.then_some(t.song_pos_beats as f64 / (1i64 << 31) as f64), t.tempo / 60.0 / self.rate);
     }
 
     fn tell(&self, transport: &TransportEvent, frame: u32) {
