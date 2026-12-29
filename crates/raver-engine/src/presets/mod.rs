@@ -14,6 +14,7 @@ pub mod phrases;
 mod saws;
 mod sirens;
 mod stabs;
+mod wide;
 
 use crate::matrix::pitch_amount;
 use crate::params::{self, slot, SLOTS};
@@ -28,13 +29,15 @@ pub struct Preset {
     pub phrase: Phrase,
 }
 
-pub const GROUPS: [&str; 8] = ["Hoovers", "Stabs", "Saws", "Basses", "Kicks", "Screeches & Sirens", "Brass & Strings", "Keys"];
+pub const GROUPS: [&str; 9] =
+    ["Hoovers", "Stabs", "Saws", "Basses", "Kicks", "Screeches & Sirens", "Brass & Strings", "Keys", "Hard & Wide"];
 
 /// All of them, group by group.
 pub fn factory() -> &'static [Preset] {
     static ALL: OnceLock<Vec<Preset>> = OnceLock::new();
     ALL.get_or_init(|| {
-        let groups = [hoovers::all(), stabs::all(), saws::all(), basses::all(), kicks::all(), sirens::all(), brass::all(), keys::all()];
+        let groups =
+            [hoovers::all(), stabs::all(), saws::all(), basses::all(), kicks::all(), sirens::all(), brass::all(), keys::all(), wide::all()];
         groups
             .into_iter()
             .zip(GROUPS)
@@ -162,6 +165,11 @@ impl Patch {
     /// Chords bent as a whole.
     fn together(self) -> Self {
         self.pick("dist_place", "Together")
+    }
+
+    /// The low cut in Hz and how much air.
+    fn finish(self, low_cut: f32, air: f32) -> Self {
+        self.set(&[("low_cut", low_cut), ("air", air)])
     }
 
     fn ensemble(self, kind: &str, depth: f32, mix: f32) -> Self {

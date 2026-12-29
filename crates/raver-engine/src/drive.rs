@@ -3,6 +3,12 @@
 //! Bending a wave makes partials far above what the sample rate can hold. It runs at twice the
 //! rate, and instead of the bent value of each sample it takes the average of the curve between
 //! two samples (from the curve's integral), which takes most of what would fold back away.
+//!
+//! [`Clean`] bends with the same curves at eight times the rate, which leaves next to nothing of it.
+
+use dsp_kit::clip::Curve;
+use dsp_kit::fine_clip::FineClip;
+use dsp_kit::oversample::{ratio_for, Oversampler};
 
 /// By index in [`DRIVES`](crate::params::DRIVES).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -64,6 +70,8 @@ pub struct Setting {
     high: f32,
     /// Coefficient of the filter that parts them.
     split: f32,
+    /// How fast [`Clean`] follows a new gain or mix, per sample.
+    ease: f32,
 }
 
 impl Setting {
@@ -72,7 +80,9 @@ impl Setting {
         // Turned dark, only the top goes; turned bright, half of it is a thinner bottom.
         let (low, high) = if tone < 0.0 { (1.0, tilt(20.0)) } else { (tilt(-7.0), tilt(7.0)) };
         let split = (1.0 - (-std::f64::consts::TAU * 1100.0 / rate).exp()) as f32;
-        Self { kind, gain: 10f32.powf(drive_db / 20.0), mix, low, high, split }
+        // Within a millisecond.
+        let ease = (1.0 - (-1000.0 / rate).exp()) as f32;
+        Self { kind, gain: 10f32.powf(drive_db / 20.0), mix, low, high, split, ease }
     }
 }
 
@@ -101,6 +111,77 @@ impl Drive {
             self.dark += c.split * (y - self.dark);
             *v = c.low * self.dark + c.high * (y - self.dark);
         }
+    }
+}
+
+/// One channel of it without the grit: the same curves at eight times the host's rate.
+#[derive(Clone, Debug)]
+pub struct Clean {
+    over: Oversampler,
+    clip: FineClip,
+    /// The last samples going in, for the straight sound to come as late as the bent one.
+    past: [f64; 3],
+    gain: f32,
+    mix: f32,
+    dark: f32,
+    running: bool,
+}
+
+impl Clean {
+    /// Samples of `rate` from input to output, rounded up.
+    pub const LATENCY: usize = Oversampler::LATENCY + 1;
+
+    /// `rate` is the one the samples come at.
+    pub fn new(rate: f64) -> Self {
+        // The oscillators' waves have edges as steep as the rate allows, and remains of folding just
+        // under half of it, which no one hears until a curve mixes them down: only what is audible goes in.
+        let over = Oversampler::rounding(ratio_for(rate), 0.08 + 20_200.0 / rate);
+        Self { over, clip: FineClip::default(), past: [0.0; 3], gain: 1.0, mix: 1.0, dark: 0.0, running: false }
+    }
+
+    pub fn run(&mut self, c: &Setting, x: &mut [f32]) {
+        if c.kind == Kind::Off {
+            self.running = false;
+            return;
+        }
+        if !self.running {
+            // What it last heard is long over.
+            self.over.reset();
+            self.clip.reset();
+            (self.past, self.dark, self.running) = ([0.0; 3], 0.0, true);
+            (self.gain, self.mix) = (c.gain, c.mix);
+        }
+        let Self { over, clip, past, .. } = self;
+        for v in x {
+            self.gain += c.ease * (c.gain - self.gain);
+            self.mix += c.ease * (c.mix - self.mix);
+            let (gain, mix) = (f64::from(self.gain), f64::from(self.mix));
+            let y = over.run(f64::from(*v), |x| {
+                let bent = match c.kind {
+                    Kind::Clip => clip.tick(Curve::Hard, gain * x),
+                    Kind::Tube => clip.tick(Curve::Tube, gain * x),
+                    kind => clip.average(gain * x, |x| kind.bend(x), |x| kind.area(x)),
+                };
+                // As late as the clipper, 2 1/4 samples, or the two would make a comb.
+                let straight = 0.75 * past[1] + 0.25 * past[2];
+                *past = [x, past[0], past[1]];
+                mix * bent + (1.0 - mix) * straight
+            }) as f32;
+            self.dark += c.split * (y - self.dark);
+            *v = c.low * self.dark + c.high * (y - self.dark);
+        }
+    }
+
+    /// Goes on from where `other` is now. Does not allocate.
+    pub fn follow(&mut self, other: &Self) {
+        self.over.follow(&other.over);
+        (self.clip, self.past, self.gain, self.mix) = (other.clip, other.past, other.gain, other.mix);
+        (self.dark, self.running) = (other.dark, other.running);
+    }
+
+    /// Starts from silence the next time it runs.
+    pub fn reset(&mut self) {
+        self.running = false;
     }
 }
 
