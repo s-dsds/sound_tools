@@ -1,0 +1,18 @@
+[package]
+name = "duck-engine"
+description = "Ducking by onset or by the beat: two bands that go down and come back along drawn curves. No plugin or UI code."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+dsp-kit = { path = "../dsp-kit" }
+strip-engine = { path = "../strip-engine" }
+
+[dev-dependencies]
+drum-synth = { path = "../drum-synth" }
+
+[[example]]
+name = "duck-lag"
+path = "examples/duck-lag.rs"

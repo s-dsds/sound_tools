@@ -311,6 +311,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "duck-engine"
+version = "0.1.0"
+dependencies = [
+ "drum-synth",
+ "dsp-kit",
+ "strip-engine",
+]
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
