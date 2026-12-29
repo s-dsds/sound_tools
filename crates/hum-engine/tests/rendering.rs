@@ -116,7 +116,7 @@ fn the_program_render_plays_a_song_file() {
     let file = folder.file("song.hum");
     hum_song::save(&song, &file).unwrap();
     let plugins = plugins().files;
-    let program = plugins[0].with_file_name("render");
+    let program = plugins[0].with_file_name("hum-render");
     let run = |name: &str, options: &[&str]| {
         let sound = folder.file(name);
         let mut command = std::process::Command::new(&program);

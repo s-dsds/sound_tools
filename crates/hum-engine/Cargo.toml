@@ -54,3 +54,9 @@ crate-type = ["cdylib"]
 [[example]]
 name = "plugin-fixture"
 crate-type = ["cdylib"]
+
+# Named apart from scratch-engine's example `render`, which would land on the same file in target/ and be taken
+# for this one by the tests.
+[[example]]
+name = "hum-render"
+path = "examples/render.rs"

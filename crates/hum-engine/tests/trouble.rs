@@ -60,7 +60,7 @@ fn a_file_that_failed_is_looked_into_again_when_somebody_asks_for_it_but_not_at_
 /// The program that looks into plugin files, and the file of a plugin that works.
 fn child() -> (ChildScan, PathBuf) {
     let file = plugins().files.into_iter().find(|file| file.ends_with("libplugin_fixture.so")).unwrap();
-    let scan = ChildScan { program: file.with_file_name("render"), args: vec!["--scan".into()], timeout: Duration::from_secs(60) };
+    let scan = ChildScan { program: file.with_file_name("hum-render"), args: vec!["--scan".into()], timeout: Duration::from_secs(60) };
     (scan, file)
 }
 

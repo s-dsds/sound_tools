@@ -1,4 +1,4 @@
-//! Plays a song file into a sound file: `cargo run --release -p hum-engine --example render -- song.hum song.wav`
+//! Plays a song file into a sound file: `cargo run --release -p hum-engine --example hum-render -- song.hum song.wav`
 
 mod common;
 
