@@ -2,8 +2,9 @@
 
 mod common;
 use common::*;
-use stomp_engine::params::SCREAM_GAIN;
+use stomp_engine::params::{self, SCREAM_GAIN};
 use stomp_engine::presets::factory;
+use stomp_engine::Engine;
 
 #[test]
 fn the_tail_is_in_tune_as_soon_as_the_falls_are_over() {
@@ -24,6 +25,39 @@ fn the_tail_is_in_tune_as_soon_as_the_falls_are_over() {
             }
         }
         println!("at most {worst:.2} cents out of tune, scream times {scream}");
+    }
+}
+
+/// With the scream the pitch seems up to 5 cents off. The wave is in tune: a bell turns the phase of what lies
+/// under it by some angle, another one for each place it stands at, and going from one to the next looks like a pitch.
+#[test]
+fn what_pulls_the_pitch_is_the_bell_on_its_way_and_nothing_else() {
+    for name in ["Hardstyle Anthem", "Raw Bite", "Frenchcore Bounce"] {
+        let patch = held(&sound(name));
+        let [from, to, time] = [params::SCREAM_FROM, params::SCREAM_TO, params::SCREAM_TIME].map(|i| f64::from(patch.values[i]));
+        for key in [F2, G2, AS2] {
+            let f0 = hz(f64::from(key));
+            let half = 0.5 * turns(f0) as f64;
+            let (one, two) = (ms(130.0), ms(230.0));
+            let turned = |x: &[f64]| phase(x, f0, two) - phase(x, f0, one);
+            // The bell stands where the moving one is in the middle of the window.
+            let still = |at: usize| {
+                let seconds = (at as f64 + half - Engine::LATENCY as f64) / SR;
+                let hz = stomp_engine::shape::scream(seconds, from, to, time / 1000.0) as f32;
+                let x = mid(&hit(&patch.clone().with("scream_from", hz).with("scream_to", hz), key, 400.0, 400.0));
+                phase(&x, f0, at)
+            };
+            let as_cents = |angle: f64| {
+                let angle = angle - std::f64::consts::TAU * (angle / std::f64::consts::TAU).round();
+                cents(f0 + angle / std::f64::consts::TAU / 0.1, f0)
+            };
+            let moving = as_cents(turned(&mid(&hit(&patch, key, 400.0, 400.0))));
+            let told = as_cents(still(two) - still(one));
+            let alone = as_cents(turned(&mid(&hit(&patch.clone().with("tail_level", 0.0), key, 400.0, 400.0))));
+            println!("{name}, key {key}: {moving:.2} cents, {told:.2} from where the bell stands, sub alone {alone:.2}");
+            assert!((moving - told).abs() < 0.6, "{name}, key {key}: {moving:.2} cents, not {told:.2}");
+            assert!(alone.abs() < 0.5, "{name}, key {key}: the note itself is {alone:.2} cents off");
+        }
     }
 }
 
@@ -99,6 +133,39 @@ fn the_three_main_kicks_have_the_balance_they_were_designed_with() {
                 wrong.push(format!("{name}, {} Hz and up: {is:.1} dB, not {wanted}", EDGES[i]));
             }
         }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The mean of `x` through a window that lets none of its partials leak in, in hundredths of full scale.
+fn offset(x: &[f64]) -> f64 {
+    let (mut sum, mut weight) = (0.0, 0.0);
+    for (i, x) in x.iter().enumerate().map(|(i, v)| (std::f64::consts::TAU * i as f64 / x.len() as f64, v)) {
+        let w = 0.35875 - 0.48829 * i.cos() + 0.14128 * (2.0 * i).cos() - 0.01168 * (3.0 * i).cos();
+        (sum, weight) = (sum + w * x, weight + w);
+    }
+    100.0 * sum / weight
+}
+
+#[test]
+fn every_tail_swings_around_its_middle() {
+    let mut wrong = Vec::new();
+    for p in factory() {
+        let mut said = format!("{:<20}", p.patch.name);
+        // Half a turn that a chop cuts off has a mean of its own, and so has a wave that gets longer.
+        let patch = held(&p.patch).with("chop_depth", 0.0).with("bend", 0.0);
+        for key in [F2, G2, AS2, G3, G5] {
+            let x = mid(&hit(&patch, key, 900.0, 900.0));
+            // As soon as the punch is over, with the scream still on its way, and after it. In the long one it
+            // passes a partial of the note and moves the offset faster than two turns of a low note can tell.
+            let off = [(160.0, 500.0), (240.0, 580.0), (500.0, 900.0)].map(|(from, to)| offset(&x[ms(from)..ms(to)]));
+            said += &format!("  {:>6.3} {:>6.3} {:>6.3}", off[0], off[1], off[2]);
+            let moving = if p.patch.name == "Hardstyle Long" { 0.1 } else { 0.02 };
+            if off[0].abs() > 0.1 || off[1].abs() > moving || off[2].abs() > 0.02 {
+                wrong.push(format!("{} at key {key}: {off:.3?} %", p.patch.name));
+            }
+        }
+        println!("{said}");
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

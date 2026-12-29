@@ -18,6 +18,7 @@ mod bus;
 mod config;
 pub mod engine;
 pub mod filter;
+mod middle;
 pub mod params;
 pub mod patch;
 pub mod picture;
@@ -26,6 +27,8 @@ pub mod render;
 pub mod shape;
 pub mod telemetry;
 mod voice;
+#[cfg(test)]
+mod work;
 
 pub use config::Cut;
 pub use engine::{Engine, Expression, Note, Who};

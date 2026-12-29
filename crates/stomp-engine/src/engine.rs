@@ -308,19 +308,17 @@ impl Engine {
             left.fill(0.0);
             right.fill(0.0);
         } else {
-            let steps = left.len() * self.ratio;
-            let (mut main, mut tail) = ([0.0; TICK * MOST], [0.0; TICK * MOST]);
             let common = self.common();
-            let mut sounding = 0;
-            for voice in self.voices.iter_mut().filter(|v| v.state != State::Idle) {
-                sounding = sounding.max(voice.render(&common, &mut main[..steps], &mut tail[..steps]));
-            }
-            let parts = main[..steps].chunks_exact_mut(self.ratio).zip(tail[..steps].chunks_exact_mut(self.ratio));
-            for (i, ((l, r), (main, tail))) in left.iter_mut().zip(right.iter_mut()).zip(parts).enumerate() {
-                if i < sounding {
+            for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+                let (mut main, mut tail) = ([0.0; MOST], [0.0; MOST]);
+                let (main, tail) = (&mut main[..self.ratio], &mut tail[..self.ratio]);
+                for voice in self.voices.iter_mut().filter(|v| v.state != State::Idle) {
                     self.bus.wake();
+                    voice.render(&common, main, tail);
                 }
                 [*l, *r] = self.bus.frame(main, tail);
+                let seen = self.bus.seen();
+                self.voices.iter_mut().for_each(|v| v.hear(&common, seen));
                 self.peak = [self.peak[0].max(l.abs()), self.peak[1].max(r.abs())];
             }
         }

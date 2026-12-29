@@ -42,6 +42,8 @@ pub struct Core {
     pub telemetry: Latest<Telemetry>,
     /// Tempo in use, and whether it is the host's.
     pub transport: LiveTransport,
+    /// Frames the sound comes late, as the host was told.
+    pub latency: AtomicU32,
     peaks: [AtomicU32; 2],
     history: Mutex<history::History>,
     commands: Mutex<Vec<Command>>,
@@ -87,6 +89,7 @@ impl Core {
             edits: Edits::default(),
             telemetry: Latest::default(),
             transport: LiveTransport::new(DEFAULT_BPM),
+            latency: AtomicU32::new(0),
             peaks: [AtomicU32::new(0), AtomicU32::new(0)],
             history: Mutex::new(history::History::new(&patch, Some(SoundId::Factory(first)))),
             commands: Mutex::new(Vec::with_capacity(MAILBOX_LIMIT + 8)),

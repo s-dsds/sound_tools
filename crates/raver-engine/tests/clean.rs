@@ -124,3 +124,55 @@ fn the_new_sounds_end_in_exact_silence_and_play_at_every_rate() {
         }
     }
 }
+
+/// Frames by which `b` comes after `a`.
+fn late(a: &[f32], b: &[f32]) -> usize {
+    let far = |by: usize| a.iter().zip(&b[by..]).map(|(a, b)| f64::from(a - b).powi(2)).sum::<f64>();
+    (0..60).min_by(|a, b| far(*a).total_cmp(&far(*b))).unwrap()
+}
+
+#[test]
+fn it_is_as_late_as_it_says_and_only_when_it_is_heard() {
+    let saw = Patch::init().with("drift", 0.0).with("cutoff", 6000.0);
+    for (rate, frames) in [(44_100.0, 18), (48_000.0, 18), (96_000.0, 36)] {
+        let play = |patch: &Patch| {
+            let mut e = engine(patch, rate);
+            let told = e.latency();
+            e.note_on(note(57), 1.0);
+            (told, run(&mut e, 9600).into_iter().next().unwrap())
+        };
+        let (told, plain) = play(&saw);
+        assert_eq!(told, 0);
+        assert_eq!(engine(&saw.clone().pick("dist_quality", "Clean"), rate).latency(), 0, "no distortion, no delay");
+        assert_eq!(engine(&saw.clone().pick("dist", "Hard clip"), rate).latency(), 0, "the classic one is as it was");
+        for place in ["Each note", "Together"] {
+            let patch = saw.clone().pick("dist", "Hard clip").with("dist_mix", 0.0).pick("dist_place", place).pick("dist_quality", "Clean");
+            let (told, clean) = play(&patch);
+            assert_eq!(told, frames, "{place} at {rate}");
+            assert_eq!(late(&plain[..9000], &clean), frames, "{place} at {rate}");
+        }
+    }
+}
+
+#[test]
+fn the_quality_can_change_while_a_note_sounds() {
+    let quality = index_of("dist_quality").unwrap();
+    for rate in [44_100.0, 48_000.0, 96_000.0] {
+        for place in ["Each note", "Together"] {
+            let patch = driven("Tube", place).pick("dist_quality", "Classic").with("dist_drive", 6.0);
+            let mut e = engine(&patch, rate);
+            e.note_on(note(57), 1.0);
+            let still = run(&mut e, 9600)[0][4800..].to_vec();
+            let mut out = still.clone();
+            // Also back again while it is still on its way.
+            for (value, frames) in [(1.0, 4800), (0.0, 4800), (1.0, 77), (0.0, 130), (1.0, 5), (0.0, 4800), (1.0, 300), (0.0, 4800)] {
+                e.set_value(quality, value);
+                out.extend(run(&mut e, frames).into_iter().next().unwrap());
+            }
+            let rough = |x: &[f32]| peak(&x.windows(4).map(|w| w[3] - 3.0 * w[2] + 3.0 * w[1] - w[0]).collect::<Vec<_>>());
+            let (still, moved) = (rough(&still), rough(&out));
+            // Turned around on its way there is a small bend; without the change over there would be steps of 0.1 and more.
+            assert!(moved < 1.5 * still + 3e-4, "{place} at {rate}: {moved}, {still} when nothing moves");
+        }
+    }
+}

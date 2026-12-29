@@ -143,6 +143,17 @@ pub fn note_name(key: u8) -> String {
     format!("{}{}", NAMES[usize::from(key % 12)], i32::from(key / 12) - 1)
 }
 
+/// The same as trackers write it, and Hum: C-5 = 60, an octave number more than in [`note_name`].
+///
+/// ```
+/// use dsp_kit::spec::tracker_name;
+/// assert_eq!((tracker_name(31), tracker_name(61)), ("G-2".into(), "C#5".into()));
+/// ```
+pub fn tracker_name(key: u8) -> String {
+    const NAMES: [&str; 12] = ["C-", "C#", "D-", "D#", "E-", "F-", "F#", "G-", "G#", "A-", "A#", "B-"];
+    format!("{}{}", NAMES[usize::from(key % 12)], key / 12)
+}
+
 /// `v` with `decimals` decimals, never "-0".
 fn fixed(v: f32, decimals: u8) -> String {
     let scale = 10f64.powi(i32::from(decimals));

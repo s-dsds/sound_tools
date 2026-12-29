@@ -4,7 +4,7 @@ use super::look::{self, INK};
 use super::Editor;
 use drummer_engine::keys::{FIRST, KEYS};
 use drummer_engine::params::{self, TABLE};
-use dsp_kit::spec::note_name;
+use dsp_kit::spec::tracker_name as note_name;
 use ui_kit::{Align, Color, MouseCursor, Pos, Rect, Text, Ui};
 
 /// Height of a slider and of the gap under it.
