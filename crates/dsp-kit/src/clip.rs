@@ -155,8 +155,9 @@ impl Clip {
         (self.tick(curve, x), straight)
     }
 
+    /// The same for a curve of one's own, given with its integral.
     #[inline]
-    fn average(&mut self, x: f64, bend: impl Fn(f64) -> f64, area: impl Fn(f64) -> f64) -> f64 {
+    pub fn average(&mut self, x: f64, bend: impl Fn(f64) -> f64, area: impl Fn(f64) -> f64) -> f64 {
         let last = std::mem::replace(&mut self.last, x);
         let step = x - last;
         if step.abs() < SMALL {
