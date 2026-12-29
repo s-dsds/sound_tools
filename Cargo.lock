@@ -696,6 +696,7 @@ dependencies = [
  "layers",
  "layers-engine",
  "pads",
+ "percussion",
  "png",
  "raver",
  "rustfft",
@@ -1123,6 +1124,33 @@ name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
+
+[[package]]
+name = "percussion"
+version = "0.1.0"
+dependencies = [
+ "clack-extensions",
+ "clack-host",
+ "clack-plugin",
+ "clap-sys",
+ "dsp-kit",
+ "percussion-engine",
+ "plugin-host",
+ "plugin-kit",
+ "serde_json",
+ "ui-kit",
+ "x11rb",
+]
+
+[[package]]
+name = "percussion-engine"
+version = "0.1.0"
+dependencies = [
+ "amp-kit",
+ "drum-synth",
+ "dsp-kit",
+ "serde_json",
+]
 
 [[package]]
 name = "pin-project-lite"

@@ -20,7 +20,7 @@ use amp_kit::{Room, RoomSettings};
 /// Where things stand within their group, against its pan.
 const APART: [f32; PIECES] = [0.22, 0.0, -0.22, 0.10, -0.10, -0.15, 0.15, 0.0, 0.12, -0.35, 0.0, 0.0, 0.0, 0.1, -0.08, 0.08];
 /// dB that bring each piece to its place when all levels are 0.
-const TRIMS: [f32; PIECES] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -2.0, 0.0, 0.0, -4.0, 6.0, 11.0, 6.0, -1.0, 0.0];
+const TRIMS: [f32; PIECES] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -2.0, 0.0, 0.0, -4.0, 9.0, 11.0, 6.0, -1.0, 0.0];
 /// The room: seconds it rings, and dB of it at Room 100 %.
 const ROOM_SECONDS: f32 = 0.3;
 const ROOM_DB: f32 = 0.0;

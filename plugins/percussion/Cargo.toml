@@ -1,0 +1,36 @@
+[package]
+name = "percussion"
+description = "Percussion plugin: hand drums, timbales, bells, a tambourine, a shaker that follows a hand, claps and wood."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[features]
+default = []
+# Standalone editor window for development and screenshots.
+dev = ["ui-kit/snapshot"]
+
+[[bin]]
+name = "percussion-dev"
+required-features = ["dev"]
+
+[dependencies]
+ui-kit = { path = "../../crates/ui-kit" }
+percussion-engine = { path = "../../crates/percussion-engine" }
+dsp-kit = { path = "../../crates/dsp-kit" }
+plugin-kit = { path = "../../crates/plugin-kit", features = ["gui"] }
+clack-plugin = { workspace = true }
+clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "note-ports", "note-name", "gui"] }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+# A host that lists and loads sounds.
+plugin-host = { path = "../../crates/plugin-host" }
+clack-host = { version = "0.2.0", default-features = false, features = ["clack-plugin"] }
+clack-extensions = { workspace = true, features = ["clack-host"] }
+clap-sys = "0.5.0"
+x11rb = "0.13.2"
