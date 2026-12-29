@@ -62,11 +62,11 @@ pub struct Drum {
     drive: Drive,
 }
 
-/// What else pushes the heads, newtons, frame by frame: at the struck point, and on the lower head
-/// (or, if there are no wires that need one, also at the struck point).
+/// What else moves a drum, frame by frame: newtons at the struck point, and metres by which the air shifts the
+/// lower head under its wires.
 pub struct Beside {
     pub top: [f32; BLOCK],
-    pub under: [f32; BLOCK],
+    pub wires: [f32; BLOCK],
 }
 
 /// Seconds in which a beater that was left on the head is taken off by the next blow.
@@ -203,8 +203,19 @@ impl Drum {
 
     /// What the microphones get in the next `n` frames, added to `heard`.
     pub fn sound(&mut self, rig: &mut Rig, n: usize, beside: Option<&Beside>, heard: &mut Heard) {
-        let mut taps = [[0.0f32; LANES]; BLOCK];
         let (shared, top) = (self.parts.shared.clone(), self.parts.top.clone());
+        if let (Some(b), false, None, None, None) = (beside, self.wires, &self.blow, &self.rim, &self.brush) {
+            // Nobody touches it and nothing lies on it: all at once.
+            let mut push = [0.0; BLOCK];
+            for i in 0..n {
+                heard.add(i, self.now_blow.map(|w| w * b.top[i]));
+                push[i] = b.top[i] * self.dt;
+            }
+            rig.bank.run_pushed(shared, &push, n, heard);
+            rig.bank.run(top, None, 0, n, heard);
+            return;
+        }
+        let mut taps = [[0.0f32; LANES]; BLOCK];
         let mut free_from = None;
         let on_rim = self.rim.is_some() || self.brush.is_some();
         let mut hoop = [[0.0f32; LANES]; BLOCK];
@@ -253,9 +264,8 @@ impl Drum {
                 }
             }
             if let Some(b) = beside {
-                more = b.top[i] + if self.wires { 0.0 } else { b.under[i] };
-                heard.add(i, self.now_blow.map(|w| w * more));
-                more *= self.dt;
+                heard.add(i, self.now_blow.map(|w| w * b.top[i]));
+                more = b.top[i] * self.dt;
                 if self.going > 1e-3 {
                     heard.add(i, self.now_blow.map(|w| w * self.going));
                     push += self.going * self.dt;
@@ -263,12 +273,12 @@ impl Drum {
                 }
             }
             if self.wires {
-                let head = rig.bank.places(shared.clone(), &self.under);
+                let mut head = rig.bank.places(shared.clone(), &self.under);
+                if let Some(b) = beside {
+                    head.iter_mut().for_each(|h| *h += b.wires[i]);
+                }
                 let mut force = rig.wires.step(&head);
                 heard.add(i, self.now_wires.map(|w| w.iter().zip(&force).map(|(w, f)| w * f).sum()));
-                if let Some(b) = beside {
-                    force.iter_mut().for_each(|f| *f += b.under[i]);
-                }
                 for f in &mut force {
                     *f *= self.dt;
                 }

@@ -26,12 +26,11 @@ pub use super::drum::Beside as Push;
 /// Frames between two calls of `control`.
 pub const FRAMES: usize = BLOCK;
 
-/// Below this many newtons nothing wakes a drum that sleeps, and it stays awake this long after.
-const FAINT: f32 = 1e-5;
-const AWAKE: f64 = 0.2;
+/// How long a drum stays awake after others shook it, seconds.
+const AWAKE: f64 = 0.05;
 
 impl Push {
-    pub const NONE: Self = Self { top: [0.0; BLOCK], under: [0.0; BLOCK] };
+    pub const NONE: Self = Self { top: [0.0; BLOCK], wires: [0.0; BLOCK] };
 }
 
 /// Takes out of all three microphones what is under a piece's lowest note.
@@ -80,7 +79,6 @@ pub struct StandDrum {
     /// Control blocks without a push from outside, and how many of them send it to sleep.
     quiet: u32,
     patience: u32,
-    pushed: f32,
 }
 
 impl StandDrum {
@@ -94,7 +92,6 @@ impl StandDrum {
             awake: false,
             quiet: 0,
             patience: (AWAKE * sample_rate / BLOCK as f64) as u32,
-            pushed: 0.0,
         }
     }
 
@@ -135,10 +132,19 @@ impl StandDrum {
         }
     }
 
-    pub fn control(&mut self) {
+    /// Something is about to touch it that `control` could not know of.
+    pub fn wake(&mut self) {
+        (self.awake, self.quiet) = (self.drum.is_some(), 0);
+    }
+
+    /// `shaken` if something from outside will move it in the next [`FRAMES`] frames.
+    pub fn control(&mut self, shaken: bool) {
         let Some(drum) = &mut self.drum else { return };
-        self.quiet = if self.pushed > FAINT { 0 } else { self.quiet.saturating_add(1) };
-        self.pushed = 0.0;
+        if shaken {
+            (self.awake, self.quiet) = (true, 0);
+        } else {
+            self.quiet = self.quiet.saturating_add(1);
+        }
         if self.awake {
             self.awake = drum.control(self.twin.now()) > SILENCE || self.quiet < self.patience;
             self.thin.flush();
@@ -148,9 +154,6 @@ impl StandDrum {
     /// Adds nothing to `heard` and says so if it is asleep.
     pub fn run(&mut self, n: usize, push: &Push, heard: &mut Heard) -> bool {
         let n = n.min(BLOCK);
-        let most = (0..n).fold(0.0f32, |m, i| m.max(push.top[i].abs()).max(push.under[i].abs()));
-        self.pushed = self.pushed.max(most);
-        self.awake |= most > FAINT && self.drum.is_some();
         let (Some(drum), true) = (&mut self.drum, self.awake) else { return false };
         drum.sound(self.twin.now(), n, Some(push), heard);
         self.twin.leave(n, heard);
@@ -188,6 +191,11 @@ struct Pair {
 }
 
 impl Pair {
+    fn rest(&mut self) {
+        self.twin.rest();
+        (self.hat, self.awake) = (None, false);
+    }
+
     fn new(sample_rate: f64) -> Self {
         Self { twin: Twin::new(sample_rate), hat: None, thin: Thin::new(140.0, sample_rate), awake: false }
     }
@@ -221,16 +229,20 @@ impl Pair {
         }
     }
 
-    fn run(&mut self, n: usize, heard: &mut Heard) -> bool {
+    fn run(&mut self, n: usize, gain: f32, heard: &mut Heard) -> bool {
         let (Some(hat), true) = (&mut self.hat, self.awake) else { return false };
         let mut own = Heard::SILENT;
         hat.sound(self.twin.now(), n, &mut own);
         self.twin.leave(n, &mut own);
         self.thin.run(n, &mut own);
-        (0..n).for_each(|i| heard.add(i, [own.near[i], own.left[i], own.right[i]]));
+        (0..n).for_each(|i| heard.add(i, [own.near[i] * gain, own.left[i] * gain, own.right[i] * gain]));
         true
     }
 }
+
+/// Gains of what the foot does, beside a stick: a clap, and a splash.
+const CLAP: f32 = 0.5;
+const SPLASHED: f32 = 0.5;
 
 /// The hats, their stand and the foot on it. A foot that claps them moves a pound of bronze, but slowly: it is
 /// far softer than a stick, and whoever records it leans the microphone and the mix towards it. So the clap rings in a
@@ -238,18 +250,26 @@ impl Pair {
 pub struct StandHat {
     struck: Pair,
     clapped: Pair,
+    clap_gain: f32,
     open: f32,
     air: f32,
 }
 
 impl StandHat {
     pub fn new(sample_rate: f64) -> Self {
-        Self { struck: Pair::new(sample_rate), clapped: Pair::new(sample_rate), open: 0.0, air: 0.0 }
+        Self { struck: Pair::new(sample_rate), clapped: Pair::new(sample_rate), clap_gain: 1.0, open: 0.0, air: 0.0 }
     }
 
     /// dB more of what is above some 8 kHz, from the next stroke on.
     pub fn air(&mut self, db: f32) {
         self.air = db;
+    }
+
+    /// As if nobody had touched them yet.
+    pub fn rest(&mut self) {
+        self.struck.rest();
+        self.clapped.rest();
+        self.open = 0.0;
     }
 
     /// A stick on them, with the foot where it is: the sound's own Open and Hit with do not count.
@@ -278,6 +298,7 @@ impl StandHat {
         sound.values[specs::hat::WITH] = if splash { 2.0 } else { 1.0 };
         sound.values[specs::hat::OPEN] = 0.0;
         self.clapped.strike(&sound, hit, self.air);
+        self.clap_gain = if splash { SPLASHED } else { CLAP };
         self.open = if splash { 0.85 } else { 0.0 };
         self.struck.foot(self.open, pedal);
     }
@@ -289,8 +310,8 @@ impl StandHat {
 
     pub fn run(&mut self, n: usize, heard: &mut Heard) -> bool {
         let n = n.min(BLOCK);
-        let struck = self.struck.run(n, heard);
-        self.clapped.run(n, heard) || struck
+        let struck = self.struck.run(n, 1.0, heard);
+        self.clapped.run(n, self.clap_gain, heard) || struck
     }
 
     pub fn idle(&self) -> bool {
@@ -332,6 +353,12 @@ impl StandCymbal {
             }
         });
         (self.cymbal, self.awake) = (Some(new), true);
+    }
+
+    /// As if nobody had touched it yet.
+    pub fn rest(&mut self) {
+        self.twin.rest();
+        (self.cymbal, self.awake) = (None, false);
     }
 
     /// A hand closes on it: it falls by 60 dB in `seconds`, until it is struck again.
@@ -382,6 +409,12 @@ impl StandStick {
         let strike = Strike::standing(&sound, hit);
         self.knock = Some(stick::start(self.twin.next(Stay { which: 0, air: 0.0 }), &sound.values, &strike, &mut { strike.rng }));
         self.twin.turn(|_, _| {});
+    }
+
+    /// As if nobody had touched it yet.
+    pub fn rest(&mut self) {
+        self.twin.rest();
+        self.knock = None;
     }
 
     pub fn control(&mut self) {

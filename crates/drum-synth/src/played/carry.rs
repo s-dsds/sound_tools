@@ -6,9 +6,10 @@
 //! with the difference of the two, and fades: at the first frame everything old is heard just as before.
 
 use super::bank::{Bank, Heard, GROUPS};
-use super::lanes::LANES;
+use super::lanes::{LANES, V};
 use super::{Rig, Stay};
 use crate::dsp::BLOCK;
+use std::ops::Range;
 
 /// Seconds the difference takes to go.
 const OVER: f64 = 0.002;
@@ -50,14 +51,29 @@ impl Bank {
         }
     }
 
+    /// Like [`Bank::run`], with a push (force times the length of a frame) at the struck point in every frame.
+    pub fn run_pushed(&mut self, groups: Range<usize>, push: &[f32; BLOCK], n: usize, heard: &mut Heard) {
+        let mut acc = [[V::ZERO; 3]; BLOCK];
+        for g in &mut self.groups[groups] {
+            let (mut re, mut im) = (g.re, g.im);
+            for (a, push) in acc[..n].iter_mut().zip(push) {
+                let v = re + g.at * V::all(*push);
+                re = v * g.cr - im * g.ci;
+                im = v * g.ci + im * g.cr;
+                a[0] = a[0] + im * g.near;
+                a[1] = a[1] + im * g.left;
+                a[2] = a[2] + im * g.right;
+            }
+            (g.re, g.im) = (re, im);
+        }
+        for (i, a) in acc[..n].iter().enumerate() {
+            heard.add(i, a.map(V::sum));
+        }
+    }
+
     /// Whether anything in it moves.
     fn stirs(&self) -> bool {
         self.groups.iter().any(|g| (g.re * g.re + g.im * g.im).sum() > 1e-20)
-    }
-
-    #[cfg(test)]
-    pub fn all_still(&self) -> bool {
-        !self.stirs()
     }
 }
 

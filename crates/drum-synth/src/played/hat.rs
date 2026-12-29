@@ -32,8 +32,10 @@ pub struct Hat {
     foot: Foot,
     /// The two are never quite even: metres on top of the gap at each of eight places.
     uneven: Lanes,
-    /// How much of that is left where the foot is: pressed hard they give in.
+    /// How much of that is left where the foot is, for a stick on hats that stay: pressed hard they give in.
     even: Option<f32>,
+    /// The pair stays, and what the edges take follows the foot.
+    stands: bool,
     /// Newtons per metre where they touch, newtons per metre per second, and how both plates give.
     spring: f32,
     drag: f32,
@@ -105,7 +107,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
     let spring = 900_000.0;
     let loose = v[SIZZLE];
     // How far the edges are from even, until they are pressed so hard that they give in.
-    let ragged = (0.00018 * (0.15 + loose)) * if stands { 1.0 } else if foot { 0.5 } else { (open / 0.3).min(1.0) };
+    let ragged = (0.00018 * (0.15 + loose)) * if foot { 0.5 } else if stands { 1.0 } else { (open / 0.3).min(1.0) };
     let uneven: Lanes = std::array::from_fn(|l| ragged * Rng::new(hash(which ^ l as u32)).unit());
     // From pressed together with some newtons, over just touching, to a few millimetres apart.
     let gap = gap_of(open);
@@ -134,7 +136,8 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         now_rim: rig.bank.taps_at_once(all.clone()),
         foot: foot_moves,
         uneven,
-        even: stands.then(|| evenness(foot_moves.gap)),
+        even: (stands && !foot).then(|| evenness(foot_moves.gap)),
+        stands,
         spring,
         drag: spring * mix(6e-5, 1e-5, loose),
         give: rig.bank.taps_give(all.clone()),
@@ -270,9 +273,10 @@ impl Hat {
     }
 
     pub fn control(&mut self, rig: &mut Rig) -> f32 {
-        match self.even {
-            Some(_) => rig.bank.wander_held(self.all.clone(), (-self.held() * self.dt).exp()),
-            None => rig.bank.wander(self.all.clone()),
+        if self.stands {
+            rig.bank.wander_held(self.all.clone(), (-self.held() * self.dt).exp());
+        } else {
+            rig.bank.wander(self.all.clone());
         }
         let mut level = rig.bank.moving();
         let opens = self.foot.up > 0.0 && self.foot.gap < self.foot.to;
