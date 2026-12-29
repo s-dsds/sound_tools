@@ -62,10 +62,11 @@ Keep Hum open and write, for example:
 
 The assistant reads the song as text (machines, cables, patterns, the arrangement) and can ask for a picture of any
 screen. What exactly it can do is the list of tools of your version of Hum: its program shows them (in Claude Code and
-Codex: `/mcp`), and `hum tools` in a terminal lists those that work on songs, 28 of them. It cannot hear: it goes by what you tell it
+Codex: `/mcp`), and `hum tools` in a terminal lists those that work on songs, 29 with the guide. It cannot hear: it goes by what you tell it
 and by what Hum measures: loudness and peaks, how bright a mix is and which band stands out, how wide it is, which machines are
-in each other's way, and how much distortion a switch or a knob adds ("measure the chorus without the colour on the desk"). Which files it may read
-and write is told below.
+in each other's way, and how much distortion a switch or a knob adds ("measure the chorus without the colour on the desk"). It is
+told of notes that sound on for bars after their pattern and of outputs without a cable, but
+[not of every note that hangs](hum.md#arrangement-f11). Which files it may read and write is told below.
 
 Your song stays yours: every change that the assistant makes to it is one step of undo, like your own. Undo does not
 reach back behind the opening of another song, though. So if you have changed something yourself and not saved it when the
@@ -80,8 +81,9 @@ What the assistant reads of the song is sent to the company that runs it, as eve
 
 ## Which files it may touch
 
-You can open and save anything anywhere, in the window and on the command line; only the tool `sample_load` takes sounds
-there from the folder of the script, or the one you are in, and from that of the song. An assistant works behind a fence. It
+You can open and save anything anywhere, in the window and on the command line. Only the tools keep to some folders there too:
+`sample_load` takes sounds from the folder of the script, or the one you are in, and from that of the song; `render` writes, and
+`measure` reads a file, below the song's folder or in the one that `--renders` names. An assistant works behind a fence. It
 holds for every call that comes in through `hum mcp`, no call can take it down, and links and `..` in a name are
 followed before Hum looks at which side of it a file is.
 
