@@ -1,0 +1,19 @@
+[package]
+name = "percussion-engine"
+description = "Percussion without the plugin: hand drums, timbales, bells, a tambourine, a shaker, claps and wood that stay and are struck again and again. Renders offline."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+amp-kit = { path = "../amp-kit" }
+dsp-kit = { path = "../dsp-kit" }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+drum-synth = { path = "../drum-synth" }
+
+[[example]]
+name = "percussion-levels"
+path = "examples/levels.rs"

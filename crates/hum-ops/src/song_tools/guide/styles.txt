@@ -156,6 +156,7 @@ line Clav gate=1 vol=60  . E-4 . . G-4 . E-4 . | . . D-4 E-4 . . . B-3
 end
 
 Drums: Drummer, a whole kit in a room, or Pads "Dry Seventies".
+Hands: Percussion "Funk Congas": congas and a shaker in sixteenths, forward (E-4) and back (F-4) in turn.
 Feel: op=feel amount=Pocket with one seed for all; push: guitar -4, congas -2, kick and hats 0, keys 2, bass 4, horns 5,
 snare 6. Or by hand: swing of 53 to 57 (op=swing), kick exactly on time, snare a hair late (delay 08).
 Bass: Roots "Foam and Thumb", Upright "Knuckle Funk"; dead notes (v30), octaves, a hole on the third beat.
@@ -183,6 +184,7 @@ end
 
 Drums: Drummer, a whole kit in a room, or Pads "Dry Seventies" with Grit=0%. The snare is large by its room and a short
 bright plate, not by its level. Toms lead into every part.
+Hands: Percussion "Evening Percussion", tambourine and a shaker in sixteenths under the chorus.
 Bass: Roots, clean, with octaves. Never the bass note in the chords as well.
 Piano: Piano "Bright Evening Grand", octaves and broken chords under the chorus; "Studio Grand" for the quiet part.
 Chords: Keys, spread by hand (op=spread amount=8); ninths and sevenths, each voice moves by a third at most, and the top
