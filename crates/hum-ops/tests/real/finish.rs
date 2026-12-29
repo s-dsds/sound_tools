@@ -23,7 +23,7 @@ fn a_mix_through_finish_gets_louder_and_the_song_remembers_how() {
     pattern(&mut ws, "Groove", 16, &[hum_song::TrackSpec::notes("Drums", pads, 1)], "00: C-3 .. 7F\n04: D-3 .. 70\n08: C-3 .. 78\n0C: D-3 .. 7F");
     call(&mut ws, "machine_add", json!({"type": "Finish", "name": "End", "sound": "Clean and Loud", "to": ["Master"]}));
     call(&mut ws, "cable_remove", json!({"cables": ["Drummer -> Master"]}));
-    call(&mut ws, "cable_set", json!({"cables": [{"from": "Drummer", "to": "End"}]}));
+    call(&mut ws, "cable_set", json!({"cables": ["Drummer -> End"]}));
     let mut loud = |drive: &str| {
         call(&mut ws, "machine_set", json!({"machine": "End", "params": {"Drive": drive}}));
         let text = call(&mut ws, "measure", json!({"what": "Groove", "at": "End"}));
