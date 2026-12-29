@@ -13,8 +13,8 @@ use std::sync::Arc;
 /// Time goes on in [`segment`](Self::segment) only. Everything else happens between two segments, at the frame where
 /// the next one begins; events sent then have frame 0 of it.
 pub struct Player {
-    plan: Arc<Plan>,
-    state: State,
+    pub(crate) plan: Arc<Plan>,
+    pub(crate) state: State,
 }
 
 /// A stretch of time in which the tempo stays and the song does not jump.
