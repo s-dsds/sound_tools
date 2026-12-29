@@ -1,0 +1,23 @@
+[package]
+name = "piano-engine"
+description = "An acoustic piano without the plugin: felt hammers, coupled strings, a soundboard, dampers and a pedal, all modelled. Renders offline."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+dsp-kit = { path = "../dsp-kit" }
+serde_json = { workspace = true }
+
+[[example]]
+name = "piano-look"
+path = "examples/look.rs"
+
+[[example]]
+name = "piano-levels"
+path = "examples/levels.rs"
+
+[[example]]
+name = "piano-bench"
+path = "examples/bench.rs"

@@ -1,0 +1,10 @@
+[package]
+name = "sway-engine"
+description = "Movement engine: chorus, ensemble, phaser, flanger and a slow rotor, linear from end to end. No plugin or UI code."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+dsp-kit = { path = "../dsp-kit" }

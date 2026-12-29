@@ -8,3 +8,6 @@ mod drummer;
 mod finish;
 mod kick;
 mod mix;
+mod lead;
+mod piano;
+mod sway;

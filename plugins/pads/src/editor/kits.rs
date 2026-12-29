@@ -11,7 +11,8 @@ use pads_engine::{ReadyKit, RoomKind, BANK_PADS};
 use ui_kit::{Align, MouseCursor, Pos, Rect, Text, Ui};
 
 const GAP: f32 = 10.0;
-const COLUMNS: usize = 2;
+/// Most rows of cards: with more kits they become narrower, not lower.
+const ROWS: usize = 3;
 
 /// A ready-made kit and the document it makes.
 pub struct Offer {
@@ -25,9 +26,10 @@ pub fn offers() -> Vec<Offer> {
 
 /// Where card `n` of `count` is in `area`.
 fn card(area: Rect, n: usize, count: usize) -> Rect {
-    let rows = count.div_ceil(COLUMNS).max(1);
-    let (w, h) = ((area.w - GAP * (COLUMNS - 1) as f32) / COLUMNS as f32, (area.h - GAP * (rows - 1) as f32) / rows as f32);
-    Rect::new(area.x + (n % COLUMNS) as f32 * (w + GAP), area.y + (n / COLUMNS) as f32 * (h + GAP), w, h)
+    let columns = count.div_ceil(ROWS).max(2);
+    let rows = count.div_ceil(columns).max(1);
+    let (w, h) = ((area.w - GAP * (columns - 1) as f32) / columns as f32, (area.h - GAP * (rows - 1) as f32) / rows as f32);
+    Rect::new(area.x + (n % columns) as f32 * (w + GAP), area.y + (n / columns) as f32 * (h + GAP), w, h)
 }
 
 /// What the kit does to the main bus, in a few words.

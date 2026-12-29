@@ -60,7 +60,7 @@ pub fn is_drag(from_press: Pos) -> bool {
     from_press.x.hypot(from_press.y) >= DRAG_START
 }
 
-/// The rows of a menu of drum models: the played ones, then the synthesized ones, each under a
+/// The rows of a menu of drum models: the played ones, the synthesized, the club ones, each under a
 /// heading (None).
 pub fn model_rows() -> impl Iterator<Item = (Family, Option<Model>)> {
     Family::ALL.into_iter().flat_map(|f| std::iter::once((f, None)).chain(Model::of(f).map(move |m| (f, Some(m)))))
