@@ -97,6 +97,9 @@ pub struct Hands {
     pub courses: [Course; MAX_STRINGS],
 }
 
+/// Slapped, an octave is popped so many seconds after the thumb; and the style that pops.
+const POPS: f32 = 0.012;
+const POP: u8 = 5;
 /// Questions for the dice.
 const PULL: u32 = 20;
 const SPOT: u32 = 30;
@@ -358,10 +361,15 @@ impl Hands {
         for (i, &s) in strings.iter().enumerate() {
             let u = if n > 1 { i as f64 / (n - 1) as f64 } else { 0.0 };
             let t = from + (across * on_the_way(u)).round() as u64;
+            // The pop of an octave comes after its thumb.
+            let popped = i == 1 && m.with == With::Octave && m.means == Means::Pluck(Tool::Slap);
+            let t = if popped { t + cx.frames(POPS) } else { t };
             let past = t < cx.now;
             let t = t.max(cx.now);
             last = last.max(t);
             let passes = n > 1 && cx.kind.is_guitar();
+            let popping = Gesture { manner: *cx.s.manner(cx.kind, POP), ..*g };
+            let g = if popped { &popping } else { g };
             let met = if passes { Met::in_passing(u as f32, s, cx.s.accent, i as u32) } else { Met::plain(1.0, i as u32) };
             match shape.fret(s) {
                 Some(fret) if p.rings[s] => self.refinger(cx, g, s, fret, room),

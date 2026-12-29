@@ -41,11 +41,13 @@ macro_rules! offsets {
 /// How the player plays.
 pub mod play {
     use super::*;
-    offsets!(STYLE, LATCH, TOUCH, VELOCITY, LEGATO, SLIDE, VIBRATO, VIB_RATE, WHEEL, PRESS, BEND, HUMAN, NOISE, NECK, TUNE, RIGHT_KEYS, SOFT, HARD);
+    offsets!(STYLE, LATCH, TOUCH, VELOCITY, LEGATO, SLIDE, VIBRATO, VIB_RATE, WHEEL, PRESS, BEND, HUMAN, NOISE, NECK, TUNE, RIGHT_KEYS, SOFT, HARD, HAND, PICK);
     pub const LEGATOS: [&str; 4] = ["Off", "Hammer", "Slide", "By interval"];
     /// What the mod wheel and key pressure do. The last one moves what the rig says: see `rig::Grip`.
     pub const TARGETS: [&str; 7] = ["Nothing", "Vibrato", "Wah", "Mute", "Tone", "Dig", "Rig"];
     pub const RIGHT: [&str; 3] = ["Off", "Strokes", "Patterns"];
+    pub const HANDS: [&str; 2] = ["Fingers", "Slap"];
+    pub const PICKS: [&str; 2] = ["Felt", "Plastic"];
     pub const SPECS: [Spec; COUNT] = [
         pick("style", "Style", &["Finger"], 0, "How notes are played when no style key is held."),
         on("latch", "Latch Styles", false, "Off: a style lasts while its key is held. On: it stays until the next one."),
@@ -65,6 +67,8 @@ pub mod play {
         pick("right_keys", "Right Hand Keys", &RIGHT, 1, "The keys from C6 up. Strokes: they strike what the left hand holds. Patterns: they pick the groove."),
         pct("soft", "Ghosts Under", 0.225, "Keys touched softer than this are ghosts."),
         pct("hard", "Accents Over", 0.94, "Keys struck harder than this dig in, if the style can."),
+        pick("hand", "Right Hand", &HANDS, 0, "Fingers pull the strings. Slap: the thumb is thrown on them at the end of the neck, hard keys and Stop pop them."),
+        pick("pick", "Pick", &PICKS, 0, "What the style Pick is played with: soft felt, or hard plastic."),
     ];
 }
 
@@ -371,6 +375,7 @@ fn has(kind: Kind, block: &Block, offset: usize) -> bool {
     }
     let guitar = kind.is_guitar();
     match block.key {
+        "play" if matches!(offset, play::HAND | play::PICK) => kind == Roots,
         "bass" => !guitar,
         "chord" => guitar,
         "body" => kind == Upright,

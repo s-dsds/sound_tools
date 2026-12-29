@@ -6,6 +6,10 @@
 //! `idle` is true once nothing is left to ring (below -100 dB): with silent input the caller may
 //! then stop calling. Nothing allocates after `new`.
 
+mod average;
+mod bands;
+mod bent;
+mod climb;
 mod delay;
 mod dist;
 mod eq;
@@ -22,10 +26,12 @@ mod split;
 mod squash;
 mod tools;
 
+pub use bands::DistBand;
+pub use climb::Down;
 pub use delay::Delay;
 pub use dist::Dist;
 pub use eq::Eq;
-pub use filter::Filter;
+pub use filter::{Filter, OverFilter};
 pub use half::{Down2, Up2};
 pub use hyper::Hyper;
 pub use output::Output;

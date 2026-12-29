@@ -71,6 +71,9 @@ fn drawn(kind: Kind) -> Vec<usize> {
     } else {
         all.push(MASTER.at(master::WEIGHT));
     }
+    if kind == Kind::Roots {
+        all.push(PLAY.at(play::HAND));
+    }
     all
 }
 
