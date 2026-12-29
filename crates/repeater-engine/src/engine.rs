@@ -600,7 +600,8 @@ impl Engine {
         self.pass = 0;
         self.grabs = 0;
         self.targets = self.pass_targets(b, 0);
-        self.vel = self.targets.vel;
+        // The input goes by at full speed: that is what a brake begins to slow.
+        self.vel = if b.brake { b.speed } else { self.targets.vel };
         let at = now - late;
         self.start = self.grab_point(at, oldest);
         let fade = self.fade(b, self.period());
@@ -702,8 +703,16 @@ impl Engine {
         let period = self.period();
         let left = left % period;
         self.phase = left / period;
-        self.offset = self.pass_start + self.targets.vel * left;
-        self.vel = self.targets.vel;
+        if b.brake {
+            // Slowing down since the grab: the sum of all speeds since this pass began.
+            let keep = 1.0 - b.vel_coef;
+            let (then, now) = (b.speed * keep.powf(late - left), b.speed * keep.powf(late));
+            self.offset = self.pass_start + (then - now) * keep / b.vel_coef;
+            self.vel = now;
+        } else {
+            self.offset = self.pass_start + self.targets.vel * left;
+            self.vel = self.targets.vel;
+        }
     }
 
     /// One output frame while the reader runs.
