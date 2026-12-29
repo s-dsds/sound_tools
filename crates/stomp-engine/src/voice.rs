@@ -6,6 +6,7 @@
 use crate::config::{gain, Config, Cut};
 use crate::engine::Note;
 use crate::filter::{Coefs, Filter, Kind};
+use crate::middle::{Middle, Seen};
 use crate::params::{Values, COUNT, STAGES, TABLE};
 use crate::shape;
 use dsp_kit::clip::{Clip, Curve};
@@ -56,6 +57,9 @@ struct Moving {
     click_hz: f64,
     tail: f64,
     sub: f64,
+    /// How far the chop is open, and what keeps the tail in its middle.
+    open: f64,
+    lean: f64,
     drive: [f64; STAGES],
 }
 
@@ -70,6 +74,8 @@ impl Moving {
             click_hz: f(self.click_hz, to.click_hz),
             tail: f(self.tail, to.tail),
             sub: f(self.sub, to.sub),
+            open: f(self.open, to.open),
+            lean: f(self.lean, to.lean),
             drive: std::array::from_fn(|n| f(self.drive[n], to.drive[n])),
         }
     }
@@ -113,6 +119,8 @@ pub(crate) struct Voice {
     wanted: Values,
     stirred: bool,
     config: Config,
+    /// Whether its tail has been heard at all: one that is turned down for good need not be made.
+    tailed: bool,
     /// Frames since it began.
     age: u64,
     slide: Slide,
@@ -124,6 +132,7 @@ pub(crate) struct Voice {
     let_go: u32,
     fading: u32,
     chop: f64,
+    middle: Middle,
     now: Moving,
     // What sounds.
     phase: f64,
@@ -136,6 +145,21 @@ pub(crate) struct Voice {
     scream_hz: f64,
     tail_cut: [Filter; 2],
     sub_clip: Clip,
+    #[cfg(test)]
+    pub work: Work,
+}
+
+/// How many steps of the high rate went through what.
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Work {
+    pub steps: usize,
+    pub punch: usize,
+    pub click: usize,
+    pub stages: [usize; STAGES],
+    pub scream: usize,
+    pub tail_cut: usize,
+    pub rounded_sub: usize,
 }
 
 impl Voice {
@@ -149,6 +173,7 @@ impl Voice {
             wanted: crate::params::defaults(),
             stirred: false,
             config: Config::default(),
+            tailed: false,
             age: 0,
             slide: Slide::default(),
             velocity: (1.0, 1.0),
@@ -157,6 +182,7 @@ impl Voice {
             let_go: 0,
             fading: 0,
             chop: 0.0,
+            middle: Middle::default(),
             now: Moving::default(),
             phase: 0.0,
             click_phase: 0.0,
@@ -168,6 +194,8 @@ impl Voice {
             scream_hz: 0.0,
             tail_cut: Default::default(),
             sub_clip: Clip::default(),
+            #[cfg(test)]
+            work: Work::default(),
         }
     }
 
@@ -176,6 +204,7 @@ impl Voice {
         *self = Self { state: State::Down, note, order, values: *values, wanted: *values, ..Self::new() };
         self.velocity = (velocity.into(), velocity.into());
         self.config = Config::new(values, common.rate * common.ratio as f64);
+        self.tailed = self.config.tail_level > 0.0;
         self.slide.to = f64::from(note.key);
     }
 
@@ -253,6 +282,7 @@ impl Voice {
             self.stirred |= self.values[i] != to;
         }
         self.config = Config::new(&self.values, common.rate * common.ratio as f64);
+        self.tailed |= self.config.tail_level > 0.0;
         // The bell stands still once it has arrived; its own knobs may have moved.
         self.scream_hz = 0.0;
     }
@@ -267,12 +297,14 @@ impl Voice {
         let hz = (440.0 * ((key - 69.0) / 12.0).exp2()).min(0.45 * common.rate);
         let up = |frames: u32, seconds: f64| f64::from(frames) / (seconds * common.rate);
         let mut env = shape::round(t / RISE) * self.level.0 * (1.0 - c.vel_level * (1.0 - self.velocity.0 * self.velocity.0));
+        let mut stays = 1.0;
         if self.state != State::Down {
-            env *= 1.0 - shape::round(up(self.let_go, c.release));
+            stays *= 1.0 - shape::round(up(self.let_go, c.release));
         }
         if self.state == State::Dying {
-            env *= 1.0 - shape::round(up(self.fading, FADE));
+            stays *= 1.0 - shape::round(up(self.fading, FADE));
         }
+        env *= stays;
         let punch = shape::punch(t, c.punch_length);
         let gone = punch * shape::share(c.punch_level);
         let rise = (1.0 - gone) * shape::swell(t, c.swell) * env;
@@ -289,6 +321,8 @@ impl Voice {
             click_hz: c.click_hz * (0.5 + 0.5 * (-t / 0.043).exp()),
             tail: rise * open * c.tail_level,
             sub: rise * c.sub_level,
+            open,
+            lean: if common.cut.whole() { open * stays * self.middle.lean() } else { 0.0 },
             drive: std::array::from_fn(|n| {
                 let less = if n < 2 { 12.0 * c.vel_drive * (1.0 - self.velocity.0) } else { 0.0 };
                 gain(c.stages[n].drive_db - less)
@@ -302,7 +336,10 @@ impl Voice {
         let hz = shape::scream(self.age as f64 / common.rate, s.from, s.to, s.time);
         if hz != self.scream_hz {
             self.scream_hz = hz;
-            self.scream_coefs = Coefs::new(Kind::Bell { q: s.q, db: s.db }, hz, common.rate * common.ratio as f64);
+            // A change of either comes through `look`, which has this worked out again.
+            if s.db > 0.0 && self.tailed {
+                self.scream_coefs = Coefs::new(Kind::Bell { q: s.q, db: s.db }, hz, common.rate * common.ratio as f64);
+            }
         }
     }
 
@@ -329,29 +366,30 @@ impl Voice {
         (self.state != State::Down && past(self.let_go, self.config.release)) || (self.state == State::Dying && past(self.fading, FADE))
     }
 
-    /// Adds the next frames to `main`, and the driven tail alone to `tail` as well. Says how many it had.
-    pub fn render(&mut self, common: &Common, main: &mut [f64], tail: &mut [f64]) -> usize {
+    /// Adds the next frame to `main`, and the driven tail alone to `tail` as well.
+    pub fn render(&mut self, common: &Common, main: &mut [f64], tail: &mut [f64]) {
         if self.age == 0 {
             self.now = self.moving(common);
         }
-        let mut done = 0;
-        for (main, tail) in main.chunks_exact_mut(common.ratio).zip(tail.chunks_exact_mut(common.ratio)) {
-            if self.state == State::Idle {
-                break;
-            }
-            done += 1;
-            self.aim_scream(common);
-            let from = self.now;
-            self.step(common);
-            self.now = self.moving(common);
-            let part = 1.0 / common.ratio as f64;
-            let by = from.map(&self.now, |a, b| (b - a) * part);
-            self.frame(from, &by, part / common.rate, common.cut, main, tail);
-            if self.is_over(common) {
-                self.state = State::Idle;
-            }
+        self.aim_scream(common);
+        let from = self.now;
+        self.step(common);
+        self.now = self.moving(common);
+        let part = 1.0 / common.ratio as f64;
+        let by = from.map(&self.now, |a, b| (b - a) * part);
+        self.frame(from, &by, part / common.rate, common.cut, main, tail);
+        if self.is_over(common) {
+            self.state = State::Idle;
         }
-        done
+    }
+
+    /// What the ceiling made of the last frame. The punch is left as it is.
+    pub fn hear(&mut self, common: &Common, seen: Seen) {
+        let c = &self.config;
+        let start = c.drops.end().max(if c.punch_level > 0.0 { c.punch_length } else { 0.0 });
+        if self.state == State::Down && common.cut.whole() && self.age as f64 > start * common.rate {
+            self.middle.look(seen, self.now.open, self.now.hz / common.rate, self.now.hz);
+        }
     }
 
     /// One frame at the high rate, whose steps are `dt` seconds long.
@@ -361,6 +399,20 @@ impl Voice {
         // The drive that rounds the sub, and how high its wave comes then.
         let round = (c.sub_harmonics > 0.0).then(|| gain(12.0 * c.sub_harmonics)).map(|drive| (drive, drive.tanh()));
         let clicking = (m.click != 0.0 || by.click != 0.0) && cut != Cut::Punch;
+        #[cfg(test)]
+        {
+            let (w, steps, tails) = (&mut self.work, main.len(), self.tailed && cut.reaches(0));
+            let count = |on: bool| if on { steps } else { 0 };
+            w.steps += steps;
+            w.punch += count(punching);
+            w.click += count(clicking);
+            for (n, (sum, stage)) in w.stages.iter_mut().zip(&c.stages).enumerate() {
+                *sum += count(tails && cut.reaches(n) && stage.on);
+            }
+            w.scream += count(tails && cut.reaches(c.scream.before) && c.scream.db > 0.0);
+            w.tail_cut += count(tails && cut.whole());
+            w.rounded_sub += count(cut.whole() && round.is_some());
+        }
         for (main, tail) in main.iter_mut().zip(tail) {
             let (sine, cosine) = (TAU * self.phase).sin_cos();
             self.phase = (self.phase + m.hz * dt).fract();
@@ -372,7 +424,7 @@ impl Voice {
                 sum += m.click * (TAU * self.click_phase).sin();
                 self.click_phase = (self.click_phase + m.click_hz * dt).fract();
             }
-            if cut.reaches(0) {
+            if self.tailed && cut.reaches(0) {
                 let mut x = sine * m.feed;
                 for (n, (stage, s)) in c.stages.iter().zip(&mut self.stages).enumerate() {
                     if !cut.reaches(n) {
@@ -405,7 +457,7 @@ impl Voice {
                 };
                 sum += m.sub * sub;
             }
-            *main += sum;
+            *main += sum + m.lean;
             m = m.map(by, |a, b| a + b);
         }
     }
