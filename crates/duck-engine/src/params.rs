@@ -85,7 +85,7 @@ pub static PARAMS: [Param; COUNT] = [
     param(4, WHEN, "threshold", "Threshold", (-60.0, 0.0, -36.0), DB, "A hit whose first moment stays under this level is not heard."),
     param(5, WHEN, "listen_low", "Listen Low", (20.0, 20_000.0, 40.0), HZ, "The key is heard from this frequency on."),
     param(6, WHEN, "listen_high", "Listen High", (20.0, 20_000.0, 200.0), HZ, "The key is heard up to this frequency."),
-    param(7, WHEN, "wait", "Wait", (20.0, 500.0, 80.0), LOG_MS, "Deaf for this long after a hit."),
+    param(7, WHEN, "wait", "Wait", (20.0, 500.0, 40.0), LOG_MS, "Deaf for this long after a hit."),
     param(8, WHEN, "by_level", "By Level", (0.0, 1.0, 0.0), Shape::Percent, "How much less a soft hit ducks. At 0 % all are the same."),
     param(10, SHAPE, "split_on", "Split On", (0.0, 1.0, 1.0), Shape::Toggle, "Two bands. Off: one, with what the low band is set to."),
     param(11, SHAPE, "split", "Split", (80.0, 500.0, 150.0), HZ, "Where the low band ends and the high band begins."),
@@ -199,7 +199,7 @@ mod tests {
     #[test]
     fn settings_stay_in_range_and_the_end_of_a_depth_is_silence() {
         let s = Settings::default().with(THRESHOLD, -500.0).with(WAIT, f32::NAN).with(EVERY, 1.4).with(HIGH.depth, 6.0);
-        assert_eq!((s.get(THRESHOLD), s.get(WAIT), s.choice(EVERY)), (-60.0, 80.0, 1));
+        assert_eq!((s.get(THRESHOLD), s.get(WAIT), s.choice(EVERY)), (-60.0, 40.0, 1));
         assert!(s.floor(0) == 0.0 && (s.floor(1) - 0.501).abs() < 0.001);
     }
 }
