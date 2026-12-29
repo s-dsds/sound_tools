@@ -5,8 +5,11 @@ use super::{field_at, tag, Live};
 use crate::editor::play::stage::tool_name;
 use crate::editor::{widgets, Ctx};
 use string_engine::look::{NoteShape, POINTS};
-use string_engine::params::{hand, play, Values, HAND, PLAY};
-use string_engine::player::styles::{manner, Grip, Length, Manner, Means};
+use crate::editor::play::styles::{manner, HAND as HAND_SWITCH, STYLE};
+use string_engine::params::{hand, Values, HAND};
+use string_engine::player::styles::{Grip, Length, Manner, Means};
+use string_engine::player::Tool;
+use string_engine::Kind;
 use ui_kit::{Align, Pos, Rect, Text, Ui};
 
 const HARD: usize = HAND.at(hand::HARD);
@@ -34,6 +37,11 @@ fn end(m: &Manner) -> End {
         (.., Length::Chop(_)) => End::Chop,
         _ => End::Key,
     }
+}
+
+/// Where the right hand of the electric bass is chosen.
+pub fn hand_switch(card: Rect) -> Rect {
+    Rect::new(card.right() - 134.0, card.y + 7.0, 122.0, 22.0)
 }
 
 /// The room of the curve in its card, and where it begins.
@@ -103,15 +111,21 @@ fn smooth(levels: &[f32; POINTS]) -> [f32; POINTS] {
 
 /// `shape`: how the note goes, as soon as that is known.
 pub fn frame(ui: &mut Ui, card: Rect, ctx: &mut Ctx, live: &Live, shape: Option<NoteShape>, values: &Values) {
-    let end = end(manner(ctx.kind, values[PLAY.at(play::STYLE)] as u8));
+    let end = end(manner(ctx, values[STYLE] as u8));
     let ctx_text = |ctx: &Ctx| match end {
         End::Chop => format!("chop {}", ctx.value_text(LENGTH)),
         End::Key => format!("let go {}", ctx.value_text(RELEASE)),
         End::Itself => "over by itself".to_owned(),
     };
-    let room = widgets::card(ui, card, "How a note goes", &ctx_text(ctx));
+    // The electric bass has two right hands: they are chosen where the others have what ends the note, which is
+    // written at the handles too.
+    let hands = ctx.kind == Kind::Roots;
+    let room = widgets::card(ui, card, "How a note goes", &if hands { String::new() } else { ctx_text(ctx) });
     let t = ui.theme;
     ctx.hover(ui, card, "One note of this style over time: its lows filled, its highs in front of them. Drag what is round.");
+    if hands {
+        ctx.segments(ui, HAND_SWITCH, hand_switch(card));
+    }
     let (graph, start) = graph(card);
     let floor = graph.bottom();
 
@@ -181,9 +195,11 @@ pub fn frame(ui: &mut Ui, card: Rect, ctx: &mut Ctx, live: &Live, shape: Option<
             ui.p.text(Pos::new((x.2 + apart).max(start + 68.0), line), "let go", lit(on_release));
         }
     }
-    let tool = match manner(ctx.kind, values[PLAY.at(play::STYLE)] as u8).means {
+    let tool = match manner(ctx, values[STYLE] as u8).means {
         Means::Bow => "bite of the bow".to_owned(),
         Means::Knock => "knuckles".to_owned(),
+        Means::Pluck(Tool::Slap) => "bone of the thumb".to_owned(),
+        Means::Pluck(Tool::Pop) => "a finger that pops".to_owned(),
         Means::Pluck(_) => format!("tick of the {}", tool_name(ctx.position(HARD) as f32).to_lowercase().replace("soft ", "")),
     };
     ui.p.text(Pos::new(graph.right(), graph.y + 2.0), &tool, Text { align: Align::Right, ..lit(on_tick) });
@@ -232,6 +248,7 @@ fn level_at(levels: &[f32; POINTS], u: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use string_engine::player::styles::manner;
     use string_engine::Kind;
 
     #[test]

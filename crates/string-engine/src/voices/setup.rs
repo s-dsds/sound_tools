@@ -26,6 +26,8 @@ pub struct Setup {
     pub cable: f32,
     /// A piece of foam under the strings.
     pub mute: f32,
+    /// How much of the frets the pickups hear: only under a hand that slaps.
+    pub clank: f64,
 }
 
 impl Setup {
@@ -63,6 +65,12 @@ impl Setup {
             height: get(&PICKUP, pickup::HEIGHT),
             cable: get(&PICKUP, pickup::CABLE),
             mute: get(&HAND, hand::MUTE),
+            clank: match (kind == Kind::Roots && get(&PLAY, play::HAND) >= 0.5, get(&STRINGS, strings::FRETLESS) >= 0.5) {
+                (false, _) => 0.0,
+                (true, false) => 1.0,
+                // Wood says less than steel.
+                (true, true) => 0.35,
+            },
         }
     }
 }

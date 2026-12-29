@@ -7,7 +7,7 @@ use super::groove::{goes_up, Due};
 use super::left::Holds;
 use super::random::Dice;
 use super::settings::USUAL;
-use super::styles::{self, Grip, Into, Manner, Means};
+use super::styles::{Grip, Into, Manner, Means};
 use super::voicing::{voice, Shape};
 use super::walk::{beat_of, key_of, Ground};
 use super::{cx, Player, LATE, TOGETHER};
@@ -61,7 +61,7 @@ impl Player {
         }
         (self.stroke, self.step) = (None, None);
         let step = &due.step;
-        let (style, manner) = (step.style, *styles::manner(self.kind, step.style));
+        let (style, manner) = (step.style, *self.s.manner(self.kind, step.style));
         let Some(level) = self.level_of(step, &manner) else { return };
         let up = match (step.stroke, manner.stroke) {
             (Stroke::Down, _) | (Stroke::Auto, Stroke::Down) => false,

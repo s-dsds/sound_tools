@@ -21,6 +21,8 @@ const HANDS: [f32; Kind::INSTRUMENTS.len()] = [1.5, 0.02, 0.02, 0.02];
 const UP: [f32; Kind::INSTRUMENTS.len()] = [0.05, 0.0, 0.0, 0.02];
 /// How firmly fingers lie on a dead string.
 const LIE: f64 = 0.88;
+/// A pop pulls no further than this: over the frets a low string would start out of tune.
+const HIGHEST: f32 = 0.36;
 /// Seconds of dying at which a hand that ends a note lies on it with all its weight; half of that if the
 /// note takes 1.4 times as long. With this a note is 60 dB down after about the time asked for.
 const SOFT: f64 = 0.0165;
@@ -169,13 +171,27 @@ impl Voices {
             string.strike(&touch::slap(strike));
             return;
         }
+        if strike.tool == Tool::Slap {
+            string.strike(&touch::thump(strike));
+            if c.hold == Hold::Free {
+                self.lead = s;
+                c.struck = strike.strength;
+            }
+            let blow = touch::clack(strike, s, self.setup.string.growl);
+            self.rigs[c.rig].clack(blow);
+            return;
+        }
         // Up the neck of a bass a finger pulls more, or its notes would be lost.
         let more = if c.hold == Hold::Free { 1.0 + UP[self.kind as usize] * c.fret.max(0.0) } else { 1.0 };
-        let strike = &Strike { strength: (strike.strength * more).min(1.0), ..*strike };
+        let strike = &Strike { strength: (strike.strength * more).min(if strike.tool == Tool::Pop { HIGHEST } else { 1.0 }), ..*strike };
         string.pluck(&touch::pluck(self.kind, strike, 0.12, c.hold != Hold::Free));
         if c.hold == Hold::Free {
             self.lead = s;
             c.struck = strike.strength;
+        }
+        if strike.tool == Tool::Pop {
+            let blow = touch::clack(strike, s, self.setup.string.growl);
+            self.rigs[c.rig].clack(blow);
         }
     }
 

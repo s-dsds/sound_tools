@@ -3,6 +3,7 @@
 //! [`Manner`] says what a style does differently.
 
 use super::action::Tool;
+use super::settings::Settings;
 use crate::kind::{Kind, RIGHT_KEYS, STYLES};
 use crate::patch::{Degree, Part, Stroke};
 
@@ -260,11 +261,67 @@ const ROOTS: [Manner; STYLES] = [
     Manner { strength: 1.2, ending: Ending::Dive { frets: 12.0, after: 0.12, seconds: 0.7 }, with: With::Throw, ..PLAIN },
 ];
 
+/// The strings of an electric bass under a thumb that is thrown and a finger that pops: the same styles by the same
+/// names, played by the other hand.
+const ROOTS_SLAP: [Manner; STYLES] = {
+    // At the end of the neck. A hard touch pops.
+    const THUMB: Manner = Manner { means: Means::Pluck(Tool::Slap), place: -0.3, strength: 0.42, soft: Some(4), ..PLAIN };
+    const DEAD: Manner = Manner { strength: 0.55, grip: Grip::Dead(0.045), ..THUMB };
+    [
+        Manner { hard: Some(5), ..THUMB },
+        Manner { palm: 0.12, ..THUMB },
+        Manner { soft: None, ..DEAD },
+        // The thumb on its way back up catches the string with its nail.
+        Manner { means: Means::Pluck(Tool::Pick), place: -0.15, hardness: 0.2, strength: 0.6, snap: 0.3, soft: Some(4), ..PLAIN },
+        Manner { ghost: true, soft: None, ..DEAD },
+        // Pop.
+        Manner { means: Means::Pluck(Tool::Pop), strength: 0.42, snap: 0.9, length: Length::Chop(1.6), soft: Some(4), ..PLAIN },
+        Manner { soft: None, into: Into::Slide(3.0), ..THUMB },
+        Manner { soft: None, ending: Ending::Fall { frets: 9.0, seconds: 0.35 }, ..THUMB },
+        Manner { soft: None, into: Into::Hammer { frets: 2.0, after: 0.085 }, ..THUMB },
+        Manner { soft: None, strength: 0.6, grip: Grip::Node(12.0), ..THUMB },
+        // The thumb on the note, the pop on its octave.
+        Manner { with: With::Octave, ..THUMB },
+        Manner { soft: None, ending: Ending::Dive { frets: 12.0, after: 0.12, seconds: 0.7 }, with: With::Throw, ..THUMB },
+    ]
+};
+/// The style Pick of Roots with a hard pick.
+static PLASTIC: Manner = Manner { means: Means::Pluck(Tool::Pick), ..ROOTS[PICK as usize] };
+const PICK: u8 = 3;
+static SLAP: [Manner; STYLES] = ROOTS_SLAP;
+static SLAP_RIGHT: [Option<RightKey>; RIGHT_KEYS] = bass(&ROOTS_SLAP, 6);
+
+impl Settings {
+    /// What a style means for the right hand that is chosen.
+    pub fn manner(&self, kind: Kind, style: u8) -> &'static Manner {
+        by_hand(kind, style, self.slap, self.plastic)
+    }
+
+    /// What a style becomes under a touch: softer than the first of `borders`, or harder than the second.
+    pub fn touched(&self, kind: Kind, style: u8, velocity: f32) -> u8 {
+        turned(self.manner(kind, style), style, velocity, self.borders)
+    }
+
+    /// As [`right`], for the hand that is chosen.
+    pub fn right_key(&self, kind: Kind, i: u8) -> Option<&'static RightKey> {
+        if self.slap { SLAP_RIGHT[usize::from(i).min(RIGHT_KEYS - 1)].as_ref() } else { right(kind, i) }
+    }
+}
+
 /// The styles of an instrument, in the order of [`Kind::styles`].
 pub static MANNERS: [[Manner; STYLES]; Kind::INSTRUMENTS.len()] = [UPRIGHT, OFFBEAT, WACKA, ROOTS];
 
 pub fn manner(kind: Kind, style: u8) -> &'static Manner {
     &MANNERS[kind as usize][(style as usize).min(STYLES - 1)]
+}
+
+/// The same for the right hand that is chosen on Roots: one that slaps, or one that holds a hard pick.
+pub fn by_hand(kind: Kind, style: u8, slap: bool, plastic: bool) -> &'static Manner {
+    match (kind, style) {
+        (Kind::Roots, _) if slap => &SLAP[usize::from(style).min(STYLES - 1)],
+        (Kind::Roots, PICK) if plastic => &PLASTIC,
+        _ => manner(kind, style),
+    }
 }
 
 /// The dead note of an instrument.
@@ -277,7 +334,10 @@ pub const fn ghost(kind: Kind) -> u8 {
 
 /// What a style becomes under a touch: softer than the first of `borders`, or harder than the second.
 pub fn touched(kind: Kind, style: u8, velocity: f32, borders: (f32, f32)) -> u8 {
-    let m = manner(kind, style);
+    turned(manner(kind, style), style, velocity, borders)
+}
+
+fn turned(m: &Manner, style: u8, velocity: f32, borders: (f32, f32)) -> u8 {
     match velocity {
         v if v < borders.0 => m.soft.unwrap_or(style),
         v if v > borders.1 => m.hard.unwrap_or(style),
@@ -426,6 +486,35 @@ mod tests {
         assert_eq!(name(Kind::Upright, "bow", 0.1), "bow");
         // At the ends of the two knobs nothing is a ghost, or an accent.
         assert_eq!([0.0, 1.0].map(|v| touched(Kind::Upright, 0, v, (0.0, 1.0))), [0, 0]);
+    }
+
+    #[test]
+    fn the_hand_that_slaps_knows_the_same_styles() {
+        let slapped = |i: usize| by_hand(Kind::Roots, i as u8, true, false);
+        for (i, style) in Kind::Roots.styles().iter().enumerate() {
+            let (m, own) = (slapped(i), manner(Kind::Roots, i as u8));
+            assert_eq!((m.into, m.ending, m.with, m.ghost), (own.into, own.ending, own.with, own.ghost), "{}", style.key);
+            assert_eq!(matches!(m.grip, Grip::Dead(_)), matches!(style.key, "ghost" | "mute"), "{}", style.key);
+            assert_eq!(matches!(m.grip, Grip::Node(_)), style.key == "harmonic");
+            assert_eq!(matches!(m.length, Length::Chop(_)), style.key == "stop");
+            let tool = match style.key {
+                "pick" => Tool::Pick,
+                "stop" => Tool::Pop,
+                _ => Tool::Slap,
+            };
+            assert_eq!(m.means, Means::Pluck(tool), "{}", style.key);
+            for other in [m.soft, m.hard].into_iter().flatten() {
+                assert!(!slapped(other.into()).soft.is_some_and(|s| slapped(s.into()).soft.is_some()), "{}", style.key);
+            }
+        }
+        // On nothing else, and only the one style for a hard pick.
+        for kind in Kind::INSTRUMENTS {
+            for i in 0..STYLES as u8 {
+                assert_eq!(by_hand(kind, i, true, true) == manner(kind, i), kind != Kind::Roots, "{kind:?} {i}");
+                assert_eq!(by_hand(kind, i, false, true) == manner(kind, i), (kind, i) != (Kind::Roots, PICK), "{kind:?} {i}");
+            }
+        }
+        assert_eq!(Kind::Roots.styles()[usize::from(PICK)].key, "pick");
     }
 
     #[test]
