@@ -1,6 +1,7 @@
 //! `pattern_edit`: changes to what is in a pattern already, without writing it again.
 
 use super::args::{change, changes, Args, Done};
+use super::feel::{self, Dice, Ground};
 use super::patterns::select_all;
 use crate::text::find::{self, pattern_name};
 use crate::text::grid::{self, View};
@@ -14,8 +15,10 @@ use hum_song::{Column, Note, NoteCell, Pattern, PatternId, Song, MAX_ROWS, TOP_K
 use serde_json::{json, Value};
 use std::ops::Range;
 
-const OPS: [&str; 12] =
-    ["transpose", "volume", "ramp", "humanize", "swing", "shift", "reverse", "stretch", "clear", "copy", "swap_instrument", "repeat"];
+const OPS: [&str; 15] = [
+    "transpose", "volume", "ramp", "phrase", "feel", "spread", "humanize", "swing", "shift", "reverse", "stretch", "clear", "copy",
+    "swap_instrument", "repeat",
+];
 
 pub fn tool() -> Tool {
     Tool {
@@ -27,6 +30,10 @@ pub fn tool() -> Tool {
                       swing amount=58 step=1 (the off-beat steps come at 58% of the pair; 50 is straight, 66 a triplet) | shift amount=2 (rows later, \
                       round the end; -2 earlier) | reverse | stretch amount=2 (twice as slow; 0.5 twice as fast) | repeat (the rows given fill all \
                       that follows them) | clear | copy to_pattern=B to_row=20 | swap_instrument from=01 to=02.\n\
+                      Notes as a player plays them: feel amount=Pocket (when and how hard each sixteenth comes, early or late; also Straight, Laid Back, \
+                      Evening, Upstroke, Shuffle Light) push=-4 (ms, all of it earlier) loose=2.5 drift=3 | spread amount=12 (ms from the first \
+                      to the last note of a chord) direction=up | phrase amount=70-110% (volumes swell to the middle of the rows and fall back). \
+                      Order: swing, spread, feel, phrase, each once. guide topic=pattern has more.\n\
                       Example: pattern=Beat op=humanize columns=[\"Hats\"] amount=12 delay=16."
             .into(),
         schema: changes(
@@ -38,7 +45,13 @@ pub fn tool() -> Tool {
                 "amount": {"type": "string", "description": "How much, as the op says"},
                 "delay": {"type": "integer", "minimum": 0, "maximum": 255, "description": "humanize: at most so late, in 256ths of a row"},
                 "step": {"type": "integer", "minimum": 1, "maximum": 64, "default": 1, "description": "swing: rows in a step; 1 swings sixteenths at 4 rows in a beat, 2 eighths"},
-                "seed": {"type": "integer", "description": "humanize: another number, other chances"},
+                "seed": {"type": "integer", "description": "humanize, feel, spread: another number, other chances. feel: columns and patterns with the same one drift together"},
+                "depth": {"type": "string", "description": "feel: how much of the template, 0 to 100% (100)"},
+                "push": {"type": "number", "description": "feel: all notes later by so many ms, -30 (earlier) to 40 (0)"},
+                "loose": {"type": "number", "description": "feel: each note by itself, ms, 0 to 12 (2.5)"},
+                "drift": {"type": "number", "description": "feel: slowly to and fro, ms, 0 to 10 (3)"},
+                "accent": {"type": "string", "description": "feel: how much of the template's force, 0 to 100% (60); 0 leaves the volumes alone"},
+                "direction": {"type": "string", "enum": ["up", "down", "alternate"], "default": "up", "description": "spread: up begins with the lowest note"},
                 "to_pattern": {"type": "string", "description": "copy: into this pattern, which may be the same"},
                 "to_row": {"type": "string", "description": "copy: from this row on, in hex"},
                 "from": {"type": "string", "description": "swap_instrument: this instrument, two hex digits"},
@@ -82,20 +95,6 @@ fn rearrange(pattern: &mut Pattern, places: &[At], rows: &Range<u32>, from_row: 
 
 const FULL: u8 = 0x7F;
 
-/// Numbers that look like chance but are the same for the same seed.
-struct Dice(u64);
-
-impl Dice {
-    /// 0 to 1.
-    fn roll(&mut self) -> f64 {
-        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut x = self.0;
-        x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        ((x ^ (x >> 31)) >> 11) as f64 / (1u64 << 53) as f64
-    }
-}
-
 fn percent(text: &str) -> Option<f64> {
     parse_number(text.trim().trim_end_matches('%'))
 }
@@ -115,10 +114,13 @@ impl Edit<'_> {
     }
 
     /// Does the work. Answers what it came to, in a few words.
-    fn work(&self, pattern: &mut Pattern, places: &[At], rows: &Range<u32>) -> Result<String, String> {
+    fn work(&self, ground: &Ground, pattern: &mut Pattern, places: &[At], rows: &Range<u32>) -> Result<String, String> {
         let mut touched = 0;
         let length = rows.len();
         match self.op {
+            "feel" => feel::feel(self.args, self.amount.as_deref(), ground, pattern, places, rows),
+            "spread" => feel::spread(self.args, self.amount.as_deref(), ground, pattern, places, rows),
+            "phrase" => feel::phrase(self.amount.as_deref(), pattern, places, rows),
             "transpose" => {
                 let by = self.number(-120.0, 120.0, "+12")?;
                 let mut lost = None;
@@ -284,7 +286,10 @@ fn copy(song: &mut Song, args: &Args, id: PatternId, places: &[At], rows: &Range
 }
 
 fn run(ws: &mut Workspace, value: &Value) -> Result<Reply, String> {
-    let names = ["pattern", "op", "columns", "rows", "amount", "delay", "step", "seed", "to_pattern", "to_row", "from", "to"];
+    let names = [
+        "pattern", "op", "columns", "rows", "amount", "delay", "step", "seed", "depth", "push", "loose", "drift", "accent", "direction",
+        "to_pattern", "to_row", "from", "to",
+    ];
     let args = Args::new(value, &names)?;
     let name = args.need("pattern", "Beat")?;
     args.need("op", "transpose")?;
@@ -303,6 +308,7 @@ fn run(ws: &mut Workspace, value: &Value) -> Result<Reply, String> {
             let (shown, places, what) = if edit.op == "copy" {
                 copy(song, &args, id, &places, &rows)?
             } else {
+                let ground = Ground::of(song, id, &places);
                 let what = song.edit_pattern(id, |pattern| {
                     let mut rows = rows.clone();
                     // The whole pattern gets longer or shorter with what is in it.
@@ -312,7 +318,7 @@ fn run(ws: &mut Workspace, value: &Value) -> Result<Reply, String> {
                         pattern.resize(new as u32)?;
                         rows = 0..new as u32;
                     }
-                    let what = edit.work(pattern, &places, &rows);
+                    let what = edit.work(&ground, pattern, &places, &rows);
                     if by < 1.0 {
                         pattern.resize(new as u32)?;
                     }

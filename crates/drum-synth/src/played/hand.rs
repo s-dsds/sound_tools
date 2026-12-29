@@ -61,6 +61,7 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
         shell: &[(430.0, 0.05, 0.6), (760.0, 0.04, 0.5), (1240.0, 0.03, 0.4)],
         air: (v[AIR] > 0.01).then(|| (82.0 * (11.0 / inches).powf(0.6) * pitch.sqrt(), 0.32, mix(0.0, 1.0, v[AIR]))),
         brush: false,
+        stands: rig.stay.is_some(),
     };
     let play = Playing {
         hitter,
