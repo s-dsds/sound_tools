@@ -5,7 +5,7 @@
 //! what still rings that would be a jump. So for two milliseconds the old bank goes on beside the new one, heard
 //! with the difference of the two, and fades: at the first frame everything old is heard just as before.
 
-use super::bank::{Bank, Heard, GROUPS};
+use super::bank::{Bank, Heard};
 use super::lanes::{LANES, V};
 use super::{Rig, Stay};
 use crate::dsp::BLOCK;
@@ -22,7 +22,7 @@ impl Bank {
         for (j, group) in old.groups.iter().enumerate() {
             let to = usize::from(old.order[j]);
             if to < used {
-                (self.groups[to].re, self.groups[to].im) = (group.re, group.im);
+                (self.groups[to].re, self.groups[to].im, self.groups[to].dice) = (group.re, group.im, group.dice);
                 let from = j * LANES..(j + 1) * LANES;
                 self.astray[to * LANES..(to + 1) * LANES].copy_from_slice(&old.astray[from]);
             }
@@ -102,6 +102,7 @@ impl Twin {
         let rig = &mut self.rigs[1 - self.at];
         rig.bank.clear();
         rig.stay = Some(stay);
+        (rig.loud, rig.given) = (0.0, 0.0);
         self.leaving = 0;
         rig
     }
@@ -126,12 +127,18 @@ impl Twin {
         }
         let old = &mut self.rigs[1 - self.at];
         let mut more = Heard::SILENT;
-        old.bank.run(0..GROUPS, None, 0, n, &mut more);
+        let used = 0..old.bank.used();
+        old.bank.run(used, None, 0, n, &mut more);
         for i in 0..n.min(BLOCK) {
             let g = self.leaving as f32 / self.over as f32;
             heard.add(i, [more.near[i] * g, more.left[i] * g, more.right[i] * g]);
             self.leaving = self.leaving.saturating_sub(1);
         }
+    }
+
+    /// See [`Rig::keeps`].
+    pub fn keep(&mut self, on: bool) {
+        self.rigs.iter_mut().for_each(|r| r.keeps = on);
     }
 
     /// Nothing rings any more.

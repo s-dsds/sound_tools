@@ -149,6 +149,12 @@ impl Kit {
         sound
     }
 
+    /// What a rim shot has of the hoop: a good deal more than the hardest backbeat of the kit, but not so much that its
+    /// click alone says how loud the kit can be.
+    pub fn rim_shot(&self) -> f32 {
+        (0.18 + 1.25 * self.rim).min(0.36)
+    }
+
     /// dB by which a stroke of this force is brighter than its modes make it.
     pub fn bright(velocity: f32) -> f32 {
         9.0 * (velocity - 0.15).max(0.0) + 4.0 * smooth(0.1, 0.7, velocity)

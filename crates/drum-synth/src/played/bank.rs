@@ -32,7 +32,7 @@ pub struct Mode {
 }
 
 #[derive(Clone, Copy, Default)]
-pub(super) struct Group {
+pub struct Group {
     pub(super) re: V,
     pub(super) im: V,
     /// The turn and the loss of one frame.
@@ -47,9 +47,32 @@ pub(super) struct Group {
     pub(super) near: V,
     pub(super) left: V,
     pub(super) right: V,
+    /// Of its own for a drum that stays, so that it wanders the same way whoever sleeps beside it.
+    pub(super) dice: [u32; LANES],
     /// State to slope at the lane's place, and a kick there to speed: see [`super::stretch::Stretch`].
     pub(super) slope: V,
     pub(super) kick: V,
+}
+
+impl Group {
+    fn gain(&self, l: usize) -> f32 {
+        self.near.0[l].abs().max(self.left.0[l].abs()).max(self.right.0[l].abs())
+    }
+
+    fn power(&self, l: usize) -> f32 {
+        self.re.0[l] * self.re.0[l] + self.im.0[l] * self.im.0[l]
+    }
+
+    /// The loudest it can get in any microphone.
+    pub fn loud(&self) -> f32 {
+        (0..LANES).map(|l| self.power(l).sqrt() * self.gain(l)).sum()
+    }
+
+    /// The sum of the squares of all that will be heard of it if it is left alone, with the loss factors `r` and `keep`
+    /// on top of them.
+    pub fn to_give(&self, r: &[f32], keep: f32) -> f32 {
+        (0..LANES).zip(r).map(|(l, r)| 0.25 * self.power(l) * self.gain(l).powi(2) / (1.0 - r * keep).max(1e-7)).sum()
+    }
 }
 
 /// What the three microphones get, frame by frame.
@@ -122,6 +145,9 @@ impl Bank {
         self.stray.fill(0.0);
         self.astray.fill(0.0);
         self.dice = std::array::from_fn(|l| crate::dsp::hash(l as u32 + 1));
+        for (j, g) in self.groups.iter_mut().enumerate() {
+            g.dice = std::array::from_fn(|l| crate::dsp::hash((8 * j + l) as u32 + 101));
+        }
         self.quarter = 0;
         self.order = std::array::from_fn(|j| j as u8);
         self.len = 0;
@@ -189,22 +215,33 @@ impl Bank {
 
     /// The same while something takes all but `keep` of every mode's swing per frame.
     pub fn wander_held(&mut self, groups: Range<usize>, keep: f32) {
+        self.wander_by(groups, keep, false);
+    }
+
+    /// The same with dice of each group's own.
+    pub fn wander_own(&mut self, groups: Range<usize>, keep: f32) {
+        self.wander_by(groups, keep, true);
+    }
+
+    fn wander_by(&mut self, groups: Range<usize>, keep: f32, own: bool) {
         // New ground within some hundredths of a second.
         let old = (-4.0 * BLOCK as f64 * self.dt / 0.01).exp() as f32;
         let new = (1.0 - old * old).sqrt() * 1.7 / 2_147_483_648.0;
         self.quarter = (self.quarter + 1) % 4;
-        for j in groups.filter(|j| j % 4 == self.quarter) {
+        for j in groups.filter(|j| if own { self.order[*j] as usize % 4 == self.quarter } else { j % 4 == self.quarter }) {
             let at = j * LANES;
             let (w, r) = (&self.w[at..at + LANES], &self.r[at..at + LANES]);
             let (stray, astray) = (&self.stray[at..at + LANES], &mut self.astray[at..at + LANES]);
             let g = &mut self.groups[j];
+            let mut dice = if own { g.dice } else { self.dice };
             for l in 0..LANES {
-                self.dice[l] = self.dice[l].wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-                astray[l] = astray[l] * old + stray[l] * new * self.dice[l] as i32 as f32;
+                dice[l] = dice[l].wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                astray[l] = astray[l] * old + stray[l] * new * dice[l] as i32 as f32;
                 let (s, c) = sin_cos((w[l] + astray[l]).clamp(0.0, 3.0));
                 g.cr.0[l] = r[l] * keep * c;
                 g.ci.0[l] = r[l] * keep * s;
             }
+            if own { g.dice = dice } else { self.dice = dice }
         }
     }
 
@@ -414,15 +451,13 @@ impl Bank {
         0.25 * a.sum()
     }
 
-    /// Leaves out of `groups` those that nobody hears any more: they change places with the last ones
-    /// still sounding. Only for modes that nothing pushes any longer.
-    pub fn shed(&mut self, groups: &mut Range<usize>) {
+    /// Leaves out of `groups` those for which `done` says so, given the loss factors of their modes: they change places
+    /// with the last ones still sounding. Only for modes that nothing pushes any longer.
+    pub fn shed(&mut self, groups: &mut Range<usize>, done: impl Fn(&Group, &[f32]) -> bool) {
         let last = groups.end == self.used();
         let mut j = groups.start;
         while j < groups.end {
-            let g = &self.groups[j];
-            let loud = |l: usize| (g.re.0[l] * g.re.0[l] + g.im.0[l] * g.im.0[l]).sqrt() * g.near.0[l].abs().max(g.left.0[l].abs()).max(g.right.0[l].abs());
-            if (0..LANES).map(loud).sum::<f32>() > 2.0e-6 {
+            if !done(&self.groups[j], &self.r[j * LANES..(j + 1) * LANES]) {
                 j += 1;
                 continue;
             }
@@ -440,6 +475,16 @@ impl Bank {
         if last {
             self.len = groups.end * LANES;
         }
+    }
+
+    /// Has all groups of `whole` worked out again, after [`Bank::shed`]; those it took away start still.
+    pub fn rouse(&mut self, whole: &Range<usize>) {
+        self.len = self.len.max(whole.end * LANES);
+    }
+
+    /// The loudest any of these groups can get by a unit of push through the second input, lane by lane alike.
+    pub fn taps_reach(&self, groups: Range<usize>) -> f32 {
+        self.groups[groups].iter().map(|g| (0..LANES).map(|l| g.tap.0[l].abs() * g.gain(l)).sum::<f32>()).fold(0.0, f32::max)
     }
 
     /// The farthest each of the eight places can still swing out.

@@ -108,12 +108,17 @@ pub fn start(rig: &mut Rig, v: &[f32; SOUND_PARAMS], strike: &Strike, rng: &mut 
     let loose = v[SIZZLE];
     // How far the edges are from even, until they are pressed so hard that they give in.
     let ragged = (0.00018 * (0.15 + loose)) * if foot { 0.5 } else if stands { 1.0 } else { (open / 0.3).min(1.0) };
-    let uneven: Lanes = std::array::from_fn(|l| ragged * Rng::new(hash(which ^ l as u32)).unit());
+    let mut uneven: Lanes = std::array::from_fn(|l| ragged * Rng::new(hash(which ^ l as u32)).unit());
+    if foot && stands {
+        // How loud a clap is hangs on which places meet first. Drawn, that is a matter of luck between pairs that
+        // differ by a hair in weight; spread out evenly it is the foot that counts.
+        uneven = std::array::from_fn(|l| ragged * (((5 * l + 2) % LANES) as f32 + 0.5) / LANES as f32);
+    }
     // From pressed together with some newtons, over just touching, to a few millimetres apart.
     let gap = gap_of(open);
     let kick = speed(strike, 1.0);
     let foot_moves = match with {
-        1 => Foot { gap: 0.0012, to: -0.7 * ragged - 1.0e-5, back: 0.0, speed: 0.9 * kick, stay: 1e9, up: 0.0 },
+        1 => Foot { gap: 0.0012, to: -0.7 * ragged - 1.0e-5, back: 0.0, speed: if stands { 1.53 } else { 0.9 } * kick, stay: 1e9, up: 0.0 },
         2 => Foot { gap: 0.0012, to: -0.6 * ragged * (0.4 + 0.6 * kick), back: 0.006, speed: 1.1 * kick, stay: 0.012, up: 0.0 },
         _ => Foot { gap, to: gap, back: gap, speed: 1.0, stay: 1e9, up: 0.0 },
     };
@@ -198,12 +203,18 @@ impl Hat {
     }
 
     /// From now on the foot goes to `open`, closing and opening at these speeds (metres per second).
-    pub fn foot(&mut self, rig: &Rig, open: f32, closing: f32, opening: f32) {
+    pub fn foot(&mut self, rig: &mut Rig, open: f32, closing: f32, opening: f32) {
         let f = &mut self.foot;
         (f.to, f.speed, f.up, f.stay) = (gap_of(open), closing, opening, 1e9);
-        if f.to != f.gap && !self.touching {
-            self.touching = true;
+        if f.to == f.gap {
+            return;
+        }
+        if self.all != self.whole {
             self.all = self.whole.clone();
+            rig.bank.rouse(&self.all);
+        }
+        if !self.touching {
+            self.touching = true;
             let at = rig.bank.taps_ahead(self.all.clone());
             for l in 0..LANES {
                 self.deep[l] = at[l] - f.gap - self.uneven[l] * self.even.unwrap_or(1.0);
@@ -220,6 +231,11 @@ impl Hat {
             (self.foot, self.even) = (old.foot, old.even);
         }
         (self.deep, self.rest) = (old.deep, old.rest);
+        if claps {
+            // It took its push off the edges when it came up. Left on them it would throw them apart, however softly
+            // the foot comes down.
+            self.rest = [0.0; LANES];
+        }
         if claps || !old.touching {
             let at = rig.bank.taps_ahead(self.all.clone());
             for l in 0..LANES {
@@ -276,7 +292,7 @@ impl Hat {
 
     pub fn control(&mut self, rig: &mut Rig) -> f32 {
         if self.stands {
-            rig.bank.wander_held(self.all.clone(), (-self.held() * self.dt).exp());
+            rig.bank.wander_own(self.all.clone(), (-self.held() * self.dt).exp());
         } else {
             rig.bank.wander(self.all.clone());
         }
@@ -291,8 +307,13 @@ impl Hat {
             let swing = rig.bank.taps_swing(self.all.clone());
             self.touching = (0..LANES).any(|l| self.foot.gap + self.uneven[l] < 1.2 * swing[l]) || self.foot.gap <= 0.0;
         }
+        // As long as the two touch, each mode is part of how they give way: a pair that is pressed keeps them all.
         if !self.touching && self.blow.is_none() {
-            rig.bank.shed(&mut self.all);
+            let keep = if self.stands { (-self.held() * self.dt).exp() } else { 1.0 };
+            rig.shed(&mut self.all, keep);
+        }
+        if self.stands {
+            return if rig.heard(level) { level } else { 0.0 };
         }
         if rig.mics.rings_on(level > SILENCE) {
             level.max(1e-4)

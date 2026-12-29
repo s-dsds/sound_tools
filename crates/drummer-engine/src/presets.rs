@@ -19,7 +19,7 @@ const KITS: [(&str, &str, Settings); 5] = [
             ("hats_weight", 0.35), ("hats_tone", 0.55), ("hats_damping", 0.45),
             ("crash_size", 16.0), ("crash_tone", 0.55), ("ride_size", 20.0), ("ride_weight", 0.55), ("cymbals_damping", 0.35),
             ("tip", 0.5), ("mic_close", 0.0), ("mic_over", -7.0), ("mic_room", -22.0), ("room_size", 0.1),
-            ("room_decay", 0.25), ("buzz", 0.4), ("volume", -4.0),
+            ("room_decay", 0.25), ("buzz", 0.4), ("volume", -5.0),
         ],
     ),
     (
@@ -34,7 +34,7 @@ const KITS: [(&str, &str, Settings); 5] = [
             ("hats_weight", 0.5), ("hats_tone", 0.65),
             ("crash_size", 15.0), ("crash_tone", 0.75), ("ride_weight", 0.7), ("ride_tone", 0.6),
             ("tip", 0.6), ("mic_close", -2.0), ("mic_over", -3.0), ("mic_room", -12.0), ("room_size", 0.3),
-            ("room_decay", 0.45), ("volume", -5.0),
+            ("room_decay", 0.45), ("volume", -8.5),
         ],
     ),
     (
@@ -50,7 +50,7 @@ const KITS: [(&str, &str, Settings); 5] = [
             ("hats_tone", 0.75), ("hats_weight", 0.45), ("crash_size", 17.0), ("crash_weight", 0.4), ("crash_tone", 0.75),
             ("cymbals_damping", 0.1),
             ("tip", 0.55), ("mic_close", 0.0), ("mic_over", -5.0), ("mic_room", -10.0), ("room_size", 0.5),
-            ("room_decay", 0.7), ("volume", -4.0),
+            ("room_decay", 0.7), ("volume", -13.0),
         ],
     ),
     (
@@ -62,7 +62,7 @@ const KITS: [(&str, &str, Settings); 5] = [
             ("snare_depth", 6.5), ("snare_tune", 1.0), ("snare_damping", 0.1), ("snare_ring", 0.9),
             ("toms_damping", 0.1), ("toms_ring", 1.6), ("toms_bottom", 0.8), ("hats_tone", 0.6), ("crash_tone", 0.6),
             ("ride_size", 21.0), ("cymbals_damping", 0.1),
-            ("mic_close", -6.0), ("mic_over", 0.0), ("mic_room", -6.0), ("room_size", 0.5), ("room_decay", 0.8), ("volume", -4.0),
+            ("mic_close", -6.0), ("mic_over", 0.0), ("mic_room", -6.0), ("room_size", 0.5), ("room_decay", 0.8), ("volume", -8.5),
         ],
     ),
     (
@@ -77,7 +77,7 @@ const KITS: [(&str, &str, Settings); 5] = [
             ("hats_tone", 0.4),
             ("crash_weight", 0.25), ("crash_tone", 0.45), ("ride_size", 21.0), ("ride_weight", 0.4), ("ride_tone", 0.4),
             ("cymbals_damping", 0.1), ("cymbals_air", 2.0),
-            ("tip", 0.2), ("mic_close", -8.0), ("mic_over", 0.0), ("mic_room", -9.0), ("room_size", 0.5), ("room_decay", 0.8),
+            ("tip", 0.2), ("mic_close", -8.0), ("mic_over", 0.0), ("mic_room", -9.0), ("room_size", 0.5), ("room_decay", 0.8), ("volume", -6.0),
         ],
     ),
 ];

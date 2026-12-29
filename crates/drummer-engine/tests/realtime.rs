@@ -116,19 +116,38 @@ fn a_busy_part_keeps_the_number_of_ringing_modes_down() {
         (sum / n, top)
     };
     let simple = most(&groove());
-    let mut busy = groove();
-    for i in 0..16 {
-        let t = f64::from(i) * 0.2885;
-        busy.push((t, Do::Hit(Act::Ride, 0.7)));
-        busy.push((t + 0.144, Do::Hit(Act::Tom(i as u8 % 4), 0.7)));
-        if i % 8 == 0 {
-            busy.push((t, Do::Hit(Act::Crash(i as u8 / 8), 0.9)));
+    let busy = most(&busy());
+    println!("kick, snare and hats: {} modes on average, {} at most; busy {} and {}", simple.0, simple.1, busy.0, busy.1);
+    assert!(simple.0 < 440 && busy.0 < 1100 && busy.1 < 1420);
+}
+
+#[test]
+fn modes_that_sleep_are_missed_by_nobody() {
+    // One stroke on a kit at rest: in a groove the wires and the hats are chaotic, and one bit more in the force of a
+    // stroke changes more than all that sleeps.
+    let strokes = [(Act::Kick, 1.0), (Act::Snare, 0.9), (Act::Snare, 0.25), (Act::Tom(3), 0.6), (Act::Hat, 0.7), (Act::HatOpen, 0.8), (Act::HatFoot, 0.6), (Act::Crash(0), 1.0), (Act::Ride, 0.7)];
+    for name in ["Dry Funk", "Open Room"] {
+        for (act, velocity) in strokes {
+            let run = |awake: bool| {
+                // Without what one drum does to the wires of another.
+                let mut e = engine(&kit(name).with("buzz", 0.0), SR);
+                e.keep_awake(awake);
+                e.note_on(note(act), velocity);
+                let mut out = Heard(vec![[vec![], vec![]]; 7]);
+                let mut sum = 0;
+                for _ in 0..(1.5 * SR / 256.0) as usize {
+                    go_on(&mut e, 256, 256, &mut out);
+                    sum += e.modes();
+                }
+                (sum, out.mono(0))
+            };
+            let ((some, x), (all, whole)) = (run(false), run(true));
+            let power = |x: &mut dyn Iterator<Item = f32>| x.map(|v| f64::from(v).powi(2)).sum::<f64>();
+            let off = 10.0 * (power(&mut x.iter().zip(&whole).map(|(a, b)| a - b)) / power(&mut whole.iter().copied())).max(1e-30).log10();
+            println!("{name}, {act:?} {velocity}: {:.0} % of the modes, {off:.0} dB of difference", 100.0 * some as f64 / all as f64);
+            assert!(off < -79.0 && some <= all, "{name}, {act:?} {velocity}: {off:.1} dB, {some} of {all}");
         }
     }
-    busy.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let busy = most(&busy);
-    println!("kick, snare and hats: {} modes on average, {} at most; busy {} and {}", simple.0, simple.1, busy.0, busy.1);
-    assert!(simple.0 < 800 && busy.0 < 2000 && busy.1 < 2600);
 }
 
 #[test]

@@ -2,7 +2,7 @@
 
 mod common;
 use common::*;
-use drum_synth::analysis::peak;
+use drum_synth::analysis::{loudness, peak};
 use drummer_engine::keys::Act;
 use drummer_engine::params as p;
 
@@ -95,8 +95,92 @@ fn the_foot_closes_open_hats_with_a_chick() {
         let (chick, over) = (db(of(&clap, 0.0) / of(&open, 0.0)), db(of(&shut, 0.25) / of(&open, 0.25)));
         println!("{name}: down {fall:.1} dB, the chick {chick:.1} dB under the stroke, {over:.1} dB over what rang");
         assert!(fall > 40.0, "{name}");
-        assert!(chick > -20.0 && over > -3.0, "{name}");
+        assert!(over > -3.0, "{name}");
     }
+}
+
+/// Peak of the main mix, both sides, from `from` seconds on.
+fn top(h: &Heard, from: f64) -> f64 {
+    h.0[0].iter().flat_map(|x| &x[(from * SR) as usize..]).fold(1e-9f64, |m, v| m.max(f64::from(v.abs()))).log10() * 20.0
+}
+
+#[test]
+fn a_chick_at_a_usual_speed_lies_a_little_under_an_open_stroke() {
+    let mut wrong = vec![];
+    for name in ALL {
+        let of = |act: Act, velocity: f32| {
+            let one = |seed: i32| play(&kit(name).with("bleed", 0.0).with("seed", seed as f32), 0.1, &[(0.0, Do::Hit(act, velocity))]).mono(3);
+            db((1..=6).map(|seed| energy(span(&one(seed), 0.0, 0.03), 300.0, 20_000.0)).sum::<f32>() / 6.0)
+        };
+        let under = of(Act::HatOpen, 0.8) - of(Act::HatFoot, 0.6);
+        println!("{name}: {under:.1} dB under");
+        if !(6.0..=10.0).contains(&under) {
+            wrong.push(format!("{name}: {under:.1}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+#[test]
+fn a_chick_follows_its_velocity_whatever_the_foot_did_before() {
+    let mut wrong = vec![];
+    for name in ALL {
+        let snare = top(&play(&kit(name), 0.3, &[(0.0, Do::Hit(Act::Snare, 0.9))]), 0.0);
+        for before in [None, Some(Act::HatFoot), Some(Act::Hat), Some(Act::HatOpen)] {
+            let at = |velocity: f32| {
+                // The second one of two, on a pair that is still pressed together from the first.
+                let one = |seed: i32| {
+                    let first = before.map(|b| (0.0, Do::Hit(b, 0.6)));
+                    let hits: Vec<_> = first.into_iter().chain([(0.6, Do::Hit(Act::HatFoot, velocity))]).collect();
+                    top(&play(&kit(name).with("seed", seed as f32), 0.7, &hits), 0.6)
+                };
+                (1..=4).map(one).sum::<f64>() / 4.0
+            };
+            let all = [0.1, 0.2, 0.35, 0.5, 0.7, 0.9].map(at);
+            println!("{name} after {before:?}: {all:.1?}, a backbeat {snare:.1}");
+            let falls = all.windows(2).any(|w| w[1] < w[0] - 1.0 || w[1] > w[0] + 12.0);
+            if falls || all[5] - all[0] < 12.0 || all[5] > snare - 1.0 {
+                wrong.push(format!("{name} after {before:?}: {all:.1?}, a backbeat {snare:.1}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn no_kit_passes_the_ceiling_by_itself() {
+    let mut wrong = vec![];
+    for name in ALL {
+        let acts = [
+            Act::Kick, Act::CrossStick, Act::Snare, Act::Flam, Act::RimShot, Act::Buzz, Act::Tom(0), Act::Tom(1), Act::Tom(2), Act::Tom(3), Act::Hat,
+            Act::HatHalf, Act::HatOpen, Act::HatFoot, Act::HatSplash, Act::Crash(0), Act::Crash(1), Act::Ride, Act::RideBell, Act::RideEdge, Act::Splash,
+        ];
+        let one = |act: Act, seed: i32| top(&play(&kit(name).with("seed", seed as f32), 0.15, &[(0.0, Do::Hit(act, 1.0))]), 0.0);
+        let (most, what) = acts.map(|a| ((1..=6).map(|s| one(a, s)).fold(f64::MIN, f64::max), a)).into_iter().fold((f64::MIN, Act::Kick), |m, x| if x.0 > m.0 { x } else { m });
+        // Everything at full force, and what falls together falls together.
+        let beat = 60.0 / 120.0;
+        let mut hits = vec![];
+        for i in 0..16 {
+            let t = f64::from(i) * 0.5 * beat;
+            if i % 8 == 0 {
+                hits.push((t, Do::Hit(Act::Crash((i / 8) as u8), 1.0)));
+            }
+            if i % 4 == 2 {
+                hits.push((t, Do::Hit(Act::Snare, 1.0)));
+            } else if i != 7 && i != 15 {
+                hits.push((t, Do::Hit(Act::Kick, 1.0)));
+            }
+            hits.push((t, Do::Hit(if i > 11 { Act::Tom((i % 4) as u8) } else { Act::Hat }, 1.0)));
+        }
+        let groove = top(&play(&kit(name), 8.0 * beat, &hits), 0.0);
+        let usual = play(&kit(name), 4.6, &common::groove());
+        let loud = loudness(&usual.mono(0), SR);
+        println!("{name}: {most:.1} dBFS at most ({what:?}), a hard groove {groove:.1}; a usual one {loud:.1} LUFS, {:.1} at its peak", top(&usual, 0.0));
+        if most > -1.0 || groove > -0.3 || most.max(groove) < -4.0 {
+            wrong.push(format!("{name}: {what:?} {most:.1}, groove {groove:.1}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 #[test]

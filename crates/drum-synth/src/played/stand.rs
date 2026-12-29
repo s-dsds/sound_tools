@@ -109,6 +109,11 @@ pub struct StandDrum {
 }
 
 impl StandDrum {
+    /// To compare with: every mode is worked out for as long as the piece is heard, not only while the mode is.
+    pub fn keep_awake(&mut self, on: bool) {
+        self.twin.keep(on);
+    }
+
     /// `which` of the drums of a kit it is.
     pub fn new(sample_rate: f64, which: u32) -> Self {
         Self {
@@ -277,7 +282,7 @@ impl Pair {
 }
 
 /// Gains of what the foot does, beside a stick: a clap, and a splash.
-const CLAP: f32 = 0.8;
+const CLAP: f32 = 0.72;
 const SPLASHED: f32 = 0.5;
 
 /// The hats, their stand and the foot on it. A foot that claps them moves a pound of bronze, but slowly: it is
@@ -292,6 +297,12 @@ pub struct StandHat {
 }
 
 impl StandHat {
+    /// To compare with: every mode is worked out for as long as the piece is heard, not only while the mode is.
+    pub fn keep_awake(&mut self, on: bool) {
+        self.struck.twin.keep(on);
+        self.clapped.twin.keep(on);
+    }
+
     pub fn new(sample_rate: f64) -> Self {
         Self { struck: Pair::new(sample_rate), clapped: Pair::new(sample_rate), clap_gain: 1.0, open: 0.0, air: 0.0 }
     }
@@ -369,6 +380,11 @@ pub struct StandCymbal {
 }
 
 impl StandCymbal {
+    /// To compare with: every mode is worked out for as long as the piece is heard, not only while the mode is.
+    pub fn keep_awake(&mut self, on: bool) {
+        self.twin.keep(on);
+    }
+
     pub fn new(sample_rate: f64) -> Self {
         Self { twin: Twin::new(sample_rate), cymbal: None, thin: Thin::new(170.0, sample_rate), awake: false, air: 0.0 }
     }

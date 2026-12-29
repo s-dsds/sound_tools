@@ -5,7 +5,7 @@ use super::brush::Brush;
 use super::contact::{Contact, Hitter};
 use super::heads::{self, Build, Parts, SHARED};
 use super::mics::Thin;
-use super::{Rig, Stay};
+use super::{Rig, Stay, HUSHED};
 use crate::dsp::{soft, OnePoleLow, Rng, BLOCK};
 
 /// What is played, beside the drum itself.
@@ -47,6 +47,12 @@ pub struct Drum {
     ends: Lanes,
     wire: (f32, f32),
     wires: bool,
+    /// For a drum that stays: where its lower head's modes end when all are worked out, how loud a push of the wires
+    /// makes the loudest of them, the largest push since the last look and the one that wakes them up.
+    lower: usize,
+    reach: f32,
+    tapped: f32,
+    waking: f32,
     stretch: f32,
     swing: f32,
     ratio: f32,
@@ -68,6 +74,9 @@ pub struct Beside {
     pub top: [f32; BLOCK],
     pub wires: [f32; BLOCK],
 }
+
+/// How many pushes of the same size add up to what is heard.
+const WAKING: f32 = 30.0;
 
 /// Seconds in which a beater that was left on the head is taken off by the next blow.
 const GOING: f32 = 0.0015;
@@ -122,7 +131,8 @@ impl Drum {
                 *a += m;
             }
         }
-        Self { now_blow, now_rim, now_wires, going: 0.0, parts, under, blow, rim, rim_wait, brush: play.brush, tick: (play.tick * play.gain.0, 0.1 * play.tick * play.gain.1), slow: [OnePoleLow::new(play.sudden.0, rig.sample_rate), OnePoleLow::new(play.sudden.1, rig.sample_rate)], ends: [0.0; LANES], wire: (WIRE * play.gain.0, WIRE * play.gain.1), wires, stretch: play.stretch, swing: 0.0, ratio: 1.0, dt, thin: Thin::new(22.0, rig.sample_rate), drive: Drive::new(play.drive) }
+        let (lower, reach) = (parts.bottom.end, rig.bank.taps_reach(parts.bottom.clone()));
+        Self { lower, reach, tapped: 0.0, waking: 0.0, now_blow, now_rim, now_wires, going: 0.0, parts, under, blow, rim, rim_wait, brush: play.brush, tick: (play.tick * play.gain.0, 0.1 * play.tick * play.gain.1), slow: [OnePoleLow::new(play.sudden.0, rig.sample_rate), OnePoleLow::new(play.sudden.1, rig.sample_rate)], ends: [0.0; LANES], wire: (WIRE * play.gain.0, WIRE * play.gain.1), wires, stretch: play.stretch, swing: 0.0, ratio: 1.0, dt, thin: Thin::new(22.0, rig.sample_rate), drive: Drive::new(play.drive) }
     }
 
     /// Takes over from the last blow on the same drum, whose modes are in `rig` already: the tension, the wires
@@ -169,18 +179,32 @@ impl Drum {
             // as steps.
             let new = 1.0 - (-(BLOCK as f32) * self.dt / if swing > self.swing { 0.0025 } else { 0.008 }).exp();
             self.swing += (swing - self.swing) * new;
-            let ratio = (1.0 + self.stretch * self.swing).sqrt().min(1.8);
+            let mut ratio = (1.0 + self.stretch * self.swing).sqrt().min(1.8);
+            if rig.stay.is_some() {
+                // In steps of a fortieth of a cent: modes that fall asleep must not move it.
+                ratio = (ratio * 65_536.0).round() / 65_536.0;
+            }
             if (ratio - self.ratio).abs() > 1e-5 {
                 self.ratio = ratio;
                 rig.bank.turn(self.parts.shared.start..self.parts.top.end, ratio, 1.0);
             }
         }
         if self.blow.is_none() && self.rim.is_none() && self.brush.is_none() {
-            rig.bank.shed(&mut self.parts.top);
+            rig.shed(&mut self.parts.top, 1.0);
+        }
+        if self.wires && rig.stay.is_some() && !rig.keeps {
+            // Nothing asks the lower head how it moves up there: what is not heard of it need not be known.
+            self.waking = rig.loud * HUSHED / (WAKING * self.reach.max(1e-12));
+            if std::mem::take(&mut self.tapped) < self.waking {
+                rig.shed(&mut self.parts.bottom, 1.0);
+            }
         }
         let mut level = rig.bank.level();
         if self.blow.is_some() || self.rim.is_some() || self.brush.is_some() {
             level = level.max(1e-2);
+        }
+        if rig.stay.is_some() {
+            return if rig.heard(level) { level } else { 0.0 };
         }
         let sounding = level * self.drive.pre * self.drive.post > crate::dsp::SILENCE;
         if rig.mics.rings_on(sounding) {
@@ -301,7 +325,19 @@ impl Drum {
             rig.bank.run(top, hoop, from, n, heard);
         }
         if self.wires {
-            rig.bank.run(self.parts.bottom.clone(), Some(&taps), 0, n, heard);
+            let awake = self.parts.bottom.clone();
+            if awake.end < self.lower {
+                let hard = |t: &Lanes| t.iter().any(|f| f.abs() >= self.waking);
+                if let Some(from) = taps[..n].iter().position(hard) {
+                    self.parts.bottom.end = self.lower;
+                    rig.bank.rouse(&self.parts.bottom);
+                    rig.bank.run(awake.end..self.lower, Some(&taps), from, n, heard);
+                }
+            }
+            if rig.stay.is_some() {
+                self.tapped = taps[..n].iter().flatten().fold(self.tapped, |m, f| m.max(f.abs()));
+            }
+            rig.bank.run(awake, Some(&taps), 0, n, heard);
         }
     }
 }

@@ -46,7 +46,20 @@ pub(crate) struct Rig {
     mics: mics::Mics,
     /// Set if the drum stays from blow to blow.
     stay: Option<Stay>,
+    /// How loud a drum that stays has been since it was struck.
+    loud: f32,
+    /// What it gave lately: squares of what is heard, frame by frame.
+    given: f32,
+    /// Whether all modes are worked out for as long as the drum is heard at all.
+    keeps: bool,
 }
+
+/// What modes that nobody can hear any more are at most, as a sum over a group.
+const FAINT: f32 = 2.0e-6;
+/// How loud a drum that stays must be against the loudest it has been since the blow, and how much of the energy it
+/// gave within the last second a group of modes must still have to give, to be worked out.
+const HUSHED: f32 = 6.0e-6;
+const SPENT: f32 = 4.0e-11;
 
 /// What a drum that stays is told apart by: from this is drawn what is the drum's and not the blow's.
 #[derive(Clone, Copy)]
@@ -67,7 +80,29 @@ impl Rig {
             wires: wires::Wires::new(sample_rate),
             mics: mics::Mics::new(sample_rate),
             stay: None,
+            loud: 0.0,
+            given: 0.0,
+            keeps: false,
         }
+    }
+
+    /// Leaves out of `groups` those that nobody hears any more. `keep`: what something that lies on them leaves of
+    /// their swing in a frame.
+    pub fn shed(&mut self, groups: &mut std::ops::Range<usize>, keep: f32) {
+        let spent = SPENT * self.given;
+        match self.stay {
+            None => self.bank.shed(groups, |g, _| g.loud() <= FAINT),
+            Some(_) if self.keeps => {}
+            Some(_) => self.bank.shed(groups, |g, r| g.loud() <= FAINT || g.to_give(r, keep) < spent),
+        }
+    }
+
+    /// Whether a drum that stays and can get this loud is still heard.
+    pub fn heard(&mut self, level: f32) -> bool {
+        self.loud = self.loud.max(level);
+        let block = crate::dsp::BLOCK as f32;
+        self.given += (0.5 * (level / 3.0).powi(2) - self.given / self.sample_rate as f32) * block;
+        level > if self.keeps { crate::dsp::SILENCE } else { (HUSHED * self.loud).max(crate::dsp::SILENCE) }
     }
 }
 
