@@ -62,10 +62,11 @@ pub mod tine {
 
 pub mod reed {
     use super::*;
-    offsets!(GAP, HEIGHT);
+    offsets!(GAP, HEIGHT, DRIVE);
     pub const SPECS: [Spec; COUNT] = [
         pct("gap", "Slot width", 0.4, "A tight slot bites, a wide one is smooth."),
         bi("height", "Reed height", 0.33, "Level with the plate it is hollow, to a side it is full."),
+        pct("drive", "Drive", 0.0, "How much further a firm blow swings the reed through its slot: it barks when hit and stays round when stroked."),
     ];
 }
 
