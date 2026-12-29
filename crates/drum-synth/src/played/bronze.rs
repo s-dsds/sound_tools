@@ -103,6 +103,11 @@ pub struct Plate {
     pub spot: f32,
     /// How strongly the places along the edge are tied to its modes (for what touches it there).
     pub rim: f32,
+    /// Whether the smallest waves lie still on the metal, so that the stick finds others when it lands a finger's
+    /// width further on. Without it they are as strong wherever it lands.
+    pub field: bool,
+    /// dB more of what is above some 8 kHz.
+    pub air: f32,
 }
 
 /// Where the modes went, and how much the metal resists being stretched.
@@ -162,6 +167,12 @@ pub fn build(bank: &mut Bank, p: &Plate) -> Metal {
         let loss = 6.91 / p.decay * (1.0 + (260.0 / hz).powi(2)) + 0.5 * p.dull * w * (1.0 + (hz / p.tired).powi(2)) + p.held + 0.3 * AIR * sends / weight;
         // A metre away; which way a mode sends its sound is as good as chance.
         let heard = p.heard * (hz / 3000.0).powf(p.shine);
+        let heard = if p.air == 0.0 {
+            heard
+        } else {
+            let x = (hz / 8000.0).powi(4);
+            heard * (1.0 + (crate::dsp::db(p.air) - 1.0) * x / (1.0 + x))
+        };
         let far = heard * AIR * (sends / (4.0 * PI * weight)).sqrt() * 1.7;
         // Two places hear the same of a long wave and different things of a short one.
         let apart = (hz / 900.0).min(1.0) * 0.8;
@@ -212,6 +223,9 @@ pub fn build(bank: &mut Bank, p: &Plate) -> Metal {
         }
     }
     let mut w = small;
+    // Their second half, a quarter wave on: drawn from dice of its own.
+    let mut second = Rng::new(hash(p.which ^ 0x3b1d));
+    let along = p.radius * p.place * (1.0 + p.angle);
     while bank.room() > 10 {
         let many = 1.0 / (keep(w) * thinner);
         w += 2.0 * PI * many / per_hz * (0.4 + 1.2 * rng.unit());
@@ -221,6 +235,13 @@ pub fn build(bank: &mut Bank, p: &Plate) -> Metal {
         let j = p.radius * (w / (bend * p.pitch)).sqrt();
         let mut swing = |r: f32| (1.0 + 0.8 * (-(1.0 - r) * j).exp()) * unit * 1.73 * rng.noise();
         let (at, tap) = (swing(p.place), swing(0.97));
+        let at = if p.field {
+            let other = unit * 1.73 * second.noise();
+            let (s, c) = (j / p.radius * along).sin_cos();
+            at * c + other * s
+        } else {
+            at
+        };
         let slope = j / p.radius * unit * rng.noise() * 1.7;
         add(bank, &mut rng, w, 9, at, p.rim * tap * (LANES as f32).sqrt(), slope, many);
     }
@@ -283,6 +304,8 @@ mod tests {
         heard: 1.0,
         spot: 1.0,
         rim: 0.0,
+        field: false,
+        air: 0.0,
     };
 
     #[test]

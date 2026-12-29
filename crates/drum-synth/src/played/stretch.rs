@@ -40,6 +40,17 @@ impl Stretch {
         Self { stiff, held: 0.0, slopes: V::ZERO, rates: V::ZERO, own, push, taps, least: 5e-5 / softest }
     }
 
+    /// Goes on from what the metal does already, and from what `old`, the stretch of the same metal, holds.
+    pub fn take_over(&mut self, bank: &Bank, groups: Range<usize>, old: Option<&Stretch>) {
+        (self.slopes, self.rates) = (V::ZERO, V::ZERO);
+        for g in &bank.groups[groups] {
+            self.slopes = self.slopes + g.im * g.slope;
+            self.rates = self.rates + g.re * g.kick;
+        }
+        let real = (0.5 * self.stiff).sqrt() * (self.slopes * self.slopes).sum();
+        self.held = old.map_or(real, |o| o.held.clamp(-real, real));
+    }
+
     /// Whether there is still enough of it to be worth the work.
     pub fn matters(&self) -> bool {
         self.stiff * (self.slopes * self.slopes).sum() > self.least
