@@ -272,7 +272,8 @@ fn a_new_note_there_ends_it_also_two_patterns_later() {
 
 #[test]
 fn a_held_note_ends_with_its_clip_if_nothing_in_the_next_pattern_could_end_it() {
-    let next = |given: &[(usize, &str)]| one_after_the_other(vec![track(1, held(&["C-5"]))], vec![track(2, vec![notes(4, given)])]);
+    let first = || vec![track(1, held(&["C-5"]))];
+    let next = |given: &[(usize, &str)]| one_after_the_other(first(), vec![track(2, vec![notes(4, given)])]);
     assert_eq!(play(&next(&[]), 3 * BEAT).lines(), ["0 m1 on 60 1 #1", "23040 m1 off 60 #1"]);
     // As it always was: the column with the same number may be another machine's.
     assert_eq!(play(&next(&[(1, "===")]), 3 * BEAT).lines(), ["0 m1 on 60 1 #1", "28800 m1 off 60 #1"]);
@@ -283,7 +284,9 @@ fn two_tracks_of_one_machine_are_told_apart_and_parameter_columns_do_not_count()
     let off = |row: usize| notes(4, &[(row, "===")]);
     let first = vec![track(1, held(&["C-5", "D-5"])), track(1, held(&["E-5"]))];
     let knob = values(at(LEAD, CUTOFF), 4, &[]);
-    let second = vec![track(2, vec![off(3), off(3)]), track(2, vec![off(3)]), track(1, vec![off(0), knob, off(1)]), track(1, vec![off(2)])];
+    let ours = [track(1, vec![off(0), knob, off(1)]), track(1, vec![off(2)])];
+    let mut second = vec![track(2, vec![off(3), off(3)]), track(2, vec![off(3)])];
+    second.extend(ours);
     let tape = play(&one_after_the_other(first, second), 3 * BEAT);
     assert_eq!(ends(&tape), ["23040 m1 off 60 #1", "28800 m1 off 62 #2", "34560 m1 off 64 #3"]);
 }

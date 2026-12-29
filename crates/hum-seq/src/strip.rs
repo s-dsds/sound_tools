@@ -343,7 +343,8 @@ impl Strip {
         let level = self.cell.volume.map_or(1.0, level);
         let note = NoteAddress { port: 0, channel: 0, key: sounding, id: out.fresh_id() };
         let sent = [0.0, 1.0, 0.5];
-        self.voice = Some(Voice { machine, note, origin, place: self.place, struck: level, level, pitch: 0.0, goal: 0.0, pan: self.pan, sent });
+        let (place, pan) = (self.place, self.pan);
+        self.voice = Some(Voice { machine, note, origin, place, struck: level, level, pitch: 0.0, goal: 0.0, pan, sent });
         (self.vibrato, self.tremolo, self.panbrello, self.tremor) = Default::default();
         out.send(machine, EventKind::NoteOn { note, velocity: level });
     }
