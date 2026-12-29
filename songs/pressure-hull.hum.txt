@@ -26,13 +26,13 @@ Deep     type=Space sound="Deep Drop (Send)" "Low Cut"=250Hz to="Desk gain=0dB"
 Echo     type=Dubwise sound="Stereo Eighth" "Tape Echo: Time"=1/8. "Tape Echo: Repeats"=50% "Tape Echo: Wear"=0% "Big Knob: Big Knob"=500Hz to="Desk gain=0dB, Hall gain=-10dB"
 
 # Drums: kick and snare have a machine each, because both of them make room for themselves. Behind them a drummer, who
-# leaves the kick alone. Top takes some of the snare's own note and of everything over 4 kHz.
+# leaves the kick alone and stands some 14 dB under the drum bus. Top takes some of the snare's own note and of everything over 4 kHz.
 DrumBus  type=Strip sound="As It Is" to="Desk gain=0dB"
 Top      type=Strip "Low Mid Freq"=205Hz "Low Mid Width"=0.7oct "Low Mid Gain"=-3.5dB "High Mid Freq"=4.5kHz "High Mid Width"=1.6oct "High Mid Gain"=-4dB "High Freq"=8kHz "High Gain"=-9dB to="DrumBus gain=0dB"
 Kick     type=Pads sound="Modern Bass" "Pad 1 Tune"=-2 "Pad 1 Decay"=85% to="DrumBus gain=+1.5dB"
 Snare    type=Pads sound="Modern Bass" to="Top gain=0dB, Crack gain=-12dB"
 Kit      type=Pads sound="Modern Bass" to="Top gain=+3dB"
-Player   type=Drummer sound="Tight Ska" to=none
+Player   type=Drummer sound="Tight Ska" Volume=-5dB to=none
 Thin     type=Strip High-pass=24dB "High-pass Freq"=400Hz to="DrumBus gain=-1dB"
 
 # Basses: the sub alone in its band, with a little of its own octave; the voices over it have none and are cut at 100 Hz.
@@ -687,10 +687,10 @@ at b32 Word
 
 # There the tune takes the place over 2 kHz, so the basses give some of it up.
 @automation_write target=Middle."High Mid Gain" points="b1=0dB hold b105=-4dB hold b121=0dB"
-@automation_write target=Top."High Gain" points="b1=-9dB hold b105=-11dB hold b121=-9dB"
+@automation_write target=Top."High Gain" points="b1=-9dB hold b105=-12.5dB hold b121=-9dB"
 
 # The last part is the fullest by itself: the end of the chain is pushed a little less there.
-@automation_write target=End.Drive points="b1=7.6dB hold b105=6.7dB hold b121=7.2dB"
+@automation_write target=End.Drive points="b1=7.7dB hold b105=6.8dB hold b121=7.3dB"
 
 # ---------------------------------------------------------------- 6. the numbers, and the file
 

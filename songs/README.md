@@ -113,11 +113,11 @@ follows, and a hit turned round leads into the drop.
 **Demolition Permit.** No samples. The tempo is drawn like any other parameter: a line from 145 to 160 while the hard
 kick's drives are switched on one by one, a shorter one to 200, and a jump to 100 for the last joke. Nine growls take
 turns in two drops; a column beside each says how it wobbles. Every kick, whichever machine plays it, opens
-the holes in the bass and in the music: the notes of the hard kicks also strike a short click that nobody hears, and that
-is the key. In the hard part the kick's own tail is the bass, and nothing else plays down there. The risers,
-the siren over the ramp to 200 and the falls are one plugin that ends its notes on the bar, whatever the tempo does. One
-small tune goes through all of it: on a glass pluck, as an anthem, twice as fast, answered once by a second one, a tone
-higher, and at last played by the kick itself.
+the holes in the bass and in the music by its notes: a note hub plays the kick and the two Ducks, so that nothing has to
+hear it, not even in the rolls at 200. In the hard part the kick's own tail is the bass, and nothing else plays down
+there. The risers, the siren over the ramp to 200 and the falls are one plugin that ends its notes on the bar, whatever
+the tempo does. One small tune goes through all of it: on a glass pluck, as an anthem, twice as fast, answered once by a
+second one, a tone higher, and at last played by the kick itself.
 
 **Second Bus Home.** No samples. A whole kit, a bass guitar, two guitars and an upright piano on the off-beat, an organ, a
 horn section with two soloists, a tambourine for the end, and one room they share. Every bar of drums is written out and
