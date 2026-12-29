@@ -102,11 +102,13 @@ instruments that were built for them.
 | `corner-table` | Corner Table | funk, the seventies | 104, D minor | 2:37 |
 | `rooftop-after-rain` | Rooftop After Rain | city pop | 112, F major, ends in F sharp major | 3:00 |
 
-**Pressure Hull.** Six clean bass sounds, each a machine of its own, take turns in short phrases over one sub: one calls,
-one answers, and before nearly every snare all of them are silent for a moment. Columns beside the notes choose how each
-word wobbles. The kick opens a hole in the sub and the snare one in the middle, by where they begin and not by how loud
-they are. The tune of the intro is played to its end in the break; in the last drop the basses walk through its chords
-and it comes back on top. Its only sample is a crash with its hall, turned round, made in the script.
+**Pressure Hull.** No samples. Six clean bass sounds, each a machine of its own with its own place in the spectrum, take
+turns in short phrases over one sub: a low one calls and moves slowly, a nasal one answers and moves fast, and before
+nearly every snare all of them are silent for a moment. Columns beside the notes choose how each word wobbles. The kick
+opens a hole in the sub and the snare one in the middle, by where they begin and not by how loud they are. The tune of the
+intro is played to its end in the break, first low and then an octave higher; in the last drop the basses walk through its
+chords and it comes back on top. Risers, falls and impacts are Sweeps: each riser ends on a beat, a moment of nothing
+follows, and a hit turned round leads into the drop.
 
 **Demolition Permit.** No samples. The tempo is drawn like any other parameter: a line from 145 to 160 while the hard
 kick's drives are switched on one by one, a shorter one to 200, and a jump to 100 for the last joke. Nine growls take
