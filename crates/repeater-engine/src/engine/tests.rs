@@ -808,6 +808,40 @@ fn brake_slows_the_tape_to_a_stop_and_silence() {
 }
 
 #[test]
+fn a_brake_pressed_alone_starts_from_full_speed_and_slows_down() {
+    for speed in [1.0f32, -0.5] {
+        let mut rig = Rig::new(noise);
+        (rig.engine.controls.speed, rig.engine.controls.reverse) = (speed.abs(), speed < 0.0);
+        rig.run(20_000);
+        rig.engine.note_on(modifier(BRAKE));
+        let level = |out: &[[f32; 2]]| (out.iter().map(|f| f[0] * f[0]).sum::<f32>() / out.len() as f32).sqrt();
+        let first = rig.run(64);
+        assert!((rig.t().speed / speed - 1.0).abs() < 0.01, "{}", rig.t().speed);
+        assert!(level(&first) > 0.2, "{}", level(&first));
+        rig.run((0.35 * SR) as usize - 64);
+        assert!((rig.t().speed / speed - (-1.0f32).exp()).abs() < 0.01, "{} after one time constant", rig.t().speed);
+        rig.run((2.5 * SR) as usize);
+        assert!(rig.t().speed.abs() < 0.01 && level(&rig.run(4800)) < 0.05);
+    }
+}
+
+#[test]
+fn a_brake_pressed_late_is_where_one_pressed_in_time_would_be() {
+    let after = |late: usize| {
+        let mut rig = Rig::new(noise);
+        rig.engine.controls.snap_beats = 0.25;
+        rig.block = 100;
+        rig.beat = Some(0.0);
+        rig.run(24_000 + late);
+        rig.engine.note_on(modifier(BRAKE));
+        rig.run(4800 - late);
+        (rig.t().read_pos, rig.t().speed)
+    };
+    let (there, late) = (after(0), after(1000));
+    assert!((there.0 - late.0).abs() < 0.01 && (there.1 - late.1).abs() < 1e-4, "{there:?} {late:?}");
+}
+
+#[test]
 fn a_long_hold_keeps_repeating_the_same_slice_and_recovers_after_release() {
     let mut rig = Rig::new(noise);
     rig.block = 512;

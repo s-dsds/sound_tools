@@ -4,7 +4,7 @@ use crate::clock::{Clock, NEVER};
 use crate::cursor::{Cursor, Ruler};
 use crate::effects;
 use crate::plan::{ClipPlan, Goal, Plan};
-use crate::score::Kind;
+use crate::score::{Kind, Place};
 use crate::strip::{Out, Run, Strip, Voice};
 use crate::{cable_gain, Event, EventKind, Sink};
 use hum_song::{ClipId, Fx, LaneId, ParamTarget, PatternId};
@@ -219,21 +219,35 @@ impl State {
     }
 
     /// Starts the columns of a clip, with everything up to the beat `from` behind them. With `takes_over` they go on
-    /// for the columns of a clip on the same lane that ends now.
+    /// for the columns of a clip on the same lane that ends now: a note sounds on in the column with the same numbers. What
+    /// comes in the column of its own machine ends it too, wherever that stands.
     pub fn enter(&mut self, plan: &Plan, run: Run, from: f64, takes_over: bool) {
         let pattern = &plan.patterns[run.pattern];
-        for &(track, column) in &pattern.score.notes {
+        let (first, now) = (self.strips.len(), self.now);
+        let ends = |old: &Strip| old.end <= now && old.run.lane == run.lane;
+        for &heard in &pattern.score.notes {
             if self.strips.len() == MAX_COLUMNS {
                 self.lost += 1;
                 continue;
             }
-            let mut strip = Strip::new(plan, run, track, column, from, self.now, &self.clock);
-            let ends = |old: &&mut Strip| old.end <= self.now && old.run.lane == run.lane && (old.track, old.column) == (track, column);
-            if let Some(old) = self.strips.iter_mut().filter(|_| takes_over).find(ends) {
+            let mut strip = Strip::new(plan, run, heard, from, self.now, &self.clock);
+            if takes_over {
+                let ours = |old: &&Strip| ends(old) && old.voice.is_some_and(|voice| voice.place == heard.place);
+                let there = self.strips[..first].iter().find(ours).map(|old| (old.track, old.column));
+                strip.away = there.filter(|there| *there != (heard.track, heard.column));
+            }
+            self.strips.push(strip);
+        }
+        let (before, new) = self.strips.split_at_mut(first);
+        for (strip, heard) in new.iter_mut().zip(&pattern.score.notes).filter(|_| takes_over) {
+            let same = |old: &&mut Strip| ends(old) && (old.track, old.column) == (strip.track, strip.column);
+            let Some(old) = before.iter_mut().find(same) else { continue };
+            // With no column of its machine, and nothing in this one, it would never end.
+            let has = |place: Place| pattern.score.notes.iter().any(|other| other.place == place);
+            if !heard.blank || old.voice.is_none_or(|voice| has(voice.place)) {
                 let same_pattern = old.run.pattern == run.pattern;
                 strip.take_over(old, same_pattern);
             }
-            self.strips.push(strip);
         }
         let ruler = ruler(&run);
         for (line, slot) in pattern.slots.iter().enumerate().filter_map(|(line, slot)| Some((line, (*slot)?))) {
@@ -437,7 +451,17 @@ impl State {
         if self.due.strips > self.now {
             return;
         }
-        for strip in self.strips.iter_mut().filter(|strip| strip.next <= self.now) {
+        for n in 0..self.strips.len() {
+            if self.strips[n].next > self.now {
+                continue;
+            }
+            if self.strips[n].away.is_some() && self.strips[n].ends_note() {
+                let at_once = self.strips[n].cuts_note();
+                if let Some(voice) = call_back(&mut self.strips, n) {
+                    out.end(&voice, at_once);
+                }
+            }
+            let strip = &mut self.strips[n];
             strip.play(plan, &mut out);
             strip.advance(plan, self.now, &self.clock);
         }
@@ -536,6 +560,14 @@ impl State {
             || (self.due.envelopes == frame
                 && envelopes.any(|(_, envelope)| matches!(envelope.goal, Goal::Slot(slot) if moves_tempo(slot))))
     }
+}
+
+/// The note from the place of column `n` that sounds on in another column of its clip, if it still does.
+fn call_back(strips: &mut [Strip], n: usize) -> Option<Voice> {
+    let (clip, place) = (strips[n].run.clip, strips[n].place);
+    let away = strips[n].away.take()?;
+    let there = strips.iter_mut().find(|strip| strip.run.clip == clip && (strip.track, strip.column) == away)?;
+    there.voice.take_if(|voice| voice.place == place && voice.origin.clip != clip)
 }
 
 pub(crate) fn ruler(run: &Run) -> Ruler {

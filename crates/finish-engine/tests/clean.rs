@@ -3,7 +3,7 @@
 mod common;
 use common::*;
 use finish_engine::params::*;
-use finish_engine::{Finish, Settings};
+use finish_engine::{presets, Finish, Settings};
 use std::f64::consts::TAU;
 
 /// Two seconds in, when everything stands still.
@@ -99,6 +99,41 @@ fn a_high_note_clipped_deep_folds_nothing_back() {
         println!("{freq} Hz: {folded:.1}");
         assert!(folded < limit, "{freq} Hz: {folded:.1}");
     }
+}
+
+/// A wave with no middle of its own off zero, but tall on one side: every overtone at its top at once.
+fn lopsided(freq: f64, level: f64, frames: usize) -> Vec<f32> {
+    let wave = |i: usize| (1..=8).map(|k| (TAU * freq * f64::from(k) * i as f64 / SR).cos() / f64::from(k)).sum::<f64>();
+    (0..frames).map(|i| (amp(level) * wave(i) / 2.72) as f32).collect()
+}
+
+fn middle(x: &[f32]) -> f64 {
+    100.0 * x.iter().map(|v| f64::from(*v)).sum::<f64>() / x.len() as f64
+}
+
+#[test]
+fn a_wave_that_is_cut_on_one_side_only_does_not_move_off_the_middle() {
+    let x = same(lopsided(50.0, 0.0, 240_000));
+    assert!(middle(&x[0][..192_000]).abs() < 0.001);
+    let hard = |drive: f32| presets::find("Hard Dance").unwrap().settings().with(DRIVE, drive);
+    for (name, s) in [("the clip alone", with(&[(LIMIT_ON, 0.0), (CLIP_ON, 1.0), (CLIP_ABOVE, 0.0), (CEILING, -6.0)])), ("Hard Dance", hard(8.0))] {
+        let y = settled(&s, &x);
+        let off = middle(&y[..96_000]);
+        println!("{name}: {off:.3} % off the middle");
+        assert!(off.abs() < 0.02, "{name}: {off:.3} %");
+    }
+}
+
+#[test]
+fn what_comes_in_off_the_middle_is_not_driven_further_off() {
+    let x = drums(16).map(|c| c.iter().map(|v| 0.5 * v + 0.003).collect::<Vec<f32>>());
+    let s = presets::find("Hard Dance").unwrap().settings();
+    let y = settled(&s, &x);
+    println!("0.3 % comes in, {:.3} % goes out", middle(&y[..192_000]));
+    assert!(middle(&y[..192_000]).abs() < 0.03);
+    // As it is set at first it is not to change a thing: that stays, whatever comes.
+    let y = settled(&Settings::default(), &x);
+    assert!(y.iter().zip(&x[0][96_000..]).all(|(y, x)| y.to_bits() == x.to_bits()));
 }
 
 /// Signals made to get past a limiter.

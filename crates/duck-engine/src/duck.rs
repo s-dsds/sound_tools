@@ -11,6 +11,9 @@ use crate::{Frame, GRID};
 use std::sync::Arc;
 use strip_engine::gain;
 
+/// Milliseconds after a hit in which a swell of the low band without a click is no kick: a chord may beat that fast.
+const DOUBT: f64 = 80.0;
+
 /// Seconds from input to output: what it takes to hear that a hit has begun, and to be down by then.
 const AHEAD: f64 = 0.006;
 /// A hit is loud enough to be found this long after its very first sample; the way down ends as much before.
@@ -46,6 +49,8 @@ struct Plan {
     shift: f64,
     over: f64,
     wait: usize,
+    /// Frames after a hit in which only a sure one counts.
+    doubt: usize,
     fall: usize,
     /// Frames from the news of a hit, and from a beat, until the way down begins.
     after_hit: usize,
@@ -71,6 +76,8 @@ pub struct Duck {
     grid: Grid,
     /// Frames for which the key is not heard.
     deaf: usize,
+    /// Frames since the last hit that counted.
+    since: usize,
     /// Ducks that are about to begin, from the key and from the beat: frames left, and how hard the hit was.
     due: [Option<(usize, f64)>; 2],
     runners: [Runner; 2],
@@ -109,6 +116,7 @@ impl Duck {
             onset,
             grid: Grid::default(),
             deaf: 0,
+            since: usize::MAX,
             due: [None; 2],
             runners: [Runner::new(); 2],
             split: Split::new(latency, sample_rate),
@@ -142,7 +150,8 @@ impl Duck {
         self.at = 0;
         self.onset.clear();
         self.grid.clear();
-        (self.deaf, self.due, self.runners) = (0, [None; 2], [Runner::new(); 2]);
+        (self.deaf, self.since) = (0, usize::MAX);
+        (self.due, self.runners) = ([None; 2], [Runner::new(); 2]);
         self.ring.fill([0.0; 2]);
         self.telemetry = Telemetry::default();
         (self.moment, self.until) = (Moment::default(), 0.0);
@@ -209,14 +218,15 @@ impl Duck {
         let p = &self.plan;
         let hit = self.onset.hear(key, p.over);
         self.deaf = self.deaf.saturating_sub(1);
-        if let Some(peak) = hit.filter(|_| p.key && self.deaf == 0) {
-            self.deaf = p.wait;
-            self.due[0] = Some((p.after_hit, peak));
+        self.since = self.since.saturating_add(1);
+        if let Some(hit) = hit.filter(|hit| p.key && self.deaf == 0 && (hit.sure || self.since >= p.doubt)) {
+            (self.deaf, self.since) = (p.wait, 0);
+            self.due[0] = Some((p.after_hit, hit.peak));
         }
         match beat.filter(|_| p.beat) {
             Some(beat) => {
                 if self.grid.frame(beat, step, p.every, p.shift) && !(p.key && self.deaf > 0) {
-                    self.deaf = p.wait;
+                    (self.deaf, self.since) = (p.wait, 0);
                     self.due[1] = Some((p.after_beat, f64::INFINITY));
                 }
             }
@@ -326,6 +336,7 @@ impl Plan {
             shift: 0.25 * s.get(SHIFT),
             over: gain(s.get(THRESHOLD)),
             wait: frames(s.get(WAIT)) as usize,
+            doubt: frames(DOUBT) as usize,
             fall,
             after_hit: ahead.saturating_sub(look + (LEAD * sample_rate) as usize),
             after_beat: ahead,

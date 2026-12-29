@@ -3,7 +3,7 @@
 
 use crate::glide::{Fade, Glide};
 use crate::params::{Settings, CEILING, CLIP_ABOVE, CLIP_ON};
-use crate::{gain, Frame, Late};
+use crate::{gain, Frame, Late, GRID};
 use dsp_kit::clip::Clip;
 use dsp_kit::oversample::{ratio_for, Oversampler};
 use dsp_kit::smooth::coef;
@@ -99,7 +99,8 @@ impl Clipper {
         }
     }
 
-    pub fn run(&mut self, x: &mut [Frame], at: usize) {
+    /// Leaves in `cut` what was added to each frame.
+    pub fn run(&mut self, x: &mut [Frame], cut: &mut [Frame; GRID], at: usize) {
         let awake = self.fade.awake();
         let still = gain(self.height.now());
         for (i, x) in x.iter_mut().enumerate() {
@@ -110,19 +111,20 @@ impl Clipper {
             }
             let height = if self.height.moves() { gain(self.height.at(at + i)) } else { still };
             let (much, down) = (self.fade.at(at + i), 1.0 / height);
-            let mut cut = false;
+            let mut over = false;
             for ch in 0..2 {
                 let clip = &mut self.clip[ch];
                 let less = self.over[ch].run(new[ch], |v| {
                     let v = v * down;
-                    cut |= v.abs() > 1.0;
+                    over |= v.abs() > 1.0;
                     clip.average(v, taken, area)
                 });
                 if less != 0.0 {
-                    x[ch] += much * height * less;
+                    cut[i][ch] = much * height * less;
+                    x[ch] += cut[i][ch];
                 }
             }
-            self.share += (f64::from(u8::from(cut)) - self.share) * self.recent;
+            self.share += (f64::from(u8::from(over)) - self.share) * self.recent;
         }
     }
 }

@@ -122,7 +122,7 @@ fn splinters(x: &[f32]) -> f64 {
 
 #[test]
 fn notes_begin_end_and_are_cut_without_a_click() {
-    // Sines are asked: they hide nothing. Beside its own steps a straight rise adds as much again to a low note.
+    // Sines are asked: they hide nothing. A straight rise adds its own steps to those of a low note.
     let sine = Patch::init().with("op1_attack", 2.0).with("op1_release", 100.0).with("op1_vel", 0.0);
     let (mut most, mut loudest) = (0.0f32, -200.0f64);
     for key in [28, 40, 60, 79] {
@@ -132,7 +132,8 @@ fn notes_begin_end_and_are_cut_without_a_click() {
         let steady = steepest(&begin[6000..]);
         let mut judge = |x: &[f32], what: &str| {
             let (step, over) = (steepest(x) / steady, splinters(&x[..4096]));
-            assert!(step < 2.1 && over < -60.0, "key {key} {what}: {step:.2} times the steps, {over:.0} dB over 6 kHz");
+            println!("key {key} {what}: {step:.2} times the steps, {over:.0} dB over 6 kHz");
+            assert!(step < 1.5 && over < -60.0, "key {key} {what}: {step:.2} times the steps, {over:.0} dB over 6 kHz");
             (most, loudest) = (most.max(step), loudest.max(over));
         };
         judge(&begin[..6000], "begins");
@@ -149,6 +150,26 @@ fn notes_begin_end_and_are_cut_without_a_click() {
         }
     }
     println!("steps at most {most:.2} times those of the note standing, and {loudest:.0} dB over 6 kHz");
+}
+
+#[test]
+fn a_note_is_as_late_as_the_engine_says() {
+    // A sine that begins at its beginning: where it stands later says when that was.
+    let sine = Patch::init().with("op1_attack", 2.0).with("op1_vel", 0.0);
+    for rate in [44_100.0, 48_000.0, 88_200.0, 96_000.0] {
+        let x = hold(&sine, rate, 69, 1.0, 0.6);
+        let from = (0.2 * rate) as usize;
+        let n = (0.2 * rate) as usize;
+        let (mut re, mut im) = (0.0, 0.0);
+        for (i, x) in x.iter().enumerate().skip(from).take(n) {
+            let (s, c) = (std::f64::consts::TAU * 440.0 * i as f64 / rate).sin_cos();
+            (re, im) = (re + f64::from(*x) * c, im + f64::from(*x) * s);
+        }
+        let late = -re.atan2(im) / std::f64::consts::TAU * rate / 440.0;
+        let says = engine(&sine, rate).latency() as f64;
+        println!("{rate} Hz: {late:.2} frames late, it says {says}");
+        assert!((late - says).abs() < 0.5, "{late} and {says} at {rate}");
+    }
 }
 
 #[test]

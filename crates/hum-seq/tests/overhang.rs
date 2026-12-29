@@ -8,7 +8,6 @@ use hum_seq::overhangs;
 #[test]
 fn a_note_that_its_clip_does_not_end_is_found_with_where_it_began_and_where_it_ends() {
     let mut song = song();
-    // Tracks at the same place with something written in each, so that the note goes on by any rule.
     let pick_up = add_pattern(&mut song, 16, vec![track(1, vec![notes(16, &[(0, "C-5"), (4, "==="), (14, "E-5")])])]);
     let same = add_pattern(&mut song, 16, vec![track(1, vec![notes(16, &[])])]);
     let end = add_pattern(&mut song, 16, vec![track(1, vec![notes(16, &[(8, "G-5"), (12, "===")])])]);
@@ -31,6 +30,21 @@ fn a_note_that_nothing_follows_or_that_the_next_clip_ends_at_once_hangs_over_not
     let once = add_pattern(&mut song, 16, vec![track(2, vec![notes(16, &[(0, "C-5")])])]);
     add_lane(&mut song, &[(once, 0.0, 16.0, 0)]);
     assert_eq!(overhangs(&song), []);
+}
+
+#[test]
+fn a_note_ends_with_its_clip_if_no_column_after_it_could_end_it_and_goes_on_where_its_machine_stands() {
+    let mut song = song();
+    let lead = add_pattern(&mut song, 16, vec![track(1, vec![notes(16, &[(0, "C-5")])])]);
+    // Something is written for the bass, but not in the column with the numbers of the lead's.
+    let bass = add_pattern(&mut song, 16, vec![track(2, vec![notes(16, &[]), notes(16, &[(8, "C-3")])])]);
+    add_lane(&mut song, &[(lead, 0.0, 4.0, 0), (bass, 4.0, 4.0, 0)]);
+    assert_eq!(overhangs(&song), []);
+    // The lead stands in the second track now, and says nothing for ten beats.
+    let both = add_pattern(&mut song, 64, vec![track(2, vec![notes(64, &[])]), track(1, vec![notes(64, &[(40, "===")])])]);
+    add_lane(&mut song, &[(lead, 16.0, 4.0, 0), (both, 20.0, 16.0, 0)]);
+    let found = overhangs(&song);
+    assert!(found.len() == 1 && !found[0].is_lost && (found[0].ended - 30.0).abs() < 0.01, "{found:?}");
 }
 
 #[test]

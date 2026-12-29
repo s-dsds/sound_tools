@@ -24,7 +24,7 @@ glass-engine = { path = "../../crates/glass-engine" }
 dsp-kit = { path = "../../crates/dsp-kit" }
 plugin-kit = { path = "../../crates/plugin-kit", features = ["gui"] }
 clack-plugin = { workspace = true }
-clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "note-ports", "gui"] }
+clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "note-ports", "latency", "gui"] }
 serde_json = { workspace = true }
 
 [dev-dependencies]

@@ -145,6 +145,12 @@ pattern, a range or the song, and recording from any cable. A level on every cab
 
 - **Clips.** A lane's pattern clips play their pattern from `first_row`, repeating it while the clip lasts. Muted
   lanes, clips and tracks are silent; if any lane is solo, only solo lanes play.
+- **Notes over the end of a clip.** A note that nothing ended sounds on into the clip that follows at once on the same
+  lane. There the first note or note-off in the column of its own machine ends it, wherever that column stands in the
+  pattern, or the first one in the column with the same number, whatever machine that plays, if it comes earlier. If the
+  pattern has no column of its machine and nothing in the column with its number, the note ends with its clip, as
+  it does when no clip follows. `sequence_write`, `measure` and `render` name a note that sounds on for two bars or more
+  after its clip (one bar if the next pattern has no column of its machine), for that is seldom meant.
 - **Notes.** A note in a note column starts a note on the machine of its instrument (the cell's, else the last one
   named in that column, else the track's default), with the instrument's transpose. It first ends the note that the
   same column was sounding. `===` releases, `^^^` chokes, `~~~` releases (a fade for machines that know none).

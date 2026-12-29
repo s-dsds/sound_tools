@@ -261,6 +261,12 @@ Lanes hold pattern clips, pieces of recordings, and envelopes for any parameter.
 side: time runs down as in a tracker, or to the right. The keys below are those for time that runs down. When it runs to the
 right, the arrows turn with it: Ctrl+Shift+Left and Ctrl+Shift+Right make a clip shorter and longer.
 
+A note that nothing ends goes on into the clip that follows at once on the same lane. There the first note or `===` in the
+column of its own machine ends it, or the first one in the column with the same number if that comes earlier. It ends with
+its clip if the next pattern has no column of its machine and nothing in the column with its number, or if no clip follows.
+Write `===` where a long note is to end; [`measure` and `render`](#hum-tools-hum-call) name notes that sound on for bars
+after their clip.
+
 A click on the line of an envelope makes a point there, a point is moved by pulling it, and the right button on a point
 removes it. The line at the bottom says the value while the point is held.
 
