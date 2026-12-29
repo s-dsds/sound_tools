@@ -174,7 +174,8 @@ fn no_kit_passes_the_ceiling_by_itself() {
         }
         let groove = top(&play(&kit(name), 8.0 * beat, &hits), 0.0);
         let usual = play(&kit(name), 4.6, &common::groove());
-        let loud = loudness(&usual.mono(0), SR);
+        // Both sides count, as on a meter.
+        let loud = 10.0 * usual.0[0].iter().map(|side| 10f64.powf(f64::from(loudness(side, SR)) / 10.0)).sum::<f64>().log10();
         println!("{name}: {most:.1} dBFS at most ({what:?}), a hard groove {groove:.1}; a usual one {loud:.1} LUFS, {:.1} at its peak", top(&usual, 0.0));
         if most > -1.0 || groove > -0.3 || most.max(groove) < -4.0 {
             wrong.push(format!("{name}: {what:?} {most:.1}, groove {groove:.1}"));
