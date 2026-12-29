@@ -249,7 +249,7 @@ fn a_song_that_moves_a_parameter_starts_with_its_own_value_every_time() {
     pull(&mut engine, BEAT, &[512]);
     engine.seek(2.0);
     engine.pull(&mut [0.0; 512], &mut [0.0; 512]);
-    assert_eq!(engine.param_now(voice), Some(1.0));
+    assert_eq!(engine.param_now(voice), Some(3.0), "as the pattern before left it");
     engine.seek(0.0);
     pull(&mut engine, BEAT, &[512]);
     // Once nothing in the song moves it any more it is where the song says.

@@ -258,7 +258,7 @@ impl Link for Fake {
 
     fn render(&mut self, what: &Render, _progress: &mut dyn FnMut(f32) -> bool) -> Result<Rendered> {
         self.note(format!("render {}..{}", what.from, what.to));
-        Ok(Rendered { sound: None, file: what.file.clone(), frames: 0, sample_rate: what.sample_rate, peak: 0.0, loudness: -120.0 })
+        Ok(Rendered { began: what.from, leads_nowhere: Vec::new(), sound: None, file: what.file.clone(), frames: 0, sample_rate: what.sample_rate, peak: 0.0, loudness: -120.0 })
     }
 
     fn record_start(&mut self, point: Point, _file: &Path) -> Result<()> {

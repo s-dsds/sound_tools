@@ -9,6 +9,8 @@ For all of them:
 - The drum machine Pads has its kit from C-3 up: C-3 kick, C#3 side stick, D-3 snare, D#3 clap, E-3 second snare, F-3
   and G-3 floor toms, F#3 closed hat, G#3 pedal hat, A#3 open hat, A-3 B-3 C-4 D-4 toms, C#4 crash, D#4 ride. Kits
   (sounds): Dry Seventies, One Drop, Break Room, Walking Brushes, Two-Tone, Synthetic.
+  The same drums without tape and clip, for a clean mix: Dry Seventies Clean, One Drop Clean, Break Room Clean, Two-Tone
+  Clean.
   Clean and finished, for clubs: Modern Bass (drum and bass, neurofunk), Half-Time (dubstep), Hard Dance.
 - Roots and Upright (basses), Offbeat and Wacka (guitars) are played like a player: short velocities are ghost notes, a
   new note before the last has ended slides or hammers. Take a sound that is not in the group Grooves: those play a line
@@ -182,7 +184,7 @@ line Guitar step=4 at=02 gate=1 vol=50  A-4+C-5+F-5 . A#4+D-5+G-5 . | G-4+C-5+E-
 line Brass step=2 vol=64  . . . . . . . G-4+C-5+E-5 | . . . . . . . .
 end
 
-Drums: Drummer, a whole kit in a room, or Pads "Dry Seventies" with Grit=0%. The snare is large by its room and a short
+Drums: Drummer, a whole kit in a room, or Pads "Dry Seventies Clean". The snare is large by its room and a short
 bright plate, not by its level. Toms lead into every part.
 Hands: Percussion "Evening Percussion", tambourine and a shaker in sixteenths under the chorus.
 Bass: Roots, clean, with octaves. Never the bass note in the chords as well.

@@ -4,7 +4,7 @@ use super::render::{render_song, sound_of};
 use super::stations::{Station, MOST_STATIONS};
 use crate::pool::{self, Progress};
 use crate::{RenderWhat, Workspace};
-use hum_link::Point;
+use hum_link::{Point, RunUp};
 use hum_song::{AudioClip, ClipContent, Machine, MachineId, ParamTarget, Song, MASTER_TEMPO};
 use sample_ops::{edit, rate, Sound};
 use std::ops::Range;
@@ -88,7 +88,7 @@ fn play(
     song.connect_audio(tape, first)?;
     let what = RenderWhat::Range { from: 0.0, to: beats };
     let point = Point::Machine { machine: last, port: 0 };
-    sound_of(render_song(ws, Arc::new(song), &what, point, tail, None, progress)?)
+    sound_of(render_song(ws, Arc::new(song), &what, point, tail, None, RunUp::None, progress)?)
 }
 
 /// A tail that still sounds at its last frame is faded out there.

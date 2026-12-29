@@ -112,7 +112,11 @@ impl MachinesView {
             // Marks stand in the upper line.
             let mut right = cells.right() - 1;
             let small = self.plane.small;
-            for (on, long, short) in [(machine.muted, "mute", "M"), (machine.bypassed, "bypass", "B"), (machine.solo, "solo", "S")] {
+            let lost = self.levels.lost(machine.id).is_some();
+            let marks = [
+                (lost, "no cable", "!"), (machine.muted, "mute", "M"), (machine.bypassed, "bypass", "B"), (machine.solo, "solo", "S"),
+            ];
+            for (on, long, short) in marks {
                 if on {
                     let mark = if small { short } else { long };
                     screen.print_right(right, cells.row, mark, theme.accent, theme.background);

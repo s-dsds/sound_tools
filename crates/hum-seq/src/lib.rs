@@ -10,9 +10,10 @@
 //! * **Clips that touch.** If a pattern clip begins on a lane where another ends, the notes that still sound go on, and
 //!   the column at the same place in the new clip has them: its next note ends them. If both clips play the same
 //!   pattern the column also keeps its memory. A clip that nothing follows releases its notes where it ends.
-//! * **Starting in the middle** (a seek, a loop's start, a clip with a first row): notes that began earlier are not
-//!   played. Envelopes, curves and parameter columns are set to what they have there, a column if a value stands above
-//!   in the same pass of the pattern or it is a later pass.
+//! * **Starting in the middle.** With an [`Arrival`] the song goes on as if it had been played up to there: the notes that
+//!   are held begin again, and parameters, tempo and columns are as they were left. Without one (a loop's start, a clip
+//!   with a first row, [`Player::seek`]) notes that began earlier are not played; envelopes, curves and parameter columns
+//!   are set to what they have there, a column if a value stands above in the same pass of the pattern or it is a later pass.
 //! * **Muted and solo.** A muted lane's envelopes rest too. Those of a lane that is not solo go on, because the lanes
 //!   that are solo may hang on them. A curve belongs to its pattern and not to a track: muting tracks does not stop it.
 //! * **Volume of the volume column alone** is measured like the velocity: `40` sets a note to the level that a note
@@ -20,9 +21,11 @@
 //!
 //! The effect commands are described at the head of `effects.rs`.
 
+mod chase;
 mod clock;
 mod cursor;
 mod effects;
+mod overhang;
 mod plan;
 mod player;
 mod score;
@@ -30,7 +33,9 @@ mod state;
 mod strip;
 mod swap;
 
+pub use chase::Arrival;
 pub use hum_song::{CableId, MachineId, ParamTarget};
+pub use overhang::{overhangs, Overhang};
 pub use plan::Plan;
 pub use player::{Player, Segment};
 pub use plugin_host::{Event, EventKind, Expression, LoopRange, NoteAddress, Transport};

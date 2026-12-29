@@ -26,7 +26,8 @@ Cells     NOTE INSTRUMENT VOLUME PAN DELAY EFFECT EFFECT, in this order; the end
               A note lasts until the next one in its column. At the end of a clip it goes on into the clip that follows at
               once on the same lane. There the first note or === in the column of its machine ends it, or, if that comes
               earlier, the first one in the column with the same number, whatever machine that plays: end long notes with
-              === where they are to end. When nothing follows, all notes are released.
+              === where they are to end. A note whose machine has no column there ends with its clip if nothing stands in
+              the column with its number either. When nothing follows, all notes are released.
   INSTRUMENT  two hex digits. Leave it out (..): the track knows its machine.
   VOLUME      00 to 7F, how hard the note is played; without one it is 7F. v50 can stand anywhere behind the note,
               so "C-3 v50" is the same as "C-3 .. 50".
@@ -57,10 +58,16 @@ pattern ends.
   .  nothing          -  note off  ^  cut                     | and blanks only help the eye
   step=2     a mark takes 2 rows (1 if left out); step=4/3 puts three marks into four rows (triplets, with delays)
   at=20 to=30  only from row 20 up to and without row 30 (hex)       once   do not begin again
+                                       (the rows behind are emptied all the same, unless to= is given)
   vol=60     what X means      R=D-3/50/Q82   gives the letter R a meaning: note / volume / effects
 Several notes in one column: give letters a meaning, as in the last line above. Sounds that shall ring over each other
 need columns of their own.
-The line says all of its column between at and to. A second line for the same column in the same text adds to it.
+The line says all of its column between at and to, and empties what it does not fill there. Without to= that is up to the end
+of the pattern, with once as well: once only stops the marks. So in a pattern that has notes (or a copy, from=NAME):
+  one bar anew:     line Bass at=10 to=20 step=2 ...      rows 10 to 1F, and nothing behind them
+  single rows:      row: Bass                             a grid changes the cells that it names and no others
+                    0E: D-3 .. 60
+The answer counts what was emptied. A second line for the same column in the same text adds to the first.
 
 3. LINE: MELODIES, BASS LINES, CHORDS AND VALUES
 

@@ -2,7 +2,7 @@
 
 use crate::error::finite;
 use crate::{Cable, CableId, CableKind, Edit, EditError, EnvTarget, Machine, MachineId, NoteRule, ParamTarget, PortSide};
-use crate::{Song, Transfer};
+use crate::{MachineKind, Song, Transfer};
 
 /// One end of a sound or note cable: a machine and the number of its port.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -97,6 +97,9 @@ fn check_port(machine: &Machine, side: PortSide, port: u16) -> Edit {
     }
     Err(EditError::NoPort { machine: machine.name.clone(), side, port, there: there.to_vec() })
 }
+
+/// Plugins whose further outputs only repeat what is in the first one: the microphones of Drummer. Nothing is lost there.
+const REPEATING: [&str; 1] = ["com.dsds.drummer"];
 
 impl Song {
     /// Sound at unity gain. A machine alone stands for its first port: `connect_audio(synth, master)`.
@@ -226,6 +229,25 @@ impl Song {
 
     pub fn cables_out_of(&self, machine: MachineId) -> impl Iterator<Item = &Cable> {
         self.cables.iter().filter(move |cable| cable.from == machine)
+    }
+
+    /// Sound outputs without a cable, of machines of which another output has one: what is sent there is lost, and likely
+    /// by mistake.
+    pub fn outputs_without_cable(&self) -> Vec<(MachineId, u16)> {
+        let mut found = Vec::new();
+        let repeats = |kind: &MachineKind| matches!(kind, MachineKind::Plugin(plugin) if REPEATING.contains(&plugin.id.as_str()));
+        for machine in self.machines.iter().filter(|machine| machine.ports.audio_out.len() > 1 && !repeats(&machine.kind)) {
+            let ports = self.cables_out_of(machine.id).filter_map(|cable| match cable.kind {
+                CableKind::Audio { from_port, .. } => Some(from_port),
+                _ => None,
+            });
+            let used: Vec<u16> = ports.collect();
+            if !used.is_empty() {
+                let all = 0..machine.ports.audio_out.len().min(usize::from(u16::MAX)) as u16;
+                found.extend(all.filter(|port| !used.contains(port)).map(|port| (machine.id, port)));
+            }
+        }
+        found
     }
 }
 

@@ -1,6 +1,7 @@
 //! `pattern_read` and `pattern_write`.
 
 use super::args::{change, changes, page, reads, Args, Done};
+use crate::text::emptied;
 use crate::text::find::{self, new_name, pattern_name};
 use crate::text::grid::{self, View};
 use crate::text::head::select;
@@ -109,6 +110,8 @@ pub fn write_tool() -> Tool {
                       Rows, instruments and volumes are hex; C-5 is middle C (MIDI 60); a column is named after the machine that plays it. A cell is NOTE \
                       INSTRUMENT VOLUME PAN DELAY EFFECT EFFECT and may stop early; ... leaves it, --- empties it, === ends the note; ~ behind a value \
                       glides to the next. hits: X loud, x less, o ghost, . nothing, a mark for each step rows, again until the end. \
+                      hits, line and slices say ALL of their column, and empty what they do not fill, from at= up to and without to= (left out: to the \
+                      pattern's end, with once too). To change single rows of a pattern or a copy, write them as a grid: row: Bass, under it 0E: D-3. \
                       Answers with the columns as they are now. All of it: guide with topic=pattern."
             .into(),
         schema: changes(
@@ -181,6 +184,7 @@ fn run_write(ws: &mut Workspace, value: &Value) -> Result<Reply, String> {
             let columns = column_names(song, id, &written.places);
             let into = if columns.is_empty() { String::new() } else { format!(" in {}", list(&columns)) };
             let what = format!("{what} pattern {}{copied}: {}{into}.{made}", pattern_name(song, id), count(written.cells, "cell"));
+            let what = what + &emptied::in_words(song, id, &written.emptied);
             let view = View { places: Some(written.places).filter(|places| !places.is_empty()), ..View::default() };
             let state = format!("{}\n{}", head_line(song, pattern), grid::show(song, &mut link, pattern, &view));
             Ok(Done { what, warnings: written.warnings, state })
