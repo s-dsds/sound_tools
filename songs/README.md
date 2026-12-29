@@ -107,7 +107,7 @@ and it comes back on top. Its only sample is a crash with its hall, turned round
 kick's drives are switched on one by one, a shorter one to 200, and a jump to 100 for the last joke. Nine growls take
 turns in two drops; a column beside each says how it wobbles. Every kick, whichever machine plays it, opens
 the holes in the bass and in the music by one key cable. One small tune goes through all of it: on a glass pluck, as an
-anthem, twice as fast, a tone higher, and at last played by the kick alone. Unlike Pressure Hull it is driven
+anthem, twice as fast, a tone higher, and at last played by the kick itself. Unlike Pressure Hull it is driven
 at the end of the chain, for loudness.
 
 ## Building one
