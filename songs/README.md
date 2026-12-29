@@ -89,8 +89,9 @@ things. The break has a filter of its own, so it can go far away while the hats 
 
 ## Clean and played (round five)
 
-Written after the first fourteen had been heard and found a little gritty: no old-sampler effect, no drive on a bus or on
-the master, rooms on sends, and the instruments that were built for them.
+Written after the first fourteen had been heard and found a little gritty: no old-sampler effect, no colour on a bus or
+on the master (the loud ones are pushed into a clean clipper and limiter at the very end), rooms on sends, and the
+instruments that were built for them.
 
 | File | Title | Style | Tempo and key | Length |
 |---|---|---|---|---|
@@ -108,8 +109,7 @@ and it comes back on top. Its only sample is a crash with its hall, turned round
 kick's drives are switched on one by one, a shorter one to 200, and a jump to 100 for the last joke. Nine growls take
 turns in two drops; a column beside each says how it wobbles. Every kick, whichever machine plays it, opens
 the holes in the bass and in the music by one key cable. One small tune goes through all of it: on a glass pluck, as an
-anthem, twice as fast, a tone higher, and at last played by the kick itself. Unlike Pressure Hull it is driven
-at the end of the chain, for loudness.
+anthem, twice as fast, a tone higher, and at last played by the kick itself.
 
 **Second Bus Home.** No samples. A whole kit, a bass guitar, two guitars and an upright piano on the off-beat, an organ, a
 horn section with two soloists, a tambourine for the end, and one room they share. Every bar of drums is written out and
