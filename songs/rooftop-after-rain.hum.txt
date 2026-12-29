@@ -1128,6 +1128,7 @@ line Alto at=00 once step=2 . D#5/54 F#5/5A A#5/66 . . G#5/5A A#5/60
 line Alto at=10 once step=2 . . . F#5/5E . F-5/58 D-5/52
 line Alto at=20 once step=2 F-5/60 . . D#5/56 . . . ===
 line Alto at=40 once step=2 F#5/5A . . A#5/62 . . C#6/68
+line Alto at=50 once step=2 . . . . . ===
 line Chime at=20 once step=4 . . A#6/48 F-6/40
 line Chime at=30 once step=4 ===
 line Chime at=40 once step=4 . . F#6/40 A#6/44
@@ -1196,13 +1197,15 @@ lane Band: "In", "Verse A", "Verse B", "Lift", "Chorus A", "Chorus B", "Drop", "
 @automation_write target="Tine -> Chords" points="b1=3dB hold b53=-5dB hold"
 
 # The alto stands in front for its chorus and its solo, and a step behind the trumpet when it sings under it.
-@automation_write target="Alto -> Winds" points="b1=8dB hold b41=4.5dB hold b49=9dB hold b61=4.5dB hold b77=6dB hold"
+@automation_write target="Alto -> Winds" points="b1=8dB hold b41=4.5dB hold b49=9dB hold b61=4.5dB hold b77=6dB hold b82=6dB b82+2.5=-8dB hold"
 # The shaker is alone in the empty bars and need not push there.
 @automation_write target="Hands -> Drums" points="b1=2dB hold b49=-3dB hold b53=2dB hold"
 # From bar 69 the trumpet plays higher and harder, and needs less of the fader.
 @automation_write target="Trumpet -> Winds" points="b1=2.5dB hold b69=1.2dB hold b77=2.5dB hold"
 # The hats sit back where the shaker plays with them.
 @automation_write target="Kit.Hats Level" points="b1=2dB hold b25=0.5dB hold b33=1dB hold b49=2dB hold b61=0dB hold b77=2dB hold"
+# The pad does not die away by itself: under the last chord it is taken out by hand, and the keys are left to ring.
+@automation_write target="Pad -> Chords" points="b1=-11dB hold b82=-11dB b83=-18dB b83+3=-38dB hold"
 # The hand on the whole band's fader: the verse sits back, the empty bars are really quiet, the last chorus is the top.
 @automation_write target="Desk -> End" points="b1=-1.5dB hold b9=-2dB hold b17=-1.6dB hold b25=-2.4dB b32=-1.4dB b33=-1dB hold b41=-0.7dB hold b49=-4.5dB hold b53=-2.6dB b60=-1.8dB b61=0.6dB hold b77=-2dB b81=-3dB hold"
 
