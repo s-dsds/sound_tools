@@ -126,7 +126,7 @@ pub struct Controls {
     /// 0..=1: soft-clip drive on the main output.
     pub clip: f32,
     /// 0..=1: how much each hit varies: every layer comes 0..3 ms late, synth layers vary as
-    /// their model does, sample layers by up to ±1.5 dB and ±10 cents.
+    /// their model does, sample layers by up to ±1.5 dB and ±10 cents. A club kick never does either.
     pub humanize: f32,
     /// Pads of bank A.
     pub trims: [PadTrim; BANK_PADS],
@@ -637,6 +637,9 @@ impl Engine {
                 self.thin_out(pad, i);
             }
             let values = layer_values(layer);
+            // A drum whose hits are all the same also comes on time.
+            let exact = matches!(&layer.source, Source::Synth(s) if s.model.is_exact());
+            let (variation, offset_ms) = if exact { (Variation::default(), 0.0) } else { (variation, offset_ms) };
             let delay_ms = values[lp::DELAY] + offset_ms;
             let wait = (f64::from(delay_ms) * 1e-3 * self.sample_rate).round() as u32;
             self.stamp += 1;
