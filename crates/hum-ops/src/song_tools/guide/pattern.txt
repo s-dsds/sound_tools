@@ -105,6 +105,7 @@ pattern_edit pattern=Verse op=feel amount=Pocket columns=["Bass"] push=4 seed=7
   column. The answer counts them. Write running sixteenths in two columns in turn (hits Drums:3 F#3 X.x. and hits Drums:4
   F#3 .o.o), or push the whole band later by 8. A note also stays when a value for its machine begins in its row
   (Guitar.Style): write such values a row before the note.
+  columns=["Drums"] is all of the track, ["Drums:1"] its first column alone: so the snare can have a push of its own.
 
 pattern_edit pattern=Verse op=spread amount=12 direction=up columns=["Keys"] seed=7
   The notes of a chord in columns side by side, one after the other: 12 ms from the first to the last, lowest first
