@@ -1,5 +1,5 @@
 //! How far down the gain is when a hit begins, for every kick and snare of the kits, and what a listening band
-//! picks out of them. Prints a table; plays nothing.
+//! picks out of a whole kit. Prints a table; plays nothing.
 
 use drum_synth::Hit;
 use duck_engine::params::*;
@@ -49,6 +49,18 @@ fn main() {
                     kit.name, strip_engine::db(f64::from(peak)), starts.len(), at(0.0), at(1.0), at(2.0),
                 );
             }
+        }
+    }
+    // A whole kit as the key: what else sets off a duck that is meant for the kick.
+    for (high, threshold) in [(200.0, -36.0), (100.0, -36.0), (100.0, -24.0), (80.0, -18.0)] {
+        for kit in drum_synth::kits() {
+            let heard = kit.sounds.iter().filter(|(_, sound)| {
+                let (hit, _) = drum_synth::render(sound, Hit { velocity: 1.0, tune: 0.0, vary: 0.0, seed: 1 }, SR, 0.5);
+                let s = Settings::default().with(LISTEN_HIGH, high).with(THRESHOLD, threshold);
+                !gains(&s, &hit).1.is_empty()
+            });
+            let names: Vec<_> = heard.map(|(name, _)| *name).collect();
+            println!("up to {high} Hz, {threshold} dB, {}: {}", kit.name, names.join(", "));
         }
     }
 }

@@ -53,7 +53,7 @@ static PRESETS: [Preset; 14] = [
     preset(BASS, "Reese and Pads", "Kick to Key: both bands 6 dB down, for what fills the middle.", &[
         (LOW.depth, 6.0), (LOW.back, 120.0), (HIGH.depth, 6.0), (HIGH.back, 120.0),
     ]),
-    preset(BASS, "Bass Guitar, Gentle", "Kick to Key: 3 dB off the bottom, slowly enough that nobody notices.", &[
+    preset(BASS, "Gentle Bass Guitar", "Kick to Key: 3 dB off the bottom, slowly enough that nobody notices.", &[
         (LOW.depth, 3.0), (LOW.back, 80.0), (HIGH.depth, 0.0), (FALL, 8.0),
     ]),
     preset(DANCE, "Hard Dance Pump", "Kick to Key: no sub beside the kick, all else 9 dB down and back before the next at 160.", &[
@@ -71,7 +71,7 @@ static PRESETS: [Preset; 14] = [
     preset(ROOM, "Reverb Return", "Drums to Key: the room steps back at every hit and blooms behind it.", &[
         (SPLIT_ON, OFF), (LOW.depth, 9.0), (LOW.back, 220.0), (LOW.bend, 0.0), (LISTEN_HIGH, 1000.0),
     ]),
-    preset(ROOM, "Harder Hits, Deeper Ducks", "Drums to Key: soft hits hardly count, loud ones take 8 dB.", &[
+    preset(ROOM, "Harder Hits Duck Deeper", "Drums to Key: soft hits hardly count, loud ones take 8 dB.", &[
         (SPLIT_ON, OFF), (LOW.depth, 8.0), (LOW.back, 140.0), (LOW.bend, 0.0), (LISTEN_HIGH, 1000.0), (BY_LEVEL, 1.0),
     ]),
     preset(BEATS, "Every Beat without a Key", "The sub gone and the rest 6 dB down on every beat, back within half a beat.", &[
@@ -83,7 +83,7 @@ static PRESETS: [Preset; 14] = [
     preset(BEATS, "Two and Four", "Room for a snare on the second and the fourth beat.", &[
         (TRIGGER, BEAT), (EVERY, HALF), (SHIFT, 4.0), (LOW.depth, 0.0), (HIGH.depth, 5.0), (HIGH.stay, 30.0), (HIGH.back, 60.0),
     ]),
-    preset(BEATS, "Eighths, Chopped", "A pulse of eighths out of anything that is held.", &[
+    preset(BEATS, "Chopped Eighths", "A pulse of eighths out of anything that is held.", &[
         (TRIGGER, BEAT), (EVERY, EIGHTH), (LENGTHS, ON), (SPLIT_ON, OFF), (LOW.depth, 36.0), (LOW.stay_beats, 0.125), (LOW.back_beats, 0.2),
         (LOW.bend, 0.0),
     ]),
@@ -98,6 +98,7 @@ mod tests {
         for (i, p) in presets().iter().enumerate() {
             assert!(presets()[..i].iter().all(|q| q.name != p.name), "{} twice", p.name);
             assert!(!p.hint.is_empty() && find(p.name).is_some());
+            assert!(!p.name.contains(','), "{}: lists are written with commas", p.name);
             for (j, &(index, value)) in p.values.iter().enumerate() {
                 let spec = &PARAMS[index].spec;
                 assert!(p.values[..j].iter().all(|q| q.0 != index), "{}: {} twice", p.name, spec.name);

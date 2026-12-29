@@ -19,7 +19,7 @@ fn song(folder: &Folder, duck: &str) -> Workspace {
 
 /// A render of the whole song at one machine.
 fn heard(ws: &mut Workspace, at: &str) -> Vec<f32> {
-    call(ws, "render", json!({"what": "song", "at": at, "to_sample": format!("At {at}")}));
+    call(ws, "render", json!({"what": "song", "at": at, "to_sample": format!("At {at}"), "overwrite": true}));
     sound(ws, &format!("At {at}")).channels[0].clone()
 }
 
