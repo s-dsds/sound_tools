@@ -6,6 +6,7 @@
 pub(crate) mod args;
 mod build;
 mod cables;
+mod feel;
 mod guide;
 mod history;
 mod machine_read;

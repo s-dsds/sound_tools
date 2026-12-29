@@ -18,11 +18,13 @@ png = "0.18"
 
 [dev-dependencies]
 hum-engine = { path = "../hum-engine" }
+hum-seq = { path = "../hum-seq" }
 layers = { path = "../../plugins/layers" }
 pads = { path = "../../plugins/pads" }
 dubwise = { path = "../../plugins/dubwise" }
 raver = { path = "../../plugins/raver" }
 drummer = { path = "../../plugins/drummer" }
+finish = { path = "../../plugins/finish" }
 
 # Plugins of ours as plugin files, for the tests in tests/real. Cargo builds the examples along with the tests, so
 # these are never older than the code. Their names differ from those of hum-engine, which land in the same folder.
@@ -44,4 +46,8 @@ crate-type = ["cdylib"]
 
 [[example]]
 name = "real-drummer"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "real-finish"
 crate-type = ["cdylib"]
