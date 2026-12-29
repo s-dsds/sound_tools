@@ -1,35 +1,72 @@
 MIXING
 
-HOW LOUD
-How loud a machine is stands on its cable: cable_set "Bass -> Master gain=-6dB". Leave the machine's own volume where its
-sound has it. Begin low: with six to ten machines, drums at -6 to -8 dB, bass at -8 to -10, everything else at -12 to -20.
-Then measure each=machine and move the gains, not the master. A new cable to a bus does not end the one to Master:
-cable_remove "Kick -> Master", or both are heard.
-Aim for: true peak below -1 dB, no clipped samples, loudness between -13 and -9 LUFS (fast hard styles loud, dub and ska
-quiet). If it is all too hot, take every cable to Master down by the same amount, or song_set volume.
-The kick and the bass should not fight: one of them owns 40 to 60 Hz. Bass and kick in the middle (pan 0).
-Drums lead: nothing but the bass comes near them.
+CLEAN BY DEFAULT
+Grit comes from many small drives in a row that nobody chose. So: dirt has one place, and is there on purpose.
+- At most one machine in a chain drives, and that is the instrument whose sound it is: a growl, a guitar amp, a hard kick.
+- Buses and master bend nothing: "Colour On"=Off in every Strip that is not the sound itself. Many sounds of Strip have it on.
+- Kits of Pads: Grit=0% Clip=0%. String instruments: Hum=0%. Horns: a clean breath.
+- Bass and highs never go through one drive together. A bass that needs overtones: drive a copy above 150 Hz and add it.
+What is left of it is measured: measure without=["Desk.Colour On","Drums.Grit"] renders the same bars with those at 0 or Off
+and says how much new sound they add. Buses and master under -25 dB for a band, under -14 for loud bass music.
 
-THE STRIP: EQ, COMPRESSOR, LIMITER
-The plugin Strip is what a mixing desk has on each channel. Three places where it is worth its cable:
-  Mix       everything goes to one Strip, and that to Master: machine Mix type=Strip sound="Clean Master" to=Master, and
-            to=Mix instead of to=Master on all others. It holds the peaks at -1 dB. "Limiter Drive" makes the song louder,
-            not "Output Gain". It evens out quiet parts too: draw the cable behind it down there (Mix -> Master).
-  Drums     a "Drum Bus" or "Break Glue" for all that is drums, before the Mix.
-  Bass      "Bass Ducked by Key" with the kick on its second input: Bass -> BassBus, Kick -> BassBus:2, BassBus -> Mix.
-            The bass makes room for every kick; without the cable to :2 (the input "Key") nothing happens. Too deep:
-            raise Threshold. "Pump by Key" does it to a pad, so that one hears it.
-"Make Room" and "Rumble Out" clear a crowded middle or bottom: machine_add insert="Pad -> Mix".
+THE WIRING
+  instruments -> buses Drums, Bass, Music, Lead -> Desk -> End -> Master
+Desk is a Strip that only sums: "Colour On"=Off "Limiter On"=Off. End is a Finish. In front of a bus an instrument may have a
+Strip of its own: a high-pass and one or two cuts ("Make Room", "Rumble Out"), nothing that colours. machine_add insert="Pad
+-> Music" puts one in. A new cable to a bus does not end the one to Master: cable_remove "Kick -> Master", or both are heard.
+
+HOW LOUD EACH IS
+How loud a machine is stands on its cable: cable_set "Bass -> Desk gain=-6dB". Leave the machine's own volume where its sound
+has it. Instruments at -18 to -14 LUFS, each bus with peaks at -6 to -3 dB. measure each=machine tells them. Move the gains,
+not the master. Drums lead: peaks of kick and snare 8 to 10 dB over the loudness of the bass bus. One of kick and bass owns 40
+to 60 Hz. Louder comes from balance, not from drive: lower what makes the peaks first.
+
+THE KICK MAKES ITS OWN ROOM: DUCK
+Bass -> BassRoom (type=Duck) -> Desk, and Kick -> BassRoom:2, its input "Key". Every duck has the same shape. Without the
+cable to :2 nothing happens. Give the kick a machine of its own: from a whole kit the snare ducks too. "Gentle Bass Guitar"
+for a band, or none at all; "Neuro Bass" for bass music; "Hard Dance Pump" and "Fast Kick Pump" for hard kicks, there on
+everything but the kick.
 
 ROOMS AND ECHOES ARE SENDS
-One echo and one room for the whole song, each on its own machine, fed by cables with their own gains:
-  machine Echo type=Dubwise sound="..." to="Master gain=-3dB"
-  Drums -> Echo gain=-16dB
-  Skank -> Echo gain=-8dB
-On a send the effect gives only its wet sound. The sounds of Dubwise in the groups Echo, Springs and Rooms & Plates are
-like that already. A Dubwise without a sound passes everything through unchanged until Throw is on. Elsewhere look for the
-mix (machine_read machine=Echo find=mix) and set it to 100%.
-An insert sits in the way instead: machine_add insert="Drums -> Master" puts an effect into a cable.
+One short room for all of the band, one long plate or hall, one echo: each its own machine, fed by cables with their own
+gains, its output to the Desk. Send from machines or buses, never from the Desk.
+  machine Room type=Space sound="Band Room (Send)" to=Desk
+  machine Plate type=Space sound="Vocal Plate (Send)" to=Desk
+  Drums -> Room gain=-14dB     Guitar, Keys -12     Horns -9     Lead -> Plate gain=-8dB     kick and sub never
+On a send the effect gives only its wet sound: the sounds of Space with "(Send)" do, and those of Dubwise in the groups Echo,
+Springs and Rooms & Plates. Elsewhere look for the mix (machine_read machine=Echo find=mix) and set it to 100%. A return cuts
+its lows at 200 Hz or higher ("Low Cut" of Space). 15 to 30 ms of Pre-delay keep a lead in front. Come back at: short room 14
+to 18 LU under the song, plate 12 to 16. More than 24 under is hardly heard: measure each=machine says so. An insert sits in
+the way instead: machine_add insert="Drums -> Master" puts an effect into a cable.
+
+WIDTH
+Bass, kick, snare and lead in the middle (pan 0). Guitar and keys 60 to 80 % left and right, each playing its own part. One
+type=Sway in the band, not on all: "Clean Guitar Chorus" on the guitar or "Slow Phase Piano" on the keys. Sides 10 to 20 %.
+
+THE END: FINISH
+  machine End type=Finish sound="Clean and Open" to=Master          and Desk -> End instead of Desk -> Master
+Mix first, with Drive=0dB. Then raise Drive until the loudest section has its loudness (measure from= to=, where it is full).
+  style                     Finish            loudest section     whole song   PLR            tilt
+  funk                      Clean and Open    -13 to -12 LUFS     -14          11 to 12 dB    -1.3 to -1.7
+  ska                       Clean and Open    -12 to -11          -13          10 to 11       -1.3 to -1.7
+  city pop                  Clean and Level   -12 to -11          -13          10 to 11       -1.3 to -1.7
+  neurofunk                 Bass Music        -7.5 to -7          -9           6 to 6.5       -1.0 to -1.4
+  dubstep, brostep          Bass Music        -8 to -7            -9           6 to 7         -1.0 to -1.4
+  hardstyle, frenchcore     Hard Dance        -7 to -6.5          any          5.5 to 6       -1.0 to -1.4
+  dub, roots                Clean and Open    -14 to -12          -15          11 and more    -1.5 to -2.0
+True peak -1.0 dB everywhere; for the loud ones Ceiling=-1.3dB, since other file formats add up to 1 dB to it. PLR is the true
+peak minus the loudness. Past -8 LUFS each dB of Drive costs much and gives little: if the limiter takes more than 4 dB, or
+the clip works more than 5 % of the time (its window says so), go back to the mix. These are aims that were measured and
+reckoned, not listened to.
+
+WHEN A NUMBER IS OFF
+  too bright (tilt over -0.9)     lower hats, cymbals and what is loud at the band that stands out. No shelf on the master
+  dull (under -2.0)               the bass is too loud, or everything has a low-pass: open the filters of one or two machines
+  a band stands out by 4 dB       measure each=machine shows who is there: one cut of 2 to 4 dB on that one, in a Strip
+  squashed (PLR under 5.5)        less Drive, then lower the snare's and the kick's cable by 1 or 2 dB and measure again
+  nearly mono (sides under 5 %)   pan guitar and keys, a plate for the lead
+  not in the middle below 120 Hz  high-pass what is wide and low; "Mono Below" of Finish
+  two in each other's way         one of them goes: another octave, a cut, or it rests while the other plays
 
 THE GAIN OF A CABLE CAN BE DRAWN
 That is how an echo throw is made: the send is off, opens for one snare, closes again, and the echo rings on.
@@ -54,15 +91,20 @@ KNOBS WORTH MOVING, by the names they have (machine_read machine=NAME find=WORD 
   Pads      Room, Glue, Clip, Grit, Pad 1 Tune, Pad 1 Decay (the kick; Pad 3 is the snare)
   Dubwise   Tape Echo: Repeats, Tape Echo: Time, Tape Echo: Tone, Big Knob: Big Knob (the high-pass sweep), Throw
   Grit      Rate, Bits, Drive, Cutoff, Mix        Strip     High-pass Freq, Low-pass Freq, Width
+  Space     Decay, High Decay, Low Cut            Duck      High Depth, Mix     Finish  Drive, High Width, Low Gain
   Bubble    Rotary Speed, Percussion, Swell       Wacka     Wah: Position      Repeater, Glitch   Mix, Amount, Rate
 Names with blanks or signs stand in quotes: Echo."Tape Echo: Repeats".
 
-MEASURING A LONG SONG
-Render it once (render file=mix.wav tail=6), then measure file=mix.wav each=section, or from= and to= of it: that takes a
-moment. each=machine renders every machine; ask it for a few bars. In a song that ends on a chord, tail lets it ring.
+MEASURING
+measure says loudness, PLR, five bands, tilt with the band that stands out most, sides, and warnings. each=section for the
+song from part to part, each=machine for the mix (every machine is rendered: ask it for a few bars), without=[...] for what a
+drive adds. A long song: render it once (render file=mix.wav tail=6), then measure file=mix.wav each=section, or from= and to=
+of it: that takes a moment. In a song that ends on a chord, tail lets it ring. render stems=buses writes a file for each bus,
+stems=machines for all that goes into the master.
 
 NOT DULL
-- Velocities: no two hits in a row the same. Hats x X x o; ghost snares at 20 to 40. pattern_edit op=humanize moves them a little,
+- Velocities: no two hits in a row the same. Hats x X x o; ghost snares at 20 to 40. pattern_edit op=humanize moves them a
+little,
   op=feel gives them the accents and the timing of a player (guide topic=pattern, part 5).
 - Time: op=swing for shuffles; single notes late with the delay column.
 - Something changes every 8 bars: a fill, a machine that comes or goes, an opened filter, a second bass line.

@@ -1,6 +1,7 @@
 //! Drawing the panel and finding what is under the mouse in it.
 
 use super::act::{transfer, Move};
+use super::pictures::level_of;
 use super::{lines, Field, Line, Placed, Selected};
 use crate::commands::{self, key_of};
 use crate::levels::knob_now;
@@ -11,6 +12,9 @@ use hum_screen::widgets::ScrollBar;
 use hum_screen::{Align, Border, Cells, Color, Rect, Screen, Theme};
 use hum_song::{CableKind, MachineId, MachineKind, ParamTarget, Song};
 use hum_ui::{piano, Ctx};
+
+/// Rows at the foot of the master's panel for how loud it is.
+const MASTER: i32 = 10;
 
 /// Columns for labels, and for values at the right, in a panel of so many. A narrow one still has a bar between them.
 fn label_cols(cols: i32) -> i32 {
@@ -106,6 +110,11 @@ impl MachinesView {
         let now = self.panel.at(&lines);
         let body = Cells { row: body.row + 1, rows: body.rows - 1, ..body };
         let (list, rest) = match selected {
+            // The master says how loud all of it is, below its parameters.
+            Selected::Machine(id) if id == song.master_id() && body.rows >= 2 * MASTER => {
+                let (list, rest) = body.split_bottom(MASTER);
+                (list, Some(rest))
+            }
             Selected::Machine(_) => (body, None),
             Selected::Cable(_) => {
                 let shown = lines.iter().filter(|line| !matches!(line, Line::Field(Field::Curve))).count() as i32;
@@ -117,6 +126,8 @@ impl MachinesView {
         self.draw_lines(ctx.ws.link(), screen, &theme, list, &song, selected, &lines, now.filter(|_| active));
         if let (Selected::Cable(id), Some(rest)) = (selected, rest) {
             self.draw_pictures(ctx, screen, rest, &song, id, active && now == Some(Field::Curve));
+        } else if let Some(rest) = rest {
+            level_of(screen, &theme, Cells { cols: rest.cols - 1, ..rest }, &self.signal, &self.numbers);
         }
     }
 

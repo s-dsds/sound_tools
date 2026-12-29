@@ -4,7 +4,7 @@
 //! * `draw`, `keys`, `mouse`, `commands`: the plane on the screen and what one does there.
 //! * `inspector`: the panel at the right, as a list of lines, with the pictures of a cable.
 //! * `popup`, `connect`, `add`: menus, lists to choose from, new cables and new machines.
-//! * `levels`, `signal`, `strip`, `trace`, `curve`: what moves, and how it is drawn.
+//! * `levels`, `signal`, `numbers`, `strip`, `trace`, `curve`: what moves, and how it is drawn.
 //! * `graph`: changes of the song that take several of hum-song's steps.
 
 mod add;
@@ -17,6 +17,7 @@ mod inspector;
 mod keys;
 mod levels;
 mod mouse;
+mod numbers;
 mod plane;
 mod popup;
 mod signal;
@@ -29,11 +30,12 @@ use connect::Connect;
 use hum_link::{Happened, Point};
 use hum_screen::input::{KeyEvent, MouseEvent};
 use hum_screen::{Align, Border, Cells, Color, Screen};
-use hum_song::{CableId, CableKind, MachineId, ParamTarget, Song};
+use hum_song::{CableKind, MachineId, ParamTarget, Song};
 use hum_ui::{Ctx, Held, HelpLine, View};
 use inspector::{Panel, Selected};
 use levels::Levels;
 use mouse::Drag;
+use numbers::Numbers;
 use plane::Plane;
 use popup::{Input, Popup};
 use signal::Signal;
@@ -78,10 +80,11 @@ pub struct MachinesView {
     clipboard: String,
     levels: Levels,
     signal: Signal,
+    numbers: Numbers,
     strip: Strip,
     trace: Trace,
-    /// The cable that the pictures show.
-    watched: Option<CableId>,
+    /// The cable that the pictures show, or the master.
+    watched: Option<Selected>,
     heard: Vec<[f32; 2]>,
 }
 
@@ -131,32 +134,39 @@ impl MachinesView {
         }
     }
 
-    /// Listens to the cable that is selected, and to no other.
+    /// Listens to the cable that is selected, or to the master, and to nothing else.
     fn watch(&mut self, ctx: &mut Ctx, song: &Song, selected: Selected) {
         let cable = if let Selected::Cable(id) = selected { song.cable(id) } else { None };
-        if self.watched != cable.map(|c| c.id) {
-            self.watched = cable.map(|c| c.id);
+        let point = match cable {
+            Some(cable) => matches!(cable.kind, CableKind::Audio { .. }).then_some(Point::Cable(cable.id)),
+            None => (selected == Selected::Machine(song.master_id())).then_some(Point::Master),
+        };
+        let watched = (cable.is_some() || point.is_some()).then_some(selected);
+        if self.watched != watched {
+            self.watched = watched;
             self.signal.clear();
+            self.numbers.clear();
             self.strip.clear();
             self.trace.clear();
-            let sound = cable.filter(|c| matches!(c.kind, CableKind::Audio { .. }));
-            ctx.link().watch(SLOT, sound.map(|c| Point::Cable(c.id)));
+            ctx.link().watch(SLOT, point);
         }
-        self.levels.listen(song, ctx.ws.link(), self.watched, ctx.now);
+        self.levels.listen(song, ctx.ws.link(), cable.map(|c| c.id), ctx.now);
+        if point.is_some() {
+            self.heard.clear();
+            let link = ctx.ws.link();
+            link.scope(SLOT, &mut self.heard);
+            let status = link.status();
+            self.signal.feed(&self.heard, status.sample_rate);
+            self.numbers.feed(&self.heard, &status, link.scope_lost(SLOT));
+        }
         match cable.map(|c| &c.kind) {
-            Some(CableKind::Audio { .. }) => {
-                self.heard.clear();
-                let link = ctx.ws.link();
-                link.scope(SLOT, &mut self.heard);
-                self.signal.feed(&self.heard, link.status().sample_rate);
-            }
             Some(CableKind::Notes { .. }) => self.strip.feed(&self.levels.notes, ctx.now),
             Some(CableKind::Control { knob, transfer, .. }) => {
                 let from = cable.map_or(song.master_id(), |c| c.from);
                 let input = levels::knob_now(song, ctx.ws.link(), ParamTarget { machine: from, param: *knob }).unwrap_or(0.0) as f32;
                 self.trace.feed(ctx.now, input, transfer.at(input));
             }
-            None => {}
+            _ => {}
         }
     }
 }

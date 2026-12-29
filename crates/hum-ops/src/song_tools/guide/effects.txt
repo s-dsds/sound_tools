@@ -30,6 +30,8 @@ PAN
   Xxx  pan of the column: X00 left, X80 middle, XFF right       Pxy  its slide: P0y right, Px0 left       Yxy  back and forth
 THE SONG
   Txx  tempo: 20 to FF sets it in hex (TAC is 172). T0x slower, T1x faster by x each tick
+       For the whole song a curve is easier to see: automation_write target=Master.Tempo points="b1=150 hold b33=150 b41=190 hold"
+       stays at 150, climbs to 190 from bar 33 to 41 and stays there; "hold" at a point jumps at the next one
   Vxx  volume of the whole song, 00 to 80       Wxy  its slide
   Zxx  the parameter that the instrument names for Z, from 00 (lowest) to 7F (highest)
 

@@ -121,6 +121,23 @@ impl Spectrum {
         (self.left[bins.clone()].iter().sum::<f64>() + self.right[bins].iter().sum::<f64>()) / 2.0
     }
 
+    /// The same for narrow bands: values at the edges count for the part that is inside.
+    pub fn density_power(&self, from: f64, to: f64) -> f64 {
+        let (from, to) = (from / self.step.max(1e-9) + 0.5, to / self.step.max(1e-9) + 0.5);
+        let bins = (from as usize).min(self.left.len())..(to.ceil() as usize).min(self.left.len());
+        let share = |k: usize| ((k + 1) as f64).min(to) - (k as f64).max(from);
+        bins.map(|k| share(k).max(0.0) * (self.left[k] + self.right[k]) / 2.0).sum()
+    }
+
+    /// How much of the sound between two frequencies is what the two sides do not have in common, 0 to 1. Two sides that
+    /// have nothing to do with each other have a half.
+    pub fn side_share(&self, from: f64, to: f64) -> Option<f64> {
+        let bins = self.bins(from, to);
+        let sum = |values: &[f64]| values[bins.clone()].iter().sum::<f64>();
+        let all = sum(&self.left) + sum(&self.right);
+        (super::level(all) > SILENCE).then(|| ((all - 2.0 * sum(&self.both)) / (2.0 * all)).clamp(0.0, 1.0))
+    }
+
     /// The level of each of [`BANDS`], in dB.
     pub fn bands(&self) -> [f64; 5] {
         BANDS.map(|(_, from, to)| super::level(self.power(from, to)))

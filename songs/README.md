@@ -89,13 +89,17 @@ things. The break has a filter of its own, so it can go far away while the hats 
 
 ## Clean and played (round five)
 
-Written after the first fourteen had been heard and found a little gritty: no old-sampler effect, no drive on a bus or on
-the master, rooms on sends, and the instruments that were built for them.
+Written after the first fourteen had been heard and found a little gritty: no old-sampler effect, no colour on a bus or
+on the master (the loud ones are pushed into a clean clipper and limiter at the very end), rooms on sends, and the
+instruments that were built for them.
 
 | File | Title | Style | Tempo and key | Length |
 |---|---|---|---|---|
-| `pressure-hull` | Pressure Hull | neurofunk | 174, F minor | 2:57 |
+| `pressure-hull` | Pressure Hull | neurofunk | 174, F minor | 2:59 |
 | `demolition-permit` | Demolition Permit | dubstep, brostep, hardstyle, frenchcore | 145, 160, 200, G minor, ends in A minor | 3:03 |
+| `second-bus-home` | Second Bus Home | ska, a band in a room | 146, G minor and B flat major | 2:38 |
+| `corner-table` | Corner Table | funk, the seventies | 104, D minor | 2:37 |
+| `rooftop-after-rain` | Rooftop After Rain | city pop | 112, F major, ends in F sharp major | 3:00 |
 
 **Pressure Hull.** Six clean bass sounds, each a machine of its own, take turns in short phrases over one sub: one calls,
 one answers, and before nearly every snare all of them are silent for a moment. Columns beside the notes choose how each
@@ -107,8 +111,27 @@ and it comes back on top. Its only sample is a crash with its hall, turned round
 kick's drives are switched on one by one, a shorter one to 200, and a jump to 100 for the last joke. Nine growls take
 turns in two drops; a column beside each says how it wobbles. Every kick, whichever machine plays it, opens
 the holes in the bass and in the music by one key cable. One small tune goes through all of it: on a glass pluck, as an
-anthem, twice as fast, a tone higher, and at last played by the kick alone. Unlike Pressure Hull it is driven
-at the end of the chain, for loudness.
+anthem, twice as fast, a tone higher, and at last played by the kick itself.
+
+**Second Bus Home.** No samples. A whole kit, a bass guitar, two guitars and an upright piano on the off-beat, an organ, a
+horn section with two soloists, a tambourine for the end, and one room they share. Every bar of drums is written out and
+no two are the same; then `pattern_edit` plays the band: "feel" puts the guitars before the beat and the horns behind it
+and lets the drummer lean into the fills, "spread" rolls the piano's chords, "phrase" lets a horn line swell and fall with
+a breath. The guitars' chop length is a column of values beside the notes, so that a light stroke is also a short one. The
+tempo is drawn, and rises by some three beats a minute from the verse to the last chorus.
+
+**Corner Table.** No samples, and no drive but a little in the guitars' small amps. Every player has patterns of his own, each bar is written out, and no two bars
+of drums are the same. Then the feel is laid over all of them with one seed for each section, so that the band drifts
+together: guitars and hands lean forward, bass and snare sit back. Two guitars share the sixteenths; where the one with the
+pedal plays a chord, the other only scratches. The horns call D, F, G, A and the bass and the kick call with them. It goes
+down to drums, hands and a slapped bass, climbs back into a tenor solo, and ends on the riff in unison, three times, and
+one short chord.
+
+**Rooftop After Rain.** No samples and no singer: a trumpet, a tine piano and an alto saxophone take turns with the tune over
+ninth chords whose voices move by small steps. The chords are pushed before the bar and held over it, bar 30 borrows two
+from the minor key, and one bar on C sharp lifts the last chorus a semitone, where the bass is slapped. The big drums come
+from a gated plate: snare and toms have cables of their own into it, and a column in the patterns opens them for backbeats
+and fills alone, so that no leaking hi-hat holds the gate open. The end is slowed by hand.
 
 ## Building one
 

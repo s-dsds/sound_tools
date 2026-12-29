@@ -423,6 +423,12 @@ line Jaw."Wobble Lane" at=2F once step=8  Triplets "Speeding up"
 line Jaw."Macro 2" at=2F once step=8  10%~ 70%
 line Drill."Wobble Lane" at=0F once step=8  Triplets Gallop
 @pattern_write pattern="Threes Two" from="Threes One"
+line Drill at=10 to=14 step=4/3 once  G#2/74 C-3/70 ===
+line Drill at=16 to=20 once  C#3/74*2 C-3/74*3 === . F-2/68 G#2/6C F-2/74
+line Sub   at=10 to=14 step=4/3 once  G#2/70 C-3/70 ===
+line Sub   at=16 to=20 once  C#3/70*2 C-3/70*3 === . F-2/70 G#2/70 F-2/70
+line Drill."Wobble Lane" at=0F to=20 once step=8  Eighths "Sixteenth burst"
+@pattern_write pattern="Threes Two"
 line Jaw   at=30 once  A#2/74*3 === . G#2/68 G-2/74*3 ===
 line Zap   at=3A once  G-2/70 === . E-2/74*3
 line Drill at=3C once  . . . .
@@ -433,6 +439,12 @@ line Jaw."Wobble Lane" at=2F once step=8  "Long Yoi" Gallop
 line Zap."Wobble Lane" at=39 once  "Two Halves"
 # Its last half bar falls down the stairs with the snare.
 @pattern_write pattern="Threes Stairs" from="Threes One"
+line Drill at=10 to=14 step=4/3 once  D#3/74 C-3/70 ===
+line Drill at=16 to=20 once  G#2/74*2 A#2/74*3 === . C-3/68 A#2/6C G#2/74
+line Sub   at=10 to=14 step=4/3 once  D#3/70 C-3/70 ===
+line Sub   at=16 to=20 once  G#2/70*2 A#2/70*3 === . C-3/70 A#2/70 G#2/70
+line Drill."Wobble Lane" at=0F to=20 once step=8  Gallop Triplets
+@pattern_write pattern="Threes Stairs"
 line Jaw   at=30 once  C-3/74*3 === . G#2/68*2 ===
 line Drill at=38 step=4/3 once  C-3/78 A#2/70 G#2/74 G-2/7A F#2/74 F-2/7F
 line Sub   at=30 once  C-3/70*3 === . G#2/70*2 ===
@@ -660,8 +672,11 @@ at b104 "Swell In"
 @automation_write target="Stab -> Hall" points="b1=-21dB hold b33=-16dB"
 @automation_write target="Snare -> Crack" points="b1=-12dB hold b48+2=-4dB hold b49=-12dB hold b64=-4dB hold b65=-12dB"
 # The rides: a drop is only as big as what stands before it is small.
-@automation_write target="DrumBus -> Desk" points="b1=-6dB b17=-5dB b25=-5dB b32=-2dB hold b33=0dB hold b65=-2dB hold b81=-4dB b88=-2dB hold b89=0dB hold b121=-1dB b129=-4dB"
-@automation_write target="SnareGap -> Desk" points="b1=-9dB hold b17=-8dB b32=-4dB hold b33=0dB hold b65=-7dB hold b73=-11dB hold b81=-9dB b88=-3dB hold b89=0dB hold b105=-0.7dB hold b121=-1dB b129=-5dB"
+@automation_write target="DrumBus -> Desk" points="b1=-6dB b17=-5dB b25=-6dB b32=-3dB hold b33=0dB hold b65=-2dB hold b81=-5dB b88=-3dB hold b89=0dB hold b121=-1dB b129=-4dB"
+@automation_write target="SnareGap -> Desk" points="b1=-9dB hold b17=-8dB b32=-6dB hold b33=0dB hold b65=-7dB hold b73=-11dB hold b81=-9dB b88=-5dB hold b89=0dB hold b105=-0.7dB hold b121=-1dB b129=-5dB"
+
+# The last part is the fullest by itself: the end of the chain is pushed a little less there.
+@automation_write target=End.Drive points="b1=7.5dB hold b105=6.6dB hold b121=7.5dB"
 
 # ---------------------------------------------------------------- 6. the numbers, and the file
 

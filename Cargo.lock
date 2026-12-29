@@ -755,6 +755,7 @@ dependencies = [
  "sample-ops",
  "serde_json",
  "stomp",
+ "strip",
  "sway",
 ]
 
@@ -816,6 +817,7 @@ name = "hum-view-machines"
 version = "0.1.0"
 dependencies = [
  "hum-link",
+ "hum-ops",
  "hum-screen",
  "hum-song",
  "hum-ui",
@@ -838,6 +840,7 @@ name = "hum-view-pattern"
 version = "0.1.0"
 dependencies = [
  "hum-link",
+ "hum-ops",
  "hum-screen",
  "hum-song",
  "hum-ui",

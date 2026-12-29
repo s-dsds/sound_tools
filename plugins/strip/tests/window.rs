@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 use strip::core::Core;
-use strip::editor::{band_point, ceiling_point, squeeze_point, Editor, HEIGHT, WIDTH};
+use strip::editor::{band_point, ceiling_point, squeeze_point, tamer_point, Editor, HEIGHT, WIDTH};
 use strip_engine::params::*;
 use ui_kit::window::{Act, Snapshot};
 use ui_kit::{open, Pos, WindowOptions};
@@ -53,6 +53,18 @@ fn a_point_of_the_curve_follows_the_pointer() {
     play(&core, vec![Act::Move(now), Act::Press, Act::Release, Act::Double, Act::Release, Act::Wait]);
     let back = core.settings();
     assert_eq!((back.get(MID2_GAIN), back.get(MID2_FREQ)), (0.0, 2500.0));
+}
+
+#[test]
+fn the_tamer_is_pulled_at_its_point_and_comes_on() {
+    let core = Core::new();
+    let at = tamer_point(&core.settings());
+    if !play(&core, pull(at, Pos::new(40.0, 30.0))) {
+        return;
+    }
+    let (s, now) = (core.settings(), tamer_point(&core.settings()));
+    assert!(s.on(TAMER_ON) && (now.x - at.x - 40.0).abs() < 1.5 && (now.y - at.y - 30.0).abs() < 1.5, "{at:?} to {now:?}");
+    assert_eq!(s.get(MID2_GAIN), 0.0);
 }
 
 #[test]

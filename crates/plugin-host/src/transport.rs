@@ -73,6 +73,13 @@ impl Transport {
         self
     }
 
+    /// The song is where it was to be by now, and does what it did: nobody started, stopped or moved it, and its tempo is
+    /// the same.
+    pub fn goes_on_from(&self, expected: &Self) -> bool {
+        let state = |t: &Self| (t.playing, t.recording, t.tempo, t.time_signature, t.loop_range);
+        (self.position_beats - expected.position_beats).abs() <= 1e-6 && state(self) == state(expected)
+    }
+
     /// Moves on from the bar it has, so that earlier changes of the time signature do not matter.
     fn count_bars(&mut self) {
         let bars = ((self.position_beats - self.bar_start_beats) / self.beats_per_bar()).floor();

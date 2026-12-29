@@ -148,10 +148,21 @@ one plays meanwhile.
 
 #### Notes that are played
 
-Notes that are typed sit on the grid, and one is as hard as the next. Three operations of the tool `pattern_edit` write
-into a pattern what a player does to it: `feel` (when and how hard each sixteenth comes, early or late), `spread` (the notes
-of a chord one after the other) and `phrase` (volumes that swell and fall back). They are not in the menu of the pattern
-editor: an [assistant](#assistants) uses them, or you do with [`hum call`](#hum-tools-hum-call) or in a [script](#hum-run):
+Notes that are typed sit on the grid, and one is as hard as the next. Three commands write into a pattern what a player
+does to it, in the marked block, or in the whole pattern if nothing is marked:
+
+| Key | |
+|---|---|
+| Alt+W | Feel: when and how hard each sixteenth comes, early or late |
+| Alt+Shift+W | Spread the chords: their notes one after the other |
+| Alt+Y | Phrase: volumes that swell to the middle of the rows and fall back |
+
+Each opens the same box; Tab goes to the next of the three. Up and Down go from line to line, Left and Right change the value,
+digits type it, and Enter does it. The numbers stay for the next time. If more than one is wanted, spread the chords first,
+then give the feel, then the phrase, each once: a second time adds to the first.
+
+An [assistant](#assistants) has them as operations of the tool `pattern_edit`, and so have you with
+[`hum call`](#hum-tools-hum-call) or in a [script](#hum-run):
 
 ```
 @pattern_edit pattern=Verse op=spread amount=12 columns=["Keys"]
@@ -173,6 +184,11 @@ If that row is not free, the note stays where it is, and the answer says how man
 Every machine is a box; the master is where the song ends. There are three kinds of cables: sound, notes and control. A
 control cable lets a parameter of one machine move a parameter of another, along a curve that you draw. The panel at the
 side shows what is selected: the parameters of a machine, or for a cable its settings and a picture of what passes.
+
+For a sound cable and for the master, "Level" in the panel says how loud it is: `3 s`, the loudness of the last three seconds in
+LUFS; `all`, the loudness of everything since play began (or since you selected it, if that was later); `true peak`, the highest
+point of the wave since then in dB; `sides`, the share of the sound from 200 Hz to 8 kHz that differs left and right (0 % is mono).
+"all" is missing when the window was too busy to get every bit of the sound.
 
 | Key | |
 |---|---|
@@ -261,6 +277,30 @@ removes it. The line at the bottom says the value while the point is held.
 | V, Shift+Enter, Y | Add an envelope; a point at the cursor; the shape after it |
 | L, Shift+L | Loop the block or the clip; loop on or off |
 | K, J | Set a marker; go to the next one |
+
+#### The tempo
+
+A song has the tempo that is set on the song screen (F12), until something changes it:
+
+- **An envelope of the master's Tempo** in the arrangement (V, then the master and Tempo). A line between two points is a ramp,
+  straight in beats a minute over the beats; the shape Hold stays until the next point and jumps there. In a script or
+  for an assistant:
+
+  ```
+  @automation_write target=Master.Tempo points="b1=150 hold b33=150 b41=190 hold"
+  ```
+
+  This plays at 150, climbs to 190 from bar 33 to bar 41, and stays there. For a jump leave the ramp out: `b1=150 hold b33=190 hold`.
+- **A column for the master's Tempo** in a pattern (Ctrl+Shift+P), with a value where it changes.
+- **The command T** in an effect column: T20 to TFF set the tempo in hex (TAC is 172), T0x and T1x make it slower and faster
+  by x with each tick.
+
+Notes, envelopes, echoes and effects that follow the beat go along. Recordings and long samples do not: they keep their speed. The
+position in minutes and the length of a render count with the envelope, not with commands and columns inside of patterns.
+
+A pattern that is played or rendered alone has the tempo that is set, since it has no place in the song. Rendered from its
+clip in the arrangement (Shift+R) it has the tempo that the envelope has where the clip begins, from its first row to its
+last. An assistant that measures a pattern by its name hears it at the tempo where it first plays.
 
 ## MIDI keyboards
 

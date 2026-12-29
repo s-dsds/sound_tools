@@ -1,12 +1,13 @@
 //! Settings, over the right-hand side: where the pads sit on the keyboard, whether notes select
-//! the pad they play, the sample folder; then the keys and a word on the host's pad trims.
+//! the pad they play, the sample folder; the macros; then the keys and a word on the host's pad trims.
 
-use super::controls::{caption, fit, wrap_with};
+use super::controls::{caption, fit, wrap_with, CELL_H};
 use super::{Editor, Overlay};
 use crate::doc::MAX_BASE_KEY;
+use crate::params::{DEFS, MACRO};
 use dsp_kit::spec::note_name;
-use pads_engine::PADS;
-use ui_kit::{Align, Pos, Rect, Text, Ui};
+use pads_engine::{MACROS, PADS};
+use ui_kit::{Align, KnobStyle, Pos, Rect, Text, Ui};
 
 const ROW_H: f32 = 30.0;
 const LABEL_W: f32 = 150.0;
@@ -22,7 +23,7 @@ const KEYS: [(&str, &str); 7] = [
     ("Shift", "fine moves on knobs and handles; an octave on the base key"),
 ];
 
-const TRIMS: &str = "Hosts can automate four trims (Level, Pan, Tune, Decay) for each pad of bank A, on top of the pad's own settings. They belong to the pad positions 1 to 16, not to what plays there: swapping, copying or slicing pads leaves them where they are.";
+const TRIMS: &str = "Hosts can automate four trims (Level, Pan, Tune, Decay) and the Output of each pad of bank A, on top of the pad's own settings. They belong to the pad positions 1 to 16, not to what plays there: swapping, copying or slicing pads leaves them where they are.";
 
 /// The base key after a step of `by` (an octave with Shift), kept so all pads stay on the
 /// keyboard.
@@ -114,6 +115,21 @@ impl Editor {
         self.hover(ui, use_browser, &format!("Makes the folder the browser was last in your sample folder (now: {browser_text})."));
         self.hover(ui, row, "Where the browser opens the first time, and where its Samples button goes.");
         inner.take_top(18.0);
+
+        // What is inside the drums.
+        caption(ui, inner.take_top(18.0), "INSIDE THE DRUMS OF BANK A");
+        inner.take_top(4.0);
+        let row = inner.take_top(CELL_H);
+        for i in 0..MACROS {
+            let cell = Rect::new(row.x + i as f32 * row.w / MACROS as f32, row.y, row.w / MACROS as f32, row.h);
+            let (index, def) = (MACRO + i, &DEFS[MACRO + i]);
+            let value = self.core.params.get(index);
+            let style = KnobStyle { label: def.name, value_text: &def.text(value), bipolar: true, color: t.accent };
+            let slide = ui.knob(Ui::id_n(Ui::id("param"), index), cell, def.to_normalized(value), def.to_normalized(def.default), style);
+            self.param_slide(index, slide);
+            self.hover(ui, cell, "Turns this in every synthesized drum that has it, from what the kit says (0 %) to either end; heard from the next hit on.");
+        }
+        inner.take_top(14.0);
 
         // The keys.
         caption(ui, inner.take_top(18.0), "KEYS AND MOUSE");
