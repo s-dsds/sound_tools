@@ -51,6 +51,9 @@ fn setting_processing_and_resetting_never_allocate() {
         // Switches and choices change too: each takes another path.
         let places = PARAMS.each_ref().map(|_| (0.5 + 0.5 * rng.next()) as f32);
         duck.set(&Settings::from_fn(|i| PARAMS[i].spec.from_normalized(places[i])));
+        if round % 7 == 0 {
+            duck.note(rng.next());
+        }
         let [l, r] = &mut x;
         // With and without a key, and with one that ends early.
         let part = &key[..[0, 100, 512][round % 3]];

@@ -39,6 +39,8 @@ fn about_machine(song: &Song, machine: &Machine, heard: &HashSet<MachineId>) -> 
         _ if machine.ports.audio_out.is_empty() => None,
         _ if !heard.contains(&machine.id) => Some(format!("machine {name} is not heard: no way over cables leads from it to Master.")),
         MachineKind::Plugin(_) if machine.ports.note_in.is_empty() && !gets(audio) => Some(format!("machine {name} gets no sound: no cable leads to it.")),
+        // An effect can take notes and do without them, as a ducker does that hears the kick.
+        MachineKind::Plugin(_) if gets(audio) => None,
         MachineKind::Plugin(_) if !machine.ports.note_in.is_empty() && !has_instrument && !gets(notes) => {
             Some(format!("machine {name} has no instrument number and no note cable, so no pattern can play it."))
         }
@@ -103,5 +105,16 @@ mod tests {
         assert_eq!(all.len(), 7, "{all:?}");
         b.instrument(pad);
         assert_eq!(about(&b.song).len(), 6);
+    }
+
+    #[test]
+    fn an_effect_that_takes_notes_may_go_without_them() {
+        let mut b = Builder::new("Ducked", 120.0);
+        let bass = b.synth("Bass", &["Level"]);
+        let duck = b.effect("Duck", &["Mix"]);
+        b.song.machine_mut(duck).unwrap().ports.note_in = vec!["Hits".into()];
+        b.instrument(bass);
+        b.through(bass, duck);
+        assert_eq!(about(&b.song), Vec::<String>::new());
     }
 }

@@ -1,5 +1,6 @@
 //! Duck: makes room for the kick, the same every time. An effect with a second input, the key: whenever a hit
-//! begins there, or on the beat of the song, two bands of the sound go down and come back along drawn curves.
+//! begins there, on the beat of the song, or at every note that comes in, two bands of the sound go down and come back
+//! along drawn curves.
 //!
 //! * [`params`]: the automatable controls, straight from the engine's table.
 //! * [`state`]: the saved form.
@@ -25,6 +26,9 @@ use clack_extensions::audio_ports::{
 };
 use clack_extensions::gui::PluginGui;
 use clack_extensions::latency::{PluginLatency, PluginLatencyImpl};
+use clack_extensions::note_ports::{
+    NoteDialect, NoteDialects, NotePortInfo, NotePortInfoWriter, PluginNotePorts, PluginNotePortsImpl,
+};
 use clack_extensions::params::{
     HostParams, ParamDisplayWriter, ParamInfoWriter, ParamRescanFlags, PluginMainThreadParams, PluginParams,
 };
@@ -46,6 +50,8 @@ const MAX_STATE_BYTES: u64 = 1024 * 1024;
 const MAIN_PORT: u32 = 1;
 /// Id of the input for the hits that make room.
 const KEY_PORT: u32 = 2;
+/// Id of the input for notes.
+const NOTE_PORT: u32 = 1;
 
 pub struct DuckPlugin;
 
@@ -57,6 +63,7 @@ impl Plugin for DuckPlugin {
     fn declare_extensions(builder: &mut PluginExtensions<Self>, _shared: Option<&Shared<'_>>) {
         builder
             .register::<PluginAudioPorts>()
+            .register::<PluginNotePorts>()
             .register::<PluginLatency>()
             .register::<PluginParams>()
             .register::<PluginState>()
@@ -73,7 +80,7 @@ impl DefaultPluginFactory for DuckPlugin {
             .with_version(env!("CARGO_PKG_VERSION"))
             .with_description(
                 "Makes room for the kick, the same every time: two bands that go down and come back along drawn curves, \
-                 at every hit in the Key input or on the beat of the song.",
+                 at every hit in the Key input, on the beat of the song, or at every note.",
             )
             .with_features([AUDIO_EFFECT, COMPRESSOR, MIXING, STEREO])
     }
@@ -172,6 +179,23 @@ impl PluginAudioPortsImpl for MainThread<'_> {
             port_type: Some(AudioPortType::STEREO),
             in_place_pair: main.then(|| ClapId::new(MAIN_PORT)),
         });
+    }
+}
+
+impl PluginNotePortsImpl for MainThread<'_> {
+    fn count(&self, is_input: bool) -> u32 {
+        u32::from(is_input)
+    }
+
+    fn get(&self, index: u32, is_input: bool, writer: &mut NotePortInfoWriter) {
+        if is_input && index == 0 {
+            writer.set(&NotePortInfo {
+                id: ClapId::new(NOTE_PORT),
+                name: b"Hits",
+                supported_dialects: NoteDialects::CLAP | NoteDialects::MIDI,
+                preferred_dialect: Some(NoteDialect::Clap),
+            });
+        }
     }
 }
 

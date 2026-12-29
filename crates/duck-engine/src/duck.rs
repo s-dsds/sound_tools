@@ -40,11 +40,21 @@ impl Default for Song {
     }
 }
 
+/// How hard a hit was.
+#[derive(Clone, Copy)]
+enum Force {
+    /// Its peak in the key.
+    Peak(f64),
+    /// 0 to 1.
+    Part(f64),
+}
+
 /// What follows from the settings, made once whenever they change.
 #[derive(Clone, Copy)]
 struct Plan {
     key: bool,
     beat: bool,
+    notes: bool,
     every: f64,
     shift: f64,
     over: f64,
@@ -52,7 +62,7 @@ struct Plan {
     /// Frames after a hit in which only a sure one counts.
     doubt: usize,
     fall: usize,
-    /// Frames from the news of a hit, and from a beat, until the way down begins.
+    /// Frames from the news of a hit, and from a beat or a note, until the way down begins.
     after_hit: usize,
     after_beat: usize,
     beats: bool,
@@ -78,8 +88,10 @@ pub struct Duck {
     deaf: usize,
     /// Frames since the last hit that counted.
     since: usize,
-    /// Ducks that are about to begin, from the key and from the beat: frames left, and how hard the hit was.
-    due: [Option<(usize, f64)>; 2],
+    /// The velocity of a note that begins with the next frame.
+    note: Option<f64>,
+    /// Ducks that are about to begin, from the key, the beat and notes: frames left, and how hard the hit was.
+    due: [Option<(usize, Force)>; 3],
     runners: [Runner; 2],
     split: Split,
     /// The input on its way.
@@ -117,7 +129,8 @@ impl Duck {
             grid: Grid::default(),
             deaf: 0,
             since: usize::MAX,
-            due: [None; 2],
+            note: None,
+            due: [None; 3],
             runners: [Runner::new(); 2],
             split: Split::new(latency, sample_rate),
             ring: vec![[0.0; 2]; latency].into_boxed_slice(),
@@ -151,10 +164,17 @@ impl Duck {
         self.onset.clear();
         self.grid.clear();
         (self.deaf, self.since) = (0, usize::MAX);
-        (self.due, self.runners) = ([None; 2], [Runner::new(); 2]);
+        (self.note, self.due, self.runners) = (None, [None; 3], [Runner::new(); 2]);
         self.ring.fill([0.0; 2]);
         self.telemetry = Telemetry::default();
         (self.moment, self.until) = (Moment::default(), 0.0);
+    }
+
+    /// A note begins with the next frame that is processed, struck with `velocity` from 0 to 1. With Trigger on Notes
+    /// the gain is all the way down when that frame comes out.
+    pub fn note(&mut self, velocity: f64) {
+        let velocity = if velocity.is_finite() { velocity.clamp(0.0, 1.0) } else { 1.0 };
+        self.note = Some(self.note.map_or(velocity, |other| other.max(velocity)));
     }
 
     /// For an editor, on any thread.
@@ -221,35 +241,45 @@ impl Duck {
         self.since = self.since.saturating_add(1);
         if let Some(hit) = hit.filter(|hit| p.key && self.deaf == 0 && (hit.sure || self.since >= p.doubt)) {
             (self.deaf, self.since) = (p.wait, 0);
-            self.due[0] = Some((p.after_hit, hit.peak));
+            self.due[0] = Some((p.after_hit, Force::Peak(hit.peak)));
         }
         match beat.filter(|_| p.beat) {
             Some(beat) => {
                 if self.grid.frame(beat, step, p.every, p.shift) && !(p.key && self.deaf > 0) {
                     (self.deaf, self.since) = (p.wait, 0);
-                    self.due[1] = Some((p.after_beat, f64::INFINITY));
+                    self.due[1] = Some((p.after_beat, Force::Part(1.0)));
                 }
             }
             None => self.grid.stop(),
         }
-        for k in 0..2 {
+        if let Some(velocity) = self.note.take().filter(|_| p.notes) {
+            // One that comes before the way down has begun for the last is part of that duck, which stays in time.
+            self.due[2] = match self.due[2] {
+                Some((left, Force::Part(other))) => Some((left, Force::Part(other.max(velocity)))),
+                _ => Some((p.after_beat, Force::Part(velocity))),
+            };
+        }
+        for k in 0..3 {
             match self.due[k] {
-                Some((0, peak)) => {
+                Some((0, force)) => {
                     self.due[k] = None;
-                    self.start(peak);
+                    self.start(force);
                 }
-                Some((left, peak)) => self.due[k] = Some((left - 1, peak)),
+                Some((left, force)) => self.due[k] = Some((left - 1, force)),
                 None => {}
             }
         }
     }
 
-    fn start(&mut self, peak: f64) {
+    fn start(&mut self, force: Force) {
         let s = &self.planned;
         self.telemetry.ducks = self.telemetry.ducks.wrapping_add(1);
         let less = s.get(BY_LEVEL);
         let threshold = s.get(THRESHOLD).min(FULL - 1.0);
-        let hard = if peak.is_finite() { ((strip_engine::db(peak) - threshold) / (FULL - threshold)).clamp(0.0, 1.0) } else { 1.0 };
+        let hard = match force {
+            Force::Peak(peak) => ((strip_engine::db(peak) - threshold) / (FULL - threshold)).clamp(0.0, 1.0),
+            Force::Part(part) => part,
+        };
         let much = 1.0 - less * (1.0 - hard);
         for (b, runner) in self.runners.iter_mut().enumerate() {
             // The same part of the depth in dB, as a part of the way down.
@@ -330,8 +360,9 @@ impl Plan {
         // The last step of the way down falls on the frame it is for.
         let ahead = (latency + 1).saturating_sub(fall);
         Self {
-            key: s.choice(TRIGGER) != 1,
-            beat: s.choice(TRIGGER) != 0,
+            key: matches!(s.choice(TRIGGER), 0 | 2),
+            beat: matches!(s.choice(TRIGGER), 1 | 2),
+            notes: s.choice(TRIGGER) == 3,
             every: EVERY_BEATS[s.choice(EVERY)],
             shift: 0.25 * s.get(SHIFT),
             over: gain(s.get(THRESHOLD)),

@@ -80,6 +80,8 @@ fn processing_never_allocates_while_every_preset_is_loaded_and_every_parameter_m
                 Event::param((i * 13 % frames) as u32, p.id, f64::from(value))
             })
             .collect();
+        let note = NoteAddress { port: 0, channel: 0, key: 31, id: -1 };
+        events.push(Event::new((round % frames) as u32, EventKind::NoteOn { note, velocity: 0.7 }));
         events.sort_by_key(|e| e.frame);
         let mut block = Block {
             frames,
