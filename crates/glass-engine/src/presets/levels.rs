@@ -1,10 +1,10 @@
 //! Volumes in dB, measured. Printed by `cargo run --release -p glass-engine --example glass-levels`.
 
 pub(super) const LEVELS: &[(&str, f32)] = &[
-    ("Glass Piano", -2.1),
-    ("Bell Tine Mix", -1.5),
-    ("Soft Glass", -0.0),
-    ("Ballad Glass", -0.1),
+    ("Glass Piano", -1.8),
+    ("Bell Tine Mix", -1.4),
+    ("Soft Glass", 0.0),
+    ("Ballad Glass", 0.1),
     ("Bright Evening Brass", -2.1),
     ("Soft Brass Pad", -3.6),
     ("Glass Pad", -2.3),

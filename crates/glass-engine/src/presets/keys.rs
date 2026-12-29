@@ -17,9 +17,9 @@ fn piano(name: &str) -> Patch {
         .bends(4, 14.0, 1.5, 0.45)
         .falls(&[3], (1.0, 2300.0, 0.0, 2300.0, 0.0, 140.0))
         .falls(&[4], (1.0, 1100.0, 0.0, 1100.0, 0.0, 140.0))
-        // The third.
+        // The third: the overtones between the body and the tine.
         .heard(5, 1.0, -5.0, 0.42)
-        .bends(6, 1.0, 1.5, 0.45)
+        .bends(6, 3.0, 1.0, 0.45)
         .each(&[5, 6], "fine", 4.0)
         .falls(&[5, 6], (2.0, 6000.0, 0.0, 6000.0, 0.0, 140.0))
         .each(&[1, 2, 3, 4, 5, 6], "rate", 0.6)
@@ -30,8 +30,7 @@ fn piano(name: &str) -> Patch {
         // Side by side the two bodies shimmer; on one spot they would swell and fade.
         .op(1, &[("pan", -0.3)])
         .op(5, &[("pan", 0.5)])
-        // It bends itself as well: the overtones between the body and the tine.
-        .set(&[("feedback", 0.6), ("key_pan", 0.2)])
+        .set(&[("key_pan", 0.2)])
 }
 
 pub fn all() -> Vec<Preset> {
