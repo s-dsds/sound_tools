@@ -40,9 +40,8 @@ to 18 LU under the song, plate 12 to 16. More than 24 under is hardly heard: mea
 the way instead: machine_add insert="Drums -> Master" puts an effect into a cable.
 
 WIDTH
-Bass, kick, snare and lead in the middle (pan 0). Guitar and keys 60 to 80 % left and right, each playing its own part. Chorus
-or phaser (type=Sway, if machine_types has it) on one of them, not on all: "Clean Guitar Chorus", "Slow Phase Piano". Sides 10
-to 20 %.
+Bass, kick, snare and lead in the middle (pan 0). Guitar and keys 60 to 80 % left and right, each playing its own part. One
+type=Sway in the band, not on all: "Clean Guitar Chorus" on the guitar or "Slow Phase Piano" on the keys. Sides 10 to 20 %.
 
 THE END: FINISH
   machine End type=Finish sound="Clean and Open" to=Master          and Desk -> End instead of Desk -> Master
