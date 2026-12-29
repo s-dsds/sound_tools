@@ -10,15 +10,20 @@ fn clean(name: &str, category: &str, sax: &str, air: f32) -> Patch {
     new(name, category).pick("breath_tone", "Clean").pick("sax_reed", "Open").pick("sax_size", sax).with("air", air)
 }
 
+/// The saxophone alone in the middle; the silent trumpet steps aside, so that the window can show both.
+fn sax(name: &str, category: &str, size: &str, air: f32) -> Patch {
+    clean(name, category, size, air).only(&["sax"]).solo().with("trumpet_pan", -0.35)
+}
+
 pub(super) fn solo() -> Vec<Preset> {
     let c = "Clean Solo";
     vec![
-        (clean("Evening Alto", c, "Alto", 0.35).only(&["sax"]).solo().with("phrasing", 0.8).with("sax_vib_depth", 24.0).with("sax_vib_rate", 5.4)
+        (sax("Evening Alto", c, "Alto", 0.35).with("phrasing", 0.8).with("sax_vib_depth", 24.0).with("sax_vib_rate", 5.4)
             .with("sax_vib_delay", 380.0).with("sax_loud", 0.8).with("sax_soft", 0.2).with("sax_tongue", 0.4).with("slur", 32.0).level(-12.0), evening(64)),
-        (clean("Smoky Tenor", c, "Tenor", 0.6).only(&["sax"]).solo().with("phrasing", 0.7).with("sax_vib_depth", 30.0).with("sax_vib_rate", 4.9)
+        (sax("Smoky Tenor", c, "Tenor", 0.6).with("phrasing", 0.7).with("sax_vib_depth", 30.0).with("sax_vib_rate", 4.9)
             .with("sax_vib_delay", 300.0).with("sax_loud", 0.62).with("sax_soft", 0.1).with("sax_tongue", 0.22).with("sax_bright", -0.2)
             .with("sax_release", 110.0).with("slur", 40.0).level(-2.5), evening(56)),
-        (clean("Shouting Tenor", c, "Tenor", 0.3).only(&["sax"]).solo().with("phrasing", 0.6).with("sax_vib_depth", 26.0).with("sax_vib_delay", 280.0)
+        (sax("Shouting Tenor", c, "Tenor", 0.3).with("phrasing", 0.6).with("sax_vib_depth", 26.0).with("sax_vib_delay", 280.0)
             .with("sax_loud", 1.0).with("sax_soft", 0.35).with("sax_curve", 0.2).with("sax_tongue", 0.75).with("sax_growl", 0.55).level(-13.1), shout(58)),
         (clean("Lyric Trumpet", c, "Tenor", 0.3).only(&["trumpet"]).solo().with("phrasing", 0.7).with("trumpet_vib_depth", 18.0)
             .with("trumpet_vib_rate", 5.2).with("trumpet_vib_delay", 420.0).with("trumpet_loud", 0.72).with("trumpet_soft", 0.18)

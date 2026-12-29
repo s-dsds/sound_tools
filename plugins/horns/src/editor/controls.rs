@@ -72,7 +72,8 @@ impl Editor {
     fn people(&mut self, ui: &mut Ui, area: Rect) {
         let accent = ui.theme.accent2;
         let mut row = area;
-        const LISTS: [(usize, &str, f32); 3] = [(sect::BREATH_TONE, "Breath tone", 158.0), (sect::REED, "Saxophone reed", 148.0), (sect::SIZE, "Saxophone size", 196.0)];
+        const LISTS: [(usize, &str, f32); 3] =
+            [(sect::BREATH_TONE, "Breath tone", 158.0), (sect::REED, "Saxophone reed", 148.0), (sect::SIZE, "Saxophone size", 196.0)];
         for (offset, label, width) in LISTS {
             let mut cell = row.take_left(width);
             row.take_left(GAP);
@@ -90,8 +91,7 @@ impl Editor {
             self.set(seat, self.values[seat] + by as f32);
         }
         self.hover(ui, cell, Self::spec(seat).hint);
-        const SLIDERS: [(usize, &str); 5] =
-            [(sect::SECTION_SPREAD, "Parting"), (sect::PHRASING, "Phrasing"), (sect::VIBRATO, "Vibrato"), (sect::BEND, "Bend"), (sect::TUNE, "Tune")];
+        const SLIDERS: [(usize, &str); 3] = [(sect::SECTION_SPREAD, "Parting"), (sect::PHRASING, "Phrasing"), (sect::TUNE, "Tune")];
         for (i, (offset, label)) in SLIDERS.into_iter().enumerate() {
             self.slider(ui, section(offset), row.column(i, SLIDERS.len(), 12.0), label, accent);
         }
