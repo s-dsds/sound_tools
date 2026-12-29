@@ -167,6 +167,19 @@ impl Clip {
         (self.tick(curve, x), straight)
     }
 
+    /// The same for a curve of one's own, given with its integral.
+    #[inline]
+    pub fn average(&mut self, x: f64, bend: impl Fn(f64) -> f64, area: impl Fn(f64) -> f64) -> f64 {
+        let last = std::mem::replace(&mut self.last, x);
+        self.area = None;
+        let step = x - last;
+        if step.abs() < SMALL {
+            bend(0.5 * (x + last))
+        } else {
+            (area(x) - area(last)) / step
+        }
+    }
+
     pub fn reset(&mut self) {
         *self = Self::default();
     }
@@ -212,6 +225,16 @@ mod tests {
                 assert!((clip.tick(curve, x) - curve.bend(3.3)).abs() < 1e-4, "{curve:?}");
             }
         }
+    }
+
+    #[test]
+    fn a_curve_of_ones_own_between_two_ticks_leaves_no_old_area_behind() {
+        let mut clip = Clip::default();
+        clip.tick(Curve::Soft, 0.9);
+        clip.average(-0.4, |x| x, |x| 0.5 * x * x);
+        let mut fresh = Clip::default();
+        fresh.tick(Curve::Soft, -0.4);
+        assert_eq!(clip.tick(Curve::Soft, 0.7), fresh.tick(Curve::Soft, 0.7));
     }
 
     #[test]

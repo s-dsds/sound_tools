@@ -1,0 +1,23 @@
+[package]
+name = "finish-engine"
+description = "The end of a chain, for a bus or the master: three bands held down and lifted up, width, a clean clipper, a loud true-peak limiter, meters. No plugin or UI code."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+dsp-kit = { path = "../dsp-kit" }
+strip-engine = { path = "../strip-engine" }
+
+[dev-dependencies]
+drum-synth = { path = "../drum-synth" }
+bass-engine = { path = "../bass-engine" }
+
+[[example]]
+name = "finish-file"
+path = "examples/finish-file.rs"
+
+[[example]]
+name = "finish-bench"
+path = "examples/finish-bench.rs"
