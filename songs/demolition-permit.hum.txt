@@ -723,8 +723,9 @@ BassRoom Wait=60ms Threshold=-48dB "Listen Low"=1000Hz "Listen High"=8000Hz
 @automation_write target="Beeper -> Desk" points="b1=-12dB hold b64=-8dB hold b84=-8dB hold b119=-13dB hold"
 
 # The brake at the end of the second drop, and two stutters of the whole song.
-# The tape stop is silent when it starts from rest, so a roll starts it a tenth of a beat before.
-@automation_write target=Brake."Play Pad" points="b1=None hold b48+3=2 hold b49=None hold b56+2=1 hold b56+2.1=10 hold b57=None hold b112+3=2 hold b113=None hold"
+@automation_write target=Brake."Play Pad" points="b1=None hold b48+3=2 hold b49=None hold b56+2=10 hold b57=None hold b112+3=2 hold b113=None hold"
+# A stopped tape leaves the bass as a slow push nobody hears, so the level goes down with the speed.
+@automation_write target="Brake -> End" points="b1=0dB hold b56+2.5=0dB b56+3.6=-40dB hold b57=0dB hold"
 
 @song_set markers="b1 \"Please Sign Here\"\nb9 Build\nb17 \"Half-Time Drop\"\nb33 Break\nb41 \"Every Machine\"\nb57 Climb\nb65 Hardstyle\nb81 Fuse\nb85 Frenchcore\nb101 Climax\nb117 \"It Falls\""
 
