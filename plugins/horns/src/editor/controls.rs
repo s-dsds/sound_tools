@@ -50,6 +50,8 @@ impl Editor {
     /// What the three do together.
     pub(super) fn section_card(&mut self, ui: &mut Ui, area: Rect) {
         ui.panel(area);
+        let mut area = area;
+        self.people(ui, area.take_bottom(48.0).inset_xy(12.0, 5.0));
         let mut row = area.inset_xy(12.0, 8.0);
         let lists = row.take_left(150.0);
         self.list(ui, section(sect::VOICING), lists.row(0, 2, 4.0));
@@ -63,6 +65,35 @@ impl Editor {
         for (i, (offset, label)) in SLIDERS.into_iter().enumerate() {
             let color = if offset == sect::SLIDE { COLORS[1] } else { ui.theme.accent2 };
             self.slider(ui, section(offset), row.column(i, SLIDERS.len(), 14.0), label, color);
+        }
+    }
+
+    /// Who they are: how breath and saxophone are built, who sits there, and what each does untold.
+    fn people(&mut self, ui: &mut Ui, area: Rect) {
+        let accent = ui.theme.accent2;
+        let mut row = area;
+        const LISTS: [(usize, &str, f32); 3] = [(sect::BREATH_TONE, "Breath tone", 158.0), (sect::REED, "Saxophone reed", 148.0), (sect::SIZE, "Saxophone size", 196.0)];
+        for (offset, label, width) in LISTS {
+            let mut cell = row.take_left(width);
+            row.take_left(GAP);
+            ui.p.text_in(cell.take_top(14.0), label, ui.dim_style());
+            let color = if offset == sect::BREATH_TONE { accent } else { COLORS[2] };
+            self.tabs(ui, section(offset), cell.inset_xy(0.0, 1.0), color);
+        }
+        let mut cell = row.take_left(84.0);
+        row.take_left(2.0 * GAP);
+        ui.p.text_in(cell.take_top(14.0), "Seat", ui.dim_style());
+        let seat = section(sect::SEAT);
+        let text = self.text(seat);
+        let by = ui.stepper(Ui::id("seat"), cell.inset_xy(0.0, 1.0), &text);
+        if by != 0 {
+            self.set(seat, self.values[seat] + by as f32);
+        }
+        self.hover(ui, cell, Self::spec(seat).hint);
+        const SLIDERS: [(usize, &str); 5] =
+            [(sect::SECTION_SPREAD, "Parting"), (sect::PHRASING, "Phrasing"), (sect::VIBRATO, "Vibrato"), (sect::BEND, "Bend"), (sect::TUNE, "Tune")];
+        for (i, (offset, label)) in SLIDERS.into_iter().enumerate() {
+            self.slider(ui, section(offset), row.column(i, SLIDERS.len(), 12.0), label, accent);
         }
     }
 }
