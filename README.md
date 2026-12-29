@@ -437,7 +437,8 @@ in a band song and a loud one, with the clipper and the limiter off:
 They do not make a mix louder: at the same Drive it is 0 to 0.4 LU quieter with them. So a song that leaves them off loses
 no loudness, and is no cleaner for it either. They are for a band that swells. With the clipper and the limiter behind them
 `without=["End.Bands On"]` reads more, -20 dB on the loud song, since these then meet other peaks; `without=["End.Amount"]` says
-what the bands do, -30 to -33 there. The clipper adds the most: -20 dB at -7.5 LUFS, -37 and less at -11.3.
+what the bands do, -30 to -33 there. At -7.5 LUFS the clipper adds the most, -20 dB; at -11.3 it is the limiter, -26 to -30,
+and the clipper adds -37 and less.
 
 A clip that cuts one side of the wave more than the other moves it off its middle, and Drive makes more of what was off before.
 So behind the clipper Finish takes out what is slower than 3 Hz: all of it with Drive over 0, else only what the clipper added.
