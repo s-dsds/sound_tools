@@ -29,6 +29,8 @@ impl Editor {
         let volume = row.take_right(52.0);
         self.knob(ui, MASTER.at(0, master::VOLUME), Rect::new(volume.x, volume.y - 4.0, volume.w, volume.h + 6.0), "Volume");
         row.take_right(6.0);
+        self.choice(ui, MASTER.at(0, master::QUALITY), row.take_right(70.0).inset_xy(0.0, 11.0));
+        row.take_right(8.0);
         row.take_left(10.0);
         self.output(ui, row);
     }

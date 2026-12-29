@@ -26,7 +26,7 @@ dsp-kit = { path = "../../crates/dsp-kit" }
 sample-kit = { path = "../../crates/sample-kit", features = ["decode"] }
 plugin-kit = { path = "../../crates/plugin-kit", features = ["gui"] }
 clack-plugin = { workspace = true }
-clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "note-ports", "note-name", "gui"] }
+clack-extensions = { workspace = true, features = ["params", "state", "audio-ports", "note-ports", "note-name", "gui", "latency"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 

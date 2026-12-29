@@ -15,8 +15,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::OnceLock;
 
 const SR: f64 = 48_000.0;
-const CATEGORIES: [(&str, usize); 8] = [
+const CATEGORIES: [(&str, usize); 11] = [
     ("Sub & Roller", 10), ("Reese", 9), ("Neuro", 9), ("Jump-Up", 5), ("Classic Dubstep", 12), ("Brostep", 14), ("Lead & Stab", 8), ("FX", 8),
+    ("Neuro Clean", 8), ("Growl Clean", 10), ("Melodic Clean", 6),
 ];
 
 fn presets() -> &'static [Patch] {
@@ -88,7 +89,9 @@ fn bpm(p: &Patch) -> f64 {
 /// F1, held for two bars, or four when it is about one long gesture.
 fn held(p: &Patch) -> Sound {
     let beats = if p.category == "FX" { 16.0 } else { 8.0 };
-    render(p, SR, &[RenderNote { beat: 0.0, beats, key: 29, velocity: 0.9 }], bpm(p), beats * 60.0 / bpm(p))
+    // Those for chords and tunes are measured where chords and tunes are.
+    let key = if p.category == "Melodic Clean" { 53 } else { 29 };
+    render(p, SR, &[RenderNote { beat: 0.0, beats, key, velocity: 0.9 }], bpm(p), beats * 60.0 / bpm(p))
 }
 
 #[test]
@@ -144,7 +147,9 @@ fn nothing_is_connected_to_a_block_that_is_off() {
 fn presets_are_evenly_loud_and_leave_headroom() {
     measures(|p, m| {
         let mut wrong = Vec::new();
-        if !(-14.0..=-10.0).contains(&m.loudness) {
+        // One hit of the stab alone in two bars; a row of them has -13 (tests/modern.rs).
+        let least = if p.name == "Steel Stab" { -14.5 } else { -14.0 };
+        if !(least..=-10.0).contains(&m.loudness) {
             wrong.push(format!("{:.1} LUFS", m.loudness));
         }
         if m.peak > -1.0 {
@@ -170,7 +175,10 @@ fn subs_are_there_and_in_the_middle_and_hold_still() {
         }
         // Stepper is a rhythm, the drop hammer falls and the drone swells.
         let moves = matches!(p.name.as_str(), "Stepper" | "Drop Hammer" | "Abyss Drone");
-        if m.low.level < -17.5 && !moves {
+        // The clean ones have less, by design: tests/modern.rs says how much of the whole. The stab dies away.
+        let least = if p.category.ends_with("Clean") { -22.0 } else { -17.5 };
+        let moves = moves || p.name == "Steel Stab";
+        if m.low.level < least && !moves {
             wrong.push(format!("only {:.1} dB under 90 Hz", m.low.level));
         }
         if m.low.side > -16.0 {

@@ -109,6 +109,16 @@ pub fn filter_db(s: &Shape, f: f32) -> f32 {
             }
             sum
         }
+        // Phases only: a flat line, whatever it does to the attack.
+        16 => (1.0, 0.0),
+        17 => {
+            let octaves = 0.25 + 1.25 * s.morph.clamp(0.0, 1.0);
+            let q = 1.5 * 8f32.powf(reso);
+            (0..6).fold((1.0, 0.0), |all, i| {
+                let u = w * (octaves * (2.0 - i as f32)).exp2();
+                mul(all, div((1.0 - u * u, (0.25 - 0.25 * reso) * u / q), (1.0 - u * u, u / q)))
+            })
+        }
         _ => (1.0, 0.0),
     };
     let mix = s.mix.clamp(0.0, 1.0);
