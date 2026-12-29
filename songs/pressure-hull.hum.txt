@@ -13,7 +13,7 @@
 
 # From the end to the front: Finish makes it loud, the Desk only adds up. Nothing on a bus or on the end colours.
 @machine_add
-End      type=Finish sound="Bass Music" Drive=7dB "High Width"=100% Ceiling=-1.3dB to="Master gain=0dB"
+End      type=Finish sound="Bass Music" Drive=7.5dB "High Width"=100% Ceiling=-1.3dB to="Master gain=0dB"
 Desk     type=Strip sound="As It Is" High-pass=12dB "High-pass Freq"=20Hz to="End gain=0dB"
 
 # Rooms: a short bright one for the snare, a plate for the tune, a dark hall for the chords, a deep one for the impacts.
@@ -25,7 +25,7 @@ Echo     type=Dubwise sound="Stereo Eighth" "Tape Echo: Time"=1/8. "Tape Echo: R
 
 # Drums: kick and snare have a machine each, because both of them make room for themselves. Behind them a drummer.
 DrumBus  type=Finish sound="Drum Bus Tight" to="Desk gain=+1dB"
-Top      type=Strip "High Freq"=8kHz "High Gain"=-3dB to="DrumBus gain=0dB"
+Top      type=Strip "High Freq"=8kHz "High Gain"=-4.5dB to="DrumBus gain=0dB"
 Kick     type=Pads sound="Modern Bass" "Pad 1 Tune"=-2 "Pad 1 Decay"=85% to="DrumBus gain=+1.5dB"
 Snare    type=Pads sound="Modern Bass" to="Top gain=0dB, Crack gain=-12dB"
 Kit      type=Pads sound="Modern Bass" to="Top gain=+3dB"
@@ -35,9 +35,9 @@ Thin     type=Strip High-pass=24dB "High-pass Freq"=400Hz to="DrumBus gain=-1dB"
 # Basses: the sub alone in its band, the six voices over it without a sub of their own and cut at 120 Hz.
 SnareGap type=Duck sound="Snare Makes Room" to="Desk gain=0dB"
 BassGap  type=Duck sound="Neuro Bass" to="SnareGap gain=0dB"
-Middle   type=Strip High-pass=24dB "High-pass Freq"=120Hz to="BassGap gain=0dB"
+Middle   type=Strip High-pass=24dB "High-pass Freq"=120Hz "High Freq"=8kHz "High Gain"=-1.5dB to="BassGap gain=0dB"
 Sub      type=Growl sound="Clean Sub" "Sub Harmonics"=20% to="BassGap gain=-5dB"
-Reese    type=Growl sound="Pressure Reese" "Sub On"=Off to="Middle gain=-2.5dB"
+Reese    type=Growl sound="Pressure Reese" "Sub On"=Off to="Middle gain=-1.5dB"
 Jaw      type=Growl sound="Split Jaw" "Sub On"=Off to="Middle gain=-3dB"
 Yoi      type=Growl sound="Clean Growl" "Sub On"=Off to="Middle gain=-1.5dB"
 Zap      type=Growl sound="Zap Reese" "Sub On"=Off to="Middle gain=-1.5dB"
@@ -51,7 +51,7 @@ Breath   type=Growl sound="Noise Air Pad" "Reverb On"=Off to="Room gain=-24dB, H
 Veil     type=Raver sound="Euphoric Pad" "Low Cut"=250Hz to="Room gain=-17dB, Hall gain=-17dB"
 Glass    type=Growl sound="Glass Pluck" "Reverb On"=Off to="Room gain=-17dB, Plate gain=-18dB, Echo gain=-20dB"
 Voice    type=Growl sound="Soft Sine Lead" "Reverb On"=Off to="Room gain=-14dB, Plate gain=-16dB, Echo gain=-20dB"
-Bright   type=Growl sound="Saw Pluck Clean" "Reverb On"=Off to="Room gain=-17dB, Plate gain=-20dB, Echo gain=-23dB"
+Bright   type=Growl sound="Saw Pluck Clean" "Reverb On"=Off to="Room gain=-15.5dB, Plate gain=-19dB, Echo gain=-22dB"
 
 # The impact: the long kick of a kit and nothing else, for the deep room.
 Boom     type=Pads sound="Modern Bass" "Pad 6 Tune"=-2 "Pad 6 Decay"=220% to="Desk gain=-8dB, Deep gain=-8dB"
@@ -661,7 +661,7 @@ at b104 "Swell In"
 @automation_write target="Snare -> Crack" points="b1=-12dB hold b48+2=-4dB hold b49=-12dB hold b64=-4dB hold b65=-12dB"
 # The rides: a drop is only as big as what stands before it is small.
 @automation_write target="DrumBus -> Desk" points="b1=-6dB b17=-5dB b25=-5dB b32=-2dB hold b33=0dB hold b65=-2dB hold b81=-4dB b88=-2dB hold b89=0dB hold b121=-1dB b129=-4dB"
-@automation_write target="SnareGap -> Desk" points="b1=-9dB hold b17=-8dB b32=-4dB hold b33=0dB hold b65=-7dB hold b73=-11dB hold b81=-9dB b88=-3dB hold b89=0dB hold b121=-1dB b129=-5dB"
+@automation_write target="SnareGap -> Desk" points="b1=-9dB hold b17=-8dB b32=-4dB hold b33=0dB hold b65=-7dB hold b73=-11dB hold b81=-9dB b88=-3dB hold b89=0dB hold b105=-0.7dB hold b121=-1dB b129=-5dB"
 
 # ---------------------------------------------------------------- 6. the numbers, and the file
 
