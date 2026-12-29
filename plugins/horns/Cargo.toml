@@ -1,6 +1,6 @@
 [package]
 name = "horns"
-description = "Horn section plugin: trumpet, trombone and tenor saxophone, modelled, for ska, rocksteady, dub and funk."
+description = "Horn section plugin: trumpet, trombone and tenor, alto or baritone saxophone, modelled, for ska, rocksteady, dub, funk and city pop."
 version.workspace = true
 edition.workspace = true
 authors.workspace = true

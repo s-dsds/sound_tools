@@ -4,6 +4,8 @@
 //! far a patch playing its phrase is from the common loudness, and `tests/presets.rs` holds them
 //! all to it.
 
+mod modern;
+
 use crate::params::Articulation::{self, *};
 use crate::patch::Patch;
 use crate::render::RenderNote;
@@ -36,7 +38,7 @@ type Preset = (Patch, Phrase);
 
 static ALL: LazyLock<Vec<Preset>> = LazyLock::new(|| {
     let init = (Patch::init(), tune());
-    [vec![init], ska(), rocksteady(), dub(), funk(), leads(), pads(), slides(), singles()].concat()
+    [vec![init], ska(), rocksteady(), dub(), funk(), leads(), pads(), slides(), singles(), modern::solo(), modern::section()].concat()
 });
 static PATCHES: LazyLock<Vec<Patch>> = LazyLock::new(|| ALL.iter().map(|p| p.0.clone()).collect());
 

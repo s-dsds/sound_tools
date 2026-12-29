@@ -13,6 +13,7 @@
 //!
 //! A trombone's mutes are bigger, and their bands lie lower by about the ratio of the bells.
 
+use crate::instrument::Voice;
 use dsp_kit::filter::{Svf, SvfCoefs};
 
 /// A filter as this module mixes it: where, how sharp, and how much of each of its outputs.
@@ -133,6 +134,56 @@ impl Bell {
             let (nr, ni) = (s.low - s.high * r * r, s.band * im);
             ((nr * nr + ni * ni) / (re * re + im * im)).sqrt()
         }).product()
+    }
+}
+
+/// What colours the tone behind the model: [`Voice`] at work.
+pub struct Throat {
+    voice: Voice,
+    coefs: [SvfCoefs; 4],
+    filters: [Svf; 4],
+    /// Share of band and top behind the shelf, where they are and how they move per sample.
+    shelf: [f32; 2],
+    step: [f32; 2],
+    height: [f32; 2],
+}
+
+/// Breaths at which the shelf is at its lowest and its highest.
+const SOFT: f32 = 0.15;
+const LOUD: f32 = 0.85;
+
+impl Throat {
+    pub fn new(voice: &Voice, sample_rate: f64) -> Self {
+        let [a, b] = voice.formants;
+        let coefs = [(voice.shelf_hz, 0.7), (a.0, a.1), (b.0, b.1), (voice.top_hz, std::f64::consts::FRAC_1_SQRT_2)].map(|(hz, q)| SvfCoefs::new(hz, q, sample_rate));
+        let gain = |db: f32| 10f32.powf(db / 20.0);
+        Self { voice: *voice, coefs, filters: Default::default(), shelf: [1.0; 2], step: [0.0; 2], height: [gain(a.2), gain(b.2)] }
+    }
+
+    pub fn reset(&mut self) {
+        self.filters.iter_mut().for_each(Svf::reset);
+    }
+
+    /// Opens to a breath within the next `ticks` samples.
+    pub fn open(&mut self, breath: f32, ticks: usize) {
+        let (soft, loud) = self.voice.shelf_db;
+        let db = mix(soft, loud, ((breath - SOFT) / (LOUD - SOFT)).clamp(0.0, 1.2));
+        let goal = [db * 0.5, db].map(|db| 10f32.powf(db / 20.0));
+        self.step = std::array::from_fn(|i| (goal[i] - self.shelf[i]) / ticks as f32);
+    }
+
+    #[inline]
+    pub fn tick(&mut self, x: f32) -> f32 {
+        for (now, step) in self.shelf.iter_mut().zip(self.step) {
+            *now += step;
+        }
+        let y = self.filters[0].tick(&self.coefs[0], x);
+        let mut x = y.low + self.shelf[0] * y.band_unity() + self.shelf[1] * y.high;
+        for i in 0..2 {
+            let y = self.filters[i + 1].tick(&self.coefs[i + 1], x);
+            x = y.low + self.height[i] * y.band_unity() + y.high;
+        }
+        self.filters[3].tick(&self.coefs[3], x).low
     }
 }
 
