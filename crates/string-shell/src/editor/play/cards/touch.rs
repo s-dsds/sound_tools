@@ -2,11 +2,11 @@
 //! the last strokes on it.
 
 use super::{aside, field_at, tag, Live, MEMORY};
+use crate::editor::play::styles::{manner, HAND as RIGHT_HAND};
 use crate::editor::{widgets, Ctx};
 use string_engine::look;
 use string_engine::params::{hand, play, Values, HAND, PLAY};
 use string_engine::player::settings::USUAL;
-use string_engine::player::styles::manner;
 use ui_kit::{Align, MouseCursor, Pos, Rect, Text, Ui};
 
 const STYLE: usize = PLAY.at(play::STYLE);
@@ -15,7 +15,7 @@ const VELOCITY: usize = PLAY.at(play::VELOCITY);
 const SOFT: usize = PLAY.at(play::SOFT);
 const HARD: usize = PLAY.at(play::HARD);
 /// What the curve depends on.
-const ASKED: [usize; 6] = [STYLE, TOUCH, VELOCITY, SOFT, HARD, HAND.at(hand::DIG)];
+const ASKED: [usize; 7] = [STYLE, TOUCH, VELOCITY, SOFT, HARD, HAND.at(hand::DIG), RIGHT_HAND];
 
 /// Points of the curve; the loudest and the quietest that is drawn, in dB against a usual touch.
 const POINTS: usize = 53;
@@ -108,7 +108,7 @@ impl Curve {
         let (a, z) = if on { (x(soft), x(hard)) } else { (graph.x, graph.right()) };
         ui.p.rrect(Rect::new(a, graph.y, z - a, graph.h), 0.0, t.accent.alpha(0.13));
         if on {
-            let m = manner(ctx.kind, ctx.value(STYLE) as u8);
+            let m = manner(ctx, ctx.value(STYLE) as u8);
             ui.p.rrect(Rect::new(graph.x, graph.y, a - graph.x, graph.h), 6.0, t.text.alpha(if m.soft.is_some() { 0.09 } else { 0.03 }));
             ui.p.rrect(Rect::new(z, graph.y, graph.right() - z, graph.h), 6.0, t.danger.alpha(if m.hard.is_some() { 0.26 } else { 0.10 }));
         }
@@ -178,7 +178,7 @@ impl Curve {
         let t = ui.theme;
         let styles = ctx.kind.styles();
         let own = ctx.value(STYLE) as usize;
-        let m = manner(ctx.kind, own as u8);
+        let m = manner(ctx, own as u8);
         let name = |i: Option<u8>| i.and_then(|i| styles.get(usize::from(i))).map(|s| s.name);
         let line = room.y + 9.0;
         let playing = live.hits.first().filter(|hit| hit.age < 0.6).map(|hit| hit.style);

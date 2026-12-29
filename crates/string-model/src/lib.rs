@@ -26,6 +26,7 @@ mod board;
 mod body;
 mod bow;
 mod bridge;
+mod clank;
 mod ease;
 mod end;
 mod fade;
