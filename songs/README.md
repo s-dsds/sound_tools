@@ -87,6 +87,21 @@ one opens the bass, the other sends the break away. Bar 32 is nothing but echo.
 hub gives one bass line to a sub and to a layer an octave up, and the kick keys the bass down. One knob moves five
 things. The break has a filter of its own, so it can go far away while the hats stay near.
 
+## Clean and played (round five)
+
+Written after the first fourteen had been heard and found a little gritty: no old-sampler effect, no drive on a bus or on
+the master, rooms on sends, and the instruments that were built for them.
+
+| File | Title | Style | Tempo and key | Length |
+|---|---|---|---|---|
+| `pressure-hull` | Pressure Hull | neurofunk | 174, F minor | 2:57 |
+
+**Pressure Hull.** Six clean bass sounds, each a machine of its own, take turns in short phrases over one sub: one calls,
+one answers, and before nearly every snare all of them are silent for a moment. Columns beside the notes choose how each
+word wobbles. The kick opens a hole in the sub and the snare one in the middle, by where they begin and not by how loud
+they are. The tune of the intro is played to its end in the break; in the last drop the basses walk through its chords
+and it comes back on top. Its only sample is a crash with its hall, turned round, made in the script.
+
 ## Building one
 
 You need `hum` and the plugins of this repository. `scripts/install.sh` puts the program in `~/.local/bin` and the
