@@ -130,7 +130,7 @@ impl Graph {
     }
 
     /// Makes the next `frames` frames, or as many as both sides have room for. `transport` is where the song is at
-    /// the first one. A call without frames only takes in what the remote sent.
+    /// the first one, for every node that was not told otherwise by an event at that frame. A call without frames only takes in what the remote sent.
     pub fn process(&mut self, frames: usize, transport: &Transport, left: &mut [f32], right: &mut [f32]) {
         let _guard = NoDenormals::begin();
         let started = Instant::now();
@@ -212,10 +212,8 @@ impl Graph {
 
     /// The song was started, stopped or moved, or its tempo changed. Also remembers this block for the next time.
     fn song_moved(&mut self, frames: usize, transport: &Transport) -> bool {
-        let state = |t: &Transport| (t.playing, t.recording, t.tempo, t.time_signature, t.loop_range);
         let expected = std::mem::replace(&mut self.expected, transport.after(frames, self.settings.sample_rate));
-        let jumped = (transport.position_beats - expected.position_beats).abs() > 1e-6;
-        jumped || state(transport) != state(&expected)
+        !transport.goes_on_from(&expected)
     }
 
     /// There is room for one more thing to go back, besides all that is already bound to.

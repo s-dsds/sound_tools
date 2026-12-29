@@ -187,3 +187,68 @@ fn what_goes_through_late_plugins_is_heard_together_with_what_does_not() {
 fn to_master(song: &hum_song::Song, from: hum_song::MachineId) -> hum_link::Point {
     song.cables.iter().find(|cable| cable.from == from && cable.to == song.master_id()).unwrap().id.into()
 }
+
+/// A gate that goes through late effects into a last one, which sounds the beat of the song plus one. At 120 quarter notes
+/// a minute, and from beat 2 on at 150.
+fn beat_song(engine: &mut Engine, effects: usize) -> Arc<hum_song::Song> {
+    let mut b = gate_song(engine, 120.0, "00: C-4 .. 7F .. .. T78 \n 08: C-4 .. .. .. .. T96");
+    let gate = b.song.machines[1].id;
+    let way = b.song.cables_out_of(gate).next().unwrap().id;
+    b.song.disconnect(way).unwrap();
+    let chain: Vec<_> = (0..=effects).map(|n| add(engine, &mut b, FIXTURE, &format!("Effect {n}"))).collect();
+    b.song.connect_audio((gate, HELD), (chain[0], 0)).unwrap();
+    for pair in chain.windows(2) {
+        let way = b.song.cables_out_of(pair[0]).next().unwrap().id;
+        b.song.disconnect(way).unwrap();
+        b.song.connect_audio(pair[0], pair[1]).unwrap();
+    }
+    // Told by the song, so that it begins with the first sound.
+    let command = ParamTarget { machine: chain[effects], param: COMMAND };
+    let lane = b.song.lanes[0].id;
+    let line = b.song.add_envelope(lane, EnvTarget::Param(command)).unwrap();
+    b.song.add_envelope_point(line, Point { at: 0.0, value: 23.0 / 63.0, shape: Shape::Hold }).unwrap();
+    Arc::new(b.build())
+}
+
+/// In the first pattern of that song.
+fn beat_at(frame: usize) -> f64 {
+    if frame < 48_000 { frame as f64 / 24_000.0 } else { 2.0 + (frame - 48_000) as f64 / 19_200.0 }
+}
+
+#[track_caller]
+fn assert_beats(sound: &[f32], beat: impl Fn(usize) -> f64) {
+    let wrong = (0..sound.len()).find(|at| (f64::from(sound[*at]) - 1.0 - beat(*at)).abs() > 1e-4);
+    assert_eq!(wrong.map(|at| (at, sound[at] - 1.0, beat(at))), None, "frame, told and true");
+}
+
+#[test]
+fn what_a_machine_is_told_of_the_song_fits_the_sound_that_reaches_it() {
+    let mut engine = engine();
+    for effects in [0, 1, 3] {
+        let song = beat_song(&mut engine, effects);
+        let [left, _] = hear(&mut engine, &Render { to: 4.0, ..everything(&song) });
+        assert_eq!(left.len(), 48_000 + 38_400);
+        assert_beats(&left, beat_at);
+        // From the middle of the song, too, and live in blocks of any length.
+        let [middle, _] = hear(&mut engine, &Render { from: 1.0, to: 3.0, ..everything(&song) });
+        assert_beats(&middle, |frame| beat_at(frame + 24_000));
+        engine.set_song(&song);
+        for blocks in [&[512][..], &[1, 700, 33]] {
+            engine.play(Play::Song { from: 0.0 });
+            assert_beats(&pull(&mut engine, 80_000, blocks)[0], beat_at);
+            engine.stop();
+            pull(&mut engine, 4_000, &[480]);
+        }
+    }
+}
+
+#[test]
+fn a_late_machine_goes_round_a_loop_with_the_sound() {
+    let mut engine = engine();
+    let mut song = hum_song::Song::clone(&beat_song(&mut engine, 2));
+    (song.loop_on, song.loop_start, song.loop_end) = (true, 0.0, 1.5);
+    engine.set_song(&Arc::new(song));
+    engine.play(Play::Song { from: 0.0 });
+    let [left, _] = pull(&mut engine, 150_000, &[480, 1000]);
+    assert_beats(&left, |frame| (frame % 36_000) as f64 / 24_000.0);
+}

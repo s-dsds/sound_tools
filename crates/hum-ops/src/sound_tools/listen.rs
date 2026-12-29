@@ -3,7 +3,7 @@
 use super::args::{short, Args};
 use super::units::{bar, beat, beat_after, key, place};
 use super::names;
-use crate::deed::render::{heard, only_solo, point_name, render_song, sound_of, span};
+use crate::deed::render::{at_tempo, heard, only_solo, point_name, render_song, sound_of, span};
 use crate::measure::parts::{alone, reaches};
 use crate::measure::words::time;
 use crate::{RenderWhat, Workspace};
@@ -64,13 +64,21 @@ impl Listen {
             return Err("\"beats\" is the length of \"notes\", and there are none; for a part of the song give \"from\" and \"to\".".to_owned());
         }
         let (from, to) = (args.get("from"), args.get("to"));
-        let mut note = None;
+        let mut note: Option<String> = None;
+        let mut played = song.clone();
         let render = if let Ok(pattern) = names::pattern(song, what) {
             if from.or(to).is_some() {
                 return Err("A pattern is rendered from its first row to its last: leave \"from\" and \"to\" out, or say \"what\": \"song\".".to_owned());
             }
             if names::machine(song, what).is_ok() {
                 note = Some(format!("\"{}\" is a pattern and a machine; this is the pattern. For the machine use \"at\".", pattern.name));
+            }
+            // As in the song: a pattern that is made for a faster part of it is wrong at the tempo of the start.
+            let tempo = song.tempo_of(pattern.id);
+            if (tempo - song.tempo()).abs() > 1e-3 {
+                let said = format!("played at {} beats a minute, as where it first plays in the song", crate::text::units::number(tempo, 2));
+                note = Some(note.map_or(said.clone(), |note| format!("{note}\n{said}")));
+                played = at_tempo(song, tempo)?;
             }
             RenderWhat::Pattern(pattern.id)
         } else {
@@ -97,7 +105,7 @@ impl Listen {
         let point = point.unwrap_or(Point::Master);
         let notes: Vec<String> = note.into_iter().chain(only_solo(song, point)).collect();
         let note = (!notes.is_empty()).then(|| notes.join("\n"));
-        let listen = Self { song: song.clone(), what: render, point, from, to, tail, to_end, note, keys: None };
+        let listen = Self { song: played, what: render, point, from, to, tail, to_end, note, keys: None };
         let long = listen.seconds() + tail;
         if long > LONGEST {
             return Err(format!("That is {} long; {} are the most in one call. Give \"from\" and \"to\".", time(long), time(LONGEST)));

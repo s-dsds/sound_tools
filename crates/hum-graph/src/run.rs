@@ -184,8 +184,8 @@ pub(crate) unsafe fn run_node(scene: &Scene, i: usize, bench: &mut Bench, clock:
     // SAFETY: this thread runs `i`; `sum` and `gather` ask for the sources of these wires and no other node.
     let before = unsafe { scene.before(i) };
     sum(body, &before, wires, node.wires.start, scene, bench);
-    let song = gather(body, &before, notes, node.notes.start, scene, bench);
-    play(body, &song, scene, bench);
+    let (song, moved) = gather(body, &before, notes, node.notes.start, scene, bench);
+    play(body, &song, moved, scene, bench);
     // SAFETY: only whoever runs the master takes the level.
     let level = (i == scene.master).then(|| unsafe { &mut *scene.level });
     shape(body, level, scene.piece.frames);
@@ -278,11 +278,11 @@ fn sum(body: &mut Body, before: &Before, wires: &mut [Wire], first_wire: usize, 
     }
 }
 
-/// Collects the events of the piece in `bench.todo`, and returns where the song is for this node. `notes` are the
-/// note wires that end here, the first of which is number `first_wire` in the stage.
+/// Collects the events of the piece in `bench.todo`, and returns where the song is for this node, and whether somebody
+/// touched it right before. A node may be told for itself where the song is, by an event. `notes` are the note wires that end here, the first of which is number `first_wire` in the stage.
 fn gather(
     body: &mut Body, before: &Before, notes: &mut [NoteWire], first_wire: usize, scene: &Scene, bench: &mut Bench,
-) -> Transport {
+) -> (Transport, bool) {
     let (piece, taps, todo) = (scene.piece, scene.taps, &mut bench.todo);
     todo.clear();
     let mut song = piece.song;
@@ -309,7 +309,8 @@ fn gather(
         let frame = event.frame as usize;
         // From a block before this one, when the node was still to come.
         let early = i < body.early;
-        if early || frame < piece.at {
+        let tells = matches!(event.kind, EventKind::Transport(_));
+        if early || frame < piece.at || tells && frame == piece.at {
             if let EventKind::Transport(moved) = event.kind {
                 // Went to an earlier piece; but it may have moved the song.
                 if !early && song_frame.is_none_or(|last| last <= frame) {
@@ -339,18 +340,26 @@ fn gather(
         }
     }
     todo.sort();
+    let rate = piece.settings.sample_rate;
+    let own = song_frame.is_some();
+    let moved = if own { body.song.is_none_or(|expected| !song.goes_on_from(&expected)) } else { piece.moved };
+    let told = todo.iter().rev().find_map(|event| match event.kind {
+        EventKind::Transport(song) => Some(song.after(piece.frames - event.frame as usize, rate)),
+        _ => None,
+    });
+    body.song = told.or_else(|| own.then(|| song.after(piece.frames, rate)));
     if todo.lost() > 0 {
         scene.shared.lost_events.fetch_add(todo.lost() as u64, Relaxed);
     }
-    song
+    (song, moved)
 }
 
 /// Has the device make its sound, and keeps what it sends.
-fn play(body: &mut Body, song: &Transport, scene: &Scene, bench: &mut Bench) {
+fn play(body: &mut Body, song: &Transport, moved: bool, scene: &Scene, bench: &mut Bench) {
     let (piece, frames) = (scene.piece, scene.piece.frames);
     body.sent_before = body.sent.len();
     let idle = bench.todo.is_empty() && !body.arrived.iter().any(|input| input.loud);
-    let rested = piece.settings.sleep && body.rest >= REST && idle && !piece.moved;
+    let rested = piece.settings.sleep && body.rest >= REST && idle && !moved;
     let device = body.device.as_mut().filter(|device| !rested || device.wants_process());
     let Some(device) = device else {
         body.outputs.ports_mut().iter_mut().flat_map(|port| port.iter_mut()).for_each(|channel| channel[..frames].fill(0.0));
