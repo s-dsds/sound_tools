@@ -1,6 +1,6 @@
 # Warehouse Keys: early hardcore breakbeat rave, 140 BPM, A minor, 88 bars and a last hit.
 #
-#   hum run songs/warehouse-keys.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
+#   hum run songs/scripts/warehouse-keys.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
 #
 # No sound comes with it. The break is two bars of our own drummer, played at 117.7 BPM, sampled and run a minor third
 # too fast. The rave stab is one chord of three synthesizers, sampled once and played up and down on single keys.

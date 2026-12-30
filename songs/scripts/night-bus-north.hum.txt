@@ -1,6 +1,6 @@
 # Night Bus North: atmospheric jungle, 160 BPM, A minor.
 #
-#   hum run songs/night-bus-north.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
+#   hum run songs/scripts/night-bus-north.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
 #
 # Electric piano chords with ninths, a two-bar break that the drummer plays once and the sampler
 # then plays in sixteen slices, a second take of it through the old sampler that answers,

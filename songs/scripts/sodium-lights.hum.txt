@@ -12,7 +12,7 @@
 #   - one knob (Blaze.Open) opens the lead's filter and drive, the pad and the echo's repeats by different rules;
 #   - both kicks are a key that ducks everything else (Music).
 #
-#   hum run songs/sodium-lights.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
+#   hum run songs/scripts/sodium-lights.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
 #
 # The script makes the whole song from nothing: the kick is a sine of Raver rendered to a sample and driven into
 # clipping in two samplers (a short one, and "Dive" with a long fall of pitch for the changes).

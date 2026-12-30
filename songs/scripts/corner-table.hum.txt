@@ -1,7 +1,7 @@
 # Corner Table: 70s funk, 104 BPM, D minor. A band around one table in a dry room; everything is played,
 # and nothing is driven, not even the small amps of the guitars.
 #
-#   hum run songs/corner-table.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
+#   hum run songs/scripts/corner-table.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
 #
 # The drummer starts, the hands sit down with him, the bass says one bar and answers it. Two guitars share the sixteenths:
 # the left one scratches and chops, the right one plays single notes and later puts its foot on a pedal. The keyboard

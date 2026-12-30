@@ -1,6 +1,6 @@
 # Echo Chamber Version: dub, 72 BPM, G minor.
 #
-#   hum run songs/echo-chamber-version.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
+#   hum run songs/scripts/echo-chamber-version.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
 #
 # A one-drop rhythm and what the hands at the desk do with it. Every instrument is a dry channel of its own; echo and
 # spring are two machines on cables that are normally shut, and the song is made by opening them.

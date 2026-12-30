@@ -1,6 +1,6 @@
 # Second Bus Home: ska, G minor and B flat major, 146 BPM. A band in one room, everything played, nothing driven.
 #
-#   hum run songs/second-bus-home.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
+#   hum run songs/scripts/second-bus-home.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
 #
 # Two clicks and a fill, and the horns shout three chords. The tune in octaves over a walking bass; the organ has the
 # verse and the horns answer; drums and bass alone, the guitar scratching its way back; a trombone tells its story and a

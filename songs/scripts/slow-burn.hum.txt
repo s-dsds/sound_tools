@@ -1,6 +1,6 @@
 # Slow Burn: funk, 88 BPM, C minor. Slower and wider than the usual kind.
 #
-#   hum run songs/slow-burn.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
+#   hum run songs/scripts/slow-burn.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
 #
 # Electric piano with tremolo, a round synth bass that glides, a muted keyboard on the off-beats, a wah guitar that
 # only answers, horns as a soft pad that swells into the chorus, a half-time bridge. One macro, Heat, is drawn across

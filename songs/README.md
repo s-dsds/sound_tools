@@ -7,7 +7,15 @@ played](#clean-and-played-round-five) were made. Nobody had listened to those fi
 No sound file is shipped with them. Where a song uses samples (breaks, stabs, kicks and so on), its script makes each
 one with the plugins of this repository before it plays it. The other songs play the plugins directly.
 
-Each song is a `.hum.txt` file here: a list of tool calls that builds it from nothing.
+Three folders:
+
+- `scripts/` holds each song as a `.hum.txt` file: a list of tool calls that builds it from nothing. These are what
+  the repository keeps.
+- `hum/` holds each song built, one folder per song with its `song.hum`: open these in Hum (`hum songs/hum/NAME`, or
+  from the files screen).
+- `mp3/` holds each song rendered.
+
+`hum/` and `mp3/` are made on this computer by `scripts/songs.sh` and are not kept in the repository.
 
 | File | Title | Style | Tempo and key | Length |
 |---|---|---|---|---|
@@ -146,32 +154,39 @@ runs against the tune. The big drums come from a gated plate that shuts just bef
 cables of their own into it, turned down so far that the ghosts of the other drums stay under the gate's threshold. A
 column of the trumpet's breath opens its held notes. The end is slowed by hand.
 
-## Building one
+## Building them
 
 You need `hum` and the plugins of this repository. `scripts/install.sh` puts the program in `~/.local/bin` and the
 plugins in `~/.clap`. Then, from the top of the repository:
 
 ```sh
-hum run songs/steppers-dawn.hum.txt --save ~/hum-demos/steppers-dawn
+scripts/songs.sh                   # all of them, into songs/hum/NAME and songs/mp3/NAME.mp3
+scripts/songs.sh steppers-dawn     # only the ones named
+```
+
+It runs this for each song, turns what was rendered into an MP3 and removes the sound file:
+
+```sh
+hum run songs/scripts/steppers-dawn.hum.txt --save songs/hum/steppers-dawn
 ```
 
 - `--save FOLDER` gives the song its folder from the first call on. When the script has run, the folder holds
   `song.hum`, the sound file in `renders/`, and in `samples/` the samples of a song that has them. A song already
   saved there is written over.
-- Keep `--save`. Without it the song is not saved, and paths in the script count from `songs/`, so what it renders
-  lands in a folder `renders` here.
+- Keep `--save`. Without it the song is not saved, and paths in the script count from the script's folder, so what
+  it renders lands in a folder `renders` there.
 - `--renders FOLDER` writes what the script renders into another folder.
 - `--plugins FOLDER` looks for plugins in that folder only, for plugins that are not installed in a usual place.
 
 Each call is printed with its answer, and the first call that is refused ends the script; nothing is saved by `--save`
-then. The last answers give the loudness, the true peak and the balance of the finished song. A song takes a few
-minutes: two of them took about three and five minutes on the machine where this was written, with other work running.
+then. The last answers give the loudness, the true peak and the balance of the finished song. A song takes from half
+a minute to a few minutes.
 `hum run --help` lists the other options.
 
 ## Opening one
 
 ```sh
-hum ~/hum-demos/steppers-dawn
+hum songs/hum/steppers-dawn
 ```
 
 The window opens with the song: its machines and cables, its patterns, the arrangement and the drawn envelopes. F1

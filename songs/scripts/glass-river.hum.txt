@@ -1,7 +1,7 @@
 # Glass River: the soulful kind of drum and bass. 174 BPM, D minor: Dm9, Bbmaj7, Gm9, A7#9.
 # The whole song is built from nothing: the break is two bars of a drummer, rendered and re-ordered in sixteen
 # slices; the guitar licks are played once, rendered, and cut into the gaps of the piano.
-#   hum run songs/glass-river.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
+#   hum run songs/scripts/glass-river.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
 #
 # Electric piano in rootless ninths, a warm sub with a quiet layer an octave up (one note hub, two machines),
 # the kick keying the bass down, shuffled hats and ghosts over the sliced break, horns as a pad in the second

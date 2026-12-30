@@ -33,7 +33,7 @@ are written over only where the script says so (overwrite=true).",
         Opt::switch("--quiet", "print only what went wrong"),
         PLUGINS,
     ],
-    examples: &["hum run songs/steppers-dawn.hum.txt --save steppers-dawn", "hum run louder.txt --song songs/dub --save songs/dub"],
+    examples: &["hum run songs/scripts/steppers-dawn.hum.txt --save songs/hum/steppers-dawn", "hum run louder.txt --song songs/dub --save songs/dub"],
     run,
 };
 

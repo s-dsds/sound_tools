@@ -1,6 +1,6 @@
 # Hammer Harbour: gabber, 190 BPM, D minor.
 #
-#   hum run songs/hammer-harbour.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
+#   hum run songs/scripts/hammer-harbour.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
 #
 # The kick is the song. It starts as what it is, the plain kick of a drum machine (Box), and is taken as a sample;
 # the sampler (Hammer) drives that sample into clipping until it is a square with a tail, bends it with a pitch

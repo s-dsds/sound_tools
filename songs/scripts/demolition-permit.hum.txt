@@ -1,6 +1,6 @@
 # Demolition Permit: dubstep, brostep, hardstyle, frenchcore. 145 BPM, then 160, then 200. G minor, ends in A minor.
 #
-#   hum run songs/demolition-permit.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
+#   hum run songs/scripts/demolition-permit.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
 #
 # A polite little tune on a glass pluck asks for a permit, and gets one. The warning beep of a reversing truck comes before
 # everything that falls down. First a half-time drop with round wobbles, then a drop where every half bar is another machine.

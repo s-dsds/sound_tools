@@ -1,6 +1,6 @@
 # Pocket Change: funk, 102 beats a minute, E with the dominant ninth.
 #
-#   hum run songs/pocket-change.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
+#   hum run songs/scripts/pocket-change.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
 #
 # Seven players and a room. Every one of them plays little and leaves the holes that the others answer in: the bass
 # pops where the kick rests, the keyboard talks where the guitar only scratches, the horns wait for the turnaround.

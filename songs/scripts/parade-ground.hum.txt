@@ -1,6 +1,6 @@
 # Parade Ground: ska the old way, 126 beats a minute, B flat major, 73 bars.
 #
-#   hum run songs/parade-ground.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
+#   hum run songs/scripts/parade-ground.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
 #
 # A drum cadence and a bugler on the far side of the square; the band falls in; a sixteen-bar tune in octaves; a
 # minor strain with the organ answering; twelve bars of trombone; drums and bass, and the bugler again; the tune in

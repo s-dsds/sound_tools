@@ -1,6 +1,6 @@
 # PRESSURE HULL: neurofunk, 174 beats a minute, F minor. Clean and hard: the dirt sits inside the basses and nowhere else.
 #
-#   hum run songs/pressure-hull.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
+#   hum run songs/scripts/pressure-hull.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
 #
 # A little tune of six notes is dropped into a big dark room and left there. A machine wakes up under it. Then the
 # basses talk to each other in short phrases, over a two-step beat with ghost notes and a drummer's hands far behind it: a

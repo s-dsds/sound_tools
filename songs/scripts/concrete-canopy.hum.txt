@@ -1,6 +1,6 @@
 # CONCRETE CANOPY: jungle, 165 beats per minute, F minor.
 #
-#   hum run songs/concrete-canopy.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
+#   hum run songs/scripts/concrete-canopy.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
 #
 # A drummer plays two bars, they are recorded slower than the song and pitched up three semitones into its
 # tempo, cut in sixteen slices, and from then on the break is played on the sampler: letter A to P is slice 1 to 16.

@@ -1,6 +1,6 @@
 # Rooftop After Rain: city pop, F major and at last F sharp major, 112 BPM. A clean, wide, played song without a singer.
 #
-#   hum run songs/rooftop-after-rain.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
+#   hum run songs/scripts/rooftop-after-rain.hum.txt --save FOLDER      (the song is saved in FOLDER, its sound goes to FOLDER/renders)
 #
 # One trumpet is the singer, from the verse to the end; everybody else answers, goes along under it or stays out of its way.
 # A glass piano and a bell know the hook before it is sung. The verse comes twice, the second time a tine piano answers in the
