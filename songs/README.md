@@ -11,11 +11,12 @@ Three folders:
 
 - `scripts/` holds each song as a `.hum.txt` file: a list of tool calls that builds it from nothing. These are what
   the repository keeps.
-- `hum/` holds each song built, one folder per song with its `song.hum`: open these in Hum (`hum songs/hum/NAME`, or
-  from the files screen).
-- `mp3/` holds each song rendered.
+- `hum/` holds each song built, one folder per song with its `song.hum` and the samples it made: open these in Hum
+  (`hum songs/hum/NAME`, or from the files screen).
+- `mp3/` holds each song rendered. It is not kept in the repository.
 
-`hum/` and `mp3/` are made on this computer by `scripts/songs.sh` and are not kept in the repository.
+`scripts/songs.sh` makes `hum/` and `mp3/` again from the scripts. The built songs name no file of the computer they
+were built on: Hum finds a plugin by its id and a sample in the song's folder.
 
 | File | Title | Style | Tempo and key | Length |
 |---|---|---|---|---|

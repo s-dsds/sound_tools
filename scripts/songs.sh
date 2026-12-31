@@ -21,6 +21,7 @@ if [ $# -eq 0 ]; then
     done
 fi
 mkdir -p songs/hum songs/mp3
+here=$(pwd)
 
 one() {
     name=$1
@@ -36,6 +37,10 @@ one() {
         echo "$name: built, but no MP3 made of $sound"
         return 1
     fi
+    # The saved song names files of this computer: where each plugin is installed, and its own folder in front of
+    # its samples. Hum finds both without that (a plugin by its id, a sample in the song's folder), so it is taken
+    # out, and the song is the same wherever it was built.
+    sed -i -e 's#"path": "[^"]*\.clap"#"path": ""#g' -e "s#$here/songs/hum/$name/##g" "songs/hum/$name/song.hum"
     if [ "$KEEP_SOUND" != yes ]; then
         rm "$sound"
         rmdir "songs/hum/$name/renders" 2> /dev/null || true

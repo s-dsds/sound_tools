@@ -4,5 +4,5 @@
 /out
 /.claude/worktrees
 renders/
-/songs/hum/
+/songs/hum/*.log
 /songs/mp3/
