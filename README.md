@@ -527,3 +527,7 @@ cargo run --release -p string-engine --example effect-render -- "Dub Station" sk
 
 The audio thread never allocates, locks or frees: edits are compiled off-thread into a `Program`
 and swapped in whole.
+
+## Licence
+
+[WTFPL](LICENSE): do what you want with it.

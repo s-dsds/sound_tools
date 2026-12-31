@@ -6,7 +6,7 @@ members = ["crates/*", "plugins/*"]
 version = "0.1.0"
 edition = "2021"
 authors = ["dsds"]
-license = "MIT OR Apache-2.0"
+license = "WTFPL"
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
