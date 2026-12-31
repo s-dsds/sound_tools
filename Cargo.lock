@@ -10,7 +10,7 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
 name = "amp-kit"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bass-fx",
  "dsp-kit",
@@ -24,7 +24,7 @@ checksum = "175571dd1d178ced59193a6fc02dde1b972eb0bc56c892cde9beeceac5bf0f6b"
 
 [[package]]
 name = "audio-io"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "libc",
  "libloading",
@@ -66,7 +66,7 @@ dependencies = [
 
 [[package]]
 name = "bass-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bass-fx",
  "drum-synth",
@@ -78,7 +78,7 @@ dependencies = [
 
 [[package]]
 name = "bass-fx"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dsp-kit",
 ]
@@ -100,7 +100,7 @@ dependencies = [
 
 [[package]]
 name = "bubble"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bubble-engine",
  "clack-extensions",
@@ -115,7 +115,7 @@ dependencies = [
 
 [[package]]
 name = "bubble-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dsp-kit",
  "serde_json",
@@ -287,7 +287,7 @@ checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 
 [[package]]
 name = "drum-synth"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dsp-kit",
  "sample-kit",
@@ -295,7 +295,7 @@ dependencies = [
 
 [[package]]
 name = "drummer"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-host",
@@ -312,7 +312,7 @@ dependencies = [
 
 [[package]]
 name = "drummer-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "amp-kit",
  "drum-synth",
@@ -322,11 +322,11 @@ dependencies = [
 
 [[package]]
 name = "dsp-kit"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "dubwise"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-host",
@@ -339,7 +339,7 @@ dependencies = [
 
 [[package]]
 name = "duck"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-plugin",
@@ -354,7 +354,7 @@ dependencies = [
 
 [[package]]
 name = "duck-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "drum-synth",
  "dsp-kit",
@@ -420,7 +420,7 @@ dependencies = [
 
 [[package]]
 name = "finish"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-plugin",
@@ -436,7 +436,7 @@ dependencies = [
 
 [[package]]
 name = "finish-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bass-engine",
  "drum-synth",
@@ -497,7 +497,7 @@ dependencies = [
 
 [[package]]
 name = "glass"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-host",
@@ -513,7 +513,7 @@ dependencies = [
 
 [[package]]
 name = "glass-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dsp-kit",
  "serde_json",
@@ -521,7 +521,7 @@ dependencies = [
 
 [[package]]
 name = "glitch"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-host",
@@ -538,7 +538,7 @@ dependencies = [
 
 [[package]]
 name = "glitch-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dsp-kit",
  "repeater-engine",
@@ -559,7 +559,7 @@ dependencies = [
 
 [[package]]
 name = "grit"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-plugin",
@@ -575,14 +575,14 @@ dependencies = [
 
 [[package]]
 name = "grit-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dsp-kit",
 ]
 
 [[package]]
 name = "growl"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bass-engine",
  "clack-extensions",
@@ -608,7 +608,7 @@ checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 
 [[package]]
 name = "horns"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-host",
@@ -624,7 +624,7 @@ dependencies = [
 
 [[package]]
 name = "horns-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dsp-kit",
  "serde_json",
@@ -632,7 +632,7 @@ dependencies = [
 
 [[package]]
 name = "hum"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dubwise",
  "hum-app",
@@ -653,7 +653,7 @@ dependencies = [
 
 [[package]]
 name = "hum-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "baseview",
  "glow",
@@ -675,7 +675,7 @@ dependencies = [
 
 [[package]]
 name = "hum-editors"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-plugin",
@@ -688,7 +688,7 @@ dependencies = [
 
 [[package]]
 name = "hum-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "audio-io",
  "clack-extensions",
@@ -711,14 +711,14 @@ dependencies = [
 
 [[package]]
 name = "hum-graph"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "plugin-host",
 ]
 
 [[package]]
 name = "hum-link"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hum-song",
  "sample-kit",
@@ -726,14 +726,14 @@ dependencies = [
 
 [[package]]
 name = "hum-mcp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "hum-ops"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "drummer",
  "dubwise",
@@ -764,14 +764,14 @@ dependencies = [
 
 [[package]]
 name = "hum-screen"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "png",
 ]
 
 [[package]]
 name = "hum-seq"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hum-song",
  "plugin-host",
@@ -779,7 +779,7 @@ dependencies = [
 
 [[package]]
 name = "hum-song"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -787,7 +787,7 @@ dependencies = [
 
 [[package]]
 name = "hum-tape"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "plugin-host",
  "sample-kit",
@@ -795,7 +795,7 @@ dependencies = [
 
 [[package]]
 name = "hum-ui"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hum-link",
  "hum-ops",
@@ -806,7 +806,7 @@ dependencies = [
 
 [[package]]
 name = "hum-view-arrange"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hum-link",
  "hum-screen",
@@ -817,7 +817,7 @@ dependencies = [
 
 [[package]]
 name = "hum-view-machines"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hum-link",
  "hum-ops",
@@ -829,7 +829,7 @@ dependencies = [
 
 [[package]]
 name = "hum-view-misc"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hum-link",
  "hum-screen",
@@ -840,7 +840,7 @@ dependencies = [
 
 [[package]]
 name = "hum-view-pattern"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hum-link",
  "hum-ops",
@@ -852,7 +852,7 @@ dependencies = [
 
 [[package]]
 name = "hum-view-samples"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hum-link",
  "hum-screen",
@@ -906,7 +906,7 @@ dependencies = [
 
 [[package]]
 name = "keys"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-plugin",
@@ -922,7 +922,7 @@ dependencies = [
 
 [[package]]
 name = "keys-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "amp-kit",
  "bass-fx",
@@ -932,7 +932,7 @@ dependencies = [
 
 [[package]]
 name = "layers"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-host",
@@ -947,7 +947,7 @@ dependencies = [
 
 [[package]]
 name = "layers-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dsp-kit",
  "sample-kit",
@@ -1130,7 +1130,7 @@ dependencies = [
 
 [[package]]
 name = "offbeat"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-host",
@@ -1149,7 +1149,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "pads"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-host",
@@ -1169,7 +1169,7 @@ dependencies = [
 
 [[package]]
 name = "pads-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "amp-kit",
  "drum-synth",
@@ -1185,7 +1185,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "percussion"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-host",
@@ -1202,7 +1202,7 @@ dependencies = [
 
 [[package]]
 name = "percussion-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "amp-kit",
  "drum-synth",
@@ -1212,7 +1212,7 @@ dependencies = [
 
 [[package]]
 name = "piano"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-host",
@@ -1228,7 +1228,7 @@ dependencies = [
 
 [[package]]
 name = "piano-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dsp-kit",
  "serde_json",
@@ -1248,7 +1248,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "plugin-host"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-host",
@@ -1263,7 +1263,7 @@ dependencies = [
 
 [[package]]
 name = "plugin-kit"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-host",
@@ -1329,7 +1329,7 @@ dependencies = [
 
 [[package]]
 name = "raver"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-host",
@@ -1346,7 +1346,7 @@ dependencies = [
 
 [[package]]
 name = "raver-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dsp-kit",
  "serde_json",
@@ -1366,7 +1366,7 @@ checksum = "cab834c73d247e67f4fae452806d17d3c7501756d98c8808d7c9c7aa7d18f973"
 
 [[package]]
 name = "repeater"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-host",
@@ -1382,7 +1382,7 @@ dependencies = [
 
 [[package]]
 name = "repeater-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dsp-kit",
  "scratch-engine",
@@ -1399,7 +1399,7 @@ dependencies = [
 
 [[package]]
 name = "roots"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-host",
@@ -1463,21 +1463,21 @@ dependencies = [
 
 [[package]]
 name = "sample-kit"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "symphonia",
 ]
 
 [[package]]
 name = "sample-ops"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "sample-kit",
 ]
 
 [[package]]
 name = "scratch"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-host",
@@ -1493,7 +1493,7 @@ dependencies = [
 
 [[package]]
 name = "scratch-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dsp-kit",
  "sample-kit",
@@ -1572,7 +1572,7 @@ checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 
 [[package]]
 name = "space"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-plugin",
@@ -1587,14 +1587,14 @@ dependencies = [
 
 [[package]]
 name = "space-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dsp-kit",
 ]
 
 [[package]]
 name = "stomp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-host",
@@ -1611,7 +1611,7 @@ dependencies = [
 
 [[package]]
 name = "stomp-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dsp-kit",
  "serde_json",
@@ -1625,7 +1625,7 @@ checksum = "fe895eb47f22e2ddd4dabc02bce419d2e643c8e3b585c78158b349195bc24d82"
 
 [[package]]
 name = "string-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "amp-kit",
  "bass-fx",
@@ -1639,14 +1639,14 @@ dependencies = [
 
 [[package]]
 name = "string-model"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dsp-kit",
 ]
 
 [[package]]
 name = "string-shell"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-host",
@@ -1665,7 +1665,7 @@ dependencies = [
 
 [[package]]
 name = "strip"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-plugin",
@@ -1680,7 +1680,7 @@ dependencies = [
 
 [[package]]
 name = "strip-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bass-engine",
  "drum-synth",
@@ -1689,7 +1689,7 @@ dependencies = [
 
 [[package]]
 name = "sway"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-plugin",
@@ -1704,14 +1704,14 @@ dependencies = [
 
 [[package]]
 name = "sway-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dsp-kit",
 ]
 
 [[package]]
 name = "sweep"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-host",
@@ -1728,7 +1728,7 @@ dependencies = [
 
 [[package]]
 name = "sweep-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dsp-kit",
  "serde_json",
@@ -1918,7 +1918,7 @@ dependencies = [
 
 [[package]]
 name = "ui-kit"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "baseview",
  "femtovg",
@@ -1972,7 +1972,7 @@ checksum = "c6f5d3c3b1bf09027a88a6bc961fc00497d651009560b5463668dc81b0fa87a8"
 
 [[package]]
 name = "upright"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-host",
@@ -1991,7 +1991,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "wacka"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clack-extensions",
  "clack-host",
@@ -2048,7 +2048,7 @@ dependencies = [
 
 [[package]]
 name = "wavetable"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dsp-kit",
 ]
