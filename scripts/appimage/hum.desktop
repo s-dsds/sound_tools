@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Hum
+GenericName=Modular tracker
+Comment=A modular tracker: machines wired with cables, patterns, a sequencer
+Exec=hum %f
+Icon=hum
+Terminal=false
+Categories=AudioVideo;Audio;Sequencer;

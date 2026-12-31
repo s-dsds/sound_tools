@@ -5,11 +5,13 @@
 #   scripts/install.sh plugins    # only the plugins
 #   scripts/install.sh hum        # only the program
 #   BIN_DIR=/some/dir CLAP_DIR=/other/dir scripts/install.sh
+#   CARGO_BUILD_TARGET=aarch64-unknown-linux-gnu BIN_DIR=... CLAP_DIR=... scripts/install.sh    # for another processor
 set -eu
 cd "$(dirname "$0")/.."
 : "${CLAP_DIR:=$HOME/.clap}"
 : "${BIN_DIR:=$HOME/.local/bin}"
-built="${CARGO_TARGET_DIR:-target}/release"
+# Cargo builds for another processor into a folder named after it.
+built="${CARGO_TARGET_DIR:-target}/${CARGO_BUILD_TARGET:+$CARGO_BUILD_TARGET/}release"
 
 case "${1:-all}" in
     all) program=yes; plugins=yes ;;

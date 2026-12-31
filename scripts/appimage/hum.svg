@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Three rows of a pattern and a cable with a wave on it. -->
+  <rect width="256" height="256" fill="#0b0b0b"/>
+  <rect x="8" y="8" width="240" height="240" fill="none" stroke="#e8e2d0" stroke-width="6"/>
+  <g fill="#e8e2d0">
+    <rect x="36" y="44" width="52" height="16"/>
+    <rect x="102" y="44" width="28" height="16"/>
+    <rect x="144" y="44" width="76" height="16"/>
+    <rect x="36" y="76" width="52" height="16" opacity="0.45"/>
+    <rect x="102" y="76" width="28" height="16" opacity="0.45"/>
+    <rect x="36" y="196" width="52" height="16" opacity="0.45"/>
+    <rect x="144" y="196" width="76" height="16"/>
+  </g>
+  <path d="M36 144 C 60 92, 84 92, 108 144 S 156 196, 180 144 S 208 108, 220 128" fill="none" stroke="#f2a33a" stroke-width="12" stroke-linecap="square"/>
+  <rect x="24" y="132" width="24" height="24" fill="#f2a33a"/>
+  <rect x="208" y="116" width="24" height="24" fill="#f2a33a"/>
+</svg>

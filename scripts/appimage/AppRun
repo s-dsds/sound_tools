@@ -1,0 +1,5 @@
+#!/bin/sh
+# Starts the Hum of this AppImage with the plugins that come in it; plugins installed on the computer are found too.
+here=$(dirname "$(readlink -f "$0")")
+export CLAP_PATH="$here/usr/lib/clap${CLAP_PATH:+:$CLAP_PATH}"
+exec "$here/usr/bin/hum" "$@"
