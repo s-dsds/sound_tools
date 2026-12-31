@@ -18,6 +18,10 @@ hum render path/to/song -o song.wav
 hum --help                   # the other commands: run, call, tools, plugins, shot, mcp
 ```
 
+Built packages are on the [releases page](https://github.com/s-dsds/sound_tools/releases): Hum with the plugins for
+Linux (x86_64, aarch64, riscv64) as a tarball or an AppImage, and the plugins alone for Windows and macOS, where Hum
+does not run yet.
+
 F1 shows the keys of the screen one is on. [docs/hum.md](docs/hum.md) is the manual, [songs/](songs/README.md) holds
 nineteen demo songs as scripts that build them, [docs/hum-assistants.md](docs/hum-assistants.md) says how to let an
 assistant work on a song, and [docs/design/hum.md](docs/design/hum.md) how Hum is built. The rest of this page is about

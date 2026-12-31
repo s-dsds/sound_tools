@@ -1,8 +1,8 @@
-# Builds Hum and every plugin in release mode for three kinds of processor, packs each build as a tarball and, where
-# AppImage has a runtime for the processor, as an AppImage, and makes a release of them when a tag like v0.1.0 is
-# pushed.
+# Builds Hum and every plugin in release mode for Linux on three kinds of processor, packs each build as a tarball and,
+# where AppImage has a runtime for the processor, as an AppImage; builds the plugins alone for Windows and macOS; and
+# makes a release of all of it when a tag like v0.1.0 is pushed.
 #
-# What is built links only against the C library; X11, OpenGL and ALSA are opened when the program runs. So one build
+# On Linux, what is built links only against the C library; X11, OpenGL and ALSA are opened when the program runs. So one build
 # per processor serves every distribution, as long as it is made against an old enough C library:
 #   x86_64, aarch64   built in the manylinux_2_28 images, for glibc 2.28 and later
 #   riscv64           built across from x86_64 in Ubuntu 22.04, for glibc 2.35 and later; no AppImage
@@ -167,10 +167,115 @@ jobs:
             Hum-*.AppImage*
           if-no-files-found: error
 
+  # The plugins alone for Windows and macOS: Hum has no sound card, no MIDI and no window there yet.
+  plugins:
+    name: plugins ${{ matrix.system }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: windows
+            arch: x86_64
+            runner: windows-latest
+            targets: x86_64-pc-windows-msvc
+          - system: windows
+            arch: aarch64
+            runner: windows-11-arm
+            targets: aarch64-pc-windows-msvc
+          # One file for both processors of a Mac.
+          - system: macos
+            arch: universal
+            runner: macos-latest
+            targets: aarch64-apple-darwin x86_64-apple-darwin
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustup target add ${{ matrix.targets }}
+          rustc --version
+
+      - name: Crates from earlier runs
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: crates-${{ matrix.system }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: crates-${{ matrix.system }}-
+
+      - name: Name of the package
+        run: |
+          case "$GITHUB_REF" in
+              refs/tags/*) version=${GITHUB_REF#refs/tags/} ;;
+              *) version=$(printf %s "$GITHUB_SHA" | cut -c1-7) ;;
+          esac
+          echo "PACKAGE=sound_tools-plugins-$version-${{ matrix.system }}-${{ matrix.arch }}" >> "$GITHUB_ENV"
+          echo "PLUGINS=$(ls plugins | wc -l | tr -d ' ')" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          packages=""
+          for folder in plugins/*/; do
+              packages="$packages -p $(basename "$folder")"
+          done
+          for target in ${{ matrix.targets }}; do
+              cargo build --release --target "$target" $packages
+          done
+          scripts/collect-plugins.sh ${{ matrix.system }} "dist/$PACKAGE" ${{ matrix.targets }}
+          test "$(ls "dist/$PACKAGE/clap" | wc -l | tr -d ' ')" = "$PLUGINS"
+
+      # A small host of this repository loads each file as a host would and lists the plugins in it. On a Mac it is
+      # built for both processors, and the Intel one runs through Rosetta.
+      - name: Every plugin file loads and says what is in it
+        run: |
+          for target in ${{ matrix.targets }}; do
+              cargo build --release --target "$target" -p plugin-host --example scan
+              scan="target/$target/release/examples/scan"
+              run=""
+              if [ "$target" = x86_64-apple-darwin ]; then run="arch -x86_64"; fi
+              for file in "dist/$PACKAGE"/clap/*.clap; do
+                  said=$($run "$scan" "$file")
+                  case "$said" in
+                      *'"Ok":[{'*'"id":"com.dsds.'*) echo "$target: $(basename "$file") loads" ;;
+                      *) echo "$target: $(basename "$file") does not load: $said"; exit 1 ;;
+                  esac
+              done
+          done
+
+      - name: Package
+        run: |
+          cp scripts/release-readme-plugins.txt "dist/$PACKAGE/README.txt"
+          cd dist
+          if [ "${{ matrix.system }}" = macos ]; then
+              ditto -c -k --keepParent "$PACKAGE" "../$PACKAGE.zip"
+          else
+              7z a -tzip "../$PACKAGE.zip" "$PACKAGE" > /dev/null
+          fi
+          cd ..
+          if command -v sha256sum > /dev/null; then
+              sha256sum "$PACKAGE.zip" > "$PACKAGE.zip.sha256"
+          else
+              shasum -a 256 "$PACKAGE.zip" > "$PACKAGE.zip.sha256"
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.PACKAGE }}
+          path: ${{ env.PACKAGE }}.zip*
+          if-no-files-found: error
+
   release:
     name: release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, plugins]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
